@@ -21,7 +21,8 @@ AS $function$
 -- Scopo: prima della verifica della password, dire se questo nome puo'
 --   provare da questa provenienza. La chiave e' la credenziale se il
 --   nome la trova, il nome tentato se no; poi, uguale per le due: blocco
---   dell'admin (solo credenziale), freno sulla coppia, attesa crescente.
+--   dell'admin (solo credenziale), freno sulla coppia, attesa crescente
+--   (non da una provenienza da cui la credenziale e' gia' entrata).
 DECLARE
     -- Esplicito: e' config.credenziali.id OPPURE config.nomi_tentati.id,
     -- secondo la chiave (entrambi bigint), non una colonna sola.
@@ -122,8 +123,12 @@ BEGIN
         END IF;
     END IF;
 
-    -- 3. Attesa crescente sulla chiave (da qualunque provenienza).
-    IF v_fallimenti > 0 THEN
+    -- 3. Attesa crescente sulla chiave (da qualunque provenienza). Una
+    --   provenienza nota non aspetta: li' resta il freno del punto 2. Un nome
+    --   inesistente non e' mai entrato: l'attesa vale sempre.
+    IF v_fallimenti > 0
+       AND NOT (p_auth_user_id IS NOT NULL
+                AND script.fn_provenienza_nota(v_chiave_id, p_provenienza)) THEN
         SELECT lp.tetto_credenziale, lp.attesa_base_secondi, lp.attesa_max_secondi
           INTO v_tetto, v_attesa_base, v_attesa_max
           FROM script.fn_login_parametri() lp;
@@ -151,7 +156,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_blocco_login(p_auth_user_id integer, p_nome_digest bytea, p_provenienza inet)
-IS 'Check del login, PRIMA della verifica della password, per NOME TENTATO e PROVENIENZA (R-7). La chiave e'' la credenziale quando p_auth_user_id e'' valorizzato, il nome tentato (config.nomi_tentati, per digest) quando e'' NULL: stessa decisione e stessi codici per le due, cosi'' la risposta non dice se il nome esiste. Nell''ordine, il primo che scatta vince: (1) blocco dell''admin -> E_CREDENZIALE_BLOCCATA, non scade, solo sulla credenziale (rivela l''esistenza del nome: accettato, §13.5 (b)); (2) freno sulla coppia chiave + provenienza -> E_UTENTE_BLOCCATO con i minuti rimanenti nel messaggio e nel contesto, e un freno scaduto fa ripartire la coppia (riga cancellata); (3) attesa crescente sulla chiave (fn_login_attesa_secondi) -> E_LOGIN_ATTESA con i secondi rimanenti. Nessuna riga = passa. Provenienza NULL, digest NULL o non di 32 byte, credenziale <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. Il digest lo calcola il backend (HMAC del nome normalizzato): il nome non entra mai. SECURITY DEFINER del PROPRIETARIO, search_path bloccato; nessun guard di permesso, dichiarato (gira prima del login). Brief: brief-db-blocco-login-per-credenziale §2.4, §3.1, §12.8, §13.';
+IS 'Check del login, PRIMA della verifica della password, per NOME TENTATO e PROVENIENZA. La chiave è la credenziale quando p_auth_user_id è valorizzato, il nome tentato (config.nomi_tentati, per digest) quando è NULL: stessa decisione e stessi codici per le due, così la risposta non dice se il nome esiste. Nell''ordine, il primo che scatta vince: (1) blocco dell''amministratore -> E_CREDENZIALE_BLOCCATA, non scade, solo sulla credenziale (rivela l''esistenza del nome: accettato); (2) freno sulla coppia chiave + provenienza -> E_UTENTE_BLOCCATO con i minuti rimanenti nel messaggio e nel contesto, e un freno scaduto fa ripartire la coppia (riga cancellata); (3) attesa crescente sulla chiave (script.fn_login_attesa_secondi) -> E_LOGIN_ATTESA con i secondi rimanenti. L''attesa non si applica da una provenienza da cui la credenziale è già entrata (script.fn_provenienza_nota): lì resta il freno (2). Nessuna riga = passa. Provenienza NULL, digest NULL o non di 32 byte, credenziale <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. Il digest lo calcola il backend (HMAC del nome normalizzato): il nome non entra mai. SECURITY DEFINER del proprietario, search_path bloccato; nessun guard di permesso, dichiarato (gira prima del login).';
 ```
 
 </div>

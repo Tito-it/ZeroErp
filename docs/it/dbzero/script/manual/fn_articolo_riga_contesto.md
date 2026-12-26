@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_articolo_riga_contesto`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,6 +12,7 @@
 >
 > * [script.fn_check_articolo_riga](/dbzero/script/funzioni/fn_check_articolo_riga) — la firma che compone le due metà
 > * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — i motivi, che ricevono questo contesto
+> * [script.fn_doc_etichetta](/dbzero/script/funzioni/fn_doc_etichetta) — il nome del documento nel messaggio
 > * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi) — il picker
 > * [catalogo.trgfn_articoli_componenti_guard_componente](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_componente) — il guard della distinta, che passa di qui a ogni composizione nuova
 
@@ -113,6 +114,8 @@ listino.
 * 2026-11-09 — per la distinta pretende un padre composito: prima lo diceva solo un guard sul
   legame, montato sull'inserimento e sul cambio del padre, che la riattivazione non attraversava
   (brief-db-revisione-catalogo, giro 1).
+* 2026-12-23 — il nome del documento nel messaggio arriva da `script.fn_doc_etichetta`: quando la testata non c'è
+  è la parola del documento e l'id («Ordine #12»), non più il codice del documento riscritto.
 
 ---
 

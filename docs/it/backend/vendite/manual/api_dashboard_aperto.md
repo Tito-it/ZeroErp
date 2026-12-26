@@ -84,7 +84,7 @@ Nessun parametro.
   che non ordinavano, e `stato_codice` lasciava scoperto il nucleo *stato*);
   `order_dir` = `asc` | `desc`. Con `order_by` e senza `order_dir` la colonna
   chiesta va ASC, come in ogni lista (la regola «le date partono DESC» è
-  ritirata dal 2026-11-24). Server-side perché
+  ritirata dal 2026-11-24). `codice` ordina per **area**, poi per anno, serie e progressivo del registro, poi per il testo: preventivi, offerte e contratti, che non hanno un registro, e i numeri scritti da fuori stanno in fondo alla loro area nei due versi. Server-side perché
   la lista è paginata: l'ordine è corretto su **tutte** le pagine, non solo su
   quella visibile. Colonna fuori whitelist o direzione ≠ asc/desc → 400
   (`E_VENDITE_VALIDATION`, whitelist definita una volta nel service). Tiebreak

@@ -37,8 +37,15 @@ BEGIN
     --   composizione e momento restano quelli di prima.
     -- =========================================================
 
+    -- Il progressivo lo scrive solo questa funzione, col numero del
+    --   contatore: alla nascita parte vuoto, e vuoto resta se il
+    --   numero arriva da fuori.
+    IF TG_OP = 'INSERT' THEN
+        NEW.progressivo := NULL;
+    END IF;
+
     -- Gia' numerato -> no-op (immutabilita' da
-    -- trgfn_v_resi_protect_num).
+    -- lucchetto di colonna a03).
     IF NEW.numero IS NOT NULL AND btrim(NEW.numero::text) <> '' THEN
         RETURN NEW;
     END IF;
@@ -84,13 +91,14 @@ BEGIN
     NEW.registro_id := v_ass.registro_id;
     NEW.anno        := v_ass.anno;
     NEW.numero      := v_ass.numero;
+    NEW.progressivo := v_ass.progressivo;
 
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_resi_gen_numero()
-IS 'Assegna il numero al reso quando entra nello stato di emissione del suo vocabolario (config.stati_doc_reso.emissione), chiamando vendite.fn_assegna_numero_documento con la famiglia RESO_VENDITA. Un reso gia'' numerato resta com''e'' (l''immutabilita'' la fa valere vendite.trgfn_v_resi_protect_num); fuori dallo stato di emissione non si numera, cosi'' una bozza scartata non lascia buchi. I passi della numerazione (registro, anno dalla data, progressivo, formato, composizione) stanno in vendite.fn_assegna_numero_documento: qui resta solo il momento. Il formato viene tutto dal registro. Numero, anno e registro si scrivono insieme, perche'' sono la chiave del documento.';
+IS 'Assegna il numero al reso quando entra nello stato di emissione del suo vocabolario (config.stati_doc_reso.emissione), chiamando vendite.fn_assegna_numero_documento con la famiglia RESO_VENDITA. Un reso gia'' numerato resta com''e''; fuori dallo stato di emissione non si numera, cosi'' una bozza scartata non lascia buchi. Il progressivo del contatore si scrive nella sua colonna insieme alle altre della chiave; alla nascita parte vuoto, e vuoto resta se il numero arriva da fuori. I passi della numerazione (registro, anno dalla data del documento, progressivo, formato, composizione) stanno nella funzione centrale: qui resta solo il momento. Il formato viene tutto dal registro.';
 ```
 
 </div>

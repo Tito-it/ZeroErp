@@ -1,122 +1,169 @@
-## Documentazione Concettuale -- Tabella `config.email_log`
+## 📘 Documentazione Concettuale – Tabella `config.email_log`
 
-> **Ultimo aggiornamento**: 20 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> Vedi anche
+> 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> [config.email_account](/dbzero/config/tabelle/email_account)
-> [config.email_template](/dbzero/config/tabelle/email_template)
-> [config.email_outbox](/dbzero/config/tabelle/email_outbox)
-> [config.email_allegato](/dbzero/config/tabelle/email_allegato)
-> [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche)
+> * [config.email_outbox](/dbzero/config/tabelle/email_outbox) — la bozza da cui un tentativo nasce
+> * [config.email_allegato](/dbzero/config/tabelle/email_allegato) — gli allegati partiti con il tentativo
+> * [config.email_account](/dbzero/config/tabelle/email_account) — l'account da cui la mail è partita
+> * [config.email_template](/dbzero/config/tabelle/email_template) — il testo di partenza
+> * [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli) — la controparte di cui la mail parla
+>
+> Approfondimento viste:
+>
+> * [config.vw_email_in_coda](/dbzero/config/views/vw_email_in_coda) — che cosa il processo d'invio deve ancora prendere
+>
+> Approfondimento funzioni:
+>
+> * [config.fn_accoda_email_sistema](/dbzero/config/funzioni/fn_accoda_email_sistema) — la nascita di una mail di sistema, anche senza utente
+> * [config.fn_chiudi_email_sistema](/dbzero/config/funzioni/fn_chiudi_email_sistema) — l'esito di una mail di sistema
+> * [script.fn_scope_email_ambito](/dbzero/script/funzioni/fn_scope_email_ambito) — chi vede una mail
+>
+> Guide:
+>
+> * [Gestione Mail](/guide/gestione-mail) — il modello della posta, la coda, i permessi
 
 ---
 
 ### 🎯 Scopo Principale
 
-La tabella `config.email_log` registra **ogni email che il sistema ha provato a mandare**, conservando il corpo esattamente come inviato (dopo eventuali modifiche manuali dall'outbox), lo stato di invio, il contesto e l'ambito di visibilita'.
+La tabella `config.email_log` è il **registro** di ogni mail che il sistema ha provato a mandare: una riga per
+tentativo d'invio, col testo esattamente come è partito, il destinatario, l'esito e chi può vederla.
 
-⚠️ «Provato a mandare», non «inviata»: la distinzione e' il senso della colonna `stato`, e fino al 2026-09-11 la tabella non sapeva farla — vedi `SIMULATA` qui sotto.
+«Provato a mandare», non «inviata»: la differenza è il senso della colonna `stato`.
 
 ---
 
-### Ciclo di vita (stato)
+### Il ciclo dell'esito
 
+```text
+PENDING → SENT      invio riuscito
+PENDING → FAILED    invio fallito
+PENDING → SIMULATA  invio non tentato, di proposito
+FAILED  → RETRY     nuovo tentativo fissato
+RETRY   → SENT | FAILED
 ```
-PENDING → SENT      (invio riuscito)
-PENDING → FAILED    (invio fallito)
-PENDING → SIMULATA  (invio NON tentato, di proposito — terminale)
-FAILED  → RETRY     (tentativo successivo schedulato)
-RETRY   → SENT      (retry riuscito)
-RETRY   → FAILED    (retry fallito, tentativi < max_tentativi → nuova RETRY)
-```
 
-Il management command `send_pending_emails` ripesca le email in `PENDING`, e quelle in `FAILED` o `RETRY` finche' `tentativi < max_tentativi`.
+Una riga ha un **esito finale** quando non cambierà più: `SENT`, `SIMULATA`, e `FAILED` a tentativi esauriti
+(`tentativi` arrivato a `max_tentativi`). La regola ha una sede, `script.fn_email_esito_finale`, e la leggono il guard
+del registro, la vista della coda e i verbi dell'esito.
 
-⚠️ **Che ripeschi anche i `FAILED` non e' un dettaglio: e' il recupero.** Se l'SMTP viene configurato entro i tre tentativi di default, la mail parte da sola. Il `tentativi + 1` lo scrivono entrambe le strade dell'esito — l'`UPDATE` diretto e `config.fn_chiudi_email_sistema` — quindi la riga si ferma da se'.
-⛔ Questa riga diceva «processa le email PENDING e RETRY» e **ometteva i `FAILED`**: era sbagliata, e la stessa omissione stava nel commento in testa al command, da dove si e' propagata al codice del backend. *Un commento non e' una fonte.* Corretta il 2026-09-11.
+Un `FAILED` con tentativi residui **non** è finale: il processo d'invio lo riprende. È il recupero: se l'account viene
+configurato entro quei tentativi, la mail parte da sola.
 
-⭐ **L'account segue l'invio.** `email_account_id` dice da quale account la mail è partita, non con quale era stata preparata. Un account che ha spedito si spegne e non si cancella, quindi una mail ripescata può avere sul log un account spento: il rilancio ne risolve un altro (`config.fn_resolve_email_account`) e lo scrive insieme all'esito. Sulle righe non di sistema lo fa l'`UPDATE` diretto; sulle righe `SISTEMA` lo fa il parametro `p_email_account_id` di `config.fn_chiudi_email_sistema`, dove `NULL` lascia l'account com'è.
-⛔ Il log non pretende un account acceso: l'account può spegnersi fra l'invio e la scrittura dell'esito, e la mail spedita resta storia. La FK verso l'account è un'eccezione della regola ATTIVO (`dbops.automazione_attivo_eccezioni`); scegliere un account acceso è compito del risolutore.
+---
 
-#### ⭐ `SIMULATA` — «non ho nemmeno provato», e non e' un guasto
+### ⭐ `SIMULATA`: «non ho nemmeno provato», e non è un guasto
 
-Introdotto il 2026-09-11 (changeSet `20260911-06`). Dice che l'invio **non e' stato tentato, di proposito**: un ambiente di sviluppo gira senza SMTP e la mail viene mostrata a chi sviluppa invece che spedita.
+In sviluppo la mail viene mostrata a chi sviluppa invece che spedita. Non è `SENT`, che affermerebbe una consegna mai
+avvenuta; non è `FAILED`, che riempirebbe l'ambiente di rossi finti; non è `PENDING` o `RETRY`, che la rimetterebbero
+in coda senza fine. È terminale, e la riga non porta `inviato_at`: quella colonna data una consegna.
 
-⛔ **Prima quel ramo scriveva `SENT`**, cioe' affermava una consegna mai avvenuta. Il giornale diceva «inviata», la prova di connessione rispondeva OK, e nessun presidio guardava oltre lo stato: l'unico modo di accorgersene era non veder arrivare la posta.
+---
 
-Perche' non uno dei quattro che c'erano gia':
+### ⛔ Il registro non si riscrive
 
-| Valore | Perche' no |
+Dopo la nascita cambiano solo le colonne dell'esito: `stato`, `errore`, `tentativi`, `prossimo_tentativo`,
+`inviato_at`, `email_account_id`. Il legame con la bozza si scrive una volta, quando manca. Tutto il resto (testo,
+destinatari, ambito, azienda, controparte) è fermo.
+
+* Una riga a esito finale non cambia più nemmeno nell'esito.
+* Una riga non si cancella.
+* La bozza che ha un tentativo sul registro non si elimina: il legame la trattiene.
+* I due riferimenti all'utente cambiano solo quando l'utente stesso cambia identificativo: è l'unica modifica che non
+  viene da chi scrive.
+
+---
+
+### L'esito lo scrivono i verbi
+
+| Mail | Verbo |
 | --- | --- |
-| `SENT` | afferma una consegna che non c'e' stata — e' il difetto |
-| `FAILED` | afferma un guasto che non c'e': in sviluppo il comportamento e' **voluto**, e riempire di rossi finti un ambiente insegna a ignorare i rossi |
-| `PENDING` / `RETRY` | la rimetterebbero in coda senza fine |
+| di sistema (`SISTEMA`) | `config.fn_chiudi_email_sistema`: la porta per i percorsi senza utente, come il reset della password |
+| di un'azienda (`REPARTO`, `OPERATORE`) | `config.fn_email_chiudi_esito`: chi ha `invia_email`, sulle mail che vede, oppure il processo d'invio |
 
-⚠️ `SIMULATA` e' **terminale**: non compare fra gli stati che `send_pending_emails` ripesca, quindi nessuno la riprende in mano. E la riga **non porta `inviato_at`**: quella colonna data una consegna, e valorizzarla sposterebbe la bugia di una casella invece di toglierla. Il momento c'e' gia' in `data_insert`.
+Le due chiamano lo stesso pezzo, `config.fn_email_log_scrivi_esito`: gli stati ammessi come esito (tutti meno
+`PENDING`, perché chiudere non è rimettere in coda), il contatore dei tentativi che sale di uno, la data d'invio e
+l'account che si scrivono solo se arrivano. Un valore nuovo di `stato` va aggiunto al vincolo della colonna e a quel
+pezzo.
 
-#### 🔵 Il vocabolario ha DUE sedi, e chi ne aggiunge una deve toccarle entrambe
+`config.fn_email_chiudi_esito` fa anche il resto: porta la bozza al suo stato e annota i documenti stampati che la
+mail allegava.
 
-| Sede | Che cosa contiene |
+---
+
+### L'account segue l'invio
+
+`email_account_id` dice da quale account la mail è partita, non con quale era stata preparata. Un account che ha
+spedito si spegne e non si cancella: una mail ripresa dalla coda può avere sul registro un account spento, e il nuovo
+tentativo ne sceglie un altro e lo scrive con l'esito. Il registro non pretende un account acceso: la mail spedita è
+storia.
+
+---
+
+### Il tempo riservato alla conferma
+
+Una mail confermata da un operatore la spedisce subito l'applicazione. La riga nasce `PENDING` con
+`prossimo_tentativo` spostato in avanti (parametro `email_invio_attesa_minuti`): in quel tempo il processo d'invio non
+la prende, e la mail non parte due volte. Se nessun esito arriva, alla scadenza entra in coda.
+
+---
+
+### La controparte
+
+`soggetto_ruolo_id` è il cliente o il fornitore di cui la mail parla, copiato dalla bozza alla conferma. Lo storico di
+una controparte si legge da qui, a chiunque le mail siano state indirizzate.
+
+---
+
+### Chi vede una riga del registro
+
+| Ambito | Chi la vede |
 | --- | --- |
-| `CHECK chk_email_log_stato` | tutti i valori ammessi sulla colonna |
-| whitelist di `p_stato` in `config.fn_chiudi_email_sistema` | gli stessi, **meno `PENDING`** |
+| `SISTEMA` | il super admin. Inviti, reset, avvisi: non hanno un'azienda |
+| `REPARTO` | chi sta nel reparto, e il super admin, dentro l'azienda scelta |
+| `OPERATORE` | chi l'ha creata (`creato_da_user_id`), e il super admin, dentro l'azienda scelta |
 
-⛔ Non e' una ridondanza da sanare: quella funzione **chiude** e non rimette in coda, quindi `PENDING` ne e' escluso di proposito. L'invariante e' `whitelist = CHECK \ {PENDING}`, ed e' l'unica forma sensata — scritta come uguaglianza sarebbe sbagliata.
-
-⚠️ **E la seconda sede non e' aggirabile**: `EmailRepository.update_log_stato` instrada su quella funzione **ogni** chiusura di ambito `SISTEMA` — digest dei presidi e reset password — perche' la row level security rifiuta l'`UPDATE` diretto. Un valore aggiunto al solo `CHECK` resterebbe irraggiungibile proprio per quelle righe.
-
-⇒ Lo presidia `db/pgtap/config/test-fn-email-sistema.sql`, test 9. Il mirror lato backend (`email_constants.STATI_EMAIL_LOG`) ha un presidio suo, `core/tests/db/test_email_log_stati_guardrail.py`.
-
----
-
-### Ambito di visibilita'
-
-Ogni email ha un `ambito` che determina chi puo' consultarla:
-
-| Ambito      | Visibilita'                                                |
-| ----------- | ---------------------------------------------------------- |
-| `SISTEMA`   | Solo admin (email transazionali: inviti, reset, notifiche) |
-| `REPARTO`   | Tutti gli operatori dell'unita' organizzativa + admin      |
-| `OPERATORE` | Solo l'operatore che l'ha creata + admin                   |
-
-Le email con `pratica_id` valorizzato sono inoltre visibili dalla scheda pratica, indipendentemente dall'ambito.
-
-**Chi applica la regola.** La applica il database, con la policy `rls_email_log_ambito`. La regola sta in una funzione sola, [`script.fn_scope_email_ambito`](/dbzero/script/funzioni/fn_scope_email_ambito), la stessa delle bozze:
-
-* «admin» è il **super admin**;
-* «chi l'ha creata» è la colonna **`creato_da_user_id`**. ⚠️ Non è `auth_user_id`, che è l'utente di cui la mail *parla*: l'operatore invitato, l'utente del reset password;
-* sulle mail `REPARTO` e `OPERATORE` l'azienda (`emittente_fiscale_id`) deve essere anche nel perimetro di chi guarda: una mail di un'azienda che non si ha più in carico non si vede, nemmeno se la si è scritta;
-* il processo che spedisce la posta (`send_pending_emails`) vede le mail di ogni ambito, perché deve ritentarle. Sulle mail `REPARTO` e `OPERATORE` vede solo quelle delle aziende che segue;
-* una mail `REPARTO` deve indicare il reparto e una `OPERATORE` il suo autore: lo impongono due vincoli. Senza quella colonna la mail non la vedrebbe nessuno.
-
-⚠️ La regola della scheda pratica, qui sopra, **non è ancora applicata** dal database: si scriverà insieme alla scheda pratica.
+* «Dentro l'azienda scelta»: il perimetro di chi guarda è di una sola azienda, ed è quella della mail. Chi ne ha più
+  di una, o tutte, deve sceglierne una.
+* `auth_user_id` non è l'autore: è l'utente di cui la mail parla (l'operatore invitato, l'utente del reset).
+* Chi ha `consulta_email_tutte` legge anche le mail di reparto e personali dei colleghi, dentro l'azienda scelta.
+* Il processo d'invio (`send_pending_emails`) vede le mail di ogni ambito, perché deve riprovarle; quelle di reparto e
+  personali solo per le aziende che segue.
+* La visibilità dalla scheda di una pratica (`pratica_id`) non è applicata dal database.
 
 ---
 
-### Corpo inviato fedele
+### Codici errore
 
-I campi `corpo_inviato_html` e `corpo_inviato_testo` conservano il testo **esattamente come inviato**. Questo e' diverso dal ri-renderizzare il template con le variabili originali (`contesto_json`): se l'operatore ha modificato il testo nell'outbox prima di inviare, il log riflette le modifiche.
-
----
-
-### Collegamento a pratica
-
-Il campo `pratica_id` collega l'email a una pratica. Dalla scheda pratica (tab "Comunicazioni") si vedono tutte le email inviate nel suo contesto, ricostruendo la storia comunicativa.
+* `E_EMAIL_LOG_IMMUTABILE` — si modifica una colonna che non è dell'esito.
+* `E_EMAIL_LOG_ESITO_CHIUSO` — si cambia l'esito di una riga che ha già un esito finale.
+* `E_EMAIL_LOG_DELETE_VIETATA` — si cancella una riga del registro.
+* `E_EMAIL_LOG_NOT_FOUND` — il verbo dell'esito non trova la riga, o chi chiama non la vede.
+* `E_EMAIL_LOG_DI_SISTEMA` — il verbo delle mail d'azienda riceve una mail di sistema.
 
 ---
 
-### Collegamento a outbox
+### Test
 
-Il campo `email_outbox_id` collega il log alla bozza che lo ha generato (se l'invio e' passato dall'outbox). Per invii diretti (senza anteprima, es. reset password self-service) il campo e' NULL.
+* `db/pgtap/config/test-email-log-registro-immutabile-v1.sql` — che cosa cambia e che cosa no, l'esito finale.
+* `db/pgtap/config/test-email-esito-v1.sql` — il verbo dell'esito: chi può, la bozza, gli eventi sui documenti.
+* `db/pgtap/config/test-fn-email-sistema.sql` — la porta delle mail di sistema, e gli stati ammessi come esito.
+* `db/pgtap/dbops/test-vw-email-da-guardare.sql` — la coda.
+* `db/pgtap/rls/test-rls-email-ambito-reparto-operatore.sql` — chi vede che cosa.
 
 ---
 
-### Indici principali
+### Note di migrazione
 
-* `(stato, prossimo_tentativo)` -- per il command di retry
-* `(ambito, unita_organizzativa_id)` -- per filtro reparto
-* `pratica_id` -- per consultazione dalla pratica
-* `auth_user_id` -- per filtro operatore destinatario
+* 2026-09-06 — l'ambito diventa una regola del database; nascono le due funzioni delle mail di sistema.
+* 2026-09-11 — nasce `SIMULATA`. Prima il ramo di sviluppo scriveva `SENT`, cioè una consegna mai avvenuta.
+* 2026-12-20 — con la mail del documento stampato: la controparte, il registro immutabile, l'esito finale in una sede,
+  il verbo dell'esito per le mail d'azienda, la posta dentro un'azienda scelta, la lettura allargata.
+
+---
+
+{% include-markdown "signature-core.md" %}

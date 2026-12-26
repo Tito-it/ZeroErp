@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.soggetti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,7 +57,8 @@ Non c'è una regola scritta per natura nel codice: ogni regola legge un campo de
 
 Anche gli indirizzi obbligatori, i titoli IVA e i ruoli ammessi dipendono dalla natura, nelle loro tabelle.
 
-La natura **può mancare**. Un soggetto senza natura non ha una regola da leggere: i guard di CF e P.IVA, del
+La natura **può mancare**, ma senza natura il soggetto non riceve ruoli (salvo quello dei processi
+automatici). Un soggetto senza natura non ha una regola da leggere: i guard di CF e P.IVA, del
 formato e del sesso tacciono. Il regime PA no: un flag a `S` senza natura è rifiutato, perché cambia la fattura.
 
 ---
@@ -115,8 +116,8 @@ trigger differiti controllano il risultato alla conferma dell'operazione, non ri
 * gli indirizzi che la natura pretende (`trgfn_soggetti_guard_indirizzi_required`);
 * i dati societari, se la natura li pretende (`trgfn_soggetti_guard_dati_societari_required`);
 * dopo un cambio di natura, la forma giuridica ammessa dalla natura nuova
-  (`trgfn_soggetti_guard_forma_giuridica_natura`) e gli indirizzi che ogni ruolo del soggetto pretende sulla
-  natura nuova (`trgfn_soggetti_guard_obbligatori_ruoli`).
+  (`trgfn_soggetti_guard_forma_giuridica_natura`) e gli indirizzi che ogni ruolo del soggetto, fra quelli che chi
+  agisce vede, pretende sulla natura nuova (`trgfn_soggetti_guard_obbligatori_ruoli`).
 
 Per questo le porte di creazione restituiscono un soggetto che la stessa operazione deve ancora completare.
 
@@ -138,7 +139,8 @@ Per questo le porte di creazione restituiscono un soggetto che la stessa operazi
 ### Spegnere, cancellare, storicizzare
 
 * **Un soggetto non si spegne** (`attivo` a falso) finché ha un ruolo acceso (`E_SOGGETTO_RUOLI_ACCESI`, letto da
-  `anagrafiche.vw_soggetti_ruoli_stato`), risorse umane o titoli IVA attivi, istanze o pratiche. Le sue parti
+  `anagrafiche.vw_soggetti_ruoli_stato`; `E_MODIFICA_RISERVATA_AMMINISTRATORE` se i ruoli accesi sono solo di aziende che chi agisce non
+  vede), risorse umane o titoli IVA attivi, istanze o pratiche. Le sue parti
   (contatti, dati societari, indirizzi, legami dei conti) non lo fermano: restano col soggetto spento. Il racconto
   intero sta nella scheda di
   [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi).

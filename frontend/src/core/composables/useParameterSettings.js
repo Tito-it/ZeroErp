@@ -16,7 +16,8 @@
 import { useParametersStore } from '../../stores/parameters'
 
 // Scope override consentiti dal backend (allineati a backend/apps/core/api/views_parameters.py).
-// PARAMETER_SCOPE.USER              → override personale (default)
+// PARAMETER_SCOPE.USER              → override personale (default). Con
+//                                     `djangoUserId`, di un altro utente (admin)
 // PARAMETER_SCOPE.EMITTENTE         → override aziendale (riservato admin)
 // PARAMETER_SCOPE.CATEGORIA_CLIENTE → override per categoria cliente (riservato
 //                                     admin, richiede `categoriaClienteId`;

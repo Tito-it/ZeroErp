@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_righe_guard_erogazione_perimetro.md" %}
 # ⚙️ Funzione `trgfn_righe_guard_erogazione_perimetro`
 
 ```sql

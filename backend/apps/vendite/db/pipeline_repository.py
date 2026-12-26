@@ -16,6 +16,7 @@ from typing import Any, cast
 
 from django.db import connection, transaction
 
+from apps.config.sorgenti import SORGENTE_FATTURA
 from apps.core.api.constants import DEFAULT_LIMIT, DEFAULT_LIMIT_EVENTI, MAX_LIMIT
 from apps.core.db._helpers import (
     predicato_giorno_operativo,
@@ -60,6 +61,9 @@ from apps.vendite.types import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Il tipo di fondo dei task fondi quando la configurazione dello step non lo dice.
+TIPO_FONDO_DEFAULT = "F_F_ADD_ACC"
 
 # Firma delle segnalazioni scritte dal BACKEND sulle fatture (marcatura di
 # fallimento di un task per-fattura). Serve a distinguerle da quelle dei task
@@ -2176,6 +2180,81 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 [qta, iva_id, kit_qta, self._to_jsonb_param(meta), riga_id],
             )
 
+    # Scopo: Riepilogo IVA e totali di UNA fattura, dalle sue righe
+    #        (`vendite.fn_ricalcola_fattura`). Il gemello per lotto e'
+    #        `run_ricalcola_iva_lotto_task`: questo serve a chi ha cambiato
+    #        l'IVA di alcune fatture sole (il consumo del plafond, K-19).
+    # ⛔ Solo prima del congelamento: dopo, la funzione rifiuta.
+    def ricalcola_fattura(self, fattura_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT vendite.fn_ricalcola_fattura(%s)", [fattura_id])
+
+    # Scopo: Il piano rate di UNA fattura, da `totale_a_pagare`
+    #        (`vendite.fn_genera_scadenze_fattura`, DELETE + INSERT).
+    # ⚠️ A differenza di `run_genera_scadenze_lotto_task` il rifiuto SOLLEVA:
+    #    qui non c'e' un esito parziale da raccontare, decide chi chiama.
+    def genera_scadenze_fattura(self, fattura_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT deleted_rows, inserted_rows"
+                "  FROM vendite.fn_genera_scadenze_fattura(%s)",
+                [fattura_id],
+            )
+
+    # Scopo: Indirizzi e intestazione di UNA fattura, dalle due sorelle che
+    #        `fn_snapshot_fattura_lotto` chiama per ogni fattura del lotto.
+    # ⚠️ A differenza del wrapper di lotto il rifiuto SOLLEVA (un indirizzo
+    #    obbligatorio che manca): qui non c'e' un esito parziale.
+    def snapshot_fattura(self, fattura_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT * FROM vendite.fn_snapshot_indirizzi_fattura(%s)", [fattura_id])
+            cursor.execute(
+                "SELECT * FROM vendite.fn_snapshot_intestazione_fattura(%s)", [fattura_id])
+
+    # Scopo: Lo stato fiscale di UNA fattura, dal suo verbo di processo.
+    def proietta_stato_fattura(self, fattura_id: int, stato_doc_fiscale_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT vendite.fn_fattura_proietta_stato(%s, %s)",
+                [fattura_id, stato_doc_fiscale_id],
+            )
+
+    # Scopo: I fondi di UNA fattura: crea le sorgenti della sua chiave e le
+    #        applica a lei. Ritorna quanti fondi ha applicato.
+    # ⛔ Non le due madri di lotto (`fn_genera_fondi_fattura_lotto`,
+    #    `fn_applica_fondi_lotto`): il loro scope e' OGNI fattura del lotto, e
+    #    dopo la numerazione scriverebbero fondi su documenti congelati.
+    # ⚠️ Due istruzioni: la seconda deve vedere le sorgenti create dalla prima.
+    # ⚠️ Un tipo di fondo che non si risolve arriva NULL alla generazione, che
+    #    lo rifiuta: non e' un «nessun fondo».
+    def applica_fondi_fattura(
+        self, fattura_id: int, *, tipo_fondo_codice_interno: str = TIPO_FONDO_DEFAULT,
+    ) -> int:
+        applicati = 0
+        with connection.cursor() as cursor:
+            for funzione, figlia in (
+                ("vendite.fn_genera_fondi_fattura_source", ""),
+                ("vendite.fn_applica_fondi_fattura", "f.id,"),
+            ):
+                cursor.execute(
+                    f"""
+                    SELECT {funzione}(
+                               f.billing_account_id, f.utility_id, f.tipo_doc_fiscale_id,
+                               f.emittente_soggetto_ruolo_id, f.valuta_id, {figlia}
+                               (SELECT t.id FROM vendite.tipi_fondi_fattura t
+                                 WHERE t.codice_interno = %s AND t.attivo IS TRUE
+                                 ORDER BY t.id LIMIT 1))
+                      FROM vendite.fatture f
+                     WHERE f.id = %s
+                    """,  # noqa: S608 — nomi di funzione letterali qui sopra
+                    [tipo_fondo_codice_interno, fattura_id],
+                )
+                row = cursor.fetchone()
+                assert row is not None
+                applicati = int(row[0] or 0)
+        return applicati
+
     # Scopo: Wrapper su `anagrafiche.fn_consuma_plafond_titolo_iva_righe`: il
     #        consumo per un GRUPPO di righe che si spezzano insieme (i
     #        componenti di un kit, D-5; una riga sciolta e' un gruppo di uno).
@@ -2254,7 +2333,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         self,
         *,
         lotto_id: int,
-        tipo_fondo_codice_interno: str = "F_F_ADD_ACC",
+        tipo_fondo_codice_interno: str = TIPO_FONDO_DEFAULT,
     ) -> dict[str, int]:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2293,7 +2372,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         self,
         *,
         lotto_id: int,
-        tipo_fondo_codice_interno: str = "F_F_ADD_ACC",
+        tipo_fondo_codice_interno: str = TIPO_FONDO_DEFAULT,
     ) -> dict[str, int]:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2739,14 +2818,36 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         assert row is not None
         return int(row[0])
 
+    # Scopo: Accoda la stampa di UNA fattura (la chiusura di una correzione).
+    #        Ritorna True se la riga e' nata, False se una riga viva la copre.
+    # ⛔ Non `accoda_stampe_lotto`: rimetterebbe in coda tutte le fatture del
+    #    lotto, e ristamperebbe documenti che nessuno ha toccato.
+    # ⚠️ `lotto_id` dal ponte, come fa la funzione di lotto. Il tipo resta NULL:
+    #    lo deduce la risoluzione al drenaggio.
+    def accoda_stampa_fattura(self, fattura_id: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO vendite.fatture_stampa_coda
+                       (sorgente_tipo_id, sorgente_id, lotto_id)
+                SELECT s.id, lf.fattura_id, lf.lotto_id
+                  FROM vendite.fatturazione_lotti_fatture lf
+                  JOIN config.sorgenti s ON s.codice_interno = %s
+                 WHERE lf.fattura_id = %s
+                ON CONFLICT DO NOTHING
+                """,
+                [SORGENTE_FATTURA, fattura_id],
+            )
+            return cursor.rowcount > 0
+
     # ══════════════════════════════════════════════════════════
     #  CODA STAMPA — drenaggio worker (outbox, Fase C C-2b/C-2d)
     #  `accoda_stampe_lotto` (sopra) POPOLA la coda; questi metodi la
     #  DRENANO. Owner unico del vocabolario stati coda (costanti sotto,
     #  CHECK chk_fatture_stampa_coda_stato).
-    #  ⚠️ La tabella NON ha trigger audit (verificato sul DDL G1): ogni
-    #  UPDATE di stato setta data_update/user_update ESPLICITAMENTE —
-    #  data_update è anche il claimed_at su cui ragiona il reaper.
+    #  ⚠️ `data_update` la scrive il trigger di audit a ogni UPDATE
+    #  (`script.trgfn_audit_data_user_generic`), qui non si nomina: è anche
+    #  il claimed_at su cui ragiona il reaper.
     # ══════════════════════════════════════════════════════════
 
     # Stati della coda stampa (CHECK chk_fatture_stampa_coda_stato). Unica
@@ -2759,8 +2860,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
 
     # Scopo: Reaper delle righe rimaste IN_CORSO oltre `stale_minuti` (worker
     #        morto a metà render). `data_update` di una riga IN_CORSO == istante
-    #        del claim (settato esplicitamente dal claim, nessun trigger audit
-    #        sulla tabella), quindi funge da claimed_at. Soglia larga (≫ tempo
+    #        del claim (la scrive il trigger di audit), quindi funge da
+    #        claimed_at. Soglia larga (≫ tempo
     #        di un render) → nessun doppio-render su un worker semplicemente
     #        lento. Ogni recupero INCREMENTA `tentativi` (il render interrotto È
     #        un tentativo consumato): una riga il cui render uccide il worker —
@@ -2839,6 +2940,17 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             ])
             return rows_to_list(cursor)
 
+    # Scopo: «questa riga di coda c'è ancora?» L'apertura di una correzione e il
+    #        recupero dei numeri cancellano le righe della fattura, anche quelle
+    #        già IN_CORSO: il lavoro è ritirato, e chi l'ha preso lo lascia.
+    def stampa_in_coda(self, coda_id: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM vendite.fatture_stampa_coda WHERE id = %s)",
+                [int(coda_id)],
+            )
+            return bool(fetchone_scalar(cursor))
+
     # Scopo: C-2d — backstop numerazione: garantisce che la fattura sia
     #        numerata PRIMA del render (rende impossibile un PDF non numerato,
     #        D-1 al livello più forte). Delega a `fn_numera_fattura_opz_emessa`,
@@ -2855,7 +2967,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
 
     # Scopo: Marca una riga di coda come completata (FATTO) col documento
     #        prodotto; azzera `ultimo_errore` (esito pulito dopo eventuali
-    #        tentativi precedenti falliti). data_update esplicito (no trigger).
+    #        tentativi precedenti falliti).
     def marca_stampa_fatto(self, coda_id: int, documento_id: int) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2874,11 +2986,13 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        far mai fallire la registrazione dell'errore su detail esotici) e
     #        decide lo stato risultante — `ERRORE` (terminale) raggiunta la
     #        soglia, altrimenti `PENDING` (riprovabile al PROSSIMO giro del
-    #        worker, non nello stesso). data_update esplicito (no trigger).
-    #        Ritorna lo stato risultante ('ERRORE'|'PENDING').
+    #        worker, non nello stesso).
+    #        Ritorna lo stato risultante ('ERRORE'|'PENDING'), o None se la riga
+    #        non c'è più: il lavoro è stato ritirato (vedi `stampa_in_coda`), e
+    #        non è un guasto da sollevare.
     def marca_stampa_errore(
         self, coda_id: int, *, errore: dict[str, Any], soglia_tentativi: int,
-    ) -> str:
+    ) -> str | None:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -2901,8 +3015,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 ],
             )
             row = cursor.fetchone()
-            assert row is not None
-            return str(row[0])
+            return None if row is None else str(row[0])
 
     # Scopo: Contatori della coda stampa per il monitoraggio (C-5) — conteggi
     #        per stato, opzionalmente ristretti a un lotto o a un mese di
@@ -3281,6 +3394,31 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             assert row is not None
         return row[0]
 
+    # Scopo: quante fatture del gruppo che sta per disfarsi verranno SVUOTATE e
+    #        conservate invece che cancellate: sono passate da un recupero dei
+    #        numeri e hanno gia' una stampa. I verbi del reset non lo rendono
+    #        (`deleted_fatture` conta le sole cancellate), e senza l'operatore
+    #        non sa dove e' finita la fattura che manca al conto.
+    # ⛔ La regola e' di `vendite.fn_fatture_da_conservare`, la stessa che i verbi
+    #    leggono: qui si conta e basta.
+    # ⚠️ Si chiede PRIMA del verbo, che poi le svuota e le sgancia dal lotto.
+    #    `fattura_id=None` = il lotto intero. ⚠️ Il gruppo dev'essere quello che
+    #    si disfa insieme: per «togli la fattura» e' lei sola, non il lotto.
+    def _conta_fatture_da_conservare(
+        self, lotto_id: int, fattura_id: int | None = None,
+    ) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT cardinality(vendite.fn_fatture_da_conservare(ARRAY("
+                "  SELECT lf.fattura_id FROM vendite.fatturazione_lotti_fatture lf"
+                "   WHERE lf.lotto_id = %s"
+                "     AND (%s::bigint IS NULL OR lf.fattura_id = %s))))",
+                [lotto_id, fattura_id, fattura_id],
+            )
+            row = cursor.fetchone()
+            assert row is not None
+        return int(row[0])
+
     # Scopo: ANNULLA un lotto che si trova in DRAFT: porta il lotto ad
     #        ANNULLATA/CHIUSO, elimina le sue fatture pre-fiscali (non
     #        numerate) e libera le attivita'. Non «riporta a bozza»: il nome
@@ -3289,6 +3427,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        ritirato (D-I, 2026-11-24): questo metodo lo chiama solo
     #        l'endpoint `reset-draft`, verbo dell'operatore.
     def annulla_lotto_da_draft(self, lotto_id: int) -> AnnullaLottoDaDraftResult:
+        conservate = self._conta_fatture_da_conservare(lotto_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT updated_lotti, updated_attivita, deleted_fatture, deleted_righe "
@@ -3302,6 +3441,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "updated_attivita": int(row[1]),
             "deleted_fatture": int(row[2]),
             "deleted_righe": int(row[3]),
+            "fatture_conservate": conservate,
         }
 
     # Scopo: RIPORTA A BOZZA un lotto gia' lavorato perche' si possa correggere
@@ -3317,6 +3457,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        (la selezione scarta le gia' emesse) e il cruscotto competenza
     #        continuerebbe a contarle come fatturate.
     def riporta_lotto_a_draft(self, lotto_id: int) -> RiportaLottoADraftResult:
+        conservate = self._conta_fatture_da_conservare(lotto_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT updated_lotti, updated_attivita, deleted_fatture, "
@@ -3333,6 +3474,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "deleted_righe": int(row[3]),
             "riemesse_attivita": int(row[4]),
             "annullati_task_run": int(row[5]),
+            "fatture_conservate": conservate,
         }
 
     # Scopo: Il lotto e' stato riportato a bozza e non ha ancora rifatto il giro?
@@ -3378,6 +3520,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         lotto_id: int,
         fattura_id: int,
     ) -> EliminaFatturaDaLottoResult:
+        conservate = self._conta_fatture_da_conservare(lotto_id, fattura_id)
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT updated_attivita, deleted_fatture, deleted_righe, riemesse_attivita "
@@ -3391,6 +3534,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "deleted_fatture": int(row[1]),
             "deleted_righe": int(row[2]),
             "riemesse_attivita": int(row[3]),
+            "fatture_conservate": conservate,
         }
 
     # Scopo: toglie UN documento dal giro di fatturazione — una SELECT sola

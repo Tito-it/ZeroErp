@@ -43,7 +43,7 @@
 --   vendite/test-preventivo-scadenza-v1). Il fuso a ovest viene prima del
 --   contesto: l'operatore deve nascere nel giorno piu' vecchio del test.
 --
--- Elenco test (plan 18):
+-- Elenco test (plan 19):
 --   1) contrasto: can_edit_righe vero in bozza, falso in emissione
 --   2) contrasto: la riga del preventivo emesso non si scrive (E_RIGA_DOC_NON_BOZZA)
 --   3) contrasto: motivo_fermo DOC_BOZZA, IN_ATTESA_ACCETTAZIONE, RIGA_RESIDUA
@@ -62,6 +62,9 @@
 --  16) ⭐ is_abortito su RIFIUTATO: il guard dell'annullo parla per primo
 --  17) ⭐ accettazione su RIFIUTATO: la Regola 3 ferma il rifiuto dello scaduto
 --  18) ⭐ accettazione su EMESSO: annullato l'ordine, il preventivo EVASO va a EMESSO
+--  19) l'annullo dal verbo del preventivo con l'ordine vivo: la frase dice il numero
+--      (rev 2026-12-20, brief-db-revisione-script C2-1: la check porta i `valori`,
+--      20261220-08; prima la frase usciva col «%s» letterale)
 --
 -- ⚠️ Il 12 e' verde anche senza i changeSet del giro: e' la meta' del trigger,
 --   che riconosce la bozza dallo stato iniziale dal 20261113-40 (D-LOCK). La
@@ -77,7 +80,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(18);
+SELECT plan(19);
 
 -- ============================================================
 -- Gli attrezzi
@@ -394,6 +397,32 @@ SELECT is(
     pg_temp.stato(pg_temp.p('evaso_marca'))::text,
     'EMESSO',
     '18. con accettazione su EMESSO, annullato l''ordine, il preventivo EVASO va a EMESSO'
+);
+
+-- ============================================================
+-- 19) La frase dell'annullo rifiutato, dalla strada del backend
+-- ============================================================
+-- vendite.fn_annulla_preventivo passa per vendite.fn_documento_ritira_legami,
+-- che solleva il primo motivo di fn_check_preventivo_annullabile con
+-- script.fn_raise_primo_motivo_se_presente: la frase ha i soli `valori` del
+-- motivo. Le marche sono tornate al loro posto (is_abortito su ANNULLATO).
+CREATE FUNCTION pg_temp.frase_di(p_sql text, OUT codice text, OUT frase text)
+LANGUAGE plpgsql AS $f$
+BEGIN
+    EXECUTE p_sql;
+EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS codice = CONSTRAINT_NAME, frase = MESSAGE_TEXT;
+END $f$;
+
+SELECT ok(
+    (SELECT e.codice = 'E_PREV_ORDINE_GIA_GENERATO'
+            AND e.frase LIKE 'Preventivo ' || p.numero || ':%'
+            AND e.frase NOT LIKE '%\%s%'
+       FROM vendite.preventivi p
+      CROSS JOIN LATERAL pg_temp.frase_di(format(
+                'SELECT vendite.fn_annulla_preventivo(%s, 0)', p.id)) e
+      WHERE p.id = pg_temp.p('smistato')),
+    '19. annullo del preventivo con l''ordine vivo, dal verbo: E_PREV_ORDINE_GIA_GENERATO, e la frase dice il numero del preventivo'
 );
 
 SELECT * FROM finish();

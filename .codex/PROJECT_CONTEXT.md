@@ -3,49 +3,13 @@
 > Questo file è pensato per essere letto all'inizio di ogni sessione Claude Code,
 > su qualsiasi server (DB o backend). Integra AGENTS.md con lo stato corrente del progetto.
 >
-> Ultima revisione: 2026-12-19, notte, dopo il commit (reseller: il giro 2 è applicato da Tid, pgTAP verdi, verifica fatta, doc rigenerata, committato; riparte il team BE/FE col §6.5).
-> Ultima revisione: 2026-12-19, notte (reseller: giro 2, il censimento prima del giro è fatto; un reseller per azienda, D-R-24 … D-R-28 decise, range occupato).
-> Ultima revisione: 2026-12-19 (canone: due pezzi nello stesso mese; la chiave del contratto passa al giorno, `segment_key` a 256, il test BE allineato; il brief è chiuso e archiviato in `work-done/2026/brief-db-canone-due-pezzi-nello-stesso-mese.md`).
-> Ultima revisione: 2026-12-19 (reseller: il giro 1 è applicato, verde e committato; decise D-R-10 … D-R-16, il collegamento ruolo–azienda del giro 2).
-> Ultima revisione: 2026-12-18 (il giro DB del reseller è scritto e provato sullo scratch, da applicare; prima, lo stesso giorno: il privato non ammette titoli IVA, brief chiuso e archiviato in `work-done/2026/brief-db-titoli-iva-privato-senza-104.md`).
-> Ultima revisione: 2026-12-18 (listino: il brief della versione chiusa dalle date è chiuso e archiviato da Tid; il giro a video passa al §8 del collaudo dei listini, il limite del §17.8 a un brief nuovo, `brief-db-canone-due-pezzi-nello-stesso-mese`).
-> Ultima revisione: 2026-12-18 (listino: R-G2-2-BE, il builder dell'offerta in forma 4 e le chiavi della colonna «Prezzi bloccati», fatta; riparte Tid col giro a video).
-> Ultima revisione: 2026-12-18 (secondo fattore per chi entra per un'azienda, D-M5: R-BE-6 chiusa senza codice; il brief è chiuso e archiviato in `work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md`, il collaudo a video passa nel copione dell'area clienti, §4-bis).
-> Ultima revisione: 2026-12-18 (revisione di `pagamenti` archiviata da Tid; resta aperto solo il collaudo a video, nel suo copione).
-> Ultima revisione: 2026-12-18 (secondo fattore per chi entra per un'azienda, D-M5: misurato il costo; D-SF-8, la lista «Altri accessi» calcolata prima delle colonne, applicata; ripartono Tid col collaudo a video e il BE/FE con R-BE-6).
-> Ultima revisione: 2026-12-18 (revisione di `pagamenti`: R-CH-1 … 3 fatte dal BE/FE, riviste e committate; riparte Tid col collaudo a video).
-> Ultima revisione: 2026-12-18 (listino: la frase nell'offerta stampata, forma 4, applicata con le copie; riparte il BE col builder dell'offerta in forma 4).
-> Ultima revisione: 2026-12-18 (listino: R-G2-1, la colonna «Prezzi bloccati» nelle liste, scritta e provata; la frase nell'offerta stampata aspetta D-11 e D-12 di Tid).
-> Ultima revisione: 2026-12-17 (revisione di `pagamenti`: suite intera fatta, copione del collaudo riscritto, decisioni marcate nel brief degli incassi; applicato `20261217-31`; riparte il BE/FE con R-CH-1 … 3, poi Tid col collaudo a video).
-> Ultima revisione: 2026-12-17 (revisione di `pagamenti`: i presidi scritti, solo pgTAP; resta la chiusura, riparte Tid con la suite intera).
-> Ultima revisione: 2026-12-17 (revisione di `pagamenti`: il giro dei metadati e R-DB-G5-1, i `null` annidati, applicati, pgTAP verdi; restano i presidi e la chiusura).
-> Ultima revisione: 2026-12-17 (listino: la metà BE/FE del giro 2 fatta; riparte la sessione DB con la colonna nelle liste e la frase nell'offerta stampata, a Tid il giro a video).
-> Ultima revisione: 2026-12-17 (listino: il giro 2, il contratto segue il listino, applicato, pgTAP verdi; riparte il team BE/FE).
-> Ultima revisione: 2026-12-17 (listino: ricadute BE/FE del giro 1b fatte; riparte la sessione DB col giro 2, resta a Tid il giro a video).
-> Ultima revisione: 2026-12-17 (listino: il giro 1b, che ritira lo stato CHIUSA, applicato, pgTAP verdi; riparte il team BE/FE).
-> Ultima revisione: 2026-12-16 (revisione di `pagamenti`: ricadute BE/FE del giro 5 fatte e riviste; riparte la sessione DB col giro dei metadati).
-> Ultima revisione: 2026-12-16 (revisione di `pagamenti`: giro 5 applicato; ricadute BE/FE sbloccate, R-G5-1 urgente).
-> Ultima revisione: 2026-12-16 (listino: la metà BE/FE del giro 1a, R-2 e R-3 fatte; riparte la sessione DB col giro 1b).
-> Ultima revisione: 2026-12-16 (revisione di `pagamenti`: ricadute BE/FE del giro 4b fatte; riparte la sessione DB col giro 5).
-> Ultima revisione: 2026-12-16 (revisione di `pagamenti`: giro 4b applicato, ricadute BE/FE sbloccate).
-> Ultima revisione: 2026-12-16 (listino: il giro 1a, la versione finita dalle date e i prezzi dei kit col periodo del legame, applicato, pgTAP verdi; giro 0 verde come app).
-> Ultima revisione: 2026-12-16 (listino: il giro 0, sconto e periodicità del contratto sui canoni, applicato; deciso che il contratto segue il listino e non una sua versione, salvo i prezzi bloccati).
-> Ultima revisione: 2026-12-15 (listino: il brief della versione chiusa dalle date corretto, decise tutte le decisioni D-1…D-6).
-> Ultima revisione: 2026-12-15 (revisione di `pagamenti`: R-DB-3, la sede unica della capienza e R-V-2 chiusi; deciso Q28 (a), il giro 3 è chiuso e applicato).
-> Ultima revisione: 2026-12-15 (`anagrafiche`: il brief dei difetti emersi scrivendo le pagine è chiuso e archiviato in `work-done/2026/brief-db-revisione-anagrafiche-fix.md`, senza residui).
-> Ultima revisione: 2026-12-15 (revisione di `pagamenti`: R-DB-3, la sede unica della capienza e R-V-2 chiusi; riparte la sessione DB col giro 3).
-> Ultima revisione: 2026-12-14 (revisione di `pagamenti`: giri 1, 2a e 2b chiusi; riparte il team BE/FE con R-G2b, aperta Q27).
-> Ultima revisione: 2026-12-14 (gli accessi e l'area clienti: il brief dei residui è chiuso e archiviato; della voce resta D-M6).
-> Ultima revisione: 2026-12-13 (piano PrimeVue: ridotto al vivo, il chiuso nell'archivio `work-done/2026/piano-migrazione-primevue-5-storia.md`).
-> Ultima revisione: 2026-12-13 (registro dei residui: le voci chiuse passano all'archivio `work-done/2026/registro-residui-aperti-storia.md`).
-> Ultima revisione: 2026-12-13 (magazzino: la revisione dello schema è chiusa e archiviata, con la guida nuova; i residui in «Aperto — Media priorità»).
-> Ultima revisione: 2026-12-13 (listino: aperto il brief della versione chiusa dalle date, il residuo del verbo di chiusura vi passa).
-> Ultima revisione: 2026-12-12 (fatturazione: i diagrammi di stato del lotto e del task-run nella guida, il residuo è chiuso).
-> Ultima revisione: 2026-12-12 (`anagrafiche`: scritte le pagine `manual/` mancanti, aperto il brief dei difetti emersi).
-> Ultima revisione: 2026-12-12 (revisione dello schema `pagamenti`: censimento e giro 0 della documentazione fatti, decisioni di Tid attese).
-> Ultima revisione: 2026-12-12 (magazzino: il §16.9 e la Q27 sono scritti, provati e verificati, da applicare).
-> Ultima revisione: 2026-12-12 (il brief dei permessi sui sotto-oggetti è archiviato: prova a video fatta, D-SO-17 costruita).
-> Ultima revisione: 2026-12-12 (gli accessi e l'area clienti: il brief DB chiuso e archiviato, la suite pgTAP intera verde; i residui in un brief nuovo; a zero i `var(--p-*)` fuori da `theme.css`).
+> In testa c'è **una riga di revisione per cantiere in corso**, l'ultima: quella nuova **sostituisce** la precedente
+> dello stesso cantiere, e alla chiusura del cantiere si toglie. Il racconto sta nel brief. Le righe fino al
+> 2026-12-25 sono nell'archivio
+> [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
+>
+> Ultima revisione: 2026-12-25, alla chiusura di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: `20261224-55 … -63` e due CSV applicati da Tid, scratch ricostruito da zero, pgTAP verdi, doc rigenerata, committato su richiesta di Tid; `script.fn_trova_indirizzo` cerca prima il tipo e poi il livello, `script.fn_resolve_indirizzo_slot` applica il ripiego dello slot, la fattura accetta il domicilio fiscale, il dettaglio della ricerca mostra la sede delle società, ritirate `fn_get_indirizzo`, `fn_get_indirizzo_by_soggetto` e `fn_get_indirizzi_by_ruolo`; al BE uno smoke da adeguare, non bloccante; riparte Tid col via a Q-S-17 e le due domande di Q-S-11: `brief-db-revisione-script` §5.6 e §5.7).
+> Ultima revisione: 2026-12-25, dopo l'analisi di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: storia riletta, lettori censiti, due controesempi provati sullo scratch in `ROLLBACK`; **niente scritto nel database**; riparte Tid con D-IN-1 … D-IN-4: `brief-db-revisione-script` §5.7).
 
 ## Identità del Progetto
 
@@ -84,7 +48,7 @@
 - **Server backend**: Django, accessibile via VSCode SSH
 - **Branch centrale**: `Tito-dev` (integrazione); branch di lavoro: `dev/db-tid` e `dev/backend-tid`
 - **Flusso PR**: branch lavoro → `Tito-dev` → `main`
-- **CI**: due workflow — `ci.yaml` (build+docker+docs) e `ci-validate.yaml` (test backend+DB)
+- **CI**: `ci.yaml` (build, docker, docs), `ci-validate.yaml` (test backend e DB), `ci-frontend.yaml`, `cla.yaml`
 
 ## Struttura Repository
 
@@ -116,7 +80,9 @@ ZeroErp/
 │   └── changelog/migrations_v2/  # Tutte le migrazioni Liquibase
 │       ├── 00_schema/        # DDL tabelle
 │       ├── 20_code/          # Funzioni, trigger, viste
+│       ├── 70_dati_sistema/  # Dati di sistema
 │       ├── 80_data/          # Seed dati
+│       ├── 85_pgagent/       # Job pgAgent
 │       └── 90_end/           # Indici FK (apply_fk_index_policy)
 ├── db/pgtap/                 # Test DB con pgTAP
 ├── docs/it/                  # Documentazione MkDocs
@@ -169,47 +135,6 @@ apps/<dominio>/
 └── tests/
     ├── api/
     └── services/
-```
-
-## Pattern Backend Chiave
-
-### Error handling
-```python
-# In services: usa ServiceError
-from apps.core.services.error_manager import ErrorManager, ServiceError
-
-# Guard su valori richiesti:
-ErrorManager.require(value is not None, "CODICE_ERRORE", "messaggio")
-assert value is not None  # sempre dopo require, per il type checker (mypy, in CI dal 2026-10-08)
-
-# In views: NON catturare Exception generici
-# Il middleware apps/core/middleware/api_exception_middleware.py gestisce il fallback
-```
-
-### Endpoint API (pattern uniforme)
-```python
-from apps.core.api.endpoint_helpers import handle_post_json
-
-# Usa handle_post_json per parsing input + error envelope uniforme
-```
-
-### Accesso DB
-```python
-# Dopo fetchone() aggiungere sempre guard:
-row = cursor.fetchone()
-if not row:
-    raise ServiceError(...)
-# oppure: assert row is not None
-```
-
-### Commenti Python (obbligatori)
-```python
-# Scopo: descrizione sintetica della funzione/metodo
-def nome_metodo(self, ...):
-    ...
-
-# Per metodi complessi (pipeline, transazioni, dispatch):
-# Scopo: obiettivo, perimetro e risultato atteso dettagliati
 ```
 
 ## Stato del Progetto — cantieri
@@ -276,30 +201,58 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 ### 🟡 Altri cantieri aperti
 
-- ⏳ **Accessi, il collaudo a video di D-5** (la veste spenta chiude solo le sue sessioni): `work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md`, da eseguire. Il brief (`work-done/2026/brief-be-accessi-credenziale-e-vesti.md`) è archiviato dal 2026-11-27. ⚠️ Riletto il 2026-12-06: costruisce le persone con l'invito allo shop e prova «Disattiva accesso shop», ritirati il 2026-12-04; va riallineato sulla veste `CLIENTE` prima di eseguirlo.
-- 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine** (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): portale e shop non sono più due porte; la visibilità la decide il soggetto, non il canale; privati e partite IVA si iscrivono da sé con la conferma dell'email; l'email resta la chiave, protegge il secondo fattore. Il brief DB unico è **chiuso e archiviato** il 2026-12-12 (`work-done/2026/brief-db-accessi-area-clienti.md`, con l'archivio `-storia`), con la suite pgTAP intera verde; i suoi residui sono in § «Aperto — Media priorità». L'analisi resta aperta per D-M6 (aspetta il cantiere del negozio) e per la riscrittura della guida multi-face.
-- 📝 **Le righe del documento: posizione, descrizione e note fino alla fattura** (`work-in-progress/brief-db-righe-documento-posizione-descrizione-note.md`, aperto il 2026-12-07; la storia in `work-done/2026/brief-db-righe-documento-posizione-descrizione-note-storia.md` dal 2026-12-09): la posizione la decide il DB, la descrizione a 200 e le note di riga viaggiano lungo la catena fino alla fattura, un solo flag `in_stampa` su tutte le famiglie di note. Giri 1 e 2 (lotti A, B, C, V-C-1) applicati e committati il 2026-12-08/09. Lotto D (i sei template standard che stampano le note, §13) verificato, applicato e verde il 2026-12-09 (`20261208-57 … -59`), con la guida `righe-del-documento` e le note di riga nella revisione dell'offerta (`20261208-60`), tutto committato. Le righe 6 (le note nei dati della stampa, i sei builder nella forma nuova), 2 (lo spostamento di una riga: rotte e frecce a video) e 2-bis (i codici d'errore nuovi) del §7 sono fatte e committate il 2026-12-09, come D-SP-1 (a), lo spostamento per direzione, e le righe 3, 5 e 5-bis; le righe 4 (la descrizione modificabile, reso compreso) e 7 (le guide) sono fatte, provate a video e committate il 2026-12-10. Lo script una tantum delle copie è lanciato e le stampe provate (Tid, 2026-12-10). La D-SP-2 (a), il pannello di smistamento nell'ordine del documento, è decisa e fatta il 2026-12-10. Riparte la sessione DB col ritiro di `fn_documento_riga_sposta` e col giro della testa del kit in fattura (§15.4), poi il team BE/FE con la sua metà del kit.
-- 📝 **Il test di ruolo delle policy, calcolato una volta per istruzione** (`work-in-progress/brief-db-policy-test-di-ruolo-una-volta-per-istruzione.md`, aperto il 2026-12-09): il cancello della veste scritto nudo nelle policy (`current_setting('app.ruolo_applicativo', true) = '…'`) fa stimare ogni tabella sotto policy allo ~0,2% delle righe, e i piani con più tabelle sotto policy degenerano (il cruscotto di competenza rilegge `attivita_fatturabili` a ogni gruppo). La cura, la stessa forma del perimetro (una sottoquery scalare), è provata in transazione annullata su dbdev: 209 policy su 186 tabelle. Costruito, applicato e committato il 2026-12-09; l'`EXPLAIN` del cruscotto come app è rifatto il 2026-12-10 e la rilettura è sparita (§6-sexies). Resta aperto per le tre cose ancora lente nel cruscotto (§7: il filtro sull'emittente di `vw_dash_competenza_attivita`, con la cura provata; `fn_sorgente_documento`; `fn_resolve_registro_documento`): riparte la sessione DB.
-- 📝 **Clienti: i temi aperti** (`work-in-progress/clienti-temi-aperti.md`, aperto, non iniziato, 2026-12-06): subentro e disdetta dall'applicazione, il conto padre a video, le azioni di permesso del cliente, due domande da verificare alla partenza. Prende il posto di `work-done/2026/sviluppo-gestione-clienti-v2.md`, archiviato perché scritto prima delle regole del DB; le regole stanno nelle guide e nella doc del DB, non lì.
-- **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il
-  milestone della pratica avanza sullo stato del documento anche per offerta, contratto e ordine. Le decisioni
-  del 2026-07-07 dicono come e in che ordine (OFFERTA → CONTRATTO → ORDINE); non avviato: il cantiere pratiche è
-  fermo, e alla ripresa Tid sceglie fra questa direzione e il secondo consumatore non-vendite
-  (`work-in-progress/gestione-pratiche-come-procedere.md` §5.4). Riletto sul catalogo il 2026-12-09 (§2-bis).
+> Una voce dice che cos'è, dove sta e **che cosa resta**. I giri fatti, coi numeri dei changeSet, stanno nel brief.
+
+**In corso**
+
+- 📝 **Revisione dello schema `script`** (`work-in-progress/brief-db-revisione-script.md`; i rapporti delle nove aree in
+  `brief-db-revisione-script-censimento.md`, i giri chiusi in `work-done/2026/brief-db-revisione-script-storia.md`): la
+  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: Q-S-17, il registro
+  errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
+  due domande a Tid nate da Q-S-11 (§5.6).
+- 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
+  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
+  due CSV (§4.1). Il BE/FE di §5 è chiuso. Riparte il DB con §7 (classe B, D-MC-4: il `SUPER_ADMIN`
+  chiude un legame di distinta coi prezzi di tutti gli emittenti, restando sul suo), poi con §6: due vincoli senza un guard che li
+  spieghi, e una frase del catalogo.
+
+**Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
+
+- ⏳ **Incassi**: distinte, abbinamento, registrazione, sistemazioni, con un operatore
+  (`work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md`). Gli sviluppi che seguono, scadenzario coi
+  crediti da rimborsare compreso, sono in `work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md`.
+- ⏳ **Accessi dei clienti**: la porta, l'invito, l'iscrizione da sé, il secondo fattore di chi entra per un'azienda
+  (`work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`).
+- ⏳ **Accessi, D-5**: la veste spenta chiude solo le sue sessioni
+  (`work-in-progress/collaudo-in-app-accessi-sessioni-per-veste.md`). ⚠️ Il copione usa ancora l'invito allo shop,
+  ritirato il 2026-12-04: va riallineato sulla veste `CLIENTE` prima di eseguirlo.
+- ⏳ **Listini e prezzi**: i kit, la richiesta e l'approvazione di un prezzo, la sola lettura, i prezzi bloccati
+  (`work-in-progress/collaudo-in-app-listini-e-prezzi.md`).
+- ⏳ **Titoli IVA**: la nota di credito che rende il plafond
+  (`work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`).
+
+**Fermi o non iniziati**
+
+- 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): il conto delle fatture
+  uscite vuote, le testate sganciate dal lotto, le risposte del commercialista, le prove che mancano. Il recupero dei numeri e
+  la correzione sono chiusi. Niente di bloccante. Riparte il DB. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  l'invio SDI non scrive `INVIATA`.
+- 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
+  (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
+  (`work-done/2026/brief-db-accessi-area-clienti.md`). L'analisi resta aperta per D-M6, che aspetta il cantiere del
+  negozio, e per la riscrittura della guida multi-face.
+- 📝 **Fornitore, venditore e distributore per azienda**
+  (`work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md`): una riga per azienda come il reseller
+  (D-R-27, D-R-28 di Tid). Non iniziato.
+- 📝 **Clienti: i temi aperti** (`work-in-progress/clienti-temi-aperti.md`): subentro e disdetta dall'applicazione, il
+  conto padre a video, le azioni di permesso del cliente. Non iniziato.
+- **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il milestone della
+  pratica avanza sullo stato del documento anche per offerta, contratto e ordine, in quest'ordine. Il cantiere
+  pratiche è fermo: alla ripresa Tid sceglie fra questa direzione e il secondo consumatore non-vendite
+  (`work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
+  rientro nell'editor dei workflow (§2).
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
-  leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva. Il
-  chiuso (upgrade preparato e fermato, binario delle liste, P1) sta in `work-done/2026/piano-migrazione-primevue-5-storia.md`.
-  Nello stesso piano il **Gruppo C** (l'editor delle definizioni di workflow sulle liste configurabili) è ✅ chiuso il
-  2026-12-14: seed (DB), R-C1 (BE), R-C2 (FE), il padre senza emittente (strada B) e il collaudo a video. I sei tab dei
-  figli e il rientro nell'editor si collaudano alla ripresa delle pratiche (`gestione-pratiche-come-procedere.md` §2).
-- ⏳ **Incassi, il collaudo a video di distinte, abbinamento, registrazione e sistemazioni**: `work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md`, da eseguire (Tid, con un operatore). La revisione dello schema `pagamenti` che l'ha riscritto è archiviata il 2026-12-18 (`work-done/2026/brief-db-revisione-pagamenti.md`, i giri §0-§17 in `work-done/2026/brief-db-revisione-pagamenti-storia.md`) e non aspetta il collaudo: un difetto trovato apre un brief nuovo. L'elenco dei crediti da rimborsare (D8 b) è rimandato allo scadenzario (brief degli incassi §3.4).
-- ⏳ **Accessi dei clienti, il collaudo a video della porta, dell'invito e dell'iscrizione** (la veste `CLIENTE` per azienda, le porte, l'ingresso «per chi», l'iscrizione da sé): `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`, da eseguire (Tid). Scritto il 2026-12-06 dallo smoke di aprile (`work-done/2026/smoke-b1-invito-shop-checklist.md`, archiviato). Dal 2026-12-11 il form di login segue la porta e il profilo di `/core/me/` è quello della veste della sessione (R-PROFILO-1); dal 2026-12-12 le rotte senza area sono della sola veste `OPERATORE` (Q-PROFILO-1). Il 2026-12-12 vi è entrato il §5-bis, l'iscrizione da sé, dalla chiusura del brief DB: le pagine non le ha mai guardate nessuno; con lui il link «Iscriviti» dal login della porta. Il 2026-12-18 vi è entrato il §4-bis, il secondo fattore di chi entra per un'azienda (D-M5), dalla chiusura di `work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md`.
-- ⏳ **Listini e prezzi, il collaudo a video** (i kit nel preventivo, chiedere e approvare un prezzo, la sola lettura; dal 2026-12-18 il §8, la versione finita dalle date e i prezzi bloccati): `work-in-progress/collaudo-in-app-listini-e-prezzi.md`, da eseguire. Il §8 viene da `work-done/2026/brief-db-listino-versione-chiusa-dalle-date.md`, archiviato il 2026-12-18 da Tid, e non lo tiene aperto: un difetto trovato apre un brief nuovo. Scritto il 2026-12-06 dal piano di aprile (`work-done/2026/sviluppo-listini-v5-test-ui.md`, archiviato), riletto sul codice: il già passato non si ripete.
-- ⏳ **Titoli IVA, il collaudo a video della restituzione del plafond** (la nota di credito che rende il plafond al titolo): `work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`, da eseguire. Il brief (`work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`) è archiviato dal 2026-12-02: DB in PR #334, BE/FE in `47ae1a6b8` (PR #335); i due residui verso vendite stanno in «Aperto — Media priorità».
-- 📝 **La mail del documento stampato** (`work-in-progress/analisi-email-documenti-stampati.md`, aperta il 2026-12-01): dalla stampa si spedisce il PDF alla controparte (ruolo del soggetto), coi destinatari dai suoi contatti; lo storico per documento e per controparte; l'azione `consulta_email_tutte` per chi vede tutte le mail, sempre dentro il perimetro emittente; `invia_email` apre l'outbox all'operatore (ha assorbito il §1 di `work-done/2026/brief-be-endpoint-senza-porta.md`, chiuso il 2026-12-01 coi tre ritiri fatti). Decise D-0 … D-10 (2026-12-01; D-6: destinatari e copie liberi, lo storico resta della controparte del documento; la mail spedita si conserva intera, R-6). Il brief DB del giro 1 è `work-in-progress/brief-db-email-documenti-stampati.md` (2026-12-19): D-11 … D-14 accolte come proposte il 2026-12-19, il giro aspetta il via di Tid (la sede della controparte, perché `fn_resolve_controparte_sr_id` è ritirata dal 2026-12-03; l'evento all'esito; la bozza senza destinatario; i formati ammessi).
-- 📝 **La versione di listino si chiude dalle date** (`work-in-progress/brief-db-listino-versione-chiusa-dalle-date.md`, aperto il 2026-12-13): Tid decide che la versione di listino tiene solo bozza e attivata, e che «finita» lo dicono le date; revoca la L-2 del 2026-10-28 (CHIUSA scritta dal job). Censimento lato DB e verifica dei rischi fatti: nessuno blocca, sette chiedono una regola scritta (la versione finita resta ferma se ne ha una successiva, l'offerta non congela una versione finita, la conversione delle righe CHIUSA). Il 2026-12-15 il censimento è riletto sul catalogo e corretto, e Tid decide D-3 (il codice resta ATTIVA, la descrizione diventa «Attivata») e D-4 (lo stato visibile lo calcola il DB: in bozza, futura, in vigore, finita). Lo stesso giorno decide D-1 («finita» è la fine prima della data operativa, in un building block solo), D-2 (l'ultima versione del listino si può prolungare anche da finita), D-5 (i codici restano) e D-6 (una bozza con la fine passata si attiva con conferma). Il resto di D-3 resta come oggi. R-1, il censimento dei lettori applicativi, è fatto lo stesso giorno (§10): sei richieste al DB. Tid decide D-7 (l'attivazione chiude la versione precedente come oggi, anche da una bozza già finita) e D-8 (i prezzi dei kit seguono la fine della versione: oggi non la seguono, si corregge nel giro 1). Il 2026-12-16 l'analisi critica (§11) riproduce il difetto di D-8 e trova che la correzione decisa toglierebbe i prezzi dei kit ai contratti con la versione fissata: Tid decide il giro DB in due tempi e la parola «finita» a video; e D-9 (§11.7): il contratto è legato al listino e non a una sua versione, quindi segue gli aumenti e dà errore se il listino non copre la data (revoca la versione fissata all'attivazione). Analizzato l'impatto sulla generazione delle attività (§11.8): nessun blocco, ma va costruito periodo per periodo; le quote fisse nuove del listino si addebitano anche ai contratti attivi. Trovato un difetto di oggi: i canoni presi dal listino ignorano lo sconto globale del contratto. È il primo passo (giro 0, §11.9, §12.6): `20261216-01` … `-05` applicati su dbdev il 2026-12-16, pgTAP verdi come app. Le decisioni rilette dopo D-9 (§12): Tid conferma D-8 nella forma del §11.2; vale la periodicità scritta sul contratto, col prezzo del listino convertito (P-1, nel giro 0); il contratto può scegliere i **prezzi bloccati**, cioè la versione fissata (P-2, §12.5, nel giro 2); chi chiude un listino vede quanti contratti restano senza prezzi (P-3). Decise anche B-1 … B-3 (§12.5). Il giro 1a (§13, `20261216-10` … `-29`) è applicato lo stesso giorno, pgTAP verdi e doc rigenerata: il team BE/FE chiude lo stesso giorno la sua metà, R-2 e R-3 (§14), con lo smoke verde; resta il giro a video. Il giro 1b, che ritira CHIUSA (§16, `20261216-48` … `-57`), è applicato lo stesso giorno, pgTAP verdi e doc rigenerata il 2026-12-17: le ricadute BE/FE sono fatte lo stesso giorno (§16.6). Il giro 2 (§17, `20261217-01` … `-26`: il contratto segue il listino, salvo i prezzi bloccati) è applicato il 2026-12-17, pgTAP verdi e doc rigenerata; D-10 è decisa lo stesso giorno, l'eccezione di riga si confronta col listino come oggi (§17.6). La metà BE/FE è fatta e rivista lo stesso giorno (§17.9): il campo, la spunta «Prezzi bloccati», l'avviso dei contratti senza prezzi. Il 2026-12-18 la colonna «Prezzi bloccati» entra nelle due liste (§17.12, committata) e Tid decide D-11 (a) e D-12: la frase nell'offerta stampata porta l'offerta alla forma dei dati 4, `20261217-32` è scritto, provato e applicato su dbdev, e Tid ha portato anche le copie degli emittenti alla forma 4 (§17.13). Riparte il team BE/FE col builder dell'offerta in forma 4: fino ad allora l'offerta non si stampa (409). Resta il giro a video (§14.3, §17.11).
-- 📝 **Il secondo fattore obbligatorio per chi entra per un'azienda (D-M5)** (`work-in-progress/brief-db-secondo-fattore-vesti-aziendali.md`, aperto il 2026-12-14): un terzo motivo, `SOGGETTO`, in `script.fn_totp_obbligatorio`, per chi ha una veste `CLIENTE` o `FORNITORE_PORTALE` utilizzabile su un soggetto che non è un privato (ditta individuale compresa); la definizione di privato è un building block, `anagrafiche.fn_natura_e_privato`, usato anche dall'iscrizione. DB e BE/FE applicati e committati il 2026-12-17. Il 2026-12-18 misurato il costo (nessun difetto nel controllo a ogni richiesta) e curata la lista «Altri accessi», che col filtro sull'obbligo girava su ogni credenziale (D-SF-8, `20261217-33`). Ripartono Tid col collaudo a video e il team BE/FE con R-BE-6; poi l'archiviazione.
-- 🟡 **Il reseller** (`work-in-progress/brief-db-reseller.md`, aperto il 2026-11-27): il codice senza generatore, il legame col billing account senza periodo né tipo di ruolo, il reseller della fattura preso dal legame più vecchio (ed è nella chiave che divide le fatture). Deciso D-R-0 (Tid, 2026-12-16): un billing account ha al massimo un reseller, e un reseller diverso vuole un billing account nuovo. Decise anche D-R-6 (mai due reseller insieme per la stessa fornitura) e D-R-7 (il reseller si dà dopo solo finché non ci sono documenti). Il reseller diventa una colonna del billing account, al posto della tabella dei legami, e si ritira con una data (D-R-3); codice `RES-` (D-R-1). Una famiglia padre-figli ha un reseller solo: un billing account con un altro reseller ne resta fuori (D-R-8, D-R-9). Il giro 1 (`20261218-01` … `-19`) è applicato su dbdev il 2026-12-19, pgTAP verdi, doc rigenerata, committato. Lo stesso giorno Tid decide il giro 2 (§7 del brief): un collegamento generico ruolo–azienda, coi tipi di ruolo che lo usano scelti da un flag su `config.tipi_ruoli` (reseller, fornitore, venditore, distributore; non cliente, vettore, PSP, istituto di credito), un predicato solo per le policy, il ritiro sul collegamento (D-R-10 … D-R-16). Il 2026-12-19 Tid decide anche D-R-17 … D-R-23 (§7.3, §7.4) e dà il via al giro 2; il censimento prima del giro (§7.5) porta D-R-24 … D-R-26 (il ruolo col flag senza collegamento, il ruolo che il soggetto ha con un'altra azienda, lo storico): D-R-24 decisa; D-R-25: un reseller per azienda (cambio di modello), D-R-26 cade; D-R-27 e D-R-28: fornitore, venditore e distributore per azienda, al momento opportuno; il giro 2 sul solo reseller (§7.6, `20261219-01` … `-23`) è scritto, provato e rivisto da `/verifica-db` (§7.7, corretto il picker): applicato da Tid lo stesso giorno, pgTAP verdi, verifica fatta, doc rigenerata, committato: riparte il team BE/FE col §6.5, dopo la PR; D-R-29 e D-R-30: il reseller si dà solo dopo la nascita del cliente, nel form; il DB resta com'è (§7.7).
+  leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.
 
 > I cantieri **chiusi** non stanno qui: ognuno ha il suo documento in `docs/it/dev/work-done/`, e ciò che ha
 > lasciato aperto è una voce di § «Aperto — Media priorità». Alla chiusura di un brief la sua voce si **toglie**
@@ -322,13 +275,13 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md`**: il reset del rifiuto sta solo nel BE del preventivo
 - **Residui di `work-done/2026/brief-db-modelli-documento-standard.md`**: `vendite.fatture.utility_id NOT NULL`
 - **Residui di `work-done/2026/brief-db-presidio-job-run-a-chi-tocca.md`**: errori lato client senza SQLSTATE; `SMOKE_GIRO_FALLITO`; il `%TYPE` mancato del giro 1
-- **Residui di `work-done/2026/brief-db-dati-fiscali-e-societari-del-soggetto.md`**: D-4, che cosa registra il titolo IVA `COOPERATIVA`; censimento dei titoli IVA fuori regola; `SGT-0000121` con `cliente_pa = 'S'`
+- **Residui di `work-done/2026/brief-db-dati-fiscali-e-societari-del-soggetto.md`**: D-4, che cosa registra il titolo IVA `COOPERATIVA`; censimento dei titoli IVA fuori regola
 - **Residui di `work-done/2026/brief-db-titoli-iva-restituzione-plafond.md`**: la nota di credito «dal segno» esce ad aliquota ordinaria; la rettifica di uno sconto non muove il plafond
 - **La commessa vuota lasciata dal push batch** [DB + BE]
 - **Residui di `work-done/2026/brief-db-istanza-nasce-col-ba.md`**: collaudo a video delle pratiche
 - **La corsa appesa non è «in corso» nella liveness del BE** [BE/FE]
 - **La lista dei processi non dice se un processo gira adesso**
-- **Presidi, i residui del brief dei testi per chi agisce**: D-4, le quattro misure larghe per costruzione; la postura in sola lettura di `dbops.presidi` per l'app
+- **Presidi, i residui del brief dei testi per chi agisce**: D-4, le quattro misure larghe per costruzione
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** [BE]
 - **Le versioni pubblicate stampano coi margini delle colonne (15 mm), non coi 18/16 mm del loro CSS**
 - 🟡 **L'editor dei workflow perde le righe in compilazione senza chiedere** [FE]
@@ -336,15 +289,12 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 🟡 **IVA per cassa: i residui del cantiere** [DB]
 - 🟡 **Le variabili di una versione di template non si validano alla pubblicazione** [DB + BE]
 - ⏳ **«Annulla» e «Porta a Bozza» sulle distinte non manuali: spenti col motivo** [DB poi BE/FE]
-- 🟡 **`djangorestframework-simplejwt` senza un manutentore certo** [BE]
 - 🟡 **Tetto d'area dei permessi — due decisioni residue di Tid**
 - **Il `codice` delle sei famiglie di documento di seed si perde al migrate** [DB]
 - **Il «ripristina il valore di fabbrica» di una riga di seed personalizzata** [DB + BE/FE]
 - **Righe di listino: la gamba dei compositi bundle non è provata sul DB** [BE]
 - **La porta dell'esito ancora aperta** [DB]
 - **`zeroerp_log` in CI non ha `USAGE` su `dbops`: ogni test Django lavora con `tx_id = uuid_nil`** [DB+CI]
-- **La distinta del fondo fattura fuori lotto** [DB]
-- **La scala di `vendite_contabili_righe.importo`** [DB]
 - **Su quale documento si può registrare un incasso** [DB]
 - **«Riavvia» un servizio dall'interfaccia** [DB + deploy + BE]
 - **Il Giornale eventi non è multi-emittente** [DB]
@@ -359,35 +309,17 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`**: le assegnazioni esplicite `user_update = current_user`; i COMMENT storici delle viste ricreate dal blocco 2b
 - **L'unità catastale lasciata da un'istanza cancellata** [DB]
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
-- **Residui di `work-done/2026/brief-db-revisione-magazzino.md`**: i due ripieghi del BE dopo la Q27; la prova a video del ritiro e del pannello; il pulsante «Registra» acceso su un seriale che l'operatore non vede; i COMMENT con la marca «rev» di sei `script.fn_scope_ef_whitelist_via_*`
+- **Residui di `work-done/2026/brief-db-revisione-magazzino.md`**: i due ripieghi del BE dopo la Q27; la prova a video del ritiro e del pannello; il pulsante «Registra» acceso su un seriale che l'operatore non vede
 - **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE]
-- **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su otto tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
+- **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su tre tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
+- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`**: il contatore `tentativi` può scendere; il tempo riservato alla conferma non ha un tetto; le prove come applicazione non fatte; la mail proposta dopo l'emissione non ha un test suo in quattro drawer
+- **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`**: le sequenze dei codici automatici; due registri della stessa azienda senza prefisso né suffisso
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative
 - `config.stati_doc_fiscale.chiude_lotto = true` → unico meccanismo di chiusura lotto (nessun hardcode)
 - Reset lotto MASSIVO: ammesso in DRAFT; la DEFINITIVA fa resume per fattura (non reset globale)
 - L'orchestrazione della pipeline è in Django (`run_lotto_pipeline`), non in una procedura SQL
-
-## File Django Chiave (vendite)
-
-```
-apps/vendite/
-├── services/
-│   ├── pipeline_runner.py          # LottoPipelineRunner — orchestrazione step pipeline
-│   ├── pipeline_step_executor.py   # Esecuzione singolo step + dispatch task
-│   └── fatture_righe_service.py    # Generazione righe fattura
-├── db/
-│   └── pipeline_repository.py      # Lookup registry DB, fn SQL
-├── types.py                        # TypedDict per pipeline/lotto
-└── tests/
-    ├── services/
-    │   ├── test_pipeline_runner.py
-    │   └── test_pipeline_step_executor.py
-    └── api/
-        ├── test_pipeline_api.py
-        └── test_reset_lotto_*.py
-```
 
 ## Comandi Utili
 
@@ -409,10 +341,3 @@ scripts/update-venv.sh
 # Liquibase: wrapper scripts/liquibase5.sh (procedura in docs/it/liquibase-setup-workflow.md).
 # ⛔ Le migrazioni le applica Tid: l'hook guardrail_no_db_migrate.py le blocca all'agente.
 ```
-
-## Documentazione di Riferimento Rapido
-
-- Convenzioni SQL: `docs/it/linee-guida-sql.md`
-- Convenzioni trigger: `docs/it/linee-guida-trigger.md`
-- Guida fatturazione: `docs/it/guide/fatturazione.md`
-- Template doc backend: `docs/it/backend/_templates/manual-standard.md`

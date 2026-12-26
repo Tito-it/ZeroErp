@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.listini_versioni`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -19,7 +19,7 @@ una **seconda scrittura dello stesso fatto** — e due scritture prima o poi dis
 
 | | |
 | --- | --- |
-| `rls_listini_versioni_ef_whitelist` | policy, via [fn_scope_ef_whitelist_via_listino](/dbzero/script/manual/fn_scope_ef_whitelist_via_listino) |
+| `rls_listini_versioni_ef_whitelist` | policy, con l'emittente di [fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id), modo `listino` |
 | `trg_listini_versioni_a10_guard_emittente_scope_ins_upd` | guard di scrittura, modo `listino` |
 
 ⭐ `listino_id` è `NOT NULL`: non esiste una versione orfana, quindi il percorso non ha

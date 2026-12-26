@@ -34,6 +34,7 @@ Gli helper sono in:
 - Contratto stabile: `message` resta business/safe per codici tecnici.
 - In produzione (`DJANGO_API_EXPOSE_TECHNICAL_DETAILS=0`) il dettaglio tecnico e` sanificato.
 - In debug (`DJANGO_API_EXPOSE_TECHNICAL_DETAILS=1`) `technical_message` espone il dettaglio tecnico.
+- Su una view con `lista_codice`, `success_response` toglie dalle righe (sotto `results`, o lista nuda) i campi delle colonne che l'utente ha `BLOCCATO` (2026-12-25; [api.md §Permesso di colonna](../../../dev/api.md)).
 - Errori `retryable` includono header `Retry-After`.
 - `invalid_json` e `invalid_payload` rispondono con `400`.
 

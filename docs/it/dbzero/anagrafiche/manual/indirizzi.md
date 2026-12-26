@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.indirizzi`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 > * [anagrafiche.trgfn_guard_istanza_del_ruolo](/dbzero/anagrafiche/funzioni/trgfn_guard_istanza_del_ruolo) — l'istanza è dello stesso soggetto
 > * [anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_obbligatori_ruolo) — gli indirizzi obbligatori del ruolo
 > * [anagrafiche.fn_crea_indirizzo_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_indirizzo_ruolo) — il verbo che crea un indirizzo del ruolo
-> * [script.fn_get_indirizzo](/dbzero/script/funzioni/fn_get_indirizzo) — il risolutore che scende per i livelli
+> * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — il risolutore che scende per i livelli
 > * [script.trgfn_storico_generic](/dbzero/script/funzioni/trgfn_storico_generic) — lo storico
 >
 > Guide:
@@ -54,9 +54,9 @@ ciò che è proprio degli indirizzi del ruolo.
   Uno per tipo per ruolo (`uq_indirizzi_ruolo_tipo_no_istanza`).
 * **Del soggetto**, in `anagrafiche.indirizzi_soggetti`: vale per tutti i ruoli.
 
-Chi cerca l'indirizzo da usare scende i livelli in quest'ordine, e sui due livelli del ruolo prova anche il
-tipo di ripiego che la matrice dei ruoli prevede (per esempio la sede operativa che, se manca, è la sede legale). La
-discesa la fa `script.fn_get_indirizzo`, non la tabella: qui ogni riga è un indirizzo scritto davvero.
+Chi cerca l'indirizzo da usare scende i livelli in quest'ordine, e solo se un tipo manca su tutti passa al
+successivo fra quelli che ha chiesto. La discesa la fa `script.fn_trova_indirizzo`, non la tabella: qui ogni riga è un
+indirizzo scritto davvero.
 
 ---
 
@@ -80,6 +80,20 @@ Le regole che seguono hanno ciascuna la sua scheda; qui se ne dice il significat
 
 Le righe le scrivono i verbi del dominio, `anagrafiche.fn_crea_indirizzo_ruolo` e `anagrafiche.fn_crea_indirizzi_ruolo`
 per la creazione, e i verbi della copia per portare qui un indirizzo del soggetto.
+
+---
+
+### Chi li vede
+
+Chi vede il ruolo cliente lo dice un suo billing account: l'operatore ne vede e ne scrive gli indirizzi se almeno un conto del ruolo è di
+un'azienda del suo perimetro, anche prima che il cliente nasca. Gli indirizzi degli altri ruoli si vedono da ogni azienda. La veste `CLIENTE` vede quelli del suo ruolo e non
+li scrive. Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.
+
+⚠️ Un ruolo nascosto non è un ruolo senza indirizzi: `script.fn_trova_indirizzo` rifiuta il ruolo che chi chiama non
+vede, e non ripiega sull'indirizzo del soggetto.
+
+La storia di un indirizzo la legge solo chi non ha restrizioni: un ruolo cliente può essere di più aziende, e una versione
+ne congela una sola.
 
 ---
 
@@ -135,6 +149,7 @@ lo salva.
 * 2026-11-24 — le FK verso comune, CAP e stato perdono `ON DELETE SET NULL`; si ritira la copia della posizione
   del civico nella riga (le righe col dettaglio la perdono una volta); il guard degli obbligatori giudica solo
   ciò che l'indirizzo che esce dava.
+* 2026-12-26 — la row security: gli indirizzi del ruolo cliente seguono il ruolo (`20261226-17`; `brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

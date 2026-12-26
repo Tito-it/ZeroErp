@@ -1,99 +1,79 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_check_prezzi_autorizzati()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_prezzi_autorizzati`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Chi la chiede, documento per documento:
-> • [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile) e [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione) — preventivo, verso `EMESSO` e `ACCETTATO`
-> • [vendite.trgfn_contratti_guard_transizione_stato](/dbzero/vendite/funzioni/trgfn_contratti_guard_transizione_stato) — contratto, verso `ATTIVO`
-> • [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione) — offerta, verso `EMESSA` e `ACCETTATA`
-> • [vendite.trgfn_ordini_guard_transizione](/dbzero/vendite/funzioni/trgfn_ordini_guard_transizione) — ordine, solo `DRAFT → CONFERMATO`
-> • [script.fn_check_ddt_emittibile](/dbzero/script/funzioni/fn_check_ddt_emittibile) — DDT, verso `EMESSO`, solo se la causale vende
+> Approfondimento funzioni:
 >
-Chi spegne i pulsanti con gli stessi motivi:
-> • [script.fn_available_actions_preventivo](/dbzero/script/funzioni/fn_available_actions_preventivo), [script.fn_available_actions_contratto](/dbzero/script/funzioni/fn_available_actions_contratto), [script.fn_available_actions_offerta](/dbzero/script/funzioni/fn_available_actions_offerta), [script.fn_available_actions_ordine](/dbzero/script/funzioni/fn_available_actions_ordine), [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt)
+> * [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile) — preventivo, verso l'emissione
+> * [script.fn_check_preventivo_accettabile](/dbzero/script/funzioni/fn_check_preventivo_accettabile) — preventivo, verso l'accettazione
+> * [vendite.trgfn_contratti_guard_transizione_stato](/dbzero/vendite/funzioni/trgfn_contratti_guard_transizione_stato) — contratto, verso l'attivazione
+> * [vendite.trgfn_offerte_commerciali_guard_transizione](/dbzero/vendite/funzioni/trgfn_offerte_commerciali_guard_transizione) — offerta, verso l'emissione e l'accettazione
+> * [vendite.trgfn_ordini_guard_transizione](/dbzero/vendite/funzioni/trgfn_ordini_guard_transizione) — ordine, solo dalla bozza alla conferma
+> * [script.fn_check_ddt_emittibile](/dbzero/script/funzioni/fn_check_ddt_emittibile) — DDT, verso l'emissione, solo se la causale vende
+> * [script.fn_available_actions_contratto](/dbzero/script/funzioni/fn_available_actions_contratto) — spegne «Attiva» con gli stessi motivi
+> * [script.fn_available_actions_offerta](/dbzero/script/funzioni/fn_available_actions_offerta) — spegne i pulsanti dell'offerta
+> * [script.fn_available_actions_ordine](/dbzero/script/funzioni/fn_available_actions_ordine) — spegne «Conferma»
+> * [script.fn_check_prezzi_in_attesa](/dbzero/script/funzioni/fn_check_prezzi_in_attesa) — il solo «in attesa», per le revisioni
+> * [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — il guard che resta sulla singola riga
 >
-Il filtro sul solo «in attesa», per le revisioni:
-> • [script.fn_check_prezzi_in_attesa](/dbzero/script/funzioni/fn_check_prezzi_in_attesa) — una revisione non si crea con un prezzo in attesa (dal 2026-09-24)
+> Guide:
 >
-Il guard che resta sulla singola riga:
-> • [script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending) — una riga in attesa non si modifica
+> * [Gestione listini](/guide/gestione-listini) — il prezzo fuori listino e la sua approvazione
+> * [Gestione preventivi](/guide/gestione-preventivi) — i prezzi in attesa e rifiutati sul preventivo
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nata il 2026-09-24 — `20260924-20`)
+Dice se un documento di vendita contiene un prezzo che nessuno ha autorizzato, in attesa di
+approvazione o rifiutato, su righe o componenti di kit attivi. È il predicato comune ai cinque
+documenti: quando chiederlo lo decide ciascun documento.
 
-Risponde a **una** domanda: *questo documento di vendita contiene un prezzo che nessuno ha
-autorizzato?*
-
-Un prezzo fuori listino chiede un'approvazione: la riga (o il componente di un kit) passa
-in **attesa** (`PENDING`), e il responsabile lo **approva** (`APPROVED`) o lo **rifiuta**
-(`REJECTED`). Finché il prezzo è in attesa, o se è stato rifiutato, nessuno lo ha
-autorizzato: il documento **non esce dalla bozza** e **non diventa un impegno accettato**.
-L'annullamento invece resta sempre possibile.
-
-Decisioni di Tid del 2026-09-24 (brief `brief-db-preventivi-congelamento-pricing`):
-
-* **D-1** — il rifiutato blocca come l'in attesa: sono entrambi prezzi non autorizzati;
-* **D-2** — blocca l'uscita dalla bozza e l'accettazione, **mai** l'annullamento;
-* **D-5** — la regola sta **qui, una volta**, per tutti i documenti;
-* **D-6** — ordini e DDT inclusi.
-
----
-
-### ⛔ Perché esiste: cinque sedi che non dicevano la stessa cosa
-
-Lo stato di approvazione vive su otto tabelle, e fino a questa funzione la domanda era
-scritta in cinque posti, ognuno con un pezzo diverso:
-
-| Documento | Cosa controllava prima |
-| --- | --- |
-| Preventivo | righe e componenti in attesa, **solo** entrando in `ACCETTATO` (trigger a10, ritirato) |
-| Contratto | **solo i componenti** in attesa: una riga in attesa passava |
-| Offerta | niente |
-| Ordine | niente |
-| DDT | componenti in attesa, solo se la causale vende |
-
-E il backend spegneva i pulsanti del preventivo con una regola sua, diversa da tutte.
-⚠️ **Il rifiutato non lo guardava nessuno**: un prezzo che il responsabile aveva rifiutato
-usciva col documento.
+Un prezzo fuori listino chiede un'approvazione: la riga (o il componente di un kit) passa in
+**attesa** (`PENDING`), e il responsabile lo **approva** (`APPROVED`) o lo **rifiuta**
+(`REJECTED`). Finché il prezzo è in attesa, o se è stato rifiutato, nessuno lo ha autorizzato: il
+documento non esce dalla bozza e non diventa un impegno accettato. L'annullamento resta sempre
+possibile.
 
 ---
 
 ### ⭐ Il predicato sta qui, la politica nel documento
 
-La funzione dice **cosa** c'è di non autorizzato. **Quando** chiederlo lo decide ciascun
-documento, dal suo guard o dalla sua `fn_check_*`:
+La funzione dice **che cosa** c'è di non autorizzato. **Quando** chiederlo lo decide ciascun
+documento, dal suo guard o dalla sua check:
 
-* il **DDT** lo chiede solo se la causale **vende**: un conto visione non produce valore, e
-  un prezzo in attesa non ha niente da dire;
-* l'**ordine** lo chiede solo **dalla bozza**: la matrice lo fa rientrare in `CONFERMATO` da
-  `EVASO` in automatico quando l'evasione torna indietro, e quel rientro non conferma niente
-  di nuovo — bloccarlo fermerebbe un annullamento a valle;
-* l'**offerta** non lo chiede sul **rientro da `SUPERATA`** (il padre che torna vivo quando si
-  annulla la revisione), per la stessa ragione.
+* il **preventivo** lo chiede verso l'emissione e verso l'accettazione, dalle sue due check;
+* il **contratto** lo chiede verso l'attivazione;
+* l'**offerta** lo chiede verso l'emissione e l'accettazione, ma non sul rientro dallo stato di
+  superamento (il padre che torna vivo quando si annulla la revisione): bloccarlo fermerebbe
+  l'annullamento della revisione;
+* l'**ordine** lo chiede solo dalla bozza: il rientro automatico in conferma, quando l'evasione
+  torna indietro, non conferma niente di nuovo;
+* il **DDT** lo chiede solo se la causale vende: un conto visione non produce valore.
 
-⭐ In ogni documento il guard che solleva e la funzione che spegne il pulsante leggono
-**questa** funzione: il pulsante e il database non possono dissentire.
-
----
-
-### ⚠️ Solo righe e componenti **attivi**
-
-Le righe si cancellano davvero; i componenti si **spengono** (`attivo = false`). Un
-componente rifiutato e poi tolto dal documento resta `REJECTED` per sempre: contarlo
-bloccherebbe il documento **senza rimedio**. Un componente conta solo se è attivo lui **e**
-la sua riga.
-
-⚠️ Il vecchio trigger del preventivo contava anche le righe disattivate: è una differenza
-voluta.
+In ogni documento il guard che solleva e la funzione che spegne il pulsante leggono questa stessa
+funzione: il pulsante e il database non possono dissentire.
 
 ---
 
-### Come si indica il documento
+### Il rifiutato blocca come l'in attesa
 
-Con la sua **tabella di testata**, come `regclass`:
+Sono tutti e due prezzi non autorizzati. Il prezzo rifiutato si corregge sulla riga, e da lì il
+documento torna a poter uscire.
+
+---
+
+### ⚠️ Contano solo righe e componenti attivi
+
+Le righe e i componenti spenti (`attivo = false`) non contano: un componente rifiutato e poi tolto
+dal documento resta rifiutato per sempre, e contarlo bloccherebbe il documento senza rimedio. Un
+componente conta solo se è attivo lui **e** la sua riga.
+
+---
+
+### Il documento si indica con la sua tabella di testata
 
 | Testata | Dove sta lo stato del prezzo |
 | --- | --- |
@@ -103,43 +83,52 @@ Con la sua **tabella di testata**, come `regclass`:
 | `vendite.ordini` | solo componenti |
 | `vendite.ddt` | solo componenti |
 
-⭐ Un nome sbagliato fallisce alla conversione a `regclass`, e non serve un vocabolario dei
-tipi documento (`config.tipi_entita` non ha offerte né DDT). Una testata che la funzione
-non conosce è un **errore** (`E_PARAMETRO_INVALIDO`), non un «niente da dire»: un `[]` farebbe
-passare tutto in silenzio.
+Un nome sbagliato fallisce già alla conversione della tabella. Una testata che la funzione non
+conosce è un **errore**, non un «niente da dire»: un elenco vuoto farebbe passare tutto in
+silenzio. Lo stesso vale per un documento senza id.
 
 ---
 
-### Cosa restituisce
+### I motivi, nell'ordine in cui li nomina
 
-`[]` se non c'è niente da autorizzare; altrimenti un array **ordinato** di motivi nella forma
-di casa `{codice, reason, reason_key, dettaglio, valori}` — prima l'in attesa, poi il
-rifiutato:
+Prima l'in attesa (si aspetta), poi il rifiutato (si corregge).
 
-| Codice | `reason` | `reason_key` |
+| `reason` | Codice | `reason_key` |
 | --- | --- | --- |
-| `E_DOC_PREZZO_PENDENTE` | `PREZZO_PENDENTE` | `common.azione_reason.prezzo_pendente` |
-| `E_DOC_PREZZO_RIFIUTATO` | `PREZZO_RIFIUTATO` | `common.azione_reason.prezzo_rifiutato` |
+| `PREZZO_PENDENTE` | `E_DOC_PREZZO_PENDENTE` | `common.azione_reason.prezzo_pendente` |
+| `PREZZO_RIFIUTATO` | `E_DOC_PREZZO_RIFIUTATO` | `common.azione_reason.prezzo_rifiutato` |
 
-Entrambi `CONFLITTO_STATO` (409): non c'è un campo della richiesta da correggere, quindi nel
-contesto non va la chiave `campo`.
+Nella frase va il **conteggio** dei prezzi; il dettaglio porta lo stesso conteggio e la **prima**
+riga (e componente) nell'ordine del documento, per chi diagnostica. Nella frase non va una riga:
+le righe di preventivo e le eccezioni d'offerta non hanno un numero di riga da mostrare.
 
-* **`valori`** porta il **conteggio**, che è ciò che la frase mostra: *«Non si può procedere:
-  ci sono prezzi ancora in attesa di approvazione (2).»*;
-* **`dettaglio`** porta `n_prezzi` e la **prima** riga (e componente) a video, per chi
-  diagnostica. ⚠️ Nella frase non va una riga: `preventivi_righe` e le eccezioni d'offerta
-  non hanno un numero di riga da mostrare.
-
-⚠️ Codici e `reason_key` sono scritti **letterali**, un motivo per blocco, e non in un
-`CASE`: `dbops.vw_funzioni_check_codici` e `scripts/check_i18n_keys.py` li riconoscono solo
-in quella forma. Scritti in un `CASE`, una chiave assente dai locales passerebbe in silenzio.
+Codici e `reason_key` sono scritti letterali, un motivo per blocco: il censimento dei codici delle
+check e il controllo delle chiavi di traduzione li riconoscono solo in quella forma.
 
 ---
 
-### 📌 Debito verso il frontend
+### Codici errore
 
-Le due `reason_key` vanno nei locales (`it.json`/`en.json`): senza, i pulsanti spenti hanno
-il tooltip vuoto e `check_i18n_keys.py` fallisce.
+* `E_PARAMETRO_INVALIDO` — documento senza id, o testata che la funzione non conosce.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-check-prezzi-autorizzati-v1.sql` — il predicato e i suoi consumatori
+  nei cinque documenti.
+* `db/pgtap/vendite/test-preventivi-approvazione-prezzo.sql` — l'approvazione del prezzo sul
+  preventivo.
+* `db/pgtap/script/test-rubinetto-primo-motivo-v1.sql` — chi solleva il primo motivo.
+
+---
+
+### Note di migrazione
+
+* 2026-09-24 — nasce per mettere in una sede sola una domanda scritta in cinque posti, ognuno con un
+  pezzo diverso: il preventivo guardava solo l'accettazione, il contratto solo i componenti,
+  offerta e ordine niente, e il rifiutato non lo guardava nessuno. Il vecchio trigger del
+  preventivo contava anche le righe spente: la differenza è voluta.
 
 ---
 

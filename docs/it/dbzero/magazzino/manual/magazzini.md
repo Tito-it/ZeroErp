@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `magazzino.magazzini`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — la risalita delle policy dal magazzino all'emittente
-> * [script.fn_scope_ef_whitelist_via_magazzino](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_magazzino) — la stessa domanda, posta da verbi e guard
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `magazzino`) — la stessa domanda, posta da verbi e guard
 > * [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) — la difesa in profondità sullo scope
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) — l'emittente di default
 > * [magazzino.trgfn_magazzini_guard_usa_ubicazioni](/dbzero/magazzino/funzioni/trgfn_magazzini_guard_usa_ubicazioni) — `usa_ubicazioni` si cambia solo a registro vuoto
@@ -44,7 +44,7 @@ discende il perimetro di tutto il dominio — movimenti, attese, valore, inventa
 trasferimenti, ubicazioni e le loro note leggono l'emittente dal magazzino. Le policy
 risalgono con [fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id)
 in modo `magazzino`; i verbi e i guard che chiedono il perimetro di un operatore usano
-`fn_scope_ef_whitelist_via_magazzino`. Un magazzino senza emittente non apparterrebbe a
+`fn_scope_ef_via` col modo `magazzino`. Un magazzino senza emittente non apparterrebbe a
 nessuno e nessuno lo vedrebbe. Una volta scritto non cambia (lucchetto di colonna): movimenti,
 documenti e giacenze leggono l'azienda da qui, e cambiarla li sposterebbe tutti.
 

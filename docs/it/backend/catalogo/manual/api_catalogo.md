@@ -357,7 +357,7 @@ conversione di `/core/parameters/defaults/`.
   video `null` e' indistinguibile da «non c'e' un default configurato» e un seed
   che punta a un'aliquota disattivata sparirebbe senza lasciare traccia.
 - Override per utente/gruppo/emittente fiscale applicato dal `ParameterService`
-  con il context standard (superuser bypass).
+  con il contesto standard, uguale per ogni utente.
 
 📌 **Il rename e' del 2026-08-31** (`DEFAULT_IVA_ID` → `DEFAULT_IVA`): e' il
 terzo dei quattro passi che `linee-guida-sql §6b` descrive per i parametri che
@@ -639,6 +639,11 @@ Singola riga arricchita con `non_editable_fields` (Fase 5): oggi
   (capability `puo_eliminarsi` e `puo_cambiare_attivo` a `false` in lista).
 - Una mappatura con giorni passati non si cancella: `E_UOM_STORIA_IN_VIGORE`
   (capability `puo_eliminarsi = false`, motivo `UOM_STORIA_IN_VIGORE`).
+- Chiuderla, spegnerla o eliminarla non può lasciare prezzi di listini attivi in
+  un'unità che non si converte: 409 `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI`, che conta
+  i soli prezzi che chi agisce vede. Se restano solo prezzi di altre aziende: 403
+  `E_MODIFICA_RISERVATA_AMMINISTRATORE`, che non lo dice
+  ([permessi §6.5](/guide/architettura-permessi-e-autorizzazioni)).
 - Guard d'uso e blocchi delete restano nel DB
 
 ---
@@ -795,7 +800,7 @@ Risposta: `{ valido_al, prezzi, righe[] }`. Per ogni riga ci sono `riga_id`,
 `listino_versione_id`, `listino_id`, `listino_codice`, `codice_versione`,
 `stato_visibile` (`IN_BOZZA`, `FUTURA`, `IN_VIGORE`, `FINITA`), `valido_dal`,
 `valido_al`, `prezzo`, `importo_per_kit`
-(prezzo × coefficiente del legame), `attivo`, `nel_perimetro` ed `esito`.
+(prezzo × coefficiente del legame), `attivo`, `nel_perimetro` (sempre vero) ed `esito`.
 
 | `esito` | Il prezzo… |
 | --- | --- |
@@ -803,10 +808,10 @@ Risposta: `{ valido_al, prezzi, righe[] }`. Per ogni riga ci sono `riga_id`,
 | `TOGLIE` | comincia dopo la fine, in una bozza: si cancella |
 | `BLOCCA` | comincia dopo la fine, in una versione non in bozza: la chiusura si rifiuta |
 
-⚠️ Un prezzo in un listino che chi chiama non vede arriva con
-`nel_perimetro = false` e tutte le altre colonne vuote: si sa solo che c'è.
+⚠️ Un prezzo in un listino che chi chiama non vede **non arriva**, nemmeno come
+conteggio: la chiusura lo rifiuta lo stesso, con un motivo generico (§4.5.2).
 `prezzi` è il numero delle righe, ed è quello da dichiarare. Se ci sono righe
-`BLOCCA` o fuori perimetro, il verbo rifiuta prima di confrontare il numero.
+`BLOCCA` o prezzi fuori perimetro, il verbo rifiuta prima di confrontare il numero.
 
 #### 4.5.2 Chiudi
 
@@ -829,7 +834,8 @@ verbo:
 | Codice | Quando |
 | --- | --- |
 | `E_BOM_CHIUSURA_CON_PREZZI` (409, `confirm_and_retry`) | Ci sono prezzi da chiudere o togliere, e la conferma manca o non corrisponde |
-| `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` (409) | Ci sono prezzi in listini che chi chiude non vede |
+| `E_MODIFICA_RISERVATA_AMMINISTRATORE` (403) | Ci sono prezzi in listini che chi chiude non vede: il messaggio non lo dice ([permessi §6.5](/guide/architettura-permessi-e-autorizzazioni)) |
+| `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` (409) | Lo stesso caso, per il `SUPER_ADMIN` che ha scelto un'azienda di lavoro: toglie la scelta e chiude |
 | `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` (400) | Un prezzo di una versione non in bozza comincia dopo la fine: il messaggio dice la prima fine ammessa |
 | `E_PERMESSO_NEGATO` | Manca il livello TUTTO sul catalogo, oppure sui listini quando ci sono prezzi |
 | `E_BOM_LEGAME_NOT_FOUND`, `E_BOM_LEGAME_CHIUSO`, `E_BOM_CHIUSURA_RETROATTIVA` | Il legame non c'è, è già finito, oppure la fine è prima di ieri |
@@ -982,6 +988,8 @@ Fra unita' di tipologia diversa: `E_UOM_CONVERSIONE_TIPO_DIVERSO` dal DB.
   campo), e il detail li dichiara in `non_editable_fields`. Si cambiano
   `valido_al` e `attivo`, nei limiti della capability (§6.2); per valori
   nuovi si chiude e se ne inserisce una nuova.
+- Chiuderla o spegnerla con prezzi di listini attivi che ne dipendono: gli stessi
+  due rifiuti della mappatura (§3.4).
 
 ---
 

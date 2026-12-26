@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_normalizza_codice_bancario.md" %}
 # ⚙️ Funzione `fn_normalizza_codice_bancario`
 
 ```sql

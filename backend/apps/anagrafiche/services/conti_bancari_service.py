@@ -82,6 +82,13 @@ _MSG_INCASSO = (
     "Il conto e' gia' il conto di incasso di un altro soggetto: "
     "un conto di incasso appartiene a un soggetto solo."
 )
+# Sul legame del RUOLO l'esclusione confronta i ruoli, non i soggetti: scatta
+# anche fra due ruoli dello stesso soggetto. ⛔ L'altro ruolo puo' essere di un
+# cliente che chi agisce non vede (row level security): la frase non dice di chi.
+_MSG_INCASSO_RUOLO = (
+    "Il conto e' gia' un conto di incasso e non si puo' usare anche qui: "
+    "un conto di incasso appartiene a un ruolo solo."
+)
 # ⭐ Gli usi ammessi del legame, UN elenco: lo leggono il guard del payload
 #    (create e PATCH) e il messaggio del CHECK `chk_*_uso`, che lo rispecchia.
 #    Prima erano tre copie nello stesso file.
@@ -129,7 +136,7 @@ _VINCOLI_LEGAME_RUOLO: dict[str, dict[str, tuple]] = {
         "ex_src_bancari_predefinito_istanza_periodo": (
             _E_PREDEFINITO_SOVRAPPOSTO, _MSG_PREDEFINITO, "predefinito",
         ),
-        "ex_src_bancari_conto_incasso_un_solo_soggetto": (E_ANAG_DUPLICATO, _MSG_INCASSO),
+        "ex_src_bancari_conto_incasso_un_solo_soggetto": (E_ANAG_DUPLICATO, _MSG_INCASSO_RUOLO),
     },
     "check_constraints": {
         "chk_soggetti_ruoli_conti_bancari_uso": (E_ANAG_VALIDAZIONE, _MSG_USO, "uso"),

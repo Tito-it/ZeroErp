@@ -1,6 +1,6 @@
 # Guida — Cruscotti fatturazione (le tre lenti)
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori vendite/amministrazione,
 > sviluppatori backend/frontend.
@@ -52,7 +52,7 @@ Tutte e tre partono dagli stessi mattoni.
 Il "lavoro aperto" vive in cinque aree del ciclo vendite, nell'ordine del
 funnel:
 
-`PREVENTIVI` → `ORDINI` → `DDT` → `OFFERTE` → `CONTRATTI`
+`PREVENTIVO` → `ORDINE_VENDITA` → `DDT_VENDITA` → `OFFERTA_COMMERCIALE` → `CONTRATTO`
 
 Sono i documenti che, una volta conclusi, alimentano la **commessa** e quindi la
 **fatturazione**. Il **DDT** sta subito dopo gli ordini perché per una parte
@@ -64,8 +64,8 @@ sono lavoro "in attesa" ma lavoro *fermo*:
 
 | Area       | Dove compare | Perché                                                                                                                                                                                |
 | ---------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `COMMESSE` | solo Backlog | la commessa è il **traguardo** del serbatoio, non un documento che lo aspetta. Se però si blocca (attività non approvate o non emesse) è arretrato, e va in coda di lavoro            |
-| `RESI`     | solo Backlog | il reso è un flusso **inverso**: non alimenta la commessa, la corregge. Metterlo nel serbatoio significherebbe contarlo due volte, perché il reso riapre da sé il residuo dell'ordine |
+| `COMMESSA` | solo Backlog | la commessa è il **traguardo** del serbatoio, non un documento che lo aspetta. Se però si blocca (attività non approvate o non emesse) è arretrato, e va in coda di lavoro            |
+| `RESO_VENDITA` | solo Backlog | il reso è un flusso **inverso**: non alimenta la commessa, la corregge. Metterlo nel serbatoio significherebbe contarlo due volte, perché il reso riapre da sé il residuo dell'ordine |
 
 Le attività fatturabili e le fatture stanno *a valle*: le guarda la Lente
 Competenza.
@@ -88,9 +88,9 @@ sulla stessa scala.
 
 ### 2.3 Misura mista (euro vs conteggi)
 
-Non tutte le aree si misurano in euro in modo confrontabile: `PREVENTIVI`,
-`ORDINI`, `DDT` e `COMMESSE` portano un **valore in euro** sensato; `OFFERTE` e
-`CONTRATTI` si leggono meglio a **conteggio di documenti**, e i `RESI` pure —
+Non tutte le aree si misurano in euro in modo confrontabile: preventivi,
+ordini, DDT e commesse portano un **valore in euro** sensato; offerte e
+contratti si leggono meglio a **conteggio di documenti**, e i resi pure —
 oggi un reso non porta importi, solo quantità. La scelta della misura è **decisa
 dal backend** nel payload (valore assente = area a conteggi): il frontend legge,
 non ridecide.
@@ -456,6 +456,12 @@ momento in cui viene resa **DEFINITIVA** prende un numero progressivo dal regist
 e quel numero non si riusa e non si buca: da lì in poi si può solo emettere una nota
 di credito.
 
+⭐ C'è una sola via di ritorno, ed è un atto straordinario: finché le fatture numerate
+**non sono partite per lo SDI**, chi ha il permesso apposito può **recuperare i
+numeri**. Il lotto torna in bozza con le sue fatture, il contatore scende, e i numeri
+si ridanno. Resta scritto chi l'ha fatto e perché. Come funziona è nella guida
+[Fatturazione](/guide/fatturazione).
+
 Per questo i due verbi sono **separati, con permessi diversi**: chi prepara le
 fatture non necessariamente è chi si assume la responsabilità di numerarle. Un solo
 pulsante «fattura e numera» renderebbe impossibile fermarsi a controllare nel punto
@@ -564,6 +570,11 @@ Tre avvertenze, tutte pagate sul campo:
   dopo non è più possibile sapere cosa dicevano. Resta la traccia storica del
   loro passaggio nel lotto, non il loro contenuto. È voluto: un documento che
   qualcuno ha deciso di rifare non serve a nessuno come reperto.
+- **Una fattura già stampata, dopo un recupero dei numeri, non si cancella.** La
+  stampa può essere già uscita. *Annulla lotto* ed *Elimina dal lotto* la svuotano
+  e la **tolgono dal lotto**: resta in bozza, senza numero, con la stampa segnata
+  come superata. *Riporta in lavorazione* la svuota e la **lascia nel lotto**, e il
+  giro successivo la riempie ([Fatturazione](/guide/fatturazione)).
 - **Un numero fiscale ferma tutto.** Se anche una sola fattura del lotto è già
   stata resa definitiva, nessuno dei tre verbi è disponibile: cancellarla
   aprirebbe un buco nella numerazione. Da lì in poi la strada è la nota di

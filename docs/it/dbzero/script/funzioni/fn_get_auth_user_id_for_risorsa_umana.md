@@ -16,21 +16,17 @@ CREATE OR REPLACE FUNCTION script.fn_get_auth_user_id_for_risorsa_umana(p_risors
  RETURNS integer
  LANGUAGE sql
  STABLE
-AS $function$
-    -- La catena risorsa umana -> identita' OPERATORE -> auth_user, dalla madre.
-    -- Nessun filtro su attivo (vedi intestazione): attiva prima, poi la piu' recente.
-    SELECT id.auth_user_id
-      FROM anagrafiche.identita_digitali id
-      JOIN anagrafiche.risorse_umane     ru
-        ON ru.soggetto_ruolo_id = id.soggetto_ruolo_id
-     WHERE ru.id                = p_risorsa_umana_id
-       AND id.ruolo_applicativo = 'OPERATORE'
-     ORDER BY id.attivo DESC, id.id DESC
-     LIMIT 1;
-$function$
+BEGIN ATOMIC
+ SELECT idg.auth_user_id
+    FROM (anagrafiche.identita_digitali idg
+      JOIN anagrafiche.risorse_umane ru ON ((ru.soggetto_ruolo_id = idg.soggetto_ruolo_id)))
+   WHERE ((ru.id = fn_get_auth_user_id_for_risorsa_umana.p_risorsa_umana_id) AND (idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo))
+   ORDER BY idg.attivo DESC, idg.data_insert DESC, idg.id DESC
+  LIMIT 1;
+END
 
 COMMENT ON FUNCTION script.fn_get_auth_user_id_for_risorsa_umana(p_risorsa_umana_id bigint)
-IS 'auth_user_id dell''identita'' OPERATORE collegata a una risorsa umana (identita_digitali JOIN risorse_umane su soggetto_ruolo_id). Nessun filtro su attivo: attiva prima, poi la piu'' recente; NULL se non collegata. Gemella nel verso opposto di script.fn_get_uo_id_for_user. Nata il 12-09-2026 ritirando la vista risorse_umane_auth_user (regola del 2: due lettori).';
+IS 'La credenziale (auth_user_id) della veste OPERATORE di una risorsa umana: dalla risorsa umana al suo soggetto_ruolo, alla veste in anagrafiche.identita_digitali. Fra le vesti OPERATORE di quel soggetto_ruolo si guarda l''accesa (al piu'' una: l''indice unico vale WHERE attivo), altrimenti la spenta piu'' recente (data_insert, poi id): e'' l''ordine di script.fn_veste_di_riferimento, che fa la stessa domanda entrando dalla credenziale. Nessun filtro su attivo: chi la legge vuole la credenziale anche di una veste spenta. NULL se la risorsa umana non ha una veste OPERATORE o l''id e'' NULL. Gemella nel verso opposto di script.fn_get_uo_id_for_user. La legge anagrafiche.fn_notify_cambio_reparto. BEGIN ATOMIC, STABLE, INVOKER.';
 ```
 
 </div>

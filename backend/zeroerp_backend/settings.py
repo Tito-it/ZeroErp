@@ -298,7 +298,10 @@ SIMPLE_JWT = {
     # vale un access rubato. Il refresh sta nel cookie HttpOnly
     # (`apps.core.api.refresh_cookie`).
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    # ⭐ La durata della SESSIONE, dal login: i rinnovi non la spostano
+    # (`RefreshDiSessione`; D-VS-2, Tid, 2026-12-25). Prima era un giorno da
+    # ogni rinnovo, cioe' senza una fine.
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=12),
     # Token rotation: ad ogni refresh il vecchio refresh token viene blacklistato.
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,

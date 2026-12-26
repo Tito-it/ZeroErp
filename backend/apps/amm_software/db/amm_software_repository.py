@@ -1014,7 +1014,7 @@ class AmmSoftwareRepository:
         # ⭐ `limitata_da_area` (2026-10-31, decisione Tid «sola regola DB»):
         #    l'azione e' abilitata nel profilo ma la SUA area, nello stesso
         #    profilo, non arriva al `livello_minimo_area` dell'azione. La regola
-        #    e' quella del DB, `script.fn_area_consente_azione` (sede unica, la
+        #    e' quella del DB, `script.fn_livello_arriva_al_minimo` (sede unica, la
         #    leggono i resolver): qui la si chiama, non la si riscrive. L'editor
         #    del profilo la mostra sui valori SALVATI; la copia di `tettoArea.js`
         #    resta per la sola anteprima di cio' che l'admin sta cambiando.
@@ -1027,7 +1027,7 @@ class AmmSoftwareRepository:
                           ap.descrizione AS azione_descrizione,
                           af.codice AS area_codice,
                           paz.abilitata,
-                          (paz.abilitata AND NOT script.fn_area_consente_azione(
+                          (paz.abilitata AND NOT script.fn_livello_arriva_al_minimo(
                                paa.livello, ap.livello_minimo_area)) AS limitata_da_area
                      FROM config.profili_accesso_bindings pab
                      JOIN config.profili_accesso_azioni paz

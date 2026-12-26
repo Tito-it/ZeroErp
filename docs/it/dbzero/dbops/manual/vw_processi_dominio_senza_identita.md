@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_processi_dominio_senza_identita`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico) — la fabbrica che svuota il presidio
+> * [script.fn_processo_ammette_utente_tecnico](/dbzero/script/funzioni/fn_processo_ammette_utente_tecnico) — quale processo può avere un utente tecnico
 >
 > Guide:
 >
@@ -51,9 +52,9 @@ Le righe del terzo verso non hanno processo né canale: sono identità senza pad
 
 ### ⭐ Quali processi vogliono un'identità
 
-Il primo verso guarda i processi `DOMINIO` vivi (ritiro non raggiunto, `script.fn_e_obsoleto`: un
-ritiro programmato conta fino al suo giorno), sui canali `PGAGENT`, `COMMAND` e
-`CODA_AUTOMATICA`: quelli che nessuna persona lancia.
+Il primo verso guarda i processi per cui `script.fn_processo_ammette_utente_tecnico` dice sì: i
+`DOMINIO` vivi (un ritiro programmato conta fino al suo giorno), sui canali `PGAGENT`, `COMMAND` e
+`CODA_AUTOMATICA`, quelli che nessuna persona lancia. È la stessa regola con cui l'utente si crea.
 
 ⚠️ `CODA_AUTOMATICA` c'è perché un lavoro di coda accodato da una **macchina** non ha un'identità
 prestata da nessuno: ne vuole una propria. I processi `CODA` restano esclusi, ed è voluto: lì

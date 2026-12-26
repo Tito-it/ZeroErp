@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_scadenza_di_fattura`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,8 +69,9 @@ disferebbe la ragione per cui la funzione è fatta così.
 
 ### ⚠️ `SECURITY DEFINER`: tre cose da sapere
 
-1. `SET search_path TO 'pg_catalog', 'pg_temp'` è obbligatorio, ed è la forma
-   di ogni `SECURITY DEFINER` del progetto. Da cui gli identificatori qualificati per intero nel corpo;
+1. il `search_path` è fissato, come in ogni `SECURITY DEFINER`, e qui è il più
+   stretto possibile: solo il catalogo di sistema e lo schema temporaneo, senza
+   `public`. Da cui gli identificatori qualificati per intero nel corpo;
 2. l'**owner** lo riallinea `dbops.fn_sync_functions_owner` in `90_end`
    (`runAlways`): è quello che la rende davvero definer;
 3. è l'unica cosa che la distingue da una lettura qualunque — e va tenuta

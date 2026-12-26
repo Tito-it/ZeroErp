@@ -1,0 +1,66 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# documenti.documenti_generati_eventi: l'evento SUPERATO
+#   Brief: brief-db-fattura-numerata-non-inviata, S-4 e R-3 (Tid, 2026-12-23).
+#
+#   Un documento generato non si cancella e non cambia. Quando la procedura
+#   di recupero libera il numero di una fattura, il suo PDF porta un numero
+#   che non e' piu' di quella fattura: resta, e prende un evento che lo dice.
+#   Aggiungere un evento non tocca l'immutabilita' del documento.
+#   Lo scrive vendite.fn_recupera_numeri_fatture (20261223-96), col recupero,
+#   la fattura e il numero nel `detail`.
+#   Il motivo che ferma la mail di un documento superato e' un passo a parte.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/documenti/20261223-91-alter-documenti-generati-eventi-chk-evento-superato-mctit.yaml
+
+  - changeSet:
+      id: 20261223-91-alter-documenti-generati-eventi-chk-evento-superato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'evento SUPERATO nel vocabolario degli eventi della stampa. Brief:
+        brief-db-fattura-numerata-non-inviata, S-4.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'documenti.documenti_generati_eventi'::regclass
+                 AND conname = 'chk_documenti_generati_eventi_evento_tipo'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE documenti.documenti_generati_eventi
+                  DROP CONSTRAINT chk_documenti_generati_eventi_evento_tipo,
+                  ADD CONSTRAINT chk_documenti_generati_eventi_evento_tipo
+                      CHECK (evento_tipo IN ('GENERATO', 'SCARICATO', 'ALLEGATO_AGGIUNTO',
+                                             'RISTAMPA_FEDELE', 'INVIATO_EMAIL', 'SUPERATO'));
+
+              COMMENT ON CONSTRAINT chk_documenti_generati_eventi_evento_tipo
+                  ON documenti.documenti_generati_eventi IS
+                  'Il vocabolario degli eventi della stampa: GENERATO, SCARICATO, ALLEGATO_AGGIUNTO, RISTAMPA_FEDELE, INVIATO_EMAIL, SUPERATO.';
+              COMMENT ON COLUMN documenti.documenti_generati_eventi.evento_tipo IS
+                  'Il tipo di evento, dal vocabolario chiuso di chk_documenti_generati_eventi_evento_tipo: GENERATO (la stampa nasce), SCARICATO, ALLEGATO_AGGIUNTO (un file accessorio aggiunto dopo l''emissione), RISTAMPA_FEDELE (il PDF riprodotto dallo snapshot congelato: non e'' un''emissione, non crea una stampa), INVIATO_EMAIL (un invio per posta che porta un file della stampa e'' arrivato al suo esito: OK spedito, WARN simulato, KO fallito), SUPERATO (la stampa non rappresenta piu'' il suo documento: la procedura di recupero ha liberato il numero della fattura; nel detail il recupero, la fattura e il numero che portava). Un file orfano nello storage non ha una stampa a cui appartenere: non e'' un evento, sta nel log.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE documenti.documenti_generati_eventi
+                  DROP CONSTRAINT chk_documenti_generati_eventi_evento_tipo,
+                  ADD CONSTRAINT chk_documenti_generati_eventi_evento_tipo
+                      CHECK (evento_tipo IN ('GENERATO', 'SCARICATO', 'ALLEGATO_AGGIUNTO',
+                                             'RISTAMPA_FEDELE', 'INVIATO_EMAIL'));

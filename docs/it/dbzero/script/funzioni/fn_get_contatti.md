@@ -45,6 +45,9 @@ BEGIN
             VARIADIC ARRAY[]::text[]);
     END IF;
 
+    -- Un ruolo nascosto non e' un ruolo senza contatti: niente ripiego.
+    PERFORM script.fn_guard_ruolo_in_perimetro(p_soggetto_ruolo_id, 'script.fn_get_contatti');
+
     RETURN QUERY
     WITH candidates AS (
         SELECT
@@ -126,7 +129,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_contatti(p_soggetto_id uuid, p_soggetto_ruolo_id bigint, p_istanza_utility_id bigint, p_tipo_contatto_id integer, p_unita_organizzativa_id integer)
-IS 'Contatto migliore per tipo_contatto_id con cascata a 3 livelli: (1) ruolo+istanza, (2) ruolo generico, (3) soggetto. Il reparto (p_unita_organizzativa_id): senza, contano tutti i contatti; con, contano quelli del reparto e quelli senza, e a parita'' di livello vince il reparto. Poi is_default, poi l''id. p_soggetto_id e'' obbligatorio: NULL -> E_CONTATTI_SOGGETTO_OBBLIGATORIO, col canale parametro.';
+IS 'Contatto migliore per tipo_contatto_id con cascata a 3 livelli: (1) ruolo+istanza, (2) ruolo generico, (3) soggetto. Il reparto (p_unita_organizzativa_id): senza, contano tutti i contatti; con, contano quelli del reparto e quelli senza, e a parita'' di livello vince il reparto. Poi is_default, poi l''id. p_soggetto_id e'' obbligatorio: NULL -> E_CONTATTI_SOGGETTO_OBBLIGATORIO, col canale parametro. Un ruolo che chi chiama non vede: E_SOGGETTO_RUOLO_NON_TROVATO (script.fn_guard_ruolo_in_perimetro), mai il ripiego sul soggetto.';
 ```
 
 </div>

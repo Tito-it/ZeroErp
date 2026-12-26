@@ -1,0 +1,114 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La stampa di un documento cambiato nel mezzo non si salva
+#   documenti.trgfn_documenti_generati_guard_versione_sorgente e il suo trigger
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.14 B.
+#   BEFORE INSERT, fase a12: dopo i guard a10, che dicono se la riga e' coerente.
+#   Il lucchetto FOR KEY SHARE sulla fattura si mette in fila col FOR UPDATE
+#   dell'apertura di una correzione e del recupero dei numeri, nello stesso ordine
+#   padre-figlio. Se vince la stampa, il verbo poi la trova e la segna superata; se
+#   vince il verbo, la stampa si rifiuta. Solo INSERT: in UPDATE l'ordine dei
+#   lucchetti sarebbe l'inverso, e la versione non cambia.
+#   SECURITY DEFINER: un lucchetto di riga sotto RLS vuole anche la policy di
+#   UPDATE, e una fattura non bloccata si leggerebbe come «non c'e'».
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261226-62-create-trigger-documenti-generati-guard-versione-sorgente-mctit.yaml
+
+  - changeSet:
+      id: 20261226-62-create-trigger-documenti-generati-guard-versione-sorgente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Una stampa la cui fattura e' in correzione, o e' cambiata dopo l'inizio della stampa, non si
+        salva. Brief: brief-db-be-correzione-fattura-numerata, §7.14.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.trgfn_documenti_generati_guard_versione_sorgente()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: una stampa porta il documento com'e' adesso. Chi stampa ha letto la
+              --   versione prima di leggere il documento: se nel frattempo e' cambiata, il PDF
+              --   ha il contenuto vecchio e non si salva.
+              DECLARE
+                  v_numero   vendite.fatture.numero%TYPE;
+                  v_versione documenti.documenti_generati.versione_sorgente%TYPE;
+              BEGIN
+                  -- La fattura si blocca PRIMA di rileggere: chi la sta aprendo in correzione,
+                  -- o ne sta recuperando il numero, finisce prima.
+                  SELECT f.numero
+                    INTO v_numero
+                    FROM vendite.fatture f
+                   WHERE f.id = NEW.sorgente_id
+                     AND EXISTS (SELECT 1 FROM config.sorgenti s
+                                  WHERE s.id = NEW.sorgente_tipo_id
+                                    AND s.codice_interno = 'FATTURA')
+                     FOR KEY SHARE OF f;
+
+                  IF FOUND THEN
+                      PERFORM 1
+                         FROM vendite.correzioni_fatture c
+                        WHERE c.fattura_id = NEW.sorgente_id
+                          AND c.chiusa_il IS NULL;
+
+                      IF FOUND THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'documenti', 'trgfn_documenti_generati_guard_versione_sorgente',
+                              'E_CORREZIONE_GIA_APERTA',
+                              jsonb_build_object(
+                                  'fattura_id', NEW.sorgente_id,
+                                  'bersaglio',  jsonb_build_array(
+                                      jsonb_build_object('tipo', 'FATTURA', 'id', NEW.sorgente_id::text))),
+                              NULL::uuid,
+                              v_numero::text);
+                      END IF;
+                  END IF;
+
+                  v_versione := documenti.fn_versione_sorgente(NEW.sorgente_tipo_id, NEW.sorgente_id);
+
+                  IF NEW.versione_sorgente IS DISTINCT FROM v_versione THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'documenti', 'trgfn_documenti_generati_guard_versione_sorgente',
+                          'E_DOCUMENTI_SORGENTE_CAMBIATA',
+                          jsonb_build_object(
+                              'sorgente_tipo_id',  NEW.sorgente_tipo_id,
+                              'sorgente_id',       NEW.sorgente_id,
+                              'versione_stampata', NEW.versione_sorgente,
+                              'versione_attuale',  v_versione),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION documenti.trgfn_documenti_generati_guard_versione_sorgente() IS
+                  'Guard sull''INSERT di documenti.documenti_generati: la stampa porta il documento com''e'' adesso. Per una fattura blocca la riga (FOR KEY SHARE, in fila con l''apertura di una correzione e col recupero dei numeri), poi rifiuta se ha una correzione aperta (E_CORREZIONE_GIA_APERTA). Per ogni documento versione_sorgente deve essere quella di documenti.fn_versione_sorgente (E_DOCUMENTI_SORGENTE_CAMBIATA): se e'' cambiata, il PDF e'' stato disegnato su un contenuto che non c''e'' piu''. Solo INSERT. SECURITY DEFINER: il lucchetto e la lettura non dipendono dal perimetro di chi stampa.';
+
+              CREATE TRIGGER trg_documenti_generati_a12_guard_versione_sorgente_ins
+                  BEFORE INSERT ON documenti.documenti_generati
+                  FOR EACH ROW
+                  EXECUTE FUNCTION documenti.trgfn_documenti_generati_guard_versione_sorgente();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_documenti_generati_a12_guard_versione_sorgente_ins ON documenti.documenti_generati;
+              DROP FUNCTION IF EXISTS documenti.trgfn_documenti_generati_guard_versione_sorgente();

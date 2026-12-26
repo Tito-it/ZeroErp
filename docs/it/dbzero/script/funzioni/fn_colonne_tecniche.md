@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_colonne_tecniche.md" %}
 # ⚙️ Funzione `fn_colonne_tecniche`
 
 ```sql

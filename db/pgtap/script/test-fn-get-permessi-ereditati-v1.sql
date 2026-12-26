@@ -30,7 +30,9 @@
 --       «ereditato E l'area consente»; il test 13 legge lo specifico (il tetto lo
 --       prova test-permessi-tetto-area-v1).
 --    4) ⭐ SEDE UNICA: nessuno dei quattro resolver chiama piu'
---       fn_get_profili_accesso_applicabili; ognuno chiama il suo building block
+--       fn_get_profili_accesso_applicabili; resolver e mappa d'area leggono la catena
+--       effettiva delle aree, quelli delle azioni la catena effettiva delle azioni,
+--       e le due catene chiamano ciascuna il suo building block dell'ereditato
 --    5) la premessa dello spareggio determinato: i cinque indici unici
 --    6) la fixture e' completa (catalogo, operatori, profili)
 --   Fase 1 — profili della sola veste OPERATORE, nessun PORTALE su quella veste
@@ -242,7 +244,7 @@ CREATE FUNCTION pg_temp.scarti_aree(p_user integer) RETURNS integer LANGUAGE sql
 $$;
 
 -- Rev 2026-10-04 (tetto d'area): lo SPECIFICO e' l'ereditato; resolver e mappa sono
--- l'ereditato sotto il tetto (script.fn_area_consente_azione sul livello dell'area
+-- l'ereditato sotto il tetto (script.fn_livello_arriva_al_minimo sul livello dell'area
 -- dell'azione, che scarti_aree prova a parte).
 CREATE FUNCTION pg_temp.scarti_azioni(p_user integer) RETURNS integer LANGUAGE sql STABLE AS $$
     SELECT count(*)::integer
@@ -254,12 +256,12 @@ CREATE FUNCTION pg_temp.scarti_azioni(p_user integer) RETURNS integer LANGUAGE s
        AND (   x.abilitata_specifica IS DISTINCT FROM COALESCE(e.abilitata, false)
             OR script.fn_check_azione_processo(p_user, ap.permission_codename)
                  IS DISTINCT FROM (COALESCE(e.abilitata, false)
-                                   AND script.fn_area_consente_azione(
+                                   AND script.fn_livello_arriva_al_minimo(
                                            script.fn_resolve_livello_area(p_user, af.schema_db),
                                            ap.livello_minimo_area))
             OR (script.fn_get_user_actions_map(p_user) ->> ap.permission_codename)::boolean
                  IS DISTINCT FROM (COALESCE(e.abilitata, false)
-                                   AND script.fn_area_consente_azione(
+                                   AND script.fn_livello_arriva_al_minimo(
                                            script.fn_resolve_livello_area(p_user, af.schema_db),
                                            ap.livello_minimo_area)))
 $$;
@@ -293,6 +295,8 @@ SELECT is(
                       ~ 'fn_get_profili_accesso_applicabili\s*\(' AS chiama_helper,
                     regexp_replace(p.prosrc, '--[^\n]*', '', 'g')
                       ~ CASE WHEN p.proname IN ('fn_resolve_livello_area', 'fn_get_user_permissions_map')
+                             THEN 'script\.fn_get_permessi_effettivi_aree\s*\('
+                             WHEN p.proname = 'fn_get_permessi_effettivi_aree'
                              THEN 'script\.fn_get_permessi_ereditati_aree\s*\('
                              WHEN p.proname = 'fn_get_permessi_effettivi_azioni'
                              THEN 'script\.fn_get_permessi_ereditati_azioni\s*\('
@@ -301,9 +305,10 @@ SELECT is(
               WHERE p.pronamespace = 'script'::regnamespace
                 AND p.proname IN ('fn_resolve_livello_area', 'fn_check_azione_processo',
                                   'fn_get_user_permissions_map', 'fn_get_user_actions_map',
+                                  'fn_get_permessi_effettivi_aree',
                                   'fn_get_permessi_effettivi_azioni')) x),
-    '0 su 5',
-    '4) sede unica: i resolver chiamano il building block (le azioni passando dalla catena effettiva) e non riscrivono lo spareggio');
+    '0 su 6',
+    '4) sede unica: i resolver leggono le catene effettive, che chiamano il building block, e nessuno riscrive lo spareggio');
 
 -- La premessa dello spareggio determinato: sotto una veste, al massimo UN
 -- profilo per priorita'. Se uno di questi indici cade (o cambia colonne), due

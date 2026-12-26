@@ -782,9 +782,10 @@ def chiudi_riconsegna(
 #        l'accredito torna FACOLTATIVA — round-trip chiudi→riapri = stato
 #        iniziale. `righe` = [{resi_riga_id, qta}], None = tutte le rinunce del
 #        reso; lo scalo parte dalle rinunce piu' RECENTI (LIFO, deciso a DB).
-#        Il gate "non riaprire dopo l'emissione della NC" e' gia' cablato a DB
-#        (script.fn_check_rinuncia_reversibile, dormiente finche' non esiste il
-#        ramo NC): qui nessuna logica da replicare.
+#        Il gate «non riaprire una riga gia' accreditata» sta a DB
+#        (script.fn_check_rinuncia_reversibile): scatta all'accredito, non
+#        all'emissione della nota di credito, e annullare l'accredito riapre la
+#        strada. Qui nessuna logica da replicare.
 def riapri_riconsegna(reso_id: int, righe_raw: Any = None) -> dict[str, Any]:
     repo = ResiRepository()
     righe = _parse_righe_riconsegna(righe_raw)

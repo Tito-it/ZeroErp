@@ -48,7 +48,7 @@ BEGIN
       INTO v_trovato
       FROM vendite.contratti t
      WHERE t.id = p_contratto_id
-       AND script.fn_scope_ef_whitelist_via_contratto(v_utente, t.id)
+       AND script.fn_scope_ef_via(v_utente, 'contratto', t.id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -78,7 +78,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_contratto(p_contratto_id bigint, p_legami_confermati integer)
-IS 'VERBO (2026-10-11, brief-db-annullo-documento-con-legami D-1/D-4): annulla un contratto. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_contratto; fuori perimetro E_CONTRATTO_NON_TROVATO). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''CONTRATTO'', id): offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. ⭐ rev 2026-10-26 (20261026-09, brief-modello-documento-vendita §11): lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_contratto (porta, prima riga comune), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice) invece del letterale ''ANNULLATO''.';
+IS 'VERBO: annulla un contratto. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo contratto; fuori perimetro E_CONTRATTO_NON_TROVATO). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''CONTRATTO'', id): offerta d''origine, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato passa ad ANNULLATO (i guard della tabella applicano matrice e freni) e la porta del ritiro si chiude. UNA transazione. Senza legami non c''e'' niente da confermare. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato: la porta del ritiro vuole il proprietario. EXECUTE solo all''app. Lo stato lo scrive il verbo di stato vendite.fn_cambia_stato_contratto (porta, prima riga comune), e lo stato d''annullo si legge dal vocabolario (script.fn_stato_abortito_id, script.fn_doc_stato_codice).';
 ```
 
 </div>

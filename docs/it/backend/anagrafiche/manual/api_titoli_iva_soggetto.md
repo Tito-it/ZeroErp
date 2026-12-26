@@ -1,6 +1,6 @@
 # API titoli_iva_soggetto (Django)
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 
 ## Scopo
 
@@ -271,6 +271,9 @@ e l'errore un'altra.
   fatture, e quando il plafond copre solo una quota la riga **si spezza in due**
   (`vendite.fatture_righe.riga_capofila_id`).
   Smoke: `backend/scripts/tests/smoke-consuma-plafond-lotto.py`.
+  Dal 2026-12-25, se il consumo cambia l'IVA di una riga, lo stesso task rifà
+  riepilogo IVA, totali e rate della fattura, nella stessa transazione
+  ([api_pipeline_task](../../vendite/manual/api_pipeline_task.md)).
 - ✅ **Dal 2026-12-02 la nota di credito restituisce** (P4,
   [brief-db-titoli-iva-restituzione-plafond](../../../dev/work-done/2026/brief-db-titoli-iva-restituzione-plafond.md)):
   lo stesso task `consuma_plafond_lotto` chiama

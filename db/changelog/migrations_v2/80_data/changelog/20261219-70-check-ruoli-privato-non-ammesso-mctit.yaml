@@ -1,0 +1,78 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I RUOLI GIA' NATI SU UN PRIVATO, PER UN TIPO CHE NON LO AMMETTE
+#   Brief: brief-db-reseller §6.6.8 (D-R-35 di Tid, 2026-12-20).
+#
+# Il guard della nascita del ruolo (20_code -68) giudica il privato all'INSERT:
+#   le righe che esistono gia' non le guarda. Questo controllo le cerca dopo che
+#   il seed ha scritto il flag config.tipi_ruoli.privato_ammesso (il mirror
+#   20250812-02, che includeAll fa girare prima di questo file): un ruolo di un
+#   tipo che non ammette il privato, su un soggetto la cui natura e' privato
+#   (anagrafiche.fn_natura_e_privato). Non sceglie da solo: si ferma con
+#   l'elenco, e cosa farne (cambiare la natura del soggetto, togliere il ruolo)
+#   lo decide una persona, prima dell'apply.
+# Da zero non c'e' nessun ruolo e il controllo passa. Contano tutti i ruoli,
+#   accesi o spenti: un ruolo spento e' ancora del soggetto, e il cambio di
+#   natura (-69) lo conta allo stesso modo.
+# Fatto datato: il 2026-12-20 nessun reseller su un privato, su scratch e dbdev.
+#   Il controllo resta scritto per tutte le righe che la tabella ammette.
+#
+# Rollback: nessuno, il controllo non scrive.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261219-70-check-ruoli-privato-non-ammesso-mctit.yaml
+
+  - changeSet:
+      id: 20261219-70-check-ruoli-privato-non-ammesso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Si ferma, con l'elenco, sui ruoli gia' nati su un privato per un tipo di ruolo che non
+        ammette il privato (config.tipi_ruoli.privato_ammesso). Brief: brief-db-reseller §6.6.8.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: config
+            tableName: tipi_ruoli
+            columnName: privato_ammesso
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $privato$
+              DECLARE
+                  -- l'elenco dei ruoli trovati, per il messaggio: nessuna colonna dietro
+                  v_elenco text;
+              BEGIN
+                  SELECT string_agg(
+                             format('%s (ruolo %s, soggetto %s)', tr.codice_interno, sr.id, sr.soggetto_id),
+                             ', ' ORDER BY sr.id)
+                    INTO v_elenco
+                    FROM anagrafiche.soggetti_ruoli sr
+                    JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
+                    JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                   WHERE NOT tr.privato_ammesso
+                     AND anagrafiche.fn_natura_e_privato(s.tipo_soggetto_dettaglio_id);
+
+                  IF v_elenco IS NOT NULL THEN
+                      RAISE EXCEPTION USING
+                          MESSAGE = 'Ruoli nati su un privato per un tipo che non ammette il privato: ' || v_elenco,
+                          HINT    = 'Si cambia la natura del soggetto (per esempio in ditta individuale) o si '
+                                    'toglie il ruolo, a mano, prima dell''apply (brief-db-reseller §6.6.8).';
+                  END IF;
+              END
+              $privato$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: SELECT 1;

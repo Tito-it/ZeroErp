@@ -1,6 +1,6 @@
 # Linee guida Trigger (PostgreSQL + Liquibase)
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > **Destinatari**: chi scrive o modifica un trigger o una funzione trigger
 >
@@ -100,7 +100,8 @@ cambia», non «documento fuori bozza». Una porta di manutenzione (una GUC dell
 funzione di correzione) non fa di un guard un `a05`: il lucchetto di colonna generato ne ha una ed è
 `a03`. Dentro `a05` l'ordine fra un lucchetto di stato e una regola di
 strada resta all'alfabeto: nessuna delle due frasi manda l'operatore su una strada inutile. La forma
-di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio in `a10`.
+di un codice non è immutabilità: la normalizzazione sta in `a01`, il giudizio in `a15`, dopo i generatori
+del codice (`a10`).
 
 ⛔ **La fase conta solo dietro il prefisso giusto.** PostgreSQL ordina il nome intero, byte per byte:
 un trigger col prefisso accorciato (`trg_emittenti_fiscali_ba_…` sulla tabella
@@ -275,6 +276,11 @@ proposito. Un dato di dominio, invece, passa dai trigger.
   riga da una strada può non vedere il padre dell'altra, e il guard che lo legge da invocante tace.
   Ogni guard su una tabella così si rilegge per ciascuna strada della policy, e si prova con il
   ruolo dell'applicazione: da proprietario la row level security non c'è.
+* ⛔ **Una funzione trigger `SECURITY DEFINER` non si esegue da nessun ruolo tranne il
+  proprietario.** L'`EXECUTE` di una funzione trigger serve solo a montarla, e chi la monta su una
+  tabella sua la fa girare come proprietario. Lo toglie il loop dei grant, per specie, a ogni
+  passata `ci_apply`: chi ne scrive una nuova non aggiunge niente a nessun elenco
+  ([linee guida SQL §11.8](linee-guida-sql.md)).
 * ⛔ **Un trigger che scrive una colonna lucchettata non la «difende».** Riassegnare
   `NEW.colonna := OLD.colonna` «per sicurezza» annulla anche le scritture che passano dalla porta del
   lucchetto (`zeroerp.allow_lock_columns_override`), e lo fa senza errore. A parità di condizione

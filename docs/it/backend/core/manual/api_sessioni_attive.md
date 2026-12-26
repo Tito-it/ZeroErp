@@ -18,8 +18,8 @@ di sessione messo nel refresh token al login e copiato su access token e refresh
 ruotati. Una sessione e' quindi l'insieme di tutti i token JWT con lo stesso `sid`.
 
 Una sessione e' considerata "attiva" se il suo ultimo evento nella tabella
-`dbops.sessioni_utente` e' LOGIN o REFRESH e il timestamp e' entro 1 giorno
-(TTL del refresh token). La query usa una CTE con `ROW_NUMBER()` per determinare
+`dbops.sessioni_utente` e' LOGIN o REFRESH e il timestamp e' entro la durata della sessione
+(`REFRESH_TOKEN_LIFETIME`, 12 ore; letta dalle impostazioni dal 2026-12-25). La query usa una CTE con `ROW_NUMBER()` per determinare
 l'ultimo evento per ogni `sid`.
 
 ---
@@ -91,7 +91,7 @@ Ogni elemento di `results`:
   sempre esclusa, **nella SQL** (`r.jti IS DISTINCT FROM <sid>`): il conteggio
   e la paginazione la contano giusta (dal 2026-09-27; prima era tolta in Python
   dopo la lettura)
-- Vengono restituite solo sessioni con ultimo evento LOGIN o REFRESH e timestamp entro 1 giorno
+- Vengono restituite solo sessioni con ultimo evento LOGIN o REFRESH e timestamp entro la durata della sessione
 - Se non ci sono altre sessioni attive, `results` e' una lista vuota e `count`/`totale_attive` sono 0
 
 ---

@@ -59,8 +59,9 @@ def _setup_conn(mock_conn, mock_cur):
 # Colonne tipo_ruolo
 _RUOLO_COLS = ["id", "codice_interno", "descrizione"]
 
-# Colonne nature ammesse
-_NATURE_COLS = ["tipo_soggetto_id", "tipo_soggetto_descrizione", "natura_soggetto"]
+# Colonne nature ammesse: la sola natura (l'enum), una riga per natura che
+# ha almeno una natura di dettaglio ammessa.
+_NATURE_COLS = ["natura_soggetto"]
 
 # Colonne tipi dettaglio
 _DETTAGLIO_COLS = [
@@ -82,8 +83,9 @@ def _set_description(mock_cur, cols):
 
 def _build_side_effect(mock_cur, ruolo_row, nature_rows, dettaglio_rows):
     """Scopo: side_effect cursor che simula le SQL query del repo soggetti
-    (ruolo, nature ammesse dal BB del DB, dettagli). Il default tipo passa via
-    ParameterRepository, mockato separatamente nei test che lo richiedono.
+    (ruolo, nature e nature di dettaglio ammesse, tutte e due dal BB del DB).
+    Il default tipo passa via ParameterRepository, mockato separatamente nei
+    test che lo richiedono.
     """
     call_count = [0]
 
@@ -123,7 +125,7 @@ class TestConfigResolverRisUmana(TestCase):
         mock_cur.execute.side_effect = _build_side_effect(
             mock_cur,
             (5, "RIS_UMANA", "Risorsa Umana"),
-            [("PF", "Persona Fisica", "PF")],
+            [("PF",)],
             [(1, "PR", "Privato", "PF", "PF", True, False, "ALFANUM_16", "NON_APPLICABILE", "NONE")],
         )
 
@@ -157,9 +159,9 @@ class TestConfigResolverCliente(TestCase):
             mock_cur,
             (2, "CL", "Cliente"),
             [
-                ("PF", "Persona Fisica", "PF"),
-                ("PG", "Persona Giuridica", "PG"),
-                ("ENTE", "Ente Non Commerciale", "ENTE"),
+                ("PF",),
+                ("PG",),
+                ("ENTE",),
             ],
             [
                 (1, "PR", "Privato", "PF", "PF", True, False, "ALFANUM_16", "NON_APPLICABILE", "NONE"),
@@ -189,7 +191,7 @@ class TestConfigResolverCliente(TestCase):
         mock_cur.execute.side_effect = _build_side_effect(
             mock_cur,
             (2, "CL", "Cliente"),
-            [("PF", "Persona Fisica", "PF")],
+            [("PF",)],
             [(1, "PR", "Privato", "PF", "PF", True, False, "ALFANUM_16", "NON_APPLICABILE", "NONE")],
         )
         ctx = {"django_user_id": 5, "group_ids": [10], "emittente_fiscale_id": 32}
@@ -232,9 +234,17 @@ class TestConfigResolverNessunaNaturaAmmessa(TestCase):
         self.assertEqual(result["tipi_soggetto_dettaglio"], [])
         sql_eseguite = [c.args[0] for c in mock_cur.execute.call_args_list]
         self.assertEqual(len(sql_eseguite), 3)
-        self.assertIn("anagrafiche.fn_nature_ammesse_per_ruolo", sql_eseguite[1])
+        # Nature e nature di dettaglio dal BB che compone matrice e privato
+        # (D-R-32 di brief-db-reseller §6.6.8): la matrice da sola, e la sua
+        # lettrice per macro-tipologia, nel BE non le legge piu' nessuno.
+        for sql in sql_eseguite[1:]:
+            self.assertIn("anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(", sql)
+            self.assertIn("n.ammessa", sql)
+        self.assertNotIn("fn_nature_ammesse_per_ruolo", "".join(sql_eseguite))
         self.assertNotIn("tipi_ruoli_nature_ammesse", "".join(sql_eseguite))
-        self.assertEqual(mock_cur.execute.call_args_list[2].args[1], [[]])
+        # Le nature di dettaglio si chiedono per il RUOLO, non piu' filtrate
+        # dal BE per macro-tipologia.
+        self.assertEqual(mock_cur.execute.call_args_list[2].args[1], [99])
 
 
 @patch(_GET_PARAM_PATH, return_value=None, autospec=True)
@@ -297,8 +307,8 @@ class TestConfigResolverChiaveEsatta(TestCase):
 
 _RUOLO_CL = (2, "CL", "Cliente")
 _NATURE_PF_PG = [
-    ("PF", "Persona Fisica", "PF"),
-    ("PG", "Persona Giuridica", "PG"),
+    ("PF",),
+    ("PG",),
 ]
 _DETTAGLI_CL = [
     (1, "PR", "Privato", "PF", "PF", True, False, "ALFANUM_16", "NON_APPLICABILE", "NONE"),

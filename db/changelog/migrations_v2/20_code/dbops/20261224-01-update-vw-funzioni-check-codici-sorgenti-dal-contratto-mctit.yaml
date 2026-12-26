@@ -1,0 +1,313 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.vw_funzioni_check_codici: una sorgente di motivi si riconosce anche dal
+# CONTRATTO, non solo dal nome.
+#   Brief: brief-db-fattura-numerata-non-inviata §11.7 (Tid, 2026-12-24).
+#
+# Base: 20_code/dbops/20261110-80 (il corpo, verificato uguale al vivo su dbdev
+# e sullo scratch: rieseguito, pg_get_viewdef non cambia); il COMMENT vivo e'
+# quello di 20261111-18, riscritto qui col contratto.
+#
+# -- PERCHE' -----------------------------------------------------
+#   La risalita legava un punto ai codici solo attraverso i nomi fn_check_*
+#   scritti nel suo corpo. vendite.fn_recupero_fatture_insieme (20261223-70) e'
+#   la prima funzione che restituisce motivi nella forma delle check senza
+#   chiamarsi cosi': e' una domanda, e i motivi sono una delle sue colonne
+#   d'uscita. Ne costruisce quattro suoi e accoda quelli di
+#   script.fn_check_fatture_recuperabili. Il verbo che ne solleva il primo
+#   (vendite.fn_recupera_numeri_fatture, 20261223-96) usciva senza codici:
+#   ramo cieco nel test 2 di db/pgtap/dbops/test-punti-canale-campo-v1.sql. E
+#   i quattro motivi della domanda non li leggeva nessun presidio.
+#
+# -- CHE COSA CAMBIA ---------------------------------------------
+#   · sorgenti_contratto (CTE nuova): le funzioni che non si chiamano fn_check_*
+#     e dichiarano un argomento d'uscita (OUT, INOUT o colonna di RETURNS
+#     TABLE) di nome `motivi` e tipo jsonb. Si legge da pg_proc: e' il
+#     contratto, non il testo.
+#   · forma (CTE nuova): i pattern delle estrazioni, composti una volta. Dove
+#     prima c'era `fn_check_\w+` ora c'e' l'alternativa «fn_check_\w+ oppure
+#     il nome di una sorgente dal contratto»: nel legame dal punto, nella
+#     chiusura, nelle due forme della delega.
+#   · checks e la chiusura tengono un nome solo se e' una fn_check_* o una
+#     sorgente dal contratto: un omonimo senza contratto in un altro schema non
+#     entra.
+#   · il prefiltro della CTE funzioni lascia passare anche i corpi che nominano
+#     una sorgente dal contratto. ⛔ Resta davanti: tiene la stima sotto il JIT
+#     (db/pgtap/dbops/test-vw-funzioni-check-codici-sotto-jit-v1.sql).
+#   Colonne invariate: check_schema e check_funzione portano anche una sorgente
+#   dal contratto. ⛔ security_invoker si ripete (linee-guida-sql §13.7).
+#
+# -- IL LIMITE, DICHIARATO ---------------------------------------
+#   Una sorgente che restituisce i motivi di un'altra letta in FROM e passata
+#   per un record (vendite.fn_recupero_fatture_punti_di_partenza con l'insieme)
+#   non e' una delega riconosciuta: le forme restano tre. Chi ne sollevasse il
+#   primo motivo uscirebbe come ramo cieco, cioe' si vede.
+#
+# Presidio: db/pgtap/dbops/test-punti-canale-campo-v1.sql, test 20 e 21.
+# La rollback e' un changeSet nuovo dal corpo di 20261110-80.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261224-01-update-vw-funzioni-check-codici-sorgenti-dal-contratto-mctit.yaml
+
+  - changeSet:
+      id: 20261224-01-update-vw-funzioni-check-codici-sorgenti-dal-contratto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.vw_funzioni_check_codici: una sorgente di motivi e' una fn_check_* oppure una funzione che dichiara in
+        uscita `motivi jsonb`; la risalita segue anche queste.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'dbops' AND p.proname IN ('fn_corpo_leggibile', 'fn_regexp_occorrenze');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_funzioni_check_codici
+              WITH (security_invoker=true) AS
+              WITH RECURSIVE sorgenti_contratto AS MATERIALIZED (
+                  -- ⭐ Le sorgenti di motivi che NON si chiamano fn_check_*: si
+                  --   riconoscono dal contratto, un argomento d'uscita `motivi`
+                  --   di tipo jsonb (OUT, INOUT o colonna di RETURNS TABLE).
+                  --   Il nome entra in un pattern: solo caratteri di parola.
+                  SELECT p.oid,
+                         n.nspname::text AS sch,
+                         p.proname::text AS fn
+                    FROM pg_proc p
+                    JOIN pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname <> ALL (ARRAY['pg_catalog'::name, 'information_schema'::name])
+                     AND p.proname::text !~ '^fn_check_'
+                     AND p.proname::text ~ '^\w+$'
+                     AND EXISTS (SELECT 1
+                                   FROM unnest(p.proargnames, p.proargmodes, p.proallargtypes)
+                                        AS a(nome, modo, tipo)
+                                  WHERE a.nome = 'motivi'
+                                    AND a.modo IN ('o', 'b', 't')
+                                    AND a.tipo = 'jsonb'::regtype)
+              ), forma AS MATERIALIZED (
+                  -- I pattern delle estrazioni, composti UNA volta: `fn_check_\w+`
+                  -- oppure il nome di una sorgente dal contratto. Senza sorgenti
+                  -- resta la sola fn_check_*, e il prefiltro e' NULL (non lascia
+                  -- passare niente in piu').
+                  SELECT '(\w+)\.(' || x.nomi || ')\s*\('                         AS p_chiamata,
+                         '(?:\|\||:=)\s*(\w+)\.(' || x.nomi || ')\s*\(([^;]*)'    AS p_delega,
+                         'jsonb_agg\s*\([^;]*?jsonb_array_elements\s*\(\s*(\w+)\.(' || x.nomi || ')\s*\(([^;]*)'
+                                                                                  AS p_delega_filtrata,
+                         '\m(' || x.solo_contratto || ')\M'                       AS p_prefiltro
+                    FROM (SELECT 'fn_check_\w+' || COALESCE('|' || string_agg(DISTINCT s.fn, '|'), '') AS nomi,
+                                 string_agg(DISTINCT s.fn, '|') AS solo_contratto
+                            FROM sorgenti_contratto s) x
+              ), funzioni AS MATERIALIZED (
+                  -- Ogni funzione viva dal corpo leggibile (plpgsql o sql), sorgente SENZA commenti di
+                  -- riga e di blocco: una check nominata nella prosa non e'
+                  -- un legame.
+                  SELECT p.oid,
+                         n.nspname::text AS sch,
+                         p.proname::text AS fn,
+                         n.nspname::text || '.' || p.proname::text AS funzione,
+                         (dbops.fn_corpo_funzione(p.oid) COLLATE "C") AS sorgente
+                    FROM pg_proc p
+                    JOIN pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname <> ALL (ARRAY['pg_catalog'::name, 'information_schema'::name])
+                     AND dbops.fn_corpo_leggibile(p.prolang)
+                     -- ⭐ PREFILTRO: solo i corpi che contengono `fn_check_` o
+                     --   il nome di una sorgente dal contratto. Un legame nasce
+                     --   da una chiamata `schema.nome(`, e il nome di una
+                     --   funzione e' un token: un commento lo SEPARA, non lo
+                     --   compone. Quindi un corpo senza la sottostringa non
+                     --   da' legami, e togliere i commenti toglie testo, non
+                     --   ne aggiunge. Risultato identico; la stima del
+                     --   pianificatore crolla e il JIT non scatta.
+                     AND (p.prosrc LIKE '%fn\_check\_%'
+                          OR p.prosqlbody IS NOT NULL
+                          OR p.prosrc ~ (SELECT fo.p_prefiltro FROM forma fo))
+              ), legami AS (
+                  SELECT DISTINCT f.oid, f.sch, f.fn, f.funzione,
+                         m.m[1] AS csch,
+                         m.m[2] AS cfn
+                    FROM funzioni f
+                    -- Le occorrenze da dbops.fn_regexp_occorrenze, che dichiara
+                    --   la cardinalita' vera (ROWS 1): regexp_matches ne dichiara
+                    --   10, e le due ricorsioni lo moltiplicano. Vale per tutte
+                    --   le estrazioni della vista.
+                    CROSS JOIN LATERAL dbops.fn_regexp_occorrenze(
+                        f.sorgente, (SELECT fo.p_chiamata FROM forma fo)) m(m)
+              ), check_nomi (csch, cfn) AS (
+                  -- ⭐ CHIUSURA: le sorgenti nominate dalle funzioni, e quelle
+                  --   nominate nel corpo di un'altra sorgente (a qualunque
+                  --   profondita'). UNION, non UNION ALL: un ciclo di deleghe
+                  --   non fa girare la ricorsione all'infinito.
+                  SELECT l.csch, l.cfn FROM legami l
+                  UNION
+                  SELECT d.m[1], d.m[2]
+                    FROM check_nomi cn
+                    JOIN pg_namespace ns ON ns.nspname = cn.csch
+                    JOIN pg_proc p ON p.proname = cn.cfn AND p.pronamespace = ns.oid
+                    CROSS JOIN LATERAL dbops.fn_regexp_occorrenze(
+                        (dbops.fn_corpo_funzione(p.oid) COLLATE "C"),
+                        (SELECT fo.p_chiamata FROM forma fo)) d(m)
+                   WHERE cn.cfn ~ '^fn_check_'
+                      OR p.oid IN (SELECT s.oid FROM sorgenti_contratto s)
+              ), checks AS MATERIALIZED (
+                  -- Le sorgenti di motivi: le fn_check_* e le funzioni dal
+                  -- contratto. ⛔ Un nome uguale a quello di una sorgente dal
+                  -- contratto, in uno schema dove il contratto non c'e', non
+                  -- entra.
+                  SELECT DISTINCT c.oid AS check_oid,
+                         cn.csch,
+                         cn.cfn,
+                         ((dbops.fn_corpo_funzione(c.oid) COLLATE "C") ~ '''valori''') AS emette_valori,
+                         (dbops.fn_corpo_funzione(c.oid) COLLATE "C") AS csrc
+                    FROM check_nomi cn
+                    JOIN pg_namespace ns ON ns.nspname = cn.csch
+                    JOIN pg_proc c ON c.proname = cn.cfn AND c.pronamespace = ns.oid
+                   WHERE cn.cfn ~ '^fn_check_'
+                      OR c.oid IN (SELECT s.oid FROM sorgenti_contratto s)
+              ), deleghe_grezze AS MATERIALIZED (
+                  -- Le chiamate a una sorgente nella forma della delega (vedi
+                  -- `deleghe`), estratte UNA volta per sorgente.
+                  SELECT c.check_oid, x.dsch, x.dfn, x.resto
+                    FROM checks c
+                    CROSS JOIN LATERAL (
+                        SELECT m.m[1] AS dsch, m.m[2] AS dfn, m.m[3] AS resto
+                          FROM dbops.fn_regexp_occorrenze(c.csrc,
+                                 (SELECT fo.p_delega FROM forma fo)) m(m)
+                        UNION ALL
+                        SELECT m.m[1], m.m[2], m.m[3]
+                          FROM dbops.fn_regexp_occorrenze(c.csrc,
+                                 (SELECT fo.p_delega_filtrata FROM forma fo)) m(m)
+                    ) x
+              ), deleghe AS (
+                  -- ⭐ DELEGA, non semplice chiamata. Una sorgente DELEGA a
+                  --   un'altra quando ne RESTITUISCE i motivi:
+                  --     v_motivi := v_motivi || x.fn_check_…(…)   (li accoda)
+                  --     v_m := x.fn_check_…(…)                    (li prende per rilanciarli)
+                  --     jsonb_agg(…) … jsonb_array_elements(x.fn_check_…(…)) … WHERE …
+                  --                                               (li filtra)
+                  --   ⛔ Una che la CONSUMA — count(*), EXISTS,
+                  --   jsonb_array_length, un IF — emette un motivo SUO (gia'
+                  --   in motivi_propri) e non eredita niente: e' il caso di
+                  --   fn_check_preventivo_annullabile, che CONTA i motivi di
+                  --   fn_check_sorgente_chiudibile.
+                  --   `resto` = l'istruzione dalla chiamata al primo `;`: il
+                  --   filtro si cerca li', non in tutto il corpo.
+                  --   L'estrazione sta in deleghe_grezze, MATERIALIZED, e il
+                  --   join con le sorgenti viene dopo: col LATERAL dentro il
+                  --   join, una stima bassa di `checks` faceva rifare
+                  --   l'estrazione per ogni COPPIA.
+                  SELECT DISTINCT g.check_oid, d.check_oid AS delegata_oid, g.resto
+                    FROM deleghe_grezze g
+                    JOIN checks d ON d.csch = g.dsch AND d.cfn = g.dfn
+                   WHERE d.check_oid <> g.check_oid
+              ), filtri AS (
+                  -- ⭐ I letterali con cui la delega confronta il codice, nella
+                  --   SUA istruzione: `->> 'codice' = 'E_X'` o `IN ('E_X', …)`.
+                  --   ⚠️ `<>` / NOT IN non sono riconosciuti: senza filtro si
+                  --   eredita tutto (un legame in piu', mai un ramo cieco).
+                  SELECT DISTINCT dl.check_oid, dl.delegata_oid, l.m[1] AS codice
+                    FROM deleghe dl
+                    CROSS JOIN LATERAL dbops.fn_regexp_occorrenze(
+                        dl.resto,
+                        '->>\s*''codice''\s*(?:=\s*''E_[A-Z0-9_]+''|IN\s*\([^)]*\))') f(m)
+                    CROSS JOIN LATERAL dbops.fn_regexp_occorrenze(f.m[1], '''(E_[A-Z0-9_]+)''') l(m)
+              ), motivi AS (
+                  -- Il sorgente si SPEZZA sulle occorrenze di `'codice',`: ogni
+                  -- pezzo e' un motivo, tagliato al primo `;` (la finestra).
+                  SELECT c.check_oid,
+                         (regexp_match(s.pz, '^''(E_[A-Z0-9_]+)'''))[1] AS codice,
+                         split_part(s.pz, ';', 1) AS finestra
+                    FROM checks c
+                    -- unnest di regexp_split_to_array, non
+                    --   regexp_split_to_table: stesse righe nello stesso ordine,
+                    --   ma la seconda dichiara 1.000 righe per corpo e il
+                    --   pianificatore le moltiplicava nella ricorsione codici_rec.
+                    CROSS JOIN LATERAL unnest(regexp_split_to_array(c.csrc, '''codice''\s*,\s*'))
+                         WITH ORDINALITY s(pz, k)
+                   WHERE s.k > 1
+              ), motivi_propri AS (
+                  SELECT m.check_oid,
+                         m.codice,
+                         count(*)::integer AS n_motivi,
+                         CASE
+                             WHEN bool_and(m.finestra ~ '''campo''\s*,') THEN 'campo'
+                             WHEN bool_and(m.finestra ~ '''(campo|parametro)''\s*,') THEN 'parametro'
+                             ELSE NULL
+                         END AS motivo_chiave
+                    FROM motivi m
+                   WHERE m.codice IS NOT NULL
+                   GROUP BY m.check_oid, m.codice
+              ), codici_rec (check_oid, codice, n_motivi, motivo_chiave) AS (
+                  -- I motivi propri, poi quelli ereditati risalendo le deleghe.
+                  -- Il filtro vale per la sorgente che delega: se ne ha uno,
+                  -- passano solo i codici che nomina.
+                  SELECT mp.check_oid, mp.codice, mp.n_motivi, mp.motivo_chiave
+                    FROM motivi_propri mp
+                  UNION
+                  SELECT dl.check_oid, cr.codice, cr.n_motivi, cr.motivo_chiave
+                    FROM deleghe dl
+                    JOIN codici_rec cr ON cr.check_oid = dl.delegata_oid
+                   WHERE NOT EXISTS (SELECT 1 FROM filtri f
+                                      WHERE f.check_oid = dl.check_oid
+                                        AND f.delegata_oid = dl.delegata_oid)
+                      OR EXISTS (SELECT 1 FROM filtri f
+                                  WHERE f.check_oid = dl.check_oid
+                                    AND f.delegata_oid = dl.delegata_oid
+                                    AND f.codice = cr.codice)
+              ), motivi_per_codice AS (
+                  -- Una riga per (sorgente, codice) anche quando il codice arriva
+                  -- da piu' strade: n_motivi sommato, motivo_chiave pessimista.
+                  SELECT cr.check_oid,
+                         cr.codice,
+                         sum(cr.n_motivi)::integer AS n_motivi,
+                         CASE
+                             WHEN bool_and(cr.motivo_chiave IS NOT DISTINCT FROM 'campo') THEN 'campo'
+                             WHEN bool_and(cr.motivo_chiave IN ('campo', 'parametro')) THEN 'parametro'
+                             ELSE NULL
+                         END AS motivo_chiave
+                    FROM codici_rec cr
+                   GROUP BY cr.check_oid, cr.codice
+              ), valori_rec (check_oid) AS (
+                  -- Emette `valori` se lo fa lei o una sorgente a cui delega.
+                  SELECT c.check_oid FROM checks c WHERE c.emette_valori
+                  UNION
+                  SELECT dl.check_oid
+                    FROM deleghe dl
+                    JOIN valori_rec v ON v.check_oid = dl.delegata_oid
+              )
+              SELECT l.sch,
+                     l.fn,
+                     l.funzione,
+                     l.csch AS check_schema,
+                     l.cfn  AS check_funzione,
+                     EXISTS (SELECT 1 FROM valori_rec v WHERE v.check_oid = c.check_oid)
+                            AS check_emette_valori,
+                     m.codice,
+                     m.n_motivi,
+                     m.motivo_chiave
+                FROM legami l
+                JOIN checks c ON c.csch = l.csch AND c.cfn = l.cfn
+                LEFT JOIN motivi_per_codice m ON m.check_oid = c.check_oid;
+
+              COMMENT ON VIEW dbops.vw_funzioni_check_codici IS
+              'SEDE UNICA della risalita «funzione dal corpo leggibile (plpgsql o sql: dbops.fn_corpo_leggibile) -> sorgenti di motivi nominate nel corpo -> codici che quelle nominano come motivo». UNA SORGENTE DI MOTIVI e'' una fn_check_*, riconosciuta dal nome, oppure una funzione che dichiara in uscita un argomento `motivi` di tipo jsonb (OUT, INOUT o colonna di RETURNS TABLE), riconosciuta dal contratto in pg_proc: e'' il caso di una domanda che restituisce i motivi accanto ad altre colonne, come vendite.fn_recupero_fatture_insieme. Un nome uguale in uno schema dove il contratto non c''e'' non e'' una sorgente. Una riga per (funzione, sorgente, codice), con la sorgente in check_schema e check_funzione; codice NULL se la sorgente non nomina motivi (il legame compare lo stesso). motivo_chiave = ''campo''/''parametro'' se il MOTIVO che nomina il codice porta la chiave del canale nel suo dettaglio (che fn_raise_primo_motivo_se_presente fonde nel context): PESSIMISTA, solo se tutti i motivi di quel codice la portano; n_motivi = quante volte la sorgente lo nomina. LA DELEGA: una sorgente che RESTITUISCE i motivi di un''altra (v_motivi || x.fn_check_…, v_m := x.fn_check_…, jsonb_agg sugli elementi) ne EREDITA i codici, a qualunque profondita''; una che la CONSUMA (count, EXISTS, IF) no: emette un motivo suo. Se nell''istruzione della delega il codice e'' confrontato con dei letterali (->> ''codice'' = ''E_X'' o IN (…)) eredita SOLO quelli: script.fn_check_prezzi_in_attesa eredita da fn_check_prezzi_autorizzati il solo E_DOC_PREZZO_PENDENTE. Anche check_emette_valori si propaga. <> e NOT IN non sono riconosciuti come filtro: si eredita tutto, cioe'' un legame in piu'', mai un ramo cieco. LIMITE: una sorgente che legge un''altra in FROM e ne passa i motivi per un record non e'' una delega riconosciuta; chi ne solleva il primo motivo resta senza codici, cioe'' si vede. Lettori: dbops.vw_punti_primo_motivo (i soli punti che sollevano il primo motivo a mano) e dbops.vw_punti_canale_campo (tutti i siti). Le sorgenti si cercano nel corpo SENZA commenti (dbops.fn_corpo_funzione, che lascia intatti i letterali); un codice che arriva da piu'' strade si aggrega. La finestra di un motivo NON e'' «fino al ;»: le check a CTE costruiscono piu'' motivi in uno statement, quindi il corpo si spezza sulle occorrenze di ''codice'',. Euristica sulla forma scritta, non sul significato. PRESTAZIONI, proprieta'' invisibili nei risultati: un prefiltro sulla CTE delle funzioni (prosrc LIKE ''%fn\_check\_%'' oppure il nome di una sorgente dal contratto; piu'' le sql BEGIN ATOMIC, che hanno prosrc vuoto e passano tutte al filtro sul corpo) tiene la stima sotto la soglia del JIT; le estrazioni passano da dbops.fn_regexp_occorrenze (ROWS 1), il taglio dei motivi da unnest(regexp_split_to_array), e le deleghe si estraggono una volta in una CTE MATERIALIZED. Un REPLACE che le perde non rompe niente e torna lento: le presidia db/pgtap/dbops/test-vw-funzioni-check-codici-sotto-jit-v1.sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              -- Il verso di ritiro e' un changeSet nuovo dal corpo del changeSet base.
+              SELECT 1;

@@ -1,0 +1,160 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHIUDERE UNA CORSA CHE NON ESISTE E' UN ERRORE, E LA CORSIA SI RIAPRE
+#   script.fn_job_run_end: un id che maintenance.job_run_log non ha solleva
+#   E_JOB_RUN_NON_TROVATA (TECNICO, codice nuovo), dopo aver rilasciato il
+#   lucchetto della corsia se il chiamante ne ha passato la chiave.
+#   Brief: brief-db-revisione-script §4.2, giro 1a, G-6. Via di Tid, 2026-12-20.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Con un id inesistente la funzione non faceva niente: nessun rifiuto, UPDATE
+#   di zero righe, e v_already_ended NULL lasciava il lucchetto preso
+#   (COALESCE(NULL, TRUE)). La corsia restava chiusa fino alla fine della
+#   connessione, cioe' il guasto silenzioso contro cui e' nata
+#   fn_chiave_lucchetto_job_run. Ora il chiamante rotto lo sa, e il processo
+#   successivo non trova la corsia occupata da una corsa che nessuno chiudera'.
+#   Il rilascio viene prima del rifiuto: il lucchetto di sessione non segue il
+#   ROLLBACK. Il backend cattura gia' l'errore della chiusura (job_run.py).
+#
+# -- IL CODICE -----------------------------------------------------------------
+#   E_JOB_RUN_NON_TROVATA, TECNICO, una riga in config.codici_errore e una in
+#   config.messaggi_errore (id 1735): «La corsa %s non esiste: non si puo'
+#   chiudere.» VARIADIC: l'id della corsa.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (pg_get_functiondef su dbdev, 2026-12-20), che e' il 20261214-67:
+#   cambia il ramo NOT FOUND dopo la lettura della corsa. Testata ancorata come
+#   in quel changeSet. Attributi dal vivo: VOLATILE, SECURITY DEFINER, SET
+#   search_path pg_catalog, pg_temp; proprietario e GRANT restano (CREATE OR
+#   REPLACE). Il COMMENT si riscrive al presente, col caso nuovo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261220-12-update-fn-job-run-end-corsa-non-trovata-mctit.yaml
+
+  - changeSet:
+      id: 20261220-12-update-fn-job-run-end-corsa-non-trovata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_job_run_end: una corsa che non esiste solleva E_JOB_RUN_NON_TROVATA, dopo aver rilasciato
+        il lucchetto della corsia. Brief: brief-db-revisione-script §4.2 (G-6).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_job_run_end(
+                  p_id            maintenance.job_run_log.id%TYPE,
+                  p_ok            maintenance.job_run_log.ok%TYPE,
+                  p_message       maintenance.job_run_log.message%TYPE       DEFAULT NULL,
+                  p_rows_affected maintenance.job_run_log.rows_affected%TYPE DEFAULT NULL,
+                  p_error_code    maintenance.job_run_log.error_code%TYPE    DEFAULT NULL,
+                  p_error_detail  maintenance.job_run_log.error_detail%TYPE  DEFAULT NULL,
+                  p_meta          maintenance.job_run_log.meta%TYPE          DEFAULT NULL,
+                  -- `text` esplicito: e' il nome della corsia del lock, che
+                  -- nessuna colonna conserva.
+                  p_lock_key      text DEFAULT NULL,
+                  p_sqlstate      maintenance.job_run_log.sqlstate%TYPE      DEFAULT NULL)
+              RETURNS void
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                -- `boolean` esplicito: e' derivato (ended_at IS NOT NULL), non
+                -- il riflesso di una colonna.
+                v_already_ended boolean;
+                v_saltata       maintenance.job_run_log.saltata%TYPE;
+                v_jobname       maintenance.job_run_log.jobname%TYPE;
+              BEGIN
+                SELECT (l.ended_at IS NOT NULL), l.saltata, l.jobname
+                  INTO v_already_ended, v_saltata, v_jobname
+                  FROM maintenance.job_run_log l
+                 WHERE l.id = p_id;
+
+                -- ⛔ Una corsa che non esiste non si chiude, e il silenzio sarebbe
+                --   il guasto peggiore: zero righe aggiornate e il lucchetto della
+                --   corsia tenuto fino alla fine della connessione. Si rilascia
+                --   PRIMA di sollevare: il lucchetto di sessione non segue il
+                --   ROLLBACK, e chi ha passato la chiave lo possiede (lo ha preso
+                --   fn_job_run_start). Se non lo possiede, pg_advisory_unlock
+                --   risponde false con un avviso, e non tocca il lucchetto d'altri.
+                -- ⚠️ TECNICO, come la corsa saltata: lo produce solo un chiamante
+                --   rotto (un id perso o sbagliato).
+                IF NOT FOUND THEN
+                  IF p_lock_key IS NOT NULL THEN
+                    PERFORM pg_advisory_unlock(script.fn_chiave_lucchetto_job_run(p_lock_key));
+                  END IF;
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'script.fn_job_run_end',
+                      'E_JOB_RUN_NON_TROVATA',
+                      jsonb_build_object('job_run_id', p_id, 'lock_key', p_lock_key),
+                      NULL::uuid,
+                      coalesce(p_id::text, 'NULL'));
+                END IF;
+
+                -- ⛔ Una corsa SALTATA non si chiude. Non ha
+                --   fatto lavoro e nasce gia' chiusa, senza esito (CHECK
+                --   chk_job_run_log_saltata): chiuderla le scriverebbe un esito
+                --   e la farebbe passare per una corsa vera. Chi riceve
+                --   acquired = false da fn_job_run_start salta il lavoro e non
+                --   chiama questa funzione.
+                -- ⚠️ TECNICO: lo produce solo un chiamante rotto. Niente
+                --   `campo` ne' bersaglio: su un 500 non c'e' gesto da offrire.
+                IF v_saltata THEN
+                  PERFORM script.fn_log_and_raise_error(
+                      'database',
+                      'script.fn_job_run_end',
+                      'E_JOB_RUN_SALTATA_NON_CHIUDIBILE',
+                      jsonb_build_object('job_run_id', p_id, 'jobname', v_jobname),
+                      NULL::uuid,
+                      p_id::text,
+                      v_jobname);
+                END IF;
+
+                UPDATE maintenance.job_run_log
+                   SET ended_at      = clock_timestamp(),
+                       ok            = p_ok,
+                       message       = COALESCE(p_message, message),
+                       rows_affected = COALESCE(p_rows_affected, rows_affected),
+                       error_code    = p_error_code,
+                       error_detail  = p_error_detail,
+                       -- Lo SQLSTATE, quando l'errore e' passato dal database;
+                       -- error_code resta il codice del backend.
+                       sqlstate      = p_sqlstate,
+                       meta          = COALESCE(p_meta, meta)
+                 WHERE id = p_id;
+
+                -- Sblocca SOLO se un lock e' realmente posseduto da questo flusso:
+                -- una riga gia' chiusa (doppia chiusura) non possiede il lock ->
+                -- niente unlock/warning.
+                IF p_lock_key IS NOT NULL AND NOT COALESCE(v_already_ended, TRUE) THEN
+                  PERFORM pg_advisory_unlock(script.fn_chiave_lucchetto_job_run(p_lock_key));
+                END IF;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_job_run_end(maintenance.job_run_log.id%TYPE, maintenance.job_run_log.ok%TYPE, maintenance.job_run_log.message%TYPE, maintenance.job_run_log.rows_affected%TYPE, maintenance.job_run_log.error_code%TYPE, maintenance.job_run_log.error_detail%TYPE, maintenance.job_run_log.meta%TYPE, text, maintenance.job_run_log.sqlstate%TYPE)
+              IS 'Chiude una corsa aperta da script.fn_job_run_start: esito, messaggio, righe toccate, errore e meta; rilascia il lucchetto di sessione della corsia (la chiave la da'' script.fn_chiave_lucchetto_job_run) solo se questo flusso lo possiede, cioe'' se la riga era ancora aperta. SECURITY DEFINER con search_path fisso: e'' la porta di scrittura del giornale per chi non ha UPDATE su maintenance.job_run_log. Rifiuta una corsa SALTATA (E_JOB_RUN_SALTATA_NON_CHIUDIBILE, TECNICO): non ha fatto lavoro e nasce chiusa senza esito, e chiuderla le scriverebbe un esito. Chi riceve acquired = false salta il lavoro e non chiama questa funzione. Rifiuta una corsa che non esiste (E_JOB_RUN_NON_TROVATA, TECNICO), dopo aver rilasciato il lucchetto della corsia se riceve la chiave: il lucchetto di sessione non segue il ROLLBACK, e la corsia non resta chiusa fino alla fine della connessione. p_sqlstate e'' lo SQLSTATE di un errore passato dal database; p_error_code e'' il codice del backend.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20261214-67.
+              SELECT 1;

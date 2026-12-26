@@ -1,6 +1,6 @@
 # API dettaglio fattura (Django)
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 ## Scopo
 
@@ -86,6 +86,8 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
       ]
     },
     "errore_vivo": null,
+    "uscita_dal_lotto": null,
+    "correzione": { "aperta": null, "motivi": [] },
     "contatori": { "note": 3 }
   },
   "meta": { "request_id": "…" }
@@ -97,6 +99,10 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
 - `404`: `E_FATTURA_NON_TROVATA` — inesistente **oppure fuori scope emittente**
 
 ## Regole
+
+`correzione` dice se la fattura si può correggere tenendo numero e data: `aperta` è la correzione in corso
+(`id`, `lotto_id`, `motivo`, `aperta_il`, `aperta_da`) o `null`, `motivi` è la risposta di
+`script.fn_check_fattura_correggibile` (`[]` = si può). I due verbi: [correzione](api_correzione_fattura.md).
 
 ### Ordine di lettura: la testata è l'unico cancello
 
@@ -146,8 +152,8 @@ Nessuna modifica applicativa è stata necessaria: il percorso operatore legge gl
 > (la veste `CLIENTE`, sui conti della sua azienda, dal 2026-12-04; dal
 > 2026-10-21 era il soggetto, con `fn_resolve_controparte_sr_id`, ritirata).
 > Forma in vigore dal 2026-10-21; fino ad allora erano gli
-> adattatori `fn_scope_ef_whitelist_via_fattura` e
-> `fn_scope_ba_ownership_via_fattura` (quest'ultimo ritirato con 20261021-40).
+> adattatori `fn_scope_ef_whitelist_via_fattura` (ritirato con 20261223-85) e
+> `fn_scope_ba_ownership_via_fattura` (ritirato con 20261021-40).
 > È ciò che rende il filtro **tutto-o-niente per fattura** e tiene completi il
 > `count` di `fn_assign_numero_fattura` e la `SUM` di
 > `fn_ricalcola_riepilogo_iva_fattura`. Un criterio proprio o una colonna
@@ -249,6 +255,16 @@ video sembra sano, senza nessun errore.
 - ⛔ **Non è una capability** (non dice cosa si può *fare*, dice com'è il
   documento): per questo non sta sotto `capabilities` ma accanto agli altri
   satelliti, **dopo** il cancello della testata — la vista è `security_invoker`.
+
+### `uscita_dal_lotto` — la bozza vuota dopo un recupero *(dal 2026-12-25)*
+
+`null`, oppure `{recupero_id, data_recupero, numero_documento, data_documento}`: il numero e la data che la fattura
+portava prima dell'ultimo recupero. È valorizzato solo se la fattura è **senza numero, senza righe, fuori da ogni
+lotto** e sta nella traccia dei recuperi (`vendite.recuperi_numeri_fatture`): è la testata che la rigenerazione del
+lotto non ha ritrovato. Una fattura recuperata e ancora nel suo lotto dà `null`, perché si rigenera da lì.
+
+Il `FatturaDrawer` lo dice in testa: senza, mostrerebbe una fattura vuota senza spiegare perché. Lettore:
+`VenditeRepository.get_fattura_uscita_dal_lotto`, dopo il cancello della testata.
 
 ### `contatori` — i badge senza un secondo round-trip
 

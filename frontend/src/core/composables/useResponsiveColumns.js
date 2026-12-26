@@ -27,15 +27,15 @@
 //    dichiarati, il browser rendeva quelli veri, e la differenza usciva come
 //    scrollbar orizzontale — di piu' a sidebar CHIUSA, perche' con piu' spazio
 //    il packing ritirava meno e lasciava piu' colonne libere di sbordare.
-//    Da quel giorno `ListaConfigurabile` passa la larghezza anche come TETTO
-//    delle celle (`--col-w`, main.css §liste responsive): un contenuto piu'
+//    Da quel giorno il contenuto delle celle non entra nel conto della
+//    larghezza (main.css §liste responsive): un contenuto piu'
 //    lungo va in ellissi, visibile, e la somma dichiarata e' quella resa.
 
 import { computed, ref, unref, watch, onMounted, onBeforeUnmount } from 'vue'
 
 // ⭐ ESPORTATE, perche' i conti del packing valgono solo se la tabella rende
-//    ESATTAMENTE questi numeri: `ListaConfigurabile` li usa come `width` e come
-//    tetto delle celle (`--col-w`). Due copie dello stesso numero — una qui e
+//    ESATTAMENTE questi numeri: `ListaConfigurabile` li usa come `width` delle
+//    colonne. Due copie dello stesso numero — una qui e
 //    una nel template — e' il modo in cui il packing e il rendering si sfilano.
 export const DEFAULT_COL_WIDTH = 120 // px, fallback quando il catalogo non dichiara larghezza
 export const DEFAULT_EXPANDER_WIDTH = 48 // px, colonna expander PrimeVue (= 3rem in ListaConfigurabile)
@@ -96,7 +96,16 @@ const ASSESTAMENTO_MS = 260
 //        non entravano nel conto, e la loro larghezza usciva dal contenitore
 //        senza che il packing lo sapesse.
 //
-// Ritorna: { containerWidth, visibleColumns, hiddenColumns, actionsCompact }.
+// ⭐ `larghezza_catalogo` (opzionale) nel descrittore: una colonna che non si
+//    ritira e che l'utente ha allargato oltre il catalogo torna indietro, fino
+//    a quella misura, quando non ci sta piu' (sidebar aperta, schermo piu'
+//    piccolo). Senza, comparirebbe la scrollbar orizzontale.
+//
+// Ritorna: { containerWidth, visibleColumns, hiddenColumns, actionsCompact,
+//   larghezzaMassima, sommaDichiarate }.
+//   - larghezzaMassima(codice): fin dove la colonna si puo' allargare restando
+//     a video: le altre si ritirano nel loro ordine, lei no;
+//   - sommaDichiarate(): le larghezze a video, chrome compreso, senza azioni.
 export function useResponsiveColumns(containerRef, columns, options = {}) {
   const containerWidth = ref(0)
   let ro = null
@@ -180,9 +189,22 @@ export function useResponsiveColumns(containerRef, columns, options = {}) {
     }
   })
 
-  const layout = computed(() => {
-    const cols = columns.value || []
-    const W = containerWidth.value
+  const widthOf = (c) => (c.larghezza && c.larghezza > 0 ? c.larghezza : DEFAULT_COL_WIDTH)
+  // identificatore / azione / colonne fissate: mai ritirate.
+  const isPinned = (c) =>
+    c.tipo_colonna === 'identificatore' || c.tipo_colonna === 'azione' || c.fissata === true
+  const somma = (cols) => cols.reduce((s, c) => s + widthOf(c), 0)
+  // Ordine di ritiro: priorita' crescente (la piu' bassa per prima); a
+  // parita', ordine_default decrescente (la colonna piu' a destra per prima).
+  const primaARitirarsi = (a, b) => {
+    const pa = a.priorita ?? 50
+    const pb = b.priorita ?? 50
+    if (pa !== pb) return pa - pb
+    return (b.ordine ?? 0) - (a.ordine ?? 0)
+  }
+
+  // Gli ingombri che non sono colonne dati.
+  const ingombri = computed(() => {
     const hasActions = !!unref(options.hasActions)
     const inlineActionsW = hasActions
       ? (unref(options.actionsInlineWidth) ?? DEFAULT_ACTIONS_INLINE_WIDTH)
@@ -202,18 +224,21 @@ export function useResponsiveColumns(containerRef, columns, options = {}) {
     // nel chrome per via del dettaglio inline.
     const expanderRitiroW = unref(options.hasRowExpansion) ? 0 : expanderW
 
-    const widthOf = (c) => (c.larghezza && c.larghezza > 0 ? c.larghezza : DEFAULT_COL_WIDTH)
-    // identificatore / azione / colonne fissate: mai ritirate.
-    const isPinned = (c) =>
-      c.tipo_colonna === 'identificatore' || c.tipo_colonna === 'azione' || c.fissata === true
+    return { inlineActionsW, compactActionsW, safety, chromeW, expanderRitiroW }
+  })
+
+  const layout = computed(() => {
+    const cols = columns.value || []
+    const W = containerWidth.value
+    const { inlineActionsW, compactActionsW, safety, chromeW, expanderRitiroW } = ingombri.value
 
     // Larghezza non ancora nota (primo render): mostra tutto, niente flash di
     // ritiro a vuoto. Il measure() in onMounted la valorizza subito dopo.
     if (!W) return { visible: cols, hidden: [], actionsCompact: false }
 
-    const pinnedSum = chromeW + cols.filter(isPinned).reduce((s, c) => s + widthOf(c), 0)
+    const pinnedSum = chromeW + somma(cols.filter(isPinned))
     const retirable = cols.filter((c) => !isPinned(c))
-    const retirableSum = retirable.reduce((s, c) => s + widthOf(c), 0)
+    const retirableSum = somma(retirable)
 
     // LIVELLO 1: tutto entra con le azioni INLINE → nessuna compattazione,
     // nessun ritiro.
@@ -229,14 +254,7 @@ export function useResponsiveColumns(containerRef, columns, options = {}) {
     }
 
     // LIVELLO 3: azioni gia' compatte + ritiro colonne. L'expander comparira'.
-    // Ordine di ritiro: priorita' crescente (la piu' bassa per prima); a
-    // parita', ordine_default decrescente (la colonna piu' a destra per prima).
-    const retireOrder = [...retirable].sort((a, b) => {
-      const pa = a.priorita ?? 50
-      const pb = b.priorita ?? 50
-      if (pa !== pb) return pa - pb
-      return (b.ordine ?? 0) - (a.ordine ?? 0)
-    })
+    const retireOrder = [...retirable].sort(primaARitirarsi)
 
     const hiddenCodes = new Set()
     let keptSum = retirableSum
@@ -246,15 +264,49 @@ export function useResponsiveColumns(containerRef, columns, options = {}) {
       keptSum -= widthOf(c)
     }
 
+    // Ritirate tutte, e ancora non basta: le colonne allargate dall'utente
+    // rientrano verso la misura di catalogo. La sua scelta resta nella config.
+    let eccesso = pinnedSum + compactActionsW + safety - W
+      + (hiddenCodes.size > 0 ? expanderRitiroW : 0) + keptSum
+    const rientra = (c) => {
+      const margine = c.larghezza_catalogo > 0 ? widthOf(c) - c.larghezza_catalogo : 0
+      if (eccesso <= 0 || margine <= 0) return c
+      const taglio = Math.min(eccesso, margine)
+      eccesso -= taglio
+      return { ...c, larghezza: widthOf(c) - taglio }
+    }
+
     return {
-      visible: cols.filter((c) => !hiddenCodes.has(c.codice)),
+      visible: cols.filter((c) => !hiddenCodes.has(c.codice)).map(rientra),
       hidden: cols.filter((c) => hiddenCodes.has(c.codice)),
       actionsCompact: true,
     }
   })
 
+  function larghezzaMassima(codice) {
+    const cols = columns.value || []
+    const col = cols.find((c) => c.codice === codice)
+    const W = containerWidth.value
+    if (!col || !W) return Infinity
+    const { compactActionsW, safety, chromeW, expanderRitiroW } = ingombri.value
+    const altre = cols.filter((c) => c !== col)
+    const libero = W - safety - chromeW - compactActionsW
+    // Quelle che restano a video finche' ci resta lei.
+    const restano = altre.filter(
+      (c) => isPinned(c) || (!isPinned(col) && primaARitirarsi(col, c) < 0),
+    )
+    return Math.max(libero - somma(altre), libero - expanderRitiroW - somma(restano))
+  }
+
+  function sommaDichiarate() {
+    const expander = layout.value.hidden.length > 0 ? ingombri.value.expanderRitiroW : 0
+    return ingombri.value.chromeW + expander + somma(layout.value.visible)
+  }
+
   return {
     containerWidth,
+    larghezzaMassima,
+    sommaDichiarate,
     visibleColumns: computed(() => layout.value.visible),
     hiddenColumns: computed(() => layout.value.hidden),
     actionsCompact: computed(() => layout.value.actionsCompact),

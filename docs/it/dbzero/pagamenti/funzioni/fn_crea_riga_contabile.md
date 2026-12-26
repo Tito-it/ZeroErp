@@ -91,10 +91,9 @@ BEGIN
     v_trovata := FOUND;
 
     IF NOT v_trovata
-       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+       OR NOT script.fn_scope_ef_via(
               v_utente,
-              script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
-              false) THEN
+              'contabile', p_contabile_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_crea_riga_contabile',
             'E_CONTABILE_NON_TROVATA',

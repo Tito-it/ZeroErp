@@ -1,5 +1,9 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
+-- pgtap-runner: owner
+-- pgtap-runner-motivo: il soggetto sono i vincoli di due registri delle automazioni
+--   (dbops.automation_rules_tbl, dbops.automation_delete_block), che l'app legge soltanto
+--   (90_end/20261225-13): li scrive il seed.
 -- pgTAP test per Zero ERP
 --
 -- Test: registri delle automazioni — un nome che manca e' NULL, mai ''

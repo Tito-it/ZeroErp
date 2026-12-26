@@ -162,6 +162,16 @@ class OffertaDocumentContextBuilder(DocumentContextBuilder):
             "validita_dal_iso": format_date_iso(testata.get("validita_dal")),
             "validita_al": format_date_it(testata.get("validita_al")),
             "validita_al_iso": format_date_iso(testata.get("validita_al")),
+            # La data del documento (D-40, 2026-12-21). `data_emissione` resta
+            # accanto: e' l'istante dell'emissione, e il modello di stampa di
+            # oggi stampa ancora quella.
+            # ⚠️ Chiave in piu', che nessuna versione di template legge: la
+            #    forma resta la 4. Il giorno in cui il modello passa a
+            #    `offerta.data` e' una forma NUOVA (Q-LD-5: i contesti di forma
+            #    4 nati prima di oggi non la portano), e `CONTEXT_VERSION` sale
+            #    nello stesso giro.
+            "data": format_date_it(testata.get("data")),
+            "data_iso": format_date_iso(testata.get("data")),
             "data_emissione": format_date_it(testata.get("data_emissione")),
             "data_emissione_iso": format_date_iso(testata.get("data_emissione")),
             "data_accettazione": format_date_it(testata.get("data_accettazione")),

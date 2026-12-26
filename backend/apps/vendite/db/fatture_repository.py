@@ -222,7 +222,12 @@ class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
         # Tiebreak `v.id` per paginazione deterministica. ⚠️ `id` e non
         # `numero`: quest'ultimo è NULL sulle non numerate.
         data_sql = f"""
-            SELECT v.*
+            SELECT v.*,
+                   -- «In correzione»: in bozza, vuota e COL numero. Senza il
+                   -- segno sembra una riga rotta.
+                   EXISTS (SELECT 1 FROM vendite.correzioni_fatture c
+                            WHERE c.fattura_id = v.id
+                              AND c.chiusa_il IS NULL) AS in_correzione
             FROM vendite.vw_fatture_lista v
             {where}
             ORDER BY {ordinamento}

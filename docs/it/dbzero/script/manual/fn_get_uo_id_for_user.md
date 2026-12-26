@@ -1,114 +1,63 @@
-## Documentazione Concettuale – Funzione `script.fn_get_uo_id_for_user`
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_uo_id_for_user`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
-> **Vedi anche**
+> 👀 **Vedi anche**
 >
-[Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)
+> Approfondimento tabelle:
 >
-**Tabelle correlate:**
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — la veste OPERATORE dell'utente
+> * [anagrafiche.risorse_umane](/dbzero/anagrafiche/tabelle/risorse_umane) — il rapporto di lavoro, che porta l'unità organizzativa
 >
-[anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
-> [anagrafiche.risorse_umane](/dbzero/anagrafiche/tabelle/risorse_umane)
-> [anagrafiche.soggetti_ruoli](/dbzero/anagrafiche/tabelle/soggetti_ruoli)
+> Approfondimento funzioni:
+>
+> * [script.fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile) — la regola della veste utilizzabile, con cui questa funzione giudica la veste
+> * [script.fn_scope_email_ambito_perimetro](/dbzero/script/funzioni/fn_scope_email_ambito_perimetro) — il perimetro delle mail, che riceve l'unità da qui
+>
+> Guide:
+>
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — le vesti e il rapporto di lavoro dell'operatore
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 19-04-2026)
 
-Helper di risoluzione: dato un `auth_user_id`, ritorna l'
-`unita_organizzativa_id` della risorsa umana attiva associata
-all'identità OPERATORE, in una singola query.
+Dato un utente, restituisce l'unità organizzativa del suo rapporto di lavoro come operatore, oppure nulla se non ne ha una.
 
-Sostituisce catene JOIN ripetute in vari resolver / query di dominio
-(lookup UO dell'operatore corrente) consolidandole in una sola fonte.
-Utile anche come fondamenta per future policy RLS che filtrino per
-unità organizzativa.
+È la sede della domanda «a quale reparto appartiene l'operatore?»: la usano il perimetro delle mail in uscita e del loro registro, nelle policy e nella lettura dell'ambito.
 
 ---
 
-### Input / Output
+### Dalla veste OPERATORE al rapporto di lavoro
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_auth_user_id` | `anagrafiche.identita_digitali.auth_user_id%TYPE` | Django `auth_user.id` dell'utente corrente. |
+La funzione parte dall'identità OPERATORE dell'utente, passa al rapporto di lavoro dello stesso soggetto-ruolo e ne restituisce l'unità organizzativa. Gli altri tipi di veste non hanno un rapporto di lavoro, e per loro la risposta è nulla.
 
-Ritorna `INTEGER` (nullable): l'`unita_organizzativa_id` della RU o
-`NULL` in tutti i casi di fallback.
+La veste conta solo se è utilizzabile, con la stessa regola che usano il super admin, l'identità attiva e i profili applicabili ([fn_veste_utilizzabile](/dbzero/script/funzioni/fn_veste_utilizzabile)): accesa e nelle sue date, col soggetto attivo. Il rapporto deve essere acceso e in corso alla data operativa: un rapporto chiuso non porta un'unità, anche per una veste tecnica, che la regola della veste esonera dal rapporto. Per soggetto-ruolo c'è un solo rapporto, e per utente una sola veste OPERATORE accesa: la risposta è una sola.
 
 ---
 
-### Semantica (fail-soft)
+### Nessuna unità non è un errore
 
-| Caso | Risultato |
-|------|-----------|
-| `auth_user_id` inesistente | `NULL` |
-| Utente senza identità OPERATORE attiva (es. `CLIENTE_PORTALE`) | `NULL` |
-| Identità OPERATORE attiva ma RU inattiva | `NULL` |
-| RU attiva ma `unita_organizzativa_id` NULL | `NULL` |
-| RU attiva con UO assegnata | `integer` UO id |
-
-Il "fail-soft" (ritorno `NULL` anziché raise) è voluto: la funzione è
-usata in contesti di lettura dove l'assenza di UO è uno stato
-legittimo (es. utente non ancora completamente configurato).
+La risposta è nulla, senza errori, in tutti i casi in cui l'unità non c'è: utente inesistente, nessuna veste OPERATORE utilizzabile, rapporto spento o fuori dalle sue date, rapporto senza unità. È voluto: chi la usa lavora in lettura, dove un operatore senza reparto è uno stato legittimo, e il perimetro che la riceve tratta il nulla come «nessun reparto».
 
 ---
 
-### Catena di risoluzione
+### Quanto costa
 
-```
-auth_user_id
-  → identita_digitali (ruolo_applicativo = 'OPERATORE', attivo = true)
-    → soggetti_ruoli (via id.soggetto_ruolo_id)
-      → risorse_umane (attivo = true, soggetto_ruolo_id = id.soggetto_ruolo_id)
-        → unita_organizzativa_id
-```
-
-Il JOIN su `soggetti_ruoli` è implicito: `identita_digitali.soggetto_ruolo_id`
-e `risorse_umane.soggetto_ruolo_id` referenziano la stessa colonna.
+Nelle policy delle mail la funzione sta in una sottoquery non correlata: si calcola una volta per istruzione, non per riga. La misura sta nel presidio dei costi delle funzioni delle policy (`db/pgtap/script/test-policy-funzioni-cost-v1.sql`).
 
 ---
 
-### Determinismo
+### Test
 
-In presenza di **più risorse umane attive** per lo stesso
-`soggetto_ruolo` (caso anomalo ma storicamente possibile con
-storicizzazione), la funzione ordina per `valido_dal DESC` e ritorna la
-più recente:
-
-```sql
-ORDER BY ru.valido_dal DESC
-LIMIT 1
-```
+`db/pgtap/script/test-fn-get-uo-id-for-user.sql` — con un operatore costruito: la sua unità, poi la veste scaduta e il rapporto chiuso, che non la danno più.
 
 ---
 
-### Regole implementative
+### Note di migrazione
 
-* `LANGUAGE sql STABLE` — inlineable dal planner.
-* `%TYPE` su firma per allineamento alla colonna sorgente.
-* Singola query senza PL/pgSQL, nessun loop, nessun side-effect.
-
----
-
-### Uso tipico
-
-```sql
--- Recupero UO corrente dell'operatore in una service query
-SELECT *
-  FROM config.unita_organizzative
- WHERE id = script.fn_get_uo_id_for_user(
-         script.fn_utente_di_sessione('schema.fn_chiamante'));
-```
-
-Può anche essere usata in policy RLS future per scope per UO (es.
-"operatore vede solo documenti della sua UO").
-
----
-
-### Riferimenti
-
-* [WIP multi-face-auth §13.3.7](/dev/work-done/2026/sviluppo-multi-face-auth)
+* 2026-04-19 — nasce per raccogliere in una sede le ricerche dell'unità dell'operatore corrente sparse nei resolver.
+* 2026-12-20 — la veste si giudica con `script.fn_veste_utilizzabile` e il rapporto con le sue date: prima bastavano i due flag accesi, e una veste scaduta o un rapporto chiuso davano ancora l'unità al perimetro delle mail.
 
 ---
 

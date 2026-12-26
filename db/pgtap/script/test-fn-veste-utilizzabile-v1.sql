@@ -369,7 +369,11 @@ SELECT set_eq(
              -- Dal 2026-12-17 (20261217-29, brief-db-secondo-fattore-vesti-aziendali
              --   §5): il motivo SOGGETTO dell'obbligo del secondo fattore vale
              --   solo con una veste CLIENTE o FORNITORE_PORTALE utilizzabile oggi.
-             ('script.fn_totp_obbligatorio')$$,
+             ('script.fn_totp_obbligatorio'),
+             -- Dal 2026-12-20 (20261220-05, brief-db-revisione-script §4.2, A1-1):
+             --   la UO dell'operatore, che entra nelle policy dell'ambito delle
+             --   email, si legge solo da una veste OPERATORE utilizzabile.
+             ('script.fn_get_uo_id_for_user')$$,
     '26) le sedi del brief leggono script.fn_veste_utilizzabile (le check dell''anti-lockout attraverso fn_identita_super_admin_senza_scadenza)');
 
 SELECT * FROM finish();

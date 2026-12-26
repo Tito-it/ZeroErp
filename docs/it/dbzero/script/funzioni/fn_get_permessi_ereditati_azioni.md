@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_get_permessi_ereditati_azioni.md" %}
 # ⚙️ Funzione `fn_get_permessi_ereditati_azioni`
 
 ```sql

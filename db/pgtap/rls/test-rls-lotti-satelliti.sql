@@ -23,7 +23,7 @@
 --   9) ⛔ SCRITTURA: A non puo' appendere una riga di diario al lotto di B
 --  10) ⛔ SCRITTURA: ne' un legame lotto-fattura al lotto di B
 --  11) ⛔ senza veste applicativa: fail-closed su tutti e cinque
---  12) ⭐ l'adattatore dice il vero: il proprio lotto si', quello di B no
+--  12) ⭐ script.fn_scope_ef_via, modo 'lotto', dice il vero: il proprio lotto si', quello di B no
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⛔ IL DIFETTO CHE QUESTO FILE CHIUDE.
@@ -251,10 +251,11 @@ BEGIN
         PERFORM set_config('pgtap.scrittura_legame', 'RIFIUTATA', true);
     END;
 
-    -- ⭐ L'adattatore interrogato direttamente, nei due versi.
+    -- ⭐ La domanda di perimetro sulla chiave (script.fn_scope_ef_via, modo
+    --   'lotto') interrogata direttamente, nei due versi.
     PERFORM set_config('pgtap.adattatore',
-        CASE WHEN     script.fn_scope_ef_whitelist_via_lotto(v_a.auth_user_id, v_a.lotto_id)
-              AND NOT script.fn_scope_ef_whitelist_via_lotto(v_a.auth_user_id, v_b.lotto_id)
+        CASE WHEN     script.fn_scope_ef_via(v_a.auth_user_id, 'lotto', v_a.lotto_id)
+              AND NOT script.fn_scope_ef_via(v_a.auth_user_id, 'lotto', v_b.lotto_id)
              THEN 'CORRETTO' ELSE 'SBAGLIATO' END, true);
 
     -- ⛔ Nessuna veste: fail-closed su tutti e cinque.
@@ -298,7 +299,7 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '11. senza veste applicativa nessuno dei cinque risponde: fail-closed');
 
 SELECT is(current_setting('pgtap.adattatore', true), 'CORRETTO',
-          '12. l''adattatore _via_lotto dice il vero: il proprio lotto si'', quello di B no');
+          '12. fn_scope_ef_via, modo lotto, dice il vero: il proprio lotto si'', quello di B no');
 
 SELECT * FROM finish();
 

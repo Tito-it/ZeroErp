@@ -41,12 +41,6 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- SECURITY disattivo l'owner salta la RLS e il test non la esercita mai.
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
--- La pubblicazione del template chiede documenti_template_manage (il verbo e'
---   SECURITY DEFINER col suo guard, giro 16 della porta 16): l'operatore del
---   contesto la riceve, perche' qui si prova altro.
-DO $az$ BEGIN
-  PERFORM dbops.fn_pgtap_concedi_azione(script.fn_utente_di_sessione(), 'documenti_template_manage');
-END $az$;
 
 -- ⭐ La stampa e' di un preventivo VERO, del mondo dell'operatore in sessione: dal
 --   lotto D di brief-db-sorgente-documento-e-riga il guard unico verifica che il
@@ -64,68 +58,19 @@ SELECT plan(15);
 CREATE TEMP TABLE tmp_dgf_ctx AS
 SELECT
   (SELECT emittente_fiscale_id FROM _dg_src)                     AS emittente_id,
-  (SELECT s.id FROM config.sorgenti s
-    WHERE s.codice_interno = 'PREVENTIVO')                       AS sorgente_id,
-  (SELECT t.id FROM documenti.tipi_documento_output t
-    WHERE t.codice_interno = 'PREVENTIVO')                       AS tipo_output_id,
-  (SELECT r.id FROM documenti.render_engine_documento r
-    WHERE r.codice_interno = 'WEASYPRINT')                       AS render_id,
   (SELECT f.id FROM documenti.tipi_file_documento f
     WHERE f.codice_interno = 'PDF_FINALE')                       AS file_tipo_id,
   (SELECT f.id FROM documenti.tipi_file_documento f
     WHERE f.codice_interno = 'ALLEGATO')                         AS allegato_tipo_id;
 
-WITH ins_t AS (
-  INSERT INTO documenti.template_documenti (
-    tipo_documento_output_id, codice, codice_interno, descrizione,
-    sorgente_tipo_id, context_builder_code, emittente_fiscale_id,
-    is_default, attivo
-  )
-  SELECT tipo_output_id, 'PGTAP-DGF', 'PGTAP_DGF', 'Template per file',
-         sorgente_id, 'pgtap.builder', emittente_id, false, true
-    FROM tmp_dgf_ctx
-  RETURNING id
-)
-SELECT id INTO TEMP TABLE tmp_dgf_template FROM ins_t;
-
-WITH ins_v AS (
-  INSERT INTO documenti.template_documenti_versioni (
-    template_documento_id, versione, stato, titolo, html_template,
-    render_engine_id, versione_contesto
-  )
-  SELECT (SELECT id FROM tmp_dgf_template),
-         1, 'BOZZA', 'v1', '<html>v1</html>',
-         (SELECT render_id FROM tmp_dgf_ctx), 1
-  RETURNING id
-)
-SELECT id INTO TEMP TABLE tmp_dgf_versione FROM ins_v;
-
--- ⚠️ Una versione nasce in bozza ed esce dalla bozza solo dal verbo della
---   pubblicazione: la fixture lo percorre. La versione vale da una data passata
---   e non scade: la stampa nasce solo dalla versione in uso alla data operativa.
-SELECT documenti.fn_pubblica_template_documento_versione(
-  (SELECT id FROM tmp_dgf_versione), script.fn_data_operativa() - 30, 1, NULL);
-
--- ⚠️ La stampa nasce col suo PDF principale (dbops.fn_pgtap_stampa_con_pdf): senza,
---   non si registra (guard differito, che IMMEDIATE fa scattare a fine istruzione).
+-- ⭐ La stampa la costruisce la fixture dbops.fn_pgtap_crea_stampa: il modello
+--   dell'azienda col suo verbo di pubblicazione (concede a chi chiama
+--   documenti_template_manage) e la stampa col suo PDF principale. Qui la stampa
+--   e' la premessa, non l'oggetto del test.
 CREATE TEMP TABLE tmp_dgf_doc AS
-SELECT dbops.fn_pgtap_stampa_con_pdf($i$
-  INSERT INTO documenti.documenti_generati (
-    tipo_documento_output_id, template_documento_id, template_versione_id,
-    sorgente_tipo_id, sorgente_uid, sorgente_riga, progressivo_sorgente,
-    titolo, nome_file, context_json, context_hash, template_hash, pdf_hash,
-    emittente_fiscale_id
-  )
-  SELECT
-    (SELECT tipo_output_id FROM tmp_dgf_ctx),
-    (SELECT id FROM tmp_dgf_template),
-    (SELECT id FROM tmp_dgf_versione),
-    (SELECT sorgente_id FROM tmp_dgf_ctx),
-    (SELECT preventivo_uid FROM _dg_src), NULL, 1,
-    'Doc file', 'doc-file.pdf',
-    '{"y": 1, "_meta": {"context_version": 1}}'::jsonb,
-    repeat('1', 64), repeat('2', 64), repeat('3', 64),
-    (SELECT emittente_id FROM tmp_dgf_ctx)$i$) AS id;
+SELECT s.documento_generato_id AS id
+  FROM dbops.fn_pgtap_crea_stampa('PREVENTIVO', NULL,
+         (SELECT preventivo_uid FROM _dg_src), (SELECT emittente_id FROM tmp_dgf_ctx)) s;
 
 CREATE TEMP TABLE tmp_dgf_file AS
 SELECT f.id FROM documenti.documenti_generati_file f

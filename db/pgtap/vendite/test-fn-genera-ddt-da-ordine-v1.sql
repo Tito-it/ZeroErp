@@ -233,7 +233,7 @@ SELECT throws_ok(
   format($q$UPDATE vendite.ddt SET numero = 'HACK-999' WHERE id = %s$q$,
          (SELECT ddt_id FROM tmp_ddt_a)),
   'P0001', NULL,
-  '16) numero immutabile dopo assegnazione (protect bespoke)');
+  '16) numero immutabile dopo assegnazione (lucchetto di colonna)');
 
 -- 17) transizione fuori matrice EMESSO->CONSEGNATO: chiesta al verbo (con
 --     l'UPDATE diretto parlerebbe la porta, non la matrice)

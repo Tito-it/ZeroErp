@@ -75,7 +75,7 @@ e gli eventi stanno in `results` (prima `events`).
 
 - JWT obbligatorio (via `JwtAuditAuthentication` + `ZeroERPPermission`, con
   `skip_area_check = True`).
-- Stessa policy di `permessi-effettivi`: superuser Django o utenti con binding
+- Stessa policy di `permessi-effettivi`: gli utenti con binding
   SUPER_ADMIN (`script.fn_is_super_admin`) possono consultare qualsiasi utente; tutti
   gli altri solo se stessi, altrimenti `E_PERMESSO_NEGATO` (403).
 - Per utenti senza unita' organizzativa, le tabelle reparto vengono escluse dalla query.
@@ -87,7 +87,7 @@ e gli eventi stanno in `results` (prima `events`).
 
 | Codice               | HTTP | Causa                                                        |
 | -------------------- | ---- | ------------------------------------------------------------ |
-| `E_PERMESSO_NEGATO`  | 403  | Consultazione di un altro utente senza superuser/SUPER_ADMIN |
+| `E_PERMESSO_NEGATO`  | 403  | Consultazione di un altro utente senza binding SUPER_ADMIN |
 | `E_AMM_UTENTE_NOT_FOUND` | 404 | `user_id` inesistente (dal 2026-10-08; prima 400 `E_CORE_VALIDATION`) |
 | `E_CORE_VALIDATION`  | 400  | `tabella` non ammessa                                        |
 | `E_VALIDATION_INPUT` | 400  | Data non ISO, `limit`/`offset` non interi o fuori limiti, `page`/`page_size` presenti |

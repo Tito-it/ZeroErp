@@ -1,46 +1,61 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_notify_permessi_catalogo()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_notify_permessi_catalogo`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Chi la chiama:** [script.trgfn_notify_permessi_catalogo](/dbzero/script/funzioni/trgfn_notify_permessi_catalogo) (i trigger del catalogo permessi) · chi corregge a mano (leva manuale, sotto)
+> Approfondimento funzioni:
 >
-> **Guida:** [Architettura permessi](/guide/architettura-permessi-e-autorizzazioni) § 6.1, «La cache fra una richiesta e l'altra»
+> * [script.trgfn_notify_permessi_catalogo](/dbzero/script/funzioni/trgfn_notify_permessi_catalogo) — i trigger del catalogo dei permessi, che la chiamano
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — la cache dei permessi fra una richiesta e l'altra
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 04-10-2026)
 
-Avvisa il backend che i permessi sono cambiati, perché svuoti la **cache dei
-permessi di tutti gli utenti**. Senza questo avviso, chi cambia il catalogo dei
-permessi fuori dall'applicazione (l'aggiornamento del seed, una correzione a
-mano) lascerebbe gli utenti a lavorare coi permessi vecchi fino alla scadenza
-della cache.
+Avvisa il backend che i permessi sono cambiati, perché svuoti la cache dei permessi di tutti gli utenti.
 
-L'avviso è una notifica PostgreSQL sul canale `permessi_catalogo`, con dentro il
-nome della tabella cambiata. La raccoglie il processo sempre acceso
-`listen_permessi`.
+Senza questo avviso, chi cambia il catalogo dei permessi fuori dall'applicazione (l'aggiornamento del seed, una correzione a mano) lascerebbe gli utenti a lavorare coi permessi vecchi fino alla scadenza della cache.
 
-| Cosa succede alla scrittura | Avviso |
+---
+
+### L'avviso parte alla conferma
+
+L'avviso è una notifica PostgreSQL sul canale `permessi_catalogo`, con dentro il nome della tabella cambiata. La raccoglie il processo sempre acceso del backend che ascolta quel canale.
+
+| Che cosa succede alla scrittura | Avviso |
 | --- | --- |
 | la transazione viene confermata | parte, al momento della conferma |
 | la transazione viene annullata | non parte |
-| più scritture sulla stessa tabella nella stessa transazione | uno solo |
+| più avvisi uguali nella stessa transazione | uno solo |
+
+---
 
 ### 🛠️ La leva manuale
 
-Dopo una correzione fatta a mano su una tabella che **non** avvisa da sé (per
-esempio l'identità digitale di un operatore, o i suoi override):
+Dopo una correzione fatta a mano su una tabella che **non** avvisa da sé (per esempio l'identità digitale di un operatore, o i suoi override), chi l'ha fatta chiama questa funzione con un nome che dica la provenienza (per esempio «manuale»): la cache di tutti si svuota. Costa un ricalcolo dei permessi per ogni utente, alla sua richiesta successiva.
 
-```sql
-SELECT script.fn_notify_permessi_catalogo('manuale');
-```
+---
 
-svuota la cache di tutti. Costa un ricalcolo dei permessi per ogni utente, alla
-sua richiesta successiva.
+### Codici errore
 
-Un nome vuoto o mancante è rifiutato con `E_PARAMETRO_INVALIDO`.
+* `E_PARAMETRO_INVALIDO` — il nome della tabella è nullo o vuoto.
 
-Presidio: `db/pgtap/script/test-notify-permessi-catalogo-v1.sql`.
+---
+
+### Test
+
+`db/pgtap/script/test-notify-permessi-catalogo-v1.sql`: l'avviso alla conferma, nessun avviso all'annullamento, il rifiuto del nome vuoto.
+
+---
+
+### Note di migrazione
+
+* 2026-10-04 — nasce con i trigger del catalogo dei permessi, perché le scritture fuori dall'applicazione svuotino la cache.
+
+---
 
 {% include-markdown "signature-core.md" %}

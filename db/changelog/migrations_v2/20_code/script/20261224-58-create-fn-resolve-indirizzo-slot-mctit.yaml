@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LO SLOT DI UN DOCUMENTO E IL SUO RIPIEGO: UNA SEDE SOLA
+#   script.fn_resolve_indirizzo_slot
+#   Brief: brief-db-revisione-script, Q-S-6 (D-IN-2, Tid 2026-12-25).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   «Il tipo dello slot, e se manca il suo ripiego» stava scritto dentro
+#   vendite.fn_doc_indirizzo_default. Col ripiego anche sulla fattura sarebbe la
+#   seconda copia: prende una sede, e i due lettori la chiamano (20261224-59, -60).
+#
+#   Rollback: DROP della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-58-create-fn-resolve-indirizzo-slot-mctit.yaml
+
+  - changeSet:
+      id: 20261224-58-create-fn-resolve-indirizzo-slot
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_resolve_indirizzo_slot: lo slot di un documento dal tipo dello slot, poi dal ripiego
+        dichiarato in config.tipi_indirizzi_allowed. Brief: brief-db-revisione-script, Q-S-6 (D-IN-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_resolve_indirizzo_slot(
+                  p_ambito config.tipi_indirizzi_allowed.ambito%TYPE,
+                  p_tipo_indirizzo_id config.tipi_indirizzi_allowed.tipo_indirizzo_id%TYPE,
+                  p_soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE,
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE)
+               RETURNS TABLE(
+                    -- composto da script.fn_snapshot_indirizzo_componi: nessuna colonna dietro
+                    snapshot jsonb,
+                    origine_indirizzo_id anagrafiche.indirizzi.id%TYPE,
+                    origine_soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE)
+               LANGUAGE plpgsql
+               STABLE ROWS 1
+               SECURITY INVOKER
+              AS $function$
+              -- Lo slot di un documento, dal tipo dello slot e poi dal suo ripiego.
+              DECLARE
+                  v_slot_cod    config.tipi_indirizzi.codice_interno%TYPE;
+                  v_ripiego_cod config.tipi_indirizzi.codice_interno%TYPE;
+              BEGIN
+                  SELECT t.codice_interno, r.codice_interno
+                    INTO v_slot_cod, v_ripiego_cod
+                    FROM config.tipi_indirizzi_allowed a
+                    JOIN config.tipi_indirizzi t ON t.id = a.tipo_indirizzo_id
+                    LEFT JOIN config.tipi_indirizzi r ON r.id = a.ripiego_tipo_indirizzo_id
+                   WHERE a.ambito = p_ambito
+                     AND a.tipo_indirizzo_id = p_tipo_indirizzo_id
+                     AND a.attivo;
+
+                  -- Chi chiede uno slot che l'ambito non ammette sbaglia la chiamata: zero
+                  -- righe direbbe «il cliente non ha l'indirizzo».
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_resolve_indirizzo_slot', 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('ambito', p_ambito, 'tipo_indirizzo_id', p_tipo_indirizzo_id),
+                          NULL::uuid,
+                          format('slot di indirizzo non ammesso: ambito %s, tipo %s',
+                                 COALESCE(p_ambito, '<null>'), COALESCE(p_tipo_indirizzo_id::text, '<null>')));
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT r.snapshot, r.origine_indirizzo_id, r.origine_soggetto_ruolo_id
+                    FROM script.fn_resolve_indirizzo_documento(
+                             p_soggetto_ruolo_id, p_istanza_utility_id, v_slot_cod) AS r;
+
+                  -- Il ripiego sostituisce un indirizzo che non c'e' a nessun livello.
+                  IF NOT FOUND AND v_ripiego_cod IS NOT NULL THEN
+                      RETURN QUERY
+                      SELECT r.snapshot, r.origine_indirizzo_id, r.origine_soggetto_ruolo_id
+                        FROM script.fn_resolve_indirizzo_documento(
+                                 p_soggetto_ruolo_id, p_istanza_utility_id, v_ripiego_cod) AS r;
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_resolve_indirizzo_slot(config.tipi_indirizzi_allowed.ambito%TYPE, config.tipi_indirizzi_allowed.tipo_indirizzo_id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE, anagrafiche.istanze_utilities.id%TYPE) IS
+                'Building block: risolve uno SLOT di indirizzo di un documento per un cliente. Prova il tipo dello slot e, se il cliente non lo ha a nessun livello, il ripiego dichiarato in config.tipi_indirizzi_allowed (ripiego_tipo_indirizzo_id). p_ambito e'' il codice della sorgente del documento. Risposta di script.fn_resolve_indirizzo_documento: snapshot, origine_indirizzo_id, origine_soggetto_ruolo_id; zero righe se mancano tutti e due. Chi scrive il documento mette lo snapshot nello slot chiesto, anche quando viene dal ripiego. Uno slot non ammesso nell''ambito, o spento, e'' E_CONFIG_MANCANTE. Lettori: vendite.fn_doc_indirizzo_default, vendite.fn_snapshot_indirizzi_fattura. STABLE, SECURITY INVOKER.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_resolve_indirizzo_slot(config.tipi_indirizzi_allowed.ambito%TYPE, config.tipi_indirizzi_allowed.tipo_indirizzo_id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE, anagrafiche.istanze_utilities.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_resolve_indirizzo_slot(config.tipi_indirizzi_allowed.ambito%TYPE, config.tipi_indirizzi_allowed.tipo_indirizzo_id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE, anagrafiche.istanze_utilities.id%TYPE);

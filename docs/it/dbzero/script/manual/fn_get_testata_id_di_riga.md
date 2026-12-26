@@ -1,102 +1,119 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_testata_id_di_riga`
 
+> **Ultimo aggiornamento**: 23 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — il gemello: dalla testata allo stato
-> [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — il building block che la chiama, a livello RIGA
-> [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) · [vendite.offerte_commerciali_eccezioni_componenti](/dbzero/vendite/tabelle/offerte_commerciali_eccezioni_componenti) · [vendite.preventivi_righe_componenti](/dbzero/vendite/tabelle/preventivi_righe_componenti) · [vendite.ordini_righe_componenti](/dbzero/vendite/tabelle/ordini_righe_componenti) · [vendite.ddt_righe_componenti](/dbzero/vendite/tabelle/ddt_righe_componenti) · [vendite.resi_righe_rientri](/dbzero/vendite/tabelle/resi_righe_rientri) — le tabelle nipoti che la usano
+> Approfondimento tabelle:
+>
+> * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — i codici dei tipi di documento, e per ciascuno la tabella delle righe
+> * [vendite.contratti_righe_componenti](/dbzero/vendite/tabelle/contratti_righe_componenti) — una delle tabelle nipoti che risalgono dalla riga alla testata
+> * [vendite.resi_righe_rientri](/dbzero/vendite/tabelle/resi_righe_rientri) — i rientri di una riga di reso, l'altra forma di nipote
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — il gemello: dalla testata allo stato
+> * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — il lock delle righe, montato a livello riga sulle tabelle nipoti
+> * [vendite.trgfn_ddt_riga_legame_guard](/dbzero/vendite/funzioni/trgfn_ddt_riga_legame_guard) — il guard del legame di una riga di DDT, che risale al DDT per leggerne lo stato
+> * [script.trgfn_componenti_guard_obbligatorio](/dbzero/script/funzioni/trgfn_componenti_guard_obbligatorio) — il componente obbligatorio, che distingue la cascata dalla cancellazione diretta
+> * [config.fn_sorgente_livelli](/dbzero/config/funzioni/fn_sorgente_livelli) — dove il catalogo espone righe e colonna della testata per ogni tipo
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Rispondere a una domanda sola: di quale documento è questa riga?**
+Dice di quale documento è una riga: dal tipo di documento e dall'id di una sua riga risponde l'id della testata,
+leggendo la riga senza passare dalla sua row security.
 
-Le righe di un documento si toccano solo finché il documento è in bozza. Per le
-righe la regola guarda la testata direttamente: la riga porta il suo
-`contratto_id`, `offerta_id`, `ordine_id`… Ma alcune tabelle stanno **un livello
-più sotto** — i componenti di una riga di kit, i rientri di una riga di reso —
-e conoscono solo la **riga** a cui appartengono. Per sapere se il documento è
-ancora in bozza bisogna prima risalire dalla riga alla testata: è questo passo
-che la funzione fa.
-
-```sql
--- il caso normale: la riga 812 di un contratto
-SELECT script.fn_get_testata_id_di_riga('CONTRATTO', 812);
---  403
-
--- il caso che conta: la riga non c'è (cancellata insieme ai suoi figli)
-SELECT script.fn_get_testata_id_di_riga('CONTRATTO', 999999999);
---  NULL
-```
+Le righe si toccano solo finché il documento è in bozza. Una riga porta la sua testata e il controllo la legge
+direttamente; alcune tabelle però stanno un livello più sotto (i componenti di una riga di kit, i rientri di una riga
+di reso) e conoscono solo la riga. Per sapere se il documento è ancora in bozza bisogna prima risalire dalla riga alla
+testata: è questo il passo che la funzione fa.
 
 ---
 
-### Il contratto
+### Un id o NULL
 
-| Esito | Significato |
-| --- | --- |
-| **un id** | la testata della riga (la colonna è obbligatoria su tutte le tabelle di righe) |
-| **NULL** | la riga **non esiste**: è stata cancellata, e il figlio se ne va con lei, oppure l'id è sbagliato e la chiave esterna lo dirà |
+* **Un id** — la testata della riga. La colonna della testata è obbligatoria su tutte le tabelle di righe.
+* **NULL** — la riga non esiste: è stata cancellata (e il figlio se ne va con lei), oppure l'id è sbagliato e sarà la
+  chiave esterna a dirlo. Anche un id mancante o non positivo risponde NULL. Il chiamante tratta il NULL come il
+  gemello tratta la testata assente: lascia passare.
 
-Tipi ammessi, ciascuno con la **sua** tabella di righe:
+---
 
-| Tipo | Riga | Testata |
-| --- | --- | --- |
-| `CONTRATTO` | `vendite.contratti_righe` | `contratto_id` |
-| `OFFERTA` | `vendite.offerte_commerciali_eccezioni` | `offerta_id` |
-| `RESO` | `vendite.resi_righe` | `reso_id` |
-| `PREVENTIVO` | `vendite.preventivi_righe` | `preventivo_id` |
-| `ORDINE` | `vendite.ordini_righe` | `ordine_id` |
-| `DDT` | `vendite.ddt_righe` | `ddt_id` |
+### I tipi ammessi li dice il catalogo
 
-Qualunque altro valore non è un dato sbagliato, è un **chiamante rotto**:
-`E_DOC_TIPO_NON_GESTITO`, classe `TECNICO`, come per il gemello. Un tipo nuovo
-si aggiunge quando nasce la prima tabella nipote che ne ha bisogno, non prima:
-un ramo che nessuno chiama non lo prova nessuno.
+Il tipo si scrive col codice del catalogo delle sorgenti (`CONTRATTO`, `PREVENTIVO`, `ORDINE_VENDITA`…). La funzione
+gestisce **ogni tipo che nel catalogo dichiara le sue righe**: legge la tabella delle righe e la colonna della testata
+che il catalogo espone per quel tipo (`config.fn_sorgente_livelli`), e non ha un elenco suo. Un tipo di documento
+nuovo con righe entra dichiarandole nel catalogo, senza toccare la funzione.
+
+Conta la dichiarazione, non l'interruttore: un tipo spento resta gestito, perché le sue righe esistono ancora e il
+lock deve continuare a risalire alla testata.
+
+Un tipo che non esiste, o che non dichiara righe (un'attività, un'email), e i nomi brevi come `OFFERTA` o `DDT`, non
+sono un dato sbagliato ma un chiamante rotto: `E_DOC_TIPO_NON_GESTITO`, come per il gemello.
 
 ---
 
 ### ⛔ Perché `SECURITY DEFINER`
 
-Le tabelle di righe hanno la sicurezza per riga (RLS). Un controllo che leggesse
-la riga con i permessi di chi sta lavorando, davanti a una riga che quella
-persona **non può vedere**, otterrebbe «nessuna riga» e la scambierebbe per
-«la riga non c'è più» — e lascerebbe passare proprio chi sta fuori perimetro. È
-la stessa ragione del gemello `fn_get_stato_testata_documento`.
+Le tabelle di righe hanno la row security. Un controllo che leggesse la riga con i permessi di chi lavora, davanti a
+una riga che quella persona non può vedere, otterrebbe «nessuna riga», la scambierebbe per «la riga non c'è più» e
+lascerebbe passare proprio chi sta fuori perimetro. È la stessa ragione del gemello.
 
-La funzione gira quindi coi diritti del suo **proprietario**, che è anche il
-proprietario delle tabelle di righe (chi migra possiede entrambe: un pgTAP lo
-verifica, perché è una coincidenza da sorvegliare, non una garanzia).
+La funzione gira quindi coi diritti del proprietario, che è anche il proprietario delle tabelle di righe. Il perimetro
+è stretto apposta: legge una colonna di una riga, scelta dal tipo di documento; nessun nome di tabella arriva dal
+chiamante.
 
-⚠️ Il perimetro è stretto apposta: legge **una colonna** di **una riga**, da un
-elenco **chiuso** di sei tabelle scelto dal tipo di documento. Nessun nome di
-tabella arriva dal chiamante e non c'è SQL costruito a runtime: una funzione con
-privilegi che leggesse «la tabella che le dici» sarebbe una porta su tutto il
-database.
+Il catalogo delle sorgenti però si modifica anche dal pannello di configurazione, quindi ciò che dichiara non basta.
+Prima di leggere, la funzione controlla che la colonna dichiarata sia davvero la chiave esterna che lega la tabella
+delle righe alla tabella del documento **dello stesso tipo**. Se qualcuno sposta la dichiarazione su un'altra colonna,
+o sulle righe di un altro tipo di documento, la funzione si ferma con `E_SORG_CONF` invece di rispondere la testata di
+un altro documento: il lock non si apre per un errore di configurazione.
 
 ---
 
 ### Chi la chiama
 
-Solo `vendite.trgfn_doc_righe_lock_fuori_bozza`, quando è montato col quarto
-argomento `'RIGA'` (dal 2026-10-05):
-
-* `vendite.contratti_righe_componenti` — tipo `CONTRATTO`;
-* `vendite.offerte_commerciali_eccezioni_componenti` — tipo `OFFERTA`;
-* `vendite.resi_righe_rientri` — tipo `RESO`;
-* dal 2026-10-08: `vendite.preventivi_righe_componenti` — tipo `PREVENTIVO`,
-  `vendite.ordini_righe_componenti` — tipo `ORDINE`,
-  `vendite.ddt_righe_componenti` — tipo `DDT`.
+* `vendite.trgfn_doc_righe_lock_fuori_bozza`, quando è montato a livello riga sulle tabelle nipoti: i componenti delle
+  righe di contratto, offerta, preventivo, ordine e DDT, e i rientri delle righe di reso.
+* `script.trgfn_componenti_guard_obbligatorio`, alla cancellazione di un componente di kit: il NULL dice che la riga del
+  documento non c'è più, e il componente se ne va con lei.
+* `vendite.trgfn_ddt_riga_legame_guard`, che quando la porta di ritiro del legame è aperta risale al DDT della riga per
+  leggerne lo stato.
 
 ---
 
-### Storia
+### Codici errore
 
-* **2026-10-05** — nasce (`20261005-15`), con il livello RIGA del building block
-  delle righe. Brief: `brief-db-righe-esclusione-solo-non-si-vende` (§8.2 B3).
-  Presidio: `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` (test 5-7).
-* **2026-10-08** — impara `PREVENTIVO`, `ORDINE` e `DDT` (`20261008-33`), per il
-  lock dei componenti delle tre famiglie. Brief:
-  `brief-db-righe-e-componenti-le-altre-famiglie` (§2.2). Presidio:
-  `db/pgtap/vendite/test-righe-e-componenti-le-altre-famiglie-v1.sql` (test 1-2).
+* `E_DOC_TIPO_NON_GESTITO` — il tipo di documento non esiste nel catalogo o non dichiara righe (tecnico).
+* `E_SORG_CONF` — la colonna che il catalogo dichiara non è la chiave esterna dalle righe alla tabella del documento
+  di quel tipo: è il catalogo a essere sbagliato.
+
+---
+
+### Test
+
+* `db/pgtap/config/test-sorgenti-livelli-v1.sql` — ogni tabella di righe dichiarata ha l'`id` e la colonna della
+  testata obbligatoria; un tipo di prova passa da non gestito a gestito dichiarando le righe, e resta gestito da spento;
+  una dichiarazione spostata su un'altra colonna, o sulle righe di un altro tipo, è rifiutata.
+* `db/pgtap/vendite/test-righe-gemelle-secondo-giro-v1.sql` — la risalita dalla riga e il lock dei componenti di
+  contratto, offerta e reso.
+* `db/pgtap/vendite/test-righe-e-componenti-le-altre-famiglie-v1.sql` — gli stessi casi per preventivo, ordine e DDT.
+* `db/pgtap/dbops/test-security-definer-search-path-v1.sql` — il `search_path` fissato delle funzioni `SECURITY DEFINER`.
+
+---
+
+### Note di migrazione
+
+* 2026-10-05 — nasce con il livello riga del lock delle righe, per contratto, offerta e reso.
+* 2026-10-08 — impara preventivo, ordine e DDT, per il lock dei loro componenti.
+* 2026-10-19 — i rami passano ai codici di `config.sorgenti` rinominati (`OFFERTA_COMMERCIALE`, `ORDINE_VENDITA`,
+  `DDT_VENDITA`, `RESO_VENDITA`); i nomi brevi non sono più accettati.
+* 2026-12-23 — i tipi gestiti vengono dal catalogo: l'elenco dei sei rami scritto nel corpo non c'è più. La colonna
+  dichiarata si legge solo se è la chiave esterna verso la tabella del documento dello stesso tipo.
+
+---
+
+{% include-markdown "signature-core.md" %}

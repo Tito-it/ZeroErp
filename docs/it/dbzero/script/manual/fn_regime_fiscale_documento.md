@@ -1,53 +1,65 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_regime_fiscale_documento()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_regime_fiscale_documento`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento)
-> [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura)
-> [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali)
+> Approfondimento tabelle:
+>
+> * [anagrafiche.emittenti_fiscali](/dbzero/anagrafiche/tabelle/emittenti_fiscali) — il regime vivo dell'emittente
+> * [config.regimi_fiscali](/dbzero/config/tabelle/regimi_fiscali) — il catalogo dei regimi
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) — l'esigibilità IVA del documento
+> * [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura) — il regime della fattura, per le sue annotazioni
+>
+> Guide:
+>
+> * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — dove il regime entra nella riga
 
-### 🎯 Scopo
+---
 
-(02-10-2026 — brief `brief-db-esigibilita-iva-per-cassa-emittente`, R-DB-3, D-8)
+### 🎯 Scopo Principale
 
-**Quale regime fiscale vale per un documento.** Il regime **congelato** che il
-chiamante passa, se non è vuoto; altrimenti quello **vivo** dell'emittente;
-`NULL` se non c'è né l'uno né l'altro («regime non noto»).
+Dice quale regime fiscale vale per un documento: quello congelato che il chiamante passa, se c'è,
+altrimenti quello vivo dell'emittente; nessuno se non c'è né l'uno né l'altro.
 
-⭐ **Perché è un building block.** La regola stava dentro
-[script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento).
-Le annotazioni della fattura hanno bisogno della stessa risposta: se leggessero
-il solo snapshot, una fattura senza snapshot con righe `D` (calcolate col regime
-vivo) non stamperebbe l'annotazione. Alla seconda occorrenza la regola si è
-estratta, e la copia è stata ritirata nello stesso giro (`20261002-04`).
+---
 
-Sta in `script` perché la domanda vale per ogni documento che congela un regime,
-non solo per la fattura: domani anche per il passivo di `acquisti`.
+### Una risposta sola per l'esigibilità e per le annotazioni
 
-### Firma
+L'esigibilità IVA delle righe e le annotazioni della fattura fanno la stessa domanda. Se le
+annotazioni leggessero il solo snapshot, una fattura senza snapshot con righe differite (calcolate
+col regime vivo) non stamperebbe l'annotazione. Per questo la regola sta qui, e la chiamano
+[fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento) e
+[fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura).
 
-| Parametro | Tipo | Significato |
-|---|---|---|
-| `p_emittente_fiscale_id` | `emittenti_fiscali.id%TYPE` | l'emittente del documento; `NULL` = non noto |
-| `p_regime_fiscale_rf` | `emittenti_fiscali.regime_fiscale_rf%TYPE`, `DEFAULT NULL` | il regime congelato del documento, se c'è |
-| **Ritorno** | `emittenti_fiscali.regime_fiscale_rf%TYPE` | il codice RF che vale |
+Sta nello schema `script` perché la domanda vale per ogni documento che congela un regime, non solo
+per la fattura.
 
-* Un congelato fatto di spazi non è un regime: vale quello vivo.
-* ⚠️ Un congelato **fuori catalogo** esce com'è: lo snapshot è un testo, e la
-  funzione dice **quale** regime, non che cosa significa. Chi legge
-  `config.regimi_fiscali` lo tratta come «non noto».
+---
 
-`STABLE`, `SECURITY INVOKER`: un emittente che chi chiama non vede dà `NULL`.
+### Dice quale regime, non che cosa significa
 
-### Chi la chiama
+* Un regime congelato vuoto o fatto di spazi non è un regime: vale quello vivo.
+* Un regime congelato fuori catalogo esce com'è: lo snapshot è un testo. Chi legge il catalogo dei
+  regimi lo tratta come «non noto».
+* La funzione legge coi diritti di chi la chiama: un emittente che chi chiama non vede dà nessun
+  regime.
 
-* [script.fn_esigibilita_iva_documento](/dbzero/script/funzioni/fn_esigibilita_iva_documento)
-  (fattura, preventivi, ordini, DDT);
-* [vendite.fn_regime_fiscale_fattura](/dbzero/vendite/funzioni/fn_regime_fiscale_fattura).
+---
 
 ### Test
 
-`db/pgtap/vendite/test-annotazioni-fattura-v1.sql` (casi 3-5).
+* `db/pgtap/vendite/test-annotazioni-fattura-v1.sql` — congelato, vivo e assente.
+
+---
+
+### Note di migrazione
+
+* 2026-10-02 — nasce estraendo la regola che stava dentro `fn_esigibilita_iva_documento`, quando le
+  annotazioni della fattura ne diventano il secondo lettore; la copia si ritira nello stesso giro.
 
 ---
 

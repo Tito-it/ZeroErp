@@ -28,7 +28,10 @@ SELECT area,
     unita_totali,
     motivo_fermo,
     data_riferimento,
-    emittente_ragione_sociale
+    emittente_ragione_sociale,
+    anno,
+    serie,
+    progressivo
    FROM vendite.vw_dash_fatturazione_documenti d
   WHERE (((area)::text <> 'COMMESSA'::text) AND (NOT is_abortito) AND (is_transitato IS DISTINCT FROM true) AND ((fase)::text <> 'CHIUSO'::text));
 ```

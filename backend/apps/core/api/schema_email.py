@@ -31,6 +31,8 @@ TIPI_EMAIL: Tipi = {
     # ── destinatari (bozza) ──────────────────────────────────
     "destinatario": (testo, False),
     "destinatari_cc": (lista_di_testi, True),
+    # Dominio chiuso a DB (`REPARTO`, `OPERATORE`): i valori li giudica il verbo.
+    "ambito": (testo, False),
     # ── anagrafica (template e account) ──────────────────────
     "codice": (testo, False),
     "descrizione": (testo, False),

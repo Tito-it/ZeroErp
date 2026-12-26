@@ -1,0 +1,155 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I TRIGGER DI COMPONENTI ED ECCEZIONI D'OFFERTA COL PREFISSO INTERO
+#   Brief: brief-db-revisione-script §4.4 (D-7). Via di Tid, 2026-12-21.
+#
+#   PostgreSQL ordina i trigger per nome intero: col prefisso accorciato i guard a10
+#   e la derivazione a20 giravano dopo m50, audit e tx_id, e su tabelle gemelle
+#   l'ordine era diverso (linee-guida-trigger, «La fase»). Solo nomi: definizione,
+#   funzione e COMMENT dei trigger restano, tranne il COMMENT che nominava un gemello col
+#   nome vecchio. Fra i guard della stessa tabella
+#   l'ordine relativo non cambia. Dove il nome supera i 63 caratteri si accorcia la
+#   descrizione, non la tabella.
+#   Senza IF EXISTS (ALTER TRIGGER non lo ha): un nome che manca deve fermare l'apply.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261221-39-rename-trigger-componenti-eccezioni-prefisso-intero-mctit.yaml
+
+  - changeSet:
+      id: 20261221-39-rename-trigger-componenti-eccezioni-prefisso-intero
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Rinomina di 27 trigger di componenti ed eccezioni d'offerta col nome intero della tabella.
+        Brief: brief-db-revisione-script §4.4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TRIGGER trg_prevrighe_comp_a10_guard_listino_provenienza_ins_upd
+                  ON vendite.preventivi_righe_componenti RENAME TO trg_preventivi_righe_componenti_a10_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_prevrighe_comp_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.preventivi_righe_componenti RENAME TO trg_preventivi_righe_componenti_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_prevrighe_comp_a20_provenienza_prezzo_ins_upd
+                  ON vendite.preventivi_righe_componenti RENAME TO trg_preventivi_righe_componenti_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_ordrighe_comp_a10_guard_listino_provenienza_ins_upd
+                  ON vendite.ordini_righe_componenti RENAME TO trg_ordini_righe_componenti_a10_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_ordrighe_comp_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.ordini_righe_componenti RENAME TO trg_ordini_righe_componenti_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_ordrighe_comp_a20_provenienza_prezzo_ins_upd
+                  ON vendite.ordini_righe_componenti RENAME TO trg_ordini_righe_componenti_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_ddtrighe_comp_a10_guard_listino_provenienza_ins_upd
+                  ON vendite.ddt_righe_componenti RENAME TO trg_ddt_righe_componenti_a10_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_ddtrighe_comp_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.ddt_righe_componenti RENAME TO trg_ddt_righe_componenti_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_ddtrighe_comp_a20_provenienza_prezzo_ins_upd
+                  ON vendite.ddt_righe_componenti RENAME TO trg_ddt_righe_componenti_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_contrighe_comp_a10_guard_listino_provenienza_ins_upd
+                  ON vendite.contratti_righe_componenti RENAME TO trg_contratti_righe_componenti_a10_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_contrighe_comp_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.contratti_righe_componenti RENAME TO trg_contratti_righe_componenti_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_contrighe_comp_a20_provenienza_prezzo_ins_upd
+                  ON vendite.contratti_righe_componenti RENAME TO trg_contratti_righe_componenti_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_default_erogazione_articolo_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_default_erogazione_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_default_fonte_qta_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_default_fonte_qta_ins_upd;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_default_periodicita_listino_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_default_periodicita_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_articolo_ammesso_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_articolo_ammesso_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_erogazione_obbligatoria_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_erogazione_obbl_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_erogazione_perimetro_ins
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_erogazione_perim_i;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_erogazione_perimetro_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_erogazione_perim_u;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_esclusione_senza_dati_ins
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_esclusione_dati_ins;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_listino_provenienza_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_listino_provenienza_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_pending_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_pending_upd;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_periodicita_canone_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_periodicita_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_guard_quantita_per_fonte_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_guard_quantita_fonte_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a10_qta_from_operativa_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a10_qta_from_operativa_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_a20_provenienza_prezzo_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_a20_provenienza_prezzo_iu;
+              ALTER TRIGGER trg_offerte_eccezioni_z90_propaga_qta_componenti_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_commerciali_eccezioni_z90_propaga_qta_componenti_u;
+
+              COMMENT ON TRIGGER trg_offerte_commerciali_eccezioni_componenti_a10_prezzo_iu
+                  ON vendite.offerte_commerciali_eccezioni_componenti
+              IS 'Prezzo del componente obbligatorio (script.trgfn_componenti_check_prezzo_obbligatorio), come sui componenti di preventivi, ordini, DDT e contratti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TRIGGER trg_preventivi_righe_componenti_a10_listino_provenienza_ins_upd
+                  ON vendite.preventivi_righe_componenti RENAME TO trg_prevrighe_comp_a10_guard_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_preventivi_righe_componenti_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.preventivi_righe_componenti RENAME TO trg_prevrighe_comp_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_preventivi_righe_componenti_a20_provenienza_prezzo_ins_upd
+                  ON vendite.preventivi_righe_componenti RENAME TO trg_prevrighe_comp_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_ordini_righe_componenti_a10_listino_provenienza_ins_upd
+                  ON vendite.ordini_righe_componenti RENAME TO trg_ordrighe_comp_a10_guard_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_ordini_righe_componenti_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.ordini_righe_componenti RENAME TO trg_ordrighe_comp_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_ordini_righe_componenti_a20_provenienza_prezzo_ins_upd
+                  ON vendite.ordini_righe_componenti RENAME TO trg_ordrighe_comp_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_ddt_righe_componenti_a10_listino_provenienza_ins_upd
+                  ON vendite.ddt_righe_componenti RENAME TO trg_ddtrighe_comp_a10_guard_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_ddt_righe_componenti_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.ddt_righe_componenti RENAME TO trg_ddtrighe_comp_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_ddt_righe_componenti_a20_provenienza_prezzo_ins_upd
+                  ON vendite.ddt_righe_componenti RENAME TO trg_ddtrighe_comp_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_contratti_righe_componenti_a10_listino_provenienza_ins_upd
+                  ON vendite.contratti_righe_componenti RENAME TO trg_contrighe_comp_a10_guard_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_contratti_righe_componenti_a10_prezzo_obbligatorio_ins_upd
+                  ON vendite.contratti_righe_componenti RENAME TO trg_contrighe_comp_a10_prezzo_obbligatorio_ins_upd;
+              ALTER TRIGGER trg_contratti_righe_componenti_a20_provenienza_prezzo_ins_upd
+                  ON vendite.contratti_righe_componenti RENAME TO trg_contrighe_comp_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_default_erogazione_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_default_erogazione_articolo_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_default_fonte_qta_ins_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_default_fonte_qta_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_default_periodicita_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_default_periodicita_listino_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_articolo_ammesso_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_articolo_ammesso_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_erogazione_obbl_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_erogazione_obbligatoria_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_erogazione_perim_i
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_erogazione_perimetro_ins;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_erogazione_perim_u
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_erogazione_perimetro_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_esclusione_dati_ins
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_esclusione_senza_dati_ins;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_listino_provenienza_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_listino_provenienza_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_pending_upd
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_pending_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_periodicita_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_periodicita_canone_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_guard_quantita_fonte_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_guard_quantita_per_fonte_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a10_qta_from_operativa_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a10_qta_from_operativa_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_a20_provenienza_prezzo_iu
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_a20_provenienza_prezzo_ins_upd;
+              ALTER TRIGGER trg_offerte_commerciali_eccezioni_z90_propaga_qta_componenti_u
+                  ON vendite.offerte_commerciali_eccezioni RENAME TO trg_offerte_eccezioni_z90_propaga_qta_componenti_upd;

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.famiglie_documento`
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -61,6 +61,11 @@ famiglia, e non sono ripetute fra loro:
   billing account;
 * **`colonna_serie`**: dove il documento porta la serie. Vuota vuol dire che la famiglia **non ha** una serie, come
   reso, commessa e distinta.
+
+Il **progressivo**, il numero nudo che il contatore consegna, non si dichiara: ogni famiglia accesa lo tiene come
+intero, nella colonna `progressivo` oppure in `colonna_numero` quando quella è già un numero (la fattura). È ciò che
+dà l'ordine: la stringa non lo dà quando le cifre del registro aumentano. Lo pretende il caso 1 di
+`db/pgtap/vendite/test-progressivo-documenti-v1.sql`, che legge le famiglie da qui.
 
 Sono nomi e non interruttori «ha il cliente», «ha la serie»: con un nome il database verifica che la colonna esista
 davvero.

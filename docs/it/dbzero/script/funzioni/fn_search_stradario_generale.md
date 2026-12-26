@@ -28,8 +28,11 @@ BEGIN
     --   separatamente.
     --
     -- Parametri:
-    --   p_search:           testo ILIKE su indirizzo_normalizzato
-    --                       (obbligatorio, minimo 2 caratteri)
+    --   p_search:           testo cercato in indirizzo_normalizzato,
+    --                       nella forma della colonna (fn_norm_testo)
+    --                       e come letterale (fn_like_letterale);
+    --                       obbligatorio, minimo 2 caratteri dopo la
+    --                       normalizzazione
     --   p_toponomastica_id:  filtro opzionale per tipo strada
     --                       (es. solo VIA, solo PIAZZA)
     --   p_limit:             max righe (default 30)
@@ -47,7 +50,11 @@ BEGIN
     -- Normalizzazione parametro ricerca
     -- =============================================================
 
-    v_search := NULLIF(BTRIM(p_search), '');
+    -- Il termine passa dalla stessa normalizzazione che ha scritto la
+    -- colonna (config.trgfn_stradario_generale_normalize -> fn_norm_via
+    -- -> fn_norm_testo): minuscole, accenti tolti, punteggiatura in
+    -- spazio. Cosi' «Sant'Angelo» e «sant angelo» cercano la stessa via.
+    v_search := NULLIF(script.fn_norm_testo(p_search), '');
 
     -- =============================================================
     -- Guard: p_search obbligatorio e minimo 2 caratteri
@@ -94,7 +101,9 @@ BEGIN
     FROM config.stradario_generale sg
     JOIN config.toponomastica t ON t.id = sg.toponomastica_id
     WHERE t.attivo = TRUE
-      AND sg.indirizzo_normalizzato ILIKE '%' || v_search || '%'
+      -- fn_norm_testo lascia il '_' (e' \w): fra i jolly del pattern
+      -- il termine resta un letterale.
+      AND sg.indirizzo_normalizzato ILIKE '%' || script.fn_like_letterale(v_search) || '%'
       AND (p_toponomastica_id IS NULL OR sg.toponomastica_id = p_toponomastica_id)
     ORDER BY sg.indirizzo_normalizzato, sg.id
     LIMIT p_limit;
@@ -103,7 +112,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_search_stradario_generale(p_search text, p_toponomastica_id integer, p_limit integer)
-IS 'Ricerca vie su stradario_generale per autocomplete via nuova. Filtra per testo fuzzy su indirizzo_normalizzato e opzionalmente per tipo strada. JOIN stradario_generale -> toponomastica. STABLE, PARALLEL SAFE.';
+IS 'Ricerca delle vie in config.stradario_generale, senza comune ne'' CAP, per l''autocompletamento di una via nuova: il comune e il CAP si scelgono dopo. Il testo e'' obbligatorio e si cerca in indirizzo_normalizzato nella forma della colonna, cioe'' passato da script.fn_norm_testo (minuscole, accenti tolti, punteggiatura in spazio: «Sant''Angelo» trova «sant angelo»), e come letterale (script.fn_like_letterale: ''%'' e ''_'' non fanno da jolly); meno di due caratteri dopo la normalizzazione, o p_toponomastica_id non positivo: E_ADMIN_VALIDAZIONE. Filtro facoltativo per tipo di strada (config.toponomastica), solo toponimi attivi. Ordine per indirizzo normalizzato, al massimo p_limit righe.';
 ```
 
 </div>

@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_fatture_cliente_da_risolvere: le fatture che fermano la numerazione
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.14 G.
+#   Due lettori: la numerazione, che si ferma, e il passo di bozza, che segnala.
+#   Due motivi:
+#     · scartata dallo SDI, secondo l'ultimo tentativo: la chiusura della correzione
+#       ne apre uno nuovo, e il motivo cade da solo;
+#     · in correzione, nello stesso registro: numerare adesso farebbe cambiare una
+#       fattura che ha gia' una successiva.
+#   BEGIN ATOMIC: il COMMENT sta in un secondo sql (linee-guida-sql §5c).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261226-56-create-fn-fatture-cliente-da-risolvere-mctit.yaml
+
+  - changeSet:
+      id: 20261226-56-create-fn-fatture-cliente-da-risolvere
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_fatture_cliente_da_risolvere elenca le fatture dello stesso cliente scartate
+        dallo SDI o in correzione. Brief: brief-db-be-correzione-fattura-numerata, §7.14.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fatture_cliente_da_risolvere(
+                  p_fattura_id vendite.fatture.id%TYPE)
+              RETURNS TABLE(
+                  fattura_id vendite.fatture.id%TYPE,
+                  numero     vendite.fatture.numero%TYPE,
+                  -- Tipo esplicito: una frase composta qui, nessuna colonna dietro.
+                  motivo     text)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT o.id,
+                         o.numero,
+                         CASE WHEN u.codice_interno = 'SCARTATA' THEN 'scartata dallo SDI'
+                              ELSE 'in correzione' END::text
+                    FROM vendite.fatture f
+                    JOIN vendite.fatture o
+                      ON o.billing_account_id = f.billing_account_id
+                     AND o.emittente_soggetto_ruolo_id = f.emittente_soggetto_ruolo_id
+                     AND o.id <> f.id
+                     AND o.numero IS NOT NULL
+                    LEFT JOIN LATERAL (
+                          SELECT s.codice_interno
+                            FROM vendite.fatture_sdi t
+                            JOIN config.stati_sdi s ON s.id = t.stato_sdi_id
+                           WHERE t.fattura_id = o.id
+                           ORDER BY t.tentativo_num DESC
+                           LIMIT 1) u ON true
+                   WHERE f.id = p_fattura_id
+                     AND (u.codice_interno = 'SCARTATA'
+                          OR (o.registro_id = f.registro_id
+                              AND EXISTS (SELECT 1
+                                            FROM vendite.correzioni_fatture c
+                                           WHERE c.fattura_id = o.id
+                                             AND c.chiusa_il IS NULL)))
+                   ORDER BY o.data, o.numero, o.id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_fatture_cliente_da_risolvere(vendite.fatture.id%TYPE) IS
+                  'Le altre fatture numerate dello stesso cliente e della stessa azienda che vanno risolte prima di numerare questa, dalla piu'' vecchia, col motivo in una frase: «scartata dallo SDI», se l''ultimo tentativo in vendite.fatture_sdi e'' SCARTATA; «in correzione», se ha una correzione aperta in vendite.correzioni_fatture ed e'' dello stesso registro. Nessuna riga: si puo'' numerare. Una scartata esce dall''elenco quando la chiusura della sua correzione apre un tentativo nuovo. La leggono vendite.fn_assign_numero_fattura, che si ferma, e vendite.fn_snapshot_fattura_lotto, che segnala. STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama, e le fatture sono della stessa azienda di quella che si numera.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_fatture_cliente_da_risolvere(vendite.fatture.id%TYPE);

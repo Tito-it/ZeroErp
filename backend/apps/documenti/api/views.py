@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 from django.http import HttpResponse, HttpResponseNotModified, JsonResponse
-from django.utils.http import parse_etags
+from django.utils.http import content_disposition_header, parse_etags
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -900,8 +900,8 @@ class ApiAssetFileDownload(DomainAPIView):
             result["file_bytes"],
             content_type=result["mime_type"],
         )
-        response["Content-Disposition"] = (
-            f'attachment; filename="{result["file_name"]}"'
+        response["Content-Disposition"] = content_disposition_header(
+            as_attachment=True, filename=result["file_name"],
         )
         response["Content-Length"] = str(result["size_bytes"])
         return response

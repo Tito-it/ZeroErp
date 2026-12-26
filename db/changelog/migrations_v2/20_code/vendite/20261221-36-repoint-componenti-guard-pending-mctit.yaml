@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMPONENTI DEI KIT SUL GUARD UNICO DEL PREZZO IN ATTESA
+#   Brief: brief-db-revisione-script §4.4 (D-21, D-1). Via di Tid, 2026-12-21.
+#
+# -- CHE COSA CAMBIA -------------------------------------------------------------
+#   I cinque montaggi passano a script.trgfn_righe_guard_pending(<fk>, 'COMPONENTE')
+#   coi nomi di prima, e le quattro funzioni che portavano la stessa regola si
+#   ritirano. L'elenco delle colonne vietate diventa un elenco di colonne ammesse:
+#   in attesa di prezzo si fermano anche listino_versione_id, listino_riga_id e
+#   prezzo_resolver_context, cioe' la provenienza del prezzo.
+#   Sulle eccezioni d'offerta si toglie con IF EXISTS anche il nome storico.
+#
+# -- CHI SCRIVE SUI COMPONENTI (censito il 2026-12-21) -----------------------------
+#   Nel database una sola UPDATE, script.trgfn_componenti_propaga_qta (quantita,
+#   gia' ferma prima); revisioni e push inseriscono. Nel backend update_componente
+#   (_componenti_repo_mixin): la provenienza la scrive insieme al prezzo, che era
+#   gia' fermo. L'approvazione scrive stato, pratica e meta, tutte ammesse.
+#   Rollback: forward-only.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261221-36-repoint-componenti-guard-pending-mctit.yaml
+
+  - changeSet:
+      id: 20261221-36-repoint-componenti-guard-pending
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I componenti dei kit passano al guard unico del prezzo in attesa e le quattro copie si ritirano.
+        Brief: brief-db-revisione-script §4.4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_preventivi_righe_componenti_a10_guard_pending_upd ON vendite.preventivi_righe_componenti;
+              CREATE TRIGGER trg_preventivi_righe_componenti_a10_guard_pending_upd
+                  BEFORE UPDATE ON vendite.preventivi_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_righe_guard_pending('riga_preventivo_id', 'COMPONENTE');
+
+              DROP TRIGGER IF EXISTS trg_ordini_righe_componenti_a10_guard_pending_upd ON vendite.ordini_righe_componenti;
+              CREATE TRIGGER trg_ordini_righe_componenti_a10_guard_pending_upd
+                  BEFORE UPDATE ON vendite.ordini_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_righe_guard_pending('riga_ordine_id', 'COMPONENTE');
+
+              DROP TRIGGER IF EXISTS trg_ddt_righe_componenti_a10_guard_pending_upd ON vendite.ddt_righe_componenti;
+              CREATE TRIGGER trg_ddt_righe_componenti_a10_guard_pending_upd
+                  BEFORE UPDATE ON vendite.ddt_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_righe_guard_pending('riga_ddt_id', 'COMPONENTE');
+
+              DROP TRIGGER IF EXISTS trg_contratti_righe_componenti_a10_guard_pending_upd ON vendite.contratti_righe_componenti;
+              CREATE TRIGGER trg_contratti_righe_componenti_a10_guard_pending_upd
+                  BEFORE UPDATE ON vendite.contratti_righe_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_righe_guard_pending('riga_contratto_id', 'COMPONENTE');
+
+              DROP TRIGGER IF EXISTS trg_oce_comp_a10_guard_pending_upd ON vendite.offerte_commerciali_eccezioni_componenti;
+              DROP TRIGGER IF EXISTS trg_offerte_commerciali_eccezioni_componenti_a10_pending_upd ON vendite.offerte_commerciali_eccezioni_componenti;
+              CREATE TRIGGER trg_offerte_commerciali_eccezioni_componenti_a10_pending_upd
+                  BEFORE UPDATE ON vendite.offerte_commerciali_eccezioni_componenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_righe_guard_pending('eccezione_offerta_id', 'COMPONENTE');
+
+              DROP FUNCTION IF EXISTS script.trgfn_componenti_guard_pending();
+              DROP FUNCTION IF EXISTS vendite.trgfn_preventivi_righe_componenti_guard_pending();
+              DROP FUNCTION IF EXISTS vendite.trgfn_ordini_righe_componenti_guard_pending();
+              DROP FUNCTION IF EXISTS vendite.trgfn_ddt_righe_componenti_guard_pending();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: le definizioni di prima restano nella storia del repo.
+              SELECT 1;

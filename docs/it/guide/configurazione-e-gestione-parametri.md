@@ -1,6 +1,6 @@
 # Guida — Configurazione e Gestione Parametri
 
-> **Ultimo aggiornamento**: 7 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -20,10 +20,12 @@
 > * [script.fn_list_parameters_for_user](/dbzero/script/funzioni/fn_list_parameters_for_user) — la lista per la UI admin: default, override di ogni livello, valore risolto, famiglia
 > * [config.trgfn_parameters_fk_surrogate_dispatch](/dbzero/config/funzioni/trgfn_parameters_fk_surrogate_dispatch) · [config.trgfn_parameter_overrides_fk_surrogate_dispatch](/dbzero/config/funzioni/trgfn_parameter_overrides_fk_surrogate_dispatch) — il controllo sul *valore* scritto nel default e in un override
 > * [script.fn_check_parameter_fk_surrogate](/dbzero/script/funzioni/fn_check_parameter_fk_surrogate) — la regola condivisa dai due trigger
+> * [script.fn_parametro_riga_proposta_id](/dbzero/script/funzioni/fn_parametro_riga_proposta_id) — il giudizio di chi legge un parametro che propone una riga: l'id della riga che il valore nomina, `E_DEFAULT_ERRATO` se non ne nomina nessuna
 > * [config.trgfn_parameter_overrides_guard_ammette_override](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_ammette_override) · [config.trgfn_parameters_guard_ammette_override](/dbzero/config/funzioni/trgfn_parameters_guard_ammette_override) — il rispetto della famiglia: nessun override su un parametro che vale per tutti
 > * [script.fn_valore_parametro_non_conforme](/dbzero/script/funzioni/fn_valore_parametro_non_conforme) — la regola delle forme del valore (`tipo_valore`)
 > * [config.trgfn_parameters_guard_tipo_valore](/dbzero/config/funzioni/trgfn_parameters_guard_tipo_valore) · [config.trgfn_parameter_overrides_guard_tipo_valore](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_tipo_valore) — la forma del valore rispettata quando si scrive il default o un override
 > * [config.trgfn_parameter_overrides_guard_emittente_scope](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_emittente_scope) — il perimetro emittente: un override di un'azienda lo scrive, lo modifica e lo cancella solo chi lavora su quell'azienda
+> * [config.trgfn_parameter_overrides_guard_soglia](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_soglia) — le soglie di autorizzazione: i loro override li scrive solo chi amministra
 >
 > **Vedi anche** — guide correlate:
 >
@@ -123,6 +125,27 @@ attese del login, il freno e la durata del link dell'iscrizione) si valida con `
 oppure `E_CONFIG_MANCANTE` col nome del parametro. La regola sta lì sola; chi legge il parametro
 la chiama invece di riscriverla.
 
+### Le soglie di autorizzazione
+
+Fra i parametri con override alcuni non sono preferenze ma **permessi**: lo sconto e la
+maggiorazione massimi dicono fin dove un operatore può muovere un prezzo senza chiedere
+l'approvazione. L'override personale vince su ogni altro livello, quindi chi potesse scrivere il
+proprio si darebbe il permesso da solo.
+
+Questi parametri portano `soglia_autorizzazione = true`. I loro override, di **qualunque** ambito,
+li scrive, modifica e cancella solo un super admin; gli altri ricevono `E_PERMESSO_NEGATO`. La
+cancellazione è compresa perché togliere un override restrittivo alza la soglia. Su tutti gli altri
+parametri l'override personale resta libero.
+
+L'eccezione per una persona sola la scrive chi amministra: nel drawer delle impostazioni sceglie
+l'utente, e ne vede e modifica il valore. Lo stesso drawer elenca chi ha già un valore suo, utenti e
+categorie cliente, con chi lo ha scritto e quando. A chi non amministra una soglia si apre in sola
+consultazione.
+
+Quali siano le soglie si legge dalla colonna, non da un elenco. Il criterio per un parametro nuovo:
+se il suo valore decide **che cosa si può fare senza chiedere**, è una soglia; se decide che cosa si
+propone o come lavora il sistema, non lo è.
+
 ---
 
 ## Componenti del modello
@@ -142,6 +165,7 @@ perché.
 | `description`   | TEXT                 |    sì    | Descrizione: significato, chi lo legge, perché ha la sua famiglia   |
 | `ammette_override` | BOOLEAN           |    no    | La famiglia: `true` con override, `false` uguale per tutti. Senza default |
 | `tipo_valore`   | TEXT, CHECK          |    no    | La forma del valore, per il default e per ogni override. Senza default |
+| `soglia_autorizzazione` | BOOLEAN      |    no    | `true`: è un permesso, gli override li scrive solo chi amministra. Default `false` |
 | Campi audit     | —                    |    —     | `data_insert`, `user_insert`, `data_update`, `user_update`, `tx_id` |
 
 I parametri si seminano da un CSV solo, `80_data/sql/config/parameters.csv`. Fanno eccezione i
@@ -266,7 +290,9 @@ leggono solo se la tabella di Django c'è ed è leggibile.
 La lista per la UI admin, `script.fn_list_parameters_for_user`, mostra per ogni parametro il
 default, l'override di ciascun livello e il valore risolto, che chiede a questa funzione senza
 ricopiare la cascata. Dice anche la famiglia (`ammette_override`): dove è `false` la UI non offre
-l'override, e il valore risolto è il default.
+l'override, e il valore risolto è il default. E dice se il parametro è una soglia di autorizzazione
+(`soglia_autorizzazione`): lì l'override è di chi amministra. Solo a chi amministra dice anche per
+quanti utenti e per quante categorie cliente il parametro ha un valore loro; i nomi stanno nel drawer.
 
 > Documentazione dettagliata: [script.fn_get_parameter_full](/dbzero/script/funzioni/fn_get_parameter_full)
 
@@ -329,6 +355,13 @@ Il **framework FK-surrogata** controlla il codice già alla **scrittura**:
 
 Un parametro nuovo di questo tipo si aggiunge con una riga del registro, accanto al parametro.
 
+Il registro serve anche **quando il parametro si legge**. Una funzione che propone una riga (lo stato, il
+tipo di contatto, il tipo di garanzia, le condizioni del cliente che si iscrive) traduce il codice in id con
+[`script.fn_parametro_riga_proposta_id`](/dbzero/script/funzioni/fn_parametro_riga_proposta_id), che cerca la
+riga dove il registro dichiara. Se il codice non nomina nessuna riga solleva `E_DEFAULT_ERRATO`, senza ripiegare
+su un valore di comodo. Questo controllo vale anche con la regola spenta: l'interruttore del registro spegne il
+rifiuto alla scrittura, non la rete di chi legge.
+
 ---
 
 ## Best practice
@@ -339,6 +372,7 @@ Un parametro nuovo di questo tipo si aggiunge con una riga del registro, accanto
   query diretta sugli override.
 * **Parametri senza override**: `ammette_override = false`, e si legge il default nella funzione
   che possiede la regola. La descrizione dice il motivo.
+* **Un parametro nuovo che decide un permesso** è una soglia: `soglia_autorizzazione = true` nel CSV.
 * **Un parametro nuovo dichiara la forma del suo valore** (`tipo_valore`). `TESTO` solo se il
   valore è davvero testo libero o un codice di catalogo.
 * **Un lookup per codice si fa su una chiave univoca.** Se il codice non lo è (per esempio

@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PONTE DJANGO — vendite.recuperi_numeri.auth_user_id -> django.auth_user.id
+#   Brief: brief-db-fattura-numerata-non-inviata, C-3.
+#
+#   Una FK nuova del ponte: nasce nel suo changeSet con onFail CONTINUE
+#   (linee-guida-sql §11.13). Su un database nuovo la tabella di Django
+#   arriva dopo Liquibase: il changeSet si salta senza segnarsi e nasce al
+#   primo migrate dopo `manage.py migrate`. ON DELETE RESTRICT, come gli altri
+#   registri: chi ha lanciato un recupero non si cancella, la traccia non scade.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261223-75-fk-vendite-recuperi-numeri-auth-user-django-auth-user-mctit.yaml
+
+  - changeSet:
+      id: 20261223-75-fk-vendite-recuperi-numeri-auth-user-django-auth-user
+      author: mctit
+      comment: >
+        FK vendite.recuperi_numeri.auth_user_id -> django.auth_user.id, ON DELETE RESTRICT. Ponte
+        django con onFail CONTINUE (linee-guida-sql §11.13). Brief: brief-db-fattura-numerata-non-inviata, C-3.
+      preConditions:
+        - onFail: CONTINUE
+        - and:
+            - tableExists:
+                schemaName: django
+                tableName: auth_user
+            - columnExists:
+                schemaName: vendite
+                tableName: recuperi_numeri
+                columnName: auth_user_id
+            - not:
+                - foreignKeyConstraintExists:
+                    schemaName: vendite
+                    foreignKeyName: fk_recuperi_numeri_auth_user
+      changes:
+        - addForeignKeyConstraint:
+            baseTableSchemaName: vendite
+            baseTableName: recuperi_numeri
+            baseColumnNames: auth_user_id
+            constraintName: fk_recuperi_numeri_auth_user
+            referencedTableSchemaName: django
+            referencedTableName: auth_user
+            referencedColumnNames: id
+            onUpdate: CASCADE
+            onDelete: RESTRICT
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableSchemaName: vendite
+            baseTableName: recuperi_numeri
+            constraintName: fk_recuperi_numeri_auth_user

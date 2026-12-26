@@ -14,7 +14,7 @@
 #  7) GET /core/email/outbox/
 #  8) POST /core/email/outbox/{id}/cancel/
 #  9) POST /auth/password-reset-request/
-# 10) GET /auth/password-reset-validate/token-inesistente/
+# 10) POST /auth/password-reset-validate/ (token inesistente)
 # 11) POST /auth/password-reset-confirm/
 # ------------------------------------------------------------
 set -euo pipefail
@@ -93,14 +93,6 @@ anon_post() {
     curl -s -w '\n%{http_code}' \
         -H "Content-Type: application/json" \
         -d "$2" \
-        "${BASE_URL}$1" > "$TMPFILE" 2>/dev/null
-    LAST_STATUS=$(tail -1 "$TMPFILE")
-    LAST_BODY=$(sed '$d' "$TMPFILE")
-}
-
-# Helper: GET anonimo
-anon_get() {
-    curl -s -w '\n%{http_code}' \
         "${BASE_URL}$1" > "$TMPFILE" 2>/dev/null
     LAST_STATUS=$(tail -1 "$TMPFILE")
     LAST_BODY=$(sed '$d' "$TMPFILE")
@@ -231,8 +223,8 @@ fi
 
 # --- 10. Validate token invalido ---
 echo ""
-echo "-- 10. GET /auth/password-reset-validate/token-inesistente/ --"
-anon_get "/api/v1/auth/password-reset-validate/token-inesistente/"
+echo "-- 10. POST /auth/password-reset-validate/ (token inesistente) --"
+anon_post "/api/v1/auth/password-reset-validate/" '{"token":"token-inesistente"}'
 if [[ "$LAST_STATUS" == "200" ]]; then
     VALID=$(json_get "$LAST_BODY" "data.valid")
     if [[ "$VALID" == "False" ]]; then

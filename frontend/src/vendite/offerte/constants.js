@@ -49,6 +49,8 @@ export const CAMPI_FORM_TESTATA_OFFERTA = Object.freeze([
   'tipo_variazione_globale',
   'valore_variazione_globale',
   'valuta_id',
+  // La data del documento (D-40, 2026-12-21): ferma fuori bozza.
+  'data',
   'validita_dal',
   'validita_al',
   // Come si addebitano i canoni (F-2, F-7): fermi fuori bozza come le

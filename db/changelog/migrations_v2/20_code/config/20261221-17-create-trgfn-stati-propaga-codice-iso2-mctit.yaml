@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CODICE ISO2 DI UNO STATO ARRIVA ALLE SUE COPIE
+#   config.trgfn_stati_propaga_codice_iso2 e il suo trigger su config.stati.
+#   Brief: brief-db-revisione-script §4.2, giro 1b, Q-S-15.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   config.forme_giuridiche e config.tipi_soggetto_dettaglio portano stato_iso2,
+#   la copia del codice dello Stato: l'allinea script.trgfn_sync_stato_iso2
+#   quando si scrive la riga figlia. Un cambio sullo Stato non la raggiungeva, e
+#   le due copie restavano col codice vecchio fino al salvataggio successivo.
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   AFTER UPDATE con WHEN sul valore cambiato: vede il codice definitivo, dopo i
+#   BEFORE. Fase z90, un effetto a valle. L'UPDATE delle copie passa dai loro
+#   trigger, storico compreso; il valore lo ricalcola il sync, dalla stessa riga.
+#   ⚠️ Le copie sono NOT NULL: togliere il codice a uno Stato che ne ha si
+#   rifiuta con E_PARAMETRO_INVALIDO, campo codice_iso2, invece di uscire con un
+#   23502 su un'altra tabella. Uno Stato senza copie il codice lo puo' perdere.
+#   INVOKER: chi modifica uno Stato scrive anche le due tabelle.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261221-17-create-trgfn-stati-propaga-codice-iso2-mctit.yaml
+
+  - changeSet:
+      id: 20261221-17-create-trgfn-stati-propaga-codice-iso2
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.stati: il cambio di codice_iso2 si propaga a stato_iso2 di forme_giuridiche e tipi_soggetto_dettaglio.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_stati_propaga_codice_iso2()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Scopo: portare il codice ISO2 nuovo dello Stato nelle due copie
+                  --   stato_iso2. Il trigger la chiama solo quando il codice cambia.
+
+                  -- Le copie sono obbligatorie: senza codice non si puo' propagare.
+                  -- (Due spazi in un char(2) sono un codice assente.)
+                  IF btrim(COALESCE(NEW.codice_iso2, '')) = ''
+                     AND (EXISTS (SELECT 1 FROM config.forme_giuridiche fg
+                                   WHERE fg.stato_id = NEW.id)
+                          OR EXISTS (SELECT 1 FROM config.tipi_soggetto_dettaglio td
+                                      WHERE td.stato_id = NEW.id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'config.trgfn_stati_propaga_codice_iso2',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('campo',           'codice_iso2',
+                                             'stato_id',        NEW.id,
+                                             'codice_iso2_old', OLD.codice_iso2),
+                          NULL::uuid,
+                          'il codice ISO2 dello Stato ' || NEW.descrizione
+                          || ' serve alle sue forme giuridiche o nature dei soggetti');
+                  END IF;
+
+                  UPDATE config.forme_giuridiche fg
+                     SET stato_iso2 = NEW.codice_iso2
+                   WHERE fg.stato_id = NEW.id
+                     AND fg.stato_iso2 IS DISTINCT FROM NEW.codice_iso2;
+
+                  UPDATE config.tipi_soggetto_dettaglio td
+                     SET stato_iso2 = NEW.codice_iso2
+                   WHERE td.stato_id = NEW.id
+                     AND td.stato_iso2 IS DISTINCT FROM NEW.codice_iso2;
+
+                  RETURN NULL;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION config.trgfn_stati_propaga_codice_iso2()
+              IS 'Trigger AFTER UPDATE su config.stati, quando codice_iso2 cambia: porta il codice nuovo in stato_iso2 delle forme giuridiche (config.forme_giuridiche) e delle nature dei soggetti (config.tipi_soggetto_dettaglio) di quello Stato. E'' l''altra meta'' di script.trgfn_sync_stato_iso2, che allinea la copia quando si scrive la riga figlia. Le due copie sono obbligatorie: togliere il codice a uno Stato che le ha solleva E_PARAMETRO_INVALIDO, campo codice_iso2.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE TRIGGER trg_stati_z90_propaga_codice_iso2_upd
+              AFTER UPDATE ON config.stati
+              FOR EACH ROW
+              WHEN (OLD.codice_iso2 IS DISTINCT FROM NEW.codice_iso2)
+              EXECUTE FUNCTION config.trgfn_stati_propaga_codice_iso2();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

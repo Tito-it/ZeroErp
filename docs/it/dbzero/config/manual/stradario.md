@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.stradario`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 >  👀 **Vedi anche** 
 >
@@ -48,7 +48,7 @@ Quando due vie si fondono (`dbops.fn_admin_merge_stradario`), la via d'origine *
 trasformazioni (`storico.stradario_trasformazioni`) e lo storico degli indirizzi la nomina ancora.
 Ma da quel giorno:
 
-* le ricerche delle vie (`script.fn_search_stradario`, `script.fn_get_stradario`) non la propongono;
+* la ricerca delle vie di un comune (`script.fn_search_stradario`) non la propone;
 * un indirizzo non vi nasce né vi si sposta: lo rifiuta il guard del ritiro su
   `anagrafiche.indirizzi_dettaglio` (`E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`);
 * non si fonde più (`E_STRADARIO_SOPPRESSO`);

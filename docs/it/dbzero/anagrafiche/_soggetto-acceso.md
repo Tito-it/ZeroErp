@@ -22,7 +22,7 @@ il soggetto, e la regola si tiene dai due lati:
 
 | Lato | Chi lo tiene | Quando |
 | --- | --- | --- |
-| il soggetto si spegne | `anagrafiche.trgfn_soggetti_guard_ruoli_accesi`: nessun ruolo acceso, altrimenti `E_SOGGETTO_RUOLI_ACCESI` coi ruoli nella frase. Legge la vista fuori dalla row level security (`SECURITY DEFINER`): il reseller acceso di un'altra azienda conta anche per chi non lo vede | solo nel passaggio da acceso a spento |
+| il soggetto si spegne | `anagrafiche.trgfn_soggetti_guard_ruoli_accesi`: nessun ruolo acceso, altrimenti `E_SOGGETTO_RUOLI_ACCESI` coi ruoli nella frase. Legge la vista fuori dalla row level security (`SECURITY DEFINER`): il reseller acceso di un'altra azienda conta anche per chi non lo vede, che però legge solo `E_MODIFICA_RISERVATA_AMMINISTRATORE` | solo nel passaggio da acceso a spento |
 | una specializzazione si accende | `anagrafiche.trgfn_specializzazione_guard_soggetto_acceso`, su fornitori, aziende, PSP, reseller, vettori e gestori: il soggetto del ruolo è acceso, altrimenti `E_RUOLO_SOGGETTO_SPENTO` | la riga che nasce accesa, che passa ad accesa, o che cambia ruolo restando accesa; il gestore, sempre acceso, quando nasce e quando cambia ruolo |
 | una risorsa umana si accende | il controllo generato dall'automazione `ATTIVO` sulla sua chiave verso il soggetto | al COMMIT |
 | un ruolo nasce | il controllo generato dall'automazione `ATTIVO` su `anagrafiche.soggetti_ruoli` | al COMMIT |

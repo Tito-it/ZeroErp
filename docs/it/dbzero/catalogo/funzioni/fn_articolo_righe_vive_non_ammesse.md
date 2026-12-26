@@ -79,7 +79,7 @@ BEGIN
                   JOIN vendite.listini_versioni lv ON lv.id = r.listino_versione_id
                   JOIN config.stati_doc_listino_versioni sv ON sv.id = lv.stato_doc_listino_versione_id
                  WHERE r.articolo_id = p_articolo_id AND r.attivo
-                   AND (sv.iniziale OR NOT script.fn_validita_finita(lv.valido_al))
+                   AND (sv.iniziale OR NOT script.fn_validita_finita(lv.valido_al, (SELECT script.fn_data_operativa())))
                 UNION ALL
                 SELECT 'PROMO_ARTICOLO', p.id, p.id, NULL, NULL, NULL, NULL
                   FROM vendite.promo_articoli p

@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -159,9 +159,11 @@ l'emittente usa `emittente_soggetto_ruolo_id`.** Il motivo sta nel modello:
 * il cuore fiscale (fatture, registri di numerazione) è già sul ruolo: un
   documento nuovo che ci arriva non deve tradurre.
 
-Gli adapter dello scope ci sono per tutte e due le forme
-(`fn_scope_ef_whitelist` per la PK, `fn_scope_ef_whitelist_via_sr` per il
-ruolo). Le tabelle che portano `emittente_fiscale_id` convergono quando un
+Le policy leggono tutte e due le forme con lo stesso confronto,
+`fn_scope_ef_perimetro`: col perimetro `fn_get_emittenti_scope_pk_ids` e
+l'azienda in colonna, o trovata dal risolutore `fn_resolve_emittente_fiscale_id`
+quando la colonna è il ruolo; oppure, nella famiglia del billing account, col
+perimetro in ruoli `fn_get_emittenti_scope_sr_ids` (§10.3). Le tabelle che portano `emittente_fiscale_id` convergono quando un
 cantiere ne tocca il modello. `acquisti`, che l'emittente ancora non ce l'ha,
 lo riceverà in questa forma (D8 del documento di valutazione).
 
@@ -299,7 +301,7 @@ diversi, e confonderli è il difetto più facile da non vedere:
 | `p_tx_id` | **chi indaga** (il filo verso il giornale della stessa transazione) | ⛔ **`NULL::uuid`**, e il log prende la transazione in corso. Mai `NEW.tx_id`, `OLD.tx_id` o il `tx_id` letto da una riga: è la scrittura **precedente** di quella riga, perché un guard che scatta prima del trigger del `tx_id` vede ancora il valore vecchio. Un involucro (una funzione che riceve `p_tx_id` e lo passa al log) inoltra il suo `p_tx_id`, e chi lo chiama gli passa `NULL::uuid`, come al log |
 
 ⛔ **Il `tx_id` di un errore è la transazione in cui l'errore succede** (Tid, 2026-11-29). Vale anche per
-`fn_log_error_only`, `fn_raise_primo_motivo_se_presente` e `script.fn_log`, tutte col `tx_id` al quinto
+`fn_log_error_only` e `fn_raise_primo_motivo_se_presente`, tutte e due col `tx_id` al quinto
 argomento. Presidio: `scripts/guardrail_forme_changeset.py`, regole `log-tx-id-della-riga` (sui changeSet
 dal `20261128-34`) e `involucro-tx-id-della-riga` (dal `20261204-12`). Dal 2026-12-04 nessuna funzione viva
 passa più un `tx_id` di riga, né al log né a un involucro: la forma sbagliata può tornare solo con un
@@ -333,13 +335,14 @@ coda — e quello e' silenzioso: lo presidia `db/pgtap/script/test-rubinetto-pri
 l'helper, stai usando l'attrezzo sbagliato: quel motivo lo conosci gia', e il
 `-> 0` non sceglie niente.
 
-⚠️ **E c'e' un caso in cui l'helper NON si usa anche se hai i motivi**: quando
-la `fn_check_*` **non emette `valori`**. Li' la frase la compone il chiamante
-dai propri dati, e delegare la spezzerebbe — uscirebbero i `%s` grezzi a video.
-Sono **sei** siti — erano tredici fino al 2026-09-09, quando nove check hanno
-imparato a emettere `valori` e sei madri sono passate all'helper. Restano
-dichiarati come debito nel presidio (`test-rubinetto-primo-motivo-v1.sql`,
-test 4), a soglia che **puo' solo calare**.
+⚠️ **L'helper presuppone che la `fn_check_*` emetta i `valori`**: la frase la
+compone da lì, e senza uscirebbero i `%s` grezzi a video. Ogni check letta da un
+punto che solleva li emette, e il presidio (`test-rubinetto-primo-motivo-v1.sql`,
+test 4) vuole **zero** punti che sollevano il primo motivo a mano, dentro e fuori
+perimetro. Se la check che stai chiamando non emette `valori`, non si ricompone la
+frase nel chiamante: si insegnano i `valori` alla check.
+I siti che la componevano a mano erano tredici fino al 2026-09-09 e sei fino al
+2026-12-22, quando le ultime check hanno imparato a emettere `valori`.
 
 ⭐ **La domanda che viene PRIMA**, quando scrivi un guard nuovo, non e' quale
 funzione chiamare: e' **«questa regola deve anche accendere o spegnere un
@@ -1753,7 +1756,7 @@ Warning e non eccezione: la procedura gira a ogni `migrate` e nel job settimanal
 
 Il nome dell'indice, `indice_nome`, è una colonna generata dal `dll_command`, con la stessa grammatica del CHECK di forma: la procedura e `vw_indici_ridondanti_prefisso` lo confrontano per uguaglianza. Una riga `SENZA_INDICE` deve quindi nominare il **nome reale** dell'indice da togliere, altrimenti il `DROP` non trova niente. E col nome canonico toglie anche l'indice con quel nome nato nel changeSet della tabella: la seconda guardia lo ferma solo se l'indice regge un vincolo.
 
-Il `dll_command` si scrive su **ogni** riga, qualunque sia la decisione: il CHECK di forma rifiuta una cella vuota, e l'errore si vede solo al migrate, non scrivendo il CSV.
+Il `dll_command` si scrive su **ogni** riga, qualunque sia la decisione: il CHECK di forma rifiuta una cella vuota, e l'errore si vede solo al migrate, non scrivendo il CSV. Il CHECK descrive il comando **intero**, uno solo: `CREATE INDEX IF NOT EXISTS <nome> ON <schema>.<tabella>(<colonne>)[ WHERE <colonna> IS NOT NULL];`. Un'espressione, un altro predicato o un secondo comando non entrano, perché il proprietario lo esegue com'è.
 
 ---
 
@@ -1849,12 +1852,12 @@ Motivazioni:
   e altre policy.
 * **Leggibilita'**: la policy resta leggera e auto-documentante.
 
-Firma consigliata:
+Firma consigliata, per una funzione di scope che **legge tabelle**:
 
 ```sql
-CREATE FUNCTION script.fn_scope_ba_ownership(
-    p_identita_id          BIGINT,
-    p_billing_account_id   BIGINT
+CREATE FUNCTION script.fn_check_user_emittente_scope(
+    p_auth_user_id          INTEGER,
+    p_emittente_fiscale_id  BIGINT
 ) RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
@@ -1879,16 +1882,16 @@ una funzione senza `COST` lo rende rosso da sola. Origine: `20261010-77`.
 ⛔ **E vale per ciò che la funzione di scope CHIAMA, se è SQL.** Una funzione
 `LANGUAGE sql` viene **incorporata**: nel piano non compare lei col suo
 `COST`, compare il suo corpo. Così `script.fn_check_user_emittente_scope`,
-chiamata dentro `fn_scope_ef_whitelist`, restava nel `Filter` di 69 tabelle
+chiamata dentro una funzione di scope SQL, restava nel `Filter` di 69 tabelle
 al costo di default (`20261010-79`). Una funzione chiamata da una funzione di
 scope che **legge tabelle** dichiara anch'essa `COST 5000`. Il presidio lo
 ricava dai **piani** (test 4: `EXPLAIN` come app di ogni tabella sotto RLS),
 con un elenco delle funzioni misurate economiche, ognuna con la sua misura.
 
-Così è fatta, per esempio, `script.fn_scope_ba_ownership`: la regola del catalogo
-`config.scope_policy` per **un** conto, chiamata da chi chiede di una riga sola. Le
-policy non la chiamano: calcolano il perimetro una volta per istruzione, nella forma
-qui sotto.
+Così è fatta, per esempio, `script.fn_check_user_emittente_scope`: la regola del
+perimetro per **un** emittente, chiamata da chi chiede di una riga sola (un guard, un
+verbo). Le policy non la chiamano: calcolano il perimetro una volta per istruzione,
+nella forma qui sotto.
 
 ⭐ **Il perimetro dell'utente si calcola una volta per istruzione, non per riga**
 (rev 2026-10-18, `20261018-16…-21`). Ciò che dipende solo da **chi** guarda
@@ -1900,7 +1903,7 @@ sottoquery scalare **non correlata**: PostgreSQL la valuta una volta
 (`InitPlan`). La forma per lo scope emittente:
 
 ```sql
-USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'OPERATORE')
        AND script.fn_scope_ef_perimetro(
                (SELECT script.fn_get_emittenti_scope_pk_ids(
                    script.fn_utente_di_sessione('<schema>.<tabella>.<policy>'))),
@@ -1909,8 +1912,10 @@ USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
 
 ⛔ **Anche la veste sta in una sottoquery** (rev 2026-12-09, `20261209-01…-12`).
 Il test di ruolo non dipende dalla riga come il perimetro, e si scrive nella stessa
-forma: `(SELECT current_setting('app.ruolo_applicativo', true) = '<VESTE>')`, in
-`USING` e in `WITH CHECK`, in ogni policy. Scritto nudo costa poco per riga, ma il
+forma: `(SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = '<VESTE>')`,
+in `USING` e in `WITH CHECK`, in ogni policy (rev 2026-12-24, `20261224-22…-42`: la veste
+dalla sua sede, §10.4; prima era `current_setting('app.ruolo_applicativo', true)` confrontata
+come testo, e una veste scritta male nella policy chiudeva in silenzio). Scritto nudo costa poco per riga, ma il
 difetto è un altro: sotto una policy il planner non lo tratta come una costante e lo
 stima come un'uguaglianza qualunque, lo **0,5%** delle righe. Per il terzo di default
 della funzione di scope, ogni tabella sotto policy risulta stimata a circa lo 0,2%
@@ -1956,13 +1961,23 @@ sessione, altrimenti il default): lì il perimetro va in convenzione soggetto_ru
 Una riga che nomina il BA con una **coppia** di colonne (istanza, utility) lo
 trova con `script.fn_get_ba_id_da_coppia`, `SECURITY DEFINER` come il risolutore,
 e poi segue la forma del BA (rev 2026-10-21, `20261021-24…-26`).
+Una riga che può essere di **più** aziende (i figli del ruolo cliente: contatti, indirizzi, legami
+col conto) confronta due elenchi: `fn_scope_ruolo_perimetro((SELECT script.fn_get_emittenti_scope_sr_ids(…)),
+script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id))` (rev 2026-12-26, `20261226-01…-19`). ⛔ Chi legge una
+tabella così e poi **ripiega** su un altro livello chiede prima se il ruolo si vede
+(`script.fn_guard_ruolo_in_perimetro`): sotto policy «nascosto» e «assente» sono la stessa risposta vuota, e il
+ripiego darebbe un dato sbagliato senza un errore.
 Il padre partizionato delle note, che non eredita le policy delle partizioni,
 smista su `target_tipo` con una funzione di scope che riceve lo stesso perimetro
 come primo argomento: [`fn_scope_note_ef_perimetro`](/dbzero/script/funzioni/fn_scope_note_ef_perimetro)
 e [`fn_scope_note_magazzino_ef_perimetro`](/dbzero/script/manual/fn_scope_note_magazzino_ef_perimetro).
-⚠️ Gli adattatori `fn_scope_ef_whitelist_via_*` restano per la domanda su **un**
-emittente (verbi, guard, backend), non nelle policy: il presidio (test 5) non ne
-ammette nessuno, e nemmeno uno smistatore che li chiami.
+⚠️ La domanda su **una** chiave (verbi, guard, letture `SECURITY DEFINER`) si fa a
+[`fn_scope_ef_via(utente, modo, valore)`](/dbzero/script/manual/fn_scope_ef_via), che compone
+la regola del perimetro col risolutore: un nome solo per tutti i modi del registro, e mai
+`NULL`, quindi senza `COALESCE` attorno (rev 2026-12-23, `20261223-77…-86`; ha preso il
+posto degli adattatori `fn_scope_ef_whitelist_via_<documento>`). La composizione non si
+riscrive sul posto. Non va nelle policy: il presidio (test 5) non la ammette, come non
+ammette l'adattatore rimasto (`_via_efba`) né uno smistatore che lo chiami.
 
 ⭐ **La stessa forma per le vesti di controparte** (rev 2026-10-21, `20261021-29…-32`;
 il cliente sui conti dal 2026-12-04, `20261203-28…-34`).
@@ -1971,10 +1986,10 @@ Per la veste **`CLIENTE`** il perimetro sono i **conti**: quelli del suo cliente
 l'azienda della veste, se la veste è utilizzabile oggi. Per riga, il conto della riga:
 
 ```sql
-USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'CLIENTE')
+USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'CLIENTE')
        AND script.fn_scope_ba_perimetro(
                (SELECT script.fn_get_identita_ba_perimetro(
-                   NULLIF(current_setting('app.current_identita_id', true), '')::bigint)),
+                   script.fn_identita_di_sessione('<schema>.<tabella>.<policy>'))),
                script.fn_resolve_controparte_ba_id('fattura', fattura_id)))
 ```
 
@@ -1989,10 +2004,10 @@ il soggetto della riga, che le tabelle del fornitore portano in colonna (qui il 
 ricevuto, `acquisti.ddt`):
 
 ```sql
-USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'FORNITORE_PORTALE')
+USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'FORNITORE_PORTALE')
        AND script.fn_scope_sr_perimetro(
                (SELECT script.fn_get_identita_sr_perimetro(
-                   NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
+                   script.fn_identita_di_sessione('<schema>.<tabella>.<policy>'),
                    ARRAY['FORNITORE_PORTALE'::config.ruolo_applicativo])),
                mittente_soggetto_ruolo_id))
 ```
@@ -2036,19 +2051,38 @@ GUC di riferimento:
 La policy chiama la funzione passando i GUC, **mai** leggendoli dentro la funzione — questo
 mantiene la funzione pura e testabile con input espliciti.
 
-`current_setting('app.xxx', true)` ritorna stringa vuota se il GUC non e' settato: per le
-altre GUC il fallback si scrive con `NULLIF(..., '')::tipo`.
+⛔ **L'utente, la veste e l'identita' si leggono dalla loro sede, mai con `current_setting`**
+(utente dal 2026-11-23; veste e identita' dal 2026-12-24, `20261224-22…-42`). Vale per una
+funzione, una vista e una policy:
 
-**`app.current_user_id` in una funzione, una vista o una policy: dal BB.** Si legge con
-[`script.fn_utente_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_utente_di_sessione),
-mai con `NULLIF(current_setting(...), '')::integer`: GUC assente o vuota da' `NULL`, un valore
-che non e' l'id di un utente da' `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge (la
-conversione a mano dava il 22P02 grezzo). Chi legge e' `<schema.funzione>` in una funzione,
-`<schema>.<tabella>.<policy>` in una policy. Nella policy il BB sta in una sottoquery non
-correlata, `(SELECT ...)`, anche quando e' un argomento diretto della funzione di perimetro:
-cosi' e' valutato una volta per istruzione, non per riga (§10.3). Il presidio e'
-`script/test-fn-utente-di-sessione-v1`: una funzione, una vista o una policy nuova che converte
-la GUC da se' lo fa diventare rosso.
+| Il valore | La GUC | La sede | Tipo |
+| --- | --- | --- | --- |
+| l'utente | `app.current_user_id` | [`script.fn_utente_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_utente_di_sessione) | `integer` |
+| la veste | `app.ruolo_applicativo` | [`script.fn_ruolo_applicativo_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione) | `config.ruolo_applicativo` |
+| l'identita' | `app.current_identita_id` | [`script.fn_identita_di_sessione('<chi legge>')`](/dbzero/script/funzioni/fn_identita_di_sessione) | `bigint` |
+
+GUC assente o vuota da' `NULL`; un valore fuori dal dominio (un id che non e' un numero, una
+veste che non e' nell'enum) da' `E_SCRIPT_CHIAMATA_NON_VALIDA` col nome di chi legge. La
+conversione a mano dava il 22P02 grezzo, e il confronto della veste come testo dava «falso» in
+silenzio. Chi legge e' `<schema.funzione>` in una funzione, `<schema>.<tabella>.<policy>` in una
+policy. Nella policy la sede sta in una sottoquery non correlata, `(SELECT ...)`, anche quando e'
+un argomento diretto della funzione di perimetro: cosi' e' valutata una volta per istruzione, non
+per riga (§10.3).
+
+Le due domande ricorrenti sulla veste hanno la loro funzione, e non si riscrivono sul posto:
+[`script.fn_sessione_di_altra_veste(<veste>, '<chi legge>')`](/dbzero/script/funzioni/fn_sessione_di_altra_veste)
+(«la sessione e' di una veste diversa?»: senza veste, `false`) e
+[`script.fn_operatore_nel_contesto(<utente>, '<chi legge>')`](/dbzero/script/funzioni/fn_operatore_nel_contesto)
+(«qui l'utente ha un'identita' di operatore, ed e' super admin?»), la premessa delle catene dei
+permessi. ⚠️ «Nessuna veste» non ha un significato solo: per i permessi e' una chiamata fuori da
+una richiesta, per il gate di una policy e per `dbops.fn_accoda_lavoro` e' una sessione che non
+e' da operatore. Chi scrive una lettura nuova sceglie, e lo scrive.
+
+I presidi sono `script/test-fn-utente-di-sessione-v1` e
+`script/test-sedi-veste-e-identita-di-sessione-v1`: una funzione, una vista o una policy nuova
+che legge una di queste GUC da se' li fa diventare rossi. Per le altre GUC
+`current_setting('app.xxx', true)` ritorna stringa vuota se il GUC non e' settato, e il
+fallback si scrive con `NULLIF(..., '')::tipo`.
 
 **Helper `script.fn_current_identita_context()`** — per leggere i tre GUC multi-face-auth
 (`app.current_identita_id`, `app.ruolo_applicativo`, `app.soggetto_ruolo_id`) in un unico
@@ -2068,8 +2102,8 @@ BEGIN
 END;
 ```
 
-Dentro una policy RLS e' comunque preferibile leggere **solo** il GUC effettivamente usato
-(es. `app.current_identita_id`) per evitare chiamata funzione non necessaria.
+Dentro una policy RLS si chiede **solo** il valore effettivamente usato, alla sua sede
+(es. `script.fn_identita_di_sessione`): il record intero non serve.
 
 ### 10.5 Bypass per ruoli DB di manutenzione
 
@@ -2171,7 +2205,7 @@ una funzione, che il planner non ragiona col `NOT NULL`:
 
 ```sql
 WITH CHECK (
-    (SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+    (SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>') = 'OPERATORE')
     AND (num_nulls(conto_id) = 1          -- tace: rifiuta il NOT NULL
          OR EXISTS (SELECT 1 FROM … WHERE … = conto_id AND <perimetro>))
 )
@@ -2180,7 +2214,7 @@ WITH CHECK (
 Non è un buco: con la colonna `NOT NULL` una riga col valore nullo non può esistere, quindi in
 lettura il ramo non seleziona niente, e in scrittura lascia parlare il vincolo. Il caso **«senza
 valore»** si prova in un pgTAP, che si aspetta `23502` con la RLS attiva: è lui il presidio, se
-una versione futura riducesse anche `num_nulls`. Esempio: `rls_identita_scope_bindings_via_veste`.
+una versione futura riducesse anche `num_nulls`.
 
 ### 10.7 Defense-in-depth, non sostituzione
 
@@ -3001,7 +3035,11 @@ proprietario — una DEFINER, un seed, il migratore), `v_tabelle_nessun_accesso_
 (nessun privilegio, nemmeno `SELECT`: la raggiungono solo i verbi DEFINER, e una
 vista INVOKER che la legge si romperebbe), `v_schemi_sola_lettura_app`
 (lo stesso, per uno schema intero e per i suoi privilegi di default: oggi `storico`,
-che scrive solo il trigger dello storico come proprietario), `v_tabelle_senza_delete`
+che scrive solo il trigger dello storico come proprietario),
+`v_dbops_scritte_dall_app` (il verso opposto: lo schema `dbops` è in sola lettura,
+e l'elenco nomina le tabelle che l'app **scrive**; una tabella nuova di `dbops`
+nasce chiusa, e si aggiunge all'elenco solo se la scrive il backend o una funzione
+INVOKER), `v_tabelle_senza_delete`
 (tutto tranne `DELETE`), e `v_fn_riservate` (funzioni a
 cui l'`EXECUTE` è revocato **a PUBLIC e all'app**). Il presidio sta nell'unico
 posto che avrebbe potuto annullarlo, e si dichiara come dato — non come un
@@ -3044,6 +3082,24 @@ riceve per nome dal provisioning, fase `post`: oggi `zeroerp_job` su
 restano di PUBLIC: girano coi permessi di chi chiama. Le DEFINER di `postgres`
 sono l'eccezione qui sotto. Il forward che ha chiuso quelle esistenti è
 `90_end/20261128-32`; il presidio è `db/pgtap/dbops/test-definer-senza-public-v1.sql`.
+
+⛔ **Una funzione trigger `SECURITY DEFINER` la monta solo il proprietario** (Tid,
+2026-12-23). L'`EXECUTE` di una funzione trigger PostgreSQL lo controlla al
+`CREATE TRIGGER`, non quando il trigger scatta: chi lo ha la monta su una tabella
+sua e la fa lavorare come proprietario, sulle righe che sceglie lui. L'applicazione
+una tabella sua la può avere: una temporanea (ha `TEMP` sul database) o una nello
+schema `django` (§11.9). Per questo l'`EXECUTE` è tolto **a PUBLIC e all'app**, per
+specie e non per nome: i privilegi di default lo danno all'app su ogni funzione
+che nasce, e un elenco lascerebbe aperta quella di domani. Le tre sedi sono le
+solite: il forward `90_end/20261223-76`, il ramo delle funzioni del loop (la
+specie non riceve il `GRANT`), il blocco del provisioning dopo il `GRANT … ON ALL
+FUNCTIONS`. Qui non vale l'eccezione delle funzioni di `postgres`: quelle restano
+aperte perché qualcuno le chiama, e una funzione trigger non la chiama nessuno.
+I trigger già montati continuano a scattare. Le funzioni trigger INVOKER restano
+fuori: montate da un altro ruolo girano coi permessi di chi scrive. ⚠️ Su un
+database di sviluppo una funzione trigger DEFINER nuova nasce aperta all'app e
+si chiude alla passata `ci_apply` successiva: fino ad allora il presidio,
+`db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql`, è rosso.
 
 ⛔ **Eccezione: una `SECURITY DEFINER` di `postgres` non si chiude con l'ACL.**
 Un privilegio dato al migratore mentre la possiede in prestito non sopravvive
@@ -3566,11 +3622,14 @@ emesse dalle funzioni nella doc auto-gen e assenti da `it.json`/`en.json`, e
 **fallisce**. Quindi ogni `reason_key` nuova va **chiesta al FE nello stesso
 giro**, non dopo.
 
-⚠️ **Il presidio sbaglia per difetto.** Riconosce una chiave solo quando sta
-sulla stessa riga del nome della proprietà, subito dopo la virgola
-(`'reason_key', '<chiave>'`; lo stesso per `label_key` e `nessuna_azione_key`).
-Una chiave dentro un `CASE`, in una tupla `VALUES` o sotto un'altra proprietà
-(`stato_info_key`) non la vede. L'elenco di ciò che il frontend deve tradurre è
+⚠️ **Il presidio sbaglia per difetto.** Riconosce una chiave in due modi. Il
+primo: sta sulla stessa riga del nome della proprietà, subito dopo la virgola
+(`'reason_key', '<chiave>'`; lo stesso per `label_key`, `nessuna_azione_key` e
+`avviso_key`). Il secondo: è un letterale negli spazi di nomi `…_reason.` o
+`…_avviso.`, ovunque stia, anche passato come argomento a una funzione che
+compone il motivo. Una chiave fuori da quegli spazi di nomi, dentro un `CASE`, in
+una tupla `VALUES` o sotto un'altra proprietà (`stato_info_key`), non la vede.
+L'elenco di ciò che il frontend deve tradurre è
 quindi il `COMMENT` della funzione, che dichiara tutte le chiavi emesse: il
 rosso del presidio ne è un sottoinsieme.
 
@@ -3609,13 +3668,15 @@ gesto, senza quantificare ciò che è nascosto. Caso reale
 non si può annullare da qui: non è stato possibile ricostruirlo per intero.
 Segnala il reso.»*
 
-⭐ **E il `reason` in chiaro resta**, insieme ai numeri nel `dettaglio`: quella è
-la **diagnosi**, finisce in `dbops.error_log` ed è per chi può rimediare — che
-non è l'operatore. Si cambia il testo, non il codice.
+⛔ **Dal 2026-12-26 la regola vale anche per il codice, il `reason`, il `dettaglio` e i
+`valori`**, quando il motivo nasce da un dato di un'altra azienda: arrivano tutti al client, e un
+nome come `…_ALTRI_EMITTENTI` dice già ciò che la frase tace. La check passa il motivo completo a
+`script.fn_motivo_fuori_perimetro`, che lo rende intero al solo SUPER_ADMIN e ai processi, e generico
+agli altri ([Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5). I motivi
+nati prima si allineano con `brief-db-be-fe-messaggi-cross-azienda`.
 
 ⚠️ Vale la pena sapere **quando scatta davvero**: una policy che pretende
-`app.ruolo_applicativo = 'OPERATORE'` rende **zero** ogni lettura senza quella
-GUC, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non
+la veste `OPERATORE` rende **zero** ogni lettura senza `app.ruolo_applicativo`, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non
 è un permesso mancante: è un **contesto di lettura sbagliato**.
 
 ### 12.4 Dove vive, e chi non ci è ancora arrivato
@@ -3630,23 +3691,26 @@ codici **devono esserci**. Un'azione per riga senza nessun codice in riga
 rispetta il §12.4 alla lettera e viola il §12.1 per intero. Il seguito è il
 **§12.5**, che è la metà mancante.
 
-Censimento delle otto funzioni al 2026-08-20:
+Le otto funzioni dei documenti, e come dicono il motivo di un'azione spenta:
 
-| Funzione | `enabled` | `reason` + `reason_key` |
-| --- | --- | --- |
-| `fn_available_actions_contratto` | ✅ | ✅ |
-| `fn_available_actions_ddt` | ✅ | ✅ |
-| `fn_available_actions_offerta` | ✅ | ✅ |
-| `fn_available_actions_ordine` | ✅ | ✅ |
-| `fn_available_actions_preventivo` | ✅ | ✅ |
-| `fn_available_actions_reso` | ✅ | ✅ |
-| `fn_available_actions_commessa` | ✅ | ⛔ |
-| `fn_available_actions_lotto` | ✅ | ⛔ |
+| Funzione | `enabled` | `reason` + `reason_key` sull'azione | `reasons` (i motivi della check) |
+| --- | --- | --- | --- |
+| `fn_available_actions_contratto` | ✅ | ✅ | ✅ |
+| `fn_available_actions_ddt` | ✅ | ✅ | ✅ |
+| `fn_available_actions_offerta` | ✅ | ✅ | ✅ |
+| `fn_available_actions_ordine` | ✅ | ✅ | ✅ |
+| `fn_available_actions_preventivo` | ✅ | ✅ | ✅ |
+| `fn_available_actions_reso` | ✅ | ✅ | ✅ |
+| `fn_available_actions_commessa` | ✅ | ⛔ | ✅ |
+| `fn_available_actions_lotto` | ✅ | ⛔ | ✅ |
 
-⚠️ Le ultime due espongono `enabled` ma **non** il motivo: quando disabilitano
-qualcosa, il pulsante è grigio e muto. Non è un difetto trovato in collaudo — è
-un debito **misurato**, e va sanato quando quei due domini toccano le loro
-azioni. Chi ci mette mano legga prima questa sezione.
+⚠️ Le ultime due non sono mute: un'azione spenta porta in `reasons` i motivi
+della sua check (`fn_check_commessa_*`, `fn_check_lotto_annullabile`,
+`fn_check_lotto_riportabile_a_draft`), ognuno col suo `reason` e la sua
+`reason_key`. Manca solo la coppia `reason` + `reason_key` sull'azione stessa,
+che le altre sei portano accanto all'elenco: chi legge il primo motivo lo prende
+dal primo elemento di `reasons`. Chi mette mano alle azioni di commessa o lotto
+legga prima questa sezione.
 
 ### 12.5 ⭐ Le azioni PER RIGA — la stessa regola, un'altra forma
 

@@ -1,0 +1,71 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La porta della traccia delle correzioni: a zeroerp_app SELECT soltanto
+#   vendite.correzioni_fatture e vendite.correzioni_fatture_attivita le scrivono
+#   i verbi della correzione, da proprietario: l'applicazione le legge. Forward su
+#   dev (linee-guida-sql §11.8): la postura la rendono stabile il loop
+#   90_end/ci_apply/20260205-41 (v_tabelle_sola_lettura_app) e la fase post di
+#   scripts/sql/provision_zeroerp.sql. I tre verbi DEFINER non sono di PUBLIC.
+#   Presidio: db/pgtap/vendite/test-correzione-fattura-v1.sql.
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261226-37-postura-correzioni-fatture-mctit.yaml
+
+  - changeSet:
+      id: 20261226-37-postura-correzioni-fatture
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La traccia delle correzioni di fattura e' in sola lettura per zeroerp_app, e i tre verbi li
+        esegue lei e non PUBLIC. Postura resa stabile dal loop 20260205-41 e dal provisioning.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  REVOKE EXECUTE ON FUNCTION
+                      vendite.fn_apri_correzione_fattura(bigint, text),
+                      vendite.fn_correzione_riprendi_attivita(bigint),
+                      vendite.fn_chiudi_correzione_fattura(bigint)
+                    FROM PUBLIC;
+
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta della traccia delle correzioni.';
+                      RETURN;
+                  END IF;
+
+                  GRANT EXECUTE ON FUNCTION
+                      vendite.fn_apri_correzione_fattura(bigint, text),
+                      vendite.fn_correzione_riprendi_attivita(bigint),
+                      vendite.fn_chiudi_correzione_fattura(bigint)
+                     TO zeroerp_app;
+
+                  GRANT SELECT ON TABLE vendite.correzioni_fatture, vendite.correzioni_fatture_attivita
+                     TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE
+                      ON TABLE vendite.correzioni_fatture, vendite.correzioni_fatture_attivita
+                    FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Senza togliere le voci dal loop 20260205-41 e dal provisioning la
+              -- passata ci_apply successiva richiude la porta.
+              GRANT SELECT, INSERT, UPDATE, DELETE
+                 ON TABLE vendite.correzioni_fatture, vendite.correzioni_fatture_attivita
+                 TO zeroerp_app;

@@ -5,7 +5,7 @@
 -- Test: impersonazione di scope emittente (GUC app.current_emittente_id)
 --   su script.fn_check_user_emittente_scope, fn_get_emittenti_scope_pk_ids,
 --   fn_get_emittenti_scope_sr_ids, fn_resolve_emittente_for_user,
---   fn_check_user_can_create_ba e sull'adapter fn_scope_ef_whitelist_via_sr.
+--   fn_check_user_can_create_ba e sul building block fn_scope_ef_via.
 --
 -- Origine: brief-db-impersonazione-scope-emittente.md §4.5 (casi 1..8) e §8.10
 --   (casi aggiunti dalla verifica DB).
@@ -21,8 +21,8 @@
 --    6. Operatore con emittente attivo sul proprio emittente -> invariato
 --    7. p_auth_user_id NULL con emittente attivo -> FALSE (rev 2026-10-04, Q-1:
 --       era true, «job batch»; un utente NULL non vede niente)
---    8. Adapter _via_sr con soggetto_ruolo non mappato + emittente attivo ->
---       false (fail-closed: IS DISTINCT FROM, non <>)
+--    8. script.fn_scope_ef_via, modo soggetto_ruolo, con un soggetto_ruolo non
+--       mappato + emittente attivo -> false (fail-closed: IS DISTINCT FROM, non <>)
 --    9. Emittente attivo INESISTENTE -> _pk_ids '{}' E _sr_ids '{}'
 --       ** REGRESSIONE FAIL-OPEN: array_agg su zero righe ritorna NULL **
 --   10. fn_resolve_emittente_for_user e fn_check_user_can_create_ba
@@ -216,16 +216,17 @@ SELECT ok(
 );
 
 -- ============================================================
--- 8) Adapter _via_sr con riferimento non risolvibile: fail-closed
---    (e' il motivo di IS DISTINCT FROM invece di <>: il subselect
---     dell'adapter passa NULL alla canonica)
+-- 8) La domanda su una chiave (script.fn_scope_ef_via, modo soggetto_ruolo)
+--    con un riferimento che non si risolve: fail-closed (e' il motivo di
+--    IS DISTINCT FROM invece di <>: il risolutore passa NULL alla canonica)
 -- ============================================================
 SELECT ok(
-    script.fn_scope_ef_whitelist_via_sr(
+    script.fn_scope_ef_via(
         (SELECT user_id FROM _fx_sa),
+        'soggetto_ruolo',
         -9999999::bigint
     ) IS FALSE,
-    '8. Adapter _via_sr con SR non mappato + emittente attivo: false (fail-closed)'
+    '8. fn_scope_ef_via con SR non mappato + emittente attivo: false (fail-closed)'
 );
 
 -- ============================================================

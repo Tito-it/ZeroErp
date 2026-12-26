@@ -4,7 +4,9 @@
 # Doc: Python
 # Scopo: Orchestratore della generazione persistita di un documento
 #        (Tranche I). Pipeline:
-#         1. valida user + scope emittente (PermissionResolver);
+#         1. valida user + scope emittente (PermissionResolver), poi legge la
+#            versione del documento (`documenti.fn_versione_sorgente`) prima
+#            di ogni sua lettura: il DB la ricontrolla all'INSERT;
 #         2. chiede al DB, in una domanda sola, il modello e la versione con
 #            cui si stampa (`fn_risolvi_template_applicabile`, la porta unica):
 #            senza modello indicato i due livelli (predefinito dell'emittente,
@@ -43,6 +45,8 @@ import hashlib
 import json
 import logging
 import os
+import re
+from collections.abc import Callable
 from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
@@ -54,6 +58,7 @@ from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
 from apps.core.services.parameter_service import ParameterService
 from apps.core.services.payload_helpers import (
+    MISSING,
     PayloadValidator,
     map_integrity_error,
     translate_db_errors,
@@ -126,6 +131,15 @@ _IS_PRINCIPALE_DEFAULT = True
 # Fallback ext quando il pattern file_name non termina in .pdf esplicito.
 _EXT_PDF = "pdf"
 
+# Un segnaposto del nome del file: `{chiave}` o `{oggetto[chiave]}`.
+_SEGNAPOSTO_NOME_FILE = re.compile(r"\{\w+(?:\[\w+\])*\}")
+
+# Lo stesso, coi separatori che lo precedono: se il valore e' vuoto cadono con lui.
+_SEPARATORI_E_SEGNAPOSTO = re.compile(rf"([-_ ]*)({_SEGNAPOSTO_NOME_FILE.pattern})")
+
+# Caratteri che un nome di file non ammette (Windows e Unix), controlli compresi.
+_CARATTERI_VIETATI_NOME_FILE = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
 # Mapping vincoli DB testata documento_generati -> codici applicativi.
 # Solo i piu' probabili in scrittura runtime: i CHECK (hash_len, stato,
 # titolo_non_vuoto) sono violazioni di programmazione, non di input.
@@ -175,6 +189,13 @@ class DocumentGenerationService:
     # Comando pubblico: genera documento persistito
     # =================================================================
 
+    # Scopo: La versione del documento, per chi la legge prima di chiamare
+    #        `genera_documento` e gliela passa.
+    def versione_sorgente(self, *, sorgente_tipo_id: int, sorgente_id: int) -> int:
+        return self._repo.versione_sorgente(
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
+        )
+
     # Scopo: Genera e persiste un documento PDF a partire da una sorgente.
     #        Il caller fornisce la sorgente (`sorgente_tipo_id`, l'id
     #        dell'entità `sorgente_id`, opzionale `sorgente_riga`) e
@@ -193,6 +214,10 @@ class DocumentGenerationService:
     #        emittente). ⛔ `user` serve sempre, anche al path sistema (il
     #        worker passa l'utente tecnico, D-K6 a): vedi
     #        `_resolve_scope_chiamante`.
+    #        `versione_sorgente`: la versione letta PRIMA dal chiamante
+    #        (`versione_sorgente()`), quando deve controllare qualcosa sul
+    #        documento fra quella lettura e la stampa (la coda: la riga c'e'
+    #        ancora?). `None` = la legge questo metodo.
     def genera_documento(
         self,
         user: AbstractBaseUser | AnonymousUser | None,
@@ -206,6 +231,7 @@ class DocumentGenerationService:
         allegati: list[dict[str, Any]] | None = None,
         locale: str = "it-IT",
         emittente_scope: list[int] | None | _SCOPE_DA_UTENTE = _SCOPE_DA_UTENTE,
+        versione_sorgente: int | None = None,
     ) -> dict[str, Any]:
         # 0) guard input scalari (errore parlante PRIMA dei round-trip DB).
         self._v.guard_positive_int(emittente_fiscale_id, field="emittente_fiscale_id")
@@ -231,7 +257,17 @@ class DocumentGenerationService:
         scope = self._resolve_scope_chiamante(user, emittente_scope)
         guard_emittente_in_scope(scope, emittente_fiscale_id)
 
-        # 1-bis) la chiave con cui la stampa cita il documento, PRIMA del
+        # 1-bis) la versione del documento, PRIMA di ogni sua lettura: se una
+        #        correzione o un recupero del numero la cambiano mentre si
+        #        disegna, il DB rifiuta il salvataggio
+        #        (`E_DOCUMENTI_SORGENTE_CAMBIATA`) invece di tenere un PDF col
+        #        contenuto di prima.
+        if versione_sorgente is None:
+            versione_sorgente = self.versione_sorgente(
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
+            )
+
+        # 1-ter) la chiave con cui la stampa cita il documento, PRIMA del
         #        render: un documento che non si vede è un rifiuto, non un PDF
         #        da buttare.
         chiave_id, chiave_uid = self._chiave_documento(sorgente_tipo_id, sorgente_id)
@@ -325,6 +361,7 @@ class DocumentGenerationService:
             "sorgente_id": chiave_id,
             "sorgente_uid": chiave_uid,
             "sorgente_riga": sorgente_riga,
+            "versione_sorgente": versione_sorgente,
             "progressivo_sorgente": progressivo,
             "stato": "GENERATO",
             "titolo": titolo,
@@ -563,22 +600,19 @@ class DocumentGenerationService:
         self,
         user: AbstractBaseUser | AnonymousUser | None,
         documento_id: int,
+        *,
+        sorgente_tipo_id: int,
+        sorgente_id: int,
     ) -> dict[str, Any]:
         self._v.guard_positive_int(documento_id, field="documento_id")
         guard_user_authenticated(user)
         assert user is not None
         scope = resolve_emittente_scope(user)
 
-        documento = self._repo.get_documento_generato(
-            documento_id, emittente_ids_scope=scope,
+        documento = self._documento_della_sorgente(
+            self._repo.get_documento_generato, documento_id, scope,
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
         )
-        ErrorManager.require(
-            documento is not None,
-            code=E_NOT_FOUND,
-            message="Documento generato non trovato.",
-            detail=f"documento_id={documento_id}",
-        )
-        assert documento is not None
 
         file_row = self._repo.get_documento_generato_file_principale(documento_id)
         ErrorManager.require(
@@ -658,6 +692,9 @@ class DocumentGenerationService:
         self,
         user: AbstractBaseUser | AnonymousUser | None,
         documento_id: int,
+        *,
+        sorgente_tipo_id: int,
+        sorgente_id: int,
     ) -> dict[str, Any]:
         self._v.guard_positive_int(documento_id, field="documento_id")
         guard_user_authenticated(user)
@@ -665,16 +702,10 @@ class DocumentGenerationService:
         scope = resolve_emittente_scope(user)
 
         # 1) snapshot congelato (testata + context_json), con scope emittente.
-        documento = self._repo.get_documento_generato_snapshot(
-            documento_id, emittente_ids_scope=scope,
+        documento = self._documento_della_sorgente(
+            self._repo.get_documento_generato_snapshot, documento_id, scope,
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
         )
-        ErrorManager.require(
-            documento is not None,
-            code=E_NOT_FOUND,
-            message="Documento generato non trovato.",
-            detail=f"documento_id={documento_id}",
-        )
-        assert documento is not None
 
         # 2) versione PINNATA (anche OBSOLETA: e' quella di allora).
         versione_id = documento.get("template_versione_id")
@@ -830,22 +861,19 @@ class DocumentGenerationService:
         user: AbstractBaseUser | AnonymousUser | None,
         documento_id: int,
         allegati: list[dict[str, Any]],
+        *,
+        sorgente_tipo_id: int,
+        sorgente_id: int,
     ) -> dict[str, Any]:
         self._v.guard_positive_int(documento_id, field="documento_id")
         guard_user_authenticated(user)
         assert user is not None
         scope = resolve_emittente_scope(user)
 
-        documento = self._repo.get_documento_generato(
-            documento_id, emittente_ids_scope=scope,
+        documento = self._documento_della_sorgente(
+            self._repo.get_documento_generato, documento_id, scope,
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
         )
-        ErrorManager.require(
-            documento is not None,
-            code=E_NOT_FOUND,
-            message="Documento generato non trovato.",
-            detail=f"documento_id={documento_id}",
-        )
-        assert documento is not None
 
         emittente_fiscale_id = int(documento["emittente_fiscale_id"])
         tipo_allegato = self._resolve_tipo_allegato()
@@ -916,6 +944,9 @@ class DocumentGenerationService:
         user: AbstractBaseUser | AnonymousUser | None,
         documento_id: int,
         file_id: int,
+        *,
+        sorgente_tipo_id: int,
+        sorgente_id: int,
     ) -> dict[str, Any]:
         self._v.guard_positive_int(documento_id, field="documento_id")
         self._v.guard_positive_int(file_id, field="file_id")
@@ -923,16 +954,10 @@ class DocumentGenerationService:
         assert user is not None
         scope = resolve_emittente_scope(user)
 
-        documento = self._repo.get_documento_generato(
-            documento_id, emittente_ids_scope=scope,
+        self._documento_della_sorgente(
+            self._repo.get_documento_generato, documento_id, scope,
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
         )
-        ErrorManager.require(
-            documento is not None,
-            code=E_NOT_FOUND,
-            message="Documento generato non trovato.",
-            detail=f"documento_id={documento_id}",
-        )
-        assert documento is not None
 
         file_row = self._repo.get_documento_generato_file(documento_id, file_id)
         ErrorManager.require(
@@ -987,22 +1012,19 @@ class DocumentGenerationService:
         self,
         user: AbstractBaseUser | AnonymousUser | None,
         documento_id: int,
+        *,
+        sorgente_tipo_id: int,
+        sorgente_id: int,
     ) -> dict[str, Any]:
         self._v.guard_positive_int(documento_id, field="documento_id")
         guard_user_authenticated(user)
         assert user is not None
         scope = resolve_emittente_scope(user)
 
-        documento = self._repo.get_documento_generato(
-            documento_id, emittente_ids_scope=scope,
+        self._documento_della_sorgente(
+            self._repo.get_documento_generato, documento_id, scope,
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
         )
-        ErrorManager.require(
-            documento is not None,
-            code=E_NOT_FOUND,
-            message="Documento generato non trovato.",
-            detail=f"documento_id={documento_id}",
-        )
-        assert documento is not None
         files = self._repo.list_documento_generato_files(documento_id)
         return {"results": files, "total_count": len(files)}
 
@@ -1179,6 +1201,36 @@ class DocumentGenerationService:
                 sorgente_tipo_id=int(sorgente_tipo_id), chiave=str(int(sorgente_id)),
             )
 
+    # Scopo: Il documento generato letto DENTRO la sua sorgente, o il 404 unico
+    #        di chi non esiste, e' fuori scope o e' di un'altra sorgente.
+    #        `leggi` e' la lettura del repository (testata o snapshot).
+    def _documento_della_sorgente(
+        self,
+        leggi: Callable[..., dict[str, Any] | None],
+        documento_id: int,
+        scope: list[int] | None,
+        *,
+        sorgente_tipo_id: int,
+        sorgente_id: int,
+    ) -> dict[str, Any]:
+        # La stessa chiave con cui `genera_documento` lo scrive: id o uid.
+        chiave_id, chiave_uid = self._chiave_documento(sorgente_tipo_id, sorgente_id)
+        documento = leggi(
+            documento_id,
+            sorgente_tipo_id=sorgente_tipo_id,
+            sorgente_id=chiave_id,
+            sorgente_uid=chiave_uid,
+            emittente_ids_scope=scope,
+        )
+        ErrorManager.require(
+            documento is not None,
+            code=E_NOT_FOUND,
+            message="Documento generato non trovato.",
+            detail=f"documento_id={documento_id}",
+        )
+        assert documento is not None
+        return documento
+
     # Scopo: Invoca `build_context(sorgente_id)` sul builder gia' risolto.
     def _build_context_for_sorgente(
         self,
@@ -1203,28 +1255,63 @@ class DocumentGenerationService:
         )
 
     # Scopo: Espande il pattern `file_name_pattern` del template con il
-    #        context. v1: usa `str.format(**context)` (no Jinja qui — il
-    #        pattern e' una stringa breve, non un template HTML). KeyError
-    #        / IndexError -> E_DOCUMENTI_RENDER_FAILED parlante.
+    #        context: solo segnaposti di LETTURA, `{chiave}` o
+    #        `{fattura[numero]}`, che camminano sui dizionari fino a un valore
+    #        scalare. Il resto -> E_DOCUMENTI_RENDER_FAILED parlante.
+    # ⛔ Non `str.format` (2026-12-25, S-1b di
+    #    brief-be-fe-db-verifica-sicurezza-2026-12): il pattern lo scrive un
+    #    utente, e `{documento.__class__}` attraversa gli attributi degli
+    #    oggetti Python del context. Una graffa che non e' un segnaposto di
+    #    lettura si rifiuta, non si lascia nel nome del file.
+    #    Una chiave ASSENTE e' un pattern sbagliato (errore); una chiave VUOTA
+    #    e' un documento senza quel dato, per esempio il numero di una bozza: il
+    #    segnaposto cade coi separatori che lo precedono (`ddt-{n}.pdf` ->
+    #    `ddt.pdf`). I caratteri vietati nei nomi di file diventano `-`: il
+    #    prefisso o il suffisso di un registro puo' portare una barra, e cosi'
+    #    il codice del template quando fa da nome. L'estensione e' sempre `.pdf`.
     def _format_nome_file(
         self, template: dict[str, Any], context: dict[str, Any],
     ) -> str:
         pattern = template.get("file_name_pattern") or ""
-        if not pattern:
-            # Fallback deterministico se pattern assente: codice template
-            # + estensione PDF (e' garantito non vuoto da DDL CHECK).
-            return f"{template['codice']}.pdf"
-        try:
-            return str.format(pattern, **context)
-        except (KeyError, IndexError) as exc:
-            ErrorManager.raise_error(
-                code=E_RENDER_FAILED,
-                message=(
-                    "Variabile mancante nel context per il pattern "
-                    f"file_name '{pattern}'."
-                ),
-                detail=f"missing={exc!r}",
-            )
+        ErrorManager.require(
+            not re.search(r"[{}]", _SEGNAPOSTO_NOME_FILE.sub("", pattern)),
+            code=E_RENDER_FAILED,
+            message=(
+                f"Il pattern file_name '{pattern}' ammette solo segnaposti "
+                "semplici, come {numero} o {fattura[numero]}."
+            ),
+            detail=f"pattern={pattern!r}",
+        )
+
+        # Scopo: separatori e valore di un segnaposto (niente se il valore e'
+        #        vuoto), o l'errore che lo nomina.
+        def _valore(match: re.Match[str]) -> str:
+            separatori, segnaposto = match.groups()
+            valore: Any = context
+            for chiave in re.findall(r"\w+", segnaposto):
+                valore = valore.get(chiave, MISSING) if isinstance(valore, dict) else MISSING
+            if valore is MISSING or isinstance(valore, (dict, list)):
+                ErrorManager.raise_error(
+                    code=E_RENDER_FAILED,
+                    message=(
+                        "Variabile mancante nel context per il pattern "
+                        f"file_name '{pattern}'."
+                    ),
+                    detail=f"missing={segnaposto!r}",
+                )
+            testo = "" if valore is None else str(valore).strip()
+            return f"{separatori}{testo}" if testo else ""
+
+        nome = _SEPARATORI_E_SEGNAPOSTO.sub(_valore, pattern)
+        nome = _CARATTERI_VIETATI_NOME_FILE.sub("-", nome).lstrip("-_ ")
+        # Pattern assente, o ne resta al piu' l'estensione: il codice del
+        # template (non vuoto da CHECK), che e' testo libero e si pulisce uguale.
+        if not nome or nome.startswith("."):
+            nome = _CARATTERI_VIETATI_NOME_FILE.sub("-", template["codice"]) + nome
+        # Il contenuto e' sempre un PDF, anche se il pattern non lo dice.
+        if not nome.lower().endswith(f".{_EXT_PDF}"):
+            nome = f"{nome}.{_EXT_PDF}"
+        return nome
 
     # Scopo: Titolo applicativo del documento generato. v1: descrizione
     #        del template (sempre valorizzata) come fallback codice.

@@ -1,96 +1,96 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_guard_azione()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_guard_azione`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> **La regola che applica:** [script.fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — la stessa funzione che usa il backend
+> Approfondimento tabelle:
 >
-> **Chi la chiama:** i verbi di scrittura che applicano un'azione di processo (il primo cantiere è magazzino: `fn_posta_inventario`, `fn_posta_rettifica`)
+> * [config.azioni_processo](/dbzero/config/tabelle/azioni_processo) — il catalogo delle azioni: un'azione che non c'è è un chiamante rotto
 >
-> **Per i test:** [dbops.fn_pgtap_concedi_azione](/dbzero/dbops/funzioni/fn_pgtap_concedi_azione)
+> Approfondimento funzioni:
 >
-> **Modello e decisioni:** brief-db-permesso-nel-verbo-di-scrittura (D-1, D-2) · **Piano:** brief-db-magazzino-verbi-con-permesso §2.1
+> * [script.fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — la regola che applica, la stessa che usa il backend
+> * [script.fn_utente_di_sessione](/dbzero/script/funzioni/fn_utente_di_sessione) — da dove il verbo prende l'utente che passa al guard
+> * [dbops.fn_pgtap_concedi_azione](/dbzero/dbops/funzioni/fn_pgtap_concedi_azione) — come un test concede l'azione all'operatore della fixture
+>
+> Guide:
+>
+> * [Architettura dei permessi — il permesso nel verbo di scrittura](/guide/architettura-permessi-e-autorizzazioni#74-il-permesso-nel-verbo-di-scrittura) — il modello dei guard nella prima riga del verbo
 
 ---
 
 ### 🎯 Scopo Principale
-(scritta il 24-09-2026)
 
-È il guard con cui **il database applica** un'azione di processo. Si chiama
-nella prima riga di un verbo di scrittura: se chi agisce non ha l'azione, il
-verbo si ferma prima di toccare qualunque cosa.
+Il guard con cui il database applica un'azione di processo: si chiama nella prima riga di un verbo di scrittura, e se chi agisce non ha l'azione il verbo si ferma prima di toccare qualunque cosa.
 
-Fino a questa funzione il database **calcolava** i permessi ma non li
-**applicava**: lo faceva solo il backend. Se il backend sbagliava, per esempio con
-un permesso dichiarato male su un endpoint, la scrittura passava. Con il guard nel
-verbo, lo stesso errore si ferma nel database.
+Lo usano i verbi che **sono** un'azione di processo: le registrazioni di magazzino, le scritture contabili e i ripensamenti dei pagamenti, i passaggi di stato dei documenti di vendita, la pubblicazione dei modelli di documento. Il guard comune dei passaggi di stato, `script.fn_guard_passaggio`, lo chiama a sua volta quando il passaggio dichiara un'azione.
 
 ---
 
-### Una regola, due punti in cui si applica
+### ⭐ Una regola, due punti in cui si applica
 
-Il guard **non contiene la regola**. Chiede a `script.fn_check_azione_processo`,
-la stessa funzione che il backend chiama per decidere se mostrare un'azione e se
-accettarla. Dentro quella funzione ci sono già tutti i passi: il contesto (solo
-la veste OPERATORE), l'identità attiva, il super admin, le eccezioni del singolo
-utente, i profili.
+Il guard non contiene la regola: chiede a `script.fn_check_azione_processo`, la stessa funzione che il backend chiama per decidere se mostrare un'azione e se accettarla. Dentro quella funzione ci sono tutti i passi della catena: il contesto (solo la veste OPERATORE), l'identità attiva, il super admin, l'eccezione del singolo utente, i profili e il **tetto d'area**.
 
-Quindi backend e database **non possono rispondere in modo diverso**: fanno la
-stessa domanda alla stessa funzione. Cambia solo chi si ferma quando la risposta
-è no.
+Backend e database quindi non possono rispondere in modo diverso: fanno la stessa domanda alla stessa funzione. Cambia solo chi si ferma quando la risposta è no.
 
 ---
 
-### Cosa risponde
+### Il guard controlla anche il livello d'area
+
+Col tetto d'area un'azione vale solo se l'operatore arriva, sull'area dell'azione, al livello minimo che l'azione dichiara. Un operatore che ha l'azione dal profilo ma è bloccato sull'area si vede quindi rifiutare il verbo. Il super admin precede il tetto: per lui l'azione vale sempre.
+
+---
+
+### Che cosa risponde
 
 | Situazione | Esito |
 | --- | --- |
 | L'utente ha l'azione | niente: il verbo prosegue |
-| L'utente non ha l'azione | `E_PERMESSO_NEGATO`, lo stesso codice (e la stessa frase) del backend |
-| Nessun utente in sessione | `E_PERMESSO_NEGATO`, con `senza_utente = true` nel contesto: chi non dichiara chi è non scrive |
-| L'azione non esiste in `config.azioni_processo` | `E_CONFIG_MANCANTE`: è il verbo che nomina un'azione sbagliata, non un permesso mancante |
+| L'utente non ha l'azione, o la sua area non arriva al minimo | `E_PERMESSO_NEGATO`, lo stesso codice del backend |
+| Nessun utente in sessione | `E_PERMESSO_NEGATO`, con il segno «senza utente» nel contesto: chi non dichiara chi è non scrive |
+| L'azione non esiste nel catalogo | `E_CONFIG_MANCANTE`, anche per il super admin |
 
-⚠️ **Perché l'azione inesistente ha un errore suo.** Con un nome sbagliato la
-regola risponderebbe «no» a tutti, per sempre. Il verbo direbbe a ogni operatore
-«non hai i permessi», e si cercherebbe nei profili un difetto che sta nel codice.
+⚠️ **Perché l'azione inesistente ha un errore suo.** Con un nome sbagliato la regola risponderebbe «no» a tutti, per sempre: il verbo direbbe a ogni operatore «non hai i permessi», e si cercherebbe nei profili un difetto che sta nel codice. Il guard controlla l'esistenza prima di chiedere la regola, e così il verbo si ferma con l'errore giusto anche per il super admin.
 
-⚠️ **Si controlla che l'azione esista, non che sia attiva**: la regola del
-backend non guarda `attivo`, e il guard non deve rispondere diversamente.
+⚠️ **Si controlla che l'azione esista, non che sia attiva**: la regola del backend non guarda se l'azione è attiva, e il guard non deve rispondere diversamente.
 
 ---
 
-### Come si usa
+### L'utente arriva come parametro
 
-L'utente arriva come **parametro**. Il verbo lo legge dalla sessione con la
-stessa espressione delle policy RLS (linee-guida-sql §10.4):
-
-```sql
-PERFORM script.fn_guard_azione(
-    script.fn_utente_di_sessione('schema.fn_verbo'),
-    'registra_magazzino');
-```
-
-⭐ Se il verbo è `SECURITY DEFINER`, la sessione è comunque quella
-dell'operatore: le GUC non cambiano con il proprietario della funzione.
+Il verbo legge l'utente dalla sessione con `script.fn_utente_di_sessione`, la stessa lettura delle policy, e lo passa al guard. Se il verbo gira come proprietario, la sessione resta quella dell'operatore: le GUC non cambiano col proprietario della funzione.
 
 ---
 
-### Cosa non fa
+### ⛔ Che cosa non fa
 
-* **Non controlla il perimetro** (quale emittente): quello resta alle policy RLS
-  o, dentro un verbo `SECURITY DEFINER`, al predicato della policy chiamato dal
-  verbo.
-* **Non controlla il livello d'area.** La forma «livello sull'oggetto» (D-2, D-5)
-  nascerà con il suo primo consumatore, il verbo generico del pannello di
-  configurazione.
-* **Non protegge da un backend manomesso**: l'utente in sessione lo dichiara il
-  backend. Protegge da un backend che sbaglia.
+* **Non controlla il perimetro** (quale azienda): resta alle policy o, dentro un verbo che gira come proprietario, al predicato della policy chiamato dal verbo.
+* **Non controlla il livello sull'oggetto**: per le scritture semplici su un oggetto il verbo usa `script.fn_guard_livello`.
+* **Non protegge da un backend manomesso**: l'utente in sessione lo dichiara il backend. Protegge da un backend che sbaglia.
 
 ---
 
-### Storia
+### Codici errore
 
-* 2026-09-24 — nasce con il primo cantiere del modello «una scrittura = un verbo» (`20260924-38`).
+* `E_CONFIG_MANCANTE` — il verbo nomina un'azione che il catalogo non ha.
+* `E_PERMESSO_NEGATO` — l'azione non è concessa a chi agisce, o non c'è un utente in sessione.
+
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-guard-azione-v1.sql` — le risposte del guard: concessa, negata, senza utente, azione fuori catalogo, stesso operatore in una veste che non è OPERATORE.
+* `db/pgtap/script/test-permessi-tetto-area-v1.sql` — il tetto d'area che ferma un'azione concessa dal profilo.
+* `db/pgtap/magazzino/test-verbi-permesso-v1.sql` — i verbi di magazzino che lo chiamano nella prima riga.
+
+---
+
+### Note di migrazione
+
+* 2026-09-24 — nasce col primo cantiere del modello «una scrittura = un verbo», sui verbi di magazzino.
+* 2026-10-04 — la regola che chiama riceve il tetto d'area: da allora il guard controlla anche il livello dell'area dell'azione.
+
+---
 
 {% include-markdown "signature-core.md" %}

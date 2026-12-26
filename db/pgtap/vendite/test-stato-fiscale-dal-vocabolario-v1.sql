@@ -5,7 +5,8 @@
 -- Test: il vocabolario fiscale dice a chi si applica uno stato e da dove il
 --   documento e' congelato; guard e check di fattura e lotto lo leggono da li'.
 --   ChangeSet: 20261112-48 (guard della fattura), -49 (guard del lotto), -50
---   (script.fn_check_lotto_fatture_pre_fiscali), -51
+--   (script.fn_check_lotto_fatture_pre_fiscali, dal 20261222-11
+--   script.fn_check_lotto_fatture_demolibili, che ne tiene il motivo), -51
 --   (vendite.trgfn_fatture_guard_uscita_draft), -52
 --   (vendite.fn_imposta_data_documento_lotto).
 --   Brief: brief-db-stati-documento-dal-vocabolario §4.5 (S-7) e §4.1 (S-2),
@@ -127,7 +128,7 @@ INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id)
 SELECT l.lotto_id, f.fattura_id FROM t_lotto l, t_fattura_bozza f;
 
 SELECT is(
-    script.fn_check_lotto_fatture_pre_fiscali((SELECT lotto_id FROM t_lotto)),
+    script.fn_check_lotto_fatture_demolibili((SELECT lotto_id FROM t_lotto)),
     '[]'::jsonb,
     '5. pre-fiscale: una fattura in bozza nel lotto non da'' motivi'
 );
@@ -139,7 +140,7 @@ UPDATE config.stati_doc_fiscale SET congela_fiscale = true WHERE iniziale;
 SELECT is(
     (SELECT m ->> 'codice'
        FROM jsonb_array_elements(
-                script.fn_check_lotto_fatture_pre_fiscali((SELECT lotto_id FROM t_lotto))) m),
+                script.fn_check_lotto_fatture_demolibili((SELECT lotto_id FROM t_lotto))) m),
     'E_LOTTO_FATTURE_NON_PRE_FISCALI',
     '6. con congela_fiscale = true sulla bozza, la stessa fattura non e'' piu'' pre-fiscale'
 );
@@ -153,7 +154,7 @@ SELECT is(
     (SELECT array_agg(p.oid::regprocedure::text ORDER BY p.oid::regprocedure::text)
        FROM pg_proc p
       WHERE p.oid IN ('vendite.trgfn_fatturazione_lotti_guard_stato()'::regprocedure,
-                      'script.fn_check_lotto_fatture_pre_fiscali(bigint)'::regprocedure,
+                      'script.fn_check_lotto_fatture_demolibili(bigint)'::regprocedure,
                       'vendite.trgfn_fatture_guard_uscita_draft()'::regprocedure,
                       'vendite.fn_imposta_data_documento_lotto(bigint,date)'::regprocedure)
         AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '''(DRAFT|EMESSA)'''),

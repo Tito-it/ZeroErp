@@ -197,7 +197,7 @@ SELECT is_empty(
 
 -- ⭐ Il percorso nuovo: la versione non ha una colonna emittente, quindi se il
 --   padre e' fuori perimetro deve sparire anche lei. E' il fail-closed che
---   `fn_scope_ef_whitelist_via_listino` produce per costruzione, non per caso.
+--   la risalita `listino` del risolutore produce per costruzione, non per caso.
 SELECT is_empty(
     format($$SELECT 1 FROM vendite.listini_versioni WHERE listino_id = %s$$,
            current_setting('pgtap.listino_altrui')),

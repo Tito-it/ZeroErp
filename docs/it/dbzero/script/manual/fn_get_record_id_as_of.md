@@ -1,83 +1,64 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_record_id_as_of`
 
+> **Ultimo aggiornamento**: 21 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-[script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) *(snapshot completo)*
-
-La funzione **`script.fn_get_record_id_as_of(p_schema TEXT, p_table TEXT, p_id TEXT, p_fk_col TEXT, p_as_of TIMESTAMPTZ)`** restituisce il **testo dell’ID** (`TEXT`) del record valido in un dato istante, **cercando esclusivamente nella tabella di storico**. In assenza di uno snapshot valido, restituisce `NULL` senza eseguire alcun fallback sulla tabella operativa.
+> * [script.fn_get_snapshot_as_of](/dbzero/script/funzioni/fn_get_snapshot_as_of) — la gemella: il contenuto della versione, col ripiego sulla riga di oggi
+>
+> Guide:
+>
+> * [Storicizzazione delle tabelle](/guide/storicizzazione-tabelle) — il modello delle versioni e le funzioni di consultazione
 
 ---
+
 ### 🎯 Scopo Principale
-* **Recupero rapido dell’ID in uno snapshot**: ottenere solo l’identificativo del record (`id`) valido alla data/ora specificata, senza dover deserializzare tutto il JSON.
-* **Ottimizzazione delle query**: operazione leggera nel caso serva solo l’ID, utile per controlli o join condizionali su storico.
+
+`script.fn_get_record_id_as_of` restituisce l'id della versione dello storico valida in un dato istante per una riga:
+l'id della riga nella tabella di storico, non quello della riga originale.
+
+Cerca solo nello storico: senza una versione valida il risultato è vuoto, senza ripiego sulla riga di oggi.
 
 ---
 
-### Collegamenti e Dipendenze
+### La versione valida è quella aperta nell'istante chiesto
 
-* **Tabella di storico**: `storico.<p_table>` deve esistere e seguire lo schema di storicizzazione unificato.
-* **Log errori**: utilizza `script.fn_log_and_raise_error` per trattare ogni errore SQL imprevisto con un log dettagliato e abort.
-
----
-
-### Parametri di Input
-
-| Nome       | Tipo        | Descrizione                                                                                  |
-| ---------- | ----------- | -------------------------------------------------------------------------------------------- |
-| `p_schema` | `TEXT`      | Schema della tabella operativa (non usato nel lookup, ma valido per contesto ed errori).     |
-| `p_table`  | `TEXT`      | Nome della tabella operativa (e della corrispondente tabella `storico.<p_table>`).           |
-| `p_id`     | `TEXT`      | Valore della chiave primaria del record originario, passato come testo.                      |
-| `p_fk_col` | `TEXT`      | Nome della colonna FK in `storico.<p_table>` che punta a `p_table.id` (es. `'soggetto_id'`). |
-| `p_as_of`  | `TIMESTAMPTZ` | Istante di validità **con fuso** (dal 20260920-06; prima `TIMESTAMP`, castato col fuso di sessione). |
+Chi chiama dice lo schema e il nome della tabella madre, l'id della riga, il nome della colonna che nella tabella di
+storico porta quell'id, e l'istante (`timestamptz`). La tabella di storico ha lo stesso nome della madre, nello schema
+`storico`. Conta solo la versione dello schema chiesto (`origine_schema`): una tabella di storico può essere condivisa da
+due madri omonime. Vale la versione nata prima o nell'istante e chiusa dopo, o ancora aperta; a parità, la più recente. La regola
+è la stessa di `script.fn_get_snapshot_as_of`.
 
 ---
 
-### Flusso Logico
+### ⚠️ Che cosa oggi non copre
 
-1. **Verifica metadati**
-
-   * Ricava dinamicamente il tipo di `p_fk_col` in `storico.<p_table>` da `pg_attribute`.
-   * Se non trovato, chiama `fn_log_and_raise_error` e abortisce.
-
-2. **Query dello storico**
-
-   ```plpgsql
-   BEGIN
-     EXECUTE format(
-       'SELECT %I::text
-        FROM %I.%I
-        WHERE %I = $1::%s
-          AND valid_from <= $2
-          AND (valid_to > $2 OR valid_to IS NULL)
-        ORDER BY valid_from DESC
-        LIMIT 1',
-       'id', v_hist_schema, v_hist_table, p_fk_col, v_pk_type
-     ) INTO v_id
-     USING p_id, p_as_of;
-   EXCEPTION WHEN OTHERS THEN
-     PERFORM script.fn_log_and_raise_error(...);
-   END;
-   ```
-
-   * Se la query genera errori, esegue log + abort.
-   * Se nessun errore ma nessun risultato, `v_id` rimane `NULL`.
-
-3. **Restituzione**
-
-   * Restituisce `v_id` (il testo dell’ID dello snapshot) o `NULL`.
+* **Nessun lettore**: nessun oggetto del database, né il backend, né l'interfaccia la chiama: solo un test.
 
 ---
 
-### Vantaggi Operativi
+### Codici errore
 
-* **Performance**: evita la deserializzazione JSONB quando serve solo l’ID.
-* **Semplicità**: non crea dipendenze da dati operativi attuali, è self‑contained nello storico.
-* **Tracciabilità**: ogni errore di query è tracciato con contesto completo grazie a `fn_log_and_raise_error`.
+* `E_QUERY_FAILED_SCHEMA_TABLE` — la tabella di storico non esiste o non ha la colonna indicata.
+* `E_QUERY_FAILED` — la lettura fallisce; il contesto porta l'errore originale e il suo SQLSTATE.
+
+---
+
+### Test
+
+* `db/pgtap/storico/test-storico-origine-schema-v1.sql` — due documenti omonimi con lo stesso id danno ognuno la sua
+  versione; uno schema senza versioni non ne dà nessuna; la colonna che la tabella di storico non ha.
 
 ---
 
-> **“`fn_get_record_id_as_of` è la scorciatoia ideale per recuperare solo l’ID di uno snapshot, mantenendo alta performance e tracciabilità.”**
+### Note di migrazione
+
+* 2026-09-20 — l'istante passa da `timestamp`, che il corpo rivestiva col fuso della sessione, a `timestamptz`.
+* 2026-12-21 — la versione si cerca anche per `origine_schema`; `E_QUERY_FAILED_SCHEMA_TABLE` nomina la tabella di
+  storico, che è quella che manca.
 
 ---
+
+{% include-markdown "signature-core.md" %}

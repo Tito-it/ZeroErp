@@ -30,10 +30,9 @@ BEGIN
      WHERE f.id = p_fattura_id;
 
     IF NOT FOUND
-       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+       OR NOT script.fn_scope_ef_via(
               p_utente,
-              script.fn_resolve_emittente_fiscale_id('fattura', p_fattura_id)),
-              false) THEN
+              'fattura', p_fattura_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', p_chi,
             'E_FATTURA_NON_TROVATA',

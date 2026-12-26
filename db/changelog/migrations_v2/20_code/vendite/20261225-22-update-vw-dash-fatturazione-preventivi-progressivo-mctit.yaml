@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vw_dash_fatturazione_preventivi: IL PROGRESSIVO PER ORDINARE LE LISTE MISTE
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9, F4 (D-PN-7, Tid 2026-12-25).
+#   + le tre colonne, sempre vuote.
+#
+#   Colonne in coda, CREATE OR REPLACE VIEW, security_invoker ripetuto: COMMENT
+#   della vista e GRANT restano. Corpo da pg_get_viewdef su dbdev, 2026-12-26.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-22-update-vw-dash-fatturazione-preventivi-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-22-update-vw-dash-fatturazione-preventivi-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_dash_fatturazione_preventivi: le tre colonne, sempre vuote, per ordinare la lista mista.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_dash_fatturazione_preventivi WITH (security_invoker = on) AS
+               WITH righe AS (
+                       SELECT sr.preventivo_id,
+                          sr.riga_id,
+                          script.fn_imponibile_riga(COALESCE(sr.quantita, 0::numeric), sr.prezzo_unitario, pr.sconto_percentuale) AS valore_riga,
+                          sr.stato_smistamento <> 'RESIDUA'::text AS transitata
+                         FROM vendite.vw_preventivi_smistamento_righe sr
+                           JOIN vendite.preventivi_righe pr ON pr.id = sr.riga_id
+                      )
+               SELECT 'PREVENTIVO'::character varying AS area,
+                  COALESCE(p.competenza_mese, script.fn_mese_di(p.validita_dal), script.fn_mese_di(p.data)) AS competenza_mese,
+                  p.id AS documento_id,
+                  p.uid::text AS documento_uid,
+                  p.numero::text AS codice,
+                  p.emittente_fiscale_id,
+                  NULL::bigint AS emittente_soggetto_ruolo_id,
+                  COALESCE(sum(r.valore_riga), 0::numeric) AS valore_totale,
+                  COALESCE(sum(r.valore_riga) FILTER (WHERE r.transitata), 0::numeric) AS valore_transitato,
+                  count(r.riga_id)::integer AS unita_totali,
+                  count(r.riga_id) FILTER (WHERE r.transitata)::integer AS unita_transitate,
+                  count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) AS is_transitato,
+                  COALESCE(sdp.esito::text = 'NEGATIVO'::text, false) AS is_abortito,
+                      CASE
+                          WHEN COALESCE(sdp.esito::text = 'NEGATIVO'::text, false) THEN NULL::text
+                          WHEN count(r.riga_id) > 0 AND count(r.riga_id) = count(r.riga_id) FILTER (WHERE r.transitata) THEN NULL::text
+                          WHEN sdp.iniziale THEN 'DOC_BOZZA'::text
+                          WHEN sdp.emissione THEN 'IN_ATTESA_ACCETTAZIONE'::text
+                          ELSE 'RIGA_RESIDUA'::text
+                      END::character varying AS motivo_fermo,
+                  sdp.codice_interno AS stato_codice_interno,
+                  sdp.codice AS stato_codice,
+                  sdp.fase,
+                  s.ragione_sociale_completa AS cliente_display,
+                  p.data AS data_riferimento,
+                  NULL::smallint AS anno,
+                  NULL::character varying(8) AS serie,
+                  NULL::bigint AS progressivo
+                 FROM vendite.vw_preventivi p
+                   JOIN config.stati_doc_preventivi sdp ON sdp.id = p.stato_doc_preventivo_id
+                   LEFT JOIN righe r ON r.preventivo_id = p.id
+                   LEFT JOIN anagrafiche.istanze_utilities iu ON iu.id = p.istanza_utility_id
+                   LEFT JOIN anagrafiche.soggetti s ON s.id = iu.soggetto_id
+                WHERE p.is_attiva
+                GROUP BY p.id, p.uid, p.numero, p.competenza_mese, p.validita_dal, p.data, p.emittente_fiscale_id, sdp.codice_interno, sdp.codice, sdp.fase, sdp.esito, sdp.iniziale, sdp.emissione, s.ragione_sociale_completa;
+
+              COMMENT ON COLUMN vendite.vw_dash_fatturazione_preventivi.progressivo IS
+                  'Sempre vuoto: il preventivo prende il codice dal catalogo dei formati, non da un registro. La colonna c''è perché l''unione dei documenti la chiede a ogni ramo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: una vista non perde colonne con CREATE OR REPLACE, e colonne in
+              -- piu' in coda non cambiano chi la legge.
+              SELECT 1;

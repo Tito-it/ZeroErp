@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_get_identita_ba_perimetro.md" %}
 # ⚙️ Funzione `fn_get_identita_ba_perimetro`
 
 ```sql

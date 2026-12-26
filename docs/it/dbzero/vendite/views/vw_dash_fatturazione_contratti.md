@@ -43,7 +43,10 @@ SELECT 'CONTRATTO'::character varying AS area,
     sdc.codice AS stato_codice,
     sdc.fase,
     sog.ragione_sociale_completa AS cliente_display,
-    COALESCE(g.dal, c.valido_dal) AS data_riferimento
+    COALESCE(g.dal, c.valido_dal) AS data_riferimento,
+    NULL::smallint AS anno,
+    NULL::character varying(8) AS serie,
+    NULL::bigint AS progressivo
    FROM (((((vendite.contratti c
      JOIN config.stati_doc_contratti sdc ON (((sdc.id = c.stato_doc_contratto_id) AND ((sdc.esito)::text IS DISTINCT FROM 'NEGATIVO'::text))))
      LEFT JOIN anagrafiche.billing_account ba ON ((ba.id = c.billing_account_id)))

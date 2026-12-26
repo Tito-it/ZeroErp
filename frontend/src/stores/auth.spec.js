@@ -37,6 +37,11 @@ Indice test eseguiti:
 15) aggiornaPermessi (D-SO-17): adotta il profilo nuovo; senza profilo non legge;
     con più chiamate insieme una lettura sola; una lettura fallita lascia il profilo di prima
 16) la pagina torna in primo piano → rilegge, ma non due volte di seguito a pochi secondi
+17) il super admin segue la mappa del DB: un'area o un'azione che non c'è gli è chiusa (Q-S-23)
+18) logout: riuscito, o sessione già chiusa → via tutto; senza risposta o col server in
+    errore → la sessione resta e lo store risponde `false` (S-7)
+19) il dominio riservato (`amm_software`) non è un'area della mappa: aperto al super admin,
+    chiuso agli altri
 */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,6 +68,7 @@ vi.mock('../core/sessione', async importOriginal => ({
 }))
 
 const { useAuthStore } = await import('./auth')
+const { registerUserScopedResetter } = await import('../core/pinia-plugins/auto-reset')
 const { registraRouter } = await import('../core/routerApp')
 const { EVENTO_SESSIONE, MOTIVO_USCITA, getAccessToken, azzeraAccess } = await import('../core/sessione')
 
@@ -334,5 +340,69 @@ describe('i permessi riletti a sessione aperta (D-SO-17, brief-db-be-fe-permessi
     document.dispatchEvent(new Event('visibilitychange'))
     await Promise.resolve()
     expect(apiGet.mock.calls.length).toBe(letture)
+  })
+})
+
+describe('il super admin e le mappe del DB (Q-S-23, brief-db-revisione-script)', () => {
+  it("17) passa dove la mappa dice sì; un'area spenta o un'azione ritirata gli è chiusa", () => {
+    const auth = useAuthStore()
+    auth.user = {
+      is_super_admin: true,
+      permessi_area: { vendite: 'TUTTO' },
+      azioni_abilitate: { genera_fatture_lotti: true },
+    }
+    expect(auth.isAreaBlocked('vendite')).toBe(false)
+    expect(auth.isAreaBlocked('magazzino')).toBe(true)
+    expect(auth.isActionAllowed('genera_fatture_lotti')).toBe(true)
+    expect(auth.isActionAllowed('azione_ritirata')).toBe(false)
+  })
+})
+
+describe('logout (S-7, brief-be-fe-db-verifica-sicurezza-2026-12)', () => {
+  const conSessione = async () => {
+    const auth = useAuthStore()
+    apiPost.mockResolvedValueOnce({ data: { data: { access: accessFinto() } } })
+    apiGet.mockResolvedValue({ data: { data: { username: 'mario' } } })
+    await auth.scegliVeste('sfida', 1)
+    return auth
+  }
+
+  it.each([
+    ['riuscito', () => apiPost.mockResolvedValueOnce({ status: 204 })],
+    ['401: la sessione non c\'è più', () => apiPost.mockRejectedValueOnce({ response: { status: 401 } })],
+    ['nessun cookie da revocare', () => apiPost.mockRejectedValueOnce({
+      response: { status: 400, data: { error: { code: 'E_LOGOUT_NO_TOKEN' } } }
+    })],
+  ])('18) %s → sessione tolta', async (_nome, rispondi) => {
+    const auth = await conSessione()
+    const reset = vi.fn()
+    registerUserScopedResetter(reset)
+    rispondi()
+    expect(await auth.logout()).toBe(true)
+    expect(reset).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['nessuna risposta', new Error('Network Error')],
+    ['server in errore', { response: { status: 500 } }],
+  ])('18) %s → la sessione resta, e si risponde false', async (_nome, errore) => {
+    const auth = await conSessione()
+    const reset = vi.fn()
+    registerUserScopedResetter(reset)
+    apiPost.mockRejectedValueOnce(errore)
+    expect(await auth.logout()).toBe(false)
+    expect(reset).not.toHaveBeenCalled()
+    expect(getAccessToken()).not.toBeNull()
+  })
+})
+
+describe('il dominio riservato al super admin non è un\'area del catalogo', () => {
+  it('19) amm_software: aperto al super admin, chiuso agli altri, anche se la mappa non lo nomina', () => {
+    const auth = useAuthStore()
+    auth.user = { is_super_admin: true, permessi_area: { vendite: 'TUTTO' } }
+    expect(auth.isAreaBlocked('amm_software')).toBe(false)
+    expect(auth.isAreaReadonly('amm_software')).toBe(false)
+    auth.user = { is_super_admin: false, permessi_area: { vendite: 'TUTTO' } }
+    expect(auth.isAreaBlocked('amm_software')).toBe(true)
   })
 })

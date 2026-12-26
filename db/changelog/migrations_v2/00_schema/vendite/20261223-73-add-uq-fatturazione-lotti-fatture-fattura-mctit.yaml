@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA FATTURA STA IN UN LOTTO SOLO
+#   vendite.fatturazione_lotti_fatture: unicita' su fattura_id.
+#   Brief: brief-db-fattura-numerata-non-inviata, D-8 e P-5 (Tid 2026-12-23).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il ponte aveva la sola unicita' di coppia (lotto_id, fattura_id): per
+#   struttura una fattura poteva stare in due lotti. Il modello dice di no
+#   (le fatture seguono lo stato del LORO lotto), e la procedura di recupero
+#   libera lotti interi contando su questo.
+#
+# -- CHE COSA RESTA --------------------------------------------------------
+#   uq_fatturazione_lotti_fatture_lotto_fattura resta per il suo indice, che
+#   comincia da lotto_id: serve le letture «le fatture di un lotto» e il
+#   controllo della chiave esterna verso il lotto. Come regola e' ormai
+#   implicata dall'unicita' nuova, e nessun ON CONFLICT la nomina (censito il
+#   2026-12-23 su funzioni, pgTAP e backend).
+#
+# -- SE CI SONO DOPPIONI ---------------------------------------------------
+#   La preCondition ferma il migrate (HALT): una fattura in due lotti non si
+#   sistema da sola, si decide a mano quale riga del ponte resta. La query:
+#     SELECT fattura_id, array_agg(lotto_id ORDER BY lotto_id)
+#       FROM vendite.fatturazione_lotti_fatture
+#      GROUP BY fattura_id HAVING count(*) > 1;
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261223-73-add-uq-fatturazione-lotti-fatture-fattura-mctit.yaml
+
+  - changeSet:
+      id: 20261223-73-add-uq-fatturazione-lotti-fatture-fattura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Una fattura sta in un lotto solo: unicita' su vendite.fatturazione_lotti_fatture.fattura_id,
+        accanto a quella di coppia. Brief: brief-db-fattura-numerata-non-inviata, D-8 e P-5.
+      preConditions:
+        - onFail: HALT
+        - onFailMessage: >
+            Ci sono fatture in piu' lotti in vendite.fatturazione_lotti_fatture: si sistemano a mano
+            prima del vincolo (la query e' nell'intestazione del changeSet).
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*)
+                FROM (SELECT fattura_id
+                        FROM vendite.fatturazione_lotti_fatture
+                       GROUP BY fattura_id
+                      HAVING count(*) > 1) doppioni
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*)
+                FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'vendite.fatturazione_lotti_fatture'::regclass
+                 AND conname = 'uq_fatturazione_lotti_fatture_fattura'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatturazione_lotti_fatture
+                  ADD CONSTRAINT uq_fatturazione_lotti_fatture_fattura UNIQUE (fattura_id);
+
+              COMMENT ON CONSTRAINT uq_fatturazione_lotti_fatture_fattura
+                  ON vendite.fatturazione_lotti_fatture IS
+                  'Una fattura sta in un lotto solo. L''unicita'' di coppia (lotto_id, fattura_id) resta accanto per il suo indice, che comincia dal lotto: serve le letture delle fatture di un lotto.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE vendite.fatturazione_lotti_fatture
+                  DROP CONSTRAINT IF EXISTS uq_fatturazione_lotti_fatture_fattura;

@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `script.trgfn_codice_maiuscolo`
+## 📘 Documentazione Concettuale – Trigger function `script.trgfn_codice_maiuscolo`
 
-> **Ultimo aggiornamento**: 5 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,7 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_codice_normalizzato](/dbzero/script/manual/fn_codice_normalizzato) — la forma del codice, che il trigger applica
+> * [script.fn_codice_normalizzato](/dbzero/script/funzioni/fn_codice_normalizzato) — la forma del codice, che il trigger applica
 > * [dbops.fn_run_automations_codice_maiuscolo](/dbzero/dbops/funzioni/fn_run_automations_codice_maiuscolo) — chi la monta
 > * [dbops.fn_codice_maiuscolo_perimetro](/dbzero/dbops/funzioni/fn_codice_maiuscolo_perimetro) — dove è dovuta
 > * [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — il lucchetto che non deve scattare a vuoto
@@ -25,7 +25,7 @@
 ### 🎯 Scopo Principale
 
 Salva il codice di una riga nella forma di
-[script.fn_codice_normalizzato](/dbzero/script/manual/fn_codice_normalizzato): **in maiuscolo e
+[script.fn_codice_normalizzato](/dbzero/script/funzioni/fn_codice_normalizzato): **in maiuscolo e
 senza spazi ai bordi**. Un codice che l'operatore digita è un identificativo e non distingue le
 maiuscole: `VITE-M8` e `vite-m8` sono lo stesso articolo, e `straße` si salva `STRASSE`. Con il
 valore normalizzato, l'indice `UNIQUE` che la colonna ha già diventa un'unicità senza distinzione di

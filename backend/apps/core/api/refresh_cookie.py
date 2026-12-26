@@ -55,7 +55,9 @@ ANTI_CSRF_VALORE = "XMLHttpRequest"
 
 
 # Scopo: Scrive il refresh nel cookie. La durata e' quella del token
-#        (`REFRESH_TOKEN_LIFETIME`): il cookie non sopravvive a cio' che porta.
+#        (`REFRESH_TOKEN_LIFETIME`) contata da adesso: a ogni rinnovo il cookie puo'
+#        sopravvivere al suo token, che scade con la sessione. Un token scaduto
+#        e' un 401, come nessun cookie.
 def scrivi_refresh_cookie(response: HttpResponseBase, refresh: str) -> None:
     response.set_cookie(
         REFRESH_COOKIE_NAME,

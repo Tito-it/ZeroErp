@@ -74,22 +74,22 @@ class SoggettoVerificaDbTests(unittest.TestCase):
             return bool(cur.fetchone()[0])
 
     def test_cliente_della_propria_azienda(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.cliente, figli_bloccati=frozenset())
+        dettaglio = self.svc.get_soggetto(self.cliente, None, figli_bloccati=frozenset())
         self.assertTrue(dettaglio["da_verificare"])
         self.assertTrue(dettaglio["can_verifica_soggetto"])
         self.assertIsNone(dettaglio["can_verifica_soggetto_reason"])
 
         self.assertEqual({"verificato": True}, self.svc.verifica_soggetto(self.cliente))
-        self.assertFalse(self.svc.get_soggetto(self.cliente, figli_bloccati=frozenset())["da_verificare"])
+        self.assertFalse(self.svc.get_soggetto(self.cliente, None, figli_bloccati=frozenset())["da_verificare"])
         # La lista (e la scelta del soggetto, che la legge) lo porta spento.
-        righe, _ = self.svc.list_soggetti(search=dettaglio["ragione_sociale_completa"])
+        righe, _ = self.svc.list_soggetti(emittente_ids=None, search=dettaglio["ragione_sociale_completa"])
         riga = next(r for r in righe if str(r["id"]) == self.cliente)
         self.assertFalse(riga["da_verificare"])
         # Il gesto ripetuto non e' un errore: non c'era niente da spegnere.
         self.assertEqual({"verificato": False}, self.svc.verifica_soggetto(self.cliente))
 
     def test_soggetto_senza_conto_dell_azienda(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.senza_conto, figli_bloccati=frozenset())
+        dettaglio = self.svc.get_soggetto(self.senza_conto, None, figli_bloccati=frozenset())
         self.assertTrue(dettaglio["da_verificare"])
         self.assertFalse(dettaglio["can_verifica_soggetto"])
         self.assertEqual("E_SOGGETTO_VERIFICA_FUORI_AZIENDA", dettaglio["can_verifica_soggetto_reason"])
@@ -120,10 +120,10 @@ class SoggettoVerificaDbTests(unittest.TestCase):
             cur.execute("SELECT soggetto_id::text FROM dbops.fn_pgtap_crea_cliente('BEVERIFCL')")
             soggetto = cur.fetchone()[0]
             cur.execute("SELECT dbops.fn_pgtap_segna_da_verificare(%s::uuid)", [soggetto])
-        nome = self.svc.get_soggetto(soggetto, figli_bloccati=frozenset())["ragione_sociale_completa"]
+        nome = self.svc.get_soggetto(soggetto, None, figli_bloccati=frozenset())["ragione_sociale_completa"]
         for filtro, atteso in ((True, True), (False, False)):
             righe, _ = self.svc.list_soggetti(
-                search=nome, da_verificare=filtro, order_by="da_verificare", order_dir="desc",
+                emittente_ids=None, search=nome, da_verificare=filtro, order_by="da_verificare", order_dir="desc",
             )
             self.assertEqual(atteso, any(str(r["id"]) == soggetto for r in righe), filtro)
             self.assertTrue(all(r["da_verificare"] is filtro for r in righe))
@@ -135,7 +135,7 @@ class SoggettoVerificaDbTests(unittest.TestCase):
             self.assertTrue(all(r["da_verificare"] is filtro for r in clienti))
         # Lo spegne la verifica: le liste «da verificare» non lo portano piu'.
         self.svc.verifica_soggetto(soggetto)
-        righe, _ = self.svc.list_soggetti(search=nome, da_verificare=True)
+        righe, _ = self.svc.list_soggetti(emittente_ids=None, search=nome, da_verificare=True)
         self.assertFalse(any(str(r["id"]) == soggetto for r in righe))
         clienti, _ = ClientiService().list_clienti(search=nome, da_verificare=False)
         self.assertTrue(any(str(r["soggetto_id"]) == soggetto for r in clienti))

@@ -11,7 +11,7 @@
 --   script.fn_job_run_start, script.fn_job_run_end,
 --   script.fn_chiave_lucchetto_job_run
 --
--- Elenco test (plan 10):
+-- Elenco test (plan 12):
 --   1) ⛔ la start con un processo che non c'e' e' respinta (23503)
 --   2) ⭐ ... e il lucchetto della corsia non resta preso
 --   3) ⛔ la start con un'origine non ammessa e' respinta (23514)
@@ -22,6 +22,13 @@
 --   8) la chiave distingue le corsie, e senza corsia e' NULL
 --   9) ⛔ la start annullata mentre apre la corsa (57014) si propaga
 --  10) ⭐ ... e il lucchetto della corsia non resta preso
+--  11) ⛔ la end di una corsa che non esiste e' respinta (E_JOB_RUN_NON_TROVATA)
+--  12) ⭐ ... e il lucchetto della corsia, preso dalla start, e' rilasciato
+--
+-- ⚠️ 11-12 (rev 2026-12-20, brief-db-revisione-script G-6, 20261220-12): prima
+--   la end di un id inesistente non diceva niente e teneva il lucchetto fino
+--   alla fine della connessione. Stanno prima di 9-10, che lasciano il
+--   trigger della prova fino al ROLLBACK.
 --
 -- ⚠️ Si guarda pg_locks, non pg_try_advisory_lock: un lucchetto di sessione e'
 --   rientrante, e provarlo da qui direbbe «libero» anche se fosse rimasto preso.
@@ -40,7 +47,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(10);
+SELECT plan(12);
 
 INSERT INTO dbops.processi (id, codice, descrizione, classe, canale,
                             jobname_pgagent, tolleranza_minuti, segno_di_vita,
@@ -123,6 +130,26 @@ SELECT ok(
     script.fn_chiave_lucchetto_job_run('a') <> script.fn_chiave_lucchetto_job_run('b')
     AND script.fn_chiave_lucchetto_job_run(NULL) IS NULL,
     '8) la chiave distingue le corsie, e senza corsia e'' NULL');
+
+-- ============================================================
+-- 11-12. La chiusura di una corsa che non esiste
+-- ============================================================
+CREATE TEMP TABLE _corsa_persa AS
+SELECT * FROM script.fn_job_run_start('PGTAP-CORSIA', 'COMMAND', p_lock_key => 'pgtap-corsia',
+                                      p_processo_codice => 'PGTAP-CORSIA');
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        'SELECT script.fn_job_run_end(%s, true, p_lock_key => %L)',
+        (SELECT max(l.id) + 1000000 FROM maintenance.job_run_log l), 'pgtap-corsia')),
+    'E_JOB_RUN_NON_TROVATA',
+    '11) la end di una corsa che non esiste e'' respinta: E_JOB_RUN_NON_TROVATA');
+
+SELECT ok(
+    (SELECT acquired FROM _corsa_persa)
+    AND NOT pg_temp.tengo(script.fn_chiave_lucchetto_job_run('pgtap-corsia'))
+    AND pg_temp.quanti() = (SELECT n FROM _prima),
+    '12) ... e il lucchetto della corsia, preso dalla start, e'' rilasciato: il ROLLBACK non lo avrebbe tolto');
 
 -- ============================================================
 -- 9-10. L'apertura annullata

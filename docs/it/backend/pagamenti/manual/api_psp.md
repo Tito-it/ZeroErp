@@ -95,6 +95,7 @@ Risposta: `{"data": {"id": <psp_id>, "soggetto_ruolo_id": <id>}}`.
 | `E_ANAG_DUPLICATO` | 409 | Il soggetto ha già il PSP (`uq_psp_ruolo`) o il codice esiste (`uq_psp_codice`, sul campo `codice`) |
 | `E_ANAG_NOT_FOUND` | 404 | PSP inesistente |
 | `E_RUOLO_NATURA_NON_AMMESSA` | 400 | La natura del soggetto non ammette il ruolo `PSP` (una persona fisica) |
-| `E_PSP_ENTI_INCASSO_ATTIVI` | 409 | Spegnimento di un PSP con canali d'incasso in uso (accesi e non ritirati), di qualunque azienda |
+| `E_PSP_ENTI_INCASSO_ATTIVI` | 409 | Spegnimento di un PSP con canali d'incasso in uso (accesi e non ritirati), almeno uno visibile a chi agisce |
+| `E_MODIFICA_RISERVATA_AMMINISTRATORE` | 403 | Come sopra, ma i canali in uso non sono visibili a chi agisce: il messaggio è generico. Il `SUPER_ADMIN` legge il codice sopra |
 | `E_CODICE_NON_MODIFICABILE`, `E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE` | — | Codice e ruolo li blocca il DB; la PATCH non li ammette come chiavi (400) |
 

@@ -19,7 +19,6 @@ CREATE OR REPLACE FUNCTION script.fn_tipo_contatto_proposto_id(p_chi text DEFAUL
 AS $function$
 DECLARE
     v_codice  config.parameters.default_value%TYPE;
-    v_id      config.tipi_contatti.id%TYPE;
 BEGIN
     -- =========================================================
     -- Scopo:
@@ -35,36 +34,22 @@ BEGIN
     --     contesto della SESSIONE;
     --   - fail-loud su due guasti: assente o vuoto (il BB
     --     script.fn_parametro_obbligatorio_di_sessione), codice
-    --     senza tipo. Mai un ripiego. codice_interno e' unico: il
-    --     codice indica al piu' un tipo.
+    --     senza tipo (il BB script.fn_parametro_riga_proposta_id).
+    --     Mai un ripiego.
     -- =========================================================
     -- 1) Assente o vuoto: E_CONFIG_MANCANTE dal BB.
     v_codice := script.fn_parametro_obbligatorio_di_sessione('TIPO_CONTATTO_PROPOSTO', p_chi);
 
-    SELECT t.id INTO v_id
-      FROM config.tipi_contatti t
-     WHERE t.codice_interno = v_codice;
-
-    -- 2) Nessun tipo. ⭐ Rete: il registro config.parameter_fk_surrogate
-    --    (riga 9) lo rifiuta gia' alla scrittura; qui arriva un codice
-    --    scritto col registro spento, o un tipo tolto dopo.
-    IF v_id IS NULL THEN
-        PERFORM script.fn_log_and_raise_error(
-            'script', 'script.fn_tipo_contatto_proposto_id', 'E_DEFAULT_ERRATO',
-            jsonb_build_object('tabella', 'config.tipi_contatti',
-                               'parametro', 'TIPO_CONTATTO_PROPOSTO',
-                               'valore', v_codice,
-                               'chi', p_chi),
-            NULL::uuid,
-            'config.tipi_contatti', 'TIPO_CONTATTO_PROPOSTO', v_codice);
-    END IF;
-
-    RETURN v_id;
+    -- 2) Nessun tipo: E_DEFAULT_ERRATO dal BB, sulla tabella che il
+    --    registro dichiara.
+    RETURN script.fn_parametro_riga_proposta_id(
+               'TIPO_CONTATTO_PROPOSTO', v_codice, 'script.fn_tipo_contatto_proposto_id',
+               jsonb_build_object('chi', p_chi));
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_tipo_contatto_proposto_id(p_chi text)
-IS 'BB: l''id di config.tipi_contatti che si propone quando chi crea un soggetto non dice il tipo del contatto di default. Legge config.parameters.TIPO_CONTATTO_PROPOSTO (il codice_interno del tipo) da script.fn_parametro_obbligatorio_di_sessione, cioe'' con la cascata degli override e il contesto della SESSIONE: utente, gruppi, emittente attivo, funzione (p_chi), default. E'' una PROPOSTA, l''override e'' legittimo. Valida e non ripiega: assente o vuoto E_CONFIG_MANCANTE (dal BB), codice senza tipo E_DEFAULT_ERRATO; il registro config.parameter_fk_surrogate rifiuta gia'' alla scrittura un codice che non e'' un tipo. Lettori: anagrafiche.fn_crea_soggetto_pf e _pg (col proprio nome come p_chi), script.fn_applica_crea_utente_tecnico. Gemello di script.fn_stato_proposto_id.';
+IS 'BB: l''id di config.tipi_contatti che si propone quando chi crea un soggetto non dice il tipo del contatto di default. Legge config.parameters.TIPO_CONTATTO_PROPOSTO (il codice_interno del tipo) da script.fn_parametro_obbligatorio_di_sessione, cioe'' con la cascata degli override e il contesto della SESSIONE: utente, gruppi, emittente attivo, funzione (p_chi), default. E'' una PROPOSTA, l''override e'' legittimo. Valida e non ripiega: assente o vuoto E_CONFIG_MANCANTE, codice senza tipo E_DEFAULT_ERRATO da script.fn_parametro_riga_proposta_id, che cerca la riga dove il registro config.parameter_fk_surrogate dichiara; lo stesso registro rifiuta gia'' alla scrittura un codice che non e'' un tipo. Lettori: anagrafiche.fn_crea_soggetto_pf e _pg (col proprio nome come p_chi), script.fn_applica_crea_utente_tecnico. Gemello di script.fn_stato_proposto_id.';
 ```
 
 </div>

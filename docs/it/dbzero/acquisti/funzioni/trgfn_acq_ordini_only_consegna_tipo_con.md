@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_acq_ordini_only_consegna_tipo_con()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_acq_ordini_only_consegna_tipo_con()
 CREATE OR REPLACE FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
            DECLARE
              v_codice text;
@@ -42,6 +44,9 @@ AS $function$
  
            END;
  $function$
+
+COMMENT ON FUNCTION acquisti.trgfn_acq_ordini_only_consegna_tipo_con()
+IS 'Guard dell''ordine d''acquisto: l''indirizzo di consegna (indirizzo_consegna_id) e'' un indirizzo di ruolo di tipo Consegna (CON), altrimenti E_TIPO_INDIRIZZO. SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e un indirizzo nascosto sembrerebbe di un altro tipo.';
 ```
 
 </div>

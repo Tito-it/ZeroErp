@@ -10,3 +10,8 @@ id,stato_from_id,stato_to_id,ammesso,solo_lotto,solo_fattura,meta,data_insert,us
 9,8,3,t,f,t,"{""manuale"":false}",2026-02-10 09:00:00+01,titodb,2026-10-27 00:00:00+01,mctit,NULL
 10,3,6,t,f,t,"{""manuale"":false}",2026-02-10 09:00:00+01,titodb,2026-10-27 00:00:00+01,mctit,NULL
 11,1,7,t,t,f,"{""action_key"":""annulla"",""label_key"":""vendite.lotti.azione_annulla"",""requires_confirm"":true,""outlined"":true,""manuale"":true}",2026-08-02 00:00:00+02,mctit,2026-08-04 00:00:00+02,mctit,NULL
+12,8,1,t,t,f,"{""manuale"":true}",2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,recupera_numeri_fatture
+13,3,1,t,t,f,"{""manuale"":true}",2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,recupera_numeri_fatture
+14,2,1,t,f,t,"{""manuale"":true}",2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,recupera_numeri_fatture
+15,8,1,t,f,t,"{""manuale"":true}",2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,recupera_numeri_fatture
+16,3,1,t,f,t,"{""manuale"":true}",2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,recupera_numeri_fatture

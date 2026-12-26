@@ -50,13 +50,13 @@ BEGIN
     -- MOTIVO 1 — LA VALIDITA' E' FINITA (E-2 di Tid, 2026-10-31): il
     --   cliente non puo' piu' accettare un'offerta scaduta, anche se il
     --   job delle scadenze non e' ancora passato a portarla a SCADUTO.
-    -- ⭐ Il confronto e' quello del job (vendite.fn_chiudi_preventivi_scaduti):
-    --   validita_al e' l'ultimo giorno valido, scade dal giorno dopo.
+    -- ⭐ Il confronto e' il building block script.fn_validita_finita, lo
+    --   stesso del job (vendite.fn_chiudi_preventivi_scaduti): validita_al e'
+    --   l'ultimo giorno valido, scade dal giorno dopo.
     -- ⚠️ NULL non scade mai: e' un caso del modello, non un'eccezione.
     -- ⛔ Nessuna chiave `campo`: la richiesta e' «accetta», e validita_al
     --   fuori bozza non si corregge. La strada e' la revisione.
-    IF p_validita_al IS NOT NULL
-       AND p_validita_al < (SELECT script.fn_data_operativa()) THEN
+    IF script.fn_validita_finita(p_validita_al) THEN
         v_motivi := v_motivi || jsonb_build_object(
             'codice',     'E_PREV_VALIDITA_SCADUTA',
             'reason',     'VALIDITA_SCADUTA',

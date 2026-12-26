@@ -55,13 +55,16 @@ class FiltroVivoProcessiDbTests(TestCase):
 
     def _ritira(self, espressione: str) -> None:
         with connection.cursor() as cur:
-            # espressione e' una costante del test, mai input esterno
+            # L'app legge soltanto i registri di dbops: li scrive la fixture del
+            # DB. `espressione` e' una costante del test, mai input esterno.
             cur.execute(
-                f"UPDATE dbops.processi SET attivo = true, obsoleto_dal = {espressione}"
-                " WHERE codice = %s",
+                "SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',"
+                f" jsonb_build_object('attivo', true, 'obsoleto_dal', {espressione}),"
+                " jsonb_build_object('codice', %s::text))",
                 [_PROCESSO],
             )
-            self.assertEqual(cur.rowcount, 1, f"{_PROCESSO} non e' nel seed")
+            riga = cur.fetchone()
+            self.assertIsNotNone(riga and riga[0], f"{_PROCESSO} non e' nel seed")
 
     def _codici(self, vivo: bool | None) -> set[str]:
         righe, _ = self.repo.list_processi(vivo=vivo, search=_PROCESSO, limit=100)

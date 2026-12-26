@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, IntegrityError
 
 from apps.core.services.db_error_fields import (
     Bersaglio,
@@ -101,7 +101,7 @@ class ErrorTranslator:
                 ApiError(
                 code=exc.code,
                 message=exc.message,
-                detail=exc.detail or str(exc),
+                detail=ErrorTranslator._detail_di_dominio(exc),
                 hint=exc.hint,
                 tx_id=exc.tx_id,
                 retryable=exc.retryable,
@@ -115,7 +115,11 @@ class ErrorTranslator:
             )
 
         # Input non valido (query param malformati, parsing fallito): 400.
-        if isinstance(exc, (ValueError, TypeError)):
+        # ⛔ Non `TypeError`: e' un errore del codice (un argomento sbagliato),
+        #    non del client. Cade su `E_GENERICO`: 500 col traceback nel log, e
+        #    il testo di Python non esce (B-10 di
+        #    brief-be-fe-db-verifica-sicurezza-2026-12).
+        if isinstance(exc, ValueError):
             message = str(exc) or "Input non valido."
             return ErrorTranslator._apply_policy(ApiError(
                 code=E_VALIDATION_INPUT,
@@ -135,6 +139,25 @@ class ErrorTranslator:
             detail=message,
             retryable=False,
         ))
+
+    # Scopo: Il `detail` di un errore di dominio, senza il testo di PostgreSQL.
+    #        Chi traduce una violazione di vincolo passa `detail=str(exc)` per il
+    #        log: quel testo nomina tabelle, vincoli e i valori di righe altrui
+    #        («Key (codice)=(X) already exists»), e al client non serve, perche'
+    #        `message` e `fields` dicono gia' che cosa correggere. Resta nel log
+    #        (`exception_to_error_response`).
+    # ⭐ Qui e non nei chiamanti: sono una decina, e il prossimo se lo
+    #    scorderebbe. Si riconosce dalla causa, non dal testo.
+    @staticmethod
+    def _detail_di_dominio(exc: ServiceError) -> str | None:
+        causa = exc.__cause__
+        if (
+            isinstance(causa, IntegrityError)
+            and exc.detail == str(causa)
+            and not getattr(settings, "API_EXPOSE_TECHNICAL_DETAILS", False)
+        ):
+            return None
+        return exc.detail or str(exc)
 
     # Scopo: Risolve lo status HTTP finale da codice errore e policy applicate.
     @staticmethod

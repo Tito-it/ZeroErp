@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Processi DOMINIO che non possono dire CHI agisce, guardati in tre versi: processo vivo (ritiro non raggiunto, script.fn_e_obsoleto) senza utente tecnico, utente tecnico senza identita' OPERATORE col flag tecnica, identita' col flag che nessun processo rivendica. DEVE restare VUOTA. Canali: PGAGENT, COMMAND e CODA_AUTOMATICA: un lavoro accodato da una macchina non ha un'identita' prestata da nessuno. I processi CODA restano esclusi: l'identita' la porta l'operatore che accoda, e dargliene una tecnica cancellerebbe il suo nome.
+> Processi DOMINIO che non possono dire CHI agisce, guardati in tre versi: processo che vuole un utente tecnico (script.fn_processo_ammette_utente_tecnico: vivo, DOMINIO, su un canale che nessuna persona accoda) e non ce l'ha, utente tecnico senza identita' OPERATORE col flag tecnica, identita' col flag che nessun processo rivendica. DEVE restare VUOTA. Un lavoro accodato da una macchina non ha un'identita' prestata da nessuno; i processi CODA restano esclusi: l'identita' la porta l'operatore che accoda, e dargliene una tecnica cancellerebbe il suo nome.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -19,7 +19,7 @@ SELECT p.codice AS processo_codice,
     NULL::integer AS auth_user_id,
     'processo DOMINIO headless senza utente tecnico'::text AS motivo
    FROM dbops.processi p
-  WHERE ((p.classe = 'DOMINIO'::text) AND (NOT script.fn_e_obsoleto(p.obsoleto_dal)) AND (p.canale = ANY (ARRAY['PGAGENT'::text, 'COMMAND'::text, 'CODA_AUTOMATICA'::text])) AND (NOT (EXISTS ( SELECT 1
+  WHERE (script.fn_processo_ammette_utente_tecnico(p.classe, p.canale, p.obsoleto_dal) AND (NOT (EXISTS ( SELECT 1
            FROM dbops.processi_identita pi
           WHERE ((pi.processo_id = p.id) AND pi.attivo)))))
 UNION ALL

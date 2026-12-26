@@ -88,8 +88,8 @@ SELECT is(
   || '|' || COALESCE((SELECT o.option_value FROM pg_options_to_table(
                         (SELECT c.reloptions FROM pg_class c WHERE c.oid = 'vendite.vw_resi_da_accreditare'::regclass)) o
                        WHERE o.option_name = 'security_invoker'), 'off'),
-  '27|reso_numero=character varying(32),ba_codice=character varying(30),descrizione=character varying(200),motivo=character varying(255),ddt_numero=character varying(20)|on',
-  '3) la vista ha 27 colonne, i cinque varchar tengono il typmod, security_invoker=on');
+  '32|reso_numero=character varying(32),ba_codice=character varying(30),descrizione=character varying(200),motivo=character varying(255),ddt_numero=character varying(20)|on',
+  '3) la vista ha 32 colonne, i cinque varchar tengono il typmod, security_invoker=on');
 
 -- ============================================================
 -- Il mondo si COSTRUISCE, non si cerca (guida pgTAP; D7). Stessa fixture di

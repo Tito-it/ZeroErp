@@ -31,8 +31,9 @@ Stessa firma di `record_login`. Registra evento LOGOUT.
 Chiamato da `LogoutView` dopo il blacklist del refresh token.
 L'evento LOGOUT chiude logicamente la sessione: la CTE `list_sessioni_attive`
 esclude sessioni il cui ultimo evento non e' LOGIN o REFRESH, e quelle il cui ultimo
-evento e' piu' vecchio di 1 giorno (finestra cablata nella query, oggi pari a
-`REFRESH_TOKEN_LIFETIME`).
+evento e' piu' vecchio della durata della sessione (`REFRESH_TOKEN_LIFETIME`, 12 ore: la
+finestra la legge dalle impostazioni, dal 2026-12-25). E' una stima per eccesso: la sessione
+finisce a 12 ore dal login, non dall'ultimo rinnovo.
 
 ### `record_revoca(user_id, request, *, jti=None, dettaglio=None)`
 
@@ -47,7 +48,7 @@ Nessun valore restituito. Effetto: INSERT in `dbops.sessioni_utente`.
 
 ## Regole
 
-- Gestione errori **silent**: se l'INSERT fallisce (DB down, schema mancante), l'errore viene loggato ma non propagato. Il flusso di login/refresh/logout non viene interrotto.
+- Gestione errori **silent**: se l'INSERT fallisce (DB down, schema mancante), l'errore viene loggato ma non propagato. Il flusso di login/refresh/logout non viene interrotto. L'INSERT sta in un `transaction.atomic()` suo (dal 2026-12-25): chiamato da dentro una transazione, come il lucchetto delle sessioni, un INSERT fallito annulla il solo savepoint e la chiusura della sessione resta scritta.
 - IP client estratto da `X-Forwarded-For` (primo IP) con fallback su `REMOTE_ADDR`.
 - User-Agent troncato a 500 caratteri per evitare inserimenti anomali.
 - `request_id` recuperato dal `RequestContextMiddleware` via `get_request_id()`:

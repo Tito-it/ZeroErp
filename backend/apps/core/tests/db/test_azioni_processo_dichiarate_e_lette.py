@@ -19,9 +19,9 @@
 # ⛔ PERCHE' ESISTE. Nessuno dei tre difetti da' errore:
 #    - un `post_permission` su una `AdminAPIView` sembra un cancello e non lo
 #      valuta nessuno (`IsAdminZeroERP` risponde solo «SUPER_ADMIN o no»);
-#    - un'azione letta e non a catalogo: `check_azione` dice «no» a tutti
-#      tranne il SUPER_ADMIN, e nessun amministratore puo' concederla, perche'
-#      non esiste la riga a cui appenderla;
+#    - un'azione letta e non a catalogo: `check_azione` dice «no» a
+#      tutti, SUPER_ADMIN compreso, e nessun amministratore puo' concederla,
+#      perche' non esiste la riga a cui appenderla;
 #    - un'azione a catalogo che nessuno legge: il pannello la offre, e
 #      concederla non cambia niente.
 #    E' lo stesso difetto che `test_aree_dichiarate_a_catalogo` presidia per le
@@ -461,7 +461,7 @@ class AzioniDichiarateTests(SimpleTestCase):
         self.assertEqual(
             difetti, [],
             f"azioni nominate dal backend fuori da {_CATALOGO_CSV} (o non attive): "
-            "check_azione risponde no a tutti tranne il SUPER_ADMIN\n"
+            "check_azione risponde no a tutti, SUPER_ADMIN compreso\n"
             + "\n".join(difetti),
         )
 

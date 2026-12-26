@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA STORIA DI UNA RIGA CHE E' DI PIU' AZIENDE: il modo RISERVATO (D-VS-12)
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# Una versione di storico congela UN emittente. Gli indirizzi e i legami di conto di un ruolo
+# cliente sono di tutte le aziende con cui il ruolo ha un conto, e nessuno dei sei modi lo dice.
+# RISERVATO: la shadow si arma e lo scope resta vuoto. La policy delle shadow lo mostra solo a
+# chi ha il perimetro illimitato, il super admin che non ha scelto un'azienda di lavoro: niente
+# da cambiare in dbops.fn_storico_arma_scope. Il ramo nel risolutore e' il -15; le due madri
+# passano a RISERVATO dal CSV. La ragione diventa obbligatoria anche qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/dbops/20261226-14-alter-storico-scope-policy-modo-riservato-mctit.yaml
+
+  - changeSet:
+      id: 20261226-14-alter-storico-scope-policy-modo-riservato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.storico_scope_policy: modo RISERVATO, per la madre protetta la cui riga puo' essere di piu'
+        aziende.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "3"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'dbops.storico_scope_policy'::regclass
+                 AND conname IN ('chk_storico_scope_policy_modo', 'chk_storico_scope_policy_forma', 'chk_storico_scope_policy_ragione');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.storico_scope_policy
+                  DROP CONSTRAINT chk_storico_scope_policy_modo,
+                  DROP CONSTRAINT chk_storico_scope_policy_forma,
+                  DROP CONSTRAINT chk_storico_scope_policy_ragione,
+                  ADD CONSTRAINT chk_storico_scope_policy_modo
+                      CHECK (modo = ANY (ARRAY['EF', 'SR', 'PADRE', 'BA', 'COPPIA', 'RISERVATO', 'NESSUNO'])),
+                  ADD CONSTRAINT chk_storico_scope_policy_forma
+                      CHECK (
+                              (modo = ANY (ARRAY['EF', 'SR', 'BA']) AND colonna IS NOT NULL
+                               AND padre_schema IS NULL AND padre_tabella IS NULL)
+                           OR (modo = 'PADRE' AND colonna IS NOT NULL
+                               AND padre_schema IS NOT NULL AND padre_tabella IS NOT NULL)
+                           -- COPPIA: due nomi di colonna, «<istanza>,<utility>», e niente padre.
+                           OR (modo = 'COPPIA' AND colonna ~ '^[a-z_][a-z0-9_]*,[a-z_][a-z0-9_]*$'
+                               AND padre_schema IS NULL AND padre_tabella IS NULL)
+                           OR (modo = ANY (ARRAY['NESSUNO', 'RISERVATO']) AND colonna IS NULL
+                               AND padre_schema IS NULL AND padre_tabella IS NULL)),
+                  ADD CONSTRAINT chk_storico_scope_policy_ragione
+                      CHECK (modo <> ALL (ARRAY['NESSUNO', 'RISERVATO']) OR length(btrim(ragione)) >= 40);
+
+              COMMENT ON TABLE dbops.storico_scope_policy IS
+                'La mappa di dove sta l''emittente di una tabella, una riga per madre storicizzata (chiave schema + tabella). La legge dbops.fn_storico_risolvi_scope quando il trigger di storico scrive una versione: il valore risolto si congela nella shadow (scope_emittente_fiscale_id) e non si ricalcola piu'': un archivio che cambia col presente non e'' un archivio. Sette modi (chk_storico_scope_policy_modo, forma in chk_storico_scope_policy_forma): EF (colonna emittente_fiscale_id in riga), SR (colonna emittente_soggetto_ruolo_id, convertita in EF uno a uno), PADRE (si risale via FK e si continua sulla riga del padre, ricorsivamente), BA (un billing account ha esattamente un emittente), COPPIA (la colonna dichiara due nomi, istanza e utility, la chiave di anagrafiche.billing_account: l''emittente e'' quello del BA della coppia), RISERVATO (la madre e'' protetta ma la riga puo'' essere di piu'' aziende insieme: nessuna si congela, la shadow si arma e la legge solo chi non ha restrizioni; la ragione, obbligatoria, dice perche''), NESSUNO (la madre non e'' protetta: la shadow non si arma, e la ragione, obbligatoria, dice perche''). E'' anche il registro del debito: una madre col trigger di storico senza riga, o in RLS con modo NESSUNO, e'' un rosso di db/pgtap/dbops/test-storico-scope-policy-v1.sql.';
+
+              COMMENT ON COLUMN dbops.storico_scope_policy.modo IS
+                'La STRADA verso l''emittente: EF, SR, PADRE, BA, COPPIA portano a un solo emittenti_fiscali.id, che si congela. RISERVATO: la riga può essere di più aziende, non se ne congela nessuna e la shadow la legge solo chi non ha restrizioni. NESSUNO: la madre non è protetta e la shadow non si arma.';
+
+              COMMENT ON COLUMN dbops.storico_scope_policy.ragione IS
+                'Per NESSUNO e RISERVATO è obbligatoria (almeno 40 caratteri). NESSUNO: perché la shadow di questa madre non si arma, e che cosa dovrebbe cambiare perché si armi. RISERVATO: perché la riga non ha un''azienda sola. Per gli altri modi è una nota facoltativa.';
+
+              COMMENT ON COLUMN dbops.storico_scope_policy.colonna IS
+                'Per EF/SR/BA: la colonna della riga che porta il dato (emittente_fiscale_id, emittente_soggetto_ruolo_id, billing_account_id o id). Per COPPIA: i due nomi, «istanza,utility». Per PADRE: la colonna FK verso il padre. NULL per NESSUNO e RISERVATO.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.storico_scope_policy
+                  DROP CONSTRAINT chk_storico_scope_policy_modo,
+                  DROP CONSTRAINT chk_storico_scope_policy_forma,
+                  DROP CONSTRAINT chk_storico_scope_policy_ragione,
+                  ADD CONSTRAINT chk_storico_scope_policy_modo
+                      CHECK (modo = ANY (ARRAY['EF', 'SR', 'PADRE', 'BA', 'COPPIA', 'NESSUNO'])),
+                  ADD CONSTRAINT chk_storico_scope_policy_forma
+                      CHECK (
+                              (modo = ANY (ARRAY['EF', 'SR', 'BA']) AND colonna IS NOT NULL
+                               AND padre_schema IS NULL AND padre_tabella IS NULL)
+                           OR (modo = 'PADRE' AND colonna IS NOT NULL
+                               AND padre_schema IS NOT NULL AND padre_tabella IS NOT NULL)
+                           -- COPPIA: due nomi di colonna, «<istanza>,<utility>», e niente padre.
+                           OR (modo = 'COPPIA' AND colonna ~ '^[a-z_][a-z0-9_]*,[a-z_][a-z0-9_]*$'
+                               AND padre_schema IS NULL AND padre_tabella IS NULL)
+                           OR (modo = 'NESSUNO' AND colonna IS NULL
+                               AND padre_schema IS NULL AND padre_tabella IS NULL)),
+                  ADD CONSTRAINT chk_storico_scope_policy_ragione
+                      CHECK (modo <> 'NESSUNO' OR length(btrim(ragione)) >= 40);
+
+              COMMENT ON TABLE dbops.storico_scope_policy IS
+                'La mappa di dove sta l''emittente di una tabella, una riga per madre storicizzata (chiave schema + tabella). La legge dbops.fn_storico_risolvi_scope quando il trigger di storico scrive una versione: il valore risolto si congela nella shadow (scope_emittente_fiscale_id) e non si ricalcola piu'': un archivio che cambia col presente non e'' un archivio. Sei modi (chk_storico_scope_policy_modo, forma in chk_storico_scope_policy_forma): EF (colonna emittente_fiscale_id in riga), SR (colonna emittente_soggetto_ruolo_id, convertita in EF uno a uno), PADRE (si risale via FK e si continua sulla riga del padre, ricorsivamente), BA (un billing account ha esattamente un emittente), COPPIA (la colonna dichiara due nomi, istanza e utility, la chiave di anagrafiche.billing_account: l''emittente e'' quello del BA della coppia), NESSUNO (la madre non e'' protetta: la shadow non si arma, e la ragione, obbligatoria, dice perche''). E'' anche il registro del debito: una madre col trigger di storico senza riga, o in RLS con modo NESSUNO, e'' un rosso di db/pgtap/dbops/test-storico-scope-policy-v1.sql.';
+
+              COMMENT ON COLUMN dbops.storico_scope_policy.modo IS
+                'La STRADA verso l''emittente: EF, SR, PADRE, BA, NESSUNO. Sono cinque modi di arrivare allo stesso fatto, non cinque fatti: il valore congelato è sempre un emittenti_fiscali.id.';
+
+              COMMENT ON COLUMN dbops.storico_scope_policy.ragione IS
+                'Per NESSUNO è obbligatoria (almeno 40 caratteri): perché la shadow di questa madre non si arma, e che cosa dovrebbe cambiare perché si armi. Per gli altri modi è una nota facoltativa.';
+
+              COMMENT ON COLUMN dbops.storico_scope_policy.colonna IS
+                'Per EF/SR/BA: la colonna della riga che porta il dato (emittente_fiscale_id, emittente_soggetto_ruolo_id, billing_account_id o id). Per PADRE: la colonna FK verso il padre. NULL per NESSUNO.';

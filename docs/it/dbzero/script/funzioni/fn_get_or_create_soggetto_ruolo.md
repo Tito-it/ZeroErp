@@ -13,56 +13,46 @@ CREATE FUNCTION fn_get_or_create_soggetto_ruolo(p_soggetto_id uuid, p_cd_int_ruo
 
 ```sql
 CREATE OR REPLACE FUNCTION script.fn_get_or_create_soggetto_ruolo(p_soggetto_id uuid, p_cd_int_ruolo character varying)
- RETURNS integer
+ RETURNS bigint
  LANGUAGE plpgsql
 AS $function$
 DECLARE
-    v_tipo_ruolo_id                config.tipi_ruoli.id%TYPE;
-    v_soggetti_ruoli_id            anagrafiche.soggetti_ruoli.id%TYPE;
+    v_tipo_ruolo_id     config.tipi_ruoli.id%TYPE;
+    v_soggetti_ruoli_id anagrafiche.soggetti_ruoli.id%TYPE;
 BEGIN
-
--- ------------------------------------------------------------
--- Funzione factory per ottenere o creare un legame in anagrafiche.soggetti_ruoli
--- per la coppia (p_soggetto_id, p_cd_int_ruolo).
--- Se il legame esiste già, ne restituisce l'ID; altrimenti lo crea.  
--- Input :
---   - p_soggetto_id:   UUID del soggetto in anagrafiche.soggetti
---   - p_cd_int_ruolo:  Codice interno del ruolo (config.tipi_ruoli.codice_interno)
--- Output:
---   - integer: ID del record in anagrafiche.soggetti_ruoli
--- ------------------------------------------------------------
+    -- Scopo: l'id del legame (soggetto, ruolo) in anagrafiche.soggetti_ruoli;
+    --   se non c'e' lo crea.
 
     -- 1) Validazione soggetto
     IF p_soggetto_id IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
-            'fn_get_or_create_soggetto_ruolo',
+            'script.fn_get_or_create_soggetto_ruolo',
             'E_SOGGETTO_NULL',
             jsonb_build_object(
                 'soggetto_id', p_soggetto_id,
                 'codice_interno_ruolo', p_cd_int_ruolo
             ),
             NULL::uuid,
-            p_soggetto_id::text, 
-            p_cd_int_ruolo::text
+            'NULL',
+            coalesce(p_cd_int_ruolo::text, 'NULL')
         );
     END IF;
 
-    -- 2) Risolvo l''ID del ruolo da config.tipi_ruoli
+    -- 2) Risolvo l'ID del ruolo da config.tipi_ruoli
     SELECT r.id
     INTO v_tipo_ruolo_id
     FROM config.tipi_ruoli r
-    WHERE r.codice_interno = p_cd_int_ruolo
-    LIMIT 1;
+    WHERE r.codice_interno = p_cd_int_ruolo;
 
     IF v_tipo_ruolo_id IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
-            'fn_get_or_create_soggetto_ruolo',
+            'script.fn_get_or_create_soggetto_ruolo',
             'E_COD_INT_RUOLO',
             jsonb_build_object('codice_interno', p_cd_int_ruolo),
             NULL::uuid,
-            p_cd_int_ruolo::text
+            coalesce(p_cd_int_ruolo::text, 'NULL')
         );
     END IF;
 
@@ -71,9 +61,7 @@ BEGIN
     INTO v_soggetti_ruoli_id
     FROM anagrafiche.soggetti_ruoli sr
     WHERE sr.soggetto_id = p_soggetto_id
-    AND sr.tipo_ruolo_id    = v_tipo_ruolo_id
-    ORDER BY sr.id
-    LIMIT 1;
+    AND sr.tipo_ruolo_id    = v_tipo_ruolo_id;
 
     IF v_soggetti_ruoli_id IS NOT NULL THEN
         RETURN v_soggetti_ruoli_id;
@@ -83,7 +71,7 @@ BEGIN
     BEGIN
         INSERT INTO anagrafiche.soggetti_ruoli (
             soggetto_id,
-            tipo_ruolo_id,     -- FIX tipo_ruolo_id. 
+            tipo_ruolo_id,
             meta
         )
         VALUES (
@@ -103,15 +91,13 @@ BEGIN
             INTO v_soggetti_ruoli_id
             FROM anagrafiche.soggetti_ruoli sr
             WHERE sr.soggetto_id = p_soggetto_id
-            AND sr.tipo_ruolo_id    = v_tipo_ruolo_id
-            ORDER BY sr.id
-            LIMIT 1;
+            AND sr.tipo_ruolo_id    = v_tipo_ruolo_id;
 
             IF v_soggetti_ruoli_id IS NULL THEN
                 -- Caso anomalo: unique_violation ma non trovo il record
                 PERFORM script.fn_log_and_raise_error(
                     'database',
-                    'fn_get_or_create_soggetto_ruolo',
+                    'script.fn_get_or_create_soggetto_ruolo',
                     'E_SOGGETTI_RUOLI_RACE',
                     jsonb_build_object(
                         'soggetto_id',    p_soggetto_id,
@@ -119,7 +105,7 @@ BEGIN
                         'codice_interno', p_cd_int_ruolo
                     ),
                     NULL::uuid,
-                    p_soggetto_id::text, 
+                    p_soggetto_id::text,
                     v_tipo_ruolo_id::text,
                     p_cd_int_ruolo::text
                 );
@@ -131,9 +117,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_or_create_soggetto_ruolo(p_soggetto_id uuid, p_cd_int_ruolo character varying)
-IS 'Restituisce l''id in anagrafiche.soggetti_ruoli per la coppia (soggetto_id, ruolo p_cd_int_ruolo).
-Se il legame esiste già, lo riutilizza; altrimenti lo crea (meta = {}::jsonb).
-Non deve essere chiamata dai trigger delle tabelle ruolo, ma da factory/wizard applicativi.';
+IS 'Restituisce l''id in anagrafiche.soggetti_ruoli del legame fra un soggetto e un ruolo (p_cd_int_ruolo, il codice_interno di config.tipi_ruoli): se c''e'' lo riusa, altrimenti lo crea con meta vuoto. Due creazioni insieme si incontrano sulla chiave (soggetto, ruolo): la seconda rilegge il legame della prima. Un soggetto assente solleva E_SOGGETTO_NULL, un codice di ruolo che il catalogo non ha E_COD_INT_RUOLO. La chiamano le funzioni di dominio che creano un ruolo, non i trigger delle tabelle di ruolo.';
 ```
 
 </div>

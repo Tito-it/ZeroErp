@@ -3,13 +3,14 @@
 -- pgTAP test per Zero ERP
 --
 -- Test: le funzioni interne di anagrafiche non le esegue l'applicazione.
--- Oggetti: le dieci funzioni di anagrafiche in v_fn_riservate
+-- Oggetti: le nove funzioni di anagrafiche in v_fn_riservate
 --   (90_end/20261214-47): anagrafiche.fn_credenziale_di_altra_persona,
 --   fn_guard_credenziale_stessa_persona, fn_guard_riuso_credenziale_confermato,
 --   fn_guard_gestione_veste, fn_iscrizione_cliente_proposto,
 --   fn_crea_indirizzi_operatore,
 --   fn_check_ba_coppia_emittente_omogenea, fn_aziende_dei_conti_del_soggetto,
---   fn_get_storia_emittente_ba, fn_soggetto_ha_documento_fiscale; le controprove
+--   fn_get_storia_emittente_ba; la decima, fn_soggetto_ha_documento_fiscale, e'
+--   ritirata (90_end/20261226-77); le controprove
 --   anagrafiche.fn_utility_aperte_iscrizione (90_end/20261214-64),
 --   anagrafiche.fn_check_decisione_iscrizione e le tre funzioni dei lucchetti
 --   della catena.
@@ -17,9 +18,9 @@
 --
 -- ⭐ Il censimento (§7.6): interne sono le funzioni che l'app raggiunge solo dai
 --   verbi DEFINER o da madri gia' riservate. Le INVOKER, chiamate dall'app,
---   risponderebbero sotto la RLS; le tre DEFINER leggono oltre la RLS.
+--   risponderebbero sotto la RLS; le due DEFINER leggono oltre la RLS.
 -- ⭐ E' il pgTAP di postura delle tre sedi di linee-guida-sql §11.8 (il forward,
---   il loop 20260205-41, il provisioning): l'elenco 1-10 e' lo stesso.
+--   il loop 20260205-41, il provisioning): l'elenco 1-9 e' lo stesso.
 -- ⭐ Controprove: fn_utility_aperte_iscrizione e' dell'app, perche' la legge per
 --   nome il modulo d'iscrizione della porta: il catalogo non lo mostra (11);
 --   fn_check_decisione_iscrizione resta dell'app, perche' la legge
@@ -29,7 +30,8 @@
 --   il test dice lo stesso come app e come proprietario.
 --
 -- Elenco test (plan 13):
---   1-10) la funzione non e' eseguibile da zeroerp_app ne' da PUBLIC
+--   1-9)  la funzione non e' eseguibile da zeroerp_app ne' da PUBLIC
+--   10)   fn_soggetto_ha_documento_fiscale e' ritirata
 --   11)   controprova: fn_utility_aperte_iscrizione e' dell'app, non di PUBLIC
 --   12)   controprova: fn_check_decisione_iscrizione e' dell'app, perche' la
 --         legge una vista security_invoker
@@ -66,8 +68,8 @@ SELECT is(pg_temp.eseguibile('anagrafiche.fn_aziende_dei_conti_del_soggetto(uuid
           'f|f', '8) fn_aziende_dei_conti_del_soggetto (DEFINER): ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_get_storia_emittente_ba(bigint)'),
           'f|f', '9) fn_get_storia_emittente_ba (DEFINER): ne'' dell''app ne'' di PUBLIC');
-SELECT is(pg_temp.eseguibile('anagrafiche.fn_soggetto_ha_documento_fiscale(uuid)'),
-          'f|f', '10) fn_soggetto_ha_documento_fiscale (DEFINER): ne'' dell''app ne'' di PUBLIC');
+SELECT hasnt_function('anagrafiche', 'fn_soggetto_ha_documento_fiscale',
+          '10) fn_soggetto_ha_documento_fiscale e'' ritirata');
 
 SELECT is(pg_temp.eseguibile('anagrafiche.fn_utility_aperte_iscrizione(bigint)'),
           't|f', '11) controprova: fn_utility_aperte_iscrizione e'' dell''app, la legge il modulo d''iscrizione');

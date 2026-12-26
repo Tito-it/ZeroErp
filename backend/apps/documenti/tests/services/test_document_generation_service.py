@@ -45,6 +45,11 @@
 #  10. genera_documento_render_pdf_solleva_propaga_no_db
 #  11. genera_documento_render_pdf_empty_raises
 #  12. genera_documento_file_name_pattern_var_mancante_raises
+#  12b. genera_documento_file_name_pattern_solo_segnaposti_di_lettura (S-1b)
+#  12c. nome_file_valore_vuoto_cade_coi_separatori
+#  12d. nome_file_caratteri_vietati_diventano_trattini
+#  12e. nome_file_dal_codice_del_template_senza_caratteri_vietati
+#  12f. nome_file_ha_sempre_estensione_pdf
 #  13. genera_documento_tipo_file_pdf_finale_mancante_raises
 #  14. (ritirato il 2026-11-16: il tipo file non ha piu' `attivo`)
 #  15. genera_documento_integrity_error_progressivo_mapped
@@ -61,6 +66,8 @@
 #  29. genera_documento_scope_esplicito_guard_emittente (C-0)
 #  30. genera_documento_path_processo_template_override_usa_repo (C-0)
 #  31. genera_documento_forma_dei_dati_rifiutata_niente_render (2026-09-30)
+#  32. genera_documento_versione_letta_prima_e_riscritta (2026-12-26)
+#  33. genera_documento_versione_del_chiamante_non_si_rilegge (2026-12-26)
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -80,6 +87,7 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 from apps.documenti.tests.services.generazione_fakes import (
+    SORGENTE,
     make_user,
     patch_get_builder,
     patch_render,
@@ -147,6 +155,56 @@ _GENERA_DEFAULT: dict[str, Any] = {
 
 class GeneraDocumentoHappyPathTests(SimpleTestCase):
     """Pipeline completa: resolve template + versione + builder + render + INSERTs."""
+
+    # 32. La versione del documento e' la PRIMA lettura (prima della chiave e
+    #     del contesto) e finisce com'e' sull'INSERT: letta dopo, un cambio nel
+    #     mezzo passerebbe per gia' visto.
+    def test_genera_documento_versione_letta_prima_e_riscritta(self) -> None:
+        svc, repo, _reader, _storage = service_with_mocks(
+            repo_methods={
+                **risolto(template_row()),
+                "get_versione": versione_row(),
+                "versione_sorgente": 3,
+                "next_progressivo_sorgente": 1,
+                "create_documento_generato": (99, "0190a000-0000-0000-0000-000000000001"),
+                "get_tipo_file_documento_by_codice": {
+                    "id": 2, "codice": "PDF_FINALE", "formati": _FORMATI_PDF_FINALE,
+                },
+            },
+            storage_methods={"write": "filesystem:x.pdf"},
+        )
+        with patch_scope(None), patch_get_builder({"numero": 42}), \
+                patch_render(b"PDF"), _patch_transaction_atomic_noop():
+            svc.genera_documento(make_user(), **_GENERA_DEFAULT)
+
+        self.assertEqual(repo.method_calls[0][0], "versione_sorgente")
+        repo.versione_sorgente.assert_called_once_with(sorgente_tipo_id=10, sorgente_id=100)
+        dati = repo.create_documento_generato.call_args.args[0]
+        self.assertEqual(dati["versione_sorgente"], 3)
+
+    # 33. La versione passata dal chiamante, 0 compreso, va sull'INSERT com'e':
+    #     rileggerla nasconderebbe un cambio avvenuto dopo la sua lettura.
+    def test_genera_documento_versione_del_chiamante_non_si_rilegge(self) -> None:
+        svc, repo, _reader, _storage = service_with_mocks(
+            repo_methods={
+                **risolto(template_row()),
+                "get_versione": versione_row(),
+                "versione_sorgente": 3,
+                "next_progressivo_sorgente": 1,
+                "create_documento_generato": (99, "0190a000-0000-0000-0000-000000000001"),
+                "get_tipo_file_documento_by_codice": {
+                    "id": 2, "codice": "PDF_FINALE", "formati": _FORMATI_PDF_FINALE,
+                },
+            },
+            storage_methods={"write": "filesystem:x.pdf"},
+        )
+        with patch_scope(None), patch_get_builder({"numero": 42}), \
+                patch_render(b"PDF"), _patch_transaction_atomic_noop():
+            svc.genera_documento(make_user(), **_GENERA_DEFAULT, versione_sorgente=0)
+
+        repo.versione_sorgente.assert_not_called()
+        dati = repo.create_documento_generato.call_args.args[0]
+        self.assertEqual(dati["versione_sorgente"], 0)
 
     # 0. happy path: tutti i mock OK, ritorno dict completo.
     def test_genera_documento_happy_path_pipeline_completa(self) -> None:
@@ -596,6 +654,84 @@ class GeneraDocumentoBuilderRenderTests(SimpleTestCase):
         self.assertIn("file_name", ctx.exception.message.lower())
         repo.create_documento_generato.assert_not_called()
 
+    # 12b. S-1b: il pattern lo scrive un utente. Si leggono chiavi, anche
+    #      annidate; attributi, conversioni, formati e graffe spaiate no.
+    def test_genera_documento_file_name_pattern_solo_segnaposti_di_lettura(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        context = {"numero": 7, "doc": {"numero": "2026-1"}, "oggetto": make_user()}
+
+        def _nome(pattern: str) -> str:
+            return svc._format_nome_file(template_row(file_name_pattern=pattern), context)
+
+        self.assertEqual(_nome("p-{numero}.pdf"), "p-7.pdf")
+        self.assertEqual(_nome("p-{doc[numero]}.pdf"), "p-2026-1.pdf")
+        self.assertEqual(_nome("p.pdf"), "p.pdf")
+        for pattern in (
+            "{oggetto.__class__}.pdf", "{oggetto[id]}.pdf", "{doc}.pdf",
+            "{numero!r}.pdf", "{numero:>9999999}.pdf", "{numero.pdf", "{}.pdf",
+        ):
+            with self.subTest(pattern=pattern):
+                with self.assertRaises(ServiceError) as ctx:
+                    _nome(pattern)
+                self.assertEqual(ctx.exception.code, "E_DOCUMENTI_RENDER_FAILED")
+
+    # 12c. Il dato c'e' ma e' vuoto (il numero di una bozza): il segnaposto cade
+    #      coi suoi separatori, e nel nome non resta «None».
+    def test_nome_file_valore_vuoto_cade_coi_separatori(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for vuoto in (None, "", "  "):
+            context = {"ddt": {"numero": vuoto, "anno": 2026}}
+            for pattern, atteso in (
+                ("ddt-{ddt[numero]}.pdf", "ddt.pdf"),
+                ("ddt-{ddt[numero]}-{ddt[anno]}.pdf", "ddt-2026.pdf"),
+                ("{ddt[numero]}-ddt.pdf", "ddt.pdf"),
+                ("{ddt[numero]}.pdf", "BOLLA.pdf"),
+                ("{ddt[numero]}", "BOLLA.pdf"),
+            ):
+                with self.subTest(vuoto=vuoto, pattern=pattern):
+                    template = {**template_row(file_name_pattern=pattern), "codice": "BOLLA"}
+                    self.assertEqual(svc._format_nome_file(template, context), atteso)
+
+    # 12d. Il prefisso o il suffisso del registro puo' portare una barra: il
+    #      numero resta intero e leggibile. Lo zero e' un valore, non un vuoto.
+    def test_nome_file_caratteri_vietati_diventano_trattini(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for numero, atteso in (
+            ("12/2026", "fattura-12-2026.pdf"),
+            ("A\\12:B", "fattura-A-12-B.pdf"),
+            ("7\r\n8", "fattura-7--8.pdf"),
+            ("Però 5", "fattura-Però 5.pdf"),
+            (0, "fattura-0.pdf"),
+        ):
+            with self.subTest(numero=numero):
+                template = template_row(file_name_pattern="fattura-{numero}.pdf")
+                self.assertEqual(svc._format_nome_file(template, {"numero": numero}), atteso)
+
+    # 12e. Il codice del template e' testo libero: quando fa da nome si pulisce
+    #      come il resto, sia senza pattern sia col pattern che si svuota.
+    def test_nome_file_dal_codice_del_template_senza_caratteri_vietati(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for pattern in (None, "", "{numero}.pdf", "{numero}"):
+            with self.subTest(pattern=pattern):
+                template = {
+                    **template_row(), "file_name_pattern": pattern, "codice": "DDT/2026",
+                }
+                self.assertEqual(
+                    svc._format_nome_file(template, {"numero": None}), "DDT-2026.pdf",
+                )
+
+    # 12f. Il file e' sempre un PDF: l'estensione c'e' anche se il pattern non
+    #      la scrive, e un punto nel numero non passa per estensione.
+    def test_nome_file_ha_sempre_estensione_pdf(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for pattern, atteso in (
+            ("ddt-{numero}", "ddt-A.12.pdf"),
+            ("ddt-{numero}.PDF", "ddt-A.12.PDF"),
+        ):
+            with self.subTest(pattern=pattern):
+                template = template_row(file_name_pattern=pattern)
+                self.assertEqual(svc._format_nome_file(template, {"numero": "A.12"}), atteso)
+
 
 # =====================================================================
 # Tipo file lookup
@@ -946,7 +1082,7 @@ class AggiungiAllegatiTests(SimpleTestCase):
         }]
         with patch_scope(None):
             with _patch_transaction_atomic_noop():
-                result = svc.aggiungi_allegati(make_user(), 99, allegati)
+                result = svc.aggiungi_allegati(make_user(), 99, allegati, **SORGENTE)
 
         self.assertEqual(result["documento_id"], 99)
         self.assertEqual(len(result["allegati"]), 1)
@@ -976,7 +1112,7 @@ class AggiungiAllegatiTests(SimpleTestCase):
         }]
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.aggiungi_allegati(make_user(), 999, allegati)
+                svc.aggiungi_allegati(make_user(), 999, allegati, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
         repo.create_documento_generato_file.assert_not_called()
         storage.write.assert_not_called()
@@ -993,7 +1129,7 @@ class AggiungiAllegatiTests(SimpleTestCase):
         _mock_params(svc)
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.aggiungi_allegati(make_user(), 99, [])
+                svc.aggiungi_allegati(make_user(), 99, [], **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_VALIDATION")
         repo.create_documento_generato_file.assert_not_called()
         storage.write.assert_not_called()

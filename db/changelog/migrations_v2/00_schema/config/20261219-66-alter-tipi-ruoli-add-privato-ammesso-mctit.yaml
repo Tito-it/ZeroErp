@@ -1,0 +1,68 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TIPO DI RUOLO DICE SE AMMETTE IL PRIVATO
+#   config.tipi_ruoli.privato_ammesso boolean NOT NULL DEFAULT true.
+#   Brief: brief-db-reseller §6.6.7, §6.6.8 (D-R-32 e D-R-33 (a) di Tid, 2026-12-20).
+#
+# -- PERCHE' UNA COLONNA E NON LA MATRICE ---------------------------------
+#   La matrice config.tipi_ruoli_nature_ammesse lavora sulle macro-tipologie
+#   (PF, PG, ENC): togliere PF al reseller escluderebbe anche la ditta
+#   individuale, che resta ammessa. Il privato si distingue solo sulla natura
+#   di dettaglio, e il DB ha gia' il concetto: anagrafiche.fn_natura_e_privato.
+#   Il flag dice la sola regola che manca («questo ruolo non si da' a un
+#   privato»); la funzione che la compone con la matrice nasce in -67, e la
+#   leggono guard, check del cambio di natura e iscrizione.
+#
+# -- IL VALORE ------------------------------------------------------------
+#   Default true: il comportamento di oggi per ogni ruolo. Il valore vero sta
+#   nel CSV di seed (80_data/sql/config/tipi_ruoli.csv, mirror 20250812-02):
+#   false per il reseller (RE). I ruoli gia' nati su un privato quando il
+#   reseller prende il flag li cerca 80_data/20261219-70, che ferma la
+#   migrazione con l'elenco (D-R-35); gira una volta. Un flag spento dopo vale
+#   per i ruoli che nascono e per i cambi di natura, non tocca quelli che
+#   esistono.
+#   NOT NULL col default: le righe di oggi lo prendono all'ALTER, e un INSERT
+#   di 80_data piu' vecchio che non nomina la colonna resta valido (§11.14).
+# ------------------------------------------------------------
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-66-alter-tipi-ruoli-add-privato-ammesso-mctit.yaml
+  - changeSet:
+      id: 20261219-66-alter-tipi-ruoli-add-privato-ammesso
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.tipi_ruoli.privato_ammesso: il tipo di ruolo si da' anche a un privato
+        (anagrafiche.fn_natura_e_privato). Default true; false per il reseller, dal CSV di seed.
+        Brief: brief-db-reseller §6.6.8 (D-R-32, D-R-33).
+      preConditions:
+        - onFail: HALT
+        - and:
+            - tableExists:
+                schemaName: config
+                tableName: tipi_ruoli
+            - not:
+                - columnExists:
+                    schemaName: config
+                    tableName: tipi_ruoli
+                    columnName: privato_ammesso
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.tipi_ruoli
+                  ADD COLUMN privato_ammesso boolean NOT NULL DEFAULT true;
+              COMMENT ON COLUMN config.tipi_ruoli.privato_ammesso IS
+                  'Il ruolo si da'' anche a un privato, cioe'' a un soggetto la cui natura di dettaglio anagrafiche.fn_natura_e_privato riconosce (la persona fisica senza partita IVA; la ditta individuale non e'' un privato). false: il ruolo non nasce su un privato e un soggetto che lo ha non diventa privato. Si compone con la matrice delle macro-tipologie (config.tipi_ruoli_nature_ammesse) in anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo, l''unica che lo legge: la chiamano il guard della nascita del ruolo, la check del cambio di natura e la domanda d''iscrizione. Il valore sta nel seed.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: ALTER TABLE config.tipi_ruoli DROP COLUMN IF EXISTS privato_ammesso;

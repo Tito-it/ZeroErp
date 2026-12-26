@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_vesti_della_porta.md" %}
 # ⚙️ Funzione `fn_vesti_della_porta`
 
 ```sql

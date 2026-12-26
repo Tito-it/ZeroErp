@@ -395,7 +395,7 @@ _ESERCIZI: dict[str, Esercizio] = {
         dove="anagrafiche/db/soggetti_repository.py::list_soggetti",
         chiama=lambda ob, od: _r(
             "apps.anagrafiche.db.soggetti_repository", "SoggettiRepository"
-        ).list_soggetti(limit=1, offset=0, **_ordine(ob, od)),
+        ).list_soggetti(emittente_ids=None, limit=1, offset=0, **_ordine(ob, od)),
     ),
     "anagrafiche.emittenti_fiscali": Esercizio(
         dove="anagrafiche/db/emittenti_fiscali_repository.py::list_emittenti_fiscali",
@@ -978,7 +978,7 @@ _ESERCIZI: dict[str, Esercizio] = {
         dove="ui/db/ui_admin_repository.py::list_preset_by_lista",
         chiama=lambda ob, od: _r(
             "apps.ui.db.ui_admin_repository", "UiAdminRepository"
-        ).list_preset_by_lista(_ID_FINTO),
+        ).list_preset_by_lista(_ID_FINTO, emittente_ids=[_ID_FINTO]),
     ),
     "ui.lista_colonna_permesso": Esercizio(
         dove="ui/db/ui_admin_repository.py::list_permessi_by_lista",

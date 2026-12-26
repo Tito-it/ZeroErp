@@ -26,18 +26,60 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
 from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.payload_validators import optional_int
 from apps.core.api.refresh_cookie import handle_post_json_con_refresh, leggi_refresh_cookie
 from apps.core.api.success_responses import success_response
-from apps.core.services.auth_constants import JWT_CLAIM_EMITTENTE_ATTIVO_ID
+from apps.core.api.token_serializers import RefreshDiSessione
+from apps.core.services.auth_constants import (
+    JWT_CLAIM_EMITTENTE_ATTIVO_ID,
+    JWT_CLAIM_IDENTITA_ID,
+    JWT_CLAIM_SID,
+)
+from apps.core.services.auth_helpers import extract_identita_id_from_request
 from apps.core.services.emittente_attivo_service import EmittenteAttivoService
+from apps.core.services.request_context import sid_corrente
+from apps.core.services.revoca_token import lucchetto_sessioni
 from apps.core.services.service_errors import ServiceError
 from apps.core.api.endpoint_helpers import utente_autenticato_id
 
 E_EMITTENTE_ATTIVO_TOKEN = "E_EMITTENTE_ATTIVO_TOKEN"  # noqa: S105 — codice errore, non un segreto
+
+
+# Scopo: Il refresh del cookie, se è quello della sessione che chiama: stesso
+#        utente, stessa sessione (`sid`), stessa veste dell'access. L'access dice
+#        chi sei, il refresh è un dato in ingresso: senza il confronto si
+#        farebbe riscrivere il claim scelto qui a un'altra sessione, anche
+#        dello stesso utente in un'altra veste.
+#        Un refresh scaduto, revocato o già ruotato lo rifiuta il costruttore.
+def _refresh_della_sessione(request: Request, refresh_str: str) -> RefreshDiSessione:
+    try:
+        # SimpleJWT annota `Token | None`, ma il costruttore accetta (e
+        # decodifica) la stringa del token.
+        refresh = RefreshDiSessione(refresh_str)  # type: ignore[arg-type]
+    except TokenError as exc:
+        raise ServiceError(
+            code=E_EMITTENTE_ATTIVO_TOKEN,
+            message="Sessione non più valida: rifai il login.",
+            detail=str(exc),
+        ) from exc
+    del_refresh = (
+        str(refresh.get("user_id")),
+        str(refresh.get(JWT_CLAIM_SID) or ""),
+        str(refresh.get(JWT_CLAIM_IDENTITA_ID)),
+    )
+    dell_access = (
+        str(utente_autenticato_id(request)),
+        sid_corrente(request) or "",
+        str(extract_identita_id_from_request(request)),
+    )
+    if del_refresh != dell_access:
+        raise ServiceError(
+            code=E_EMITTENTE_ATTIVO_TOKEN,
+            message="Sessione non coerente con l'utente autenticato.",
+        )
+    return refresh
 
 
 class EmittenteAttivoView(DomainAPIView):
@@ -110,6 +152,11 @@ class EmittenteAttivoView(DomainAPIView):
     #        envelope uniformi. Niente `require_idempotency_key`: l'operazione
     #        è idempotente per costruzione (UPSERT della preferenza + claim
     #        riscritto), come per gli altri endpoint della famiglia token.
+    # ⛔ Il refresh si legge e si RUOTA sotto il lucchetto delle sessioni, come
+    #    nel rinnovo (B-4 di brief-be-fe-db-verifica-sicurezza-2026-12): fino al
+    #    2026-12-25 il token riscritto teneva il `jti` di prima, quindi il
+    #    vecchio restava buono accanto al nuovo, e una revoca nello stesso
+    #    istante poteva perdere il confronto.
     # ⭐ Il refresh viaggia nel cookie HttpOnly, in entrata e in uscita (brief
     #    sicurezza §2, 2026-09-28): il corpo porta il solo `access`.
     def post(self, request: Request) -> JsonResponse:
@@ -132,34 +179,16 @@ class EmittenteAttivoView(DomainAPIView):
                     message="Refresh token richiesto per applicare il cambio emittente.",
                     detail="Nessun cookie di refresh nella richiesta.",
                 )
-            try:
-                # SimpleJWT annota `Token | None`, ma il costruttore accetta (e
-                # decodifica) la stringa del token.
-                refresh = RefreshToken(refresh_str)  # type: ignore[arg-type]
-            except TokenError as exc:
-                raise ServiceError(
-                    code=E_EMITTENTE_ATTIVO_TOKEN,
-                    message="Sessione non più valida: rifai il login.",
-                    detail=str(exc),
-                ) from exc
-
-            # Guard anti-scambio: il refresh presentato deve essere dell'utente
-            # autenticato. L'access token dice chi sei, il refresh nel cookie è un
-            # dato in ingresso — senza questo confronto si potrebbe far riemettere
-            # a un token altrui il claim scelto qui.
-            if int(refresh.get("user_id", 0)) != utente_autenticato_id(request):
-                raise ServiceError(
-                    code=E_EMITTENTE_ATTIVO_TOKEN,
-                    message="Sessione non coerente con l'utente autenticato.",
-                )
-
-            # Claim aggiornato sul refresh; SimpleJWT lo copia sull'access.
-            # Modalità globale = claim RIMOSSO, non messo a null: l'assenza è la
-            # convenzione con cui `set_jwt_gucs` lascia la GUC vuota.
-            if attivo is None:
-                refresh.payload.pop(JWT_CLAIM_EMITTENTE_ATTIVO_ID, None)
-            else:
-                refresh[JWT_CLAIM_EMITTENTE_ATTIVO_ID] = int(attivo)
+            with lucchetto_sessioni(utente_autenticato_id(request)):
+                refresh = _refresh_della_sessione(request, refresh_str)
+                # Claim aggiornato sul refresh; SimpleJWT lo copia sull'access.
+                # Modalità globale = claim RIMOSSO, non messo a null: l'assenza è
+                # la convenzione con cui `set_jwt_gucs` lascia la GUC vuota.
+                if attivo is None:
+                    refresh.payload.pop(JWT_CLAIM_EMITTENTE_ATTIVO_ID, None)
+                else:
+                    refresh[JWT_CLAIM_EMITTENTE_ATTIVO_ID] = int(attivo)
+                refresh.ruota()
 
             return {
                 # ⚠️ `con_perimetro=False`, non «senza user»: la chiave

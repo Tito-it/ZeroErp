@@ -1,77 +1,75 @@
-# vw_audit_sources
+## 📘 Documentazione Concettuale – Vista `script.vw_audit_sources`
 
-### Scopo
-
-Vista pubblica delle "tabelle audit-abili" esposte dal drawer admin
-([AuditLogView](/dev/work-done/2026/analisi-refactor.frontend-amm-software))
-(Fase 5 P1 2026-04-29). Sostituisce la lista hardcoded oggi in
-`apps.amm_software.db.amm_software_repository._AUDIT_TABLES`
-e le costanti FE `buildAuditTabellaOptions`.
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> - [Guida Audit e Tracciabilità](/guide/audit-e-tracciabilita)
-> - [audit_sources](/dbzero/dbops/manual/audit_sources) — tabella sottostante
-> - [fn_audit_summary](/dbzero/script/manual/fn_audit_summary) — usa la tabella per dispatch dinamico
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [dbops.audit_sources](/dbzero/dbops/tabelle/audit_sources) — il registro delle sorgenti, da cui la vista legge
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_audit_summary](/dbzero/script/funzioni/fn_audit_summary) — il diff di una versione, chiamato col codice della sorgente
+>
+> Guide:
+>
+> * [Audit e tracciabilità](/guide/audit-e-tracciabilita) — il registro delle modifiche visto dall'amministrazione
 
-## Schema
+---
 
-`script` (cross-dominio, contratto API).
+### 🎯 Scopo Principale
 
-## Definizione
+`script.vw_audit_sources` elenca le sorgenti attive del registro delle modifiche: le tabelle di storico che
+l'amministrazione può consultare, ciascuna col suo codice, la chiave di traduzione dell'etichetta, l'area funzionale e il
+nome della tabella di storico.
 
-```sql
-CREATE OR REPLACE VIEW script.vw_audit_sources AS
-SELECT
-    code,
-    label_key,
-    area_funzionale
-  FROM dbops.audit_sources
- WHERE attivo = true
- ORDER BY code;
-```
+È la sede unica dell'elenco: il backend la legge per la tendina delle sorgenti e per sapere quali codici accettare, e
+l'interfaccia riceve l'elenco dal backend.
 
-## Output
+---
 
-| Colonna | Tipo | Significato |
-|---|---|---|
-| `code` | `text` | Codice stabile usato come riferimento da BE/FE (es. `'user_override_aree'`). |
-| `label_key` | `text` | Chiave i18n (es. `'amm.audit_tabella_override_aree'`). Il FE la mappa al locale. |
-| `area_funzionale` | `text` | Raggruppamento UI: `PERMESSI \| AUTH \| ANAGRAFICHE \| EMITTENTI \| FATTURAZIONE`. |
+### Il codice è l'identità, `storico_table` è il nome fisico
 
-## Cosa NON espone (deliberatamente)
+Il **codice** è l'identità logica della sorgente: l'interfaccia ci ordina e ci filtra, e `script.fn_audit_summary` lo
+riceve come argomento. Il **nome della tabella di storico** sta in `storico_table`, ed è l'unica sede autorevole: chi
+costruisce una lettura dinamica sulla tabella di storico legge questa colonna, mai il codice. I due possono coincidere,
+ma una tabella di storico rinominata li separa, e un nome ricostruito dal codice si rompe senza avviso.
 
-`storico_table` e `storico_pk_col` sono colonne tecniche di
-`dbops.audit_sources`: dispatch implementativo del framework
-storicizzazione, **non parte del contratto API**. Esporle qui
-significherebbe legarvi BE/FE e creare attrito ad eventuali rinomini
-di schema/colonne lato storico. Restano lette **solo** da
-`script.fn_audit_summary` per la dispatch dinamica.
+Il backend tiene `storico_table` per sé: non entra nella risposta della tendina, perché all'interfaccia il nome fisico
+di una tabella non serve.
 
-Se in futuro emerge un caso d'uso amministrativo/diagnostico, si
-aggiunge una `vw_audit_sources_debug` separata invece di estendere la
-pubblica.
+---
 
-## Consumer
+### Solo le sorgenti attive, in ordine di codice
 
-| Consumer | Endpoint / Codice |
-|---|---|
-| Drawer admin AuditLogView | `GET /api/v1/amm-software/lookup/audit-sources/` (Fase 5 BE) |
-| Filtro tabella sulla list view | `useGlobalLookup('amm.audit_sources')` (FE) |
-| `script.fn_audit_summary` | Internamente (legge da tabella sottostante per metadata tecnico) |
+Una sorgente spenta in `dbops.audit_sources` sparisce dalla vista, e chi la legge non deve saperne niente. La colonna
+che dice quale colonna della tabella di storico porta l'id della riga resta fuori: la usa solo `script.fn_audit_summary`,
+che legge il registro direttamente.
 
-## Caratteristiche
+---
 
-- Vista trivial (no JOIN, no calcoli): proiezione + filtro.
-- `attivo = true` filtra i record disabilitati senza che il consumer
-  debba conoscerne l'esistenza.
-- `ORDER BY code` per output deterministico.
-- Auto-aggiornata: aggiungere una riga in
-  `dbops.audit_sources` la rende immediatamente disponibile alla vista
-  (`runOnChange:true` sul loader CSV).
+### ⛔ La vista si cambia solo aggiungendo in coda
 
-## Riferimenti
+La vista si ricrea con la sostituzione, non con la cancellazione: cancellarla porterebbe via i permessi concessi ai
+ruoli dell'applicazione, e nessun changeSet li ri-concede. Per la stessa ragione una colonna nuova entra in coda.
 
-- Migration: `db/changelog/migrations_v2/20_code/script/20260429-06-create-vw-audit-sources-mctit.yaml`
-- Tabella sottostante: [dbops.audit_sources](/dbzero/dbops/manual/audit_sources)
-- Brief Fase 5: `docs/it/dev/work-done/2026/analisi-refactor.frontend-amm-software.md`
+---
+
+### Test
+
+* `db/pgtap/dbops/test-audit-sources-seed.sql` — le sorgenti del registro puntano a tabelle e colonne di storico che
+  esistono, l'area funzionale sta nel vocabolario, e la vista espone esattamente codice, etichetta, area e
+  `storico_table` (7).
+
+---
+
+### Note di migrazione
+
+* 2026-04-29 — nasce al posto dell'elenco delle sorgenti scritto a mano nel backend e nell'interfaccia.
+* 2026-09-02 — entra `storico_table`: il backend ricostruiva il nome della tabella dal codice, e la scorciatoia si era
+  rotta su una tabella di storico rinominata.
+
+---
+
+{% include-markdown "signature-core.md" %}

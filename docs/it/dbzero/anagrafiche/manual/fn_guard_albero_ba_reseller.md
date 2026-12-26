@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_albero_ba_reseller`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,8 @@
 >
 > * [anagrafiche.trgfn_billing_account_guard_albero_reseller](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_reseller) — il trigger che la chiama
 > * [anagrafiche.trgfn_billing_account_reseller_dal_padre](/dbzero/anagrafiche/funzioni/trgfn_billing_account_reseller_dal_padre) — il figlio nato senza reseller prende quello del padre
+> * [anagrafiche.fn_reseller_del_billing_account](/dbzero/anagrafiche/funzioni/fn_reseller_del_billing_account) — il reseller del padre, anche fuori dal perimetro di chi scrive
+> * [anagrafiche.fn_codice_reseller_o_nessuno](/dbzero/anagrafiche/funzioni/fn_codice_reseller_o_nessuno) — il codice del reseller nella frase del rifiuto
 > * [anagrafiche.fn_guard_albero_ba_emittente](/dbzero/anagrafiche/funzioni/fn_guard_albero_ba_emittente) — il guard gemello sull'azienda
 > * [anagrafiche.fn_assegna_reseller_billing_account](/dbzero/anagrafiche/funzioni/fn_assegna_reseller_billing_account) — il verbo che cambia la famiglia intera
 > * [anagrafiche.fn_guard_ba_reseller_azienda](/dbzero/anagrafiche/funzioni/fn_guard_ba_reseller_azienda) — l'altro guard del reseller: della sua azienda
@@ -52,6 +54,17 @@ cambiati nella stessa istruzione si giudicano già allineati, ed è così che la
 
 La funzione è `SECURITY DEFINER`: un figlio o un padre che chi scrive non vede sotto la RLS conta lo stesso, e
 così il reseller, che è sotto la row level security della sua azienda.
+
+---
+
+### Le due funzioni di servizio
+
+* `anagrafiche.fn_reseller_del_billing_account` dà il reseller di un billing account, o `NULL` se non ne ha o se il
+  billing account non esiste. La chiama il trigger che dà al figlio il reseller del padre. È `SECURITY DEFINER`: il
+  figlio eredita il reseller anche da un padre che chi scrive non vede.
+* `anagrafiche.fn_codice_reseller_o_nessuno` dà il testo per la frase del rifiuto: il codice del reseller, «nessuno»
+  se manca, il suo id se la riga non si vede. Non solleva errori. La chiama questo guard, che è `SECURITY DEFINER` e
+  vede tutte le righe; chiamata da altri legge col perimetro di chi chiama.
 
 ---
 

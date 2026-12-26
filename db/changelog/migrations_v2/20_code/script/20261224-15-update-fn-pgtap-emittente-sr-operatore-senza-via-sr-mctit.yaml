@@ -1,0 +1,99 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_pgtap_emittente_sr_operatore NON NOMINA PIU' L'ADATTATORE via_sr
+#   Brief: brief-db-revisione-script §5.4 (Q-S-1, passo 3).
+#
+#   Il commento di testa del corpo diceva che la traduzione emittente ->
+#   soggetto_ruolo e' «la stessa che fa script.fn_scope_ef_whitelist_via_sr in
+#   senso inverso». 20261224-16 ritira quell'adattatore, e la sua preCondition
+#   pretende che nessun corpo lo nomini: il commento passa al nome che resta, il
+#   modo soggetto_ruolo di script.fn_resolve_emittente_fiscale_id.
+#
+#   Nessun cambio di comportamento: la SELECT e' la stessa. Cambia la
+#   dichiarazione, che torna ancorata: RETURNS era bigint nudo, ed e' la colonna
+#   che la funzione restituisce (anagrafiche.emittenti_fiscali.soggetto_ruolo_id).
+#   Stesso tipo risolto: CREATE OR REPLACE lo accetta.
+#   Il COMMENT resta quello che c'e' (CREATE OR REPLACE lo conserva): lo riscrive
+#   il giro dei metadati dello schema script.
+#
+# La rollback rimette il corpo trovato (vivo di dbdev, 2026-12-24).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-15-update-fn-pgtap-emittente-sr-operatore-senza-via-sr-mctit.yaml
+
+  - changeSet:
+      id: 20261224-15-update-fn-pgtap-emittente-sr-operatore-senza-via-sr
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_pgtap_emittente_sr_operatore: il commento del corpo non nomina piu'
+        script.fn_scope_ef_whitelist_via_sr, che si ritira; RETURNS ancorato alla colonna.
+        Nessun cambio di comportamento. Brief: brief-db-revisione-script §5.4, Q-S-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_pgtap_emittente_sr_operatore()
+               RETURNS anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: dare a una fixture pgTAP il soggetto_ruolo
+                  --   dell'emittente su cui l'operatore corrente puo'
+                  --   davvero scrivere, per le tabelle che usano la
+                  --   convenzione SR invece di emittente_fiscale_id.
+                  -- Uso, al posto di lasciare la colonna a NULL:
+                  --   emittente_soggetto_ruolo_id =
+                  --     script.fn_pgtap_emittente_sr_operatore()
+                  --
+                  -- Si appoggia alla compagna invece di riscriverne la
+                  -- scelta: la logica di «quale emittente» sta in un posto
+                  -- solo, qui c'e' solo la traduzione 1:1 verso il
+                  -- soggetto_ruolo, la stessa che fa in senso inverso
+                  -- script.fn_resolve_emittente_fiscale_id col modo
+                  -- soggetto_ruolo.
+                  SELECT ef.soggetto_ruolo_id
+                    FROM anagrafiche.emittenti_fiscali ef
+                   WHERE ef.id = script.fn_pgtap_emittente_operatore();
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_pgtap_emittente_sr_operatore()
+               RETURNS anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: dare a una fixture pgTAP il soggetto_ruolo
+                  --   dell'emittente su cui l'operatore corrente puo'
+                  --   davvero scrivere, per le tabelle che usano la
+                  --   convenzione SR invece di emittente_fiscale_id.
+                  --   Brief: brief-db-pgtap-runner-rls-baseline §26.
+                  -- Uso, al posto di lasciare la colonna a NULL:
+                  --   emittente_soggetto_ruolo_id =
+                  --     script.fn_pgtap_emittente_sr_operatore()
+                  --
+                  -- Si appoggia alla compagna invece di riscriverne la
+                  -- scelta: la logica di «quale emittente» sta in un posto
+                  -- solo, qui c'e' solo la traduzione 1:1 verso il
+                  -- soggetto_ruolo, la stessa che fa
+                  -- script.fn_scope_ef_whitelist_via_sr in senso inverso.
+                  SELECT ef.soggetto_ruolo_id
+                    FROM anagrafiche.emittenti_fiscali ef
+                   WHERE ef.id = script.fn_pgtap_emittente_operatore();
+              $function$;

@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI INDIRIZZI DEI RUOLI CHE LA NATURA NUOVA VIETA, DI TUTTE LE AZIENDE
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# anagrafiche.fn_check_cambio_natura_soggetto li contava da INVOKER: sotto la policy degli
+# indirizzi direbbe «nessun ostacolo» quando l'ostacolo e' del cliente di un'altra azienda.
+# Il conteggio esce in una DEFINER, come anagrafiche.fn_titoli_iva_non_ammessi_conta. La check
+# resta INVOKER: i titoli «visibili» sono quelli di chi chiama.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-06-create-fn-indirizzi-ruoli-non-ammessi-conta-mctit.yaml
+
+  - changeSet:
+      id: 20261226-06-create-fn-indirizzi-ruoli-non-ammessi-conta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta: quanti indirizzi dei ruoli del soggetto sono di un
+        tipo che la natura non ammette.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(
+                  p_soggetto_id                anagrafiche.soggetti_ruoli.soggetto_id%TYPE,
+                  p_tipo_soggetto_dettaglio_id config.tipi_soggetto_dettaglio.id%TYPE)
+              RETURNS TABLE (
+                  quanti integer,  -- un conteggio: nessuna colonna di cui sia il riflesso
+                  tipo   config.tipi_indirizzi.descrizione%TYPE,
+                  ruolo  config.tipi_ruoli.descrizione%TYPE)
+              LANGUAGE sql
+              STABLE SECURITY DEFINER ROWS 1
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  -- Scopo: gli indirizzi dei ruoli del soggetto di un tipo che la natura
+                  --   non ammette, in ogni azienda: quanti, e tipo e ruolo del primo.
+                  SELECT count(*)::integer,
+                         (array_agg(ti.descrizione ORDER BY ti.id, i.id))[1],
+                         (array_agg(tr.descrizione ORDER BY ti.id, i.id))[1]
+                    FROM anagrafiche.indirizzi i
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = i.soggetto_ruolo_id
+                    JOIN config.tipi_ruoli tr          ON tr.id = sr.tipo_ruolo_id
+                    JOIN config.tipi_indirizzi ti      ON ti.id = i.tipo_indirizzo_id
+                   WHERE sr.soggetto_id = p_soggetto_id
+                     AND NOT anagrafiche.fn_tipo_indirizzo_ammesso_per_natura(
+                                 p_tipo_soggetto_dettaglio_id, i.tipo_indirizzo_id,
+                                 script.fn_data_operativa())
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(anagrafiche.soggetti_ruoli.soggetto_id%TYPE, config.tipi_soggetto_dettaglio.id%TYPE) IS
+                'Gli indirizzi dei ruoli del soggetto, in ogni azienda, di un tipo che la natura di dettaglio data non ammette (anagrafiche.fn_tipo_indirizzo_ammesso_per_natura): una riga con quanti sono, e tipo e ruolo del primo per tipo e per riga; quanti = 0 se non ce ne sono. SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e chi cambia la natura non vedrebbe gli indirizzi del ruolo cliente di un''altra azienda. La legge anagrafiche.fn_check_cambio_natura_soggetto.';
+
+              REVOKE ALL ON FUNCTION anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(anagrafiche.soggetti_ruoli.soggetto_id%TYPE, config.tipi_soggetto_dettaglio.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(anagrafiche.soggetti_ruoli.soggetto_id%TYPE, config.tipi_soggetto_dettaglio.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta(anagrafiche.soggetti_ruoli.soggetto_id%TYPE, config.tipi_soggetto_dettaglio.id%TYPE);

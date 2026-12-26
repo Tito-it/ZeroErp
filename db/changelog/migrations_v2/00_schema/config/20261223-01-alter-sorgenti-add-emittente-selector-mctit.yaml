@@ -1,0 +1,84 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'EMITTENTE NEL CATALOGO DELLE SORGENTI: emittente_selector
+#   Brief: brief-db-revisione-script §4.4 (Q-S-5, lotto A; D-SU-1, D-SU-2).
+#
+# «Chi emette questo documento» si leggeva dalla PRESENZA di una colonna, in un ordine
+#   scritto nel corpo di script.fn_get_sorgente_emittente_sr_id. La controparte, le altre
+#   parti, il numero e la data si dichiarano gia' nel catalogo: l'emittente era la sola parte
+#   indovinata. Si dichiara anche lei, accanto a controparte_selector.
+#
+# La colonna dichiarata porta l'emittente per una di tre strade, e quale lo dice la sua FK
+#   (script.fn_sorgente_colonna_parte), non il nome:
+#     * un emittente fiscale: FK ad anagrafiche.emittenti_fiscali.id;
+#     * un ruolo: FK a una colonna che e' FK di anagrafiche.soggetti_ruoli.id (la colonna
+#       emittente_soggetto_ruolo_id di commesse, fatture e distinte punta ad
+#       anagrafiche.emittenti_fiscali.soggetto_ruolo_id);
+#     * un conto: FK ad anagrafiche.billing_account.id, e l'emittente e' quello del conto
+#       (consumi, ricevuta). Puo' essere la stessa colonna della controparte (D-SU-2).
+# NULL = il tipo non dichiara chi lo emette (acquisti, magazzino, evento d'asset): il
+#   lettore solleva E_SORG_CONF, non risponde NULL (D-SU-1). Nessun NOT NULL.
+# I CHECK sono di sola forma. Che la colonna esista e abbia una FK di quelle lo asserisce
+#   config/test-grammatica-catalogo-sorgenti-entita-v1; lo stesso test vuole la dichiarazione
+#   su ogni tipo la cui target_table ha una FK ad anagrafiche.emittenti_fiscali.
+# I valori li porta il CSV (80_data, 20251002-21), che gira dopo.
+#
+# Rollback: la colonna e i due CHECK si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261223-01-alter-sorgenti-add-emittente-selector-mctit.yaml
+
+  - changeSet:
+      id: 20261223-01-alter-sorgenti-add-emittente-selector
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Aggiunge config.sorgenti.emittente_selector: la colonna della target_table che porta chi
+        emette il documento. I valori dal CSV. Brief: brief-db-revisione-script §4.4 (Q-S-5).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.sorgenti
+                  ADD COLUMN emittente_selector character varying(63);
+
+              ALTER TABLE config.sorgenti
+                  ADD CONSTRAINT chk_sorgenti_emittente_selector_identificatore
+                      CHECK (emittente_selector IS NULL OR emittente_selector::text ~ '^[a-z_][a-z0-9_]*$'),
+                  ADD CONSTRAINT chk_sorgenti_emittente_sotto_documento
+                      CHECK (emittente_selector IS NULL OR target_table IS NOT NULL);
+
+              COMMENT ON COLUMN config.sorgenti.emittente_selector IS
+                  'Il nome della colonna della target_table che porta CHI EMETTE il documento. Che cosa '
+                  'porti lo dice la sua FK, non il nome: un emittente fiscale (FK ad '
+                  'anagrafiche.emittenti_fiscali.id), un ruolo (FK a una colonna che e'' FK di '
+                  'anagrafiche.soggetti_ruoli.id, come anagrafiche.emittenti_fiscali.soggetto_ruolo_id) '
+                  'oppure un conto (FK ad anagrafiche.billing_account.id: l''emittente e'' quello del '
+                  'conto, e la colonna puo'' essere la stessa della controparte). NULL = il tipo non '
+                  'dichiara chi lo emette, e chi lo chiede riceve E_SORG_CONF. Non si legge dalla presenza '
+                  'di una colonna: si dichiara, come controparte_selector. La legge '
+                  'script.fn_get_sorgente_emittente_sr_id, che solleva E_SORG_CONF se la colonna non esiste '
+                  'o non ha una FK di quelle; lo asserisce sul seed '
+                  'config/test-grammatica-catalogo-sorgenti-entita-v1, che vuole la dichiarazione su ogni '
+                  'tipo la cui target_table ha una FK ad anagrafiche.emittenti_fiscali. Il valore sta nel '
+                  'CSV 80_data/sql/config/sorgenti.csv.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.sorgenti
+                  DROP CONSTRAINT IF EXISTS chk_sorgenti_emittente_sotto_documento,
+                  DROP CONSTRAINT IF EXISTS chk_sorgenti_emittente_selector_identificatore,
+                  DROP COLUMN IF EXISTS emittente_selector;

@@ -32,8 +32,8 @@ AS $function$
 --   Prima riga: script.fn_guard_azione('registra_magazzino'), lo stesso
 --   permesso che il backend chiede all'endpoint. SECURITY DEFINER del
 --   proprietario: l'app non chiama piu' la primitiva, la chiama il verbo.
---   La RLS dei documenti qui non vale: il perimetro lo rimette il predicato
---   della policy (fn_scope_ef_whitelist_via_magazzino) nella WHERE del
+--   La RLS dei documenti qui non vale: il perimetro lo rimette
+--   script.fn_scope_ef_via (modo magazzino) nella WHERE del
 --   FOR UPDATE — fuori perimetro resta NON TROVATO, e senza lock.
 DECLARE
     v_utente       config.user_override_azioni.auth_user_id%TYPE;
@@ -68,7 +68,7 @@ BEGIN
       INTO v_magazzino_id, v_data, v_stato
       FROM magazzino.inventari i
      WHERE i.id = p_inventario_id
-       AND script.fn_scope_ef_whitelist_via_magazzino(v_utente, i.magazzino_id)
+       AND script.fn_scope_ef_via(v_utente, 'magazzino', i.magazzino_id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_posta_inventario',
@@ -169,7 +169,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_posta_inventario(p_inventario_id bigint)
-IS 'VERBO: registra un inventario confermato. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: è la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE con il predicato della policy (script.fn_scope_ef_whitelist_via_magazzino), e fuori perimetro è E_MAG_DOCUMENTO_NON_TROVATO, senza lock. Poi prende i lucchetti di tutti gli articoli contati (magazzino.fn_prendi_lucchetti_registro) e chiede se si può registrare a script.fn_check_documento_interno_registrabile, di cui solleva il primo motivo. Legge il piano (magazzino.fn_inventario_piano), scrive qta_sistema su ogni riga e registra quelle con differenza attraverso la primitiva: causale del piano, provenienza INVENTARIO con la riga, costo della riga solo su un''entrata, data del movimento l''ultimo istante del giorno dell''inventario. Il valore va alla media corrente, non a quella del giorno contato. Alla fine porta la testata a POSTED: da lì gli articoli contati non accettano più movimenti fino a quel giorno (script.fn_check_registro_chiuso). Una transazione sola: se una riga fallisce non resta niente. Ritorna (movimento_id, riga_id, qta) per ogni riga registrata.';
+IS 'VERBO: registra un inventario confermato. Prima riga: script.fn_guard_azione(utente, ''registra_magazzino''), lo stesso permesso dell''endpoint (E_PERMESSO_NEGATO, anche senza utente). SECURITY DEFINER del proprietario con search_path bloccato: è la sola strada verso la primitiva. La RLS qui non vale: la testata si prende FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo magazzino), e fuori perimetro è E_MAG_DOCUMENTO_NON_TROVATO, senza lock. Poi prende i lucchetti di tutti gli articoli contati (magazzino.fn_prendi_lucchetti_registro) e chiede se si può registrare a script.fn_check_documento_interno_registrabile, di cui solleva il primo motivo. Legge il piano (magazzino.fn_inventario_piano), scrive qta_sistema su ogni riga e registra quelle con differenza attraverso la primitiva: causale del piano, provenienza INVENTARIO con la riga, costo della riga solo su un''entrata, data del movimento l''ultimo istante del giorno dell''inventario. Il valore va alla media corrente, non a quella del giorno contato. Alla fine porta la testata a POSTED: da lì gli articoli contati non accettano più movimenti fino a quel giorno (script.fn_check_registro_chiuso). Una transazione sola: se una riga fallisce non resta niente. Ritorna (movimento_id, riga_id, qta) per ogni riga registrata.';
 ```
 
 </div>

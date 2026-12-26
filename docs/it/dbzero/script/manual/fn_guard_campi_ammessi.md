@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_campi_ammessi`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -20,7 +20,7 @@
 
 Il controllo dei **campi facoltativi** che una porta di scrittura riceve tutti insieme: devono essere un oggetto, e ogni campo deve stare nella lista che la porta ammette.
 
-È la sede unica di una regola che quindici porte, in tre domini, ripetevano uguale: i building block di nascita, i verbi di modifica di magazzino, la scrittura dei profili d'accesso e degli override, l'elemento di un indirizzo.
+È la sede unica di una regola che le porte ripetevano uguale. Lo chiamano i building block di nascita delle anagrafiche e di magazzino, i verbi di scrittura di magazzino e dei pagamenti, la scrittura dei profili d'accesso e delle eccezioni dell'utente, l'elemento di un indirizzo.
 
 ---
 

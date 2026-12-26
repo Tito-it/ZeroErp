@@ -29,7 +29,7 @@ from apps.config.sorgenti import (
 from apps.core.db._helpers import richiedi_codice_a_vocabolario
 from apps.core.services.fuso_aziendale import oggi_aziendale
 from apps.core.api.constants import DEFAULT_LIMIT, MAX_LIMIT
-from apps.core.services.payload_helpers import translate_db_errors
+from apps.core.services.payload_helpers import PayloadValidator, translate_db_errors
 from apps.core.services.capability_blob import capabilities_o_vuoto
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import (
@@ -40,6 +40,7 @@ from apps.core.services.list_helpers import (
 from apps.core.services.parameter_service import ParameterService
 from apps.core.services.partitioned_note_service import contatori_documento
 from apps.core.services.testata_guard import pagina_dopo_testata
+from apps.vendite.db.correzioni_fatture_repository import CorrezioniFattureRepository
 from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.note_repositories import NOTE_REPO_FATTURA
 from apps.vendite.db.vendite_repository import (
@@ -1335,36 +1336,19 @@ def fn_riporta_attivita_da_emettere(
 #    elenco vuoto che passasse darebbe «zero attivita' riportate», cioe' un
 #    messaggio identico a quello di un'operazione riuscita che non aveva niente
 #    da fare — la stessa forma di silenzio che questo cantiere sta chiudendo.
+# Dedup: due volte lo stesso id e' la stessa riga, e la madre lo tratterebbe una
+# volta sola, ma il conteggio a video direbbe un numero diverso da quello che si
+# e' spuntato.
 def _valida_ids_riporto(ids: object, *, function_name: str) -> list[int]:
-    ErrorManager.require(
-        isinstance(ids, list) and len(ids) > 0,
-        code="E_VENDITE_VALIDATION",
-        message="Selezionare almeno un'attivita' da riportare.",
-        detail="attivita_fatturabili_ids deve essere una lista non vuota.",
-        context={"field": "attivita_fatturabili_ids"},
+    return PayloadValidator(validation_code="E_VENDITE_VALIDATION").interi_positivi(
+        ids, campo="attivita_fatturabili_ids",
+        vuota="Selezionare almeno un'attivita' da riportare.",
+        non_valida="Elenco di attivita' non valido.",
+        massimo=MAX_ATTIVITA_RIPORTO,
+        troppi=f"Troppe attivita' selezionate (massimo {MAX_ATTIVITA_RIPORTO}).",
+        senza_doppi=True,
         function_name=function_name,
     )
-    assert isinstance(ids, list)
-    ErrorManager.require(
-        all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids),
-        code="E_VENDITE_VALIDATION",
-        message="Elenco di attivita' non valido.",
-        detail="Ogni elemento di attivita_fatturabili_ids deve essere un intero positivo.",
-        context={"field": "attivita_fatturabili_ids"},
-        function_name=function_name,
-    )
-    ErrorManager.require(
-        len(ids) <= MAX_ATTIVITA_RIPORTO,
-        code="E_VENDITE_VALIDATION",
-        message=f"Troppe attivita' selezionate (massimo {MAX_ATTIVITA_RIPORTO}).",
-        detail=f"Ricevute {len(ids)} attivita'.",
-        context={"field": "attivita_fatturabili_ids"},
-        function_name=function_name,
-    )
-    # Dedup con ordine preservato: due volte lo stesso id e' la stessa riga, e
-    # la madre lo tratterebbe una volta sola — ma il conteggio a video direbbe
-    # un numero diverso da quello che si e' spuntato.
-    return list(dict.fromkeys(ids))
 
 
 # Scopo: Elenco dei RESIDUI di un mese di competenza — le attivita' fatturabili
@@ -2014,8 +1998,10 @@ def _testata_fattura_o_404(
 #        soggetto in tutte le aziende, con `fn_resolve_controparte_sr_id`, ora
 #        ritirata). Un contesto GUC incoerente da' zero righe, cioe' 404 qui
 #        sotto.
-#    Gli adattatori `fn_scope_*_via_fattura` non stanno piu' nelle policy
-#    (`fn_scope_ba_ownership_via_fattura` ritirata con 20261021-40).
+#    Gli adattatori `fn_scope_*_via_fattura` sono ritirati
+#    (`fn_scope_ba_ownership_via_fattura` con 20261021-40, quello del
+#    perimetro emittente con Q-S-1, 2026-12-23): la domanda su una chiave
+#    sola e' `script.fn_scope_ef_via(utente, modo, valore)`.
 #    L'ordine resta vincolante, ma per due ragioni diverse da prima:
 #      1. e' il 404 unificato — senza il cancello si restituirebbe un documento
 #         a meta' (testata assente, satelliti vuoti) invece di un errore netto;
@@ -2081,6 +2067,16 @@ def get_fattura_dettaglio(
         "errore_vivo": repository.get_giornale_errore_vivo(
             entity_type="FATTURA", entity_id=fattura_id,
         ),
+        # La bozza vuota uscita dal lotto dopo un recupero di numeri (K-15 di
+        # brief-db-fattura-numerata-non-inviata), o `None`: senza, la scheda
+        # mostra una fattura senza righe e senza numero, e non dice perche'.
+        "uscita_dal_lotto": repository.get_fattura_uscita_dal_lotto(fattura_id),
+        # La CORREZIONE tenendo numero e data: `aperta` (la traccia viva, o
+        # `None`) e i `motivi` per cui non se ne puo' aprire una, cosi' come li
+        # da' `script.fn_check_fattura_correggibile` — la stessa funzione con
+        # cui il verbo rifiuta. ⛔ Fuori da `capabilities`: quel blob e' delle
+        # `fn_available_actions_*`, e la fattura non ne ha una.
+        "correzione": CorrezioniFattureRepository().situazione(fattura_id),
         "contatori": contatori_documento(NOTE_REPO_FATTURA, fattura_id),
     }
 
@@ -2239,6 +2235,42 @@ def get_fattura_giornale(
     )
     envelope["fattura_id"] = fattura_id
     return envelope
+
+
+_FN_FATTURA_LEGAMI = "vendite.vendite_service.get_fattura_legami"
+
+
+# Scopo: I LEGAMI DI UNA FATTURA, per l'assistenza: tutto cio' che le sta
+#        attaccato, chi lo disfa e se ferma la pulizia o il recupero
+#        (brief-db-fattura-numerata-non-inviata §7, K-3). Risponde a «che cosa
+#        bisogna disfare, e chi lo fa».
+# ⛔ Non e' il pannello «Collegamenti» (`/passaggi/`, da quale documento nasce)
+#    ne' la Storia (`/giornale/`, cosa le e' successo).
+# ⛔ Si trasporta, non si giudica: le due risposte (`ferma_pulizia`,
+#    `ferma_recupero`) sono del DB, dal vocabolario
+#    `vendite.tipi_legami_fattura`. I due contatori qui sotto CONTANO le
+#    risposte arrivate, non le ricalcolano: un tipo nuovo arriva da se'.
+# 🔴 IL CANCELLO E' LA TESTATA, come per il giornale: la funzione legge sotto
+#    la RLS, e su una fattura fuori scope risponderebbe «nessun legame» invece
+#    di «non la vedi».
+def get_fattura_legami(
+    *,
+    fattura_id: int,
+    auth_user_id: int | None,
+) -> dict[str, Any]:
+    repository = VenditeRepository()
+    _testata_fattura_o_404(
+        repository, fattura_id,
+        auth_user_id=auth_user_id, function_name=_FN_FATTURA_LEGAMI,
+    )
+    righe = repository.list_fattura_legami(fattura_id)
+    return {
+        "fattura_id": fattura_id,
+        "legami": len(righe),
+        "fermano_pulizia": sum(1 for r in righe if r["ferma_pulizia"]),
+        "fermano_recupero": sum(1 for r in righe if r["ferma_recupero"]),
+        "righe": righe,
+    }
 
 
 _FN_LOTTO_GIORNALE = "vendite.vendite_service.get_lotto_giornale"

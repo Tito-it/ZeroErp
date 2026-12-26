@@ -4,8 +4,9 @@
 # Doc: Python
 # Scopo: Il cancello sulla regola «di quale emittente e' questo billing
 #        account?». La regola vive in UN posto — `script.fn_get_ba_emittente_sr_id`,
-#        interrogata dal backend attraverso `script.fn_check_ba_visible_for_emittenti`
-#        — e questo test vieta di riscriverla a mano in una query Python.
+#        che il backend confronta col perimetro con `script.fn_scope_ef_perimetro`
+#        (la composizione della policy dei BA) — e questo test vieta di
+#        riscriverla a mano in una query Python.
 #        Gira SENZA database.
 # ------------------------------------------------------------
 
@@ -16,9 +17,13 @@
    confrontare l'emittente del mapping con la whitelist `= ANY(...)`. Registro
    a ZERO.
 2. test_i_quattro_repository_delegano_ancora
-   Il verso opposto: i quattro repository con uno scope BA nominano la fn. Se
-   uno smettesse — togliendo il filtro invece di riscriverlo — il test 1
-   resterebbe verde su uno scope sparito.
+   Il verso opposto: i quattro repository con uno scope BA nominano la regola
+   del conto E il confronto col perimetro. Se uno smettesse — togliendo il
+   filtro invece di riscriverlo — il test 1 resterebbe verde su uno scope
+   sparito.
+3. test_nessuno_chiama_piu_la_fn_col_null_capovolto
+   `script.fn_check_ba_visible_for_emittenti` non ha piu' chiamanti nel
+   backend: e' la condizione perche' il DB la ritiri (B-12).
 
 ⛔ PERCHE' ESISTE. Fino al 2026-09-13 la regola stava INLINE in TRE query —
    `clienti_repository.list_clienti` e due punti di `soggetti_repository` —
@@ -86,7 +91,14 @@ _DELEGANO = (
     "backend/apps/anagrafiche/db/istanze_utility_repository.py",
     "backend/apps/anagrafiche/db/soggetti_repository.py",
 )
-_FN = "script.fn_check_ba_visible_for_emittenti("
+# Le DUE meta' della delega: la regola del conto e il confronto col perimetro
+# (NULL = tutti, vuoto = nessuno). Dal 2026-12-24 (B-2/B-12 di
+# brief-db-revisione-script): prima era `script.fn_check_ba_visible_for_emittenti`,
+# dove NULL vuol dire «nessuno» e il ramo «tutti» si riscriveva a mano davanti
+# a ogni chiamata.
+_FN_REGOLA = "script.fn_get_ba_emittente_sr_id("
+_FN_PERIMETRO = "script.fn_scope_ef_perimetro("
+_FN_RITIRATA = "fn_check_ba_visible_for_emittenti"
 
 
 class ScopeBaDelegaAllaFnTests(TestCase):
@@ -117,8 +129,9 @@ class ScopeBaDelegaAllaFnTests(TestCase):
             nuove,
             "Una query decide a mano di quale emittente e' un billing account"
             " (mapping confrontato con la whitelist). La regola vive nel DB e"
-            " ha TRE livelli: usare `script.fn_check_ba_visible_for_emittenti("
-            "<ba_id>, %s::bigint[])` come gli altri quattro repository.\n"
+            " ha TRE livelli: usare `script.fn_scope_ef_perimetro(%s::bigint[],"
+            " script.fn_get_ba_emittente_sr_id(<ba_id>))` come gli altri quattro"
+            " repository.\n"
             + "\n".join(dettaglio),
         )
 
@@ -127,10 +140,24 @@ class ScopeBaDelegaAllaFnTests(TestCase):
         root = repo_root()
         for rel in _DELEGANO:
             testo = sorgente_senza_commenti((root / rel).read_text(encoding="utf-8"))
-            self.assertIn(
-                _FN,
-                testo,
-                f"{rel} non chiama piu' `{_FN}`: o lo scope emittente sui BA e'"
-                " sparito da quella query, o e' stato riscritto altrove. In"
-                " entrambi i casi non e' questo il modo.",
-            )
+            for fn in (_FN_REGOLA, _FN_PERIMETRO):
+                self.assertIn(
+                    fn,
+                    testo,
+                    f"{rel} non chiama piu' `{fn}`: o lo scope emittente sui BA e'"
+                    " sparito da quella query, o e' stato riscritto altrove. In"
+                    " entrambi i casi non e' questo il modo.",
+                )
+
+    # 3. La fn col NULL capovolto non ha piu' chiamanti: registro a ZERO.
+    def test_nessuno_chiama_piu_la_fn_col_null_capovolto(self):
+        chiamanti = [
+            rel for rel, percorso in self._sorgenti()
+            if _FN_RITIRATA in sorgente_senza_commenti(percorso.read_text(encoding="utf-8"))
+        ]
+        self.assertEqual(
+            chiamanti, [],
+            f"`script.{_FN_RITIRATA}` tratta il perimetro NULL come «nessuno»,"
+            " al contrario del resto della famiglia: lo scope sui BA si scrive"
+            f" con `{_FN_PERIMETRO}%s::bigint[], {_FN_REGOLA}<ba_id>))`.",
+        )

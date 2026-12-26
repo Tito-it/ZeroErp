@@ -1,0 +1,128 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL SI GUARDA DENTRO UN'AZIENDA SCELTA: I DUE PREDICATI
+#   script.fn_scope_email_azienda_scelta       (l'azienda della mail e' LA azienda di chi guarda)
+#   script.fn_scope_email_consulta_perimetro   (la lettura di chi consulta tutte le mail)
+#   script.fn_scope_email_consulta_tutte       (chi guarda ha l'azione?)
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Nessuno guarda le mail di piu' aziende insieme, nemmeno il super admin:
+#   la posta di reparto e quella personale si leggono dentro un'azienda, quella
+#   in cui si sta lavorando. «Un'azienda scelta» e' un perimetro di una sola
+#   azienda: quello di chi lavora per una sola, o quello di chi ne ha scelta
+#   una per la sessione. Un perimetro senza limiti (il super admin che non ha
+#   scelto) o di piu' aziende non e' una scelta, e non mostra niente.
+#   La regola serve in due punti, la regola d'ambito e la lettura allargata di
+#   chi ha l'azione consulta_email_tutte: sta in un predicato solo, e la
+#   lettura allargata ne e' un secondo, accanto.
+# -- NOTE -----------------------------------------------------------------
+#   · Le prime due sono pure: non leggono tabelle. Le risposte su chi guarda
+#     (il perimetro, l'azione) le calcola la policy una volta per istruzione e
+#     gliele passa. La terza e' la risposta sull'azione: legge i permessi, e
+#     dichiara il suo costo.
+#   · La lettura allargata non vale per le mail di sistema, che non hanno
+#     un'azienda: quelle restano del super admin.
+#   · Il perimetro e' un array di id di aziende, come lo rende
+#     script.fn_get_emittenti_scope_pk_ids: bigint[] nudo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261219-42-create-fn-scope-email-azienda-scelta-mctit.yaml
+
+  - changeSet:
+      id: 20261219-42-create-fn-scope-email-azienda-scelta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I predicati dell'azienda scelta per la posta: l'azienda della mail e' quella in cui si lavora; la lettura di chi consulta tutte le mail, e la risposta sull'azione.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure('script.fn_scope_email_azienda_scelta(bigint[], bigint)')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_scope_email_azienda_scelta(
+                  p_perimetro            bigint[],  -- id di aziende, da script.fn_get_emittenti_scope_pk_ids
+                  p_emittente_fiscale_id config.email_outbox.emittente_fiscale_id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Scopo: l'azienda della mail e' l'azienda in cui chi guarda sta
+                  --   lavorando? Vero solo con un perimetro di UNA azienda, che e' quella
+                  --   della mail. Perimetro NULL (tutte, nessuna scelta), vuoto, o di piu'
+                  --   aziende: falso. Azienda della mail NULL: falso.
+                  SELECT COALESCE(
+                      cardinality(p_perimetro) = 1
+                      AND p_emittente_fiscale_id = ALL (p_perimetro),
+                      false)
+              $function$;
+
+              CREATE FUNCTION script.fn_scope_email_consulta_tutte(
+                  p_auth_user_id integer)  -- django.auth_user.id: lo schema dell'applicazione non si ancora
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              COST 5000
+              AS $function$
+                  -- Scopo: chi guarda ha l'azione consulta_email_tutte? Una risposta
+                  --   su CHI guarda, che le policy calcolano una volta per istruzione
+                  --   in una sottoquery non correlata. La regola dell'azione (profili,
+                  --   override, tetto d'area) e' di script.fn_check_azione_processo.
+                  -- ⚠️ COST 5000: legge le tabelle dei permessi.
+                  SELECT COALESCE(
+                      script.fn_check_azione_processo(p_auth_user_id, 'consulta_email_tutte'),
+                      false)
+              $function$;
+
+              CREATE FUNCTION script.fn_scope_email_consulta_perimetro(
+                  p_consulta_tutte       boolean,   -- una risposta su chi guarda, non una colonna
+                  p_perimetro            bigint[],  -- id di aziende, da script.fn_get_emittenti_scope_pk_ids
+                  p_ambito               config.email_outbox.ambito%TYPE,
+                  p_emittente_fiscale_id config.email_outbox.emittente_fiscale_id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Scopo: chi ha l'azione consulta_email_tutte LEGGE questa mail? Le
+                  --   mail di reparto e personali dell'azienda in cui lavora, di chiunque
+                  --   siano. Solo lettura: la usano le policy FOR SELECT. Le due risposte
+                  --   su chi guarda arrivano gia' calcolate:
+                  --     p_consulta_tutte  script.fn_scope_email_consulta_tutte(utente)
+                  --     p_perimetro       script.fn_get_emittenti_scope_pk_ids(utente)
+                  -- ⚠️ SISTEMA resta fuori: non ha un'azienda in cui guardarla.
+                  SELECT COALESCE(
+                      p_consulta_tutte
+                      AND p_ambito IN ('REPARTO', 'OPERATORE')
+                      AND script.fn_scope_email_azienda_scelta(p_perimetro, p_emittente_fiscale_id),
+                      false)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_email_consulta_tutte(integer) IS
+                  'Chi guarda ha l''azione consulta_email_tutte, cioe'' legge le mail di reparto e personali dei colleghi nella sua azienda? La regola dell''azione e'' di script.fn_check_azione_processo (profili, override, tetto d''area); questa e'' la sede del nome dell''azione per la posta. Una risposta su chi guarda: le policy di lettura la calcolano una volta per istruzione e la passano a script.fn_scope_email_consulta_perimetro. Utente NULL: false. COST 5000: legge le tabelle dei permessi.';
+              COMMENT ON FUNCTION script.fn_scope_email_azienda_scelta(bigint[], config.email_outbox.emittente_fiscale_id%TYPE) IS
+                  'La posta si guarda dentro un''azienda scelta: vero quando il perimetro di chi guarda (script.fn_get_emittenti_scope_pk_ids) e'' di una sola azienda ed e'' quella della mail. Un perimetro senza limiti (il super admin che non ha scelto un''azienda), vuoto o di piu'' aziende risponde falso, come una mail senza azienda. Sede unica della regola: la compongono script.fn_scope_email_ambito_perimetro e script.fn_scope_email_consulta_perimetro. Pura, non legge tabelle.';
+              COMMENT ON FUNCTION script.fn_scope_email_consulta_perimetro(boolean, bigint[], config.email_outbox.ambito%TYPE, config.email_outbox.emittente_fiscale_id%TYPE) IS
+                  'La lettura allargata della posta: chi ha l''azione consulta_email_tutte legge le mail di reparto e personali dei colleghi, dentro l''azienda in cui lavora (script.fn_scope_email_azienda_scelta). Solo lettura: la chiamano le policy FOR SELECT di config.email_outbox e config.email_log, che le passano le due risposte su chi guarda calcolate una volta per istruzione (l''azione, da script.fn_scope_email_consulta_tutte; il perimetro). Le mail di sistema restano fuori: non hanno un''azienda. Pura, non legge tabelle.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_email_consulta_perimetro(boolean, bigint[], character varying, bigint);
+              DROP FUNCTION IF EXISTS script.fn_scope_email_azienda_scelta(bigint[], bigint);
+              DROP FUNCTION IF EXISTS script.fn_scope_email_consulta_tutte(integer);

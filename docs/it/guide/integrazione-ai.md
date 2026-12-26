@@ -138,6 +138,8 @@ Le operazioni che modificano dati (creazione pratica, cambio stato, aggiunta not
 1. **Preview** — il tool valida i parametri e restituisce un sommario dell'operazione senza eseguirla. Il widget mostra i bottoni Conferma/Annulla.
 2. **Esecuzione** — solo dopo conferma esplicita dell'operatore, il tool esegue l'operazione reale chiamando il service di dominio.
 
+La conferma vale per **la proposta che l'operatore ha davanti**: con due proposte aperte ognuna ha il suo riepilogo e i suoi pulsanti, e si esegue una volta sola quella premuta.
+
 Se l'operatore non conferma entro 5 minuti, la conferma pendente viene scartata automaticamente.
 
 **Le letture le garantisce il database.** Ogni tool di lettura, e l'anteprima di ogni tool di scrittura, gira dentro una transazione di **sola lettura** (`transazione_sola_lettura`, catalogo BB backend). Se un tool classificato come lettura prova a scrivere — per un errore di classificazione o per un service che scrive piu' di quanto dice — lo ferma PostgreSQL (`25006`), anche dentro una funzione `SECURITY DEFINER`. Restano fuori solo l'esecuzione confermata di una scrittura e il registro `dbops.ai_query_log`.

@@ -6,13 +6,16 @@
 -- pgtap-oggi: escluso — il presidio CERCA CURRENT_DATE & co.: le parole
 --   stanno nella sua espressione regolare e nella controprova (test 4)
 -- ------------------------------------------------------------
--- Indice test (1..4)
+-- Indice test (1..5)
 --  1) nessuna funzione (plpgsql, sql, BEGIN ATOMIC) usa CURRENT_DATE & co.
 --     nel corpo o nella firma (DEFAULT dei parametri), commenti esclusi
 --  2) nessuna vista lo usa
 --  3) nessun DEFAULT di colonna lo usa
 --  4) il presidio vede davvero: una funzione fabbricata con CURRENT_DATE
 --     viene trovata (controprova, altrimenti 1-3 sarebbero verdi a vuoto)
+--  5) il fuso dell'azienda lo applicano solo le funzioni del giorno: nessun
+--     altro corpo scrive `AT TIME ZONE script.fn_fuso_operativo()` in linea
+--     (rev 2026-12-20, brief-db-revisione-script G-31, 20261220-14)
 -- ------------------------------------------------------------
 -- Scopo:
 --  - CURRENT_DATE, LOCALTIMESTAMP, LOCALTIME, now()::date e
@@ -42,7 +45,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Contesto applicativo: il test gira come gira l'applicazione.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(4);
+SELECT plan(5);
 
 -- La forma vietata, una volta sola per tutto il file. `\m`/`\M` = confine di
 -- parola: `fn_current_date_x` non e' CURRENT_DATE.
@@ -122,6 +125,23 @@ SELECT is(
     WHERE (SELECT count(*) FROM regexp_matches(t.codice, r.re, 'gi')) = 1),
   1,
   '4) controprova: la scansione trova CURRENT_DATE nel codice, una volta sola (non nei commenti)');
+
+-- ============================================================
+-- 5) Il giorno di un istante si legge con script.fn_giorno_operativo
+-- ============================================================
+-- ⭐ `istante AT TIME ZONE script.fn_fuso_operativo()` e' il corpo delle
+--   funzioni del giorno (fn_giorno_operativo, fn_inizio_giorno_operativo,
+--   fn_data_operativa): scritto in un altro corpo e' una copia della regola.
+--   Si cerca sul codice senza commenti, come i test 1-3.
+SELECT is(
+  ARRAY(SELECT f.nome FROM tmp_oggi_funzioni f
+         WHERE f.codice ~* 'at\s+time\s+zone\s+(script\.)?fn_fuso_operativo\s*\('
+           AND f.nome NOT IN ('script.fn_giorno_operativo',
+                              'script.fn_inizio_giorno_operativo',
+                              'script.fn_data_operativa')
+         ORDER BY 1),
+  ARRAY[]::text[],
+  '5) nessun corpo applica il fuso dell''azienda in linea: il giorno di un istante e'' script.fn_giorno_operativo');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_porta_manutenzione_aperta`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,6 +17,7 @@
 > * [vendite.trgfn_event_log_append_only](/dbzero/vendite/funzioni/trgfn_event_log_append_only) — chiamante: lo stream degli eventi
 > * [vendite.trgfn_logs_guard_delete](/dbzero/vendite/funzioni/trgfn_logs_guard_delete) — chiamante: i log dei processi
 > * [vendite.trgfn_attivita_fatturabili_guard_commessa](/dbzero/vendite/funzioni/trgfn_attivita_fatturabili_guard_commessa) — chiamante: le attività fatturabili
+> * [anagrafiche.trgfn_istanze_dati_precontrattuali_protect_update](/dbzero/anagrafiche/funzioni/trgfn_istanze_dati_precontrattuali_protect_update) — chiamante: i dati precontrattuali di un'istanza
 >
 > Guide:
 >
@@ -79,7 +80,7 @@ stesso: si legge `session_user`, che una `SECURITY DEFINER` non cambia. `search_
 
 ### Codici errore
 
-* `E_GENERICO` — parametri obbligatori mancanti (chiave, tabella o operazione `NULL`).
+* `E_SCRIPT_CHIAMATA_NON_VALIDA` — manca un parametro obbligatorio: la chiave, la tabella o l'operazione.
 
 ---
 
@@ -93,6 +94,7 @@ stesso: si legge `session_user`, che una `SECURITY DEFINER` non cambia. `search_
   porta del lucchetto, e il passaggio nel diario.
 * `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql` — `SECURITY DEFINER`, `search_path`
   bloccato, stesso proprietario del diario.
+* `db/pgtap/script/test-fn-processo-ammette-utente-tecnico-v1.sql` — la chiamata senza operazione si rifiuta.
 
 ---
 

@@ -19,7 +19,9 @@ che per una testata sotto la porta non può più usare il suo aggiornamento dire
 ### Regole
 
 * **Solo i contratti scaduti**: nello stato di emissione (`ATTIVO`) e con la data di fine
-  prima di oggi. Un contratto che scade oggi resta attivo fino a domani.
+  prima di oggi. Un contratto che scade oggi resta attivo fino a domani. Il confronto è quello di
+  `script.fn_validita_finita`, a due argomenti con la data operativa calcolata una volta per tutta
+  la query.
 * **Il perimetro** è quello dell'utente della sessione: nel drenatore della coda, l'utente
   tecnico dell'azienda. Senza utente non cessa niente.
 * **Nessun parametro**: chiunque la chiami cessa solo ciò che la chiusura per scadenza

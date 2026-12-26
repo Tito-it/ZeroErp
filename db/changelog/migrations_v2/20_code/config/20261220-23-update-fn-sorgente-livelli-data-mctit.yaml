@@ -1,0 +1,194 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config.fn_sorgente_livelli: la colonna della data del documento
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-34, D-35).
+#
+#   In coda: data_selector e documento_ha_data, vero se la colonna dichiarata esiste nella
+#   tabella del documento ed e' un date. E' la stessa domanda di documento_ha_label, col tipo.
+#   Le colonne di RETURNS TABLE cambiano: DROP + CREATE, e i permessi si ridichiarano. Nessun
+#   oggetto ne dipende in pg_depend; chi la legge nomina le colonne.
+#   BEGIN ATOMIC da solo nel suo sql: (pgjdbc).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261220-23-update-fn-sorgente-livelli-data-mctit.yaml
+
+  - changeSet:
+      id: 20261220-23-update-fn-sorgente-livelli-data
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_sorgente_livelli rende anche data_selector e documento_ha_data. Brief: brief-db-email-documenti-stampati §7-ter (D-34, D-35).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_sorgente_livelli(config.sorgenti.id%TYPE);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_sorgente_livelli(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE)
+              RETURNS TABLE(
+                  codice_interno      config.sorgenti.codice_interno%TYPE,
+                  attivo              config.sorgenti.attivo%TYPE,
+                  key_selector        config.sorgenti.key_selector%TYPE,
+                  label_selector      config.sorgenti.label_selector%TYPE,
+                  documento_relid     pg_catalog.pg_class.oid%TYPE,
+                  documento_schema    pg_catalog.pg_namespace.nspname%TYPE,
+                  documento_tabella   pg_catalog.pg_class.relname%TYPE,
+                  documento_ha_uid    boolean,
+                  documento_ha_label  boolean,
+                  righe_relid         pg_catalog.pg_class.oid%TYPE,
+                  righe_schema        pg_catalog.pg_namespace.nspname%TYPE,
+                  righe_tabella       pg_catalog.pg_class.relname%TYPE,
+                  righe_fk_column     config.sorgenti.righe_fk_column%TYPE,
+                  dettaglio_relid     pg_catalog.pg_class.oid%TYPE,
+                  dettaglio_schema    pg_catalog.pg_namespace.nspname%TYPE,
+                  dettaglio_tabella   pg_catalog.pg_class.relname%TYPE,
+                  dettaglio_fk_column config.sorgenti.dettaglio_fk_column%TYPE,
+                  data_selector       config.sorgenti.data_selector%TYPE,
+                  documento_ha_data   boolean)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT s.codice_interno,
+                         s.attivo,
+                         s.key_selector,
+                         s.label_selector,
+                         dc.oid,
+                         dn.nspname,
+                         dc.relname,
+                         EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = dc.oid AND a.attname = 'uid'
+                                    AND a.attnum > 0 AND NOT a.attisdropped),
+                         EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = dc.oid
+                                    AND a.attname = s.label_selector::name
+                                    AND a.attnum > 0 AND NOT a.attisdropped),
+                         rc.oid,
+                         rn.nspname,
+                         rc.relname,
+                         s.righe_fk_column,
+                         tc.oid,
+                         tn.nspname,
+                         tc.relname,
+                         s.dettaglio_fk_column,
+                         s.data_selector,
+                         EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = dc.oid
+                                    AND a.attname = s.data_selector::name
+                                    AND a.atttypid = 'pg_catalog.date'::pg_catalog.regtype
+                                    AND a.attnum > 0 AND NOT a.attisdropped)
+                    FROM config.sorgenti s
+                    LEFT JOIN pg_catalog.pg_class     dc ON dc.oid = s.target_table
+                    LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
+                    LEFT JOIN pg_catalog.pg_class     rc ON rc.oid = s.righe_table
+                    LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
+                    LEFT JOIN pg_catalog.pg_class     tc ON tc.oid = s.dettaglio_table
+                    LEFT JOIN pg_catalog.pg_namespace tn ON tn.oid = tc.relnamespace
+                   WHERE s.id = p_sorgente_tipo_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION config.fn_sorgente_livelli(config.sorgenti.id%TYPE) IS
+                'Dove vivono il documento di un tipo di sorgente, le sue righe e il loro dettaglio: schema, nome e oid delle tabelle che config.sorgenti dichiara (target_table, righe_table, dettaglio_table), letti da pg_class e pg_namespace, con le colonne FK di righe e dettaglio. Dice anche se la tabella del documento ha la colonna uid, se la colonna di label_selector esiste, e se quella di data_selector esiste ed e'' un date (documento_ha_data). Una riga per il tipo, con i livelli assenti a NULL; nessuna riga se il tipo non esiste. Non filtra su attivo: lo restituisce. La leggono il guard della provenienza, il BB che risolve, il presidio degli orfani e config.fn_sorgente_tabella. INVOKER, STABLE.';
+
+              REVOKE EXECUTE ON FUNCTION config.fn_sorgente_livelli(config.sorgenti.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_sorgente_livelli(config.sorgenti.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_sorgente_livelli(config.sorgenti.id%TYPE);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_sorgente_livelli(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE)
+              RETURNS TABLE(
+                  codice_interno      config.sorgenti.codice_interno%TYPE,
+                  attivo              config.sorgenti.attivo%TYPE,
+                  key_selector        config.sorgenti.key_selector%TYPE,
+                  label_selector      config.sorgenti.label_selector%TYPE,
+                  documento_relid     pg_catalog.pg_class.oid%TYPE,
+                  documento_schema    pg_catalog.pg_namespace.nspname%TYPE,
+                  documento_tabella   pg_catalog.pg_class.relname%TYPE,
+                  documento_ha_uid    boolean,
+                  documento_ha_label  boolean,
+                  righe_relid         pg_catalog.pg_class.oid%TYPE,
+                  righe_schema        pg_catalog.pg_namespace.nspname%TYPE,
+                  righe_tabella       pg_catalog.pg_class.relname%TYPE,
+                  righe_fk_column     config.sorgenti.righe_fk_column%TYPE,
+                  dettaglio_relid     pg_catalog.pg_class.oid%TYPE,
+                  dettaglio_schema    pg_catalog.pg_namespace.nspname%TYPE,
+                  dettaglio_tabella   pg_catalog.pg_class.relname%TYPE,
+                  dettaglio_fk_column config.sorgenti.dettaglio_fk_column%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              BEGIN ATOMIC
+                  SELECT s.codice_interno,
+                         s.attivo,
+                         s.key_selector,
+                         s.label_selector,
+                         dc.oid,
+                         dn.nspname,
+                         dc.relname,
+                         EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = dc.oid AND a.attname = 'uid'
+                                    AND a.attnum > 0 AND NOT a.attisdropped),
+                         EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a
+                                  WHERE a.attrelid = dc.oid
+                                    AND a.attname = s.label_selector::name
+                                    AND a.attnum > 0 AND NOT a.attisdropped),
+                         rc.oid,
+                         rn.nspname,
+                         rc.relname,
+                         s.righe_fk_column,
+                         tc.oid,
+                         tn.nspname,
+                         tc.relname,
+                         s.dettaglio_fk_column
+                    FROM config.sorgenti s
+                    LEFT JOIN pg_catalog.pg_class     dc ON dc.oid = s.target_table
+                    LEFT JOIN pg_catalog.pg_namespace dn ON dn.oid = dc.relnamespace
+                    LEFT JOIN pg_catalog.pg_class     rc ON rc.oid = s.righe_table
+                    LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
+                    LEFT JOIN pg_catalog.pg_class     tc ON tc.oid = s.dettaglio_table
+                    LEFT JOIN pg_catalog.pg_namespace tn ON tn.oid = tc.relnamespace
+                   WHERE s.id = p_sorgente_tipo_id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION config.fn_sorgente_livelli(config.sorgenti.id%TYPE) IS
+                'Dove vivono il documento di un tipo di sorgente, le sue righe e il loro dettaglio: schema, nome e oid delle tabelle che config.sorgenti dichiara (target_table, righe_table, dettaglio_table), letti da pg_class e pg_namespace, con le colonne FK di righe e dettaglio. Dice anche se la tabella del documento ha la colonna uid e se la colonna di label_selector esiste. Una riga per il tipo, con i livelli assenti a NULL; nessuna riga se il tipo non esiste. Non filtra su attivo: lo restituisce. La leggono il guard della provenienza, il BB che risolve, il presidio degli orfani e config.fn_sorgente_tabella. INVOKER, STABLE.';
+
+              REVOKE EXECUTE ON FUNCTION config.fn_sorgente_livelli(config.sorgenti.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_sorgente_livelli(config.sorgenti.id%TYPE) TO zeroerp_app;

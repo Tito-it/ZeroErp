@@ -26,8 +26,9 @@ export function richiediResetPassword(identificativo) {
 }
 
 // Scopo: verifica, senza consumarlo, il token di recupero ricevuto via email.
+//        Il token sta nel corpo: il percorso finirebbe nei log del server.
 export function validaTokenResetPassword(token) {
-  return api.get(`/auth/password-reset-validate/${token}/`)
+  return api.post('/auth/password-reset-validate/', { token })
 }
 
 // Scopo: imposta la nuova password con il token di recupero.

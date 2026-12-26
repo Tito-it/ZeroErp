@@ -1,10 +1,39 @@
+# ⛔ `COPY backend/ .` mette nell'immagine tutto cio' che qui non e' escluso: da
+#    una macchina di lavoro vuol dire segreti, stampe dei clienti e log.
+# ⚠️ Senza `**/` una voce vale solo alla radice del contesto. Un file di
+#    segreti nuovo va aggiunto anche qui, oltre che nel `.gitignore`.
 .git
 .github
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-.env
-.venv
-site
+
+# Segreti
+**/.env
+**/.env.*
+!**/.env.example
+**/env.sh
+**/internal*.env
+git.env
+**/liquibase.properties
+**/privato
+
+# Dati e log della macchina
+backend/var
+**/logs
+**/*.log
+**/*.sqlite3
+
+# Ambienti, cache e strumenti
+**/.venv
+**/venv
+**/node_modules
+**/__pycache__
+**/*.py[cod]
+**/.mypy_cache
+**/.ruff_cache
+**/.vscode
+.tmp
+.claude
+
+# Fuori dal backend
 docs
+site
+site-zensical

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.contatti`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -97,7 +97,14 @@ fornitore, la creazione degli utenti tecnici e l'applicazione.
 * Il soggetto deve avere almeno un contatto al COMMIT di ogni sua scrittura
   (`anagrafiche.trgfn_soggetti_guard_soggetto_contatti`).
 
-La tabella non ha row security.
+### Chi li vede
+
+Chi vede il ruolo cliente lo dice un suo billing account: l'operatore ne vede e ne scrive i contatti se almeno un conto del ruolo è di
+un'azienda del suo perimetro, anche prima che il cliente nasca. I contatti del solo soggetto e quelli degli altri ruoli si vedono da ogni azienda. La veste `CLIENTE` vede quelli del suo ruolo e non
+li scrive. Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.
+
+⚠️ Un ruolo nascosto non è un ruolo senza contatti: chi legge la tabella da sé non distingue i due casi.
+`script.fn_get_contatti` li distingue, e rifiuta il ruolo che chi chiama non vede.
 
 ---
 
@@ -165,6 +172,7 @@ di contesto, `default_context` il suo livello (`soggetto`, `ruolo`, `istanza`), 
 * 2026-11-25 — il predefinito è della riga di contesto (soggetto, ruolo, istanza), scritto da un indice unico; il
   segno non si toglie e il predefinito non si cancella finché il contesto ha altri contatti; il contatto d'istanza
   ha il ruolo. Una bonifica ha riportato ogni contesto a un solo predefinito, il primo marcato o il primo nato.
+* 2026-12-26 — la row security: i contatti del ruolo cliente seguono il ruolo (`20261226-17`; `brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

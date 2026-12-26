@@ -133,7 +133,8 @@ def porta_di_login(ruolo_applicativo: str | None) -> str | None:
 # REPARTO: ereditato da `unita_organizzativa` (operatori interni).
 # PORTALE: set statico per un ruolo applicativo non-operatore.
 # AD_HOC: assegnato direttamente a una singola identita (override fine).
-# SUPER_ADMIN: privilegio di bypass totale, bindato solo su identita.
+# SUPER_ADMIN: TUTTO sulle aree accese e ogni azione non ritirata (lo risponde
+#   il DB), bindato solo su identita.
 
 TIPO_PROFILO_REPARTO = "REPARTO"
 TIPO_PROFILO_PORTALE = "PORTALE"

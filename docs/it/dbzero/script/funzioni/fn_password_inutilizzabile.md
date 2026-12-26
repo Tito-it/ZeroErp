@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_password_inutilizzabile.md" %}
 # ⚙️ Funzione `fn_password_inutilizzabile`
 
 ```sql

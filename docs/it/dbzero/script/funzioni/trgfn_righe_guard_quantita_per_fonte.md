@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_righe_guard_quantita_per_fonte.md" %}
 # ⚙️ Funzione `trgfn_righe_guard_quantita_per_fonte`
 
 ```sql

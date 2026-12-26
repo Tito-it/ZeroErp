@@ -12,6 +12,8 @@
 Indice test eseguiti:
 1) BadgeFallitiTests.test_badge_fallito_chiude_rossa_dopo_le_altre
 2) BadgeFallitiTests.test_tutti_i_badge_buoni_chiude_verde
+3) CodaIsolataTests.test_una_mail_che_solleva_non_ferma_le_altre
+4) CodaIsolataTests.test_l_esito_che_non_si_scrive_non_ferma_le_altre
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from unittest.mock import MagicMock, patch
 
 from django.core.management import call_command
 
+from apps.core.management.commands.send_pending_emails import Command
 from apps.core.services.job_run import E_JOB_ELEMENTI_NON_COMPLETATI
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.job_run_fakes import fake_registered_job
@@ -77,3 +80,40 @@ class BadgeFallitiTests(TestCase):
         self._lancia(falliscono=set())
         self.assertEqual(self.serviti, ["tecnico.acme", "tecnico.beta"])
         self.assertEqual(self.handle.set_meta.call_args.args[0]["badge_falliti"], [])
+
+
+class CodaIsolataTests(TestCase):
+
+    def _giro(self, *, esito_non_scrivibile: bool = False):
+        righe = [
+            {"id": i, "ambito": "SISTEMA", "email_account_id": 1, "destinatario": "a@b.test",
+             "stato": "PENDING", "tentativi": 0, "max_tentativi": 3}
+            for i in (1, 2)
+        ]
+        with patch(f"{_CMD}.connection"), \
+                patch(f"{_CMD}.rows_to_list", return_value=righe), \
+                patch(f"{_CMD}._account_del_rilancio", return_value={"id": 1}), \
+                patch(f"{_CMD}.EmailRepository", autospec=True) as repo, \
+                patch(f"{_CMD}.EmailDispatchService", autospec=True) as dispatch:
+            dispatch.return_value.spedisci_riga_registro.side_effect = [
+                RuntimeError("imprevisto"), True,
+            ]
+            if esito_non_scrivibile:
+                repo.return_value.update_log_stato.side_effect = RuntimeError("db")
+            esito = Command(stdout=StringIO(), stderr=StringIO())._esegui_giro(
+                {"dry_run": False, "limit": 10}
+            )
+        return esito, repo.return_value
+
+    # 3. La prima solleva: chiude FAILED col motivo, e la seconda parte.
+    def test_una_mail_che_solleva_non_ferma_le_altre(self):
+        esito, repo = self._giro()
+        self.assertEqual(esito, {"processate": 2, "inviate": 1, "fallite": 1})
+        args, kwargs = repo.update_log_stato.call_args
+        self.assertEqual(args, (1, "FAILED"))
+        self.assertIn("imprevisto", kwargs["errore"])
+
+    # 4. Nemmeno l'esito si scrive: il giro va avanti lo stesso.
+    def test_l_esito_che_non_si_scrive_non_ferma_le_altre(self):
+        esito, _repo = self._giro(esito_non_scrivibile=True)
+        self.assertEqual(esito, {"processate": 2, "inviate": 1, "fallite": 1})

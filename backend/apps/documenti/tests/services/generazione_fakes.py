@@ -33,6 +33,9 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 
+# La sorgente dentro cui si leggono i documenti generati nei test del service.
+SORGENTE: dict[str, int] = {"sorgente_tipo_id": 10, "sorgente_id": 100}
+
 _SERVICE = "apps.documenti.services.document_generation_service"
 
 
@@ -122,6 +125,8 @@ def service_with_mocks(
     repo.chiave_sorgente.side_effect = (
         lambda *, sorgente_tipo_id, chiave: (int(chiave), None)
     )
+    # La versione del documento: 0, come il DB risponde per chi non cambia mai.
+    repo.versione_sorgente.return_value = 0
     for name, value in (repo_methods or {}).items():
         getattr(repo, name).return_value = value
     reader = MagicMock()

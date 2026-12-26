@@ -1,6 +1,6 @@
 # Guida — Numerazione dei documenti e codici automatici
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: chiunque debba capire come nasce un numero o un codice in ZeroErp: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -14,8 +14,11 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [vendite.fn_assegna_numero_documento](/dbzero/vendite/funzioni/fn_assegna_numero_documento) — l'assegnazione del numero, in una sede sola
-> * [vendite.fn_componi_numero_documento](/dbzero/vendite/funzioni/fn_componi_numero_documento) — la composizione della stringa
+> * [vendite.fn_componi_numero_documento](/dbzero/vendite/funzioni/fn_componi_numero_documento) — la composizione della stringa, dal progressivo
 > * [vendite.fn_get_next_progressivo](/dbzero/vendite/funzioni/fn_get_next_progressivo) — il contatore: la politica di azzeramento e il seme del secchio nuovo
+> * [vendite.fn_seme_secchio_progressivo](/dbzero/vendite/funzioni/fn_seme_secchio_progressivo) — il seme di un secchio nuovo, letto dal motore e dal guard della tabella
+> * [vendite.registri_fatturazione_progressivi](/dbzero/vendite/tabelle/registri_fatturazione_progressivi) — i contatori, e perché vanno solo avanti
+> * [vendite.trgfn_registri_fatturazione_progressivi_guard_non_arretra](/dbzero/vendite/funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra) — il guard: il numero e la data non scendono, e un contatore non nasce sotto il seme
 > * [vendite.fn_get_anno_registro](/dbzero/vendite/funzioni/fn_get_anno_registro) — l'anno del documento
 > * [pagamenti.fn_get_emittente_distinta](/dbzero/pagamenti/funzioni/fn_get_emittente_distinta) — l'azienda della distinta, da cui il suo registro
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) · [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/funzioni/fn_get_storia_emittente_ba) — la storia di un cliente con un'azienda, letta dalle famiglie
@@ -68,6 +71,11 @@ prefisso = BAC     separatore = /     cifre = 7      →     BAC/0001234
 pratiche, preventivi, contratti, offerte commerciali, lotti di fatturazione.
 Dodici voci, e nessun documento di vendita.
 
+⛔ **Le cifre sono un limite, non un suggerimento.** Quando il contatore supera quelle
+configurate, il codice non si compone e l'inserimento si ferma con un messaggio che dice
+quale generatore e quante cifre: un numero tagliato sarebbe uguale a un codice già dato.
+Si alzano le cifre nella configurazione. Una tabella, inoltre, ha un generatore solo.
+
 ⭐ **Questa tabella descrive solo cose che genera davvero**: nessuna riga per i
 documenti che si numerano sui registri. Una riga che non conta più niente
 resterebbe visibile nel pannello di configurazione con un prefisso che **nessuno
@@ -83,6 +91,16 @@ cifre, e se l'anno sta dentro il numero.
 
 **Chi lo usa, oggi** — fatture, documenti di trasporto, ordini, commesse, resi
 e le **distinte contabili di incasso** (l'unica famiglia fuori da `vendite`).
+
+⛔ **Anche qui le cifre sono un limite.** Quando il progressivo supera le cifre del
+registro, il numero non si compone e il documento non si numera: un numero tagliato
+sarebbe uguale a uno già consegnato. La fattura fa eccezione, perché tiene il
+progressivo nudo, senza cifre di riempimento (§3). Si aumentano le cifre del
+registro, che è l'unico cambio di forma ammesso dopo il primo numero: un numero con
+una cifra in più non può uguagliare uno già consegnato, e i documenti già numerati
+restano come sono. ⚠️ Da quel momento lo stesso registro ha numeri di lunghezze
+diverse, e ordinati come testo non seguono la progressione: «1000» viene prima di «999».
+Per questo ogni documento conserva anche il **progressivo**, e l'ordine si chiede a lui (§4).
 
 ⚠️ **Il nome della tabella dice meno di quello che fa.** Si chiama
 `registri_fatturazione` perché all'inizio numerava solo le fatture; oggi numera
@@ -161,13 +179,45 @@ si vede solo guardando le colonne:
   forma** (`DIS-ACME-2026-0000001`, sette cifre): è il secondo documento con
   l'identità a stringa, e la ragione è la stessa (§6.4). ⚠️ Per la distinta il
   controllo automatico non c'è, e il database accetta anche un codice scritto da
-  chi crea la distinta: in quel caso registro e anno restano vuoti, e il numero
-  non viene dal registro.
+  chi crea la distinta.
 
-⚠️ Ne discende una cosa pratica: **chi scrive codice che confronta o ordina i numeri
-non può trattarli tutti allo stesso modo.** Ed è la ragione per cui il controllo
+⚠️ Ne discende una cosa pratica: **chi cerca l'identità di un documento non può
+trattarli tutti allo stesso modo.** Ed è la ragione per cui il controllo
 automatico descritto al §8 non elenca i documenti ma li legge da un catalogo: le
 regole sono tre, non una.
+
+### ⭐ Il progressivo: un modo solo per *ordinare*
+
+Quello che si legge e quello che dà l'ordine sono due cose diverse:
+
+* il **numero scritto** (`DDT2026-0000123`) è ciò che si legge, si stampa e si cerca;
+* il **progressivo** (`123`) è il numero nudo che il contatore ha consegnato, ed è ciò
+  che dice chi viene prima.
+
+Il numero scritto è il progressivo vestito con la forma che il registro aveva quel
+giorno. Le cifre di quella forma possono aumentare, quindi dal testo l'ordine non si
+ricava. Per questo ogni documento numerato su un registro conserva il progressivo in
+una colonna sua, `progressivo`, uguale in tutte le famiglie. La fattura ce l'ha già:
+è il suo campo «numero».
+
+> **Si legge il numero, si ordina per anno, serie e progressivo.**
+
+Il progressivo lo scrive il database, nello stesso momento in cui compone il numero.
+**Dopo, nessuno dei due si cambia**: né il numero né il progressivo si scrivono a
+mano, nemmeno su un documento in bozza. Su ordini, commesse e distinte, che nascono già
+numerati, non cambiano nemmeno registro e anno, né la serie dell'ordine.
+
+⚠️ **Il progressivo può essere vuoto, e vuol dire una cosa precisa: quel numero non
+l'ha dato il registro.** Succede in tre casi: il documento non è ancora numerato; il
+numero l'ha scritto chi ha creato il documento (ordini, bolle, resi e distinte lo
+ammettono, alla creazione); il documento è nato prima che la sua famiglia passasse
+sui registri (§6.6). In una lista ordinata per numero questi documenti stanno in
+fondo, in tutti e due i versi: metterli in mezzo racconterebbe un ordine che non
+esiste.
+
+ℹ️ Preventivi, contratti e offerte non hanno un registro, e quindi nemmeno un
+progressivo. Dove una lista li mescola con ordini e bolle, si ordina prima per tipo
+di documento, poi per anno, serie e progressivo, e infine per il testo.
 
 ⚠️ **Il momento non è un dettaglio.** Un documento che riceve il numero *alla
 creazione* consuma un numero anche se poi viene abbandonato: nella progressione
@@ -324,7 +374,8 @@ spezza quel codice sul trattino si ritroverebbe un primo pezzo vuoto.
 
 Nessuna rinumerazione del pregresso, per nessun documento. I documenti numerati
 **prima** che la loro famiglia passasse sui registri non hanno il registro e in
-alcuni casi nemmeno l'anno: **è storia**, e resta com'è. Non collidono con i nuovi
+alcuni casi nemmeno l'anno: **è storia**, e resta com'è. Per lo stesso motivo il loro
+progressivo è vuoto (§4): non si ricava da un testo che il registro non ha composto. Non collidono con i nuovi
 perché **la forma è diversa** — ed è l'unica cosa che li separa, quindi chi cambia
 il formato dei numeri nuovi sta toccando anche la ragione per cui non collidono
 con i vecchi.
@@ -338,13 +389,43 @@ righe vecchie non hanno un registro, le nuove sì, e **due righe che differiscon
 per un campo vuoto contro un campo pieno non collidono mai**. Il vincolo c'è, e
 tace.
 
-⭐ Per questo ogni contatore nasce **almeno** al massimo progressivo già emesso
-dalla stessa azienda in quell'anno — scritto come **regola** e non come elenco:
-vale per un registro nuovo, per un contatore rimasto indietro, e per il secchio
-nuovo che nasce cambiando politica di azzeramento (§8-bis).
+⭐ Per questo i contatori, il giorno in cui le famiglie sono passate sui registri,
+sono stati portati **almeno** al massimo progressivo già emesso dalla stessa
+azienda in quell'anno. Da lì in poi un contatore nuovo nasce dal suo **seme**: il
+numero più alto dei contatori dello stesso registro e della stessa serie con cui
+potrebbe scontrarsi. È il caso del secchio nuovo che nasce cambiando politica di
+azzeramento (§8-bis), e del contatore scritto a mano, che sotto il seme non
+entra.
 
-⚠️ **Ne discende una conseguenza da conoscere:** un contatore non torna mai
-indietro, quindi allinearlo lascia dei buchi nella progressione — i numeri fra
+⭐ Il contatore dell'**anno nuovo**, sotto `ANNUALE`, non si scontra con quelli
+degli anni prima: il suo seme è zero, e il primo documento dell'anno riparte da 1.
+Il seme pesa solo se nella stessa serie c'è anche un contatore senza anno, che
+nasce cambiando politica (§8-bis).
+
+⚠️ Un registro **nuovo** non ha contatori, e parte da 1. Non si scontra coi numeri
+di un altro registro perché la coppia prefisso+suffisso è unica dentro l'azienda:
+la forma dei suoi numeri è diversa. Fanno eccezione due registri della stessa
+azienda entrambi senza prefisso né suffisso, che il vincolo lascia convivere.
+
+⛔ **E un contatore va solo avanti.** Il numero consegnato e la data dell'ultimo
+documento numerato non scendono, e la data non si svuota: la seconda è il
+pavimento del cancello di cronologia (§6.3). Il contatore non si cancella e non
+si sposta su un altro registro, anno o serie. Ne discende che un registro che ha
+numerato non si cancella. La regola la tiene la tabella, non solo il motore che
+numera: vale anche per una scrittura che dal motore non passa.
+
+⭐ **Una sola eccezione: il recupero dei numeri di fattura.** Finché una fattura
+numerata non è partita per lo SDI, il suo numero lo conosce solo l'azienda. La
+procedura di recupero ([Fatturazione](/guide/fatturazione)) libera una **coda**
+di numeri, dall'ultimo consegnato all'indietro, e fa scendere il contatore al
+numero prima della coda, con la data dell'ultima fattura che resta numerata. I
+numeri liberati tornano ai documenti successivi: nella sequenza non resta un
+buco. Vale solo per i registri delle fatture, solo dall'interno della procedura,
+e il contatore non scende mai sotto il suo seme. Ogni recupero lascia una
+traccia che non si cancella.
+
+⚠️ **Ne discende una conseguenza da conoscere:** fuori dal recupero un contatore
+non torna mai indietro, quindi allinearlo lascia dei buchi nella progressione — i numeri fra
 l'ultimo davvero emesso e il massimo storico. È il prezzo accettato, ed è molto
 più basso di un numero doppio.
 
@@ -428,6 +509,11 @@ davvero in chiave.
 ⭐ Esiste (§8-bis), e ha una proprietà che la colonna non avrebbe avuto: **non
 elenca i documenti, li legge dal catalogo**. Il giorno in cui si registra una famiglia
 nuova, il controllo la copre da solo.
+
+ℹ️ **La colonna `progressivo` (§4) non è questa colonna.** Quella scartata era una
+stringa ricavata da altre colonne; il progressivo è un fatto che altrimenti andrebbe
+perso, ed è un numero. Non entra nell'identità del documento, che resta quella di
+prima.
 
 ℹ️ Resta possibile, se un domani servisse **leggere** l'identità completa in un
 export o in una ricerca trasversale, esporla con una vista — senza toccare nessuna

@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I PROCESSI SENZA IDENTITA' LEGGONO L'ELEGGIBILITA' DALLA SUA SEDE
+#   dbops.vw_processi_dominio_senza_identita. Brief: brief-db-revisione-script §4.2, giro 1b, A2-2.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Il primo dei tre versi ricopiava la regola: ora la legge da
+#   script.fn_processo_ammette_utente_tecnico (20261221-06). Gli altri due non la
+#   chiedono e restano com'erano. security_invoker si ripete: un CREATE OR REPLACE
+#   VIEW senza la clausola la toglierebbe.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261221-10-update-vw-processi-dominio-senza-identita-eleggibilita-mctit.yaml
+
+  - changeSet:
+      id: 20261221-10-update-vw-processi-dominio-senza-identita-eleggibilita
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.vw_processi_dominio_senza_identita: il primo verso legge l'eleggibilita' da script.fn_processo_ammette_utente_tecnico.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW dbops.vw_processi_dominio_senza_identita
+              WITH (security_invoker = true) AS
+              SELECT p.codice AS processo_codice,
+                     p.canale,
+                     NULL::integer AS auth_user_id,
+                     'processo DOMINIO headless senza utente tecnico'::text AS motivo
+                FROM dbops.processi p
+               WHERE script.fn_processo_ammette_utente_tecnico(p.classe, p.canale, p.obsoleto_dal)
+                 AND NOT EXISTS (SELECT 1
+                                   FROM dbops.processi_identita pi
+                                  WHERE pi.processo_id = p.id AND pi.attivo)
+              UNION ALL
+              SELECT p.codice AS processo_codice,
+                     p.canale,
+                     pi.auth_user_id,
+                     'utente tecnico senza identita'' OPERATORE con flag tecnica'::text AS motivo
+                FROM dbops.processi p
+                JOIN dbops.processi_identita pi ON pi.processo_id = p.id AND pi.attivo
+               WHERE NOT EXISTS (SELECT 1
+                                   FROM anagrafiche.identita_digitali idg
+                                  WHERE idg.auth_user_id = pi.auth_user_id
+                                    AND idg.attivo
+                                    AND idg.tecnica
+                                    AND idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo)
+              UNION ALL
+              SELECT NULL::text AS processo_codice,
+                     NULL::text AS canale,
+                     idg.auth_user_id,
+                     'identita'' con flag tecnica non rivendicata da nessun processo'::text AS motivo
+                FROM anagrafiche.identita_digitali idg
+               WHERE idg.tecnica
+                 AND idg.attivo
+                 AND NOT EXISTS (SELECT 1
+                                   FROM dbops.processi_identita pi
+                                  WHERE pi.auth_user_id = idg.auth_user_id AND pi.attivo);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW dbops.vw_processi_dominio_senza_identita
+              IS 'Processi DOMINIO che non possono dire CHI agisce, guardati in tre versi: processo che vuole un utente tecnico (script.fn_processo_ammette_utente_tecnico: vivo, DOMINIO, su un canale che nessuna persona accoda) e non ce l''ha, utente tecnico senza identita'' OPERATORE col flag tecnica, identita'' col flag che nessun processo rivendica. DEVE restare VUOTA. Un lavoro accodato da una macchina non ha un''identita'' prestata da nessuno; i processi CODA restano esclusi: l''identita'' la porta l''operatore che accoda, e dargliene una tecnica cancellerebbe il suo nome.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

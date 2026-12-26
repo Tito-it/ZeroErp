@@ -1,0 +1,140 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_close_giornaliero_lotto: la fattura in correzione non segue il lotto
+#   Brief: brief-db-be-correzione-fattura-numerata, V-6, §7.2 e §7.10.
+#   E' il secondo verbo che porta avanti tutte le fatture di un lotto, dopo
+#   vendite.fn_sync_lotto_fatture_stato (20261226-31): senza il filtro troverebbe
+#   una fattura in bozza e si fermerebbe, DRAFT -> INVIATA non e' un passaggio.
+#   Il resto del corpo e' quello vivo, verificato sullo scratch il 2026-12-26.
+#   Per tornare indietro: il corpo di prima e' in 20_code/vendite/20261027-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261226-40-update-fn-close-giornaliero-lotto-salta-correzione-mctit.yaml
+
+  - changeSet:
+      id: 20261226-40-update-fn-close-giornaliero-lotto-salta-correzione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_close_giornaliero_lotto salta le fatture con una correzione aperta: il lotto si
+        chiude. Brief: brief-db-be-correzione-fattura-numerata, V-6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_close_giornaliero_lotto(
+                  p_lotto_id                     vendite.fatturazione_lotti.id%TYPE,
+                  p_inviata_stato_doc_fiscale_id config.stati_doc_fiscale.id%TYPE)
+               RETURNS TABLE(updated_lotti integer, updated_fatture integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- rev 2026-10-27 (20261027-13, brief-modello-documento-vendita §15): lo
+              --   stato del lotto lo scrive il verbo di processo del lotto
+              --   (vendite.fn_lotto_proietta_stato_step), quello delle fatture il verbo
+              --   della fattura (vendite.fn_fattura_proietta_stato), una per una: la
+              --   porta non lascia passare gli UPDATE. I due conteggi restano quelli di
+              --   prima (il lotto chiuso; le fatture portate avanti).
+              DECLARE
+                  v_updated_lotti   INTEGER := 0;
+                  v_updated_fatture INTEGER := 0;
+                  v_tipo_lotto      vendite.fatturazione_lotti.tipo_lotto%TYPE;
+                  v_fattura_id      vendite.fatture.id%TYPE;
+              BEGIN
+                  -- Guard: parametri obbligatori
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_close_giornaliero_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id),
+                          NULL::uuid, 'p_lotto_id obbligatorio e > 0'
+                      );
+                  END IF;
+
+                  IF p_inviata_stato_doc_fiscale_id IS NULL OR p_inviata_stato_doc_fiscale_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_close_giornaliero_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_inviata_stato_doc_fiscale_id', 'valore', p_inviata_stato_doc_fiscale_id),
+                          NULL::uuid, 'p_inviata_stato_doc_fiscale_id obbligatorio e > 0'
+                      );
+                  END IF;
+
+                  -- Recupera tipo lotto
+                  SELECT fl.tipo_lotto
+                    INTO v_tipo_lotto
+                    FROM vendite.fatturazione_lotti fl
+                   WHERE fl.id = p_lotto_id;
+
+                  IF v_tipo_lotto IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_close_giornaliero_lotto', 'E_VALORE_MANCANTE',
+                          jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, concat('lotto_id ', p_lotto_id)
+                      );
+                  END IF;
+
+                  -- Guard: solo lotti giornalieri
+                  IF v_tipo_lotto <> 'GIORNALIERO' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_close_giornaliero_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object(
+                              'parametro', 'tipo_lotto',
+                              'valore', v_tipo_lotto,
+                              'lotto_id', p_lotto_id
+                          ),
+                          NULL::uuid,
+                          concat('Lotto ', p_lotto_id, ' tipo=', v_tipo_lotto, ' (richiesto GIORNALIERO)')
+                      );
+                  END IF;
+
+                  -- Chiudi lotto: lo stato operativo qui, lo stato fiscale dal verbo di
+                  -- processo del lotto (INVIATA e' uno step della pipeline giornaliera).
+                  UPDATE vendite.fatturazione_lotti
+                     SET stato_operativo = 'CHIUSO',
+                         data_update = now(),
+                         user_update = current_user
+                   WHERE id = p_lotto_id;
+
+                  GET DIAGNOSTICS v_updated_lotti = ROW_COUNT;
+
+                  PERFORM vendite.fn_lotto_proietta_stato_step(p_lotto_id, p_inviata_stato_doc_fiscale_id);
+
+                  -- Allinea stato fatture, dal verbo della fattura (no-op su chi c'e' gia').
+                  FOR v_fattura_id IN
+                      SELECT lf.fattura_id
+                        FROM vendite.fatturazione_lotti_fatture lf
+                       WHERE lf.lotto_id = p_lotto_id
+                         -- La fattura in correzione resta indietro: la riporta avanti la
+                         -- chiusura della correzione.
+                         AND NOT EXISTS (SELECT 1
+                                           FROM vendite.correzioni_fatture c
+                                          WHERE c.fattura_id = lf.fattura_id
+                                            AND c.chiusa_il IS NULL)
+                       ORDER BY lf.fattura_id
+                  LOOP
+                      PERFORM vendite.fn_fattura_proietta_stato(v_fattura_id, p_inviata_stato_doc_fiscale_id);
+                      v_updated_fatture := v_updated_fatture + 1;
+                  END LOOP;
+
+                  RETURN QUERY SELECT v_updated_lotti, v_updated_fatture;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_close_giornaliero_lotto(vendite.fatturazione_lotti.id%TYPE, config.stati_doc_fiscale.id%TYPE) IS
+                  'Chiude un lotto GIORNALIERO (stato_operativo CHIUSO) e porta lui e le sue fatture allo stato fiscale indicato, di norma INVIATA. Lo stato del lotto lo scrive il verbo di processo del lotto (vendite.fn_lotto_proietta_stato_step), quello di ogni fattura il verbo della fattura (vendite.fn_fattura_proietta_stato, senza effetto su chi e'' gia'' nello stato). La fattura con una correzione aperta (vendite.correzioni_fatture) resta indietro: la riporta avanti vendite.fn_chiudi_correzione_fattura. Un lotto di altro tipo: E_PARAMETRO_INVALIDO. Ritorna quanti lotti e quante fatture ha portato avanti.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;

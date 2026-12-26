@@ -19,7 +19,7 @@
 --   7) ⭐ ma il PROPRIO aggancio lo vede: il gemello positivo del 6
 --   8) ⛔ SCRITTURA: A non puo' scrivere un prezzo nel listino di B
 --   9) ⛔ senza veste applicativa: fail-closed su tutte e tre
---  10) ⭐ l'adattatore `_via_listino_versione` dice il vero nei due versi — ed
+--  10) ⭐ script.fn_scope_ef_via, modo 'listino_versione', dice il vero nei due versi — ed
 --      e' anche la copertura di `listini_righe_componenti`, che la fixture non
 --      costruisce
 --
@@ -253,11 +253,12 @@ BEGIN
         PERFORM set_config('pgtap.scrittura', 'RIFIUTATA', true);
     END;
 
-    -- ⭐ L'adattatore nei due versi: e' anche la copertura di
+    -- ⭐ La domanda di perimetro sulla chiave (script.fn_scope_ef_via, modo
+    --   'listino_versione') nei due versi: e' anche la copertura di
     --   listini_righe_componenti, che la fixture non costruisce.
     PERFORM set_config('pgtap.adattatore',
-        CASE WHEN     script.fn_scope_ef_whitelist_via_listino_versione(v_a.auth_user_id, v_a.versione_id)
-              AND NOT script.fn_scope_ef_whitelist_via_listino_versione(v_a.auth_user_id, v_b.versione_id)
+        CASE WHEN     script.fn_scope_ef_via(v_a.auth_user_id, 'listino_versione', v_a.versione_id)
+              AND NOT script.fn_scope_ef_via(v_a.auth_user_id, 'listino_versione', v_b.versione_id)
              THEN 'CORRETTO' ELSE 'SBAGLIATO' END, true);
 
     -- ⛔ Nessuna veste: fail-closed su tutte e tre.
@@ -295,7 +296,7 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '9. senza veste applicativa nessuna delle tre risponde: fail-closed');
 
 SELECT is(current_setting('pgtap.adattatore', true), 'CORRETTO',
-          '10. l''adattatore _via_listino_versione dice il vero: la propria versione si'', quella di B no');
+          '10. fn_scope_ef_via, modo listino_versione, dice il vero: la propria versione si'', quella di B no');
 
 SELECT * FROM finish();
 

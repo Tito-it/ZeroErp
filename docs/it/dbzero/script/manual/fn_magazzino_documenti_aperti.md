@@ -1,25 +1,32 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_magazzino_documenti_aperti`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) e [vendite.resi](/dbzero/vendite/tabelle/resi) — i documenti di vendita che muovono merce
-> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari), [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche), [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — i documenti interni
+> * [vendite.ddt](/dbzero/vendite/tabelle/ddt) — la bolla, in partenza e in arrivo
+> * [vendite.resi](/dbzero/vendite/tabelle/resi) — il reso, in arrivo
+> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari) — l'inventario
+> * [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche) — la rettifica
+> * [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — il trasferimento interno
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile) — il ritiro la legge
-> * [magazzino.trgfn_magazzini_guard_usa_ubicazioni](/dbzero/magazzino/funzioni/trgfn_magazzini_guard_usa_ubicazioni) — il cambio di `usa_ubicazioni` legge la merce in viaggio e il trasferimento aperto fra due scaffali (che compare due volte, in partenza e in arrivo)
+> * [script.fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile) — il ritiro del magazzino e dell'ubicazione la legge
+> * [magazzino.trgfn_magazzini_guard_usa_ubicazioni](/dbzero/magazzino/funzioni/trgfn_magazzini_guard_usa_ubicazioni) — il cambio di `usa_ubicazioni` legge la merce in viaggio e il trasferimento aperto fra due scaffali
+>
+> Guide:
+>
+> * [Gestione del magazzino](/guide/gestione-magazzino) — il ritiro di magazzini e ubicazioni
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino.** Con
-un'ubicazione, solo quelli che la nominano.
+Elenca i documenti che possono ancora far entrare o uscire merce da un magazzino; con un'ubicazione, solo quelli che
+la nominano.
 
 «Aperto» non vuol dire «in bozza»: vuol dire che **un passaggio di stato ancora possibile muove
 merce**.
@@ -44,22 +51,33 @@ ricevuto un reso non si ritirerebbe mai. Se lo si annulla dopo il ritiro, il mov
 
 Una riga per documento: la famiglia, l'id, il **lato** (`PARTENZA`, `ARRIVO`, `INTERNO`), l'etichetta
 con cui nominarlo in una frase e `merce_in_viaggio`, vero per la bolla di trasferimento partita e non
-ancora arrivata.
+ancora arrivata. Un trasferimento interno fra due scaffali dello stesso magazzino compare due volte, in
+partenza e in arrivo.
 
-Vede i documenti che vede chi la chiama. Sta in `script` e non in `magazzino` perché legge i documenti
-di vendita, e il registro non conosce chi lo usa.
+Sta in `script` e non in `magazzino` perché legge i documenti di vendita, e il registro non conosce chi
+lo usa.
+
+---
+
+### Vede i documenti con i diritti di chi la chiama
+
+Non è `SECURITY DEFINER`: legge bolle, resi e documenti interni con i diritti e sotto la sicurezza di
+riga di chi la chiama. Chiamata da un verbo che gira da proprietario vede tutti i documenti;
+chiamata dall'applicazione, o da un guard che gira coi diritti dell'applicazione, vede solo quelli
+che l'operatore vede. Oggi la leggono la check del ritiro del magazzino e il guard del cambio di
+`usa_ubicazioni`, che girano anch'essi coi diritti di chi li chiama.
 
 ---
 
 ### Test
 
-`db/pgtap/magazzino/test-ritiro-magazzini-ubicazioni-v1.sql`.
+* `test-ritiro-magazzini-ubicazioni-v1.sql` — il ritiro del magazzino e dell'ubicazione coi documenti aperti, e il cambio di `usa_ubicazioni`.
 
 ---
 
 ### Note di migrazione
 
-* 2026-12-10 — nasce con il ritiro di magazzini e ubicazioni (`brief-db-revisione-magazzino`).
+* 2026-12-10 — nasce con il ritiro di magazzini e ubicazioni.
 
 ---
 

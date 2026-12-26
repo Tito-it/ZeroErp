@@ -19,7 +19,7 @@
 #
 #        ⚠️ RICHIEDE IL DB VERO, opt-in `ZEROERP_TEST_DB_E2E=1` (accesa in CI),
 #        e non e' una scelta di comodo: il perimetro vive nelle GUC
-#        dell'identita' e in `script.fn_scope_ef_whitelist_via_sr` — **un doppio
+#        dell'identita' e in `script.fn_scope_ef_via` — **un doppio
 #        non ha un perimetro**, risponde quello che gli si dice. E' lo stesso
 #        motivo per cui il nome della GUC (`app.current_user_id`, non
 #        `app.auth_user_id`) si e' potuto sbagliare con i test verdi.

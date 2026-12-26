@@ -17,7 +17,7 @@
 //    manda sempre il profilo intero (`profiloDaSalvare`).
 //
 // ⭐ IL TETTO D'AREA: un'azione abilitata vale solo se la sua area arriva al
-//    `livello_minimo_area` dell'azione (sede: `script.fn_area_consente_azione`).
+//    `livello_minimo_area` dell'azione (sede: `script.fn_livello_arriva_al_minimo`).
 //    ⛔ SOLA REGOLA DB (decisione Tid, 2026-10-31): sui valori SALVATI
 //    l'avviso legge `limitata_da_area`, che la lettura del profilo calcola a DB
 //    chiamando quella funzione. La copia di `tettoArea.js` serve SOLO

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_aziende_dei_conti_del_soggetto`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 >
 > * [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — un conto dell'azienda di chi verifica
 > * [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale) — tutti i conti dell'azienda di chi corregge
-> * [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) — il controllo del perimetro che i lettori applicano
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `soggetto_ruolo`) — il controllo del perimetro che i lettori applicano
 >
 > Guide:
 >

@@ -116,6 +116,19 @@ per quel database. Poi `pre-commit run --files <file del perimetro>`.
 
 Nessuna migrazione. Le corse pgTAP complete e le baseline le lancia Tid.
 
+## Il peso di ciò che trovi
+
+Ogni scoperta ha la sua classe, A, B, C o D: la tabella è in `.codex/AGENTS.md`,
+§«Un difetto si pesa sul danno, e un errore non è già una regola».
+
+- **A e B**: si correggono o si portano a Tid, secondo la sezione qui sotto.
+- **C**: si corregge su ciò che il perimetro tocca. Fuori dal perimetro non si
+  corregge e non si propone un giro: una riga nel riepilogo.
+- **D**: si scarta, con una riga di motivo.
+
+Un censimento saltato e una guida del dominio indietro sugli oggetti del
+perimetro si correggono sempre, di qualunque classe siano.
+
 ## Cosa correggi senza chiedere, e cosa no
 
 **Correggi subito** nei file **non applicati** del perimetro: difetti del corpo,
@@ -136,11 +149,13 @@ di ciò che cambia.
 ## Chiusura
 
 - **Niente commit**: lo chiede Tid.
-- Riepilogo in quattro parti:
-  1. **corretto** (file, difetto, prova);
-  2. **da decidere** (ciò che aspetta Tid o il team BE/FE);
+- Riepilogo in cinque parti:
+  1. **corretto** (classe, file, difetto, prova);
+  2. **da decidere** (solo A e B: ciò che aspetta Tid o il team BE/FE);
   3. **non verificato** (ciò che la prova non copre, e perché);
-  4. **da lanciare**: i comandi esatti per Tid, nell'ordine (migrazione, pgTAP,
+  4. **non vale la pena** (i C fuori dal perimetro e i D, una riga l'uno, col
+     motivo);
+  5. **da lanciare**: i comandi esatti per Tid, nell'ordine (migrazione, pgTAP,
      baseline), con l'esito atteso di ciascuno, così da riportare solo i rossi.
 - Se non hai trovato niente, dillo in una riga e di' cosa hai guardato.
 - La sessione finisce con la revisione: lavoro nuovo vuole una sessione nuova.

@@ -28,12 +28,14 @@ import { menuItemClass } from '../utils/rowActions'
 import { useNavigationFavorites } from '../composables/useNavigationFavorites'
 import { useQueueCountsPolling } from '../composables/useQueueCountsPolling'
 import { usePresidiPolling } from '../composables/usePresidiPolling'
+import { useNotify } from '../composables/useNotify'
 import { displayTime, displayOggiEsteso } from '../utils/date'
 
 const { t, te, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const notify = useNotify()
 const ui = useUiStore()
 
 // ⚠️ La ricerca si MONTA alla prima apertura, non con la topbar: legge le
@@ -89,8 +91,9 @@ const areaDominio = computed(() => {
 const formattedDate = computed(() => displayOggiEsteso(intlLocale(locale.value)))
 
 async function handleLogout() {
-  await auth.logout()
-  router.push('/login')
+  // `false` = la sessione è ancora aperta: si resta qui e lo si dice.
+  if (await auth.logout()) router.push('/login')
+  else notify.error(t('auth.logout_non_completato'))
 }
 
 // Scopo: switch lingua IT/EN. Toggle sulla prossima locale supportata in

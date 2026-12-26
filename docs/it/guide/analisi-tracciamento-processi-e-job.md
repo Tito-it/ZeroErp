@@ -1,6 +1,6 @@
 # Guida — Tracciamento processi e job
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -270,7 +270,7 @@ Ogni job schedulato ha una procedura dedicata (es. `proc_automations_storico_job
 `fn_run_and_log` avvolge un blocco **SQL** e non è adatta a un corpo job in **Python** (management command). Per i job headless cron/command si usano due funzioni che spezzano start/end attorno al corpo applicativo:
 
 * [`script.fn_job_run_start(jobname, origine, stepname, lock_key, agent_host, processo_codice, auth_user_id)`](/dbzero/script/funzioni/fn_job_run_start) → `(id, run_uuid, acquired)`: apre la riga; advisory lock di sessione opzionale per `lock_key` (anti-overlap fra run dello stesso job, cross-connessione). Se il lock è occupato ritorna `acquired=false` con riga *skip* già loggata; se l'apertura della riga fallisce o viene annullata, il lock si rilascia subito.
-* [`script.fn_job_run_end(id, ok, message, rows, error_code, error_detail, meta, lock_key)`](/dbzero/script/funzioni/fn_job_run_end): chiude la riga e rilascia il lock.
+* [`script.fn_job_run_end(id, ok, message, rows, error_code, error_detail, meta, lock_key)`](/dbzero/script/funzioni/fn_job_run_end): chiude la riga e rilascia il lock. Una corsa che non esiste è un errore (`E_JOB_RUN_NON_TROVATA`), e il lock della corsia si rilascia lo stesso.
 
 Entrambe sono `SECURITY DEFINER` (chi le chiama, l'applicazione, ha solo `EXECUTE`: **nessuna scrittura diretta** su `job_run_log`) con `search_path` fisso e `EXECUTE` revocato da PUBLIC. Ogni riga registra anche l'utente del database con cui la corsa si è collegata (`ruolo_sessione`). Lato BE le avvolge il context manager `registered_job` (vedi `apps/core/services/job_run.py`).
 
@@ -453,29 +453,11 @@ erDiagram
 
 ## Area tecnica — esempi
 
-**Registrare un nuovo dominio con i suoi task** — l'ordine conta: il task cerca il
-`dominio_id` per codice, e l'implementazione cerca il task per `task_code`.
-
-```sql
--- Dominio
-INSERT INTO dbops.domini_task (codice, descrizione)
-VALUES ('PRATICHE', 'Gestione pratiche');
-
--- Task
-INSERT INTO dbops.pipeline_task_registry (dominio_id, task_code, descrizione)
-VALUES
-  ((SELECT id FROM dbops.domini_task WHERE codice = 'PRATICHE'),
-   'assegna_pratica', 'Assegnazione pratica a operatore'),
-  ((SELECT id FROM dbops.domini_task WHERE codice = 'PRATICHE'),
-   'valida_documenti', 'Validazione documenti allegati');
-
--- Implementazione default
-INSERT INTO dbops.pipeline_task_registry_impl
-  (task_registry_id, implementation_key, handler_code, is_default)
-SELECT id, 'default', 'pratiche_assegna_v1', true
-FROM dbops.pipeline_task_registry
-WHERE task_code = 'assegna_pratica';
-```
+**Registrare un nuovo dominio con i suoi task** — tre righe di seed, in
+`80_data/sql/dbops/`: `domini_task.csv` (il dominio), `pipeline_task_registry.csv` (il task,
+che nomina il dominio) e `pipeline_task_registry_impl.csv` (l'implementazione, che nomina il
+task). Le scrive il migrate: l'applicazione questi registri li legge soltanto, e un `INSERT`
+suo riceve «permesso negato».
 
 **Aprire e chiudere il verbale di un job headless** — i due estremi di un corpo
 Python, con l'advisory lock per l'anti-overlap:

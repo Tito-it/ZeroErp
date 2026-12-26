@@ -19,7 +19,7 @@ import ReadonlyBadge from '../../core/components/ReadonlyBadge.vue'
 import AccessoBloccatoPanel from '../../core/components/AccessoBloccatoPanel.vue'
 import ListaConfigurabile from '../../core/components/ListaConfigurabile.vue'
 import ListaConfigStatusTag from '../../core/components/ListaConfigStatusTag.vue'
-import { resolveParameterLevel, parameterLevelSeverity, ammettePersonalizzazione } from '../../core/utils/parameterLevel'
+import { resolveParameterLevel, parameterLevelSeverity, ammettePersonalizzazione, puoPersonalizzare } from '../../core/utils/parameterLevel'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
@@ -73,7 +73,8 @@ function buildRowActions(data) {
       label: t('config.impostazioni.remove_override'),
       icon: MANAGE_ICONS.DELETE,
       severity: 'danger',
-      visible: !!data.user_override_id,
+      // Togliere il proprio override di una soglia la alza: e' di chi amministra.
+      visible: !!data.user_override_id && puoPersonalizzare(data, auth.isSuperAdmin),
       command: () => emit('remove-override', data),
     },
   ]

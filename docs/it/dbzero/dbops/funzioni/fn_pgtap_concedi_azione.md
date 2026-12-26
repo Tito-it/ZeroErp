@@ -18,7 +18,7 @@ CREATE OR REPLACE FUNCTION dbops.fn_pgtap_concedi_azione(p_auth_user_id integer,
 AS $function$
 -- Scopo: concedere a un utente di fixture un'azione di processo, con un
 --   override utente valido da oggi e senza scadenza, e fare in modo che
---   VALGA: dal tetto d'area (brief-db-permessi-tetto-area) anche l'area
+--   VALGA: col tetto d'area anche l'area
 --   dell'azione deve arrivare al suo livello_minimo_area. Solo per i pgTAP.
 -- Uso: PERFORM dbops.fn_pgtap_concedi_azione(
 --          (SELECT auth_user_id FROM _mondo), 'registra_magazzino');
@@ -51,7 +51,7 @@ BEGIN
 
     -- Il tetto d'area: se l'area non arriva al minimo dell'azione, la si apre
     -- AL MINIMO (non di piu'), con un override d'area come lo scrive il pannello.
-    IF NOT script.fn_area_consente_azione(
+    IF NOT script.fn_livello_arriva_al_minimo(
                script.fn_resolve_livello_area(p_auth_user_id, v_schema_db), v_minimo) THEN
         -- ⛔ Un override d'area valido scritto dal test e' una scelta del test: la
         --    fixture non lo scavalca, lo dice.
@@ -83,7 +83,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_concedi_azione(p_auth_user_id integer, p_permission_codename character varying)
-IS 'Fixture pgTAP: concede un''azione di processo a un utente con un override (config.user_override_azioni, abilitata, valido da oggi senza scadenza), idempotente sulla UNIQUE (utente, azione), e la fa VALERE: se l''area dell''azione non arriva al suo livello_minimo_area (script.fn_area_consente_azione, il tetto d''area) scrive un override d''area al minimo, valido da oggi. Un override d''area valido già scritto dal test che chiude l''area -> RAISE: la fixture non scavalca la scelta del test. Le voci le scrivono i verbi del SUPER_ADMIN config.fn_imposta_override_azioni e _aree, da dbops.fn_pgtap_scrivi_override: le altre voci dell''utente restano, i loro id cambiano. Ritorna l''id della riga. Il gemello che nega è dbops.fn_pgtap_nega_azione. Serve ai pgTAP dei verbi che applicano un''azione con script.fn_guard_azione: l''operatore di dbops.fn_pgtap_crea_emittente_operatore non ha né azioni né aree. Azione inesistente -> RAISE. Solo per i pgTAP.';
+IS 'Fixture pgTAP: concede un''azione di processo a un utente con un override (config.user_override_azioni, abilitata, valido da oggi senza scadenza), idempotente sulla UNIQUE (utente, azione), e la fa VALERE: se l''area dell''azione non arriva al suo livello_minimo_area (script.fn_livello_arriva_al_minimo, il tetto d''area) scrive un override d''area al minimo, valido da oggi. Un override d''area valido già scritto dal test che chiude l''area -> RAISE: la fixture non scavalca la scelta del test. Le voci le scrivono i verbi del SUPER_ADMIN config.fn_imposta_override_azioni e _aree, da dbops.fn_pgtap_scrivi_override: le altre voci dell''utente restano, i loro id cambiano. Ritorna l''id della riga. Il gemello che nega è dbops.fn_pgtap_nega_azione. Serve ai pgTAP dei verbi che applicano un''azione con script.fn_guard_azione: l''operatore di dbops.fn_pgtap_crea_emittente_operatore non ha né azioni né aree. Azione inesistente -> RAISE. Solo per i pgTAP.';
 ```
 
 </div>

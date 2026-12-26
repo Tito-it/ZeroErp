@@ -9,7 +9,7 @@
 #    ciascuno per conto suo, e l'avevano risolto in due modi: la view coi
 #    soggetto_ruolo_id (`get_emittenti_sr_ids`), il tool con le PK
 #    (`get_emittenti_pk_ids`). La query confronta con
-#    `script.fn_check_ba_visible_for_emittenti`, che vuole i soggetto-ruolo:
+#    `script.fn_get_ba_emittente_sr_id`, che risponde in soggetto-ruolo:
 #    dall'AI si confrontavano numeri di due tabelle diverse, e i BA legittimi
 #    sparivano senza errore. Nessun test lo vedeva, perche' ciascuno dei due
 #    passava un array «di emittenti».

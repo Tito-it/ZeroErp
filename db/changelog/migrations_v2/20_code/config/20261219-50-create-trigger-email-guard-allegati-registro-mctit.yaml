@@ -1,0 +1,124 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto E: i montaggi dei guard
+#   Brief: brief-db-email-documenti-stampati §5 lotto E.
+#
+#   * config.email_allegato
+#       - trg_email_allegato_a05_guard_solo_bozza_ins_upd_dlt: e' il guard di prima,
+#         RIMONTATO da a10 ad a05. «Non in questo stato» parla prima della validita'
+#         del valore: su una mail gia' partita l'operatore deve leggere «non e' piu' in
+#         bozza», non «il formato non e' ammesso», che lo manderebbe a correggere la
+#         cosa sbagliata. Finche' era l'unico guard della tabella l'ordine non contava;
+#       - trg_email_allegato_a10_guard_documento_ins_upd: la stampa allegata. Scatta
+#         quando si scrive il file citato o una delle due mail: colonne che nessun
+#         altro trigger della tabella scrive, quindi UPDATE OF e' la forma giusta;
+#       - trg_email_allegato_a10_guard_formato_ins_upd: il formato ammesso.
+#   * config.email_outbox
+#       - trg_email_outbox_a10_guard_allegati_documento_upd: l'altro verso della stampa
+#         allegata. Reagisce a un CAMBIO di azienda o di controparte: UPDATE senza OF,
+#         col confronto nel WHEN.
+#   * config.email_log
+#       - trg_email_log_a03_guard_registro_upd_dlt: il registro non si riscrive. a03:
+#         nessuno stato riapre il contenuto di una riga, ne' l'esito di una riga chiusa.
+#         Ordina prima del trigger della chiave che il padre non ha e degli altri guard.
+#
+#   ⚠️ Il guard degli allegati si rimonta PER FUNZIONE: il vecchio nome si toglie con
+#   IF EXISTS. Dai changelog (CREATE TRIGGER sulla funzione) il montaggio storico e' uno
+#   solo, quello di 20260925-74.
+#
+# Rollback: i quattro montaggi nuovi si tolgono, e il guard degli allegati torna in a10.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261219-50-create-trigger-email-guard-allegati-registro-mctit.yaml
+
+  - changeSet:
+      id: 20261219-50-create-trigger-email-guard-allegati-registro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Monta i guard della mail: formato e stampa allegata su config.email_allegato, l'altro verso
+        su config.email_outbox, il registro immutabile su config.email_log; rimonta in a05 il guard
+        «allegati solo in bozza».
+        Brief: brief-db-email-documenti-stampati, lotto E.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "5"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config'
+                 AND p.proname IN ('trgfn_email_allegato_guard_solo_bozza',
+                                   'trgfn_email_allegato_guard_formato',
+                                   'trgfn_email_allegato_guard_documento',
+                                   'trgfn_email_outbox_guard_allegati_documento',
+                                   'trgfn_email_log_guard_registro');
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+               WHERE NOT t.tgisinternal
+                 AND t.tgname IN ('trg_email_allegato_a05_guard_solo_bozza_ins_upd_dlt',
+                                  'trg_email_allegato_a10_guard_documento_ins_upd',
+                                  'trg_email_allegato_a10_guard_formato_ins_upd',
+                                  'trg_email_outbox_a10_guard_allegati_documento_upd',
+                                  'trg_email_log_a03_guard_registro_upd_dlt');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_email_allegato_a10_guard_solo_bozza_ins_upd_dlt
+                ON config.email_allegato;
+
+              CREATE TRIGGER trg_email_allegato_a05_guard_solo_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON config.email_allegato
+                FOR EACH ROW
+                EXECUTE FUNCTION config.trgfn_email_allegato_guard_solo_bozza();
+
+              CREATE TRIGGER trg_email_allegato_a10_guard_documento_ins_upd
+                BEFORE INSERT OR UPDATE OF documento_generato_file_id, email_outbox_id, email_log_id
+                ON config.email_allegato
+                FOR EACH ROW
+                EXECUTE FUNCTION config.trgfn_email_allegato_guard_documento();
+
+              CREATE TRIGGER trg_email_allegato_a10_guard_formato_ins_upd
+                BEFORE INSERT OR UPDATE OF mime_type ON config.email_allegato
+                FOR EACH ROW
+                EXECUTE FUNCTION config.trgfn_email_allegato_guard_formato();
+
+              CREATE TRIGGER trg_email_outbox_a10_guard_allegati_documento_upd
+                BEFORE UPDATE ON config.email_outbox
+                FOR EACH ROW
+                WHEN (OLD.emittente_fiscale_id IS DISTINCT FROM NEW.emittente_fiscale_id
+                      OR OLD.soggetto_ruolo_id IS DISTINCT FROM NEW.soggetto_ruolo_id)
+                EXECUTE FUNCTION config.trgfn_email_outbox_guard_allegati_documento();
+
+              CREATE TRIGGER trg_email_log_a03_guard_registro_upd_dlt
+                BEFORE UPDATE OR DELETE ON config.email_log
+                FOR EACH ROW
+                EXECUTE FUNCTION config.trgfn_email_log_guard_registro();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_email_log_a03_guard_registro_upd_dlt ON config.email_log;
+              DROP TRIGGER IF EXISTS trg_email_outbox_a10_guard_allegati_documento_upd ON config.email_outbox;
+              DROP TRIGGER IF EXISTS trg_email_allegato_a10_guard_formato_ins_upd ON config.email_allegato;
+              DROP TRIGGER IF EXISTS trg_email_allegato_a10_guard_documento_ins_upd ON config.email_allegato;
+              DROP TRIGGER IF EXISTS trg_email_allegato_a05_guard_solo_bozza_ins_upd_dlt ON config.email_allegato;
+
+              CREATE TRIGGER trg_email_allegato_a10_guard_solo_bozza_ins_upd_dlt
+                BEFORE INSERT OR UPDATE OR DELETE ON config.email_allegato
+                FOR EACH ROW
+                EXECUTE FUNCTION config.trgfn_email_allegato_guard_solo_bozza();

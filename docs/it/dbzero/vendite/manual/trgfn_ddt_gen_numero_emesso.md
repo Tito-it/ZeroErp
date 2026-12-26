@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ddt_gen_numero_emesso`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,7 @@
 >
 > Funzioni:
 > [vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento) (i sei passi)
-> [vendite.trgfn_v_ddt_protect_num](/dbzero/vendite/funzioni/trgfn_v_ddt_protect_num) (immutabilità)
+> [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) (immutabilità)
 
 ---
 
@@ -60,12 +60,16 @@ una tabella ormai vuota, e sette cifre di ripiego per tutti.
 
 ### Le colonne si scrivono insieme
 
-⚠️ `numero`, `anno`, `serie` e `registro_id` sono **una cosa sola** — la chiave del
+⚠️ `numero`, `progressivo`, `anno`, `serie` e `registro_id` sono **una cosa sola** — la chiave del
 documento. Scriverne una senza le altre lascerebbe la riga a dichiarare un sezionale
 che non è quello su cui ha davvero contato.
 
-L'immutabilità dopo l'assegnazione la garantisce
-[`vendite.trgfn_v_ddt_protect_num`](/dbzero/vendite/funzioni/trgfn_v_ddt_protect_num).
+Il `progressivo` è il numero nudo del contatore. Alla nascita parte vuoto, e vuoto resta se il numero
+arriva da chi crea la bolla.
+
+Numero e progressivo non si cambiano con un `UPDATE`, nemmeno in bozza: li ferma il lucchetto di colonna
+([script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns)), che gira prima di questo trigger e quindi
+vede solo ciò che scrive chi chiama.
 
 ---
 

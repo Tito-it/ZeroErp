@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Le rotte delle due specializzazioni semplici — `/anagrafiche/vettori/`
-#        e `/pagamenti/psp/` — sulle basi del BB: lista, dettaglio, nascita e
+# Scopo: Le rotte delle tre specializzazioni semplici — `/anagrafiche/vettori/`,
+#        `/pagamenti/psp/` e `/anagrafiche/resellers/` — sulle basi del BB: lista, dettaglio, nascita e
 #        PATCH arrivano al service della specializzazione GIUSTA, con
 #        l'argomento di rotta che la base si aspetta.
 #        Mock del service e JWT auth, nessun accesso DB.
 # ------------------------------------------------------------
 
 """
-Indice test (per vettori e PSP, in subTest):
+Indice test (per vettori, PSP e reseller, in subTest):
  1) test_lista — GET lista paginata, col service della sua specializzazione
  2) test_dettaglio — GET dettaglio con l'id della rotta
  3) test_nascita — POST col corpo al service
@@ -33,8 +33,13 @@ _EXPORT = "apps.anagrafiche.api.views_specializzazioni.build_export_response"
 _ROTTE = (
     ("/api/v1/anagrafiche/vettori/", "Vettore"),
     ("/api/v1/pagamenti/psp/", "PSP"),
+    ("/api/v1/anagrafiche/resellers/", "Reseller"),
 )
-_LISTE = {"Vettore": "anagrafiche.vettori", "PSP": "pagamenti.psp"}
+_LISTE = {
+    "Vettore": "anagrafiche.vettori",
+    "PSP": "pagamenti.psp",
+    "Reseller": "anagrafiche.resellers",
+}
 
 
 class TestSpecializzazioniApi(JwtMockedApiTest):

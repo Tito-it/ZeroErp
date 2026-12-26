@@ -1,0 +1,247 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT CHE NOMINAVANO UNA FUNZIONE RITIRATA: dodici policy, due funzioni
+#   Brief: brief-db-revisione-script §5.4 (Q-S-1, passo 3; B-12).
+#
+#   Il giro ritira script.fn_scope_ef_whitelist_via_sr e
+#   script.fn_check_ba_visible_for_emittenti (20261224-16) e
+#   script.fn_scope_ef_whitelist col registro delle regole di scope
+#   (80_data/changelog/20261224-19). Le preCondition dei ritiri guardano corpi,
+#   policy e viste, non i COMMENT: quattordici resterebbero a indicare una
+#   funzione che non c'e'.
+#     - dodici policy *_ef_whitelist (dieci di vendite, documenti.documenti_generati,
+#       pratiche.pratiche): dicevano «emittente in whitelist (fn_scope_ef_whitelist)»
+#       o «adapter SR fn_scope_ef_whitelist_via_sr», ma l'espressione confronta il
+#       perimetro calcolato una volta per istruzione con l'emittente della riga,
+#       letto dalla colonna o risalito dal risolutore. Il COMMENT dice che cosa fa
+#       la policy;
+#     - script.fn_check_user_emittente_scope: diceva di essere usata dagli «adapter
+#       RLS (fn_scope_ef_whitelist e famiglia)»;
+#     - script.fn_scope_ef_whitelist_via_efba: diceva di riusare
+#       fn_check_ba_visible_for_emittenti, che il corpo non chiama. Resta col suo
+#       nome (D-P3-4 di Tid, 2026-12-24): cambia solo il COMMENT.
+#   Si riscrivono al presente (linee-guida-sql §5d). Nessuna espressione e nessun
+#   corpo cambia. Nessuna fase tardiva riscrive questi COMMENT (cercato in
+#   70_dati_sistema, 80_data, 85_pgagent, 90_end, 2026-12-24). Il COMMENT di
+#   script.fn_resolve_emittente_fiscale_id lo scrive il suo generatore: 20261224-18.
+# comment-al-presente: ammesso — il blocco di ritorno rimette i COMMENT trovati, con le loro marche.
+# Il blocco di ritorno rimette i COMMENT che il changeSet ha trovato (vivo di dbdev, 2026-12-24).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-17-comment-perimetro-senza-registro-di-scope-mctit.yaml
+
+  - changeSet:
+      id: 20261224-17-comment-perimetro-senza-registro-di-scope
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Quattordici COMMENT (dodici policy ef_whitelist di vendite, documenti e pratiche,
+        script.fn_check_user_emittente_scope, script.fn_scope_ef_whitelist_via_efba) non nominano
+        piu' le funzioni che il giro ritira. Nessun cambio di comportamento.
+        Brief: brief-db-revisione-script §5.4, Q-S-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_documenti_generati_ef_whitelist ON documenti.documenti_generati IS
+                'RLS dell''operatore: vede e scrive solo i documenti generati di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_pratiche_ef_whitelist ON pratiche.pratiche IS
+                'RLS dell''operatore: vede e scrive solo le pratiche di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_commesse_ef_whitelist ON vendite.commesse IS
+                'RLS dell''operatore: vede e scrive solo le commesse di un emittente del suo perimetro. L''emittente si risale da emittente_soggetto_ruolo_id (script.fn_resolve_emittente_fiscale_id, modo soggetto_ruolo) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_contratti_ef_whitelist ON vendite.contratti IS
+                'RLS dell''operatore: vede e scrive solo i contratti di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_ddt_ef_whitelist ON vendite.ddt IS
+                'RLS dell''operatore: vede e scrive solo i documenti di trasporto di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_event_log_ef_whitelist ON vendite.event_log IS
+                'RLS dell''operatore: vede e scrive solo gli eventi di un emittente del suo perimetro. L''emittente si risale da emittente_soggetto_ruolo_id (script.fn_resolve_emittente_fiscale_id, modo soggetto_ruolo) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING. L''emittente dell''evento lo deriva il database dall''entita'' (vendite.trgfn_event_log_deriva_scope): per questo la tabella non ha un guard di scrittura sull''emittente, che direbbe cio'' che dice gia'' il WITH CHECK. E'' una deroga dichiarata alla regola che esenta i registri dalla RLS (linee-guida-sql §10.1): quella vale per i satelliti che si leggono dalla testata protetta, e questo registro e'' polimorfo, senza una testata a cui ancorarsi.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatturazione_lotti_ef_whitelist ON vendite.fatturazione_lotti IS
+                'RLS dell''operatore: vede e scrive solo i lotti di fatturazione di un emittente del suo perimetro. L''emittente si risale da emittente_soggetto_ruolo_id (script.fn_resolve_emittente_fiscale_id, modo soggetto_ruolo) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_ef_whitelist ON vendite.fatture IS
+                'RLS dell''operatore: vede e scrive solo le fatture di un emittente del suo perimetro. L''emittente si risale da emittente_soggetto_ruolo_id (script.fn_resolve_emittente_fiscale_id, modo soggetto_ruolo) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_offerte_commerciali_ef_whitelist ON vendite.offerte_commerciali IS
+                'RLS dell''operatore: vede e scrive solo le offerte commerciali di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_ordini_ef_whitelist ON vendite.ordini IS
+                'RLS dell''operatore: vede e scrive solo gli ordini di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_preventivi_ef_whitelist ON vendite.preventivi IS
+                'RLS dell''operatore: vede e scrive solo i preventivi di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_resi_ef_whitelist ON vendite.resi IS
+                'RLS dell''operatore: vede e scrive solo i resi di un emittente del suo perimetro. L''emittente e'' la colonna emittente_fiscale_id della riga e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_get_emittenti_scope_pk_ids, script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_check_user_emittente_scope(integer, bigint) IS
+                'L''utente vede l''emittente fiscale dato? La domanda su un emittente solo, in lettura e in scrittura: la fanno script.fn_scope_ef_via, i verbi SECURITY DEFINER e i trigger di guardia (script.trgfn_guard_emittente_scope). Le regole stanno in una sede sola, script.fn_get_emittenti_scope_pk_ids (il perimetro come insieme), e il confronto lo fa script.fn_scope_ef_perimetro, la stessa funzione delle policy. In ordine: utente NULL -> false; azienda attiva di sessione (GUC app.current_emittente_id) diversa dall''emittente richiesto -> false, prima del super admin e senza calcolare il perimetro (l''azienda attiva restringe chiunque, non allarga mai); super admin -> true; nessuna veste OPERATORE utilizzabile -> false; nessun emittente assegnato -> false (la riga mancante e'' un errore di configurazione, non un permesso); altrimenti l''emittente deve stare fra quelli assegnati. Emittente NULL -> false, salvo per chi vede tutte le aziende senza averne una attiva. STABLE, COST 5000.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_scope_ef_whitelist_via_efba(integer, bigint) IS
+                'Il conto (anagrafiche.billing_account) e'' visibile all''utente? Un conto ha un emittente solo, e quale lo dice script.fn_get_ba_emittente_sr_id: il legame esplicito, altrimenti l''emittente dell''utente in sessione, altrimenti quello di default. Per questo non e'' un modo di script.fn_resolve_emittente_fiscale_id: l''emittente del conto non e'' un fatto della riga. La risposta e'' il confronto di script.fn_scope_ef_perimetro fra il perimetro dell''utente in convenzione soggetto-ruolo (script.fn_get_emittenti_scope_sr_ids: NULL = tutti, vuoto = nessuno) e quell''emittente: la stessa composizione delle policy del conto, per chi non sta in una policy (script.trgfn_doc_guard_emittente_ba). Utente NULL -> false; super admin senza azienda attiva -> true; nessuna veste OPERATORE utilizzabile, nessun emittente assegnato o emittente del conto fuori dal perimetro -> false; conto senza emittente -> false, salvo per chi vede tutte le aziende. STABLE, COST 5000.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_documenti_generati_ef_whitelist ON documenti.documenti_generati IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_pratiche_ef_whitelist ON pratiche.pratiche IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_commesse_ef_whitelist ON vendite.commesse IS
+                'RLS: operatore vede/scrive solo commesse con emittente in whitelist (adapter SR fn_scope_ef_whitelist_via_sr), gate OPERATORE fail-closed. Mirror rls_resi_ef_whitelist. rev 2026-07-20.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_contratti_ef_whitelist ON vendite.contratti IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_ddt_ef_whitelist ON vendite.ddt IS
+                'RLS: operatore vede/scrive solo DDT con emittente in whitelist (adapter PK fn_scope_ef_whitelist), gate OPERATORE fail-closed. Mirror rls_ordini_ef_whitelist. §15, rev 2026-07-10.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_event_log_ef_whitelist ON vendite.event_log IS
+                'RLS: operatore vede/scrive solo eventi con emittente in whitelist (adapter SR fn_scope_ef_whitelist_via_sr), gate OPERATORE fail-closed. Mirror rls_commesse_ef_whitelist. ⛔ Deroga motivata a linee-guida-sql §10.1: quella regola esenta i log GIA'' FILTRATI A MONTE, cioe'' i satelliti che si leggono via la testata protetta. event_log e'' l''unico registro POLIMORFO e non ha un monte a cui ancorarsi. ⛔ Nessun trgfn_guard_emittente_scope: il perimetro lo deriva il DB dall''entita'', quindi il guard direbbe cio'' che dice gia'' il WITH CHECK. rev 2026-08-22.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatturazione_lotti_ef_whitelist ON vendite.fatturazione_lotti IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist_via_sr). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_ef_whitelist ON vendite.fatture IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist_via_sr). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_offerte_commerciali_ef_whitelist ON vendite.offerte_commerciali IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_ordini_ef_whitelist ON vendite.ordini IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_preventivi_ef_whitelist ON vendite.preventivi IS
+                'RLS operatore: vede/scrive solo preventivi con emittente in whitelist (adapter PK fn_scope_ef_whitelist -> canonica). FOR ALL con WITH CHECK = USING: copre SELECT + INSERT/UPDATE/DELETE.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_resi_ef_whitelist ON vendite.resi IS
+                'RLS: operatore vede/scrive solo resi con emittente in whitelist (adapter PK fn_scope_ef_whitelist), gate OPERATORE fail-closed. Mirror rls_ddt_ef_whitelist. rev 2026-07-13.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_check_user_emittente_scope(integer, bigint) IS
+                '⭐ rev 2026-10-18 (20261018-18, D-3b-2): le regole stanno in una sede sola, script.fn_get_emittenti_scope_pk_ids (il perimetro come insieme); qui la domanda su un emittente la fa script.fn_scope_ef_perimetro, la stessa funzione delle policy. Stesse risposte. Verifica accesso utente a emittente fiscale. Sede unica read+write: la usano gli adapter RLS (fn_scope_ef_whitelist e famiglia), i verbi DEFINER che ricopiano il filtro e i trigger di guardia. Regole, in ordine: utente NULL -> false (rev 2026-10-04, Q-1: era true, «job batch»; con la veste OPERATORE e l''utente vuoto una sessione vedeva tutte le aziende. Il guard di scrittura aveva tolto lo stesso ramo il 2026-09-04 e decide da se'' il caso senza utente con row_security_active); emittente attivo (GUC app.current_emittente_id) diverso da quello richiesto -> false, PRIMA del bypass super admin (impersonazione di scope: solo restringente, mai allargante, rev 2026-08-04); super admin -> true; identita'' OPERATORE mancante -> false; whitelist vuota -> false (P-2a, 2026-08-18: la riga mancante e'' un errore di configurazione, non un permesso); altrimenti match EXISTS. Brief perimetro-emittente §2.5, brief-db-esclusioni-implicite Q-1.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_scope_ef_whitelist_via_efba(integer, bigint) IS
+                '⭐ rev 2026-10-18 (20261018-49, D-3b-2 ondata 2): l''emittente dal risolutore DEFINER (via_efba: dalla composizione delle policy, in convenzione soggetto_ruolo); una strada sola, nessuna policy del padre per chiamata. Stesse risposte. Adapter via_efba dello scope EF_WHITELIST per billing_account: true se il BA e'' raggiungibile (mapping efba specifico-o-default) da almeno uno degli emittenti nello scope dell''operatore. Riusa fn_get_emittenti_scope_sr_ids ∩ fn_check_ba_visible_for_emittenti. Utente NULL -> false (rev 2026-10-04, Q-1: era true, come la canonica); super admin -> true; nessuna identita'' OPERATORE, whitelist vuota (P-2a) o emittente attivo fuori scope -> false. Nota perf: lo scope e'' query-constant (valutato una volta per auth_user_id); il costo per-riga e'' il lookup efba. Brief: brief-db-esclusioni-implicite Q-1.';

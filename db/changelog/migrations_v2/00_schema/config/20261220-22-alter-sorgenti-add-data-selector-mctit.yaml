@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DATA DEL DOCUMENTO NEL CATALOGO DELLE SORGENTI: data_selector
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-34, D-35).
+#
+# Quale sia la data di un documento non si legge dal nome di una colonna: quasi tutti la
+#   chiamano data, la commessa ha data_apertura, la ricevuta data_emissione, la distinta
+#   data_contabile. E' un dato del tipo di documento e sta nel catalogo dei tipi, accanto a
+#   label_selector (il numero) e controparte_selector (di chi e').
+#
+# La colonna dichiarata e' un date: un giorno, non un istante. Che esista e sia un date non lo
+#   puo' dire un CHECK: lo asserisce config/test-grammatica-catalogo-sorgenti-entita-v1, e a
+#   runtime una dichiarazione sbagliata fa cadere la riga di script.fn_sorgente_documento.
+# NULL = il tipo non ha una data del documento (la mail, l'evento di un asset, i consumi). Il
+#   NULL e' un valore del modello: nessun NOT NULL. I valori li porta il CSV (80_data,
+#   20251002-21).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261220-22-alter-sorgenti-add-data-selector-mctit.yaml
+
+  - changeSet:
+      id: 20261220-22-alter-sorgenti-add-data-selector
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Aggiunge config.sorgenti.data_selector: la colonna della target_table che porta la data del
+        documento. I valori dal CSV. Brief: brief-db-email-documenti-stampati §7-ter (D-34, D-35).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.sorgenti
+                  ADD COLUMN data_selector character varying(63);
+
+              ALTER TABLE config.sorgenti
+                  ADD CONSTRAINT chk_sorgenti_data_selector_identificatore
+                      CHECK (data_selector IS NULL OR data_selector::text ~ '^[a-z_][a-z0-9_]*$'),
+                  ADD CONSTRAINT chk_sorgenti_data_sotto_documento
+                      CHECK (data_selector IS NULL OR target_table IS NOT NULL);
+
+              COMMENT ON COLUMN config.sorgenti.data_selector IS
+                  'Il nome della colonna della target_table che porta la DATA del documento: il giorno che il '
+                  'documento porta scritto, quello che si legge accanto al suo numero. La colonna dichiarata '
+                  'e'' un date; un istante (data_insert, la data_emissione dell''offerta) non e'' la data del '
+                  'documento. NULL = il tipo non ne ha una. La legge script.fn_sorgente_documento, che la '
+                  'rende in documento_data; se la colonna non esiste o non e'' un date cade tutta la riga, '
+                  'come per label_selector. Lo asserisce sul seed '
+                  'config/test-grammatica-catalogo-sorgenti-entita-v1. Il valore sta nel CSV '
+                  '80_data/sql/config/sorgenti.csv.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.sorgenti
+                  DROP CONSTRAINT IF EXISTS chk_sorgenti_data_sotto_documento,
+                  DROP CONSTRAINT IF EXISTS chk_sorgenti_data_selector_identificatore,
+                  DROP COLUMN IF EXISTS data_selector;

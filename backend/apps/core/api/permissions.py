@@ -533,9 +533,11 @@ class ZeroERPPermission(BasePermission):
         #    tipo e ha `attivo = false`, e la tabella rifiuta DISABILITATO. Chi
         #    ha solo vesti spente non ha un'identita' attiva: niente GUC di
         #    veste, niente SUPER_ADMIN, e il livello d'area lo nega piu' sotto.
-        # SUPER_ADMIN bypass — single source of truth per il privilegio admin.
-        if PermissionResolver.is_super_admin(user, cache=cache):
-            return _CONSENTITO
+        # ⛔ Niente scorciatoia per il SUPER_ADMIN (ritirata il 2026-12-21, ok
+        #    Tid; Q-S-7 e Q-S-23 di brief-db-revisione-script): il privilegio
+        #    lo conosce il DB, che gli da' `TUTTO` su ogni area accesa e ogni
+        #    azione non ritirata. Un'area spenta o fuori catalogo e' chiusa
+        #    anche a lui, e qui una risposta anticipata la riaprirebbe.
         esito = cls._valuta_porta(
             user, view, method=method, action=action, accesso=accesso, cache=cache,
         )
@@ -570,7 +572,7 @@ class ZeroERPPermission(BasePermission):
         return _CONSENTITO
 
     # Scopo: La porta della rotta: l'azione di processo, il passaggio, o il
-    #        livello su oggetto e area. Il bypass SUPER_ADMIN e' gia' deciso.
+    #        livello su oggetto e area. Vale per tutti, SUPER_ADMIN compreso.
     @classmethod
     def _valuta_porta(
         cls,
@@ -583,8 +585,7 @@ class ZeroERPPermission(BasePermission):
         cache: dict[str, Any],
     ) -> EsitoPermesso:
         # Il ruolo serve al messaggio del diniego d'area (`_esito_livello`) e
-        # allo skip, che vale per la sola veste OPERATORE. Si legge dopo il
-        # bypass, perche' a chi passa non serve.
+        # allo skip, che vale per la sola veste OPERATORE.
         ruolo_app = PermissionResolver.get_ruolo_applicativo(user, cache=cache)
 
         # Azione custom con permesso esplicito

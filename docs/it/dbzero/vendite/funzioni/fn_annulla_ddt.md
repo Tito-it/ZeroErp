@@ -49,7 +49,7 @@ BEGIN
       INTO v_trovato
       FROM vendite.ddt d
      WHERE d.id = p_ddt_id
-       AND script.fn_scope_ef_whitelist_via_ddt(v_utente, d.id)
+       AND script.fn_scope_ef_via(v_utente, 'ddt', d.id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -77,7 +77,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_ddt(p_ddt_id bigint, p_legami_confermati integer)
-IS 'VERBO: annulla una bolla. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_ddt; fuori perimetro E_DDT_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma dichiara quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''DDT_VENDITA'', id): legami con ordini e resi, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato da vendite.fn_cambia_stato_ddt (matrice, permesso emetti_ddt sull''annullo di una emessa, storno del magazzino), verso lo stato di annullo che il vocabolario marca (is_abortito, script.fn_stato_abortito_id); ne restituisce i movimenti, e la porta del ritiro si chiude. Una transazione. Una bolla senza legami non ha niente da confermare. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
+IS 'VERBO: annulla una bolla. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo ddt; fuori perimetro E_DDT_NOT_FOUND). Conferma e ritiro dal BB vendite.fn_documento_ritira_legami: chi conferma dichiara quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''DDT_VENDITA'', id): legami con ordini e resi, righe di commessa NON_EMESSA); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato da vendite.fn_cambia_stato_ddt (matrice, permesso emetti_ddt sull''annullo di una emessa, storno del magazzino), verso lo stato di annullo che il vocabolario marca (is_abortito, script.fn_stato_abortito_id); ne restituisce i movimenti, e la porta del ritiro si chiude. Una transazione. Una bolla senza legami non ha niente da confermare. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
 ```
 
 </div>

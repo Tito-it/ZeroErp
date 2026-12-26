@@ -1041,9 +1041,9 @@ def fn_get_lotto_task_runs(
     # una lista che si paginava da sola l'avrebbe letto come «totale». Le
     # chiavi sono quelle di tutte le altre liste (`pagina_con_totale`), cosi'
     # il BB di lista non ha bisogno di sapere che questa e' speciale.
-    # 📌 `task_runs` resta come alias di `results` per il consumatore attuale
-    # del drawer: la conversione a `<ListaConfigurabile>` e' un altro passo
-    # (FE-2) e questo endpoint non deve romperlo nel frattempo.
+    # ⛔ Le righe stanno SOLO sotto `results`: li' `success_response` toglie i
+    # campi delle colonne `BLOCCATO` (D-VS-4). L'alias `task_runs`, tenuto per
+    # il drawer di prima, le avrebbe portate intere: ritirato il 2026-12-25.
     return {
         "lotto_id": lotto_id,
         **pagina_con_totale(runs, total_count),
@@ -1055,6 +1055,5 @@ def fn_get_lotto_task_runs(
         # leggono uguali — ed e' il difetto che il filtro «giro corrente»
         # produrrebbe da solo, visto che sul lotto 6260 mostra 1 riga su 90.
         "esclusi_count": esclusi_count,
-        "task_runs": runs,
     }
 

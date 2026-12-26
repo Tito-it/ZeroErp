@@ -39,9 +39,9 @@ BEGIN
     PERFORM 1
        FROM pagamenti.enti_incasso e
       WHERE e.id = p_id
-        AND script.fn_check_user_emittente_scope(
+        AND script.fn_scope_ef_via(
                 v_utente,
-                script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', e.emittente_soggetto_ruolo_id))
+                'soggetto_ruolo', e.emittente_soggetto_ruolo_id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(

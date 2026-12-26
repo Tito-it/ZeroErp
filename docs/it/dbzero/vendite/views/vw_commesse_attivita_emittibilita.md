@@ -2,14 +2,7 @@
 
 > 📝 **Descrizione**
 >
-> SEDE UNICA del criterio «questa riga di commessa puo' entrare in un giro di fatturazione, e se no perche'». Una riga per riga di commessa. Consumatori: vendite.fn_list_emittibili_lane (filtra classe = PRONTA), vendite.fn_list_commesse_emittibili (quali commesse visitare), vendite.fn_emit_attivita_fatturabili_da_commessa (quali righe emettere) e vendite.fn_diagnostica_gruppi_fatturabili (conta per classe).
-> ⭐ IL CRITERIO E' SCRITTO UNA VOLTA SOLA, QUI: la lane lo FILTRA e la diagnostica lo CONTA, ed e' «lo specchio della lane» solo perche' leggono la stessa classe. Un criterio aggiunto a uno solo dei due lettori farebbe rispondere alla diagnostica «era pronto» su un documento che la lane non ha offerto, senza nessun errore: per questo non e' scritto in nessuno dei due.
-> ⭐ I DUE FATTORI SONO ORTOGONALI: `classe_emittibilita` descrive la RIGA, `commessa_emittibile` la TESTATA, e chi decide dichiara quali dei due usa. ⛔ Fonderli toglierebbe alla diagnostica la sola cosa che sa dire meglio della lane («le righe sarebbero pronte, e' la commessa a essere in BOZZA»).
-> ⭐ VOCABOLARIO CHIUSO di sei valori: EMESSA · ANNULLATA · RIFIUTATA · NON_APPROVATA · TRATTENUTA · PRONTA.
-> ⛔ NON contiene il PERIMETRO DELLA DOMANDA — tetto di competenza, billing account, utility, emittente, corsia, p_gruppi, e l'auto-esclusione del proprio lotto nel pull: quelli dipendono da chi chiede. E' anche il motivo per cui «fuori competenza» non e' una classe: quella riga e' PRONTA, solo non per quel mese.
-> ⭐ MA IL LEGAME DI COMPETENZA DEL TRATTENUTO SI': qui la competenza della riga c'e'. E' `lotto_competenza_mese &gt;= ca.competenza_mese`, perche' la selezione e' CUMULATIVA. ⛔ Non e' un'uguaglianza: il LATERAL dell'esito su vw_dash_competenza_gruppi lega =, e copiarlo darebbe un blocco piu' stretto della regola.
-> ⚠️ `tipo_doc_fiscale_id IS NOT NULL` non e' fra i criteri: e' un ramo irraggiungibile, perche' chk_commesse_attivita_tipo_doc_emittibile e' VALIDATO, e i presidi sono i test 9 e 10 di test-diagnostica-gruppi-fatturabili-v1.sql.
-> ⚠️ `trattenuta_da_lotti` e' NULL quando la riga non e' trattenuta (mai un array vuoto) ed e' ORDINATO per lotto_id: chi ne vuole uno prende il primo e non scommette.
+> Sede unica del criterio «questa riga di commessa puo' entrare in un giro di fatturazione, e se no perche'»: una riga per riga di commessa. La leggono vendite.fn_list_emittibili_lane (filtra classe = PRONTA), vendite.fn_list_commesse_emittibili (quali commesse visitare), vendite.fn_emit_attivita_fatturabili_da_commessa (quali righe emettere) e vendite.fn_diagnostica_gruppi_fatturabili (conta per classe): il criterio sta qui e in nessuno di loro, cosi' chi filtra e chi conta rispondono la stessa cosa. classe_emittibilita descrive la riga, commessa_emittibile la testata, e chi decide dichiara quali dei due usa. Sei classi: EMESSA, ANNULLATA, RIFIUTATA, NON_APPROVATA, TRATTENUTA, PRONTA. Trattengono in due: un lotto pre-fiscale che ha in carico il documento (vendite.vw_documenti_trattenuti_da_lotto), per le righe fino alla sua competenza; una correzione di fattura aperta (vendite.correzioni_fatture), a nome del lotto di quella fattura, per le attivita' che le stavano sopra e per le altre dello stesso documento fino alla sua competenza. trattenuta_da_lotti e' NULL se nessuno trattiene, altrimenti l'elenco ordinato dei lotti; per il lotto che trattiene la riga e' pronta (vendite.fn_classe_emittibilita_per_giro). Non contiene il perimetro della domanda: tetto di competenza, conto, utility, azienda, corsia e gruppi dipendono da chi chiede. security_invoker.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=on` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -48,9 +41,15 @@ SELECT ca.id AS commessa_attivita_id,
    FROM (((vendite.commesse_attivita ca
      JOIN vendite.commesse co ON ((co.id = ca.commessa_id)))
      JOIN vendite.stati_commessa sc ON ((sc.id = co.stato_commessa_id)))
-     LEFT JOIN LATERAL ( SELECT array_agg(t.lotto_id ORDER BY t.lotto_id) AS lotti
-           FROM vendite.vw_documenti_trattenuti_da_lotto t
-          WHERE ((t.gruppo_key = vendite.fn_gruppo_fatturabile_key_di_attivita(ca.sorgente_tipo_id, ca.segment_key, ca.commessa_id)) AND (t.lotto_competenza_mese >= ca.competenza_mese))) trat ON (true));
+     LEFT JOIN LATERAL ( SELECT array_agg(x.lotto_id ORDER BY x.lotto_id) AS lotti
+           FROM ( SELECT t.lotto_id
+                   FROM vendite.vw_documenti_trattenuti_da_lotto t
+                  WHERE ((t.gruppo_key = vendite.fn_gruppo_fatturabile_key_di_attivita(ca.sorgente_tipo_id, ca.segment_key, ca.commessa_id)) AND (t.lotto_competenza_mese >= ca.competenza_mese))
+                UNION
+                 SELECT c.lotto_id
+                   FROM (vendite.correzioni_fatture c
+                     JOIN vendite.correzioni_fatture_attivita r ON ((r.correzione_id = c.id)))
+                  WHERE ((c.chiusa_il IS NULL) AND ((r.commessa_attivita_id = ca.id) OR ((r.gruppo_key = vendite.fn_gruppo_fatturabile_key_di_attivita(ca.sorgente_tipo_id, ca.segment_key, ca.commessa_id)) AND (c.competenza_mese >= ca.competenza_mese))))) x) trat ON (true));
 ```
 
 </div>

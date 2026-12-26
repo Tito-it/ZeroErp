@@ -47,6 +47,7 @@
 |------|--------|--------|--------|
 | trg_stati_audit_data_user_upd | BEFORE | INSERT | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
 | trg_stati_audit_data_user_upd | BEFORE | UPDATE | `EXECUTE FUNCTION script.trgfn_audit_data_user_generic()` |
+| trg_stati_z90_propaga_codice_iso2_upd | AFTER | UPDATE | `EXECUTE FUNCTION config.trgfn_stati_propaga_codice_iso2()` |
 
 ---
 {% include-markdown "signature-core.md" %}

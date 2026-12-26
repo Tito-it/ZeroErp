@@ -1,0 +1,78 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_fattura_inviata_sdi: il predicato «questa fattura e' stata inviata allo SDI»
+#   Brief: brief-db-fattura-numerata-non-inviata, D-2 (a) e (c), T-1 (Tid, 2026-12-24), §12.
+#
+#   «Partita» (vendite.fn_fattura_partita_sdi, 20261223-64) e «inviata» sono due
+#   domande diverse, e sbagliano da lati opposti:
+#   * partita = ha un tentativo in uno stato diverso da «da inviare»: basta un
+#     dubbio per NON liberare il numero;
+#   * inviata = l'ULTIMO tentativo e' INVIATA o CONSEGNATA: serve la certezza per
+#     spedire il PDF al cliente. Lo scarto non e' un invio, e «in invio» e'
+#     incerto.
+#   Fra le due c'e' la fattura partita e non (ancora) inviata: il suo numero non
+#   si libera, e il suo PDF non si spedisce.
+#   La legge il motivo che ferma la mail (20261224-05).
+#   Rollback: DROP della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-04-create-fn-fattura-inviata-sdi-mctit.yaml
+
+  - changeSet:
+      id: 20261224-04-create-fn-fattura-inviata-sdi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_fattura_inviata_sdi: vero se l'ultimo tentativo SDI della fattura e' inviato o
+        consegnato. Brief: brief-db-fattura-numerata-non-inviata, D-2 e T-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fattura_inviata_sdi(
+                  p_fattura_id vendite.fatture.id%TYPE)
+              -- una risposta si'/no: nessuna colonna dietro
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  -- Scopo: dire se la fattura e' stata INVIATA allo SDI, cioe' se
+                  --   il suo ultimo tentativo e' inviato o consegnato.
+                  -- ⭐ L'ULTIMO tentativo (uq_fatture_sdi_fattura_tentativo: uno
+                  --   solo per numero): dopo uno scarto la fattura si rimanda, e
+                  --   finche' il tentativo nuovo non e' uscito non e' inviata.
+                  -- ⛔ Un elenco degli stati che valgono, non «diverso da»: qui
+                  --   uno stato nuovo o illeggibile NON conta. Si sbaglia dal
+                  --   lato sicuro, che e' l'opposto di fn_fattura_partita_sdi.
+                  SELECT COALESCE(
+                      (SELECT s.codice_interno IN ('INVIATA', 'CONSEGNATA')
+                         FROM vendite.fatture_sdi t
+                         LEFT JOIN config.stati_sdi s ON s.id = t.stato_sdi_id
+                        WHERE t.fattura_id = p_fattura_id
+                        ORDER BY t.tentativo_num DESC
+                        LIMIT 1),
+                      false);
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_fattura_inviata_sdi(vendite.fatture.id%TYPE) IS
+                'Vero se la fattura e'' stata inviata allo SDI: il suo ultimo tentativo in vendite.fatture_sdi (il tentativo_num piu'' alto) e'' nello stato INVIATA o CONSEGNATA. Lo scarto non e'' un invio, e gli stati DA_INVIARE e IN_INVIO non lo sono ancora: dopo uno scarto la fattura torna non inviata finche'' il tentativo nuovo non esce. Uno stato che non si risolve, o uno aggiunto al vocabolario, non conta come inviato. E'' la domanda opposta a vendite.fn_fattura_partita_sdi: la'' basta un dubbio per non liberare il numero, qui serve la certezza per spedire il PDF. Una fattura non inviata non si spedisce per email (script.fn_motivo_stampa_non_spedibile). Id nullo o fattura senza tentativi: falso. STABLE, SECURITY INVOKER: vede i tentativi che la RLS di chi chiama mostra, e un guard che decide su questa risposta la chiede da proprietario.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_fattura_inviata_sdi(vendite.fatture.id%TYPE);

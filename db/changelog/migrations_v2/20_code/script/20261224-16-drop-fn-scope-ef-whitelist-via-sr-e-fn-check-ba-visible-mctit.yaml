@@ -1,0 +1,173 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SI RITIRANO via_sr E fn_check_ba_visible_for_emittenti: DUE COPIE SENZA CHIAMANTI
+#   Brief: brief-db-revisione-script §5.4 (Q-S-1, passo 3; B-12; D-P3-1 di Tid,
+#   2026-12-24).
+#
+#   script.fn_scope_ef_whitelist_via_sr
+#     Era la composizione del building block script.fn_scope_ef_via col modo
+#     soggetto_ruolo, scritta una seconda volta. Restava per il backend, che e'
+#     passato al BB. Nessun corpo, nessuna policy e nessuna vista la chiama.
+#   script.fn_check_ba_visible_for_emittenti
+#     «Il conto e' fra questi emittenti», in plpgsql. La stessa domanda la fanno
+#     le policy del conto e script.fn_scope_ef_whitelist_via_efba con
+#     script.fn_scope_ef_perimetro su script.fn_get_ba_emittente_sr_id, e il
+#     backend usa quella composizione. Nessun chiamante nel database.
+#
+#   Stanno in 20_code: nessun changeSet di una fase successiva le pretende
+#   (cercato in 70_dati_sistema, 80_data, 85_pgagent, 90_end; linee-guida-sql
+#   §11.14). Le tre funzioni del registro delle regole di scope, che 80_data
+#   pretende, le ritira 80_data/changelog/20261224-19.
+#
+#   La preCondition e' il censimento: nessun corpo e nessuna policy nomina i due
+#   nomi, tolte le due funzioni stesse (§11.12). L'ultimo corpo che nominava
+#   via_sr, in un commento, e' quello di script.fn_pgtap_emittente_sr_operatore,
+#   corretto da 20261224-15. Senza CASCADE: una dipendenza non censita ferma il
+#   migrate.
+#
+#   Garanzia che cade con fn_check_ba_visible_for_emittenti: non rispondeva mai
+#   NULL. Nessun lettore nel database; la composizione che resta ha la sua
+#   convenzione (script.fn_scope_ef_perimetro: COALESCE a false, perimetro NULL =
+#   tutti).
+#
+# La rollback ricrea le due funzioni com'erano (vivo di dbdev, 2026-12-24), con la
+# firma ancorata, il COMMENT e il GRANT.
+# comment-al-presente: ammesso — i COMMENT stanno solo nella rollback, che rimette il testo trovato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-16-drop-fn-scope-ef-whitelist-via-sr-e-fn-check-ba-visible-mctit.yaml
+
+  - changeSet:
+      id: 20261224-16-drop-fn-scope-ef-whitelist-via-sr-e-fn-check-ba-visible
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritirate script.fn_scope_ef_whitelist_via_sr (la domanda e' script.fn_scope_ef_via col modo
+        soggetto_ruolo) e script.fn_check_ba_visible_for_emittenti (la domanda e' la composizione
+        delle policy del conto). Nessun chiamante. Brief: brief-db-revisione-script §5.4, Q-S-1 e B-12.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT (SELECT count(*)
+                        FROM pg_catalog.pg_proc p
+                        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE p.prokind IN ('f', 'p')
+                         AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                         AND p.proname NOT IN ('fn_scope_ef_whitelist_via_sr', 'fn_check_ba_visible_for_emittenti')
+                         AND pg_catalog.pg_get_functiondef(p.oid)
+                             ~ '\m(fn_scope_ef_whitelist_via_sr|fn_check_ba_visible_for_emittenti)\M')
+                   + (SELECT count(*)
+                        FROM pg_catalog.pg_policies pol
+                       WHERE coalesce(pol.qual, '') || ' ' || coalesce(pol.with_check, '')
+                             ~ '\m(fn_scope_ef_whitelist_via_sr|fn_check_ba_visible_for_emittenti)\M')
+                   + (SELECT count(*)
+                        FROM pg_catalog.pg_views v
+                       WHERE v.schemaname NOT IN ('pg_catalog', 'information_schema')
+                         AND v.definition
+                             ~ '\m(fn_scope_ef_whitelist_via_sr|fn_check_ba_visible_for_emittenti)\M');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_scope_ef_whitelist_via_sr(config.user_emittenti_fiscali.auth_user_id%TYPE, anagrafiche.soggetti_ruoli.id%TYPE);
+              DROP FUNCTION script.fn_check_ba_visible_for_emittenti(anagrafiche.billing_account.id%TYPE, bigint[]);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_scope_ef_whitelist_via_sr(
+                  p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_emittente_sr_id anagrafiche.soggetti_ruoli.id%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE SECURITY INVOKER COST 5000
+              AS $function$
+                  -- Scopo: l'utente vede l'emittente della chiave (sr)? La domanda
+                  --   su UN emittente, per chi non sta in una policy (verbi, guard,
+                  --   backend): la regola e' della canonica, l'emittente del risolutore.
+                  -- ⭐ Rev 2026-10-18 (20261018-32, D-3b-2 giro 1b): l'emittente si chiede a
+                  --   script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', ...), DEFINER, invece
+                  --   di leggerlo qui sotto la RLS del padre: la strada documento ->
+                  --   emittente e' scritta UNA volta (il modo del risolutore), e una
+                  --   chiamata non riesegue piu' la policy del padre. Stesse risposte: per
+                  --   l'operatore il padre e' invisibile esattamente quando il suo
+                  --   emittente e' fuori perimetro, e la canonica lo dice comunque.
+                  --   Le policy non passano piu' di qui (20261018-33): calcolano il
+                  --   perimetro una volta per istruzione.
+                  SELECT script.fn_check_user_emittente_scope(
+                      p_auth_user_id,
+                      script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', p_emittente_sr_id))
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_scope_ef_whitelist_via_sr(integer, bigint) IS
+                '⭐ rev 2026-10-18 (20261018-32, D-3b-2 giro 1b): l''emittente lo chiede a script.fn_resolve_emittente_fiscale_id (DEFINER), non lo legge sotto la RLS del padre: una strada sola, e nessuna policy del padre rieseguita a ogni chiamata. Stesse risposte. Adapter SR dello scope EF_WHITELIST: risolve emittente_soggetto_ruolo_id -> emittente_fiscale_id e delega a script.fn_check_user_emittente_scope (canonica auth_user_id/PK). Per tabelle convenzione SR (fatture, fatturazione_lotti). STABLE, inlineable. Nessuna logica whitelist duplicata.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_scope_ef_whitelist_via_sr(integer, bigint) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_check_ba_visible_for_emittenti(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE,
+                  -- ⚠️ `bigint[]` esplicito: `colonna%TYPE[]` qui non si ancora
+                  --   (soggetto_ruolo_id degli emittenti autorizzati).
+                  p_emittente_ids      bigint[])
+               RETURNS boolean
+               LANGUAGE plpgsql
+               STABLE SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  v_emittente_sr_id bigint;
+              BEGIN
+                  -- Convenzione fn_check_*: pure boolean, nessun raise.
+
+                  -- ⚠️ Questo ramo NON e' assorbito dalla delegata. «Nessun
+                  --   emittente autorizzato» e' una risposta secca, e va data
+                  --   prima di risolvere alcunche': senza, si finirebbe su
+                  --   `x = ANY(NULL)` che vale NULL — e un NULL in un WHERE
+                  --   non nega, sparisce.
+                  IF p_emittente_ids IS NULL OR array_length(p_emittente_ids, 1) IS NULL THEN
+                      RETURN false;
+                  END IF;
+
+                  -- La regola a due livelli (mapping specifico -> fallback
+                  -- default) vive in UN posto solo: 20260818-58. Qui resta
+                  -- solo la domanda di questa funzione — «e' fra i miei?».
+                  -- Il BA NULL lo gestisce la delegata, che risponde NULL.
+                  v_emittente_sr_id := script.fn_get_ba_emittente_sr_id(p_billing_account_id);
+
+                  IF v_emittente_sr_id IS NULL THEN
+                      RETURN false;
+                  END IF;
+
+                  RETURN v_emittente_sr_id = ANY(p_emittente_ids);
+              END
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_check_ba_visible_for_emittenti(bigint, bigint[]) IS
+                'Pure check (fn_check_*, boolean, no raise): un billing_account e'' visibile per un set di emittenti autorizzati? Rev 2026-08-18 (R-5, brief perimetro-emittente Fase E): la regola «quale emittente fattura questo BA» NON e'' scritta qui. Vive in script.fn_get_ba_emittente_sr_id, e questa funzione si limita a chiedere «l''emittente risolto sta fra quelli autorizzati?». ⭐ Dal 20260913-01 (D13) quella regola ha TRE livelli — mapping specifico; altrimenti, in sessione, l''emittente dell''operatore che sta agendo; altrimenti il default — e questo check li eredita senza una riga di modifica: e'' il motivo per cui la regola sta in un posto solo. ⚠️ p_emittente_ids NULL o vuoto = «nessun emittente autorizzato» = false, e la risposta arriva prima di risolvere: e'' il ramo fail-closed. ⚠️ STABLE e NON PARALLEL SAFE dal 20260913-02: la delegata legge la GUC di sessione e chiama fn_resolve_emittente_for_user, che non e'' SAFE — la marcatura si dichiara onestamente, come gia'' il 18-08 sulla ricerca universale. Usata da fn_search_soggetti_universale e fn_get_search_detail (ramo CL) e dalla policy RLS via_efba del billing account. Brief: brief-db-ba-riserva-emittente-operatore-d13.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_check_ba_visible_for_emittenti(bigint, bigint[]) TO zeroerp_app;

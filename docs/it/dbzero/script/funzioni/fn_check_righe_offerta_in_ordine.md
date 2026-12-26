@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_righe_offerta_in_ordine.md" %}
 # ⚙️ Funzione `fn_check_righe_offerta_in_ordine`
 
 ```sql

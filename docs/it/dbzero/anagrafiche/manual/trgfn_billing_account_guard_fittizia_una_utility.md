@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_billing_account_guard_fittizia_una_utility`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,6 +38,8 @@ rifiuto arriva all'istruzione, non alla conferma.
 ### Codici errore
 
 * `E_ISTANZA_FITTIZIA_PIU_UTILITY` — dal guard.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando un billing account dell'istanza è di un'azienda che chi agisce
+  non vede.
 
 ---
 

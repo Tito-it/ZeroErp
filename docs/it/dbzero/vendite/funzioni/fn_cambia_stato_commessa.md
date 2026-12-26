@@ -53,7 +53,7 @@ BEGIN
     PERFORM 1
        FROM vendite.commesse c
       WHERE c.id = p_commessa_id
-        AND script.fn_scope_ef_whitelist_via_commessa(v_utente, c.id)
+        AND script.fn_scope_ef_via(v_utente, 'commessa', c.id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -95,7 +95,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cambia_stato_commessa(p_commessa_id bigint, p_stato character varying)
-IS 'VERBO di ogni cambio di stato manuale di una commessa (modello del documento, brief-modello-documento-vendita §14). Permesso: dalla riga del passaggio (vendite.transizioni_stati_commessa.azione_processo_codename: cambia_stato_commessa su «rendi pronta», «riapri», «chiudi» e sull''annullo di una commessa non in bozza) con script.fn_guard_passaggio, prima di ogni scrittura (lo stato che la commessa ha gia'': E_DOC_GIA_NELLO_STATO; un passaggio di processo chiesto a mano: E_DOC_PASSAGGIO_DI_PROCESSO); l''annullo della bozza al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col predicato della policy nella WHERE (script.fn_scope_ef_whitelist_via_commessa; fuori perimetro E_COMMESSA_NON_TROVATA, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e il guard di transizione (vendite.trgfn_commesse_guard_transizione) giudica matrice (E_COMMESSA_STATO_TRANSIZIONE_INVALIDA) e condizioni. L''annullo con legami passa da vendite.fn_annulla_commessa, il passaggio a pronta della push da vendite.fn_commessa_proietta_stato_emittibile. Ritorna commessa_id, stato_da, stato_a (codice_interno). EXECUTE solo all''applicazione. rev 2026-10-26 (20261026-30): firma senza p_user (C-4): prima (bigint, varchar, text), INVOKER, con un UPDATE suo. Brief: brief-modello-documento-vendita §14 (C-1, C-4, Tid 2026-10-26).';
+IS 'VERBO di ogni cambio di stato manuale di una commessa (modello del documento). Permesso: dalla riga del passaggio (vendite.transizioni_stati_commessa.azione_processo_codename: cambia_stato_commessa su «rendi pronta», «riapri», «chiudi» e sull''annullo di una commessa non in bozza) con script.fn_guard_passaggio, prima di ogni scrittura (lo stato che la commessa ha gia'': E_DOC_GIA_NELLO_STATO; un passaggio di processo chiesto a mano: E_DOC_PASSAGGIO_DI_PROCESSO); l''annullo della bozza al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col perimetro dell''operatore nella WHERE (script.fn_scope_ef_via, modo commessa; fuori perimetro E_COMMESSA_NON_TROVATA, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e il guard di transizione (vendite.trgfn_commesse_guard_transizione) giudica matrice (E_COMMESSA_STATO_TRANSIZIONE_INVALIDA) e condizioni. L''annullo con legami passa da vendite.fn_annulla_commessa, il passaggio a pronta della push da vendite.fn_commessa_proietta_stato_emittibile. Ritorna commessa_id, stato_da, stato_a (codice_interno). EXECUTE solo all''applicazione.';
 ```
 
 </div>

@@ -17,34 +17,33 @@ CREATE OR REPLACE FUNCTION script.trgfn_righe_guard_pending()
  LANGUAGE plpgsql
 AS $function$
 DECLARE
+    -- =========================================================
     -- Scopo:
-    --   Guard L3 generico BEFORE UPDATE per le tabelle RIGA-LEVEL del
-    --   sotto-sistema approvazione prezzo (preventivi_righe,
-    --   contratti_righe, offerte_commerciali_eccezioni).
-    --   Quando la riga era in stato_approvazione_prezzo = 'PENDING'
-    --   (richiesta L3 out-of-policy in attesa di esito), blocca le
-    --   modifiche ai campi struttura: l'approvatore deve decidere
-    --   sulla riga ESATTA proposta.
+    --   BEFORE UPDATE su righe e componenti con approvazione del
+    --   prezzo: finche' il prezzo e' in attesa (PENDING) la
+    --   struttura non cambia, perche' l'approvatore decide sulla
+    --   riga ESATTA che gli e' stata proposta.
     --
-    --   Strategia ALLOWLIST (non denylist): si confronta to_jsonb(OLD)
-    --   vs to_jsonb(NEW) dopo aver rimosso i campi ammessi in PENDING.
-    --   Qualsiasi residuo diverso -> raise. Robusto all'aggiunta di
-    --   nuove colonne; uniforme tra tabelle con strutture diverse.
+    --   Allowlist, non denylist: si confronta la riga intera meno
+    --   le colonne ammesse. Una colonna nuova nasce bloccata, e la
+    --   stessa funzione serve tabelle di forma diversa.
     --
-    --   Allowlist (modificabili in PENDING):
-    --     stato_approvazione_prezzo, pratica_approvazione_prezzo_id,
-    --     meta, data_update, user_update (audit framework), tx_id.
-    --     riga_nr: la posizione della riga nel documento. La
-    --     cambiano lo spostamento di un'altra riga e la
-    --     rinumerazione dopo una cancellazione: l'approvatore
-    --     giudica il prezzo, non il punto in cui la riga sta.
-    --     Sulle tabelle senza riga_nr la voce non toglie niente.
-    --     Fuori dal confronto anche le colonne generate, vuote in NEW
-    --     (script.fn_colonne_fuori_confronto).
+    --   Ammesse in attesa: l'esito e la pratica, meta, riga_nr (la
+    --   posizione, che cambiano lo spostamento di un'altra riga e
+    --   la rinumerazione: l'approvatore giudica il prezzo, non il
+    --   punto in cui la riga sta) e le colonne fuori dal confronto
+    --   (script.fn_colonne_fuori_confronto: tecniche e generate).
+    --   Una voce che la tabella non ha non toglie niente.
     --
-    --   TG_ARGV[0]: nome colonna FK padre (es. 'preventivo_id',
-    --     'contratto_id', 'offerta_id') — solo per contesto errore.
+    --   TG_ARGV[0]: la colonna FK del padre, per il contesto
+    --     dell'errore.
+    --   TG_ARGV[1] (opz.): RIGA (default) o COMPONENTE, cioe' il
+    --     codice da sollevare.
+    -- =========================================================
+    -- text nudo: argomenti del montaggio, non valori di una colonna.
     v_col_fk_padre  text := TG_ARGV[0];
+    v_soggetto      text := COALESCE(TG_ARGV[1], 'RIGA');
+    v_codice        config.codici_errore.codice%TYPE;
     v_allow         CONSTANT text[] := ARRAY[
         'stato_approvazione_prezzo',
         'pratica_approvazione_prezzo_id',
@@ -54,37 +53,48 @@ DECLARE
     v_old_struct    jsonb;
     v_new_struct    jsonb;
     v_campi_mod     text[];
-    v_fk_value      text;
 BEGIN
-    -- Attivo solo se la riga era gia' PENDING prima dell'UPDATE.
+    v_codice := CASE v_soggetto
+                    WHEN 'RIGA'       THEN 'E_RIGA_PREZZO_PENDENTE'
+                    WHEN 'COMPONENTE' THEN 'E_COMPONENTE_PREZZO_PENDENTE'
+                END;
+
+    -- Un argomento fuori elenco e' un errore di MONTAGGIO.
+    IF v_codice IS NULL THEN
+        PERFORM script.fn_log_and_raise_error(
+            'script', TG_NAME::text, 'E_TRIGGER_ARGOMENTI_INVALIDI',
+            jsonb_build_object('tabella', TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                               'tg_argv', TG_ARGV),
+            NULL::uuid,
+            TG_NAME::text);
+    END IF;
+
+    -- Attivo solo se il prezzo era gia' in attesa prima dell'UPDATE.
     IF OLD.stato_approvazione_prezzo IS DISTINCT FROM
        'PENDING'::config.stato_approvazione_prezzo THEN
         RETURN NEW;
     END IF;
 
-    -- Rimuove i campi workflow/audit e confronta il resto della riga.
     v_old_struct := to_jsonb(OLD) - v_allow;
     v_new_struct := to_jsonb(NEW) - v_allow;
 
     IF v_old_struct IS DISTINCT FROM v_new_struct THEN
-        -- Raccoglie i campi struttura modificati per il contesto errore.
         SELECT array_agg(k ORDER BY k)
           INTO v_campi_mod
           FROM jsonb_object_keys(v_old_struct) AS k
          WHERE (v_old_struct -> k) IS DISTINCT FROM (v_new_struct -> k);
 
-        v_fk_value := to_jsonb(NEW) ->> v_col_fk_padre;
-
         PERFORM script.fn_log_and_raise_error(
             'database',
             TG_NAME,
-            'E_RIGA_PREZZO_PENDENTE',
+            v_codice,
             jsonb_build_object(
-                'riga_id',          OLD.id,
-                v_col_fk_padre,     v_fk_value,
+                CASE v_soggetto WHEN 'COMPONENTE' THEN 'componente_id'
+                                ELSE 'riga_id' END, OLD.id,
+                v_col_fk_padre,     v_new_struct ->> v_col_fk_padre,
                 'campi_modificati', v_campi_mod,
                 'hint', 'Attendi esito approvazione (APPROVED/REJECTED) '
-                     || 'o rifiuta la richiesta prima di modificare la riga.'
+                     || 'o rifiuta la richiesta prima di modificare.'
             ),
             NULL::uuid,
             OLD.id::text
@@ -96,7 +106,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_righe_guard_pending()
-IS 'Guard generico BEFORE UPDATE per le righe con approvazione del prezzo (vendite.preventivi_righe, vendite.contratti_righe, vendite.offerte_commerciali_eccezioni). Quando la riga era in stato_approvazione_prezzo = PENDING blocca le modifiche ai campi di struttura: l''approvatore decide sulla riga esatta proposta. Allowlist su to_jsonb: passano stato_approvazione_prezzo, pratica_approvazione_prezzo_id, meta, riga_nr (la posizione nel documento, che cambiano lo spostamento di un''altra riga e la rinumerazione dopo una cancellazione) e le colonne fuori dal confronto (script.fn_colonne_fuori_confronto: le tecniche e le generate della tabella); ogni altra colonna, anche una nuova, è bloccata, descrizione compresa. TG_ARGV[0] = nome della colonna FK del padre, per il contesto dell''errore. Solleva E_RIGA_PREZZO_PENDENTE.';
+IS 'Guard generico BEFORE UPDATE per righe e componenti con approvazione del prezzo (righe di preventivo e contratto, eccezioni d''offerta, componenti dei kit di preventivi, ordini, DDT, contratti ed eccezioni d''offerta). Quando stato_approvazione_prezzo era PENDING blocca le modifiche ai campi di struttura: l''approvatore decide sulla riga esatta proposta. Allowlist su to_jsonb: passano stato_approvazione_prezzo, pratica_approvazione_prezzo_id, meta, riga_nr (la posizione nel documento, che cambiano lo spostamento di un''altra riga e la rinumerazione dopo una cancellazione) e le colonne fuori dal confronto (script.fn_colonne_fuori_confronto: le tecniche e le generate della tabella); ogni altra colonna, anche una nuova, è bloccata, descrizione e provenienza del prezzo comprese. TG_ARGV[0] = nome della colonna FK del padre, per il contesto dell''errore. TG_ARGV[1] = RIGA (default) o COMPONENTE: solleva E_RIGA_PREZZO_PENDENTE o E_COMPONENTE_PREZZO_PENDENTE; un altro valore è un errore di montaggio (E_TRIGGER_ARGOMENTI_INVALIDI).';
 ```
 
 </div>

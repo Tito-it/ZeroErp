@@ -1,0 +1,132 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_recupero_fatture_punti_di_partenza: da dove si puo' ripartire
+#   Brief: brief-db-fattura-numerata-non-inviata, §2.2, D-8 e §8 (P-1, Tid 2026-12-23).
+#
+# -- IL PROBLEMA ---------------------------------------------------------------
+#   L'operatore non sceglie un numero qualunque: si libera a lotti interi (D-8),
+#   quindi i punti da cui si puo' ripartire sono i confini fra i lotti, letti
+#   dall'ultimo numero all'indietro. Li deve proporre il DB: sono la domanda
+#   «che cosa posso recuperare su questo contatore?».
+#
+# -- CHE COSA FA ---------------------------------------------------------------
+#   Per un contatore, cammina dalla fine della sequenza verso il seme: chiede a
+#   vendite.fn_recupero_fatture_insieme l'insieme dell'ultimo numero, lo
+#   restituisce, e riparte dal numero subito sotto quello da cui l'insieme
+#   comincia. Ogni riga e' un punto di partenza, e contiene quelli sopra.
+#   ⛔ Si ferma alla PRIMA riga non liberabile, e la restituisce: e' il motivo
+#   per cui non si scende oltre. Sotto un punto fermo non c'e' niente da
+#   proporre: una coda piu' lunga conterrebbe anche quello.
+#   Non scrive niente e non prende lock.
+#
+#   Catalogo: nessun codice nuovo (i rifiuti sono delle funzioni che chiama).
+#   Per tornare indietro: DROP.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-71-create-fn-recupero-fatture-punti-di-partenza-mctit.yaml
+
+  - changeSet:
+      id: 20261223-71-create-fn-recupero-fatture-punti-di-partenza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_recupero_fatture_punti_di_partenza: per un contatore, i punti da cui il recupero
+        puo' ripartire, dall'ultimo numero all'indietro, a lotti interi; si ferma al primo non
+        liberabile. Brief: brief-db-fattura-numerata-non-inviata, §8.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_recupero_fatture_punti_di_partenza(
+                  p_registro_id vendite.registri_fatturazione_progressivi.registro_id%TYPE,
+                  p_anno        vendite.registri_fatturazione_progressivi.anno%TYPE,
+                  p_serie       vendite.registri_fatturazione_progressivi.serie%TYPE)
+              RETURNS TABLE (
+                  -- un numero della sequenza del contatore
+                  numero_da   vendite.registri_fatturazione_progressivi.last_numero%TYPE,
+                  -- una risposta si'/no: nessuna colonna dietro
+                  liberabile  boolean,
+                  -- Array esplicito: `colonna%TYPE[]` qui e' un errore di sintassi; gli
+                  -- elementi sono vendite.fatturazione_lotti.id
+                  lotti_ids   bigint[],
+                  -- Array esplicito, come sopra; gli elementi sono vendite.fatture.id
+                  fatture_ids bigint[],
+                  -- Tipo esplicito: i contatori coinvolti, composti dalla sede dell'insieme.
+                  contatori   jsonb,
+                  -- Tipo esplicito: l'array dei motivi, nella forma delle fn_check_*.
+                  motivi      jsonb,
+                  -- Tipo esplicito: l'array degli avvisi, che non fermano.
+                  avvisi      jsonb)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: i punti da cui il recupero puo' ripartire su un contatore,
+              --   dall'ultimo numero all'indietro; una riga per punto, nella forma
+              --   di vendite.fn_recupero_fatture_insieme. Si ferma alla prima riga
+              --   non liberabile, che restituisce. Non scrive e non prende lock.
+              DECLARE
+                  v_last vendite.registri_fatturazione_progressivi.last_numero%TYPE;
+                  v_seme vendite.registri_fatturazione_progressivi.last_numero%TYPE;
+                  v_n    vendite.registri_fatturazione_progressivi.last_numero%TYPE;
+                  v_riga record;
+              BEGIN
+                  -- Il contatore e la sua fascia: i rifiuti sul contatore sono suoi.
+                  SELECT c.last_numero, c.seme
+                    INTO v_last, v_seme
+                    FROM vendite.fn_recupero_fatture_contatore(p_registro_id, p_anno, p_serie) c;
+
+                  v_n := v_last;
+
+                  -- ⚠️ Finisce sempre: a ogni giro v_n scende almeno di uno, perche'
+                  --   l'insieme non comincia mai sopra il numero chiesto.
+                  WHILE v_n > v_seme LOOP
+                      SELECT i.numero_da, i.liberabile, i.lotti_ids, i.fatture_ids,
+                             i.contatori, i.motivi, i.avvisi
+                        INTO v_riga
+                        FROM vendite.fn_recupero_fatture_insieme(
+                                 p_registro_id, p_anno, p_serie, v_n) i;
+
+                      numero_da   := v_riga.numero_da;
+                      liberabile  := v_riga.liberabile;
+                      lotti_ids   := v_riga.lotti_ids;
+                      fatture_ids := v_riga.fatture_ids;
+                      contatori   := v_riga.contatori;
+                      motivi      := v_riga.motivi;
+                      avvisi      := v_riga.avvisi;
+                      RETURN NEXT;
+
+                      -- ⛔ Sotto un punto fermo non si propone niente: una coda piu'
+                      --   lunga conterrebbe anche quello.
+                      EXIT WHEN NOT v_riga.liberabile;
+
+                      v_n := v_riga.numero_da - 1;
+                  END LOOP;
+
+                  RETURN;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_recupero_fatture_punti_di_partenza(
+                  vendite.registri_fatturazione_progressivi.registro_id%TYPE,
+                  vendite.registri_fatturazione_progressivi.anno%TYPE,
+                  vendite.registri_fatturazione_progressivi.serie%TYPE) IS
+                  'La domanda della procedura di recupero per un contatore (registro, anno del secchio, serie): i punti da cui si puo'' ripartire, dall''ultimo numero consegnato all''indietro. Si libera a lotti interi, quindi i punti sono i confini fra i lotti: ogni riga e'' l''insieme di vendite.fn_recupero_fatture_insieme per quel punto, nella stessa forma (numero_da, liberabile, lotti_ids, fatture_ids, contatori, motivi, avvisi), e contiene le righe che la precedono. Si ferma alla prima riga non liberabile, che restituisce coi suoi motivi: sotto un punto fermo non c''e'' niente da proporre. Nessuna riga: il contatore non ha numeri sopra il seme. I rifiuti sul contatore sono di vendite.fn_recupero_fatture_contatore. Non scrive e non prende lock. STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_recupero_fatture_punti_di_partenza(
+                  vendite.registri_fatturazione_progressivi.registro_id%TYPE,
+                  vendite.registri_fatturazione_progressivi.anno%TYPE,
+                  vendite.registri_fatturazione_progressivi.serie%TYPE);

@@ -63,6 +63,12 @@ BEGIN
          WHERE lf.lotto_id = p_lotto_id
            AND COALESCE(f.critical, FALSE) IS FALSE
            AND f.stato_doc_fiscale_id IS DISTINCT FROM v_target
+           -- La fattura in correzione resta indietro: la riporta avanti
+           -- la chiusura della correzione.
+           AND NOT EXISTS (SELECT 1
+                             FROM vendite.correzioni_fatture c
+                            WHERE c.fattura_id = f.id
+                              AND c.chiusa_il IS NULL)
          ORDER BY f.id
     LOOP
         PERFORM vendite.fn_fattura_proietta_stato(v_fattura_id, v_target);
@@ -89,7 +95,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_sync_lotto_fatture_stato(p_lotto_id bigint, p_target_stato_doc_fiscale_id bigint)
-IS 'Allinea stato fatture del lotto e sincronizza stato_esecuzione. GIORNALIERO+INVIATA chiude lotto. rev 2026-08-04 (D-M): via il predicato su lf.esclusa, che era una condizione sempre vera, e via l''argomento p_esclusa all''helper. rev 2026-10-27 (20261027-11, brief-modello-documento-vendita §15): le fatture (non critical, con lo stato diverso dal bersaglio) seguono il lotto dal verbo della fattura, vendite.fn_fattura_proietta_stato, una per una nell''ordine degli id: la porta della fattura non lascia passare l''UPDATE. Il letterale INVIATA resta (nessuna colonna del vocabolario dice lo stato dell''invio: debito dichiarato nel brief).';
+IS 'Allinea lo stato fiscale delle fatture di un lotto a quello indicato, o a quello del lotto, e riporta stato ed esecuzione sul ponte vendite.fatturazione_lotti_fatture. Le fatture seguono il lotto dal verbo della fattura (vendite.fn_fattura_proietta_stato), una per una nell''ordine degli id. Restano ferme quelle in errore (critical) e quelle con una correzione aperta (vendite.correzioni_fatture), che riporta avanti vendite.fn_chiudi_correzione_fattura: il resto del lotto prosegue. Un lotto GIORNALIERO portato a INVIATA si chiude (stato_operativo CHIUSO).';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_concedi_azione`
 
-> **Ultimo aggiornamento**: 27 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il guard che rende necessario concedere l'azione
-> * [script.fn_area_consente_azione](/dbzero/script/funzioni/fn_area_consente_azione) — il tetto d'area
+> * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — il tetto d'area
 > * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — il livello d'area di oggi dell'utente
 > * [dbops.fn_pgtap_crea_emittente_operatore](/dbzero/dbops/funzioni/fn_pgtap_crea_emittente_operatore) — l'operatore di fixture, che nasce senza azioni né aree
 > * [dbops.fn_pgtap_concedi_livello_area](/dbzero/dbops/funzioni/fn_pgtap_concedi_livello_area) — il gemello, per i verbi che chiedono un livello d'area
@@ -97,6 +97,7 @@ Nessun pgTAP dedicato: la usano i test dei verbi con permesso, per esempio
 * 2026-10-09 — «oggi» è il giorno operativo nel fuso dell'azienda.
 * 2026-11-27 — le eccezioni dai verbi del SUPER_ADMIN, con la stessa firma
   (brief-db-porte-aperte-dalla-sola-guc, giro 10-quater).
+* 2026-12-23 — il tetto d'area si legge da `script.fn_livello_arriva_al_minimo`, il nome nuovo della stessa regola.
 
 ---
 

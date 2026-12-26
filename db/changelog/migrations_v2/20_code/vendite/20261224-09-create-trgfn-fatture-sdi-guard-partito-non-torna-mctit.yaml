@@ -1,0 +1,152 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN TENTATIVO SDI PARTITO NON TORNA INDIETRO
+#   vendite.trgfn_fatture_sdi_guard_partito_non_torna + trigger su vendite.fatture_sdi
+#   Brief: brief-db-fattura-numerata-non-inviata, T-2 (Tid, 2026-12-24), §12 (passo 4).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   «La fattura e' partita» si legge dalla tabella dei tentativi
+#   (vendite.fn_fattura_partita_sdi), e l'applicazione la scrive direttamente.
+#   Cancellare un tentativo partito, o riportarlo a «da inviare», rende la
+#   fattura «non partita» e il suo numero liberabile: la regola che protegge un
+#   contatore fiscale dipenderebbe da chi scrive la tabella.
+#
+# -- LA REGOLA ------------------------------------------------------------
+#   Tentativo in uno stato diverso da DA_INVIARE (o illeggibile):
+#   * non si cancella;
+#   * non torna DA_INVIARE.
+#   E_SDI_TENTATIVO_PARTITO_NON_TORNA (CONFLITTO_STATO). Fra gli stati partiti
+#   si passa liberamente (in invio -> inviata -> consegnata o scartata): quali
+#   passaggi valgono lo dira' il cantiere dell'invio allo SDI.
+#   Dopo uno scarto la fattura si rimanda con un tentativo NUOVO, non riportando
+#   indietro quello scartato.
+#   L'altra meta' dell'identita' del tentativo (fattura_id, tentativo_num) e' un
+#   lucchetto di colonna del registro dbops.automation_lock_columns.
+#
+#   ⚠️ Nessuna porta: il recupero cancella solo tentativi DA_INVIARE (la domanda
+#   sotto i lucchetti ha gia' escluso i partiti), e la pulizia arriva solo su
+#   fatture senza numero, che col guard 20261224-08 hanno solo tentativi
+#   DA_INVIARE.
+#   Fascia _a05_ («non in questo stato»). SECURITY INVOKER: legge il solo
+#   vocabolario degli stati, che non ha RLS.
+#   Rollback: DROP del trigger e della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-09-create-trgfn-fatture-sdi-guard-partito-non-torna-mctit.yaml
+
+  - changeSet:
+      id: 20261224-09-create-trgfn-fatture-sdi-guard-partito-non-torna
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_fatture_sdi_guard_partito_non_torna e trigger
+        trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt: un tentativo SDI partito non si cancella e
+        non torna «da inviare». Brief: brief-db-fattura-numerata-non-inviata, T-2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+               WHERE t.tgrelid = 'vendite.fatture_sdi'::regclass
+                 AND t.tgname = 'trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_fatture_sdi_guard_partito_non_torna()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: un tentativo SDI partito (stato diverso da «da inviare»)
+              --   non si cancella e non torna «da inviare».
+              DECLARE
+                  v_stato_old       config.stati_sdi.codice_interno%TYPE;
+                  v_descrizione_old config.stati_sdi.descrizione%TYPE;
+                  v_stato_new       config.stati_sdi.codice_interno%TYPE;
+              BEGIN
+                  -- In modifica giudica solo quando cambia lo stato.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.stato_sdi_id IS NOT DISTINCT FROM OLD.stato_sdi_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.codice_interno, s.descrizione
+                    INTO v_stato_old, v_descrizione_old
+                    FROM config.stati_sdi s
+                   WHERE s.id = OLD.stato_sdi_id;
+
+                  -- Il tentativo ancora da inviare non e' uscito: si cancella e
+                  -- cambia stato (verso un partito lo giudica il guard _a10_).
+                  -- ⛔ IS NOT DISTINCT FROM: uno stato che non si risolve conta
+                  --   come partito, come in vendite.fn_fattura_partita_sdi.
+                  IF v_stato_old IS NOT DISTINCT FROM 'DA_INVIARE' THEN
+                      IF TG_OP = 'DELETE' THEN
+                          RETURN OLD;
+                      END IF;
+                      RETURN NEW;
+                  END IF;
+
+                  IF TG_OP = 'UPDATE' THEN
+                      SELECT s.codice_interno INTO v_stato_new
+                        FROM config.stati_sdi s
+                       WHERE s.id = NEW.stato_sdi_id;
+
+                      -- Fra gli stati partiti si passa: l'esito dello SDI arriva dopo.
+                      IF v_stato_new IS DISTINCT FROM 'DA_INVIARE' THEN
+                          RETURN NEW;
+                      END IF;
+                  END IF;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'vendite',
+                      TG_NAME::text,
+                      'E_SDI_TENTATIVO_PARTITO_NON_TORNA',
+                      jsonb_build_object(
+                          'operazione',     TG_OP,
+                          'fattura_sdi_id', OLD.id,
+                          'fattura_id',     OLD.fattura_id,
+                          'tentativo_num',  OLD.tentativo_num,
+                          'stato_sdi_id',   OLD.stato_sdi_id,
+                          'stato',          v_stato_old,
+                          'campo',          'stato_sdi_id',
+                          'bersaglio', jsonb_build_array(
+                              jsonb_build_object('tipo', 'FATTURA',
+                                                 'id',   OLD.fattura_id::text))),
+                      NULL::uuid,
+                      OLD.tentativo_num::text,
+                      COALESCE(v_descrizione_old, v_stato_old, OLD.stato_sdi_id::text));
+
+                  -- Non ci si arriva: il rubinetto solleva sempre.
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_fatture_sdi_guard_partito_non_torna() IS
+                'Guard: un tentativo SDI partito, cioe'' in uno stato diverso da DA_INVIARE, non si cancella e non torna DA_INVIARE; altrimenti E_SDI_TENTATIVO_PARTITO_NON_TORNA (CONFLITTO_STATO). Che una fattura e'' partita si legge da questi tentativi (vendite.fn_fattura_partita_sdi), e una fattura non partita si recupera e il suo numero si libera: un tentativo partito che sparisce o torna indietro riaprirebbe quella porta. Uno stato che non si risolve conta come partito. Fra gli stati partiti si passa (in invio, inviata, consegnata, scartata); dopo uno scarto la fattura si rimanda con un tentativo nuovo. Il tentativo ancora DA_INVIARE si cancella e cambia stato: lo cancella la procedura di recupero, e verso uno stato partito lo giudica vendite.trgfn_fatture_sdi_guard_fattura_numerata. Nessuna porta. In UPDATE giudica solo quando cambia lo stato; fattura_id e tentativo_num sono fermi per un lucchetto di colonna. SECURITY INVOKER: legge il solo vocabolario config.stati_sdi. Trigger trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt, BEFORE UPDATE OR DELETE. Contesto: operazione, fattura_sdi_id, fattura_id, tentativo_num, stato_sdi_id, stato, campo, bersaglio. Valori: il numero del tentativo e la descrizione dello stato.';
+
+              CREATE TRIGGER trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt
+                BEFORE UPDATE OR DELETE ON vendite.fatture_sdi
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_fatture_sdi_guard_partito_non_torna();
+
+              COMMENT ON TRIGGER trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt ON vendite.fatture_sdi IS
+                'Un tentativo SDI partito non si cancella e non torna DA_INVIARE: vendite.trgfn_fatture_sdi_guard_partito_non_torna.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_fatture_sdi_a05_guard_partito_non_torna_upd_dlt ON vendite.fatture_sdi;
+              DROP FUNCTION IF EXISTS vendite.trgfn_fatture_sdi_guard_partito_non_torna();

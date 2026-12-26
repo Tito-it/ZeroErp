@@ -76,21 +76,34 @@ SELECT is(
 );
 
 -- 2) Le azioni sulla matrice fiscale (Q-F1, Q-F2)
+-- ⭐ 2026-12-24 (brief-db-fattura-numerata-non-inviata, il verbo): entrano i
+--   cinque passaggi verso la bozza della procedura di recupero dei numeri, due
+--   del lotto e tre della fattura, con l'azione recupera_numeri_fatture. Lotto e
+--   fattura hanno passaggi con gli stessi stati: la riga dice di chi e'.
 SELECT is(
-    (SELECT string_agg(sd.codice_interno || '>' || sa.codice_interno || '=' || t.azione_processo_codename,
-                       ' ' ORDER BY sd.codice_interno, sa.codice_interno)
+    (SELECT string_agg(CASE WHEN t.solo_fattura THEN 'fattura' ELSE 'lotto' END || ':'
+                       || sd.codice_interno || '>' || sa.codice_interno || '=' || t.azione_processo_codename,
+                       ' ' ORDER BY t.solo_fattura, sd.codice_interno, sa.codice_interno)
        FROM config.stati_doc_fiscale_transizioni t
        JOIN config.stati_doc_fiscale sd ON sd.id = t.stato_from_id
        JOIN config.stati_doc_fiscale sa ON sa.id = t.stato_to_id
       WHERE t.ammesso AND t.azione_processo_codename IS NOT NULL),
-    'EMESSA>DEFINITIVA=numera_fatture_lotti EMESSA>DRAFT=numera_fatture_lotti',
-    'la matrice: numera_fatture_lotti su numera e riporta in bozza, nient''altro'
+    'lotto:DEFINITIVA>DRAFT=recupera_numeri_fatture lotto:EMESSA>DEFINITIVA=numera_fatture_lotti'
+        || ' lotto:EMESSA>DRAFT=numera_fatture_lotti lotto:INVIATA>DRAFT=recupera_numeri_fatture'
+        || ' fattura:DEFINITIVA>DRAFT=recupera_numeri_fatture fattura:EMESSA>DRAFT=recupera_numeri_fatture'
+        || ' fattura:INVIATA>DRAFT=recupera_numeri_fatture',
+    'la matrice: numera_fatture_lotti su numera e riporta in bozza, recupera_numeri_fatture sui cinque ritorni in bozza del recupero'
 );
 
 -- 3) I passaggi manuali, letti dal lettore unico
+-- ⭐ 2026-12-24: i tre della fattura sono manuali perche' il verbo di processo
+--   (vendite.fn_fattura_proietta_stato, eseguibile dall'app) non li deve poter
+--   scrivere: la fattura non ha un verbo dei passaggi manuali, e li scrive solo
+--   la procedura di recupero, da proprietario.
 SELECT is(
-    (SELECT string_agg(sd.codice_interno || '>' || sa.codice_interno, ' '
-                       ORDER BY sd.codice_interno, sa.codice_interno)
+    (SELECT string_agg(CASE WHEN t.solo_fattura THEN 'fattura' ELSE 'lotto' END || ':'
+                       || sd.codice_interno || '>' || sa.codice_interno, ' '
+                       ORDER BY t.solo_fattura, sd.codice_interno, sa.codice_interno)
        FROM config.stati_doc_fiscale_transizioni t
        JOIN config.stati_doc_fiscale sd ON sd.id = t.stato_from_id
        JOIN config.stati_doc_fiscale sa ON sa.id = t.stato_to_id
@@ -99,8 +112,9 @@ SELECT is(
                 ELSE 'vendite.fatturazione_lotti'::regclass END,
            t.stato_from_id, t.stato_to_id) pz
       WHERE t.ammesso AND pz.manuale IS TRUE),
-    'DRAFT>ANNULLATA EMESSA>DEFINITIVA EMESSA>DRAFT',
-    'manuali i tre passaggi del lotto (annulla, numera, riporta in bozza); nessuno della fattura'
+    'lotto:DEFINITIVA>DRAFT lotto:DRAFT>ANNULLATA lotto:EMESSA>DEFINITIVA lotto:EMESSA>DRAFT lotto:INVIATA>DRAFT'
+        || ' fattura:DEFINITIVA>DRAFT fattura:EMESSA>DRAFT fattura:INVIATA>DRAFT',
+    'manuali i tre passaggi del lotto (annulla, numera, riporta in bozza) e i cinque ritorni in bozza del recupero dei numeri'
 );
 
 -- 4) Le azioni ritirate (F-2, Q-F1). ⚠️ Verde solo dopo il migrate (CSV).

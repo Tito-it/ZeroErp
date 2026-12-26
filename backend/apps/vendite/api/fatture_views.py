@@ -43,6 +43,7 @@ from apps.core.api.success_responses import success_response
 from apps.vendite.services.vendite_service import (
     get_fattura_dettaglio,
     get_fattura_giornale,
+    get_fattura_legami,
     list_fatture_rows,
 )
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
@@ -99,6 +100,23 @@ class ApiFatturaDetail(DomainAPIView):
                             # etichetta, uid, codice. Lista vuota = nessuno.
                             "origini": serializers.ListField(
                                 child=serializers.DictField(),
+                            ),
+                            # Il recupero che ha lasciato la fattura vuota e
+                            # fuori da ogni lotto (recupero_id, data_recupero,
+                            # numero_documento, data_documento), o null.
+                            "uscita_dal_lotto": serializers.DictField(allow_null=True),
+                            # La correzione tenendo numero e data: quella in
+                            # corso (id, lotto_id, motivo, aperta_il,
+                            # aperta_da) o null, e i motivi per cui non se ne
+                            # puo' aprire una (lista vuota = si puo').
+                            "correzione": inline_serializer(
+                                name="VenditeFatturaDettaglioCorrezione",
+                                fields={
+                                    "aperta": serializers.DictField(allow_null=True),
+                                    "motivi": serializers.ListField(
+                                        child=serializers.DictField(),
+                                    ),
+                                },
                             ),
                             # Badge della barra azioni del drawer senza un
                             # secondo round-trip. Dict (non scalare) per
@@ -181,6 +199,63 @@ class ApiFatturaGiornale(DomainAPIView):
         data = get_fattura_giornale(
             fattura_id=fattura_id,
             **parametri_lista_giornale_entita(request.query_params),
+            auth_user_id=get_scope_user_id(request),
+        )
+        return success_response(data)
+
+
+class ApiFatturaLegami(DomainAPIView):
+    """I LEGAMI di una fattura: che cosa le sta attaccato, e chi lo disfa.
+
+    Pannello di sola lettura per l'assistenza
+    (brief-db-fattura-numerata-non-inviata §7, K-3): una riga per legame da
+    `vendite.fn_fatture_legami` con un gruppo di una fattura, nell'ordine del
+    vocabolario `vendite.tipi_legami_fattura`. Ogni riga dice il tipo e la
+    famiglia, dove sta (`tabella`, `record_id`, `tramite_id`), lo stato del
+    record, la fattura dall'altra parte quando c'e', chi lo disfa e come, e le
+    due risposte `ferma_pulizia` / `ferma_recupero`.
+
+    ⛔ Non e' `/passaggi/` (da quale documento nasce) ne' `/giornale/` (cosa le
+    e' successo). ⛔ Non si pagina e non si filtra: e' la mappa intera, e i due
+    contatori (`fermano_pulizia`, `fermano_recupero`) contano le risposte del
+    DB sulle righe restituite.
+
+    ⚠️ Non e' `build_legami_view`: quella fabbrica legge
+    `vendite.fn_documento_legami` per la conferma dell'annullo, con un'altra
+    forma e un altro scopo.
+
+    Fattura inesistente **o fuori scope emittente** → 404 identico.
+    """
+
+    area_funzionale = "vendite"
+    # Stesso livello oggetto del dettaglio: chi non puo' vedere la fattura non
+    # ne vede nemmeno i legami.
+    model_permission = ("vendite", "fattura")
+
+    @extend_schema(
+        responses={
+            200: inline_serializer(
+                name="VenditeFatturaLegamiResponse",
+                fields={
+                    "data": inline_serializer(
+                        name="VenditeFatturaLegamiData",
+                        fields={
+                            "fattura_id": serializers.IntegerField(),
+                            "legami": serializers.IntegerField(),
+                            "fermano_pulizia": serializers.IntegerField(),
+                            "fermano_recupero": serializers.IntegerField(),
+                            "righe": serializers.ListField(child=serializers.DictField()),
+                        },
+                    ),
+                    "meta": serializers.DictField(required=False),
+                },
+            )
+        },
+    )
+    # Scopo: Restituisce via GET i legami della fattura.
+    def get(self, request: Request, fattura_id: int) -> JsonResponse:
+        data = get_fattura_legami(
+            fattura_id=fattura_id,
             auth_user_id=get_scope_user_id(request),
         )
         return success_response(data)

@@ -49,7 +49,7 @@ sezione «Invito e attivazione di una veste»).
    → invito_inviato_at sulla veste (solo se l'email e' partita)
    → Response: { inviato, email: "m***@azienda.it", is_cross }
    |
-3. GET /auth/attivazione-validate/{token}/
+3. POST /auth/attivazione-validate/
    → { valid, token_type, requires_password }
    |
 4. POST /auth/attivazione/ { token [, new_password, new_password_confirm] }
@@ -145,8 +145,14 @@ cui l'amministratore riattiva un operatore disabilitato (D-3).
 ## Endpoint Pubblico — Validazione Token Invito
 
 ```http
-GET /api/v1/auth/attivazione-validate/{token}/
+POST /api/v1/auth/attivazione-validate/
 ```
+
+```json
+{ "token": "..." }
+```
+
+Il token sta nel corpo, mai nel percorso: il percorso finisce nei log (2026-12-25).
 
 **Non autenticato** (`AllowAny`). Verifica se un token invito e' ancora valido senza consumarlo.
 Usato dal frontend per mostrare il form di attivazione o un messaggio di errore/scadenza.

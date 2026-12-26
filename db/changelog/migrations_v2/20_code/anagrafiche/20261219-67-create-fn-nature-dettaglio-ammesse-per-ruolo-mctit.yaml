@@ -1,0 +1,114 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE NATURE DI DETTAGLIO CHE UN RUOLO AMMETTE: MATRICE E PRIVATO IN UNA FUNZIONE
+#   anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(tipo ruolo, oggi)
+#     -> (tipo_soggetto_dettaglio_id, tipo_soggetto_id, ammessa, vincolato),
+#        una riga per natura di dettaglio
+#   Brief: brief-db-reseller §6.6.7, §6.6.8 (D-R-32, D-R-33 (a) di Tid, 2026-12-20).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Un privato non e' reseller, la ditta individuale si' (D-R-32). Le due regole
+#   restano ognuna nel suo posto: la macro-tipologia nella matrice, letta da
+#   anagrafiche.fn_nature_ammesse_per_ruolo; il privato nel flag
+#   config.tipi_ruoli.privato_ammesso (-66), riconosciuto da
+#   anagrafiche.fn_natura_e_privato. Questa funzione le compone, e la chiamano
+#   tutti quelli che chiedono «il ruolo ammette questa natura?»: il guard della
+#   nascita (-68), la check del cambio di natura (-69), la domanda d'iscrizione
+#   (-71) e il config-resolver del backend, che propone le nature di dettaglio.
+#   Chi propone e chi rifiuta leggono la stessa risposta (linee-guida-sql §12.6).
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   * ammessa: la macro-tipologia e' ammessa dalla matrice E (il ruolo ammette il
+#     privato O la natura non e' un privato);
+#   * vincolato: il ruolo ha una matrice, oppure non ammette il privato. Serve al
+#     guard per il soggetto senza natura: se il ruolo pone un vincolo, il
+#     soggetto senza natura non si giudica e si rifiuta.
+#   Tipo di ruolo NULL o inesistente: libero, come la matrice.
+#   BEGIN ATOMIC (linee-guida-sql §5c): le dipendenze dalle due funzioni e dalle
+#   tabelle stanno in pg_depend; COMMENT in un secondo sql:. STABLE, INVOKER:
+#   tabelle di config senza policy. L'EXECUTE a zeroerp_app lo da' il loop dei
+#   grant di 90_end.
+#
+# -- IL COMMENT DELLA MATRICE --------------------------------------------------
+#   Il COMMENT di fn_nature_ammesse_per_ruolo nominava i suoi lettori (il guard,
+#   l'iscrizione, il backend): da questo giro nel database la chiama questa
+#   funzione sola, e il testo si riscrive qui (linee-guida-sql §5d). Nessuna fase
+#   tardiva lo riscrive. Il backend la legge ancora in due punti (il resolver
+#   della nascita del ruolo, l'elenco dei ruoli per natura) finche' non fa la sua
+#   meta' (brief §6.6.8, passo 5-quinquies): il COMMENT non lo nomina.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-67-create-fn-nature-dettaglio-ammesse-per-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261219-67-create-fn-nature-dettaglio-ammesse-per-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le nature di dettaglio che un tipo di ruolo ammette il giorno passato: la matrice delle
+        macro-tipologie composta col flag privato_ammesso. Sede unica della domanda per guard,
+        check del cambio di natura, iscrizione e backend. Brief: brief-db-reseller §6.6.8.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                  p_tipo_ruolo_id config.tipi_ruoli.id%TYPE,
+                  p_oggi          config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              RETURNS TABLE(
+                  tipo_soggetto_dettaglio_id config.tipi_soggetto_dettaglio.id%TYPE,
+                  tipo_soggetto_id           config.tipi_soggetto_dettaglio.tipo_soggetto_id%TYPE,
+                  ammessa                    boolean,   -- un giudizio sulla coppia: nessuna colonna
+                  vincolato                  boolean)   -- un giudizio sul ruolo: nessuna colonna
+              LANGUAGE sql
+              STABLE
+              BEGIN ATOMIC
+                  SELECT tsd.id,
+                         tsd.tipo_soggetto_id,
+                         n.ammessa
+                         AND (r.privato_ammesso
+                              OR NOT anagrafiche.fn_natura_e_privato(tsd.id)),
+                         n.vincolato OR NOT r.privato_ammesso
+                    FROM config.tipi_soggetto_dettaglio tsd
+                    JOIN anagrafiche.fn_nature_ammesse_per_ruolo(p_tipo_ruolo_id, p_oggi) n
+                      ON n.tipo_soggetto_id = tsd.tipo_soggetto_id
+                   CROSS JOIN (
+                         SELECT COALESCE(
+                                    (SELECT tr.privato_ammesso
+                                       FROM config.tipi_ruoli tr
+                                      WHERE tr.id = p_tipo_ruolo_id),
+                                    true) AS privato_ammesso) r
+                   ORDER BY tsd.id;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                  config.tipi_ruoli.id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              IS 'Le nature di dettaglio (config.tipi_soggetto_dettaglio) che il tipo di ruolo ammette il giorno passato, una riga per natura. ammessa e'' vera se la macro-tipologia della natura e'' ammessa dalla matrice (anagrafiche.fn_nature_ammesse_per_ruolo) e, quando il ruolo non ammette il privato (config.tipi_ruoli.privato_ammesso = false), la natura non e'' un privato (anagrafiche.fn_natura_e_privato): la ditta individuale resta ammessa. vincolato e'' vera se il ruolo ha una matrice o non ammette il privato: il soggetto senza natura, per un ruolo vincolato, non si giudica. Tipo di ruolo NULL o inesistente: libero, ogni natura ammessa. Il giorno lo passa il chiamante. Sede unica della domanda: la chiamano il guard anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa (il ruolo che nasce), la check anagrafiche.fn_check_cambio_natura_soggetto (la natura nuova di un soggetto coi suoi ruoli), il verbo anagrafiche.fn_registra_iscrizione (la natura dichiarata, per il ruolo cliente) e il backend, per le nature che propone.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION anagrafiche.fn_nature_ammesse_per_ruolo(
+                  config.tipi_ruoli_nature_ammesse.tipo_ruolo_id%TYPE,
+                  config.tipi_ruoli_nature_ammesse.valido_dal%TYPE)
+              IS 'Le nature (macro-tipologie di config.tipi_soggetto) che il tipo di ruolo ammette il giorno passato, secondo config.tipi_ruoli_nature_ammesse: una riga per ogni macro-tipologia. vincolato dice se il ruolo ha almeno una riga di matrice, in qualunque stato: basta una riga, anche spenta o scaduta, perche'' il ruolo sia vincolato. ammessa e'' vera se il ruolo non e'' vincolato, altrimenti solo se c''e'' una riga per la coppia attiva e valida il giorno passato. Tipo di ruolo NULL o senza righe: libero, ogni natura ammessa. Il giorno lo passa il chiamante. Sede unica della lettura della matrice. Nel database la chiama solo anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo, che la compone col flag del privato: guard, check del cambio di natura e iscrizione chiedono a quella. La risposta per macro-tipologia non sa del privato. Gemella di anagrafiche.fn_tipo_indirizzo_ammesso_per_ruolo, che giudica la matrice dei tipi di indirizzo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: DROP FUNCTION IF EXISTS anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(integer, date);

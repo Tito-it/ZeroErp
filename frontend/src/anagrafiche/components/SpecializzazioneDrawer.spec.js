@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Tid (Michele Carlo Titini)
 // Doc: JavaScript
-// Scopo: `SpecializzazioneDrawer` (vettore, PSP). In MODIFICA: «Salva» e'
+// Scopo: `SpecializzazioneDrawer` (vettore, PSP, reseller). In MODIFICA: «Salva» e'
 //        sempre acceso; senza modifiche chiude senza chiamare il backend (la
 //        PATCH vuota e' un 400), con una modifica manda le sole chiavi cambiate.
 //        In CREAZIONE: si vede la sola ricerca del soggetto, il drawer si apre
@@ -18,6 +18,12 @@
 //  2. modifica, `attivo` cambiato: la PATCH col solo `attivo`
 //  3. creazione: drawer chiuso e ricerca montata finche' manca il soggetto,
 //     poi il drawer si apre
+//  4. senza `obsoleto_dal` nel dettaglio (vettore, PSP): niente campi del ritiro
+//  5. reseller in modifica: i campi del ritiro al posto dello switch, l'azienda
+//     in sola lettura, la PATCH col solo ritiro (data come giorno)
+//  6. reseller, ritiro tolto: `obsoleto_dal: null`
+//  7. creazione `perAzienda` senza azienda di lavoro: «Salva» spento anche col
+//     soggetto; con l'azienda acceso
 // ------------------------------------------------------------
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -56,6 +62,25 @@ vi.mock('../composables/useNascitaRuolo', async () => {
     },
   }
 })
+// L'azienda di lavoro finta (il BB e' provato nel suo spec).
+const aziendaFinta = {}
+vi.mock('../../core/composables/useEmittenteFiscaleField', async () => {
+  const { ref } = await import('vue')
+  aziendaFinta.id = ref(5)
+  return { useEmittenteFiscaleField: () => ({ defaultEmittenteId: aziendaFinta.id }) }
+})
+vi.mock('../../core/components/AttivoRitiroCampi.vue', async () => {
+  const { defineComponent } = await import('vue')
+  return {
+    default: defineComponent({
+      name: 'AttivoRitiroCampi', props: ['ritirato', 'attivo', 'obsoletoDal'], render: () => null,
+    }),
+  }
+})
+vi.mock('../../core/components/EmittenteFiscaleField.vue', async () => {
+  const { defineComponent } = await import('vue')
+  return { default: defineComponent({ name: 'EmittenteFiscaleField', render: () => null }) }
+})
 vi.mock('../../core/components/AppDrawer.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return {
@@ -88,8 +113,8 @@ const { default: SpecializzazioneDrawer } = await import('./SpecializzazioneDraw
 
 const DETTAGLIO = { id: 7, codice: 'PSP-1', descrizione: 'D', attivo: true, soggetto_ruolo_id: 70 }
 
-async function apriInModifica() {
-  const store = { fetchDetail: vi.fn(async () => ({ ...DETTAGLIO })), update: vi.fn(async () => ({})) }
+async function apriInModifica(dettaglio = DETTAGLIO) {
+  const store = { fetchDetail: vi.fn(async () => ({ ...dettaglio })), update: vi.fn(async () => ({})) }
   const w = mount(SpecializzazioneDrawer, {
     props: {
       visible: false, mode: 'edit', itemId: 7, store,
@@ -146,5 +171,61 @@ describe('SpecializzazioneDrawer in creazione', () => {
     nascitaFinta.inAttesa.value = false
     await flushPromises()
     expect(drawer.props('visible')).toBe(true)
+  })
+})
+
+const RESELLER = {
+  id: 9, codice: 'RES-0000001', descrizione: 'R', attivo: true, soggetto_ruolo_id: 90,
+  obsoleto_dal: null, ritirato: false, emittente_ragione_sociale: 'Azienda A',
+}
+
+describe('SpecializzazioneDrawer col ritiro (reseller)', () => {
+  it('senza obsoleto_dal nel dettaglio: niente campi del ritiro', async () => {
+    const { w } = await apriInModifica()
+    expect(w.findComponent({ name: 'AttivoRitiroCampi' }).exists()).toBe(false)
+  })
+
+  it('reseller: campi del ritiro, azienda in sola lettura, PATCH col solo ritiro', async () => {
+    const { w, store } = await apriInModifica(RESELLER)
+    const campi = w.findComponent({ name: 'AttivoRitiroCampi' })
+    expect(campi.exists()).toBe(true)
+    expect(campi.props('ritirato')).toBe(false)
+    expect(w.html()).toContain('pagamenti.psp.col_emittente_fiscale')
+    w.vm.$.setupState.form.obsoleto_dal = new Date(2027, 0, 31)
+    await flushPromises()
+    w.findComponent({ name: 'AppDrawer' }).vm.$emit('save')
+    await flushPromises()
+    expect(store.update).toHaveBeenCalledWith(7, { obsoleto_dal: '2027-01-31' })
+  })
+
+  it('reseller, ritiro tolto: obsoleto_dal null', async () => {
+    const { w, store } = await apriInModifica({ ...RESELLER, obsoleto_dal: '2026-12-01', ritirato: true })
+    w.vm.$.setupState.form.obsoleto_dal = null
+    await flushPromises()
+    w.findComponent({ name: 'AppDrawer' }).vm.$emit('save')
+    await flushPromises()
+    expect(store.update).toHaveBeenCalledWith(7, { obsoleto_dal: null })
+  })
+
+  it('creazione perAzienda senza azienda di lavoro: «Salva» spento anche col soggetto', async () => {
+    const w = mount(SpecializzazioneDrawer, {
+      props: {
+        visible: false, mode: 'create', itemId: null, store: { fetchDetail: vi.fn(), create: vi.fn() },
+        tipoRuolo: 'RE', tabellaCodice: 'resellers', prefisso: 'anagrafiche.resellers',
+        icona: 'pi pi-megaphone', perAzienda: true,
+      },
+      global: { stubs: { InputText: true, ToggleSwitch: true } },
+    })
+    await w.setProps({ visible: true })
+    nascitaFinta.inAttesa.value = false
+    nascitaFinta.soggetto.value = { id: 'u-1' }
+    aziendaFinta.id.value = null
+    await flushPromises()
+    const drawer = w.findComponent({ name: 'AppDrawer' })
+    expect(drawer.props('saveDisabled')).toBe(true)
+    aziendaFinta.id.value = 5
+    await flushPromises()
+    expect(drawer.props('saveDisabled')).toBe(false)
+    expect(w.findComponent({ name: 'EmittenteFiscaleField' }).exists()).toBe(true)
   })
 })

@@ -1,6 +1,6 @@
 ### 🧾 Il titolo IVA ammesso dalla natura del soggetto
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 Un titolo IVA **in vigore** deve essere ammesso dalla natura di dettaglio del suo titolare: quali tipi di titolo
 ammette ogni natura lo dice `config.tipi_titolo_iva_tipi_soggetto_dettaglio`. Una dichiarazione d'intento su un
@@ -32,7 +32,7 @@ La regola lega dati di tre tabelle, e ognuna delle strade che la cambiano ha il 
 | Che cosa cambia | Chi controlla | Rifiuto |
 | --- | --- | --- |
 | si scrive un titolo: nascita, cambio di tipo o di titolare, riattivazione, proroga della data di fine | `anagrafiche.trgfn_soggetti_titoli_iva_guard_tipo_soggetto` | `E_TITOLO_IVA_NON_AMMESSO_PER_TIPO_SOGGETTO`; soggetto senza natura: `E_DATO_FISCALE_SENZA_TIPO_SOGGETTO` |
-| il soggetto cambia natura | `anagrafiche.fn_check_cambio_natura_soggetto`, che legge `anagrafiche.fn_titoli_iva_non_ammessi` e `anagrafiche.fn_titoli_iva_non_ammessi_conta` | titoli che chi agisce vede: `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI`; titoli presentati ad altri emittenti: `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`; natura tolta con titoli in vigore: `E_DATO_FISCALE_SENZA_TIPO_SOGGETTO` |
+| il soggetto cambia natura | `anagrafiche.fn_check_cambio_natura_soggetto`, che legge `anagrafiche.fn_titoli_iva_non_ammessi` e `anagrafiche.fn_titoli_iva_non_ammessi_conta` | titoli che chi agisce vede: `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI`; titoli presentati ad altri emittenti: `E_MODIFICA_RISERVATA_AMMINISTRATORE`, senza dire quanti, e per il SUPER_ADMIN `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`; natura tolta: `E_CAMBIO_NATURA_VERSO_NESSUNA`, con o senza titoli |
 | una riga della matrice smette di ammettere: spenta, cancellata o spostata su un'altra coppia | `config.trgfn_tipi_titolo_iva_tipi_soggetto_dettaglio_guard_ritiro`, che legge `anagrafiche.fn_titolo_iva_vigente_su_natura_esiste` | `E_TITOLO_IVA_AMMISSIONE_IN_USO` |
 
 Tutte e tre giudicano solo i titoli in vigore. Per questo il rimedio è lo stesso: chi vuole cambiare la natura del

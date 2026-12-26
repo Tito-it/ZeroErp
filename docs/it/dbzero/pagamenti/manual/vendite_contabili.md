@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pagamenti.vendite_contabili`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -161,7 +161,8 @@ creazione da
 con il meccanismo della [guida alla numerazione](/guide/numerazione-documenti-e-codici):
 famiglia `DISTINTA_INCASSO`, **un registro per emittente**, prefisso `DIS-`, reset annuale,
 anno nel numero. `registro_id` e `anno` dicono su quale sezionale e in quale anno il codice
-è stato numerato, e si scrivono insieme al codice. Codice, registro e anno non si cambiano
+è stato numerato, e si scrivono insieme al codice e a `progressivo`, il numero
+nudo del contatore. Codice, registro, anno e progressivo non si cambiano
 più (lucchetti di colonna), e la data contabile si corregge solo dentro il suo anno
 ([trgfn_vendite_contabili_guard_anno](/dbzero/pagamenti/funzioni/trgfn_vendite_contabili_guard_anno)).
 

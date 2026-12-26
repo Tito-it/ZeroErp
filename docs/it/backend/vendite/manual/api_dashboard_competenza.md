@@ -88,7 +88,7 @@ emittente è DB-side via GUC nella vista): `commesse/` fa `GROUP BY commessa_id`
   descrizione **mostrata**, `COALESCE(art.descrizione, art.codice)`) |
   `data_attivita` (ordina per la **colonna data**, non per la stringa
   gg/mm/aaaa del FE) | `valore`; `order_dir` = `asc` | `desc`. Senza `order_by`:
-  `valore DESC`. Server-side
+  `valore DESC`. `commessa_codice` ordina per anno e progressivo del registro, non per il testo: una commessa senza progressivo sta in fondo nei due versi, ordinata per il codice; anche lo spareggio per commessa segue i numeri. Server-side
   perché la lista è paginata: ordine corretto su **tutte** le pagine. Colonna
   fuori whitelist o direzione ≠ asc/desc → 400 (`E_VENDITE_VALIDATION`). Tiebreak
   stabile `(commessa_codice, commessa_attivita_id)`.
@@ -105,7 +105,8 @@ Stesso perimetro e stessi filtri di `attivita/` (`competenza_mese` obbligatorio,
   `commessa_codice` | `cliente_display` | `n_attivita` | `valore_tot` (default,
   DESC) | `data_attivita_max` | `emittente_ragione_sociale`; `order_dir` = `asc` | `desc`. Le colonne di riga
   (es. `data_attivita`) **non** sono ammesse qui → 400 (`E_VENDITE_VALIDATION`).
-  Tiebreak stabile `(commessa_codice, commessa_id)`.
+  `commessa_codice` ordina per anno e progressivo del registro, non per il testo: una commessa senza progressivo sta in fondo nei due versi, ordinata per il codice.
+  Tiebreak stabile: la commessa (per numero, poi per codice), poi `commessa_id`.
 - Il `count` dell'envelope è il **numero di commesse distinte** nel perimetro
   (non di attività).
 
@@ -133,6 +134,10 @@ Elenco dei **gruppi fatturabili** (emissione mirata, 2026-07-27).
   Sotto 3 caratteri il termine si **ignora** (nessun `400`, nessuna lista
   svuotata). Vale per lista, `riepilogo` ed export — la soglia sta nel
   repository; le tre facet non la seguono (perimetro base).
+- `riferimento` ordina per **tipo di gruppo**, poi per anno, serie e progressivo del
+  documento (o della commessa, quando il riferimento è il suo codice), poi per il
+  testo: chi non ha progressivo sta in fondo al suo tipo nei due versi.
+  `commessa_codice` ordina per anno e progressivo, poi per il codice.
 - `order_by` / `order_dir` (opzionali): whitelist `riferimento` | `tipo_gruppo` |
   `cliente_display` | `commessa_codice` | `n_attivita` | `valore` (default,
   DESC) | `data_attivita_max` | `ba_codice_fatturazione` | `id_fiscale` |
@@ -155,6 +160,7 @@ cui agisce il verbo «Riporta da emettere».
   `lotto_provenienza_codice`). Senza `order_by`: `competenza_mese`, che ora
   segue la regola delle date (DESC senza `order_dir`); la colonna è comunque
   costante sul mese, e l'ordine visibile lo decide il tiebreak.
+  `commessa_codice` ordina per anno e progressivo del registro, non per il testo: una commessa senza progressivo sta in fondo nei due versi, ordinata per il codice.
 - `limit` / `offset` (opzionali): paginazione standard.
 
 ⛔ **Non esiste un parametro per scegliere il motivo**, ed è deliberato. Lo

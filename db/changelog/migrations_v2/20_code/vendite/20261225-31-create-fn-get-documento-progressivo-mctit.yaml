@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_get_documento_progressivo: anno, serie e progressivo di un documento d'origine
+#   Brief: brief-db-progressivo-numerico-sui-documenti §14.1, D-PN-10 (Tid 2026-12-26).
+#   Building block delle liste che nominano documenti di tipo diverso: lo leggono
+#   vw_dash_competenza_gruppi (20261225-32) e fn_list_commessa_attivita (-33).
+#   Sta prima dei due perche' una vista risolve la funzione quando nasce.
+#   La CREATE ... BEGIN ATOMIC sta in un change suo: pgjdbc la esegue intera solo
+#   da sola (linee-guida-sql §5c).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261225-31-create-fn-get-documento-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-31-create-fn-get-documento-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_get_documento_progressivo: anno, serie e progressivo di un documento, dal tipo di sorgente e dall'id.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_get_documento_progressivo(
+                  p_sorgente_codice_interno config.sorgenti.codice_interno%TYPE,
+                  p_documento_id            vendite.ordini.id%TYPE)
+              RETURNS TABLE(
+                  anno        vendite.ordini.anno%TYPE,
+                  serie       vendite.ordini.serie%TYPE,
+                  progressivo vendite.ordini.progressivo%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              BEGIN ATOMIC
+                  -- Scopo: di un documento d'origine, cio' che ne da' l'ordine: anno, serie e
+                  --   progressivo del registro.
+                  -- ⚠️ Un ramo per ogni famiglia numerata su un registro che ha una pagina.
+                  --   Una famiglia nuova si aggiunge qui: la pretende il caso 3 di
+                  --   test-progressivo-liste-miste-v1.
+                  -- La fattura ha il progressivo nudo nel suo numero.
+                  SELECT o.anno, o.serie, o.progressivo
+                    FROM vendite.ordini o
+                   WHERE p_sorgente_codice_interno = 'ORDINE_VENDITA' AND o.id = p_documento_id
+                  UNION ALL
+                  SELECT d.anno, d.serie, d.progressivo
+                    FROM vendite.ddt d
+                   WHERE p_sorgente_codice_interno = 'DDT_VENDITA' AND d.id = p_documento_id
+                  UNION ALL
+                  SELECT r.anno, NULL::character varying, r.progressivo
+                    FROM vendite.resi r
+                   WHERE p_sorgente_codice_interno = 'RESO_VENDITA' AND r.id = p_documento_id
+                  UNION ALL
+                  SELECT c.anno, NULL::character varying, c.progressivo
+                    FROM vendite.commesse c
+                   WHERE p_sorgente_codice_interno = 'COMMESSA' AND c.id = p_documento_id
+                  UNION ALL
+                  SELECT f.anno, f.serie, f.numero
+                    FROM vendite.fatture f
+                   WHERE p_sorgente_codice_interno = 'FATTURA' AND f.id = p_documento_id
+                  -- LIMIT 1 non sceglie (il tipo e' uno, l'id e' la chiave): dice al planner che
+                  -- la riga e' una. Dentro una query la funzione si espande, e ROWS non conta piu'.
+                  LIMIT 1;
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_get_documento_progressivo(config.sorgenti.codice_interno%TYPE, vendite.ordini.id%TYPE) IS
+                'Anno, serie e progressivo di un documento d''origine, dal codice della sua sorgente e dal suo id: cio'' che ne da'' l''ordine, dove la stringa del numero non lo da''. Copre le famiglie numerate su un registro che hanno una pagina (ordine, bolla, reso, commessa, fattura); la fattura ha il progressivo nel suo numero. Zero righe per un tipo senza registro (preventivo, offerta, contratto, consumo), per un documento che non c''e'' o che chi chiede non vede: si chiama in LEFT JOIN LATERAL. Una riga coi valori vuoti se il numero del documento non viene dal registro. STABLE, SECURITY INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_get_documento_progressivo(config.sorgenti.codice_interno%TYPE, vendite.ordini.id%TYPE);

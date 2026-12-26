@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `ui.fn_resolve_dashboard_config`
 
-> **Ultimo aggiornamento**: 21 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -137,8 +137,8 @@ e due sono spenti.
 
 ### La veste
 
-La veste la legge [fn_veste_corrente](/dbzero/ui/funzioni/fn_veste_corrente): una veste che non esiste vale
-come nessuna veste. Senza veste il passo del ruolo della scelta del preset si salta, e la cascata parte
+La veste la legge [fn_veste_corrente](/dbzero/ui/funzioni/fn_veste_corrente): una veste che non esiste ferma
+la lettura con `E_SCRIPT_CHIAMATA_NON_VALIDA`. Senza veste il passo del ruolo della scelta del preset si salta, e la cascata parte
 dall'azienda: il ripiego non allarga. Le mappe dei permessi restano chiuse fuori dalla veste di operatore.
 
 ---

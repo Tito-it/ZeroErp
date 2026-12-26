@@ -382,7 +382,9 @@ throttling dedicato.
 
 ### Portale
 
-#### GET `/api/v1/portale/attivazione/validate/{token}/`
+#### POST `/api/v1/portale/attivazione/validate/`
+
+Body: `{ "token": "..." }`. Il token sta nel corpo, mai nel percorso: il percorso finisce nei log (2026-12-25).
 
 Verifica un token di attivazione portale **senza consumarlo**. Il FE lo
 usa per decidere quale UI mostrare (form password vs conferma one-click).
@@ -446,7 +448,7 @@ password preesistente dell'utente operatore o altra veste resta valida).
 
 #### Endpoint shop
 
-- `GET /api/v1/shop/attivazione/validate/{token}/`
+- `POST /api/v1/shop/attivazione/validate/`
 - `POST /api/v1/shop/attivazione/conferma/`
 
 Simmetrici ai precedenti del portale, con tipi token `INVITO_SHOP` /

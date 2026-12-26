@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_ba_reseller_modificabile`
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -43,15 +43,17 @@ spegnersi, e le due risposte non possono divergere.
 
 ### Codici errore
 
-* `E_BA_RESELLER_CON_STORIA` (motivo `BA_CON_STORIA`) — il billing account ha già documenti. Il motivo porta il
-  codice del billing account e l'elenco dei documenti per famiglia.
+* `E_BA_RESELLER_CON_STORIA` (motivo `BA_CON_STORIA`, `reason_key`
+  `anagrafiche.clienti.reseller_blocco.ba_con_storia`) — il billing account ha già documenti. Il `dettaglio` porta
+  il codice del billing account e il numero dei documenti, i segnaposto della frase del pulsante; i `valori` danno
+  alla frase del guard l'elenco dei documenti per famiglia.
 
 ---
 
 ### Test
 
-* `db/pgtap/anagrafiche/test-reseller-billing-account-v1.sql` — la risposta con e senza il primo documento, e il
-  rifiuto del verbo.
+* `db/pgtap/anagrafiche/test-reseller-billing-account-v1.sql` — la risposta con e senza il primo documento, la
+  `reason_key`, e il rifiuto del verbo.
 
 ---
 

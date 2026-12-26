@@ -98,7 +98,7 @@ SELECT ok(
             AND policyname = 'rls_fatture_ba_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
-            AND policyname = 'rls_fatture_ba_ownership') ~ '= ''CLIENTE''::text'
+            AND policyname = 'rls_fatture_ba_ownership') ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
             AND policyname = 'rls_fatture_ba_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
@@ -181,7 +181,7 @@ SELECT ok(
             AND policyname = 'rls_ordini_cliente_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), billing_account_id\)'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'ordini'
-            AND policyname = 'rls_ordini_cliente_ownership') ~ '= ''CLIENTE''::text'
+            AND policyname = 'rls_ordini_cliente_ownership') ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'ordini'
             AND policyname = 'rls_ordini_cliente_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
@@ -224,7 +224,7 @@ SELECT ok(
             AND policyname = 'rls_fatture_scadenze_ba_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*fn_resolve_controparte_ba_id\(''fattura'''
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
-            AND policyname = 'rls_fatture_scadenze_ba_ownership') ~ '= ''CLIENTE''::text'
+            AND policyname = 'rls_fatture_scadenze_ba_ownership') ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture_scadenze'
             AND policyname = 'rls_fatture_scadenze_ba_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
@@ -351,7 +351,7 @@ SELECT ok(
             AND policyname = 'rls_billing_account_self_ownership') ~ 'fn_scope_ba_perimetro\(\( SELECT (script\.)?fn_get_identita_ba_perimetro\(.*\), id\)'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
-            AND policyname = 'rls_billing_account_self_ownership') ~ '= ''CLIENTE''::text'
+            AND policyname = 'rls_billing_account_self_ownership') ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'anagrafiche' AND tablename = 'billing_account'
             AND policyname = 'rls_billing_account_self_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',

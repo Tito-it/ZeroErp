@@ -1,12 +1,21 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_categorie_accesso()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_categorie_accesso`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
+> Approfondimento viste:
+>
+> * [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) — la lista che la legge per insieme
+> * [anagrafiche.vw_accessi_sistema](/dbzero/anagrafiche/views/vw_accessi_sistema) — la lista «Di sistema», che la legge anche lei
+>
+> Approfondimento funzioni:
+>
 > * [script.fn_categoria_accesso](/dbzero/script/funzioni/fn_categoria_accesso) — la stessa risposta per una credenziale sola
 > * [script.fn_veste_di_sistema](/dbzero/script/funzioni/fn_veste_di_sistema) — quando una veste è di una macchina
-> * [anagrafiche.vw_accessi_altri](/dbzero/anagrafiche/views/vw_accessi_altri) — la lista che la legge per insieme
+>
+> Guide:
+>
 > * [Risorse umane e accessi](/guide/risorse-umane-e-accessi) — le tre liste degli accessi
 
 ---
@@ -23,8 +32,8 @@ credenziale, la legge di qui.
 
 | Serve | Si usa |
 | --- | --- |
-| la categoria di **una** credenziale | `script.fn_categoria_accesso(id)` |
-| filtrare una **lista** per categoria | questa, con un join o un `EXISTS` |
+| la categoria di **una** credenziale | `script.fn_categoria_accesso` |
+| filtrare una **lista** per categoria | questa, legata alla lista per credenziale |
 
 Chiamare la funzione per id a ogni riga di una lista ricalcola ogni volta le regole di visibilità di chi guarda, e il
 costo cresce con le credenziali.
@@ -33,16 +42,7 @@ costo cresce con le credenziali.
 
 ### ⚠️ Chi non c'è è `ALTRO`
 
-Una credenziale senza vesti visibili a chi guarda **non ha una riga** qui. La sua categoria è `ALTRO`. Chi cerca gli
-«altri accessi» esclude quindi le altre due categorie; se cercasse `categoria = 'ALTRO'` perderebbe le credenziali
-senza vesti.
-
-```sql
-WHERE NOT EXISTS (SELECT 1
-                    FROM script.fn_categorie_accesso() k
-                   WHERE k.auth_user_id = c.auth_user_id
-                     AND k.categoria <> 'ALTRO')
-```
+Una credenziale senza vesti visibili a chi guarda **non ha una riga** qui, e la sua categoria è `ALTRO`. Chi cerca gli «altri accessi» esclude quindi le credenziali che qui hanno una categoria diversa da `ALTRO`; se cercasse solo quelle con categoria `ALTRO` perderebbe le credenziali senza vesti.
 
 ---
 

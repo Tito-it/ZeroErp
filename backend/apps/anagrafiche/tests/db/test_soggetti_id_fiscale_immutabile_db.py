@@ -28,8 +28,8 @@ La finestra di correzione nel dettaglio (brief-db-accessi-area-clienti §5.15.16
    operatore col livello TUTTO: il dettaglio porta lo stato, CF, P.IVA e stato accesi,
    `can_correggere_id_fiscale`; la PATCH della P.IVA passa, quella dello stato passa il lucchetto
 5) FinestraCorrezioneDbTests.test_finestra_chiusa_altra_azienda — l'azienda di un altro
-   perimetro: i tre campi spenti e il motivo `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA` con la
-   sua chiave
+   perimetro: i tre campi spenti e il motivo generico `E_MODIFICA_RISERVATA_AMMINISTRATORE`
+   con la sua chiave, che non dice che c'entra un'altra azienda
 6) FinestraCorrezioneDbTests.test_stato_null_rifiutato — `stato_id: null` e' un 400 che lo
    nomina, prima del DB
 """
@@ -163,7 +163,7 @@ class FinestraCorrezioneDbTests(unittest.TestCase):
         self.svc = SoggettiService()
 
     def test_finestra_aperta_operatore_tutto(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.soggetto, figli_bloccati=frozenset())
+        dettaglio = self.svc.get_soggetto(self.soggetto, None, figli_bloccati=frozenset())
         self.assertIsNotNone(dettaglio["stato_id"])
         self.assertTrue(dettaglio["stato_descrizione"])
         self.assertTrue(dettaglio["can_correggere_id_fiscale"])
@@ -175,7 +175,7 @@ class FinestraCorrezioneDbTests(unittest.TestCase):
         # La correzione della partita IVA passa: la finestra e' aperta.
         nuova_piva = piva_libera()
         self.svc.update_soggetto(self.soggetto, {"partita_iva": nuova_piva})
-        self.assertEqual(nuova_piva, self.svc.get_soggetto(self.soggetto, figli_bloccati=frozenset())["partita_iva"])
+        self.assertEqual(nuova_piva, self.svc.get_soggetto(self.soggetto, None, figli_bloccati=frozenset())["partita_iva"])
         # Lo stato passa il lucchetto e arriva alla regola del VALORE: la forma
         # giuridica italiana del builder non e' coerente con un altro paese.
         # ⭐ E' la prova che a fermarlo non e' la finestra
@@ -188,12 +188,12 @@ class FinestraCorrezioneDbTests(unittest.TestCase):
             self.assertNotEqual("E_SOGGETTO_ID_FISCALE_IMMUTABILE", api.code, api.message)
 
     def test_finestra_chiusa_altra_azienda(self) -> None:
-        dettaglio = self.svc.get_soggetto(self.azienda_altrui, figli_bloccati=frozenset())
+        dettaglio = self.svc.get_soggetto(self.azienda_altrui, None, figli_bloccati=frozenset())
         self.assertFalse(dettaglio["can_correggere_id_fiscale"])
         self.assertEqual(
-            "E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA", dettaglio["can_correggere_id_fiscale_reason"])
+            "E_MODIFICA_RISERVATA_AMMINISTRATORE", dettaglio["can_correggere_id_fiscale_reason"])
         self.assertEqual(
-            "anagrafiche.soggetti.correzione_id_fiscale_reason.altra_azienda",
+            "common.azione_reason.riservata_amministratore",
             dettaglio["can_correggere_id_fiscale_reason_key"],
         )
         self.assertIn("stato_id", dettaglio["non_editable_fields"])

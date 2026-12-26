@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_ordini`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 
 > 👀 **Vedi anche**
@@ -21,7 +21,7 @@ Union e aggregata:
 ---
 ### 🎯 Scopo Principale
 (latest review 2026-07-18)
-Resolver dell'area **ORDINI** per la Dashboard Fatturazione
+Resolver dell'area **`ORDINE_VENDITA`** per la Dashboard Fatturazione
 (brief-design-dashboard-fatturazione §5, Fase 1): una riga per ordine con valore
 **imponibile** totale vs **transitato a commessa** e il motivo del fermo.
 Read-time, nessun mirror.
@@ -101,6 +101,14 @@ WHERE competenza_mese = DATE '2026-05-01'
 ### 🔄 rev 2026-09-28 — brief-db-liste-righe-documento
 
 L'imponibile di riga (`valore_riga` e `valore_riga_residua`, che passa alla funzione la quantità residua già calcolata) non è più scritto qui: viene da [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga), la sede unica della formula (`20260928-23`). Stesso valore — provato su una griglia di 252 casi e sui dati di dev — ma una regola sola: prezzo o quantità assenti danno **nessun valore**, mai zero; sconto assente è nessuno sconto; l'arrotondamento resta a chi consuma.
+
+---
+
+### Per ordinare per numero
+
+`anno`, `serie` e `progressivo` sono quelli dell'ordine. È il numero nudo consegnato dal contatore del registro: con anno e serie dà l'ordine, che la stringa di
+`codice` non dà quando le cifre del registro aumentano. Vuoto senza numero, o se il numero non viene dal
+registro.
 
 ---
 

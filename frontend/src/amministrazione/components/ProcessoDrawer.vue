@@ -229,6 +229,16 @@ const emittentiScoperti = computed(
 //    uno per azienda, e nascondeva l'avviso delle aziende scoperte. Il difetto
 //    non dava nessun errore. La regola ha una sede sola, e non è questa.
 
+// Scopo: la frase in testa alla scheda «identità». Un processo ritirato
+//        risponde «non ne vuole» per il ritiro, non perché lo avvia una
+//        persona: senza una frase sua il drawer darebbe un motivo falso.
+const testoIdentita = computed(() => {
+  if (dettaglio.value?.vuole_identita) return 'amministrazione.processi.identita_help'
+  return dettaglio.value?.vivo
+    ? 'amministrazione.processi.identita_non_serve'
+    : 'amministrazione.processi.identita_ritirato'
+})
+
 // Scopo: carica dettaglio + corse del processo aperto.
 // ⚠️ Anche il guard su `visible`: le ricariche dopo un verbo (`eseguiOra`,
 //    `creaIdentita`) arrivano al ritorno di una chiamata, e se nel frattempo
@@ -553,9 +563,7 @@ async function eseguiOra(sveglia) {
 
           <TabPanel value="identita">
             <p class="app-proc-help">
-              {{ dettaglio.vuole_identita
-                ? t('amministrazione.processi.identita_help')
-                : t('amministrazione.processi.identita_non_serve') }}
+              {{ t(testoIdentita) }}
             </p>
             <table v-if="dettaglio.identita.length" class="app-proc-tabella">
               <thead>

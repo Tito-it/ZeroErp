@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_riga_documento_su_contesto.md" %}
 # ⚙️ Funzione `fn_check_riga_documento_su_contesto`
 
 ```sql

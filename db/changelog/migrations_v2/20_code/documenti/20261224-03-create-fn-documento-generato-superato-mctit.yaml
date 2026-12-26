@@ -1,0 +1,68 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# documenti.fn_documento_generato_superato: il predicato «questa stampa e' superata»
+#   Brief: brief-db-fattura-numerata-non-inviata, S-4 (Tid, 2026-12-23), §12 (passo 4).
+#
+#   Il recupero dei numeri segna le stampe delle fatture liberate con un evento
+#   SUPERATO (20261223-91, -96): il PDF resta, ma porta un numero che la fattura
+#   non ha piu'. Finora l'evento lo leggeva solo il verbo che lo scrive, con un
+#   NOT EXISTS suo. La regola nasce qui, in un posto solo: la leggono il motivo
+#   che ferma la mail (20261224-05) e il verbo del recupero (20261224-10).
+#   Rollback: DROP della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261224-03-create-fn-documento-generato-superato-mctit.yaml
+
+  - changeSet:
+      id: 20261224-03-create-fn-documento-generato-superato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        documenti.fn_documento_generato_superato: vero se il documento generato ha un evento SUPERATO.
+        Brief: brief-db-fattura-numerata-non-inviata, S-4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION documenti.fn_documento_generato_superato(
+                  p_documento_generato_id documenti.documenti_generati.id%TYPE)
+              -- una risposta si'/no: nessuna colonna dietro
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              BEGIN ATOMIC
+                  -- Scopo: dire se la stampa e' SUPERATA, cioe' se porta un dato
+                  --   che il documento di origine non ha piu' (il numero di una
+                  --   fattura liberata dal recupero).
+                  -- ⭐ Lo dice un EVENTO, non una colonna: un documento generato
+                  --   non cambia, e l'evento non si toglie. Una stampa superata
+                  --   lo resta.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM documenti.documenti_generati_eventi e
+                       WHERE e.documento_generato_id = p_documento_generato_id
+                         AND e.evento_tipo = 'SUPERATO');
+              END
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION documenti.fn_documento_generato_superato(documenti.documenti_generati.id%TYPE) IS
+                'Vero se il documento generato e'' superato: ha un evento SUPERATO in documenti.documenti_generati_eventi. Lo scrive la procedura di recupero dei numeri (vendite.fn_recupera_numeri_fatture) sulle stampe delle fatture liberate: il file resta, ma porta un numero che la fattura non ha piu''. L''evento non si toglie: una stampa superata lo resta, e la fattura rinumerata si stampa di nuovo. Una stampa superata non si spedisce per email (script.fn_motivo_stampa_non_spedibile). Id nullo o documento senza eventi: falso. STABLE, SECURITY INVOKER: vede gli eventi che la RLS di chi chiama mostra, e un guard che decide su questa risposta la chiede da proprietario.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              DROP FUNCTION IF EXISTS documenti.fn_documento_generato_superato(documenti.documenti_generati.id%TYPE);

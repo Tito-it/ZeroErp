@@ -38,7 +38,10 @@ SELECT 'COMMESSA'::character varying AS area,
     sc.codice AS stato_codice,
     NULL::character varying AS fase,
     s.ragione_sociale_completa AS cliente_display,
-    ca.competenza_mese AS data_riferimento
+    ca.competenza_mese AS data_riferimento,
+    co.anno,
+    NULL::character varying(8) AS serie,
+    co.progressivo
    FROM ((((((vendite.commesse co
      JOIN vendite.stati_commessa sc ON ((sc.id = co.stato_commessa_id)))
      JOIN vendite.commesse_attivita ca ON ((ca.commessa_id = co.id)))
@@ -47,7 +50,7 @@ SELECT 'COMMESSA'::character varying AS area,
      LEFT JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
      CROSS JOIN LATERAL ( SELECT ( SELECT script.fn_get_emittenti_scope_sr_ids(script.fn_utente_di_sessione('vendite.vw_dash_fatturazione_commesse'::text)) AS fn_get_emittenti_scope_sr_ids) AS sr_ids) escope)
   WHERE (((escope.sr_ids IS NULL) OR (co.emittente_soggetto_ruolo_id = ANY (escope.sr_ids))) AND ((ca.stato_emissione)::text <> 'ANNULLATA'::text) AND (((ca.stato_approvazione)::text <> 'RIFIUTATA'::text) OR ((ca.stato_emissione)::text = 'EMESSA'::text)))
-  GROUP BY co.id, co.codice, co.emittente_soggetto_ruolo_id, ca.competenza_mese, sc.codice_interno, sc.codice, s.ragione_sociale_completa;
+  GROUP BY co.id, co.codice, co.emittente_soggetto_ruolo_id, ca.competenza_mese, sc.codice_interno, sc.codice, s.ragione_sociale_completa, co.anno, co.progressivo;
 ```
 
 </div>

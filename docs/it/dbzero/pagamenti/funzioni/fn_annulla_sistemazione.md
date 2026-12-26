@@ -71,10 +71,9 @@ BEGIN
     --   emittente_soggetto_ruolo_id), rimessa qui perche' il verbo
     --   legge da proprietario.
     IF NOT FOUND
-       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+       OR NOT script.fn_scope_ef_via(
               v_utente,
-              script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id)),
-              false) THEN
+              'soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_annulla_sistemazione',
             'E_SISTEMAZIONE_NON_TROVATA',

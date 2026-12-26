@@ -201,20 +201,8 @@ class ComponentiRepositoryMixin:
             cursor.execute(sql, [componente_id])
             return cursor.rowcount > 0
 
-    # Scopo: Hard delete TUTTI i componenti di una riga padre. Usato quando
-    # l'articolo padre cambia: i vecchi componenti non hanno piu' senso,
-    # vanno purged prima del re-init. Naming `purge_*` per distinguere
-    # esplicitamente dal pattern soft-delete `delete_*`.
-    #
-    # Nota: NON serve un helper "soft cascade" sui componenti — l'eliminazione
-    # della riga padre passa per HARD DELETE in entrambi i sorgenti
-    # (preventivi+contratti) e la FK `ON DELETE CASCADE` su
-    # `*_righe_componenti.riga_<sorgente>_id` pulisce automaticamente lato DB.
-    def purge_componenti_riga(self, riga_id: int) -> int:
-        sql = (
-            f"DELETE FROM {self._componenti_table_name} "  # noqa: S608 — tabella/FK da attributi di classe letterali della sottoclasse
-            f"WHERE {self._componenti_fk_riga} = %s"
-        )
-        with connection.cursor() as cursor:
-            cursor.execute(sql, [riga_id])
-            return cursor.rowcount
+    # ⛔ Nessun hard delete di tutti i componenti di una riga: `purge_
+    #    componenti_riga` e' ritirato (2026-12-23, D-21 di brief-db-revisione-
+    #    script). Non aveva chiamanti, e il DB rifiuta la cancellazione di un
+    #    componente obbligatorio (`E_DOC_COMPONENTE_OBBLIGATORIO`). Eliminando
+    #    la riga padre i componenti li pulisce la FK `ON DELETE CASCADE`.

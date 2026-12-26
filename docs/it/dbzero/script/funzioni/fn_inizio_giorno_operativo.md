@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_inizio_giorno_operativo.md" %}
 # ⚙️ Funzione `fn_inizio_giorno_operativo`
 
 ```sql

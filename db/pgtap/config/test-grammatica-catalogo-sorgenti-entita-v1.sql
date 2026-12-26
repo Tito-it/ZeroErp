@@ -9,7 +9,7 @@
 --   2026-10-18). ChangeSet: 20261019-14 (scope CATALOGO), -15 (is_sorgente,
 --   colonna generata e FK), i due CSV di 80_data.
 --
--- Elenco test (plan 9):
+-- Elenco test (plan 22):
 --  1) ogni sorgente ha la sua entita', dichiarata is_sorgente: il verso che
 --       una FK non sa dire (le entita' comprendono anche cio' che non e' una
 --       sorgente). ⭐ E' il presidio contro il secondo nome dello stesso tipo
@@ -24,6 +24,29 @@
 --  8) le tre entita' di G-7 che non sono sorgenti: is_sorgente falso
 --  9) le entita' dei documenti di prima (lotti, giro, flusso...) che non
 --       sono sorgenti restano fuori: is_sorgente falso
+--  le colonne che il catalogo DICHIARA per nome (brief-db-email-documenti-stampati,
+--  lotto A; changeSet 20261219-26, -27)
+--  10) label_selector: la colonna dichiarata esiste nella tabella del tipo
+--  11) controparte_selector: la colonna dichiarata esiste e porta un ruolo o
+--       un conto (la sua FK a una colonna sola)
+--  12) altre_parti_selector: ogni colonna dichiarata esiste e porta un ruolo
+--  13) la controparte di ogni tipo di documento, e le altre parti: i valori
+--       del seed, tipo per tipo
+--  la data del documento (brief-db-email-documenti-stampati §7-ter; 20261220-22)
+--  14) data_selector: la colonna dichiarata esiste nella tabella del tipo ed e'
+--       un date (un istante non e' la data del documento)
+--  15) i valori del seed, tipo per tipo, assenza dichiarata compresa
+--  16) un nome che non e' un identificatore: chk_sorgenti_data_selector_identificatore
+--  17) una data senza la tabella del documento: chk_sorgenti_data_sotto_documento
+--  chi emette il documento (brief-db-revisione-script §4.4, Q-S-5; 20261223-01, -02, -04)
+--  18) emittente_selector: la colonna dichiarata esiste e la sua FK dice un
+--       emittente, il ruolo di un emittente o un conto
+--  19) i valori del seed, tipo per tipo, assenza dichiarata compresa
+--  20) ⭐ dichiarato, non indovinato: ogni tipo la cui tabella ha una FK ad
+--       anagrafiche.emittenti_fiscali dichiara l'emittente. E' il presidio del
+--       tipo nuovo: prima la colonna bastava averla
+--  21) un nome che non e' un identificatore: chk_sorgenti_emittente_selector_identificatore
+--  22) un emittente senza la tabella del documento: chk_sorgenti_emittente_sotto_documento
 --
 -- ⭐ Legge il SEED, non una popolazione: le righe le portano i due CSV di
 --   80_data, presenti anche sul database ricostruito da zero.
@@ -39,7 +62,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(22);
 
 -- 1) ogni sorgente ha la sua entita'
 SELECT is_empty(
@@ -128,6 +151,189 @@ SELECT is_empty(
          AND codice IN ('LOTTO', 'TASK_RUN', 'FLUSSO', 'DEFINIZIONE_WORKFLOW',
                         'LISTINO_VERSIONE', 'ARTICOLO', 'PROMO_ARTICOLO')$$,
     '9) le entita'' che non sono documenti non si dichiarano sorgenti');
+
+-- 10) label_selector punta a una colonna che esiste
+-- ⭐ Un nome di colonna in un catalogo non ha FK che lo tenga: una rinomina della
+--   colonna lo lascerebbe morto, e script.fn_sorgente_documento risponderebbe una
+--   riga tutta NULL. Si rilegge dal catalogo di sistema, per ogni riga attiva.
+SELECT is_empty(
+    $$SELECT s.codice_interno
+        FROM config.sorgenti s
+       WHERE s.label_selector IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                          WHERE a.attrelid = s.target_table
+                            AND a.attname  = s.label_selector::name
+                            AND a.attnum > 0 AND NOT a.attisdropped)$$,
+    '10) label_selector: ogni colonna dichiarata esiste nella tabella del tipo');
+
+-- 11) controparte_selector punta a una colonna che porta un ruolo o un conto
+SELECT is_empty(
+    $$SELECT s.codice_interno, s.controparte_selector
+        FROM config.sorgenti s
+       WHERE s.controparte_selector IS NOT NULL
+         AND script.fn_sorgente_colonna_parte(s.target_table, s.controparte_selector::name)
+             IS DISTINCT FROM 'RUOLO'
+         AND script.fn_sorgente_colonna_parte(s.target_table, s.controparte_selector::name)
+             IS DISTINCT FROM 'CONTO'$$,
+    '11) controparte_selector: ogni colonna dichiarata esiste e porta un ruolo o un conto');
+
+-- 12) altre_parti_selector: ogni voce porta un ruolo
+SELECT is_empty(
+    $$SELECT s.codice_interno, v.colonna
+        FROM config.sorgenti s
+       CROSS JOIN LATERAL unnest(s.altre_parti_selector) AS v(colonna)
+       WHERE script.fn_sorgente_colonna_parte(s.target_table, v.colonna::name)
+             IS DISTINCT FROM 'RUOLO'$$,
+    '12) altre_parti_selector: ogni colonna dichiarata esiste e porta un ruolo');
+
+-- 13) i valori del seed, tipo per tipo
+-- ⭐ La controparte non si deduce dalla presenza di una colonna: sulla bolla di
+--   vendita e' il destinatario, su quella d'acquisto il mittente. Un tipo nuovo che
+--   stampa entra qui col suo valore, o con la sua assenza dichiarata.
+SELECT results_eq(
+    $$SELECT s.codice_interno::text, s.controparte_selector::text, s.altre_parti_selector
+        FROM config.sorgenti s
+       WHERE s.controparte_selector IS NOT NULL OR s.altre_parti_selector IS NOT NULL
+       ORDER BY s.codice_interno$$,
+    $$VALUES ('ATTIVITA_CONSUMI',    'billing_account_id',             NULL::text[]),
+             ('COMMESSA',            'billing_account_id',             NULL),
+             ('CONTRATTO',           'billing_account_id',             NULL),
+             ('DDT_ACQUISTO',        'mittente_soggetto_ruolo_id',     NULL),
+             ('DDT_VENDITA',         'destinatario_soggetto_ruolo_id', ARRAY['vettore_soggetto_ruolo_id']),
+             ('FATTURA',             'billing_account_id',             NULL),
+             ('OFFERTA_COMMERCIALE', 'billing_account_id',             NULL),
+             ('ORDINE_ACQUISTO',     'soggetto_ruolo_id',              NULL),
+             ('ORDINE_VENDITA',      'soggetto_ruolo_id',              ARRAY['agente_soggetto_ruolo_id']),
+             ('PREVENTIVO',          'billing_account_id',             NULL),
+             ('RESO_VENDITA',        'destinatario_soggetto_ruolo_id', NULL),
+             ('RICEVUTA',            'soggetto_ruolo_id',              NULL)$$,
+    '13) la controparte e le altre parti di ogni tipo di documento sono quelle del seed');
+
+-- 14) data_selector punta a una colonna date
+SELECT is_empty(
+    $$SELECT s.codice_interno, s.data_selector
+        FROM config.sorgenti s
+       WHERE s.data_selector IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                          WHERE a.attrelid = s.target_table
+                            AND a.attname  = s.data_selector::name
+                            AND a.atttypid = 'date'::regtype
+                            AND a.attnum > 0 AND NOT a.attisdropped)$$,
+    '14) data_selector: ogni colonna dichiarata esiste nella tabella del tipo ed e'' un date');
+
+-- 15) i valori del seed, tipo per tipo: un tipo nuovo entra qui con la sua data, o
+--   con la sua assenza dichiarata
+SELECT results_eq(
+    $$SELECT s.codice_interno::text, s.data_selector::text
+        FROM config.sorgenti s
+       ORDER BY s.codice_interno$$,
+    $$VALUES ('ATTIVITA_CONSUMI',    NULL::text),
+             ('COMMESSA',            'data_apertura'),
+             ('CONTRATTO',           'data'),
+             ('DDT_ACQUISTO',        'data'),
+             ('DDT_VENDITA',         'data'),
+             ('DISTINTA_INCASSO',    'data_contabile'),
+             ('EMAIL',               NULL),
+             ('EVENTO_ASSET',        NULL),
+             ('FATTURA',             'data'),
+             ('INVENTARIO',          'data'),
+             ('OFFERTA_COMMERCIALE', 'data'),
+             ('ORDINE_ACQUISTO',     'data'),
+             ('ORDINE_VENDITA',      'data'),
+             ('PREVENTIVO',          'data'),
+             ('RESO_VENDITA',        'data'),
+             ('RETTIFICA',           'data'),
+             ('RICEVUTA',            'data_emissione'),
+             ('TRASFERIMENTO',       'data')$$,
+    '15) la data del documento di ogni tipo e'' quella del seed');
+
+-- 16, 17) i CHECK di forma
+SELECT throws_ok(
+    $$UPDATE config.sorgenti SET data_selector = 'Data documento' WHERE codice_interno = 'PREVENTIVO'$$,
+    '23514', NULL,
+    '16) data_selector e'' il nome di una colonna, non un testo libero');
+
+SELECT throws_like(
+    $$UPDATE config.sorgenti
+         SET target_table = NULL, controparte_selector = NULL, altre_parti_selector = NULL,
+             righe_table = NULL, righe_fk_column = NULL, emittente_selector = NULL
+       WHERE codice_interno = 'PREVENTIVO'$$,
+    '%chk_sorgenti_data_sotto_documento%',
+    '17) una data del documento senza la tabella del documento non si dichiara');
+
+-- 18) emittente_selector punta a una colonna che dice un emittente
+-- ⭐ Il ruolo conta solo se e' quello di un emittente: la FK deve puntare ad
+--   anagrafiche.emittenti_fiscali. Un ruolo qualunque (il cliente, il fornitore)
+--   per il BB e' RUOLO lo stesso, e a runtime darebbe E_SORG_EMITTENTE_NON_RISOLTO.
+SELECT is_empty(
+    $$SELECT s.codice_interno, s.emittente_selector
+        FROM config.sorgenti s
+       WHERE s.emittente_selector IS NOT NULL
+         AND NOT (   script.fn_sorgente_colonna_parte(s.target_table, s.emittente_selector::name)
+                         IN ('EMITTENTE', 'CONTO')
+                  OR (    script.fn_sorgente_colonna_parte(s.target_table, s.emittente_selector::name) = 'RUOLO'
+                      AND EXISTS (SELECT 1
+                                    FROM pg_constraint c
+                                    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                                   WHERE c.conrelid = s.target_table
+                                     AND c.contype = 'f'
+                                     AND cardinality(c.conkey) = 1
+                                     AND a.attname = s.emittente_selector::name
+                                     AND c.confrelid = 'anagrafiche.emittenti_fiscali'::regclass)))$$,
+    '18) emittente_selector: ogni colonna dichiarata esiste e dice un emittente, il ruolo di un emittente o un conto');
+
+-- 19) i valori del seed, tipo per tipo: un tipo nuovo entra qui col suo emittente, o
+--   con la sua assenza dichiarata
+SELECT results_eq(
+    $$SELECT s.codice_interno::text, s.emittente_selector::text
+        FROM config.sorgenti s
+       ORDER BY s.codice_interno$$,
+    $$VALUES ('ATTIVITA_CONSUMI',    'billing_account_id'),
+             ('COMMESSA',            'emittente_soggetto_ruolo_id'),
+             ('CONTRATTO',           'emittente_fiscale_id'),
+             ('DDT_ACQUISTO',        NULL),
+             ('DDT_VENDITA',         'emittente_fiscale_id'),
+             ('DISTINTA_INCASSO',    'emittente_soggetto_ruolo_id'),
+             ('EMAIL',               'emittente_fiscale_id'),
+             ('EVENTO_ASSET',        NULL),
+             ('FATTURA',             'emittente_soggetto_ruolo_id'),
+             ('INVENTARIO',          NULL),
+             ('OFFERTA_COMMERCIALE', 'emittente_fiscale_id'),
+             ('ORDINE_ACQUISTO',     NULL),
+             ('ORDINE_VENDITA',      'emittente_fiscale_id'),
+             ('PREVENTIVO',          'emittente_fiscale_id'),
+             ('RESO_VENDITA',        'emittente_fiscale_id'),
+             ('RETTIFICA',           NULL),
+             ('RICEVUTA',            'billing_account_id'),
+             ('TRASFERIMENTO',       NULL)$$,
+    '19) chi emette il documento di ogni tipo e'' quello del seed');
+
+-- 20) dichiarato, non indovinato
+SELECT is_empty(
+    $$SELECT s.codice_interno
+        FROM config.sorgenti s
+       WHERE s.emittente_selector IS NULL
+         AND EXISTS (SELECT 1
+                       FROM pg_constraint c
+                      WHERE c.conrelid = s.target_table
+                        AND c.contype = 'f'
+                        AND cardinality(c.conkey) = 1
+                        AND c.confrelid = 'anagrafiche.emittenti_fiscali'::regclass)$$,
+    '20) ogni tipo la cui tabella ha una FK ad anagrafiche.emittenti_fiscali dichiara emittente_selector');
+
+-- 21, 22) i CHECK di forma
+SELECT throws_like(
+    $$UPDATE config.sorgenti SET emittente_selector = 'Chi emette' WHERE codice_interno = 'PREVENTIVO'$$,
+    '%chk_sorgenti_emittente_selector_identificatore%',
+    '21) emittente_selector e'' il nome di una colonna, non un testo libero');
+
+SELECT throws_like(
+    $$UPDATE config.sorgenti
+         SET target_table = NULL, controparte_selector = NULL, altre_parti_selector = NULL,
+             righe_table = NULL, righe_fk_column = NULL, data_selector = NULL
+       WHERE codice_interno = 'PREVENTIVO'$$,
+    '%chk_sorgenti_emittente_sotto_documento%',
+    '22) chi emette il documento non si dichiara senza la tabella del documento');
 
 SELECT * FROM finish();
 ROLLBACK;

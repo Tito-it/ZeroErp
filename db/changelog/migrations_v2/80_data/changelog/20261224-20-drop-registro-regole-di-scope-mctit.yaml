@@ -1,0 +1,140 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL REGISTRO DELLE REGOLE DI SCOPE SI RITIRA
+#   Brief: brief-db-revisione-script §5.4 (Q-S-1, passo 3; D-P3-2 e D-P3-3 di Tid,
+#   2026-12-24).
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   config.scope_policy doveva dire, regola per regola, quale funzione decide
+#   che cosa vede una veste, e config.identita_scope_bindings quale regola ha
+#   ogni veste. Ne e' nata solo la meta' che REGISTRA: nessuna funzione, nessuna
+#   vista e nessuna policy legge le due tabelle (censito sul catalogo, §5.4), e
+#   il backend non ha piu' i loro modelli. Che cosa vede una veste lo dicono le
+#   policy, coi building block del perimetro: il registro era una seconda sede
+#   che non governava niente.
+#
+# ── ⚠️ CHE COSA SE NE VA, e in quale ordine ──────────────────────────
+#   1. il trigger «una veste con un legame acceso non si spegne», montato sul
+#      PADRE anagrafiche.identita_digitali: porta il nome della figlia negli
+#      argomenti, quindi il DROP TABLE non lo toglie, e da li' in poi spegnere
+#      una veste solleverebbe E_ATTIVO_BLOCK_FKCOL_NOT_FOUND. Lo genera ci_apply:
+#      si cerca per FUNZIONE e ARGOMENTI (linee-guida-trigger: il nome generato
+#      porta un hash e non si scrive a mano) e si toglie con IF EXISTS
+#      (linee-guida-sql §11.5). Da zero, al primo passaggio, non c'e': il ciclo
+#      non trova niente. ci_apply non lo rimonta, perche' la FK che lo fa
+#      nascere cade con la figlia;
+#   2. config.identita_scope_bindings, poi config.scope_policy (la FK va dalla
+#      prima alla seconda). Con loro cadono le due FK, la policy
+#      rls_identita_scope_bindings_via_veste, le sequenze e i trigger generati
+#      (audit, tx_id, storico, padri esistenti, codice in maiuscolo, i due «il
+#      padre dev'essere acceso» e quello che ferma lo spegnimento di una regola
+#      con legami): nessun DDL su di loro;
+#   3. le due ombre storico.identita_scope_bindings e storico.scope_policy, con
+#      la policy rls_sto_identita_scope_bindings_ef_whitelist. Senza IF EXISTS:
+#      le creano due changeSet di 00_schema (20260418-52, -53), con HALT, quindi
+#      esistono su ogni database.
+#   Le righe dei tre registri che nominano le tabelle le toglie 20261224-21.
+#
+# ── GARANZIE CHE CADONO, senza sostituto (D-P3-2) ────────────────────
+#   * una veste con un legame di scope acceso non si spegne;
+#   * una regola con legami accesi non si spegne; un legame nasce solo su una
+#     regola e una veste accese;
+#   * i legami si vedono e si scrivono solo per le vesti che la sessione vede.
+#   Nessuna aveva un lettore: il legame non governava niente. La stessa regola
+#   di visibilita' resta su config.profili_accesso_bindings.
+#
+# ⛔ PERCHE' IN 80_data (linee-guida-sql §11.14). 80_data/changelog/20260418-70
+#   pretende con HALT config.scope_policy, e 20260418-71 le due tabelle e la riga
+#   EF_WHITELIST. Da zero il registro nasce (00_schema), si riempie (80_data) e
+#   qui si ritira, con un nome che viene dopo.
+#   ⛔ 20260418-70, 20260418-71 e 80_data/sql/config/scope_policy.csv NON si
+#   toccano: sono runOnChange, e un ritocco li farebbe rigirare su un database
+#   dove le tabelle non ci sono piu'.
+#
+#   La preCondition e' il censimento dei lettori: nessun corpo e nessuna vista
+#   nomina le due tabelle. Le tre funzioni che le nominavano in un commento le
+#   ha gia' tolte 20261224-19.
+#
+# ⛔ DROP TABLE senza CASCADE: una dipendenza non censita deve fermare il
+#   migrate, non sparire insieme alla tabella.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261224-20-drop-registro-regole-di-scope-mctit.yaml
+
+  - changeSet:
+      id: 20261224-20-drop-registro-regole-di-scope
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira il registro delle regole di scope: config.identita_scope_bindings, config.scope_policy,
+        le loro ombre di storico e il trigger che su anagrafiche.identita_digitali fermava lo
+        spegnimento di una veste con legami. Nessuno lo leggeva. In 80_data perche' il seed lo
+        pretende. Brief: brief-db-revisione-script §5.4, Q-S-1.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT (SELECT count(*)
+                        FROM pg_catalog.pg_proc p
+                        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE p.prokind IN ('f', 'p')
+                         AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                         AND pg_catalog.pg_get_functiondef(p.oid)
+                             ~ '\m(scope_policy|identita_scope_bindings)\M')
+                   + (SELECT count(*)
+                        FROM pg_catalog.pg_views v
+                       WHERE v.schemaname NOT IN ('pg_catalog', 'information_schema')
+                         AND v.definition ~ '\m(scope_policy|identita_scope_bindings)\M');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $ritiro$
+              DECLARE
+                  v_tabella pg_catalog.pg_trigger.tgrelid%TYPE;
+                  v_trigger pg_catalog.pg_trigger.tgname%TYPE;
+              BEGIN
+                  -- I trigger «il padre non si spegne se la figlia ha righe accese»
+                  -- montati FUORI dalle due tabelle e che nominano una di loro come
+                  -- figlia: schema e tabella sono i primi due argomenti.
+                  FOR v_tabella, v_trigger IN
+                      SELECT t.tgrelid, t.tgname
+                        FROM pg_catalog.pg_trigger t
+                       WHERE NOT t.tgisinternal
+                         AND t.tgfoid = 'dbops.trgfn_prevent_deactivate_if_children'::regproc
+                         AND t.tgrelid NOT IN ('config.scope_policy'::regclass,
+                                               'config.identita_scope_bindings'::regclass)
+                         AND (string_to_array(encode(t.tgargs, 'escape'), '\000'))[1] = 'config'
+                         AND (string_to_array(encode(t.tgargs, 'escape'), '\000'))[2]
+                             IN ('scope_policy', 'identita_scope_bindings')
+                  LOOP
+                      EXECUTE format('DROP TRIGGER IF EXISTS %I ON %s', v_trigger, v_tabella::regclass);
+                  END LOOP;
+              END
+              $ritiro$;
+
+              -- ⛔ Senza CASCADE (vedi intestazione). Prima la figlia.
+              DROP TABLE config.identita_scope_bindings;
+              DROP TABLE config.scope_policy;
+              DROP TABLE storico.identita_scope_bindings;
+              DROP TABLE storico.scope_policy;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il registro e i suoi dati non si ricostruiscono.
+              -- La struttura e' nei changeSet che l'hanno creata (00_schema
+              -- 20260418-50, -51, -52, -53, 20261204-04).
+              SELECT 1;

@@ -23,6 +23,10 @@ DECLARE
   v_predicato          text;
   -- Esito della verifica d'esistenza: nessuna colonna.
   v_visibile           boolean;
+  v_soggetto_ruolo_id  anagrafiche.soggetti_ruoli.id%TYPE;
+  -- Il primo indirizzo dell'elenco del ruolo, gia' in forma di testo.
+  v_indirizzo          anagrafiche.vw_indirizzi_resolved_base.indirizzo_display%TYPE;
+  v_comune             anagrafiche.vw_indirizzi_resolved_base.comune_descrizione%TYPE;
   -- Il dettaglio composto: nessuna colonna di cui sia il riflesso.
   v_result             jsonb;
 BEGIN
@@ -35,7 +39,7 @@ BEGIN
   END IF;
 
   -- =========================================================
-  -- Il tipo ruolo e «chi si vede» (rev 2026-10-10, R-6, Q-2).
+  -- Il tipo ruolo e «chi si vede».
   --
   -- Il BB valida il tipo ruolo (NULL o <= 0, inesistente, non
   -- ricercabile) e rende il predicato della regola unica, lo
@@ -49,7 +53,7 @@ BEGIN
   WHERE tr.id = p_tipo_ruolo_id;
 
   -- =========================================================
-  -- «Non c'e'» (R-4, regola unica dal 2026-10-10).
+  -- «Non c'e'».
   --
   -- Il soggetto, con quel ruolo, risulta a chi guarda? Stesso
   -- predicato della lista, SENZA il filtro utility. Altrimenti
@@ -72,6 +76,30 @@ BEGIN
   IF NOT v_visibile THEN
     RETURN NULL;
   END IF;
+
+  -- =========================================================
+  -- L'indirizzo da mostrare: uno per soggetto-ruolo (la coppia
+  -- soggetto, tipo ruolo e' unica). La residenza per le persone,
+  -- la sede legale per le societa', il domicilio fiscale se non
+  -- c'e' altro; per il fornitore la sede operativa davanti.
+  -- =========================================================
+  SELECT sr.id INTO v_soggetto_ruolo_id
+  FROM anagrafiche.soggetti_ruoli sr
+  WHERE sr.soggetto_id = p_soggetto_id
+    AND sr.tipo_ruolo_id = p_tipo_ruolo_id;
+
+  SELECT b.indirizzo_display, b.comune_descrizione
+    INTO v_indirizzo, v_comune
+  FROM script.fn_trova_indirizzo(
+         v_soggetto_ruolo_id, NULL,
+         CASE v_tipo_ruolo_codice
+           WHEN 'FO' THEN ARRAY['SEDEOP', 'RES', 'SEDELEG', 'DOMFISC']
+           ELSE           ARRAY['RES', 'SEDELEG', 'DOMFISC']
+         END) t
+    JOIN anagrafiche.vw_indirizzi_resolved_base b
+      -- L'id e' di due tabelle: lo scope dice quale.
+      ON (b.scope = 'RUOLO'    AND b.indirizzo_id = t.indirizzo_id)
+      OR (b.scope = 'SOGGETTO' AND b.indirizzo_id = t.indirizzo_soggetto_id);
 
   -- Dettaglio per codice_interno del tipo ruolo (immutabile): la
   -- forma delle righe di ciascun ruolo, non la regola di chi si vede.
@@ -100,8 +128,8 @@ BEGIN
         'stato_codice_interno',   sc.codice_interno,
         'stato_descrizione',      sc.descrizione_breve,
         'stato_macro',            sc.codice,
-        'indirizzo',              COALESCE(idv.indirizzo_normalizzato, fb_ind.indirizzo_completo, ''),
-        'comune',                 COALESCE(idv.descrizione_comune, fb_ind.comune_descrizione, ''),
+        'indirizzo',              COALESCE(idv.indirizzo_normalizzato, CASE WHEN iu.indirizzo_dettaglio_id IS NULL THEN v_indirizzo END, ''),
+        'comune',                 COALESCE(idv.descrizione_comune, CASE WHEN iu.indirizzo_dettaglio_id IS NULL THEN v_comune END, ''),
         'data_attivazione',       cl.data_attivazione,
         'data_sospensione',       cl.data_sospensione,
         'data_riattivazione',     cl.data_riattivazione,
@@ -114,11 +142,6 @@ BEGIN
         LEFT JOIN anagrafiche.istanze_utilities iu ON iu.id = cl.istanza_utility_id
         LEFT JOIN config.utilities u ON u.id = cl.utility_id
         LEFT JOIN anagrafiche.vw_indirizzi_dettaglio idv ON idv.indirizzo_dettaglio_id = iu.indirizzo_dettaglio_id
-        LEFT JOIN LATERAL (
-          SELECT gi.indirizzo_completo, gi.comune_descrizione
-          FROM script.fn_get_indirizzo(sr.id, 'RES') gi
-          LIMIT 1
-        ) fb_ind ON iu.indirizzo_dettaglio_id IS NULL
       WHERE sr.soggetto_id = p_soggetto_id
         AND sr.tipo_ruolo_id = p_tipo_ruolo_id
         AND (p_utility_id IS NULL OR cl.utility_id = p_utility_id)
@@ -138,16 +161,11 @@ BEGIN
         'codice',              f.codice,
         'attivo',              f.attivo,
         'stato_descrizione',   CASE WHEN f.attivo THEN 'ATTIVO' ELSE 'INATTIVO' END,
-        'indirizzo',           COALESCE(fb_ind.indirizzo_completo, ''),
-        'comune',              COALESCE(fb_ind.comune_descrizione, '')
+        'indirizzo',           COALESCE(v_indirizzo, ''),
+        'comune',              COALESCE(v_comune, '')
       ) AS row_detail
       FROM anagrafiche.soggetti_ruoli sr
         JOIN anagrafiche.fornitori f ON f.soggetto_ruolo_id = sr.id
-        LEFT JOIN LATERAL (
-          SELECT gi.indirizzo_completo, gi.comune_descrizione
-          FROM script.fn_get_indirizzo(sr.id, 'SEDEOP') gi
-          LIMIT 1
-        ) fb_ind ON true
       WHERE sr.soggetto_id = p_soggetto_id
         AND sr.tipo_ruolo_id = p_tipo_ruolo_id
     ) sub;
@@ -160,17 +178,12 @@ BEGIN
         jsonb_build_object(
           'soggetto_ruolo_id', sr.id,
           'soggetto_id',       sr.soggetto_id,
-          'indirizzo',         COALESCE(fb_ind.indirizzo_completo, ''),
-          'comune',            COALESCE(fb_ind.comune_descrizione, '')
+          'indirizzo',         COALESCE(v_indirizzo, ''),
+          'comune',            COALESCE(v_comune, '')
         )
       )
     ) INTO v_result
     FROM anagrafiche.soggetti_ruoli sr
-      LEFT JOIN LATERAL (
-        SELECT gi.indirizzo_completo, gi.comune_descrizione
-        FROM script.fn_get_indirizzo(sr.id, 'RES') gi
-        LIMIT 1
-      ) fb_ind ON true
     WHERE sr.soggetto_id = p_soggetto_id
       AND sr.tipo_ruolo_id = p_tipo_ruolo_id;
 
@@ -183,7 +196,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_search_detail(p_soggetto_id uuid, p_tipo_ruolo_id integer, p_utility_id integer)
-IS 'Dettaglio della ricerca universale per tipo_ruolo (CASE su codice_interno: la forma delle righe di ciascun ruolo). ⭐ NULL = «non c''e''» (R-4): il soggetto non esiste, non ha quel ruolo, o non risulta a chi guarda secondo la regola unica script.fn_predicato_soggetto_ruolo_visibile (rev 2026-10-10, R-6) — la stessa della lista, senza il filtro utility: almeno una riga visibile della entita_esistenza del ruolo (CL clienti, sotto la RLS; FO fornitori; VT vettori; BANK_B bank_branches), o il solo soggetto-ruolo per i ruoli che non ne hanno. Lo stato dell''entita'' non conta: cliente chiuso e fornitore disattivato si aprono. Il backend risponde 404 E_SEARCH_NOT_FOUND; inesistente e fuori perimetro escono uguali, di proposito. NULL e non un raise: una lettura non scrive nel diario errori a ogni id sbagliato. La struttura {tipo_ruolo, righe} (righe anche vuota) solo quando il soggetto c''e'': righe = [] vuol dire che il filtro p_utility_id non ne trova. Tipo ruolo validato dal BB: NULL o <= 0 E_PARAMETRO_INVALIDO, inesistente E_TIPO_RUOLO_NON_TROVATO, non ricercabile (ricerca_visibile = false) E_TIPO_RUOLO_NON_RICERCABILE (Q-2). p_emittente_ids ritirato il 2026-10-10 (R-5): superato dal 2026-10-08, il perimetro lo fa la RLS. Ramo CL: utility_codice_interno (logica) + utility_codice (display), stato_codice_interno; stato_macro = stati_cliente.codice. SECURITY INVOKER: la RLS vale con l''identita'' di chi chiama.';
+IS 'Dettaglio della ricerca universale per tipo ruolo: la forma delle righe la da'' il codice_interno del ruolo. NULL = «non c''e''»: il soggetto non esiste, non ha quel ruolo, o non risulta a chi guarda secondo script.fn_predicato_soggetto_ruolo_visibile, la stessa regola della lista senza il filtro utility. Lo stato dell''entita'' non conta: cliente chiuso e fornitore disattivato si aprono. Il backend risponde 404 E_SEARCH_NOT_FOUND; inesistente e fuori perimetro escono uguali, di proposito. Quando il soggetto c''e'' rende {tipo_ruolo, righe}: righe vuota vuol dire che il filtro p_utility_id non ne trova. L''indirizzo e'' il primo che script.fn_trova_indirizzo trova fra residenza, sede legale e domicilio fiscale, con la sede operativa davanti per il fornitore; per il cliente vince l''indirizzo della fornitura, se c''e''. Tipo ruolo NULL o <= 0 E_PARAMETRO_INVALIDO, inesistente E_TIPO_RUOLO_NON_TROVATO, non ricercabile E_TIPO_RUOLO_NON_RICERCABILE. Ramo CL: utility_codice_interno e stato_codice_interno per la logica, utility_codice per il display, stato_macro = stati_cliente.codice. STABLE, SECURITY INVOKER: la RLS vale con l''identita'' di chi chiama.';
 ```
 
 </div>

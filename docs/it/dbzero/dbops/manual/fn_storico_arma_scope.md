@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_storico_arma_scope`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -55,7 +55,8 @@ convergenza, sulle shadow che ci sono già.
    che invece restano vuote. Il default di `user_insert` si riconosce dalla dipendenza dalla
    funzione, non dal testo, che cambia con il percorso di ricerca di chi legge.
 5. **Se la madre è protetta** (riga di mappa con modo diverso da `NESSUNO`): la row level security
-   accesa e una policy di lettura per la veste operatore sull'emittente congelato.
+   accesa e una policy di lettura per la veste operatore sull'emittente congelato. La policy legge
+   la veste e l'utente dalle loro sedi, come quelle delle madri.
 6. **Via le policy di scrittura** `rls_sto_<tabella>_trg_ins` e `rls_sto_<tabella>_trg_upd`, dove ci
    sono ancora.
 
@@ -144,6 +145,8 @@ non scrive niente, nemmeno il `WARN` del salto.
   non più dal nome del ruolo.
 * 2026-11-09 — il commento delle due colonne si descrive al presente e converge anche sulle shadow
   già armate; prima si scriveva solo quando la colonna nasceva.
+* 2026-12-24 — la policy di lettura chiede la veste a `script.fn_ruolo_applicativo_di_sessione`
+  (`20261224-31`); le policy già armate le riscrive un changeSet a parte (`20261224-42`).
 
 ---
 

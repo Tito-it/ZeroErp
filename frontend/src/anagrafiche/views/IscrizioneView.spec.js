@@ -8,8 +8,8 @@
 //        chiusa» invece di montare il form. Chiusa se l'azienda non tiene
 //        aperta nessuna utility, oppure se il ruolo cliente oggi non ammette
 //        nessuna natura (le nature del modulo vengono dal BB del DB
-//        `anagrafiche.fn_nature_ammesse_per_ruolo`, R-A-2; decisione di Tid,
-//        2026-12-09): un form senza nature da scegliere farebbe scrivere una
+//        `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, R-A-2;
+//        decisione di Tid, 2026-12-09): un form senza nature da scegliere farebbe scrivere una
 //        domanda che il DB rifiuta comunque.
 // Note: il form e' finto (stub): qui si prova solo la scelta della pagina.
 //

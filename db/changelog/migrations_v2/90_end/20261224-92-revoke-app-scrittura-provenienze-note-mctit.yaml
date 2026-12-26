@@ -1,0 +1,61 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE PROVENIENZE NOTE LE SCRIVE SOLO IL LOGIN
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.9 (S-10, D-VS-5)
+#   Una riga qui toglie l'attesa del login: all'app solo SELECT, come le sorelle
+#   (20260925-24, -62). Tre sedi (linee-guida-sql §11.8): questo forward per
+#   dbdev, v_tabelle_sola_lettura_app del loop 90_end/ci_apply/20260205-41,
+#   scripts/sql/provision_zeroerp.sql. Presidio: config/test-credenziali-porta-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261224-92-revoke-app-scrittura-provenienze-note-mctit.yaml
+
+  - changeSet:
+      id: 20261224-92-revoke-app-scrittura-provenienze-note
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        A zeroerp_app solo SELECT su config.credenziali_provenienze_note. Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.9.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            { schemaName: config, tableName: credenziali_provenienze_note }
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta delle provenienze note.';
+                      RETURN;
+                  END IF;
+
+                  GRANT  SELECT                 ON TABLE config.credenziali_provenienze_note TO   zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE config.credenziali_provenienze_note FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Senza togliere le voci dal loop 20260205-41 e dal provisioning la passata
+              -- ci_apply successiva richiude la porta.
+              DO $riapri$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      GRANT INSERT, UPDATE, DELETE ON TABLE config.credenziali_provenienze_note TO zeroerp_app;
+                  END IF;
+              END
+              $riapri$;

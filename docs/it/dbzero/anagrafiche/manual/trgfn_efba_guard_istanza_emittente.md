@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_efba_guard_istanza_emittente`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,6 +46,7 @@ controllo dell'albero. Il cancello della storia sugli stessi movimenti scatta pr
 ### Codici errore
 
 * `E_ISTANZA_EMITTENTI_DIVERSI` — dal controllo che chiama.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando l'altro billing account è di un'azienda che chi agisce non vede.
 
 ---
 

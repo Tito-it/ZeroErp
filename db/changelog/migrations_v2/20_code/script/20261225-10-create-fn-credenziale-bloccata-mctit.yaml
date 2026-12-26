@@ -1,0 +1,88 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_credenziale_bloccata: IL SOLO BLOCCO DELL'AMMINISTRATORE
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.10 (B-29)
+#
+# ── A CHE SERVE ──────────────────────────────────────────────────
+#   Il backend la chiama sotto il suo lucchetto delle sessioni, al rinnovo e
+#   all'apertura: un login con la password verificata un istante prima del blocco
+#   apriva una sessione che la revoca non vedeva, e il rinnovo non lo rileggeva.
+#
+# ── PERCHE' NON fn_check_blocco_login ────────────────────────────
+#   Quella solleva anche per freno e attesa, che nascono dalle password sbagliate
+#   di chiunque: al rinnovo chiuderebbero la sessione del titolare per colpa di
+#   chi lo attacca. Qui conta solo la decisione dell'amministratore.
+#
+# ── FORMA ────────────────────────────────────────────────────────
+#   Come fn_get_deve_cambiare_password: INVOKER (l'app ha SELECT su
+#   config.credenziali), riga assente = no, una lettura che non solleva se non
+#   per una chiamata non valida. STABLE: sotto READ COMMITTED ogni istruzione ha
+#   la sua istantanea, quindi chiamata DOPO il lucchetto vede il blocco appena
+#   confermato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261225-10-create-fn-credenziale-bloccata-mctit.yaml
+
+  - changeSet:
+      id: 20261225-10-create-fn-credenziale-bloccata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_credenziale_bloccata(auth_user_id): vero se un amministratore ha bloccato la credenziale.
+        Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.10.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: config
+            tableName: credenziali
+            columnName: bloccata_at
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_credenziale_bloccata(
+                  p_auth_user_id integer   -- django.auth_user.id: niente %TYPE su Django
+              )
+              RETURNS boolean
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: un amministratore ha bloccato questa credenziale? Solo quello:
+              --   freno e attesa del login non contano. Riga assente: no.
+              BEGIN
+                  IF p_auth_user_id IS NULL OR p_auth_user_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_credenziale_bloccata', 'E_AUTH_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_auth_user_id', 'valore', p_auth_user_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY['script.fn_credenziale_bloccata',
+                                         'credenziale assente o non valida']);
+                  END IF;
+
+                  RETURN EXISTS (
+                      SELECT 1
+                        FROM config.credenziali c
+                       WHERE c.auth_user_id = p_auth_user_id
+                         AND c.bloccata_at IS NOT NULL);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_credenziale_bloccata(integer) IS
+                  'Vero se la credenziale (django.auth_user.id) è bloccata da un amministratore (config.credenziali.bloccata_at, scritto da script.fn_blocca_credenziale). Solo quello: il freno sulla provenienza e l''attesa crescente, che nascono dalle password sbagliate, non contano; prima della password li giudica script.fn_check_blocco_login. Riga assente: falso. Serve a chi apre o rinnova una sessione, dopo aver preso il lucchetto delle sessioni. NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_credenziale_bloccata(integer);

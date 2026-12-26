@@ -53,7 +53,7 @@ BEGIN
     PERFORM 1
        FROM vendite.ordini o
       WHERE o.id = p_ordine_id
-        AND script.fn_scope_ef_whitelist_via_ordine(v_utente, o.id)
+        AND script.fn_scope_ef_via(v_utente, 'ordine', o.id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -94,7 +94,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cambia_stato_ordine(p_ordine_id bigint, p_stato character varying)
-IS 'VERBO di ogni cambio di stato manuale di un ordine (modello del documento, brief-modello-documento-vendita §9). Permesso: dalla riga del passaggio (config.transizioni_stati_ordini.azione_processo_codename: emetti_ordine su DRAFT -> CONFERMATO e CONFERMATO -> ANNULLATO) con script.fn_guard_passaggio, prima di ogni scrittura; un passaggio di processo (l''evasione, CONFERMATO <-> PARZIALMENTE_EVASO <-> EVASO, che scrive vendite.fn_ordine_proietta_stato_evasione) chiesto qui: E_DOC_PASSAGGIO_DI_PROCESSO; gli altri passaggi (l''annullo della bozza) al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col predicato della policy nella WHERE (script.fn_scope_ef_whitelist_via_ordine; fuori perimetro E_ORD_NOT_FOUND, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e il guard di transizione (vendite.trgfn_ordini_guard_transizione) giudica matrice (E_ORDINE_TRANSIZIONE_NON_AMMESSA), righe attive alla conferma, aliquote, prezzi autorizzati e annullabilita''. L''annullo con legami passa da vendite.fn_annulla_ordine, che ritira i legami e poi chiama questo verbo. Ritorna ordine_id, stato_precedente, stato_nuovo (codice_interno). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §9 (Z-1, Tid 2026-10-25).';
+IS 'VERBO di ogni cambio di stato manuale di un ordine (modello del documento). Permesso: dalla riga del passaggio (config.transizioni_stati_ordini.azione_processo_codename: emetti_ordine su DRAFT -> CONFERMATO e CONFERMATO -> ANNULLATO) con script.fn_guard_passaggio, prima di ogni scrittura; un passaggio di processo (l''evasione, CONFERMATO <-> PARZIALMENTE_EVASO <-> EVASO, che scrive vendite.fn_ordine_proietta_stato_evasione) chiesto qui: E_DOC_PASSAGGIO_DI_PROCESSO; gli altri passaggi (l''annullo della bozza) al permesso sul documento, che controlla il backend. SECURITY DEFINER con search_path bloccato: la testata si prende FOR UPDATE col perimetro dell''operatore nella WHERE (script.fn_scope_ef_via, modo ordine; fuori perimetro E_ORD_NOT_FOUND, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo), e il guard di transizione (vendite.trgfn_ordini_guard_transizione) giudica matrice (E_ORDINE_TRANSIZIONE_NON_AMMESSA), righe attive alla conferma, aliquote, prezzi autorizzati e annullabilita''. L''annullo con legami passa da vendite.fn_annulla_ordine, che ritira i legami e poi chiama questo verbo. Ritorna ordine_id, stato_precedente, stato_nuovo (codice_interno). EXECUTE solo all''applicazione.';
 ```
 
 </div>

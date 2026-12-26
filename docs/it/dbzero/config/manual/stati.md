@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.stati`
 
+> **Ultimo aggiornamento**: 21 dicembre 2026
+
 >  👀 **Vedi anche** 
 
 > Approfondimento Tabelle:  
@@ -41,6 +43,9 @@ La tabella **`config.stati`** censisce gli stati (o paesi), fornendo codici uffi
 
 * ⚠️ **`codice_iso2` non è univoco, e non deve esserlo**
   L'elenco viene dalla tabella ISTAT degli stati esteri, che tiene anche righe **storiche** dello stesso paese con codici catastali diversi (Armenia, Azerbaigian, Singapore). Per questo uno stato non si cerca mai con un `SELECT … WHERE codice_iso2 = …` che ne prende uno a caso, ma con [`script.fn_stato_id_da_iso2`](/dbzero/script/manual/fn_stato_id_da_iso2), che pretende **una** riga. Al 18-10-2026 molte righe non hanno ancora i codici ISO (due spazi): è un debito di catalogo noto.
+
+* **Il cambio di `codice_iso2` arriva alle sue copie**
+  `config.forme_giuridiche` e `config.tipi_soggetto_dettaglio` portano il codice in `stato_iso2`. Quando cambia sullo stato, [`config.trgfn_stati_propaga_codice_iso2`](/dbzero/config/funzioni/trgfn_stati_propaga_codice_iso2) lo aggiorna in tutte e due. Togliere il codice a uno stato che ha forme giuridiche o nature dei soggetti è rifiutato, perché lì è obbligatorio.
 
 ---
 

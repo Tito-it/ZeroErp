@@ -21,7 +21,7 @@
 -- ⚠️ 3, 4 e 13 provano il 42501 COME APP: da owner (la prova dell'SQL estratto
 --   prima dell'apply) sono rossi per costruzione, verdi solo nel runner.
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 15):
 --    1) config.credenziali: all'app SELECT si', INSERT/UPDATE/DELETE no
 --    2) config.credenziali_provenienze: idem
 --    3) come app, UPDATE di config.credenziali -> 42501
@@ -40,6 +40,9 @@
 --   11) config.nomi_tentati: all'app SELECT si', INSERT/UPDATE/DELETE no
 --   12) config.nomi_tentati_provenienze: idem
 --   13) come app, INSERT in config.nomi_tentati -> 42501
+--   Le provenienze note (90_end/20261224-92): esenti dall'attesa del login
+--   14) config.credenziali_provenienze_note: all'app SELECT si', scritture no
+--   15) come app, INSERT in config.credenziali_provenienze_note -> 42501
 --   (il 5 conta anche fn_login_freno_passo, il 9 anche i due trigger alla
 --   nascita delle gemelle)
 -- ------------------------------------------------------------
@@ -47,7 +50,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(15);
 
 -- ============================================================
 -- 1-4 La porta
@@ -86,13 +89,13 @@ SELECT p.oid, p.proname, p.prosecdef, pg_get_userbyid(p.proowner) AS proprietari
                      'fn_blocca_credenziale', 'fn_sblocca_credenziale',
                      'fn_get_deve_cambiare_password', 'fn_guard_super_admin',
                      'fn_login_parametri', 'fn_login_attesa_secondi',
-                     'fn_login_freno_passo');
+                     'fn_login_freno_passo', 'fn_provenienza_nota');
 
 SELECT is(
     (SELECT string_agg(proname || '=' || CASE WHEN prosecdef THEN 'DEFINER' ELSE 'INVOKER' END, ',' ORDER BY proname) FROM _fn),
     'fn_azzera_tentativi_credenziale=DEFINER,fn_blocca_credenziale=DEFINER,fn_check_blocco_login=DEFINER,'
     'fn_get_deve_cambiare_password=INVOKER,fn_guard_super_admin=INVOKER,fn_imposta_deve_cambiare_password=DEFINER,'
-    'fn_login_attesa_secondi=INVOKER,fn_login_freno_passo=INVOKER,fn_login_parametri=INVOKER,fn_registra_tentativo_login=DEFINER,'
+    'fn_login_attesa_secondi=INVOKER,fn_login_freno_passo=INVOKER,fn_login_parametri=INVOKER,fn_provenienza_nota=INVOKER,fn_registra_tentativo_login=DEFINER,'
     'fn_sblocca_credenziale=DEFINER',
     '5) scrivono le DEFINER, leggono e sorvegliano le INVOKER (una firma per nome: niente overload rimasti)');
 
@@ -124,9 +127,11 @@ SELECT is(
       WHERE NOT tgisinternal
         AND tgname IN ('trg_credenziali_a10_guard_ultimo_super_admin_ins_upd',
                        'trg_credenziali_provenienze_m50_cleanup_at_ins',
+                       'trg_credenziali_provenienze_note_m50_cleanup_at_ins',
                        'trg_nomi_tentati_m50_cleanup_at_ins',
                        'trg_nomi_tentati_provenienze_m50_cleanup_at_ins')),
     'trg_credenziali_a10_guard_ultimo_super_admin_ins_upd,trg_credenziali_provenienze_m50_cleanup_at_ins,'
+    'trg_credenziali_provenienze_note_m50_cleanup_at_ins,'
     'trg_nomi_tentati_m50_cleanup_at_ins,trg_nomi_tentati_provenienze_m50_cleanup_at_ins',
     '9) i trigger della credenziale (anti-lockout, retention alla nascita) e quelli di retention delle gemelle del nome');
 
@@ -182,6 +187,21 @@ SELECT throws_ok(
        SELECT sha256('pgtap-porta'::bytea), now() WHERE false $$,
     '42501', NULL,
     '13) come app, INSERT in config.nomi_tentati: permesso negato');
+
+-- ============================================================
+-- 14-15 Le provenienze note: una riga toglie l'attesa, la scrive solo il login
+-- ============================================================
+SELECT is(
+    (SELECT format('%s|%s', has_table_privilege('zeroerp_app', 'config.credenziali_provenienze_note', 'SELECT')::text,
+                   has_table_privilege('zeroerp_app', 'config.credenziali_provenienze_note', 'INSERT, UPDATE, DELETE')::text)),
+    'true|false',
+    '14) config.credenziali_provenienze_note: all''app SELECT si'', nessuna scrittura');
+
+SELECT throws_ok(
+    $$ INSERT INTO config.credenziali_provenienze_note (credenziale_id, provenienza, ultimo_accesso_at)
+       SELECT 1, '192.0.2.1'::inet, now() WHERE false $$,
+    '42501', NULL,
+    '15) come app, INSERT in config.credenziali_provenienze_note: permesso negato');
 
 SELECT * FROM finish();
 ROLLBACK;

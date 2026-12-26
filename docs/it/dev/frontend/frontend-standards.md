@@ -3,7 +3,7 @@
 > Questo documento definisce le regole di progettazione e sviluppo dell'interfaccia utente di ZeroERP.
 > È vincolante per qualsiasi contributo al frontend. Le deroghe devono essere documentate e motivate.
 >
-> Ultimo aggiornamento: 13 dicembre 2026
+> Ultimo aggiornamento: 26 dicembre 2026
 >
 > Vedi anche:
 >
@@ -919,9 +919,9 @@ packing diceva «entra tutto» sui numeri dichiarati, il browser rendeva quelli
 veri, e la differenza usciva come scrollbar. *Il packing faceva una promessa che
 il rendering non manteneva.*
 
-**Come si chiude**: `<ListaConfigurabile>` passa la larghezza anche come
-**tetto** della cella e dell'intestazione (`--col-w` + `.app-lista-cella`,
-`main.css` §liste responsive). Un contenuto più lungo va in **ellissi** su una
+**Come si chiude**: il contenuto della cella e dell'intestazione non entra nel
+conto della larghezza (`.app-lista-cella`, `width: 0` e `min-width: 100%`,
+`main.css` §liste responsive), quindi la larghezza dichiarata è un **tetto**. Un contenuto più lungo va in **ellissi** su una
 riga, col testo intero nel `title`. Così la somma resa **è** quella dichiarata:
 la scrollbar non può comparire, e la colonna azioni — alla sua larghezza
 naturale, mai tagliata — resta l'ultima.
@@ -944,7 +944,22 @@ alza la prop.
 packing ignorava: la checkbox di selezione e l'expander sempre presente delle
 liste con dettaglio inline (48px l'una).
 
-Presidio: `useResponsiveColumns.spec.js`.
+#### La larghezza col mouse (2026-12-26)
+
+Su ogni `<ListaConfigurabile>` responsive l'utente trascina il bordo destro
+dell'intestazione; il doppio clic adatta la colonna al contenuto a video
+(`useRidimensionaColonne`). Il chiamante non fa niente. Tre regole:
+
+* la larghezza resta **una**, quella della config che il packing somma: ⛔ mai
+  `resizableColumns` di PrimeVue, che ne scrive un'altra per conto suo;
+* **niente scrollbar orizzontale** nemmeno qui: allargando si ritirano le altre
+  colonne nel loro ordine, e la maniglia si ferma dove si ritirerebbe la colonna
+  stessa. Se poi il contenitore si stringe, una colonna che non si ritira
+  rientra verso la larghezza di catalogo;
+* **salva l'utente**: la lista è «Temporanea» finché non salva da «Personalizza
+  colonne». Sul touch la maniglia non c'è: resta la modale.
+
+Presidio: `useResponsiveColumns.spec.js`, `useRidimensionaColonne.spec.js`.
 
 > **⚠️ DEROGA DOCUMENTATA allo standard "responsive CSS-first, niente JS di
 > detection".** Le media query CSS reagiscono solo a `window.innerWidth`, ma
@@ -2702,6 +2717,13 @@ la puntina `MANAGE_ICONS.PREDEFINITO` col tooltip «Predefinito», nel colore
 Fino al 2026-11-26 lo stesso fatto aveva quattro rese diverse: la puntina verde in due
 drawer (con due classi scoped), un Tag «Predefinito», un Tag «Sì» e un Badge «Default».
 
+### Allegati — la spia col numero
+
+Che una voce abbia allegati lo dice `<AllegatiSpia :numero="n" />`: la graffetta
+`MANAGE_ICONS.ALLEGATI` col numero, e «2 allegati» per chi non vede. A zero non rende
+niente. In una `<ListaConfigurabile>` è **`formato = allegati`** su una colonna che conta
+(oggi `allegati_count` della lista delle mail), non uno slot (2026-12-21).
+
 ### Stati pratica
 
 | Stato | Severity | Colore |
@@ -3108,8 +3130,9 @@ Corollari operativi:
 
 **Controllo automatico (obbligatorio prima di toccare chiavi o namespace):**
 `python3 scripts/check_i18n_keys.py [--strict-roots]` — rende rumoroso l'errore
-silenzioso: chiavi citate ma assenti, chiavi emesse dal DB (capability + seed)
-non risolvibili, parità it/en, radici di dominio in cima, e **chiavi definite due
+silenzioso: chiavi citate ma assenti, chiavi emesse dal DB (capability + seed;
+le proprietà `label_key`, `reason_key`, `nessuna_azione_key`, `avviso_key` e
+ogni letterale negli spazi di nomi `…_reason.` e `…_avviso.`) non risolvibili, parità it/en, radici di dominio in cima, e **chiavi definite due
 volte nello stesso oggetto**. Va tenuto verde.
 
 ⚠️ **Una chiave scritta due volte non è un errore di sintassi**: in JSON è

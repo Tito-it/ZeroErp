@@ -50,8 +50,8 @@ BEGIN
             END IF;
             PERFORM script.fn_guard_livello(p_auth_user_id, 'anagrafiche', 'cliente', 'TUTTO');
             -- Il perimetro canonico dell'operatore; NULL vale no.
-            IF NOT coalesce(script.fn_scope_ef_whitelist_via_sr(
-                                p_auth_user_id, p_emittente_soggetto_ruolo_id), false) THEN
+            IF NOT script.fn_scope_ef_via(
+                                p_auth_user_id, 'soggetto_ruolo', p_emittente_soggetto_ruolo_id) THEN
                 SELECT ef.codice INTO v_codice
                   FROM anagrafiche.emittenti_fiscali ef
                  WHERE ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id;
@@ -73,7 +73,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_guard_gestione_veste(p_auth_user_id integer, p_ruolo_applicativo config.ruolo_applicativo, p_emittente_soggetto_ruolo_id bigint)
-IS 'Guard: chi agisce (p_auth_user_id, dalla sessione del chiamante) puo'' gestire la veste di tipo p_ruolo_applicativo sull''azienda p_emittente_soggetto_ruolo_id (crearla con l''invito, revocarla, toglierne la revoca, segnarne l''invito)? CLIENTE: livello TUTTO su anagrafiche.cliente (script.fn_guard_livello) e l''azienda della veste nel perimetro di chi agisce (script.fn_scope_ef_whitelist_via_sr, il controllo canonico dello scope emittente: E_SCOPE_EMITTENTE); azienda NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. FORNITORE_PORTALE: livello TUTTO su anagrafiche.fornitore, senza azienda. OPERATORE e ogni altro tipo: SUPER_ADMIN (script.fn_guard_super_admin). Livello mancante o utente NULL: E_PERMESSO_NEGATO. Tipo NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Prende la terna e non l''id: l''invito la chiama prima che la veste nasca. INVOKER: la chiamano i verbi DEFINER della veste.';
+IS 'Guard: chi agisce (p_auth_user_id, dalla sessione del chiamante) puo'' gestire la veste di tipo p_ruolo_applicativo sull''azienda p_emittente_soggetto_ruolo_id (crearla con l''invito, revocarla, toglierne la revoca, segnarne l''invito)? CLIENTE: livello TUTTO su anagrafiche.cliente (script.fn_guard_livello) e l''azienda della veste nel perimetro di chi agisce (script.fn_scope_ef_via, modo soggetto_ruolo, il controllo canonico dello scope emittente: E_SCOPE_EMITTENTE); azienda NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. FORNITORE_PORTALE: livello TUTTO su anagrafiche.fornitore, senza azienda. OPERATORE e ogni altro tipo: SUPER_ADMIN (script.fn_guard_super_admin). Livello mancante o utente NULL: E_PERMESSO_NEGATO. Tipo NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Prende la terna e non l''id: l''invito la chiama prima che la veste nasca. INVOKER: la chiamano i verbi DEFINER della veste.';
 ```
 
 </div>

@@ -21,7 +21,7 @@ AS $function$
 --   (vendite.fn_lotto_proietta_stato_step), quello delle fatture il verbo
 --   della fattura (vendite.fn_fattura_proietta_stato), una per una: la
 --   porta non lascia passare gli UPDATE. I due conteggi restano quelli di
---   prima (il lotto chiuso; tutte le fatture del lotto).
+--   prima (il lotto chiuso; le fatture portate avanti).
 DECLARE
     v_updated_lotti   INTEGER := 0;
     v_updated_fatture INTEGER := 0;
@@ -90,6 +90,12 @@ BEGIN
         SELECT lf.fattura_id
           FROM vendite.fatturazione_lotti_fatture lf
          WHERE lf.lotto_id = p_lotto_id
+           -- La fattura in correzione resta indietro: la riporta avanti la
+           -- chiusura della correzione.
+           AND NOT EXISTS (SELECT 1
+                             FROM vendite.correzioni_fatture c
+                            WHERE c.fattura_id = lf.fattura_id
+                              AND c.chiusa_il IS NULL)
          ORDER BY lf.fattura_id
     LOOP
         PERFORM vendite.fn_fattura_proietta_stato(v_fattura_id, p_inviata_stato_doc_fiscale_id);
@@ -101,7 +107,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_close_giornaliero_lotto(p_lotto_id bigint, p_inviata_stato_doc_fiscale_id bigint)
-IS 'Chiude lotto giornaliero e allinea stato doc fiscale su tutte le fatture collegate. rev 2026-10-27 (20261027-13, brief-modello-documento-vendita §15): lo stato fiscale del lotto lo scrive il verbo di processo del lotto (vendite.fn_lotto_proietta_stato_step: INVIATA e'' uno step della pipeline giornaliera), quello di ogni fattura del lotto il verbo della fattura (vendite.fn_fattura_proietta_stato, no-op su chi e'' gia'' nello stato): le porte non lasciano passare gli UPDATE. Lo stato operativo CHIUSO resta un UPDATE. updated_lotti e updated_fatture contano come prima (il lotto; tutte le fatture del lotto).';
+IS 'Chiude un lotto GIORNALIERO (stato_operativo CHIUSO) e porta lui e le sue fatture allo stato fiscale indicato, di norma INVIATA. Lo stato del lotto lo scrive il verbo di processo del lotto (vendite.fn_lotto_proietta_stato_step), quello di ogni fattura il verbo della fattura (vendite.fn_fattura_proietta_stato, senza effetto su chi e'' gia'' nello stato). La fattura con una correzione aperta (vendite.correzioni_fatture) resta indietro: la riporta avanti vendite.fn_chiudi_correzione_fattura. Un lotto di altro tipo: E_PARAMETRO_INVALIDO. Ritorna quanti lotti e quante fatture ha portato avanti.';
 ```
 
 </div>

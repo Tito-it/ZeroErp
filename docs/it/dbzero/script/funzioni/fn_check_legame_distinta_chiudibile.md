@@ -45,24 +45,11 @@ BEGIN
         RETURN v_motivi;
     END IF;
 
-    SELECT count(*) FILTER (WHERE NOT r.nel_perimetro),
-           max(r.valido_dal) FILTER (WHERE r.nel_perimetro AND r.esito = 'BLOCCA')
-      INTO v_altre, v_prima_fine
+    SELECT max(r.valido_dal) FILTER (WHERE r.esito = 'BLOCCA')
+      INTO v_prima_fine
       FROM vendite.fn_prezzi_legame_oltre_la_fine(p_legame_id, p_valido_al) r;
 
-    -- 1. Prezzi in listini che chi chiude non vede.
-    IF v_altre > 0 THEN
-        v_motivi := v_motivi || jsonb_build_array(jsonb_build_object(
-            'codice',     'E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE',
-            'reason',     'PREZZI_ALTRE_AZIENDE',
-            'reason_key', 'catalogo.distinta.azione_reason.prezzi_altre_aziende',
-            'dettaglio',  jsonb_build_object('legame_id', p_legame_id,
-                                             'valido_al', p_valido_al,
-                                             'prezzi',    v_altre),
-            'valori',     jsonb_build_array(v_componente, v_kit, v_altre::text)));
-    END IF;
-
-    -- 2. Prezzi di una versione non in bozza che cominciano dopo la fine.
+    -- 1. Prezzi di una versione non in bozza che cominciano dopo la fine.
     IF v_prima_fine IS NOT NULL THEN
         v_motivi := v_motivi || jsonb_build_array(jsonb_build_object(
             'codice',     'E_BOM_CHIUSURA_PRIMA_DEI_PREZZI',
@@ -75,12 +62,25 @@ BEGIN
                                             to_char(v_prima_fine, 'DD/MM/YYYY'))));
     END IF;
 
+    -- 2. Prezzi in listini che chi chiude non vede: in coda, dalla sede unica.
+    v_altre := vendite.fn_prezzi_legame_fuori_perimetro_conta(p_legame_id, p_valido_al);
+    IF v_altre > 0 THEN
+        v_motivi := v_motivi || script.fn_motivo_fuori_perimetro(jsonb_build_object(
+            'codice',     'E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE',
+            'reason',     'PREZZI_ALTRE_AZIENDE',
+            'reason_key', 'catalogo.distinta.azione_reason.prezzi_altre_aziende',
+            'dettaglio',  jsonb_build_object('legame_id', p_legame_id,
+                                             'valido_al', p_valido_al,
+                                             'prezzi',    v_altre),
+            'valori',     jsonb_build_array(v_componente, v_kit, v_altre::text)));
+    END IF;
+
     RETURN v_motivi;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_legame_distinta_chiudibile(p_legame_id uuid, p_valido_al date)
-IS 'Perche'' il legame di distinta p_legame_id (catalogo.articoli_componenti) NON si chiude alla data p_valido_al per i suoi prezzi bundle: array di motivi {codice, reason, reason_key, dettaglio, valori}; ''[]'' = si chiude. Le righe le da'' vendite.fn_prezzi_legame_oltre_la_fine. Motivi, nell''ordine: E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE (prezzi in listini fuori dal perimetro di chi chiude: la distinta e'' comune a tutte le aziende, i listini no; valori componente, kit, numero di prezzi); E_BOM_CHIUSURA_PRIMA_DEI_PREZZI (prezzi di una versione non in bozza che cominciano dopo la fine: non si accorciano e non si cancellano; valori componente, kit, prima fine ammessa, cioe'' l''inizio piu'' tardo; dettaglio.valido_al_min). Legame assente o p_valido_al NULL: ''[]''. Non solleva: il primo motivo lo sollevano catalogo.trgfn_articoli_componenti_guard_chiusura e catalogo.fn_chiudi_legame_distinta, sul campo valido_al. INVOKER.';
+IS 'Perche'' il legame di distinta p_legame_id (catalogo.articoli_componenti) NON si chiude alla data p_valido_al per i suoi prezzi bundle: array di motivi {codice, reason, reason_key, dettaglio, valori}; ''[]'' = si chiude. Le righe le da'' vendite.fn_prezzi_legame_oltre_la_fine. Motivi, nell''ordine: E_BOM_CHIUSURA_PRIMA_DEI_PREZZI (prezzi di una versione non in bozza che cominciano dopo la fine: non si accorciano e non si cancellano; valori componente, kit, prima fine ammessa, cioè l''inizio più tardo; dettaglio.valido_al_min); E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE (prezzi in listini fuori dal perimetro di chi chiude, vendite.fn_prezzi_legame_fuori_perimetro_conta: la distinta è comune a tutte le aziende, i listini no; valori componente, kit, numero di prezzi), passato da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Legame assente o p_valido_al NULL: ''[]''. Non solleva: il primo motivo lo sollevano catalogo.trgfn_articoli_componenti_guard_chiusura e catalogo.fn_chiudi_legame_distinta, sul campo valido_al. INVOKER.';
 ```
 
 </div>

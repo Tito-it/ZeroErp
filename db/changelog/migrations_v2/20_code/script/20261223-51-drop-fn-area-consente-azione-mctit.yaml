@@ -1,0 +1,84 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_area_consente_azione: SI TOGLIE, LA REGOLA HA IL NOME NUOVO
+#   Brief: brief-db-revisione-script §4.4 (A1-12; D-SP-1, Tid 2026-12-23).
+#
+#   La regola sta in script.fn_livello_arriva_al_minimo (20261223-45) e i lettori
+#   del database ci sono passati (20261223-46 … -50). Il nome di prima si toglie
+#   nello stesso giro: due nomi per una regola sono due sedi.
+#   La preCondition ferma il ritiro se una funzione del database lo nomina ancora.
+#   ⚠️ Il backend lo chiama in una query del pannello permessi: la richiesta di
+#   cambiare il nome e' nel brief (§7), e fino ad allora quella query fallisce.
+# La rollback ricrea la funzione com'era (vivo di dbdev), col COMMENT e il GRANT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-51-drop-fn-area-consente-azione-mctit.yaml
+
+  - changeSet:
+      id: 20261223-51-drop-fn-area-consente-azione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_area_consente_azione: ritirata, la regola e' script.fn_livello_arriva_al_minimo.
+        Brief: brief-db-revisione-script §4.4, A1-12.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE p.prokind IN ('f', 'p')
+                 AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                 AND p.proname <> 'fn_area_consente_azione'
+                 AND pg_catalog.pg_get_functiondef(p.oid) ~ '\mfn_area_consente_azione\M';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_area_consente_azione(config.user_override_aree.livello%TYPE, config.azioni_processo.livello_minimo_area%TYPE);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_area_consente_azione(p_livello_area config.livello_accesso, p_livello_minimo config.livello_accesso)
+               RETURNS boolean
+               LANGUAGE plpgsql
+               IMMUTABLE
+              AS $function$
+              -- Scopo: dire se il livello d'area di un operatore consente un'azione di
+              --   processo che dichiara il minimo p_livello_minimo.
+              -- ⛔ L'enum config.livello_accesso e' ordinato TUTTO < LETTURA < BLOCCATO:
+              --   «arriva al minimo» e' livello <= minimo.
+              -- ⭐ Minimo BLOCCATO = azione senza tetto d'area: ogni livello arriva, anche
+              --   l'area chiusa. Non e' un ramo a parte, e' lo stesso confronto.
+              -- NULL da qualunque parte vale no (fail-closed), anche senza tetto.
+              BEGIN
+                  RETURN COALESCE(p_livello_area <= p_livello_minimo, false);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_area_consente_azione(config.livello_accesso,config.livello_accesso) IS 'Regola pura del tetto d''area per un''azione di processo: true se il livello d''area dell''operatore arriva al minimo che l''azione dichiara (config.azioni_processo.livello_minimo_area). ⛔ L''enum livello_accesso e'' ordinato TUTTO < LETTURA < BLOCCATO: consente se livello_area <= minimo. Un minimo BLOCCATO dichiara un''azione senza tetto d''area: ogni livello arriva, anche l''area chiusa. NULL da qualunque parte -> false (fail-closed), anche per un''azione senza tetto. Sede unica del confronto: la chiamano script.fn_get_permessi_effettivi_azioni (e da li'' fn_check_azione_processo, fn_get_user_actions_map e il pannello permessi) e la fixture dbops.fn_pgtap_concedi_azione. IMMUTABLE, INVOKER.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              GRANT EXECUTE ON FUNCTION script.fn_area_consente_azione(config.livello_accesso, config.livello_accesso) TO zeroerp_app;

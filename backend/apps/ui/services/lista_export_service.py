@@ -35,11 +35,13 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from django.utils import timezone
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Font
 
 from apps.core.services.locale_formatters import in_ora_locale
@@ -57,6 +59,42 @@ E_EXPORT_FAILED = "E_UI_EXPORT_FAILED"
 EXPORT_MAX_ROWS = 10_000
 
 _FORMATS_AMMESSI: frozenset[str] = frozenset({"csv", "xlsx"})
+
+
+# ⛔ Il testo di una cella resta TESTO nel foglio di calcolo (2026-12-25, S-6 di
+#    brief-be-fe-db-verifica-sicurezza-2026-12). Una ragione sociale o una
+#    descrizione che inizia per `=`, `+`, `-`, `@` (o tab, a-capo) diventa una
+#    formula per chi apre il file: chi l'ha scritta la fa eseguire a lui.
+_INIZIO_FORMULA = ("=", "+", "-", "@", "\t", "\r", "\n")
+# Un segno seguito da sole cifre e punteggiatura (un importo negativo, un
+# telefono +39) non puo' nominare funzioni ne' celle: resta com'e'.
+_NUMERO_CON_SEGNO = re.compile(r"[+-][\d\s.,/()%€-]*")
+# Excel in italiano separa le celle col `;`, non con la virgola, e li' le
+# virgolette del CSV non proteggono: anche dopo un `;` o un a-capo interni al
+# testo comincia una cella.
+_FORMULA_INTERNA = re.compile(r"([;\t\r\n])(?=[=@])")
+# La riga dei filtri e' JSON scritto fuori dalle celle: un separatore attaccato
+# a un segno sta solo dentro una stringa (`json.dumps` mette lo spazio).
+_SEPARATORE_NEI_FILTRI = re.compile(r"[,;](?=[=+\-@])")
+
+
+# Scopo: Il valore di una cella CSV. Il formato non ha tipi: davanti a un testo
+#        che il foglio leggerebbe come formula va un apice.
+def _testo_csv(valore: Any) -> Any:
+    if not isinstance(valore, str) or _NUMERO_CON_SEGNO.fullmatch(valore):
+        return valore
+    testo = _FORMULA_INTERNA.sub(r"\1'", valore)
+    return "'" + testo if testo.startswith(_INIZIO_FORMULA) else testo
+
+
+# Scopo: Il valore di una cella XLSX. Il formato i tipi li ha: openpyxl fa
+#        formula di ogni stringa che inizia per `=`, e qui torna stringa, col
+#        testo intatto.
+def _cella_testo(foglio: Any, valore: Any) -> Any:
+    cella = WriteOnlyCell(foglio, value=valore)
+    if cella.data_type == "f":
+        cella.data_type = "s"
+    return cella
 
 
 class ListaExportService:
@@ -249,13 +287,17 @@ class ListaExportService:
         # filtrato dal parser, quindi il consumer puo' skippare la
         # prima riga "# Filtri applicati:..." manualmente).
         filtri_serial = json.dumps(filtri, ensure_ascii=False, sort_keys=True)
+        # L'escape unicode lascia il JSON identico per chi lo rilegge.
+        filtri_serial = _SEPARATORE_NEI_FILTRI.sub(
+            lambda m: f"\\u{ord(m.group(0)):04x}", filtri_serial,
+        )
         buffer.write(f"# Filtri applicati: {filtri_serial}\n")
 
         writer = csv.writer(buffer, quoting=csv.QUOTE_MINIMAL)
-        writer.writerow([c["etichetta"] for c in colonne])
+        writer.writerow([_testo_csv(c["etichetta"]) for c in colonne])
         for riga in righe:
             writer.writerow([
-                self._format_cell(riga, c) for c in colonne
+                _testo_csv(self._format_cell(riga, c)) for c in colonne
             ])
 
         # BOM UTF-8 per Excel: senza, gli accenti compaiono mojibake al
@@ -280,14 +322,14 @@ class ListaExportService:
         ws_dati.title = "Dati"
 
         # Header bold per leggibilita'.
-        ws_dati.append([c["etichetta"] for c in colonne])
+        ws_dati.append([_cella_testo(ws_dati, c["etichetta"]) for c in colonne])
         bold_font = Font(bold=True)
         for cell in ws_dati[1]:
             cell.font = bold_font
 
         for riga in righe:
             ws_dati.append([
-                self._format_cell(riga, c) for c in colonne
+                _cella_testo(ws_dati, self._format_cell(riga, c)) for c in colonne
             ])
 
         # Foglio filtri sempre presente. Se vuoto, riga "(nessun filtro)"
@@ -302,11 +344,14 @@ class ListaExportService:
             for key in sorted(filtri.keys()):
                 value = filtri[key]
                 ws_filtri.append([
-                    key,
-                    json.dumps(value, ensure_ascii=False)
-                    if not isinstance(value, (str, int, float, bool))
-                    or isinstance(value, bool)
-                    else value,
+                    _cella_testo(ws_filtri, key),
+                    _cella_testo(
+                        ws_filtri,
+                        json.dumps(value, ensure_ascii=False)
+                        if not isinstance(value, (str, int, float, bool))
+                        or isinstance(value, bool)
+                        else value,
+                    ),
                 ])
 
         # Save su BytesIO -> bytes restituibili dalla view.

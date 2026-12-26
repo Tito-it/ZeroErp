@@ -1,7 +1,7 @@
 ## Row Level Security (RLS) in PostgreSQL
 
 >
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > **Vedi anche**
 >
@@ -70,8 +70,9 @@ Esempio minimale:
 CREATE POLICY rls_fatture_ba_ownership ON vendite.fatture
     FOR SELECT
     USING (
-        script.fn_scope_ba_ownership(
-            NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
+        script.fn_scope_ba_perimetro(
+            (SELECT script.fn_get_identita_ba_perimetro(
+                script.fn_identita_di_sessione('vendite.fatture.rls_fatture_ba_ownership'))),
             billing_account_id
         )
     );
@@ -138,16 +139,22 @@ Le policy ZeroErp leggono l'identita' applicativa dai GUC `app.*` popolati da
 `JwtAuditAuthentication` (backend Django). Riferimento completo:
 [parametri-personalizzati-(GUC)](/postgresql/parametri-personalizzati-(GUC)).
 
-Pattern raccomandato di lettura sicura del GUC:
+L'utente, la veste e l'identita' una policy non li legge da se': li chiede alla loro sede,
+passandole il proprio nome (`<schema>.<tabella>.<policy>`):
 
 ```sql
--- Ritorna NULL se il GUC non e' settato, invece di errore
-NULLIF(current_setting('app.current_identita_id', true), '')::bigint
+script.fn_utente_di_sessione('<chi legge>')              -- app.current_user_id
+script.fn_ruolo_applicativo_di_sessione('<chi legge>')   -- app.ruolo_applicativo
+script.fn_identita_di_sessione('<chi legge>')            -- app.current_identita_id
 ```
 
-Il secondo parametro `true` di `current_setting` attiva la modalita' "missing_ok":
-invece di sollevare `unrecognized configuration parameter`, la funzione ritorna stringa
-vuota. `NULLIF(..., '')::bigint` la converte in `NULL`.
+GUC assente o vuota: `NULL`. Un valore fuori dal suo dominio: `E_SCRIPT_CHIAMATA_NON_VALIDA`,
+col nome di chi leggeva. La regola e la forma della policy sono in
+[linee-guida-sql §10.3 e §10.4](/linee-guida-sql).
+
+Per le altre GUC la lettura sicura e' `NULLIF(current_setting('app.xxx', true), '')::tipo`: il
+secondo parametro `true` di `current_setting` attiva la modalita' "missing_ok" (stringa vuota
+invece di `unrecognized configuration parameter`), e `NULLIF` la converte in `NULL`.
 
 **Regola**: le funzioni `script.fn_scope_*` **non leggono mai i GUC direttamente** —
 ricevono i valori come parametri. Questo le rende pure, testabili con pgTAP, e
@@ -247,7 +254,7 @@ Strategie di debug:
    SELECT * FROM vendite.fatture;
    ```
 
-   Cercare nel piano righe come `Filter: script.fn_scope_ba_ownership(...)`.
+   Cercare nel piano righe come `Filter: script.fn_scope_ba_perimetro(...)`.
 
 5. **Temporaneo per superuser** (solo debug, mai in produzione):
 
@@ -286,7 +293,7 @@ Una funzione `VOLATILE` **non puo'** essere inlineata dal planner. Le funzioni
 * `IMMUTABLE`: se calcolano solo dai parametri (raro nello scope)
 
 ```sql
-CREATE FUNCTION script.fn_scope_ba_ownership(...)
+CREATE FUNCTION script.fn_check_user_emittente_scope(...)
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE             -- <-- obbligatorio per performance

@@ -27,6 +27,7 @@ from apps.core.services.job_run import (
 )
 from apps.core.services.processi import PROCESSO_DRAINA_CODA_STAMPA
 from apps.vendite.services.stampa_coda_drainer_service import (
+    ESITO_RITIRATO,
     draina_coda_stampa_per_roster,
 )
 
@@ -125,6 +126,12 @@ class Command(ComandoAziendale):
                 f"documento={esito.get('documento_id')}"
             )
             return
+        if esito["esito"] == ESITO_RITIRATO:
+            self.stdout.write(
+                f"  coda={coda_id} fattura={fattura_id}: RITIRATA "
+                "(corretta o recuperata dopo la presa)"
+            )
+            return
         stile = self.style.ERROR if esito["esito"] == "errore" else self.style.WARNING
         etichetta = "ERRORE" if esito["esito"] == "errore" else "RIPROVA"
         self.stderr.write(stile(
@@ -161,6 +168,7 @@ class Command(ComandoAziendale):
             f"Drenaggio completato: claimate={summary['claimate']} "
             f"fatto={summary['fatto']} errore={summary['errore']} "
             f"riprovabili={summary['riprovabili']} "
+            f"ritirate={summary.get('ritirate', 0)} "
             f"(recuperate={summary.get('recuperate', 0)}, "
             f"emittenti={summary.get('emittenti_serviti', 0)})"
         ))

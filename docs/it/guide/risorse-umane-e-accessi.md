@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -231,7 +231,7 @@ L'accesso applicativo e governato da **due livelli** complementari: il primo dec
 
 Il primo livello decide **cosa puo fare** l'utente. E il campo `identita_digitali.ruolo_applicativo` a determinare il comportamento nella catena di risoluzione permessi:
 
-* **`OPERATORE` con binding `SUPER_ADMIN`**: bypass completo — accede a tutto senza verifiche
+* **`OPERATORE` con binding `SUPER_ADMIN`**: ha tutto su ogni area accesa e ogni azione non ritirata. Un'area spenta è chiusa anche a lui
 * **`OPERATORE`**: eredita i permessi dal profilo del suo reparto, con eventuali override individuali
 * **veste non utilizzabile oggi** (spenta, fuori dalle sue date, con il soggetto spento o con il rapporto chiuso): bloccata su ogni endpoint protetto. Una veste spenta resta del suo tipo, con `attivo = false`
 
@@ -330,7 +330,7 @@ Le tabelle coinvolte:
 
 **Ambito emittente fiscale:** in un sistema multi-emittente (piu soggetti che emettono fatture), la tabella `config.user_emittenti_fiscali` consente di restringere su quali emittenti un utente puo operare. ⚠️ **E fail-closed**: se l'utente non ha righe non vede NESSUN emittente — la riga mancante e un errore di configurazione, non un permesso. L'unico attore legittimamente multi-emittente e il SUPER_ADMIN, che passa da `fn_is_super_admin` e non da questa tabella. Chi resta senza assegnazione compare in `dbops.vw_operatori_senza_emittente`, che deve restare a zero righe. Questo ambito e ortogonale ai permessi reparto: un utente puo avere accesso alla fatturazione (profilo reparto) ma essere limitato a un solo emittente (whitelist). L'enforcement avviene sia a livello API (la condizione di scope dei repository, `add_emittente_scope_condition`) che a livello DB (la funzione [`script.fn_check_user_emittente_scope`](/dbzero/script/funzioni/fn_check_user_emittente_scope) e le policy di scope).
 
-**Permessi e scope non sono la stessa cosa.** I permessi dicono *cosa* l'utente puo fare; lo **scope** dice *su quali righe*. Lo scope si esprime con policy dichiarative che il DB applica da solo — `BA_OWNERSHIP` (i billing account dell'utente), `FORNITORE_OWNERSHIP`, `EF_WHITELIST` (il perimetro degli emittenti) — tramite funzioni `script.fn_scope_*` pensate per essere risolte inline dal pianificatore.
+**Permessi e scope non sono la stessa cosa.** I permessi dicono *cosa* l'utente puo fare; lo **scope** dice *su quali righe*. Lo scope si esprime con policy dichiarative che il DB applica da solo — i conti del cliente, il soggetto-ruolo del fornitore, il perimetro degli emittenti dell'operatore — tramite funzioni `script.fn_scope_*` che confrontano la riga con un perimetro calcolato una volta per istruzione.
 
 **Row Level Security.** Sul branch dello scope operatore la RLS e **attiva** sulle tabelle del perimetro (fatture, scadenze, lotti, ordini, preventivi, contratti, offerte, documenti generati, pratiche, billing account): la copertura include la scrittura, e i processi batch che girano come utente `postgres` ne sono esenti per costruzione. Il cliente ha le sue policy, una per tabella del perimetro: dalla veste `CLIENTE` vede le righe dei suoi conti con l'azienda della veste.
 
@@ -594,10 +594,33 @@ Chi lo accende e chi lo spegne:
 
 | Verso    | Chi                                                                  | Quando                                |
 | -------- | -------------------------------------------------------------------- | ------------------------------------- |
-| Acceso   | L'admin                                                              | Quando vuole forzare un cambio        |
+| Acceso   | Nessun gesto dell'applicazione                                        | Vedi sotto                            |
 | Spento   | Cambio password, reset password dimenticata, attivazione di un invito | Quando la persona sceglie la password |
 
-L'invito **non** lo accende: la password la sceglie la persona nell'attivazione stessa.
+**Perché nessuno lo accende.** L'obbligo serve a un caso solo: la password di una persona l'ha
+scelta **qualcun altro**, e quindi la conoscono in due. Al primo accesso la persona la cambia e
+torna a conoscerla solo lei. In Zero ERP quel caso non c'è, perché nessuno sceglie la password di
+un altro:
+
+| Situazione | Chi sceglie la password |
+| ---------- | ----------------------- |
+| Utente nuovo | La persona, dal link dell'invito: l'account nasce senza una password utilizzabile ([Invito operatore](#invito-operatore)) |
+| Password dimenticata | La persona, dal link monouso del reset ([Reset password dimenticata](#reset-password-dimenticata)) |
+| Iscrizione da sé di un cliente | La persona, quando conferma la domanda dal link ricevuto per email |
+| Primo amministratore di un'installazione | La persona che lancia il comando, che è chi diventerà amministratore |
+
+L'amministratore crea l'utenza, la invita, la blocca e la sblocca, ma non ha un gesto per
+impostarne la password. Per questo l'invito **non** accende l'obbligo: la password la sceglie la
+persona nell'attivazione stessa.
+
+Il meccanismo resta pronto. Se un giorno nasce un gesto con cui qualcuno imposta la password di
+un altro, quel gesto accende l'obbligo con
+[script.fn_imposta_deve_cambiare_password](/dbzero/script/funzioni/fn_imposta_deve_cambiare_password),
+e tutto il resto (login, cancello, pagina del cambio) funziona già.
+
+Le password degli utenti di sviluppo (`dev.*`) le genera il comando che li prepara, e lì l'obbligo
+resta spento: servono agli accessi automatici delle prove, che si fermerebbero sulla richiesta di
+cambio. Quel comando in produzione è rifiutato.
 
 ### Cambio password volontario
 
@@ -699,13 +722,15 @@ Il sistema protegge il login con tre meccanismi complementari:
 Lo stato è della **credenziale**, non della veste: la password è una sola e
 vale per tutte le porte. Tre regole, prima di guardare la password: il
 **blocco** dell'amministratore, il **freno** sulla provenienza dopo N password
-sbagliate di fila, l'**attesa** crescente sulla credenziale. Valgono anche per
+sbagliate di fila, l'**attesa** crescente sulla credenziale, che non si applica
+dalle macchine da cui la persona è già entrata di recente. Valgono anche per
 un nome che non esiste, così la risposta non dice se il nome c'è. Il modello
 completo è in [Architettura multi-face §3.2](/guide/architettura-multi-face-auth#32-la-credenziale-tentativi-freno-blocco).
 
 * [`script.fn_check_blocco_login`](/dbzero/script/funzioni/fn_check_blocco_login) — le tre regole, prima della password
 * [`script.fn_registra_tentativo_login`](/dbzero/script/funzioni/fn_registra_tentativo_login) — l'esito del tentativo
 * `config.credenziali`, `config.credenziali_provenienze` — lo stato della credenziale
+* `config.credenziali_provenienze_note` — le macchine da cui è già entrata
 * `config.nomi_tentati`, `config.nomi_tentati_provenienze` — lo stato di un nome che non è una credenziale
 
 #### Throttle per IP (rate limiting)
@@ -940,7 +965,7 @@ I contatti non sostituiscono le risorse umane, ma possono riferirle quando serve
 | `trgfn_identita_digitali_guard_natura_credenziale` | BEFORE INSERT/UPDATE di `auth_user_id`, `ruolo_applicativo`, `tecnica` su `identita_digitali` | Rifiuta di mescolare vesti di persona e di macchina sulla stessa credenziale ([R6](#r6--persona-o-macchina)) |
 | `trgfn_identita_digitali_guard_ultimo_super_admin` | AFTER UPDATE su `identita_digitali`, quando cambiano `attivo` o le date | Presidia l'ultimo `SUPER_ADMIN` **senza scadenza** ([sopra](#lultimo-amministratore-non-scade)) dal lato della veste |
 | `trgfn_risorse_umane_guard_ultimo_super_admin`     | AFTER UPDATE su `risorse_umane`, quando cambiano `attivo`, le date o il soggetto-ruolo | Lo stesso dal lato del **rapporto** |
-| `dbops.trgfn_prevent_deactivate_if_children`       | BEFORE UPDATE di `attivo` su `risorse_umane` e `identita_digitali` | Blocca la disattivazione finche esistono figli attivi: per la risorsa commesse, pratiche, flussi e competenze dei flussi; per la veste i binding di scope (`config.identita_scope_bindings`). I binding di profilo non la bloccano |
+| `dbops.trgfn_prevent_deactivate_if_children`       | BEFORE UPDATE di `attivo` su `risorse_umane` | Blocca la disattivazione finche esistono figli attivi: commesse, pratiche, flussi e competenze dei flussi. Sulla veste (`identita_digitali`) non c'e' un figlio che la blocchi: i binding di profilo non la bloccano |
 | `dbops.trgfn_child_requires_active_parent`         | AFTER INSERT/UPDATE su `risorse_umane`, differito a fine transazione | Verifica che i genitori (qualifiche, soggetti, unita organizzative) siano attivi                                                 |
 
 ---

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_sistemazione_di_contabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,7 @@ Prima la contabile **portava** il riferimento all'atto
 (`vendite_contabili.compensazione_id`), e chiedersi *«è nata da una
 compensazione?»* voleva dire guardare una colonna della riga.
 
-Girato il verso (D15-e) quella colonna non c'è più: **lo sa l'atto**. La domanda
+Girato il verso quella colonna non c'è più: **lo sa l'atto**. La domanda
 è diventata una lettura su **un'altra tabella** — e quell'altra tabella ha la row
 security.
 
@@ -44,7 +44,7 @@ Il guard che ne ha bisogno gira su `pagamenti.vendite_contabili_lotti` ed è
 `SECURITY INVOKER`. Leggendo `sistemazioni` sotto RLS, per un utente fuori
 perimetro l'atto **non c'è** → il guard **lascia passare**.
 
-⚠️ E non è teorico, per una ragione che viene dal lotto 6: la contabile di una
+⚠️ E non è teorico: la contabile di una
 **compensazione** è una distinta **interna** — centro dedicato, nessun canale — e
 le distinte interne sono **visibili a tutti**.
 
@@ -65,6 +65,21 @@ volte.
   `ORDER BY` da scegliere, niente scommesse.
 * È `STABLE`, con `search_path` bloccato.
 * ⚠️ Dipende dalla RLS abilitata e **non forzata**, come le sorelle.
+* Su una distinta non indicata risponde vuoto, e non solleva mai: a decidere è il guard.
+
+---
+
+### Test
+
+* `db/pgtap/pagamenti/test-sistemazioni-giro-completo.sql` — il giro completo delle sistemazioni, compreso il guard che
+  rifiuta di agganciare a un lotto la distinta nata da un atto (`E_CONTABILE_SISTEMAZIONE_CON_LOTTO`).
+
+---
+
+### Note di migrazione
+
+* Il riferimento all'atto stava sulla distinta (`vendite_contabili.compensazione_id`); quando il legame passa all'atto,
+  nasce questa funzione perché il guard possa chiederlo fuori dalla row security.
 
 ---
 

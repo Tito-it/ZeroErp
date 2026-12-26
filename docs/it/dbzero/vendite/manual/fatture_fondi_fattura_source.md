@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_fondi_fattura_source`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -16,8 +16,8 @@ Due policy, le stesse della famiglia dei satelliti della fattura:
 
 | Policy | Comando | Chi | Scope |
 | --- | --- | --- | --- |
-| `rls_fatture_fondi_fattura_source_ef_whitelist` | `FOR ALL` | `OPERATORE` | `fn_scope_ef_whitelist_via_sr` |
-| `rls_fatture_fondi_fattura_source_ba_ownership` | `FOR SELECT` | `CLIENTE_PORTALE` | `fn_scope_ba_ownership` |
+| `rls_fatture_fondi_fattura_source_ef_whitelist` | `FOR ALL` | `OPERATORE` | `fn_scope_ef_perimetro`, sull'azienda risolta da `emittente_soggetto_ruolo_id` |
+| `rls_fatture_fondi_fattura_source_ba_ownership` | `FOR SELECT` | `CLIENTE` | `fn_scope_ba_perimetro`, su `billing_account_id` |
 
 ⚠️ **Non era cambiata la conclusione: era scaduta la PREMESSA.** Quando si decise
 «niente RLS, il perimetro passa dalla fattura», l'unico accesso era **la lista**,

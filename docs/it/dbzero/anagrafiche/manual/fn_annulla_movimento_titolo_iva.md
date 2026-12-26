@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_annulla_movimento_titolo_iva`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -48,8 +48,9 @@ possono dire cose diverse, perché la regola è scritta una volta.
 
 ### Come annulla
 
-1. Rifiuta una riga non indicata o un motivo vuoto. Il motivo lo pretende già un controllo sulla tabella, ma lì
-   uscirebbe come violazione di vincolo, un errore muto; qui esce come rifiuto con un codice.
+1. Rifiuta una riga non indicata o un motivo vuoto. Nessuna interfaccia li produce, perché il motivo si chiede prima
+   di chiamare: è un chiamante rotto, e il rifiuto è tecnico. Il motivo lo pretende già un controllo sulla tabella, ma
+   lì uscirebbe come violazione di vincolo, senza dire quale parametro manca.
 2. Chiede alla check se l'annullo è ammesso: non lo è per un movimento che non esiste, che non è una forzatura, che
    è esso stesso un annullo o è già annullato, o la cui rimozione porterebbe il consumato sotto zero.
 3. Rilegge la riga coi permessi di chi chiama, per titolo e importo. La check, che gira sopra la RLS, l'ha già
@@ -76,8 +77,8 @@ check e il guard a girare coi privilegi del proprietario, e solo per le letture 
 ### Codici errore
 
 * `E_TITOLO_IVA_ANNULLO_NON_AMMESSO` — il primo motivo della check, o la riga fuori dal perimetro di chi chiama.
-* `E_TITOLO_IVA_ANNULLO_INCOERENTE` — riga non indicata o motivo vuoto: un chiamante rotto, non un errore
-  dell'operatore.
+* `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` — riga non indicata o motivo vuoto: un chiamante rotto, non un errore
+  dell'operatore. Lo stesso codice esce dalla check, se riceve un id che manca o non è positivo.
 
 ---
 
@@ -86,13 +87,16 @@ check e il guard a girare coi privilegi del proprietario, e solo per le letture 
 * `db/pgtap/anagrafiche/test-stiva-movimenti-annullo-v1.sql` — annullata una forzatura il registro ha due righe e
   il consumato è tornato al valore precedente; i rifiuti (doppio annullo, movimento di fattura, importo e titolo
   sbagliati, annullo di un annullo); la vista che espone lo stesso motivo che la funzione rifiuta. L'asserzione
-  sull'importo sbagliato è quella che rende vera la prima: senza, il numero giusto lo scriverebbe la fixture.
+  sull'importo sbagliato è quella che rende vera la prima: senza, il numero giusto lo scriverebbe la fixture. Il
+  codice dei due guard di parametro, provato anche sul motivo vuoto di un movimento vero.
 
 ---
 
 ### Note di migrazione
 
 * 2026-08-31 — nasce insieme al registro solo aggiunte.
+* 2026-12-22 — i guard di parametro sollevano `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE`. Prima sollevavano
+  `E_TITOLO_IVA_ANNULLO_INCOERENTE`, che è la coerenza della riga di annullo: un codice con due significati.
 
 ---
 

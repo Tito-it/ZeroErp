@@ -19,6 +19,7 @@
 | tx_id | uuid | YES |  |
 | ammette_override | boolean | NO |  |
 | tipo_valore | text | NO |  |
+| soglia_autorizzazione | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

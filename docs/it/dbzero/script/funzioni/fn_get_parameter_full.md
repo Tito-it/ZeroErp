@@ -41,8 +41,10 @@ BEGIN
                 'nome_tabella',      'config.parameters'
             ),
             NULL::uuid,
-            'config.parameters',
-            p_code::text
+            -- Nell'ordine dei segnaposto della frase: «Parametro:%s non
+            -- trovato nella tabella: %s».
+            p_code::text,
+            'config.parameters'
         );
     END IF;
 

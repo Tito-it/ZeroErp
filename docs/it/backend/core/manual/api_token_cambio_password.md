@@ -3,9 +3,9 @@
 ## Scopo
 
 Building block per token monouso (inviti, reset password, conferme) e meccanismo
-di cambio password obbligatorio al primo accesso. I due componenti lavorano insieme:
-il flag `deve_cambiare_password` forza il cambio, il `TokenService` genera token
-sicuri per i flussi che lo richiedono.
+di cambio password obbligatorio. Sono due componenti distinti: il `TokenService`
+genera i token sicuri con cui la persona sceglie la propria password (invito,
+reset), il flag `deve_cambiare_password` forza un cambio quando e' acceso.
 
 ## Contesto
 
@@ -141,6 +141,10 @@ I tre campi **non** vengono ripuliti dagli spazi: si verifica e si salva la pass
 
 #### Azioni
 
+I passi 1-3 stanno sotto un solo `lucchetto_sessioni` (dal 2026-12-26), che per primi rilegge
+il blocco dell'amministratore (403 `E_CREDENZIALE_BLOCCATA`) e la password: se un reset
+l'ha cambiata dopo la verifica, 400 `E_CHANGE_PASSWORD` e quella nuova non si riscrive.
+
 1. Rilegge l'identita' della veste del JWT corrente (`identita_id` del claim): se nel
    frattempo e' stata revocata, 401 `E_IDENTITA_NON_ATTIVA` **prima** di toccare la
    password
@@ -163,7 +167,7 @@ I tre campi **non** vengono ripuliti dagli spazi: si verifica e si salva la pass
 
 ```http
 HTTP/1.1 200 OK
-Set-Cookie: zeroerp_refresh=eyJ...; HttpOnly; Max-Age=86400; Path=/api/v1/; SameSite=Strict; Secure
+Set-Cookie: zeroerp_refresh=eyJ...; HttpOnly; Max-Age=43200; Path=/api/v1/; SameSite=Strict; Secure
 ```
 
 ```json
@@ -199,8 +203,16 @@ memoria; il cookie lo aggiorna il browser.
 password e' una sola, quindi l'obbligo di cambiarla vale su ogni porta. Sede:
 `config.credenziali`, letta e scritta **solo** da
 `fn_get_deve_cambiare_password` / `fn_imposta_deve_cambiare_password` (riga
-assente = `false`). Lo accende l'invito operatore; lo spegne qualunque nuova
-password (cambio, reset, attivazione).
+assente = `false`). Lo spegne qualunque nuova password (cambio, reset,
+attivazione).
+
+⚠️ **Nessun punto del backend lo accende**: `set_deve_cambiare_password` e'
+chiamato solo con `False`. L'obbligo serve quando la password di una persona la
+sceglie qualcun altro, e quel gesto non esiste: l'operatore nuovo nasce senza
+una password utilizzabile e la sceglie dal link dell'invito, chi l'ha
+dimenticata la sceglie dal link del reset. L'invito **non** lo accende. Un
+endpoint che impostasse la password di un altro utente lo accende li', con
+`set_deve_cambiare_password(auth_user_id, True)`.
 
 ### 1. Login
 

@@ -56,3 +56,6 @@ export const PDF_MODE = Object.freeze({
   ARCHIVE: 'ARCHIVE',
   NONE: 'NONE',
 })
+
+// L'azione di permesso della mail di una stampa (D-30: senza tetto d'area).
+export const AZIONE_INVIA_EMAIL = 'invia_email'

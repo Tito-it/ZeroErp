@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_scarto_chiudibile`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,13 +31,13 @@
 
 ### 🎯 Scopo Principale
 
-Dice se lo **scarto** di una riga contabile si può chiudere, cioè dire com'è finito il denaro che
-non era nostro (restituito o spiegato): `[]` se sì, altrimenti il motivo. È la regola scritta in
-un posto solo: la leggono il verbo
-[fn_chiudi_scartata](/dbzero/pagamenti/funzioni/fn_chiudi_scartata), che ne solleva il primo
-motivo, il guard delle colonne, che lascia scrivere l'esito solo dove la check risponde `[]`, la
-superficie [vw_vendite_contabili_righe_azioni](/dbzero/pagamenti/views/vw_vendite_contabili_righe_azioni)
-e l'elenco [vw_incassi_da_risolvere](/dbzero/pagamenti/views/vw_incassi_da_risolvere).
+Dice perché lo scarto di una riga contabile non si può chiudere, cioè non si può dire com'è finito il denaro che non
+era nostro; se si può, risponde con un elenco vuoto.
+
+Chiudere lo scarto vuol dire scrivere che quel denaro è stato restituito o spiegato. La regola sta in un posto solo, e
+la leggono in quattro: il verbo della chiusura, che solleva il primo motivo; il guard delle colonne, che lascia
+scrivere l'esito solo dove la check risponde con l'elenco vuoto; la superficie delle azioni per riga e l'elenco degli
+incassi da risolvere, che ne mostrano il motivo.
 
 ---
 
@@ -61,8 +61,7 @@ L'ordine è il contratto: il verbo solleva il primo. Il codice è sempre
 | `GIA_CHIUSA` | lo scarto ha già il suo esito | lo scarto è già stato chiuso |
 | `RIPENSATA` | una riga nuova la nomina in `ripensa_riga_id` | la riga è stata ripensata |
 
-Le `reason_key` sono `pagamenti.righe.chiudi_scarto_reason.<reason in minuscolo>`: un debito
-verso il frontend, perché senza la voce nei locales il pulsante spento ha il tooltip vuoto.
+Le `reason_key` sono `pagamenti.righe.chiudi_scarto_reason.<reason in minuscolo>`.
 
 ---
 
@@ -77,7 +76,7 @@ scritta.
 
 ---
 
-### Il pattern `fn_check_*`
+### Elenca, non scrive
 
 `STABLE`, `SECURITY INVOKER`, nessuna scrittura. Ritorna `[]` se l'azione è ammessa, altrimenti
 un array con un motivo `{codice, reason, reason_key, dettaglio, valori}`. Il `dettaglio` porta
@@ -99,8 +98,8 @@ nullo è `E_SCRIPT_CHIAMATA_NON_VALIDA`.
 
 ### Note di migrazione
 
-* 2026-12-14 — nasce con la revisione pagamenti, giro 2b (D-G2b-1 (a)): la regola usciva dalla
-  `CASE` scritta a mano nel verbo, dal predicato del guard delle colonne e dal filtro dell'elenco.
+* 2026-12-14 — nasce con la revisione dei pagamenti: la regola esce dalla `CASE` scritta a mano nel verbo, dal
+  predicato del guard delle colonne e dal filtro dell'elenco.
 
 ---
 

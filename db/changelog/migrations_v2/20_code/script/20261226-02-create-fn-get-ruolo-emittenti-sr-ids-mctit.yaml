@@ -1,0 +1,61 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE AZIENDE DI UN RUOLO CLIENTE: script.fn_get_ruolo_emittenti_sr_ids
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# Un ruolo cliente puo' avere billing account con piu' aziende: qui l'elenco. E' una domanda
+# di FATTO (DEFINER, fuori dalla policy di billing_account); il permesso resta a chi chiama,
+# come per script.fn_get_ba_id_da_coppia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261226-02-create-fn-get-ruolo-emittenti-sr-ids-mctit.yaml
+
+  - changeSet:
+      id: 20261226-02-create-fn-get-ruolo-emittenti-sr-ids
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_get_ruolo_emittenti_sr_ids: le aziende (come soggetto-ruolo) dei billing account di un
+        ruolo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_ruolo_emittenti_sr_ids(p_soggetto_ruolo_id anagrafiche.billing_account.soggetto_ruolo_id%TYPE)
+              RETURNS bigint[]  -- anagrafiche.emittenti_fiscali.soggetto_ruolo_id: una firma non accetta colonna%TYPE[]
+              LANGUAGE sql
+              STABLE SECURITY DEFINER COST 5000
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: con quali aziende il ruolo ha un billing account. Vuoto se non ne ha.
+                  --   L'azienda di un conto la dice script.fn_get_ba_emittente_sr_id, la
+                  --   stessa della policy di anagrafiche.billing_account.
+                  -- SECURITY DEFINER: letto sotto la policy del conto risponderebbe «le aziende
+                  --   che vedo io», e per ogni riga rieseguirebbe quella policy.
+                  SELECT coalesce(array_agg(DISTINCT script.fn_get_ba_emittente_sr_id(ba.id)), '{}'::bigint[])
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.soggetto_ruolo_id = p_soggetto_ruolo_id
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_ruolo_emittenti_sr_ids(anagrafiche.billing_account.soggetto_ruolo_id%TYPE) IS
+                'Le aziende, come soggetto-ruolo dell''emittente, con cui il ruolo ha un billing account; array vuoto se non ne ha nessuno. Domanda di fatto, non di permesso: SECURITY DEFINER del proprietario, perche'' billing_account ha la row security e una lettura dalla policy di un figlio la rieseguirebbe per ogni riga. L''azienda di ogni conto la dice script.fn_get_ba_emittente_sr_id. Il permesso lo decide chi chiama con script.fn_scope_ruolo_perimetro: le policy dei figli del ruolo e script.fn_ruolo_in_perimetro. Dipende dalla row security non forzata.';
+
+              REVOKE ALL ON FUNCTION script.fn_get_ruolo_emittenti_sr_ids(anagrafiche.billing_account.soggetto_ruolo_id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION script.fn_get_ruolo_emittenti_sr_ids(anagrafiche.billing_account.soggetto_ruolo_id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_get_ruolo_emittenti_sr_ids(anagrafiche.billing_account.soggetto_ruolo_id%TYPE);

@@ -6,3 +6,9 @@ id,codice_interno,codice,descrizione,etichetta_key,ordine,mime_type,estensione
 5,GIF,GIF,Immagine GIF,config.formati_file.gif,50,image/gif,gif
 6,PDF,PDF,Documento PDF,config.formati_file.pdf,60,application/pdf,pdf
 7,CSS,CSS,Foglio di stile CSS,config.formati_file.css,70,text/css,css
+8,DOCX,DOCX,Documento Word,config.formati_file.docx,80,application/vnd.openxmlformats-officedocument.wordprocessingml.document,docx
+9,DOC,DOC,Documento Word 97-2003,config.formati_file.doc,90,application/msword,doc
+10,XLSX,XLSX,Foglio di calcolo Excel,config.formati_file.xlsx,100,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,xlsx
+11,XLS,XLS,Foglio di calcolo Excel 97-2003,config.formati_file.xls,110,application/vnd.ms-excel,xls
+12,TXT,TXT,Testo semplice,config.formati_file.txt,120,text/plain,txt
+13,CSV,CSV,Dati separati da virgola,config.formati_file.csv,130,text/csv,csv

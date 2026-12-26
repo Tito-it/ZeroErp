@@ -1,6 +1,6 @@
 # Guida — Audit e Tracciabilità
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, analisti funzionali
 >
@@ -421,6 +421,18 @@ sul `DELETE` di quei registri (`trgfn_event_log_append_only`, `trgfn_logs_guard_
 lasciano passare la riga **scaduta** senza GUC: il criterio non è *chi* cancella ma *cosa*.
 ⚠️ Su `fatture_log` il purge ricalcola `fatture.critical`: il critico deriva dal registro e
 ne eredita la scadenza.
+
+**Un registro di `vendite` non scade: la traccia dei recuperi di numeri.**
+[`vendite.recuperi_numeri`](/dbzero/vendite/tabelle/recuperi_numeri) e
+[`vendite.recuperi_numeri_fatture`](/dbzero/vendite/tabelle/recuperi_numeri_fatture) dicono quali numeri di
+fattura sono stati liberati, da chi e perché. Un numero di un registro fiscale dato due volte va spiegato anche
+dopo due chiusure annuali: per questo le due tabelle non hanno `cleanup_at`, e il loro guard rifiuta ogni
+`UPDATE` e `DELETE` senza eccezioni, nemmeno per la riga vecchia.
+
+Non scade nemmeno la traccia delle correzioni di fattura,
+[`vendite.correzioni_fatture`](/dbzero/vendite/tabelle/correzioni_fatture): conserva com'era una fattura numerata prima di
+essere corretta, che per una scartata è il contenuto già uscito verso lo SDI. La riga cambia una volta sola, alla chiusura
+della correzione.
 
 ### Framework cleanup automatico
 

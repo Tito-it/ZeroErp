@@ -22,7 +22,8 @@
       "indirizzo_non_del_cliente": "Un indirizzo del documento non è del suo cliente: sceglilo fra quelli del cliente, o scrivilo a mano, dalla sezione Indirizzi.",
       "prezzo_pendente": "Ci sono prezzi in attesa di approvazione ({0}).",
       "prezzo_rifiutato": "Ci sono prezzi rifiutati dal responsabile ({0}): correggili o togli le righe.",
-      "riga_non_ammessa": "{0}: la riga dell'articolo {1} non è ammessa."
+      "riga_non_ammessa": "{0}: la riga dell'articolo {1} non è ammessa.",
+      "riservata_amministratore": "Questa modifica non è possibile dal tuo profilo: rivolgiti a un amministratore."
     },
     "refine_hint_troncato": "Mostrati i primi {shown}. Affina la ricerca per vedere gli altri.",
     "save": "Salva",
@@ -473,6 +474,7 @@
       "clienti": "Clienti",
       "fornitori": "Fornitori",
       "vettori": "Vettori",
+      "resellers": "Reseller",
       "indirizzi": "Indirizzi",
       "titoli-iva-sfondati": "Titoli IVA eccedenti",
       "iscrizioni": "Domande d'iscrizione"
@@ -625,6 +627,7 @@
       "abilita_fattura": "Abilita fattura",
       "accettazione": "Stato di accettazione",
       "aliquota_iva": "Aliquota IVA",
+      "altre_parti_selector": "Selettori altre parti",
       "applica_fattura": "Si applica alla fattura",
       "applica_lotto": "Si applica al lotto",
       "apribile": "Apribile (ha una sua pagina)",
@@ -633,6 +636,10 @@
       "arrotondamento_metodo": "Metodo di arrotondamento",
       "arrotondamento_importi_dec": "Decimali degli importi",
       "citato_in_fattura": "Citato in fattura",
+      "controparte_selector": "Selettore controparte",
+      "data_selector": "Selettore data",
+      "emittente_selector": "Selettore emittente",
+      "natura_richiesta": "Richiede la natura del soggetto",
       "metodo_arrotondamento_importi": "Arrotondamento degli importi",
       "assoggettamento_id": "Assoggettamento IVA",
       "attende_sorgente_tipo_id": "Attende documento sorgente di tipo",
@@ -732,6 +739,7 @@
       "pre_attivazione": "Pre attivazione",
       "prefisso": "Prefisso",
       "primo_offset_giorni": "Primo offset (giorni)",
+      "privato_ammesso": "Ammesso per un privato",
       "rea_policy": "Regola REA",
       "regole_match": "Regole di abbinamento (JSON)",
       "riapre_residuo": "Riapre il residuo",
@@ -945,6 +953,7 @@
     "password": "Password",
     "login": "Accedi",
     "logout": "Esci",
+    "logout_non_completato": "Uscita non completata: il server non risponde e la sessione è ancora aperta su questo computer. Riprova fra poco.",
     "super_admin_badge": "Super Admin",
     "veste_non_attiva": "L'utente non ha accesso a questo canale.",
     "ruolo_applicativo": {
@@ -1076,6 +1085,9 @@
     "back_to_search": "Torna alla ricerca",
     "already_role": "Gia' registrato come {ruolo}",
     "natura_blocked": "Tipo soggetto non ammesso per questo ruolo",
+    "natura_mancante": "Il ruolo {ruolo} si assegna solo a un soggetto con il tipo soggetto indicato",
+    "config_non_letta": "Non è stato possibile leggere i tipi di soggetto ammessi per questo ruolo",
+    "nessuna_natura_ammessa": "Questo ruolo oggi non ammette nessun tipo di soggetto",
     "open": "Cerca o crea soggetto",
     "change": "Cambia soggetto",
     "no_results": "Nessun soggetto trovato",
@@ -1236,7 +1248,49 @@
       "limite_giorno_mese": "Limite emissione (giorno del mese)",
       "col_anno": "Anno",
       "col_ultimo_numero": "Ultimo numero",
-      "col_ultima_data": "Ultima data"
+      "col_ultima_data": "Ultima data",
+      "recupero": {
+        "azione": "Recupera numeri",
+        "scelta": {
+          "titolo": "Scegli registro e contatore",
+          "intro": "La procedura vale solo per i registri di fatture.",
+          "registro": "Registro",
+          "registro_placeholder": "Scegli un registro",
+          "contatore": "Contatore",
+          "contatore_placeholder": "Scegli un contatore",
+          "contatore_opzione": "{contatore} — ultimo numero {numero}",
+          "registro_spento": "{registro} (disattivato)",
+          "avanti": "Avanti",
+          "nessun_registro": "Nessun registro di fatture trovato.",
+          "nessun_contatore": "Questo registro non ha ancora numerato: non c'è niente da recuperare."
+        },
+        "titolo": "Recupero numeri — {registro} {contatore}",
+        "anno_continuo": "continua",
+        "intro": "Libera gli ultimi numeri di un contatore riportando in bozza i lotti che li hanno usati. Si può fare solo per fatture mai uscite verso lo SDI: che cosa è liberabile lo stabilisce il sistema.",
+        "sezione_punti": "Da dove si può ripartire",
+        "nessun_punto": "Su questo contatore non ci sono numeri da liberare.",
+        "col_numero_da": "Dal numero",
+        "col_fatture": "Fatture",
+        "col_lotti": "Lotti",
+        "col_esito": "Esito",
+        "col_contatore": "Contatore",
+        "col_fattura": "Fattura",
+        "col_data": "Data",
+        "col_cliente": "Cliente",
+        "col_totale": "Totale",
+        "liberabile": "Liberabile",
+        "non_liberabile": "Non liberabile",
+        "scegli": "Scegli",
+        "sezione_insieme": "Che cosa si libera ripartendo dal numero {numero}",
+        "sezione_lotti": "Lotti riportati in bozza ({n})",
+        "sezione_fatture": "Fatture che perdono il numero ({n})",
+        "libera": "Libera i numeri",
+        "motivo": "Motivo del recupero",
+        "motivo_aiuto": "Resta nella traccia del recupero, insieme a chi lo ha fatto e ai numeri liberati.",
+        "conferma": "Stai per togliere il numero a {fatture} fattura/e e riportare in bozza {lotti} lotto/i: il contatore riparte dal numero {numero}. L'operazione non si annulla.",
+        "fatto": "Numeri liberati: {fatture} fattura/e, il contatore riparte dal numero {numero}.",
+        "riletto": "Il recupero non risulta riuscito e la situazione è stata riletta: controlla che cosa si libera adesso, prima di confermare di nuovo."
+      }
     },
     "famiglie_documento": {
       "new": "Nuova famiglia",
@@ -1292,7 +1346,10 @@
         "ha_distinte": "Il registro {codice} ha già numerato {quante} distinte di incasso: disattivarlo lascerebbe quei documenti senza il registro che li ha numerati. E una distinta non si cancella, quindi da qui in avanti questo registro non si spegne più."
       },
       "forma_blocco": {
-        "ha_numerato": "Il registro {codice} ha gia' consegnato dei numeri (ultimo: {ultimo_numero}): la forma del numero non si puo' piu' cambiare. Il contatore non riparte quando cambia la forma, prosegue — quindi sullo stesso sezionale convivrebbero due forme con numeri consecutivi."
+        "ha_numerato": "Il registro {codice} ha gia' consegnato dei numeri (ultimo: {ultimo_numero}): prefisso e suffisso non si possono piu' cambiare, e le cifre si possono solo aumentare. Il contatore non riparte quando cambia la forma, prosegue — quindi sullo stesso sezionale convivrebbero due forme con numeri consecutivi."
+      },
+      "recupero_blocco": {
+        "non_di_fatture": "Il registro {codice} non numera fatture: il recupero dei numeri vale solo per le fatture. Sugli altri documenti il contatore va solo avanti."
       },
       "serie_blocco": {
         "non_gestita": "I documenti della famiglia {famiglia_documento} non registrano la serie da nessuna parte: dare a questo registro la serie {serie} aprirebbe un contatore nuovo, che ripartirebbe da 1 su numeri gia' emessi — e il documento non si numererebbe piu'. La serie si usa solo dove il documento la porta in colonna."
@@ -1587,6 +1644,7 @@
     "email_stato": "Stato",
     "email_errore": "Errore",
     "email_emittente": "Emittente",
+    "email_allegati": "Allegati",
     "email_inviato_at": "Inviato il",
     "email_account": "Account",
     "email_account_title": "Account email",
@@ -1876,6 +1934,7 @@
       "col_colonna": "Colonna",
       "identita_help": "Questo processo lavora i dati di un'azienda alla volta, e per ognuna serve un utente tecnico dedicato.",
       "identita_non_serve": "Questo processo non ha bisogno di un utente tecnico: o lo avvia una persona e lavora con la sua identità, oppure non tocca i dati di nessuna azienda.",
+      "identita_ritirato": "Questo processo è ritirato: non lavora più, quindi non gli serve un utente tecnico.",
       "col_utente": "Utente tecnico",
       "col_azienda": "Azienda",
       "aziende_scoperte": "{n} azienda/e attiva/e non hanno un utente tecnico per questo processo: il loro lavoro non viene fatto, e nessun errore lo segnala.",
@@ -2343,7 +2402,7 @@
         "iva_discordante": "Ha un'aliquota IVA diversa dal kit: i componenti hanno l'IVA del padre."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende, che non puoi vedere: il legame non si chiude finché quei prezzi restano aperti.",
+        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende: togli la scelta dell'azienda di lavoro, poi chiudi il legame.",
         "prezzi_dopo_la_fine": "Ha prezzi bundle in listini già attivi che cominciano dopo questa data: il legame si chiude al più presto dal loro inizio."
       }
     },
@@ -2354,7 +2413,6 @@
       "esito_chiude": "si chiude alla stessa data",
       "esito_toglie": "si toglie (bozza)",
       "esito_blocca": "impedisce la chiusura",
-      "fuori_perimetro": "{n} prezzi in listini che non puoi vedere",
       "nessun_prezzo": "Nel frattempo i prezzi bundle di questo componente non ci sono più: il legame si chiude senza toccare listini.",
       "spiegazione": "Un prezzo bundle vale solo finché il componente è nel kit: confermando, i prezzi elencati finiscono insieme al legame, e da quella data il prezzo del kit in quei listini non comprende più il componente."
     }
@@ -2367,6 +2425,11 @@
     "pdp_label": "PDP",
     "utility_label": "Utility",
     "select_ba": "Seleziona billing account..."
+  },
+  "operatore_lookup": {
+    "search_placeholder": "Cerca per nome, utente o email...",
+    "no_results": "Nessun operatore trovato",
+    "refine_hint": "Mostrati {shown} di {total}. Affina la ricerca per vedere altri risultati."
   },
   "soggetto_ruolo_lookup": {
     "search_placeholder": "Cerca per ragione sociale, CF o P.IVA...",
@@ -2385,6 +2448,12 @@
     "indirizzo_label": "Indirizzo"
   },
   "vendite": {
+    "documenti": {
+      "listino_reason": {
+        "con_righe": "Il listino non si cambia: ci sono righe caricate con quello attuale.",
+        "rimozione_con_eccezioni": "Il listino non si toglie: eccezioni di prezzo o di esclusione dipendono da quello."
+      }
+    },
     "righe": {
       "sposta_reason": {
         "gia_in_cima": "È già la prima riga del suo gruppo (gli articoli, poi gli oneri): non sale oltre.",
@@ -2402,7 +2471,9 @@
         "tipologia_mancante": "L'articolo non ha una tipologia di listino: in un listino non può entrare.",
         "tipologia_incompatibile": "La tipologia dell'articolo non è quella del listino.",
         "kit_senza_componenti": "Kit senza componenti: completa la sua distinta prima di usarlo.",
-        "obsoleto": "Articolo ritirato: non si può scegliere per una riga nuova."
+        "obsoleto": "Articolo ritirato: non si può scegliere per una riga nuova.",
+        "tipologia_fuori_utility": "L'articolo appartiene a una tipologia che la utility del documento non prevede.",
+        "erogazione_fuori_perimetro": "L'articolo non si eroga così: scegli un'erogazione e una fonte della quantità fra quelle che ammette."
       }
     },
     "date_consegna": {
@@ -3378,6 +3449,19 @@
       "sez_righe": "Righe",
       "tab_documento": "Documento",
       "tab_storia": "Storia",
+      "tab_legami": "Legami",
+      "legami": {
+        "sez_ferma": "Che cosa la trattiene",
+        "sez_libero": "Che cosa non la trattiene",
+        "ferma_pulizia": "Ferma l'uscita dal lotto",
+        "ferma_recupero": "Ferma il recupero del numero",
+        "dove": "{tabella}, id {ids}",
+        "dove_altri": "{tabella}, id {ids} e altri {n}",
+        "controparte_id": "Fattura con id {id}",
+        "nessuno": "Niente è legato a questa fattura.",
+        "non_caricati": "I legami della fattura non si sono potuti leggere. Riapri la scheda per riprovare."
+      },
+      "uscita_dal_lotto": "Questa fattura è vuota ed è fuori da ogni lotto. Era la {numero} del {data}: il suo numero è stato recuperato il {recupero}.",
       "giornale_vai": "Vedi la storia del documento",
       "cliente": "Ragione sociale",
       "id_fiscale": "CF / P.IVA",
@@ -3438,7 +3522,48 @@
       "collegamento_cliente": "Fatture di {valore} — senza limite di data.",
       "collegamento_soggetto_con_data": "Fatture del soggetto {valore}.",
       "collegamento_cliente_con_data": "Fatture di {valore}.",
-      "collegamento_rimuovi": "Togli il filtro"
+      "collegamento_rimuovi": "Togli il filtro",
+      "recupero_reason": {
+        "fattura_non_trovata": "Non si può recuperare: alcune fatture non si trovano o non si leggono (id {0}).",
+        "fattura_partita_sdi": "Non si può recuperare: {0} fattura/e sono già partite verso lo SDI.",
+        "fattura_fuori_dal_lotto": "Non si può recuperare: {0} fattura/e sono in uno stato che il lotto non riporta in bozza ({1}).",
+        "fondo_contabilizzato": "Non si può recuperare: {0} fondo/i di queste fatture sono già passati in contabilità.",
+        "legami_fermano": "Non si può recuperare: {0} fattura/e hanno legami che lo impediscono ({1}).",
+        "numero_fuori_fascia": "Il numero {0} non si può liberare: su questo contatore si liberano i numeri sopra {1} e fino a {2}.",
+        "fattura_sotto_il_seme": "Non si può recuperare: {0} fattura/e dello stesso lotto hanno un numero che nessun contatore può riprendere.",
+        "sequenza_non_intera": "Non si può recuperare: la sequenza non si legge per intero (differenza fra numeri e fatture: {0}).",
+        "fattura_senza_lotto": "Non si può recuperare: {0} fattura/e numerate non appartengono a nessun lotto.",
+        "correzione_aperta": "Non si può recuperare: {0} fattura/e sono in correzione."
+      },
+      "correzione": {
+        "azione_apri": "Correggi",
+        "azione_chiudi": "Chiudi correzione",
+        "segno": "In correzione",
+        "apri_spiega": "La fattura {numero} si svuota e torna in bozza, col suo numero e la sua data. Poi correggi il documento di origine e chiudi la correzione. Non si torna indietro al contenuto di prima.",
+        "motivo": "Motivo della correzione",
+        "motivo_aiuto": "Resta nella storia della correzione.",
+        "aperta_ok": "Correzione aperta: ora correggi il documento di origine.",
+        "banner": "In correzione dal {data} ({utente}): {motivo}",
+        "banner_come": "Correggi il documento di origine, poi chiudi la correzione: la fattura si rifà da lì.",
+        "non_si_stampa": "La fattura è in correzione: si stampa dopo la chiusura.",
+        "chiudi_conferma": "La fattura si rifà dai documenti di origine come sono adesso, con lo stesso numero e la stessa data. Dopo la chiusura si stampa di nuovo. Procedere?",
+        "chiusa_ok": "Correzione chiusa: la fattura è di nuovo completa.",
+        "plafond_scoperto": "Il plafond non copre per intero {n} riga/righe: la parte scoperta è passata all'IVA ordinaria."
+      },
+      "correzione_reason": {
+        "fattura_non_trovata": "Non si può correggere: la fattura non si trova o non si legge (id {0}).",
+        "fattura_senza_numero": "Questa fattura non ha ancora un numero: si corregge dal suo lotto, non da qui.",
+        "correzione_gia_aperta": "La fattura {0} è già in correzione.",
+        "stato_non_ammesso": "La fattura {0} non si può correggere nello stato «{1}».",
+        "fattura_inviata_sdi": "La fattura {0} non si può correggere: il suo invio allo SDI è nello stato «{1}».",
+        "esiste_successiva": "La fattura {0} non si può correggere: il cliente ha già la fattura successiva {1}. Serve una nota di credito.",
+        "fondo_contabilizzato": "La fattura {0} non si può correggere: {1} fondo/i che riceve sono già passati in contabilità.",
+        "legami_fermano": "Non si può correggere: la fattura ha legami che lo impediscono ({1})."
+      },
+      "recupero_avviso": {
+        "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): fuori c'è una copia con un numero che si sta per liberare.",
+        "plafond_sopra_il_tetto": "Tolte queste fatture, {0} titolo/i di plafond resterebbero sopra il tetto."
+      }
     },
     "cliente": {
       "cambio_titolo": "Cambia cliente",
@@ -3812,16 +3937,19 @@
       "ristampa_conferma": "Accodare la ristampa dei documenti di tutte le fatture del lotto? I PDF verranno rigenerati in background; nessuna numerazione.",
       "ristampa_esito": "{n} documenti accodati per la stampa",
       "reset_header": "Annulla il lotto",
-      "reset_conferma": "Attenzione: questa azione DEMOLISCE le fatture pre-fiscali del lotto (non numerate). Le attività tornano libere per un lotto nuovo. Il lotto passa ad ANNULLATA e viene chiuso: non si riapre. Procedere?",
+      "reset_conferma": "Attenzione: questa azione DEMOLISCE le fatture pre-fiscali del lotto (non numerate). Le attività tornano libere per un lotto nuovo. Il lotto passa ad ANNULLATA e viene chiuso: non si riapre. Una fattura già stampata e passata da un recupero dei numeri non si elimina: si svuota ed esce dal lotto. Procedere?",
       "reset_accept": "Annulla il lotto",
-      "reset_esito": "Lotto annullato: {fatture} fatture eliminate, {attivita} attività liberate",
+      "reset_esito": "Lotto annullato: {fatture} fatture eliminate, {attivita} attività liberate.",
+      "reset_esito_conservate": "Fatture già stampate prima di un recupero dei numeri: {n}. Non sono state eliminate: sono uscite dal lotto e restano in bozza, vuote e senza numero.",
       "riporta_draft_header": "Riportare il lotto in lavorazione?",
-      "riporta_draft_conferma": "Le fatture di questo lotto verranno ELIMINATE e le righe di commessa torneranno «da emettere». Il lotto resta aperto: al prossimo giro le fatture vengono rigenerate, così puoi correggere i dati a monte e rifarle. Operazione non annullabile; non è possibile se una fattura è già stata numerata.",
+      "riporta_draft_conferma": "Le fatture di questo lotto verranno ELIMINATE e le righe di commessa torneranno «da emettere». Il lotto resta aperto: al prossimo giro le fatture vengono rigenerate, così puoi correggere i dati a monte e rifarle. Operazione non annullabile; non è possibile se una fattura è già stata numerata. Una fattura già stampata e passata da un recupero dei numeri non si elimina: si svuota e resta nel lotto.",
       "riporta_draft_accept": "Riporta in lavorazione",
       "riporta_draft_esito": "Lotto riportato in lavorazione: {fatture} fatture eliminate, {attivita} righe di commessa di nuovo da emettere.",
+      "riporta_draft_esito_conservate": "Fatture già stampate prima di un recupero dei numeri: {n}. Non sono state eliminate: restano nel lotto, vuote, e il prossimo giro le riempie.",
       "reset_fattura_header": "Riportare il documento in lavorazione?",
-      "reset_fattura_conferma": "Il documento viene ELIMINATO — righe, riepiloghi, note e log spariscono con lui — e il suo lavoro torna «da emettere»: rientra nel PROSSIMO giro di fatturazione, non in questo lotto. Il lotto resta dov'è. Ammesso solo finché il documento non è numerato. Procedere?",
+      "reset_fattura_conferma": "Il documento viene ELIMINATO — righe, riepiloghi, note e log spariscono con lui — e il suo lavoro torna «da emettere»: rientra nel PROSSIMO giro di fatturazione, non in questo lotto. Il lotto resta dov'è. Ammesso solo finché il documento non è numerato. Se è già stampato e passato da un recupero dei numeri non si elimina: si svuota ed esce dal lotto. Procedere?",
       "reset_fattura_esito": "Documento riportato in lavorazione: {attivita} attività liberate, {riemesse} righe di commessa di nuovo da emettere",
+      "reset_fattura_esito_conservata": "Il documento era già stampato prima di un recupero dei numeri: non è stato eliminato. È uscito dal lotto e resta in bozza, vuoto e senza numero. {attivita} attività liberate, {riemesse} righe di commessa di nuovo da emettere",
       "azione_reset_fattura": "Riporta in lavorazione",
       "azione_anteprima_fattura": "Anteprima PDF",
       "azione_documenti_fattura": "Documenti",
@@ -3863,7 +3991,9 @@
         "fattura_non_pre_fiscale": "La fattura è oltre lo stato pre-fiscale: non può essere eliminata.",
         "fattura_numerata": "La fattura è già numerata: eliminarla aprirebbe un buco nella numerazione fiscale.",
         "fattura_plafond_consumato": "Il documento ha già mosso il plafond di una dichiarazione d'intento (una fattura lo consuma, una nota di credito lo restituisce): non si può eliminare. Porta avanti il lotto: il passaggio a definitiva non muove il plafond due volte.",
-        "righe_rettificate": "Il lotto contiene righe che rettificano un'altra fattura: l'accredito è già registrato e non si disfa da qui."
+        "righe_rettificate": "Su alcune righe del lotto è già stato registrato un accredito: va annullato prima quello, e non si disfa da qui.",
+        "legami_fermano": "Il lotto contiene fatture con legami che ne impediscono la pulizia: vanno disfatti prima quelli.",
+        "fattura_legami_fermano": "La fattura ha legami che ne impediscono la pulizia: vanno disfatti prima quelli."
       },
       "azione_non_piu_disponibile": "Azione non più disponibile su questo lotto: la lista è stata aggiornata.",
       "col_emittente": "Emittente",
@@ -3932,6 +4062,7 @@
       "col_validita_al": "Valido al",
       "col_rev": "Rev.",
       "col_ragione_sociale": "Cliente",
+      "col_data": "Data",
       "col_data_emissione": "Emessa",
       "col_utility_descrizione": "Descr. Utility",
       "col_istanza_utility": "Cod. Istanza",
@@ -3966,6 +4097,7 @@
       "field_tipo_variazione": "Tipo variazione globale",
       "field_valore_variazione": "Valore variazione",
       "field_valuta": "Valuta",
+      "field_data": "Data offerta",
       "field_validita_dal": "Valido dal",
       "field_validita_al": "Valido al (scadenza)",
       "field_tipo_utenza": "Tipo utenza",
@@ -4862,10 +4994,29 @@
       "cancella_messaggio": "L'atto da {importo} sulla fattura {numero} verrà cancellato. Non è reversibile: quell'atto non resta a registro, perché non ha mai mosso denaro. Il giro automatico potrà riproporne uno nuovo leggendo il residuo di allora.",
       "cancellato": "Atto di fondo cancellato."
     },
+    "recuperi_numeri": {
+      "col_recupero": "Recupero",
+      "col_data_recupero": "Quando",
+      "col_registro": "Registro",
+      "col_contatore_anno": "Anno",
+      "col_serie": "Serie",
+      "col_numero_da": "Dal numero",
+      "col_numero_a": "Al numero",
+      "col_fatture_liberate": "Fatture",
+      "col_lotti_riaperti": "Lotti",
+      "col_motivo": "Motivo",
+      "col_utente": "Fatto da",
+      "col_emittente_fiscale": "Azienda",
+      "col_avvisi_accettati": "Avvisi",
+      "col_plafond_movimenti_cancellati": "Movimenti plafond",
+      "col_registro_descrizione": "Descrizione registro",
+      "nessuna_riga": "Nessun recupero di numeri trovato."
+    },
     "tool_fatturazione": {
       "page_title": "Tool fatturazione",
       "page_description": "Gli elenchi che il giro automatico produce e non puo' chiudere da solo: qui li decide una persona.",
-      "tab_fondi_da_decidere": "Fondi da decidere"
+      "tab_fondi_da_decidere": "Fondi da decidere",
+      "tab_recuperi_numeri": "Recuperi di numeri"
     },
     "attivita": {
       "azione_reason": {
@@ -6172,12 +6323,16 @@
       "search_placeholder": "Cerca per titolo o nome file",
       "originale_presente": "Disponibile",
       "originale_assente": "Non salvato",
+      "superata": "Superata",
+      "superata_hint": "Il documento è cambiato dopo questa stampa: il file resta in archivio, ma non si spedisce per email.",
       "download_non_disponibile": "Il file originale non e' stato conservato per questo documento: usa la ristampa fedele.",
       "action_ristampa_fedele": "Ristampa fedele",
       "ristampa_fedele_hint": "Riproduce il documento com'era: modello e dati di allora.",
       "ristampa_fedele_ok": "Ristampa fedele completata: identica all'originale.",
       "ristampa_fedele_contenuto": "Ristampa fedele nel contenuto: il file differisce dall'originale nei soli byte (motore di stampa diverso).",
-      "ristampa_fedele_error": "Ristampa fedele non riuscita."
+      "ristampa_fedele_error": "Ristampa fedele non riuscita.",
+      "tab_stampe": "Stampe",
+      "tab_email": "Email"
     },
     "emissione": {
       "titolo": "Emissione documento",
@@ -6239,6 +6394,59 @@
     },
     "render_engine_documento": {
       "weasyprint": "WeasyPrint"
+    },
+    "email": {
+      "azione": "Invia per email",
+      "dopo_emissione": "Il documento è stato generato. Vuoi inviarlo per email?",
+      "dopo_emissione_si": "Prepara la mail",
+      "dopo_emissione_no": "Non ora",
+      "titolo": "Invia per email",
+      "invia": "Invia",
+      "destinatario": "A",
+      "destinatario_vuoto": "Scegli un destinatario fra quelli proposti, o scrivi un indirizzo.",
+      "destinatario_non_valido": "L'indirizzo non è valido.",
+      "proposti": "Destinatari proposti",
+      "predefinito": "Predefinito",
+      "altra_parte": "Altra parte del documento",
+      "usa_come_a": "A",
+      "usa_come_cc": "CC",
+      "cc": "Per conoscenza (CC)",
+      "cc_placeholder": "Scrivi un indirizzo e premi Invio",
+      "cc_non_valido": "L'indirizzo in copia non è valido.",
+      "aggiungi_cc": "Aggiungi in copia",
+      "togli_cc": "Togli dalla copia",
+      "oggetto": "Oggetto",
+      "testo": "Testo",
+      "testo_incompleto": "Il testo contiene campi non compilati, scritti fra doppie graffe (per esempio la data del documento): completali prima di inviare.",
+      "ambito": "Chi la vede",
+      "ambito_reparto": "Il reparto",
+      "ambito_personale": "Solo io",
+      "ambito_hint": "Del reparto: la vedono anche i colleghi. Personale: la vedi solo tu.",
+      "ambito_solo_autore": "Lo cambia solo chi ha scritto la mail.",
+      "ambito_senza_reparto": "Non hai un reparto: la mail resta personale.",
+      "allegati": "Allegati",
+      "allega_file": "Allega file",
+      "allega_da_stampe": "Dalle stampe del documento",
+      "allega": "Allega",
+      "origine_stampa": "Stampa",
+      "origine_file": "File",
+      "togli_allegato": "Togli l'allegato",
+      "nessun_allegato": "Nessun allegato.",
+      "esito_inviata": "Mail inviata.",
+      "esito_simulata": "Mail registrata e non spedita: questo ambiente simula l'invio.",
+      "esito_in_invio": "La mail non è partita al primo tentativo: il sistema riprova da sé, e l'esito si vede nelle mail inviate.",
+      "esito_fallita": "La mail non è partita e il sistema non riprova più: controlla il destinatario e invia di nuovo, oppure annullala.",
+      "abbandona_titolo": "Annulla la mail",
+      "abbandona_messaggio": "La mail non è stata inviata. Uscendo la bozza si annulla, con gli allegati aggiunti.",
+      "abbandona_conferma": "Annulla la mail"
+    },
+    "generati": {
+      "invia_email_reason": {
+        "azienda_non_scelta": "Scegli un'azienda: la mail di un documento parte dall'azienda che lo ha emesso.",
+        "fattura_non_inviata_sdi": "La fattura non è ancora stata inviata allo SDI: la stampa si spedisce dopo l'invio.",
+        "senza_file": "La stampa non ha il file: genera un documento nuovo per spedirlo.",
+        "superato": "La stampa è superata: il documento è cambiato dopo. Stampalo di nuovo per spedirlo."
+      }
     }
   },
   "config": {
@@ -6300,8 +6508,8 @@
       "field_context_builder_placeholder": "Seleziona un builder",
       "field_context_builder_unregistered_warn": "Builder non ancora attivo lato backend: la generazione di documenti verra' rifiutata finche' il dominio sorgente non lo registrera'.",
       "field_file_name_pattern": "Pattern nome file",
-      "field_file_name_pattern_placeholder": "es. preventivo-{numero}.pdf",
-      "field_file_name_pattern_hint": "Variabili Python str.format dal context (es. {numero}). Lasciare vuoto per usare il codice template.",
+      "field_file_name_pattern_placeholder": "es. preventivo-{'{'}preventivo[numero]{'}'}.pdf",
+      "field_file_name_pattern_hint": "Segnaposti dai dati del documento, per esempio {'{'}preventivo[numero]{'}'}: se il dato manca, il segnaposto non lascia traccia nel nome. Vuoto: il nome è il codice del modello.",
       "field_is_default": "Template di default per (output, sorgente, emittente)",
       "field_is_default_hint": "Solo un template puo' essere default per la stessa combinazione.",
       "versioni": {
@@ -6409,7 +6617,6 @@
       "your_override": "Il tuo valore",
       "emittente_override": "Valore per l'emittente",
       "scope_label": "Applica a",
-      "scope_user": "Solo a me (personale)",
       "scope_emittente": "Tutta l'azienda (emittente)",
       "scope_categoria_cliente": "Categoria cliente",
       "field_categoria_cliente": "Categoria cliente",
@@ -6422,7 +6629,23 @@
       "level_categoria_cliente": "Categoria cliente",
       "level_user": "Utente",
       "per_tutti": "Uguale per tutti",
-      "per_tutti_hint": "Questo parametro vale per tutti e non si personalizza: lo stabilisce la configurazione del sistema, per cambiarlo ci si rivolge all'amministratore."
+      "per_tutti_hint": "Questo parametro vale per tutti e non si personalizza: lo stabilisce la configurazione del sistema, per cambiarlo ci si rivolge all'amministratore.",
+      "scope_utente": "Un utente",
+      "field_utente": "Utente",
+      "utente_vuoto": "Tu (scegli per indicarne un altro)",
+      "utente_override": "Valore per l'utente scelto",
+      "col_utenti_personalizzati": "Utenti",
+      "col_categorie_personalizzate": "Categorie",
+      "personalizzazioni_utenti": "Utenti con un valore personale",
+      "personalizzazioni_categorie": "Categorie cliente con un valore loro",
+      "personalizzazioni_nessun_utente": "Nessun utente ha un valore personale.",
+      "personalizzazioni_nessuna_categoria": "Nessuna categoria cliente ha un valore suo.",
+      "personalizzazioni_valore": "Valore",
+      "personalizzazioni_modifica": "Ultima modifica",
+      "personalizzazioni_non_attivo": "Disattivato",
+      "personalizzazioni_rimuovi": "Rimuovi il valore",
+      "personalizzazioni_conferma": "Il valore {valore} di «{nome}» verrà tolto: varrà quello del livello successivo. Procedere?",
+      "soglia_hint": "Questo parametro stabilisce che cosa si può fare senza approvazione: lo cambia solo un amministratore."
     },
     "documenti": {
       "tab_modelli": "Modelli documenti",
@@ -6484,6 +6707,8 @@
     },
     "eventi_dominio": {
       "emittibilita_fallita": "Controllo di emittibilità non superato",
+      "lotto_numeri_recuperati": "Lotto riportato in bozza dal recupero dei numeri: fatture senza numero e svuotate",
+      "lotto_testate_sganciate": "Fatture rimaste vuote dopo un recupero dei numeri: uscite dal lotto",
       "lotto_riaperto": "Lotto riportato in lavorazione: documenti cancellati",
       "pipeline_completed": "Giro di fatturazione concluso",
       "pipeline_error": "Giro di fatturazione interrotto per errore",
@@ -6497,7 +6722,13 @@
       "webp": "WebP",
       "gif": "GIF",
       "pdf": "PDF",
-      "css": "CSS"
+      "css": "CSS",
+      "docx": "Word (DOCX)",
+      "doc": "Word (DOC)",
+      "xlsx": "Excel (XLSX)",
+      "xls": "Excel (XLS)",
+      "txt": "Testo (TXT)",
+      "csv": "CSV"
     }
   },
   "lista_config": {
@@ -6512,6 +6743,7 @@
     "colonne_nuove_disponibili": "Personalizza colonne — {n} nuove disponibili",
     "colonna_obbligatoria": "Colonna obbligatoria, sempre visibile.",
     "larghezza_tooltip": "Larghezza colonna in pixel. Vuoto = usa il default.",
+    "ridimensiona_tooltip": "Trascina per cambiare la larghezza, doppio clic per adattarla al contenuto.",
     "sposta_su": "Sposta in alto",
     "sposta_giu": "Sposta in basso",
     "tag_sensibile": "Sensibile",
@@ -6677,6 +6909,33 @@
       "esito_disattiva": "Vettore disattivato",
       "esito_riattiva": "Vettore riattivato"
     },
+    "resellers": {
+      "col_codice": "Codice",
+      "col_ragione_sociale": "Ragione Sociale",
+      "col_id_fiscale": "Id. Fiscale",
+      "col_descrizione": "Descrizione",
+      "col_emittente_fiscale": "Azienda",
+      "col_attivo": "Attivo",
+      "col_obsoleto_dal": "Ritirato dal",
+      "col_data_insert": "Creazione",
+      "col_data_update": "Aggiornamento",
+      "titolo": "Reseller",
+      "nuovo": "Nuovo reseller",
+      "section_soggetto": "Soggetto del reseller",
+      "placeholder_codice": "Vuoto: lo genera il sistema",
+      "search_placeholder": "Cerca per codice, ragione sociale, id fiscale, descrizione",
+      "creato": "Reseller creato",
+      "salvato": "Reseller salvato",
+      "hint_attivo": "Un reseller dato a un cliente non si spegne: si ritira con una data.",
+      "hint_ritiro": "Dal giorno del ritiro il reseller non si dà ai clienti nuovi; chi lo ha già lo tiene. Una data futura programma il ritiro, vuota lo rimette in uso.",
+      "ritirato": "Ritirato",
+      "conferma_disattiva_title": "Disattiva reseller",
+      "conferma_disattiva": "Disattivare il reseller {codice}? Se un cliente lo ha, non si spegne: si ritira con una data.",
+      "conferma_riattiva_title": "Riattiva reseller",
+      "conferma_riattiva": "Riattivare il reseller {codice}?",
+      "esito_disattiva": "Reseller disattivato",
+      "esito_riattiva": "Reseller riattivato"
+    },
     "conti_bancari": {
       "titolo": "Conti bancari",
       "nessun_conto": "Nessun conto bancario",
@@ -6800,10 +7059,11 @@
         "cliente_pa": "La natura scelta non può essere una Pubblica Amministrazione: «Cliente PA» va riportato a No.",
         "split_payment": "La natura scelta non ammette la scissione dei pagamenti: «Split payment» va riportato a No.",
         "titoli_iva": "La natura scelta non ammette {titoli} titoli IVA ancora in vigore: vanno chiusi prima del cambio (data di fine validità).",
-        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che da qui non si vedono: deve chiuderli un amministratore, o l'azienda che li ha ricevuti.",
+        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che con l'azienda di lavoro scelta non si vedono: togli la scelta dell'azienda e chiudili prima (data di fine validità).",
         "dati_societari": "La natura scelta non ha dati societari: vanno eliminati prima del cambio.",
         "indirizzi": "La natura scelta non ammette {indirizzi} indirizzi del soggetto: vanno eliminati prima del cambio.",
-        "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio."
+        "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio.",
+        "ruoli": "La natura scelta non è ammessa per il ruolo {ruolo} del soggetto (ruoli che non la ammettono: {ruoli}): il cambio non si può fare finché il soggetto ha questi ruoli."
       },
       "dati_societari_elimina_blocco": {
         "natura_li_richiede": "La natura del soggetto richiede i dati societari: per eliminarli si cambia prima la natura in una che non li prevede."
@@ -6826,7 +7086,7 @@
       "dati_societari_eliminati": "Dati societari eliminati.",
       "dati_societari_non_previsti": "La natura scelta non prevede i dati societari: vanno eliminati prima del cambio.",
       "verifica_reason": {
-        "senza_conto_azienda": "Il soggetto non ha un conto con la tua azienda: lo verifica l'azienda che lo serve."
+        "senza_conto_azienda": "Il soggetto non ha un conto con la tua azienda: da qui non si verifica."
       },
       "correzione_id_fiscale_reason": {
         "documento_fiscale": "L'identificativo fiscale è già su un documento fiscale: non si corregge più da qui. Se la fattura è ancora in bozza, rigenera il lotto e poi correggi; altrimenti chiedi a un amministratore del software.",
@@ -7151,7 +7411,33 @@
     },
     "email_log": {
       "stato": "Stato",
-      "stato_tutti": "Tutti gli stati"
+      "stato_tutti": "Tutti gli stati",
+      "solo_mie": "Solo le mie"
+    },
+    "anteprima_file": {
+      "titolo": "Anteprima",
+      "vedi": "Vedi",
+      "scarica": "Scarica",
+      "errore": "Non è stato possibile leggere il file.",
+      "non_visibile": "Questo formato non si può vedere qui: scaricalo per aprirlo.",
+      "pdf_non_disegnabile": "Questo browser non mostra i PDF dentro la pagina: scaricalo per aprirlo.",
+      "troncato": "Si vede solo l'inizio del file: scaricalo per leggerlo tutto."
+    },
+    "allegati_spia": "1 allegato | {n} allegati",
+    "email_storico": {
+      "azione": "Email inviate",
+      "titolo": "Email inviate",
+      "titolo_di": "Email inviate a {nome}",
+      "dettaglio_titolo": "Mail",
+      "inviata_il": "Data",
+      "destinatario": "A",
+      "cc": "CC",
+      "tentativi": "Tentativi",
+      "errore": "Errore",
+      "allegati": "Allegati",
+      "nessun_allegato": "Nessun allegato.",
+      "vuoto": "Nessuna mail.",
+      "scegli_azienda": "Scegli un'azienda in alto per vedere la posta d'azienda: senza, si vedono solo le mail di sistema."
     }
   },
   "fattura_lookup": {

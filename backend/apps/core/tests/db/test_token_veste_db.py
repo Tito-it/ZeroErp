@@ -31,6 +31,7 @@ Indice test eseguiti:
 7) ResetPasswordDbTests.test_la_conferma_cambia_la_password_e_toglie_i_freni — e brucia il link
 8) ResetPasswordDbTests.test_password_rifiutata_non_brucia_il_link
 9) ResetPasswordDbTests.test_credenziale_spenta_il_link_non_vale (Q-P26-2)
+10) ResetPasswordDbTests.test_la_mail_si_registra_dopo_la_risposta (B-6) — col servizio vero
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ from apps.core.api.throttling import (
 from apps.core.db.auth_repository import AuthRepository
 from apps.core.db.token_repository import TokenRepository
 from apps.core.services.db_error_fields import structured_db_error_code
+from apps.core.services.email_service import CANALE_CONSOLE, EmailDispatchService
 from apps.core.services.invito_veste import PORTA_OPERATORE, PORTA_PORTALE, InvitoVeste, attiva_veste
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.services.service_errors import ServiceError
@@ -308,7 +310,9 @@ class ResetPasswordDbTests(_TransazioneAnnullata):
 
     # Scopo: La risposta di `password-reset-validate` sul link.
     def _valida(self, token: str) -> bool:
-        r = APIClient().get(f"/api/v1/auth/password-reset-validate/{token}/")
+        r = APIClient().post(
+            "/api/v1/auth/password-reset-validate/", {"token": token}, format="json",
+        )
         self.assertEqual(r.status_code, 200, r.content)
         return r.json()["data"]["valid"]
 
@@ -346,6 +350,20 @@ class ResetPasswordDbTests(_TransazioneAnnullata):
         secondo = self._chiedi(utente.username)
         self.assertIs(self._valida(primo), False)
         self.assertIs(self._valida(secondo), True)
+
+    # Scopo: B-6: dopo la risposta il contesto della richiesta non c'e' piu', e
+    # la mail si registra e si chiude lo stesso. Il canale e' la console: non
+    # parte niente.
+    def test_la_mail_si_registra_dopo_la_risposta(self):
+        utente = self._operatore()
+        servizio = EmailDispatchService()
+        self.email.send_email.side_effect = servizio.send_email
+        with patch.object(EmailDispatchService, "canale_invio", return_value=CANALE_CONSOLE), patch.object(
+            EmailDispatchService, "_send_console",
+        ), patch.object(servizio._repo, "update_log_stato", wraps=servizio._repo.update_log_stato) as esito:
+            self._chiedi(utente.username)
+        self.assertEqual(esito.call_args.args[1], "SIMULATA")
+        self.assertEqual(esito.call_args.kwargs["ambito"], "SISTEMA")
 
     # Scopo: L-4, D-9: il reset si chiede anche con l'email, senza badare alle
     # maiuscole (la regola del DB, `fn_get_auth_user_id_for_email`), e il link

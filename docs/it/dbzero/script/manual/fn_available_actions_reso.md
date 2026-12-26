@@ -1,137 +1,106 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_reso`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
-
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [config.transizioni_stati_reso](/dbzero/config/tabelle/transizioni_stati_reso) ·
-> [vendite.trgfn_resi_guard_transizione](/dbzero/vendite/funzioni/trgfn_resi_guard_transizione) (lato write) ·
-> [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) (mirror)
+> Approfondimento tabelle:
+>
+> * [vendite.resi](/dbzero/vendite/tabelle/resi) — il documento
+> * [config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso) — il vocabolario degli stati: i significati, la nota di stato
+> * [config.transizioni_stati_reso](/dbzero/config/tabelle/transizioni_stati_reso) — la matrice dei passaggi
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_doc_azioni_permesse](/dbzero/script/funzioni/fn_doc_azioni_permesse) — i passaggi manuali che l'utente può fare dallo stato corrente
+> * [vendite.trgfn_resi_guard_transizione](/dbzero/vendite/funzioni/trgfn_resi_guard_transizione) — il guard che rifiuta il passaggio
+> * [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile) — i motivi che spengono l'annullo, gli stessi del verbo
+> * [script.fn_check_reso_merce](/dbzero/script/funzioni/fn_check_reso_merce) — i motivi della merce che spengono la conferma
+> * [script.fn_doc_testata_in_stato](/dbzero/script/funzioni/fn_doc_testata_in_stato) — che cosa della testata si modifica nello stato
+> * [script.fn_available_actions_ddt](/dbzero/script/funzioni/fn_available_actions_ddt) — la capability della bolla, da cui il reso prende la forma
+>
+> Guide:
+>
+> * [Modello del documento di vendita](/guide/modello-documento-di-vendita#6-chi-puo-il-permesso-sul-passaggio) — chi può: il permesso sul passaggio
+> * [Linee guida SQL](/linee-guida-sql) — §12: la capability e le sue regole
 
 ---
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-13)
+La capability del reso di vendita per il dettaglio dell'API: quali passaggi di stato proporre, quali spegnere e perché, se il reso si riconsegna, e che cosa si può ancora modificare.
 
-Capability del reso per il detail API, **data-driven** da `config.transizioni_stati_reso`. È il
-lato-**lettura** simmetrico al guard `trgfn_resi_guard_transizione` (stessa matrice: uno valida, uno
-espone), così il FE **non hardcoda** i pulsanti.
+È il lato lettura del guard dei passaggi del reso: uno valida, l'altra espone, sulla stessa matrice.
 
-`STABLE`, `SECURITY INVOKER`. Ritorna JSONB: `available_actions` (transizioni ammesse col filtro
-`manuale`, ordinate), `can_change_state`, `can_edit_testata`, `can_edit_righe`, `can_riconsegna`,
-`non_editable_fields`, `stato_info_key`, `stato_codice`.
+---
 
-### Gli stati dal vocabolario
+### Le azioni vengono dalla matrice, filtrate dal permesso
 
-La funzione non nomina i codici degli stati: ogni significato viene da una colonna di
-[config.stati_doc_reso](/dbzero/config/tabelle/stati_doc_reso).
+Le azioni sono i passaggi **manuali** della matrice dallo stato corrente, letti da `script.fn_doc_azioni_permesse`: righe vive, `manuale`, con `action_key` e `label_key` nel `meta`.
 
-| Chiave o motivo | Da dove viene |
-| --- | --- |
-| i motivi dell'annullo | l'azione verso lo stato di **annullo** (`is_abortito` della destinazione) |
-| i motivi della merce | l'azione verso lo stato di **emissione** (`emissione` della destinazione): la conferma |
-| `can_edit_righe` | il lock delle righe, [`script.fn_doc_riga_modificabile`](/dbzero/script/funzioni/fn_doc_riga_modificabile)`('vendite.resi_righe', stato)`: la stessa risposta del trigger |
-| `can_riconsegna` | lo stato corrente è quello di **emissione** |
+Un passaggio che porta un'azione di processo sulla sua riga della matrice si **nasconde** a chi non ha l'azione. Uno stato che non lo permette, invece, **spegne** l'azione e dice perché: l'azione resta nell'elenco con `enabled` falso e il primo motivo (`reason`, `reason_key`).
 
-I motivi della merce si calcolano in ogni stato: li legge la sola azione verso lo stato di
-emissione, e da quali stati si conferma lo dice la matrice. Con il seed la conferma parte solo
-dalla bozza.
+Ogni azione porta anche la destinazione col suo codice e la sua descrizione leggibile, se chiede conferma e l'aspetto. Le azioni sono in ordine di destinazione, come le ordina il vocabolario.
 
-`can_riconsegna` è la porta dei tre verbi della riconsegna,
-[`vendite.fn_genera_ddt_riconsegna`](/dbzero/vendite/funzioni/fn_genera_ddt_riconsegna),
-[`vendite.fn_chiudi_riconsegna_reso`](/dbzero/vendite/funzioni/fn_chiudi_riconsegna_reso) e
-[`vendite.fn_riapri_riconsegna_reso`](/dbzero/vendite/funzioni/fn_riapri_riconsegna_reso), che fuori
-dallo stato di emissione rifiutano con `E_RESO_NON_CONFERMATO`. Il drawer del reso accende la
-ri-spedizione da questa chiave, non dal codice CONFERMATO.
+---
 
-Test: `db/pgtap/vendite/test-reso-stati-dal-vocabolario-v1.sql`, con le marche `iniziale` ed
-`emissione` spostate.
+### I motivi, per destinazione, con una precedenza
 
-### ⭐ La transizione ad ANNULLATO si spegne col motivo (20-08-2026, 12-12-2026)
+La funzione non nomina i codici degli stati: ogni significato viene da una colonna del vocabolario. Un'azione è spenta da **una** sola famiglia di motivi, scelta in quest'ordine:
 
-Se un reso si può annullare lo dice
-[script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile), la stessa
-check da cui il verbo `vendite.fn_annulla_reso` solleva il primo motivo. Con un motivo, l'azione
-`annulla` esce spenta col primo e porta l'array intero in `reasons`; per un accredito:
+1. verso lo stato **d'annullo** (`is_abortito`): i motivi di `script.fn_check_reso_annullabile`, la stessa check da cui il verbo d'annullo solleva. Sono il reso già ri-spedito, il reso accreditato e la merce già ripartita, nell'ordine che la check dichiara;
+2. su qualunque passaggio che nel `meta` chiede le righe, se il reso non ha righe attive: il motivo `DOCUMENTO_SENZA_RIGHE`;
+3. verso lo stato di **emissione** (la conferma): i motivi di `script.fn_check_reso_merce`, ciascuno coi suoi valori (la riga, i pezzi indicati, quelli attesi), così il tooltip dice il dato invece di mostrare i segnaposti.
 
-```text
-enabled     = false
-reason      = RESO_CON_ACCREDITI
-reason_key  = vendite.reso.annulla_reason.con_accrediti
-```
+Per l'annullo e per la merce l'azione porta anche l'elenco intero in `reasons`, e il primo motivo si ricava dallo stesso elenco.
 
-Gli altri due motivi sono il reso già ri-spedito (`RESO_RISPEDITO`,
-`vendite.reso.annulla_reason.rispedito`) e la merce già ripartita (`RESO_MERCE_USCITA`,
-`vendite.reso.annulla_reason.merce_uscita`).
+**Perché spenta e non nascosta.** Un accredito, una ri-spedizione, una merce mancante sono stati che cambiano: si disfa l'accredito e l'annullo torna possibile. Nascondere l'azione non direbbe perché; lasciarla accesa manderebbe l'operatore a prendersi il rifiuto.
 
-**Perché disabilitata e non nascosta, e non lasciata accesa.** È la regola di
-[linee-guida-sql §12](/linee-guida-sql) — *permesso ⇒ nascondi, **stato** ⇒
-disabilita col motivo*: avere un accredito è uno **stato che cambia**, si disfa
-l'accredito e l'annullo torna possibile. Nasconderla non direbbe perché;
-lasciarla accesa manderebbe l'operatore a prendersi un 409 in faccia.
+⚠️ La check gira con i permessi di chi chiama, come la capability. Le tabelle che guarda hanno la sicurezza di riga dell'azienda, la stessa del reso: chi legge il reso legge anche ciò che la check guarda.
 
-⭐ **Il pulsante e il verbo leggono la stessa check.** Fino al 2026-12-12 la capability aveva
-una copia dell'`EXISTS` del verbo, e il verbo rifiutava anche il reso ri-spedito e lo storno di
-una merce già ripartita, col pulsante acceso. I pgTAP `test-annulla-reso-gate-accredito-v1` e
-`test-check-reso-annullabile-v1` verificano il pulsante e il verbo nello stesso file.
+---
 
-⭐ **Niente flag di testata `ha_accrediti`**, che era la richiesta iniziale del
-BE: la terna `enabled`/`reason`/`reason_key` esiste **per azione** ed è già letta
-dal frontend, mentre un flag di documento spegnerebbe anche le transizioni che
-non c'entrano.
+### Che cosa dice, oltre alle azioni
 
-⚠️ **La check gira con i permessi di chi chiama**, come la capability. Le righe del reso, i
-ponti di ri-spedizioni e accrediti e i movimenti hanno la sicurezza di riga dell'azienda, la
-stessa del reso: chi legge il reso legge anche ciò che la check guarda. Se un domani una di queste
-tabelle avesse un perimetro più stretto del reso, chi non la vede leggerebbe «nessun motivo» e si
-troverebbe il bottone acceso: lì servirebbe una lettura da proprietario, non un `COALESCE`.
+* `can_change_state` — vero se c'è almeno un'azione, anche spenta: la barra compare per mostrare il pulsante grigio col suo motivo.
+* `can_edit_testata` e `non_editable_fields` — le colonne ferme sempre, poi quelle del montaggio del lucchetto di testata, lette da `script.fn_doc_testata_in_stato`, comprese quelle di una regola condizionale che vale per questo reso.
+* `can_edit_righe` — dal lucchetto delle righe, la stessa risposta del trigger.
+* `can_riconsegna` — lo stato corrente è quello di emissione. È la porta dei tre verbi della riconsegna, che fuori da quello stato rifiutano: il drawer accende la ri-spedizione da questa chiave, non dal codice dello stato.
+* `stato_info_key` — la nota che lo stato dichiara nel suo `meta`.
+* `stato_codice` — il codice interno dello stato corrente.
 
-**Precedenza fra motivi**: lo **specifico** batte il generico — i motivi dell'annullo, poi
-`requires_righe`, poi la merce (la «Conferma»). Fra i motivi dell'annullo l'ordine lo dichiara la
-check: ri-spedito, accreditato, merce. Oggi non si incontrano (le
-transizioni `annulla` non dichiarano `requires_righe`, un reso con accrediti ha
-per forza righe, e la check della merce con zero righe non parla), ma un ordine
-non scritto è un ordine che il prossimo cambia senza accorgersene. Per questo la
-precedenza è scritta **una volta**, nelle condizioni calcolate per ogni
-transizione, e la leggono tutti e quattro i campi: `enabled`, `reason`,
-`reason_key` e `reasons`.
+Rispetto alla bolla mancano il push verso la commessa e il blocco `pdf`: il reso non va alla commessa e non passa dal motore di stampa.
 
-### La «Conferma» porta i motivi interi (14-10-2026)
+Restituisce `NULL` se il reso non si legge.
 
-Quando a spegnere la «Conferma» è la merce (magazzino mancante, rientri
-incompleti, rientro oltre l'uscito…), l'azione porta anche **`reasons`**:
-l'elenco dei motivi di
-[`script.fn_check_reso_merce`](/dbzero/script/funzioni/fn_check_reso_merce), ciascuno
-coi suoi **`valori`**. È la stessa forma della «Emetti» della bolla, e il frontend
-la legge già per tutti i documenti: con i valori il tooltip dice «Riga 2 del
-reso: indicati 0 pezzi su 4» invece di mostrare i segnaposti `{0}`, `{1}`, `{2}`.
-Il primo motivo (`reason`, `reason_key`) si ricava dallo stesso elenco, così le
-due letture non possono separarsi. La chiave `reasons` c'è sempre e vale `null`
-quando a spegnere l'azione non è la merce. Brief
-`brief-db-reso-motivi-conferma-con-valori`.
+---
 
-### Mirror RIDOTTO del DDT
+### ⚠️ Che cosa oggi non copre
 
-Rispetto a `fn_available_actions_ddt` **omette** `push_commessa` (nessun push reso in questa slice) e
-il blocco `pdf` (i resi sono fuori dal motore stampa). Copia solo matrice→azioni + capability di
-editing.
+* `reasons` vale nullo quando a spegnere l'azione è la mancanza di righe e quando l'azione è accesa, invece di un elenco (vuoto o col motivo). Nelle capability di ordine, preventivo, contratto e offerta `reasons` è sempre un elenco.
+* La precedenza fra i motivi (annullo, righe, merce) è diversa da quella di ordine e preventivo (annullo, emissione, righe), quindi il primo motivo mostrato non segue una regola comune.
+* `can_change_state` conta anche le azioni spente, come la regola delle capability chiede; commessa e lotto contano solo quelle accese e il preventivo non emette la chiave: la stessa chiave ha tre significati fra i documenti.
 
-## Rev 2026-10-10 — la testata letta dal montaggio
+---
 
-`non_editable_fields` e `can_edit_testata` non sono più scritti nella funzione: li legge dal
-montaggio del lock di testata
-[`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato). Restano
-nella capability solo le colonne «sempre» (valide anche in bozza); dopo vengono quelle che il
-lock blocca nello stato. Fuori bozza `can_edit_testata` è vero negli stati in cui una colonna
-resta aperta (le note di un documento vivo, i dati di trasporto della bolla), falso a documento
-chiuso. Brief `brief-db-testata-dopo-emissione`, fase 2.
+### Test
 
-## Rev 2026-12-06 — le regole condizionali del documento
+* `db/pgtap/vendite/test-reso-stati-dal-vocabolario-v1.sql` — gli stati letti dal vocabolario, con le marche `iniziale` ed `emissione` spostate.
+* `db/pgtap/vendite/test-annulla-reso-gate-accredito-v1.sql`, `db/pgtap/vendite/test-check-reso-annullabile-v1.sql` — il pulsante e il verbo d'annullo, nello stesso file.
+* `db/pgtap/script/test-available-actions-requires-righe-v1.sql` — il motivo «senza righe».
 
-La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
-l'id del documento. Il lucchetto di colonna lo legge
-[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
-oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
-`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
-`brief-db-immutabilita-parla-per-prima` §10.12.
+---
+
+### Note di migrazione
+
+* 2026-07-13 — nasce, sul modello della capability della bolla, senza push né stampa.
+* 2026-08-20 — l'annullo si spegne col motivo dell'accredito.
+* 2026-10-10 — testata e colonne ferme lette dal montaggio del lucchetto.
+* 2026-10-14 — la conferma porta i motivi della merce interi, coi loro valori.
+* 2026-10-27 — i passaggi permessi arrivano da `script.fn_doc_azioni_permesse`, col permesso sul passaggio.
+* 2026-12-06 — `non_editable_fields` comprende le regole condizionali che valgono per il documento.
+* 2026-12-12 — l'annullo legge la stessa check del verbo, al posto di una copia della sua condizione.
+
+---
+
+{% include-markdown "signature-core.md" %}

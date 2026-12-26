@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_fonte_porta_quantita.md" %}
 # ⚙️ Funzione `fn_fonte_porta_quantita`
 
 ```sql

@@ -26,16 +26,12 @@ import { etichettaColonna } from '../utils/i18nLabel'
 import { DRAWER_WIDTH, MANAGE_ICONS } from '../constants'
 import { useConfirmAction } from '../composables/useConfirmAction'
 import { useDrawerFormPreserve, valoriUguali } from '../composables/useDrawerFormPreserve'
+import { LIMITI_LARGHEZZA_COLONNA } from '../composables/useRidimensionaColonne'
 import { misuraPerViewport, misureOpzioni } from '../misurePagina'
 import { ORIGINE_PREFERENZA } from '../preferenzaPerChiave'
 
 
 const { confirmAction } = useConfirmAction()
-
-// Limiti UX per la larghezza colonna in pixel. Coerenti con i tipici
-// `larghezza_default` del catalogo (40-300 px) ma con margine ampio per
-// colonne future (testi lunghi, json render). Step 20 = scatto naturale.
-const _LARGHEZZA_LIMITS = { min: 40, max: 800, step: 20 }
 
 const props = defineProps({
   visible: { type: Boolean, required: true },
@@ -276,9 +272,9 @@ function onReset() {
             <InputNumber
               :model-value="col.larghezza"
               :placeholder="String(col._meta?.larghezza_default ?? '')"
-              :min="_LARGHEZZA_LIMITS.min"
-              :max="_LARGHEZZA_LIMITS.max"
-              :step="_LARGHEZZA_LIMITS.step"
+              :min="LIMITI_LARGHEZZA_COLONNA.min"
+              :max="LIMITI_LARGHEZZA_COLONNA.max"
+              :step="LIMITI_LARGHEZZA_COLONNA.step"
               show-buttons
               button-layout="horizontal"
               :input-style="{ width: '54px' }"

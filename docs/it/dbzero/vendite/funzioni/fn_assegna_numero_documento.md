@@ -18,6 +18,7 @@ CREATE OR REPLACE FUNCTION vendite.fn_assegna_numero_documento(p_famiglia_docume
 AS $function$
 DECLARE
     v_registro vendite.registri_fatturazione.id%TYPE;
+    v_codice   vendite.registri_fatturazione.codice%TYPE;
     v_serie    vendite.registri_fatturazione.serie_default%TYPE;
     v_prefisso vendite.registri_fatturazione.prefisso%TYPE;
     v_suffisso vendite.registri_fatturazione.suffisso%TYPE;
@@ -79,10 +80,32 @@ BEGIN
     --    v_len NULL, COALESCE a 7 per tutti — giusto per caso su
     --    DDT, ordini e resi, e SBAGLIATO sulla commessa, che ne
     --    vuole 9. Un codice piu' corto, senza un errore.
-    SELECT r.prefisso, r.suffisso, r.lunghezza_numero, r.anno_nel_numero
-      INTO v_prefisso, v_suffisso, v_len, v_anno_in
+    SELECT r.codice, r.prefisso, r.suffisso, r.lunghezza_numero, r.anno_nel_numero
+      INTO v_codice, v_prefisso, v_suffisso, v_len, v_anno_in
       FROM vendite.registri_fatturazione r
      WHERE r.id = v_registro;
+
+    -- 4-bis) Il progressivo deve stare nelle cifre del registro.
+    -- ⛔ La composizione completa con lpad, che TAGLIA cio' che non
+    --   entra: con sette cifre, dopo 9999999 uscirebbe 1000000, un
+    --   numero gia' consegnato. Ci si ferma prima di comporlo, come
+    --   script.fn_generate_codice coi codici. L'errore annulla la
+    --   transazione, e con lei il passo del contatore.
+    IF length(v_num::text) > v_len THEN
+        PERFORM script.fn_log_and_raise_error(
+            'vendite', 'fn_assegna_numero_documento',
+            'E_NUMERO_DOCUMENTO_CIFRE_ESAURITE',
+            jsonb_build_object('registro_id',        v_registro,
+                               'famiglia_documento', p_famiglia_documento,
+                               'anno',               v_anno,
+                               'serie',              v_serie,
+                               'numero',             v_num,
+                               'lunghezza_numero',   v_len),
+            NULL::uuid,
+            v_codice::text,
+            v_num::text,
+            v_len::text);
+    END IF;
 
     -- 5) La composizione, dalla funzione pura.
     --
@@ -120,7 +143,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_assegna_numero_documento(p_famiglia_documento character varying, p_emittente_soggetto_ruolo_id bigint, p_data date, p_documento_id bigint, p_utility_id integer, p_corpo text, p_serie character varying)
-IS 'I SEI PASSI che ogni documento numerato su un registro deve fare, in una sede sola: risolve il registro, ricava l''anno dalla data del documento, chiede il progressivo al motore, legge il formato e compone. Torna (registro_id, anno, progressivo, numero, serie). ⭐ La SERIE risolta esce perche'' chi ha quella colonna deve scriverla: e'' la stessa che entra nella chiave del contatore, e risolverla due volte con due COALESCE diversi e'' il modo in cui il contatore e la UNIQUE cominciano a guardare sezionali diversi. ⛔ Prima stavano in QUATTRO funzioni identiche — vendite.trgfn_ddt_gen_numero_emesso, trgfn_ordini_gen_numero, trgfn_resi_gen_numero e fn_get_or_create_commessa — verificato il 2026-08-31: gli stessi sei passi, ognuno per conto proprio. ⚠️ Una correzione alla composizione andava fatta in quattro posti, e chi ne dimenticava uno produceva un difetto MUTO: un documento formattato diverso dagli altri, che nessun vincolo respinge. ⭐ TORNA ANCHE `progressivo` e non solo `numero`, ed e'' cio'' che permette alla commessa di usare la stessa funzione: il suo codice porta sigla e anno DENTRO la stringa, quindi passa quei due pezzi come `corpo` — vuoto per gli altri tre. ⚠️ COSA NON FA, ed e'' deliberato: non decide QUANDO. Il momento e'' l''unica cosa che distingue davvero i quattro documenti (DDT a EMESSO, resi a CONFERMATO, ordini e commessa alla creazione) e resta nel trigger di ciascuno — centralizzare anche quello significherebbe mettere in una funzione la sola cosa che non e'' comune. ⭐ IL FORMATO VIENE TUTTO DAL REGISTRO, in una lettura sola: prefisso, suffisso e lunghezza sono l''EFFETTIVO del sezionale; i DEFAULT con cui un registro nasce stanno in vendite.famiglie_documento. ⛔ Dal 20260831-41 al 20260831-54 la LUNGHEZZA si leggeva invece da config.sistema_codici: quando il 20260831-53 ne ha tolto le quattro righe la SELECT ha smesso di trovarne, v_len e'' rimasta NULL e il COALESCE della composizione ha dato 7 a tutti — giusto per caso su DDT, ordini e resi, e SBAGLIATO sulla commessa, che ne vuole 9 (CMM-ACME-2026-0000007 invece di CMM-ACME-2026-000000007). Nessun errore, nessun vincolo violato: solo un codice piu'' corto, e la forma e'' proprio cio'' che separa i codici nuovi dal pregresso. ⚠️ LA LEZIONE: le preCondition del 20260831-53 verificavano che la sede NUOVA fosse popolata e nessuna chiedeva CHI LEGGE ancora quella vecchia — prima di cancellare una fonte si censiscono i suoi lettori (pg_proc.prosrc e i file pgTAP), non l''inventario del sostituto. ⛔ Usa l''INVOLUCRO fn_get_registro_documento e non il lettore: qui si scrive, e un emittente senza registro deve fermare. ⚠️ SECURITY DEFINER: legge il registro, e chi la chiama e'' un trigger che gira sotto RLS. Piano: brief-db-prefisso-sul-registro-e-allineamento-contatori, P-15.';
+IS 'I passi che ogni documento numerato su un registro fa, in una sede sola: risolve il registro, ricava l''anno dalla data del documento, chiede il progressivo al motore, legge la forma del numero e compone. Torna (registro_id, anno, progressivo, numero, serie). La serie esce risolta perche'' e'' la stessa che entra nella chiave del contatore, e chi ha quella colonna la scrive. Il progressivo esce anche nudo: la commessa passa sigla e anno come corpo. La forma (prefisso, suffisso, cifre, anno nel numero) viene tutta dal registro. ⛔ Un progressivo con piu'' cifre di lunghezza_numero solleva E_NUMERO_DOCUMENTO_CIFRE_ESAURITE prima di comporre: tagliato ripeterebbe un numero gia'' consegnato. Non decide quando numerare: il momento resta nel trigger di ciascun documento. Usa l''involucro fn_get_registro_documento: un emittente senza registro ferma. SECURITY INVOKER: legge registri e contatori, che non hanno la RLS.';
 ```
 
 </div>

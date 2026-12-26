@@ -68,7 +68,7 @@ le PR #483 … #485, il giro 5 lato DB con la #487.
 > D1 … D20 del dominio: qui si completano o si revocano, e si marcano là alla chiusura (§23). Non si riaprono D4
 > (abbinamento automatico) né D6 (import del flusso).
 > [collaudo-in-app-incassi-distinte-e-sistemazioni](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md): il copione a video.
-> [piano-be-fe-distinta-ricerca-rate](../../work-in-progress/piano-be-fe-distinta-ricerca-rate.md): nessun punto in comune.
+> [piano-be-fe-distinta-ricerca-rate](piano-be-fe-distinta-ricerca-rate.md): nessun punto in comune.
 > [registro-residui-aperti](../../work-in-progress/registro-residui-aperti.md): su quale documento si può registrare un incasso (Q-4, si aspetta
 > SDI) resta là.
 > [brief-db-immutabilita-parla-per-prima](brief-db-immutabilita-parla-per-prima.md), archiviato: ha il

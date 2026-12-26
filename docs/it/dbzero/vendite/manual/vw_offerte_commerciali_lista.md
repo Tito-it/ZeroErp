@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_offerte_commerciali_lista`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -166,7 +166,7 @@ piu' nessuno stato** — il significato di `SUPERATA` sta ora dove stanno gia'
 * **Flag revisione**: **`is_attiva`**, **`is_superata`**, **`is_abortito`**, **`has_next_revisione`**
 * **Stato**: `stato_doc_offerta_id`, **`stato_codice_interno`** (severity Tag FE), `stato_descrizione`
 * **Scadenza**: **`is_scaduta`** (badge FE: validità passata e nessun esito, la regola intera)
-* **PDF**: **`pdf_mode`**, in ultima posizione, da `config.stati_doc_offerte.pdf_mode`: la lista
+* **PDF**: **`pdf_mode`**, da `config.stati_doc_offerte.pdf_mode`: la lista
   accende il PDF dove è `ARCHIVE`, come la lista degli ordini, senza confrontare il codice della
   bozza
 * **Cliente (via istanza)**: `billing_account_id`, **`ba_codice`**, `soggetto_id`, **`ragione_sociale_completa`**, **`id_fiscale_univoco_cf_piva`**
@@ -175,6 +175,8 @@ piu' nessuno stato** — il significato di `SUPERATA` sta ora dove stanno gia'
 * **Listino**: `listino_id`, **`listino_codice`**, `listino_versione_id`, **`listino_versione_codice`**
 * **Variazione globale**: `tipo_variazione_globale`, `valore_variazione_globale`
 * **Valuta**: `valuta_id`, `valuta_codice`
+* **Data del documento**: **`data`**, in coda alla vista: c'è anche in bozza. `data_emissione` è
+  l'istante in cui l'offerta è stata emessa, vuoto in bozza
 * **Validità / ciclo vita**: **`validita_dal`**, `validita_al`, **`data_emissione`**, `data_accettazione`, `data_rifiuto`, `data_annullamento`
 * **Audit**: `data_insert`, `user_insert`
 

@@ -130,7 +130,8 @@ class PermissionResolverIsSuperAdminTests(TestCase):
 
 
 class PermissionResolverRuoloApplicativoTests(TestCase):
-    """Test per get_ruolo_applicativo — la sola GUC della sessione."""
+    """Test per get_ruolo_applicativo — la veste della sessione, letta dalla
+    sede del DB (`script.fn_ruolo_applicativo_di_sessione`)."""
 
     # Scopo: GUC popolato ritorna il valore senza query identita.
     @patch(_CONN)
@@ -138,9 +139,12 @@ class PermissionResolverRuoloApplicativoTests(TestCase):
         cursor = _setup_cursor(mock_conn, ("OPERATORE",))
         result = PermissionResolver.get_ruolo_applicativo(_mock_user())
         self.assertEqual(result, "OPERATORE")
-        # Prima esecuzione: SELECT NULLIF(current_setting(...)); ritorna
-        # il valore gia' popolato, fallback non eseguito.
+        # Una domanda sola, alla sede della veste: il backend non legge la
+        # GUC da se' (brief-db-revisione-script §7, Q-S-2).
         self.assertEqual(cursor.execute.call_count, 1)
+        sql = cursor.execute.call_args_list[0][0][0]
+        self.assertIn("script.fn_ruolo_applicativo_di_sessione", sql)
+        self.assertNotIn("current_setting", sql)
 
     # Scopo: GUC vuota -> None, e nessuna seconda domanda al DB: il ripiego
     #        sulla tabella delle vesti e' ritirato (2026-12-04). Senza sessione
@@ -487,9 +491,10 @@ class PermissionResolverUnitaOrganizzativaTests(TestCase):
 
 
 class PermissionResolverHasProfiloTests(TestCase):
-    """Test per area_configurata — l'eccezione d'area o l'ereditato
-    (`fn_get_permessi_ereditati_aree`, veste OPERATORE). Le due gambe sul DB
-    vero: `core/tests/db/test_area_configurata_db.py`."""
+    """Test per area_configurata — la colonna `scelto` della sede della catena
+    d'area (`fn_get_permessi_effettivi_aree`): l'eccezione d'area o
+    l'ereditato della veste OPERATORE. Le due gambe sul DB vero:
+    `core/tests/db/test_area_configurata_db.py`."""
 
     # Scopo: Esiste un profilo applicabile per l'area -> True.
     @patch(_CONN)
@@ -499,13 +504,19 @@ class PermissionResolverHasProfiloTests(TestCase):
             _mock_user(), "vendite"
         )
         self.assertTrue(result)
-        # ⛔ La query legge il passo 4 del resolver, non la raccolta
-        # dei profili senza veste: con `fn_get_profili_accesso_applicabili`
-        # a 1 argomento un operatore multi-veste conterebbe anche il
-        # profilo PORTALE della veste cliente (D-1).
-        sql = cursor.execute.call_args[0][0]
-        self.assertIn("script.fn_get_permessi_ereditati_aree", sql)
+        # ⛔ La query legge la sede della catena d'area, e nient'altro: ne'
+        # le due tabelle per conto suo (sarebbe una seconda scrittura della
+        # regola), ne' la raccolta dei profili senza veste — con
+        # `fn_get_profili_accesso_applicabili` a 1 argomento un operatore
+        # multi-veste conterebbe anche il profilo PORTALE della veste
+        # cliente (D-1).
+        sql, params = cursor.execute.call_args[0]
+        self.assertIn("script.fn_get_permessi_effettivi_aree", sql)
+        self.assertIn("scelto", sql)
+        self.assertNotIn("user_override_aree", sql)
+        self.assertNotIn("fn_get_permessi_ereditati_aree", sql)
         self.assertNotIn("fn_get_profili_accesso_applicabili", sql)
+        self.assertEqual(params[1], "vendite")
 
     # Scopo: Nessun profilo applicabile per l'area -> False.
     @patch(_CONN)

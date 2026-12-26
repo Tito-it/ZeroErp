@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_veste_della_sessione.md" %}
 # ⚙️ Funzione `fn_veste_della_sessione`
 
 ```sql

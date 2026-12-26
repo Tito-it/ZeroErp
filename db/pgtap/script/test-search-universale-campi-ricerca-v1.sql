@@ -35,7 +35,7 @@
 --  - ⭐ I test 3, 5 e 8 sono quelli che distinguono il corpo nuovo dal vecchio:
 --    col vecchio ogni campo era sempre acceso.
 --
--- ⛔ LA FIXTURE SI COSTRUISCE: un soggetto RE (nessuna entita_esistenza: si
+-- ⛔ LA FIXTURE SI COSTRUISCE: un soggetto VE (nessuna entita_esistenza: si
 --   vede se esiste) e un cliente, ciascuno col suo termine. Codice e CF si
 --   leggono dalla riga costruita: i test chiedono se QUEL soggetto-ruolo c'e',
 --   non quante righe tornano (altri soggetti possono avere codici simili).
@@ -61,14 +61,14 @@ CREATE TEMP TABLE _ruoli ON COMMIT DROP AS
 SELECT tr.codice_interno, tr.id FROM config.tipi_ruoli tr;
 
 -- ============================================================
--- Fixture: un soggetto RE e un cliente
+-- Fixture: un soggetto VE e un cliente
 -- ============================================================
 -- ⚠️ Costruire e leggere in due istruzioni: una JOIN nella stessa SELECT del
 --   builder non vede la riga che il builder crea.
 CREATE TEMP TABLE _re_sr ON COMMIT DROP AS
 SELECT dbops.fn_pgtap_crea_soggetto_ruolo(
            dbops.fn_pgtap_crea_soggetto_pg('ZQCAMPIRE § pgTAP campi ricerca'),
-           'RE'::character varying) AS sr_id;
+           'VE'::character varying) AS sr_id;
 
 CREATE TEMP TABLE _re ON COMMIT DROP AS
 SELECT x.sr_id, s.codice, s.id_fiscale_univoco_cf_piva AS cf
@@ -110,22 +110,22 @@ SELECT is(
 -- ============================================================
 -- 2-8) I campi
 -- ============================================================
-SELECT ok(pg_temp.trova((SELECT cf FROM _re), 'RE', (SELECT sr_id FROM _re), NULL),
+SELECT ok(pg_temp.trova((SELECT cf FROM _re), 'VE', (SELECT sr_id FROM _re), NULL),
     '2. p_campi_ricerca NULL: tutti e tre i campi, il CF trova (il comportamento di prima)');
 
-SELECT ok(NOT pg_temp.trova((SELECT cf FROM _re), 'RE', (SELECT sr_id FROM _re),
+SELECT ok(NOT pg_temp.trova((SELECT cf FROM _re), 'VE', (SELECT sr_id FROM _re),
                             ARRAY['ragione_sociale_completa']),
     '3. solo ragione sociale: il CF non trova');
 
-SELECT ok(pg_temp.trova((SELECT cf FROM _re), 'RE', (SELECT sr_id FROM _re),
+SELECT ok(pg_temp.trova((SELECT cf FROM _re), 'VE', (SELECT sr_id FROM _re),
                         ARRAY['id_fiscale_univoco']),
     '4. solo CF: il CF trova');
 
-SELECT ok(NOT pg_temp.trova('ZQCAMPIRE', 'RE', (SELECT sr_id FROM _re),
+SELECT ok(NOT pg_temp.trova('ZQCAMPIRE', 'VE', (SELECT sr_id FROM _re),
                             ARRAY['id_fiscale_univoco']),
     '5. solo CF: la ragione sociale non trova');
 
-SELECT ok(pg_temp.trova((SELECT codice FROM _re), 'RE', (SELECT sr_id FROM _re),
+SELECT ok(pg_temp.trova((SELECT codice FROM _re), 'VE', (SELECT sr_id FROM _re),
                         ARRAY['soggetto_codice']),
     '6. solo codice: il codice del soggetto trova');
 
@@ -145,20 +145,20 @@ SELECT ok(NOT pg_temp.trova((SELECT ba_codice FROM _cl), 'CL', (SELECT sr_id FRO
 SELECT is(
     (SELECT count(*)::int
        FROM script.fn_search_soggetti_universale(
-                'ZQCAMPIRE', (SELECT id FROM _ruoli WHERE codice_interno = 'RE'),
+                'ZQCAMPIRE', (SELECT id FROM _ruoli WHERE codice_interno = 'VE'),
                 50, 0, NULL, 'ASC', ARRAY[]::text[])),
     0,
     '9. elenco vuoto: nessuna colonna accesa, nessuna riga');
 
 SELECT throws_like(
     format($q$SELECT * FROM script.fn_search_soggetti_universale('ZQCAMPIRE', %s, 50, 0, NULL, 'ASC', ARRAY['utility_list'])$q$,
-           (SELECT id FROM _ruoli WHERE codice_interno = 'RE')),
+           (SELECT id FROM _ruoli WHERE codice_interno = 'VE')),
     '%campo di ricerca non ammesso: utility_list%',
     '10. un campo fuori whitelist -> E_SCRIPT_CHIAMATA_NON_VALIDA');
 
 SELECT throws_like(
     format($q$SELECT * FROM script.fn_search_soggetti_universale('ZQCAMPIRE', %s, 50, 0, NULL, 'ASC', ARRAY[NULL, 'soggetto_codice'])$q$,
-           (SELECT id FROM _ruoli WHERE codice_interno = 'RE')),
+           (SELECT id FROM _ruoli WHERE codice_interno = 'VE')),
     '%campo di ricerca non ammesso: NULL%',
     '11. un elemento NULL -> E_SCRIPT_CHIAMATA_NON_VALIDA');
 
@@ -169,7 +169,7 @@ SELECT throws_like(
 --   la soglia della lista 113 sta nel catalogo (ricerca_min_caratteri) e la
 --   giudica il chiamante. Fino al 2026-11-01 il corpo rifiutava ogni termine
 --   sotto i 3 caratteri: questo test distingue il corpo nuovo dal vecchio.
-SELECT ok(pg_temp.trova('§', 'RE', (SELECT sr_id FROM _re), ARRAY['ragione_sociale_completa']),
+SELECT ok(pg_temp.trova('§', 'VE', (SELECT sr_id FROM _re), ARRAY['ragione_sociale_completa']),
     '12. un termine di un carattere trova: la soglia non e'' della funzione');
 
 SELECT * FROM finish();

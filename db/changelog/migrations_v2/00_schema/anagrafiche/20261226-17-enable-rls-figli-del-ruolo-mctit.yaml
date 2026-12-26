@@ -1,0 +1,181 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CONTATTI, INDIRIZZI E CONTI SEGUONO IL RUOLO CLIENTE, ANCHE NEL DATABASE
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# La regola e' quella che il backend applica gia' (D-VS-3): i figli del ruolo cliente si
+# vedono se e' visibile un suo billing account; gli altri ruoli, e i contatti del soggetto, da
+# ogni azienda. Tre policy per tabella, che si sommano in OR (§10.2): l'operatore, chiunque per
+# cio' che non e' del ruolo cliente, la veste CLIENTE sul suo ruolo.
+# La RLS si accende dopo i lettori: guard (-06 … -09), risolutori (-10 … -13), viste (-16).
+# FORCE resta spento (§10.5). Le madri di storico passano a RISERVATO dal CSV (-14).
+# Non cambiano: anagrafiche.conti_bancari (l'IBAN), i dati del soggetto, istanze_utilities.
+# Rollback: la RLS si spegne e le policy si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261226-17-enable-rls-figli-del-ruolo-mctit.yaml
+
+  - changeSet:
+      id: 20261226-17-enable-rls-figli-del-ruolo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Row level security su anagrafiche.contatti, indirizzi e soggetti_ruoli_conti_bancari: i figli del
+        ruolo cliente seguono il ruolo.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid IN ('anagrafiche.contatti'::regclass, 'anagrafiche.indirizzi'::regclass,
+                               'anagrafiche.soggetti_ruoli_conti_bancari'::regclass)
+                 AND c.relrowsecurity;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_contatti_ef_whitelist ON anagrafiche.contatti
+                  FOR ALL
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.contatti.rls_contatti_ef_whitelist') = 'OPERATORE')
+                      AND script.fn_scope_ruolo_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.contatti.rls_contatti_ef_whitelist'))),
+                              script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id)))
+                  WITH CHECK (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.contatti.rls_contatti_ef_whitelist') = 'OPERATORE')
+                      AND script.fn_scope_ruolo_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.contatti.rls_contatti_ef_whitelist'))),
+                              script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id)));
+
+              CREATE POLICY rls_contatti_non_cliente ON anagrafiche.contatti
+                  FOR ALL
+                  USING (NOT script.fn_e_ruolo_cliente(soggetto_ruolo_id))
+                  WITH CHECK (NOT script.fn_e_ruolo_cliente(soggetto_ruolo_id));
+
+              CREATE POLICY rls_contatti_self_ownership ON anagrafiche.contatti
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.contatti.rls_contatti_self_ownership') = 'CLIENTE')
+                      AND script.fn_scope_sr_perimetro(
+                              (SELECT script.fn_get_identita_sr_perimetro(
+                                          script.fn_identita_di_sessione('anagrafiche.contatti.rls_contatti_self_ownership'),
+                                          ARRAY['CLIENTE'::config.ruolo_applicativo])),
+                              soggetto_ruolo_id));
+
+              ALTER TABLE anagrafiche.contatti ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_contatti_ef_whitelist ON anagrafiche.contatti IS
+                'Il contatto del ruolo cliente segue il ruolo: l''operatore lo vede e lo scrive se un billing account del ruolo e'' di un''azienda del suo perimetro (script.fn_get_emittenti_scope_sr_ids, calcolato una volta per istruzione). Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.';
+              COMMENT ON POLICY rls_contatti_non_cliente ON anagrafiche.contatti IS
+                'Fuori dal ruolo cliente non c''e'' un''azienda: i contatti del solo soggetto e quelli degli altri ruoli si vedono e si scrivono da ogni sessione. Un ruolo mancante o inesistente passa di qui, e lo rifiuta il vincolo.';
+              COMMENT ON POLICY rls_contatti_self_ownership ON anagrafiche.contatti IS
+                'Veste CLIENTE, in sola lettura: il contatto del ruolo a cui appartiene la veste.';
+
+              CREATE POLICY rls_indirizzi_ef_whitelist ON anagrafiche.indirizzi
+                  FOR ALL
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.indirizzi.rls_indirizzi_ef_whitelist') = 'OPERATORE')
+                      AND script.fn_scope_ruolo_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.indirizzi.rls_indirizzi_ef_whitelist'))),
+                              script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id)))
+                  WITH CHECK (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.indirizzi.rls_indirizzi_ef_whitelist') = 'OPERATORE')
+                      AND script.fn_scope_ruolo_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.indirizzi.rls_indirizzi_ef_whitelist'))),
+                              script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id)));
+
+              CREATE POLICY rls_indirizzi_non_cliente ON anagrafiche.indirizzi
+                  FOR ALL
+                  USING (NOT script.fn_e_ruolo_cliente(soggetto_ruolo_id))
+                  WITH CHECK (NOT script.fn_e_ruolo_cliente(soggetto_ruolo_id));
+
+              CREATE POLICY rls_indirizzi_self_ownership ON anagrafiche.indirizzi
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.indirizzi.rls_indirizzi_self_ownership') = 'CLIENTE')
+                      AND script.fn_scope_sr_perimetro(
+                              (SELECT script.fn_get_identita_sr_perimetro(
+                                          script.fn_identita_di_sessione('anagrafiche.indirizzi.rls_indirizzi_self_ownership'),
+                                          ARRAY['CLIENTE'::config.ruolo_applicativo])),
+                              soggetto_ruolo_id));
+
+              ALTER TABLE anagrafiche.indirizzi ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_indirizzi_ef_whitelist ON anagrafiche.indirizzi IS
+                'L''indirizzo del ruolo cliente segue il ruolo: l''operatore lo vede e lo scrive se un billing account del ruolo e'' di un''azienda del suo perimetro (script.fn_get_emittenti_scope_sr_ids, calcolato una volta per istruzione). Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.';
+              COMMENT ON POLICY rls_indirizzi_non_cliente ON anagrafiche.indirizzi IS
+                'Fuori dal ruolo cliente non c''e'' un''azienda: gli indirizzi degli altri ruoli si vedono e si scrivono da ogni sessione. Un ruolo mancante o inesistente passa di qui, e lo rifiuta il vincolo.';
+              COMMENT ON POLICY rls_indirizzi_self_ownership ON anagrafiche.indirizzi IS
+                'Veste CLIENTE, in sola lettura: l''indirizzo del ruolo a cui appartiene la veste.';
+
+              CREATE POLICY rls_soggetti_ruoli_conti_bancari_ef_whitelist ON anagrafiche.soggetti_ruoli_conti_bancari
+                  FOR ALL
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.soggetti_ruoli_conti_bancari.rls_soggetti_ruoli_conti_bancari_ef_whitelist') = 'OPERATORE')
+                      AND script.fn_scope_ruolo_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.soggetti_ruoli_conti_bancari.rls_soggetti_ruoli_conti_bancari_ef_whitelist'))),
+                              script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id)))
+                  WITH CHECK (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.soggetti_ruoli_conti_bancari.rls_soggetti_ruoli_conti_bancari_ef_whitelist') = 'OPERATORE')
+                      AND script.fn_scope_ruolo_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.soggetti_ruoli_conti_bancari.rls_soggetti_ruoli_conti_bancari_ef_whitelist'))),
+                              script.fn_get_ruolo_emittenti_sr_ids(soggetto_ruolo_id)));
+
+              CREATE POLICY rls_soggetti_ruoli_conti_bancari_non_cliente ON anagrafiche.soggetti_ruoli_conti_bancari
+                  FOR ALL
+                  USING (NOT script.fn_e_ruolo_cliente(soggetto_ruolo_id))
+                  WITH CHECK (NOT script.fn_e_ruolo_cliente(soggetto_ruolo_id));
+
+              CREATE POLICY rls_soggetti_ruoli_conti_bancari_self_ownership ON anagrafiche.soggetti_ruoli_conti_bancari
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.soggetti_ruoli_conti_bancari.rls_soggetti_ruoli_conti_bancari_self_ownership') = 'CLIENTE')
+                      AND script.fn_scope_sr_perimetro(
+                              (SELECT script.fn_get_identita_sr_perimetro(
+                                          script.fn_identita_di_sessione('anagrafiche.soggetti_ruoli_conti_bancari.rls_soggetti_ruoli_conti_bancari_self_ownership'),
+                                          ARRAY['CLIENTE'::config.ruolo_applicativo])),
+                              soggetto_ruolo_id));
+
+              ALTER TABLE anagrafiche.soggetti_ruoli_conti_bancari ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_soggetti_ruoli_conti_bancari_ef_whitelist ON anagrafiche.soggetti_ruoli_conti_bancari IS
+                'Il legame col conto del ruolo cliente segue il ruolo: l''operatore lo vede e lo scrive se un billing account del ruolo e'' di un''azienda del suo perimetro (script.fn_get_emittenti_scope_sr_ids, calcolato una volta per istruzione). Un ruolo cliente senza conti lo vede solo chi non ha restrizioni.';
+              COMMENT ON POLICY rls_soggetti_ruoli_conti_bancari_non_cliente ON anagrafiche.soggetti_ruoli_conti_bancari IS
+                'Fuori dal ruolo cliente non c''e'' un''azienda: i legami degli altri ruoli si vedono e si scrivono da ogni sessione. Un ruolo mancante o inesistente passa di qui, e lo rifiuta il vincolo.';
+              COMMENT ON POLICY rls_soggetti_ruoli_conti_bancari_self_ownership ON anagrafiche.soggetti_ruoli_conti_bancari IS
+                'Veste CLIENTE, in sola lettura: il legame col conto del ruolo a cui appartiene la veste.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.contatti DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_contatti_ef_whitelist ON anagrafiche.contatti;
+              DROP POLICY IF EXISTS rls_contatti_non_cliente ON anagrafiche.contatti;
+              DROP POLICY IF EXISTS rls_contatti_self_ownership ON anagrafiche.contatti;
+              ALTER TABLE anagrafiche.indirizzi DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_indirizzi_ef_whitelist ON anagrafiche.indirizzi;
+              DROP POLICY IF EXISTS rls_indirizzi_non_cliente ON anagrafiche.indirizzi;
+              DROP POLICY IF EXISTS rls_indirizzi_self_ownership ON anagrafiche.indirizzi;
+              ALTER TABLE anagrafiche.soggetti_ruoli_conti_bancari DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_soggetti_ruoli_conti_bancari_ef_whitelist ON anagrafiche.soggetti_ruoli_conti_bancari;
+              DROP POLICY IF EXISTS rls_soggetti_ruoli_conti_bancari_non_cliente ON anagrafiche.soggetti_ruoli_conti_bancari;
+              DROP POLICY IF EXISTS rls_soggetti_ruoli_conti_bancari_self_ownership ON anagrafiche.soggetti_ruoli_conti_bancari;

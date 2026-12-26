@@ -1,80 +1,99 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_lotto`
+
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [vendite.fatturazione_lotti](/dbzero/vendite/tabelle/fatturazione_lotti) — il documento
+> * [config.stati_doc_fiscale](/dbzero/config/tabelle/stati_doc_fiscale) — il vocabolario degli stati fiscali, comune a lotto e fattura
+> * [config.stati_doc_fiscale_transizioni](/dbzero/config/tabelle/stati_doc_fiscale_transizioni) — la matrice dei passaggi
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_doc_azioni_permesse](/dbzero/script/funzioni/fn_doc_azioni_permesse) — i passaggi manuali che l'utente può fare dallo stato corrente
+> * [script.fn_check_lotto_annullabile](/dbzero/script/funzioni/fn_check_lotto_annullabile), [script.fn_check_lotto_riportabile_a_draft](/dbzero/script/funzioni/fn_check_lotto_riportabile_a_draft) — i motivi che spengono annullo e ritorno in bozza
+>
+> Guide:
+>
+> * [Fatturazione](/guide/fatturazione) — il lotto e il suo ciclo
+> * [Modello del documento di vendita](/guide/modello-documento-di-vendita#6-chi-puo-il-permesso-sul-passaggio) — chi può: il permesso sul passaggio
+> * [Linee guida SQL](/linee-guida-sql) — §12: la capability e le sue regole
+
+---
+
 ### 🎯 Scopo Principale
-(latest review 04-08-2026)
-Espone le **capability del lotto di fatturazione** per il detail API: quali azioni di
-governo sono disponibili sul lotto, quali sono **abilitate** e — quando non lo sono —
-**perché**. Ottava della famiglia `fn_available_actions_*` (ordine, DDT, reso, offerta,
-preventivo, contratto, commessa): stesso contratto, stessi consumatori frontend.
 
-Nasce per chiudere un difetto concreto: fino al 2026-07-31 il pulsante «Annulla lotto»
-era visibile anche da EMESSA in poi, dove la funzione di annullamento rifiuta — un vicolo
-cieco trovato in-app. La correzione di allora fu ricopiare la precondizione nel frontend.
-Da qui in avanti la precondizione è **una sola** e la UI la legge invece di riscriverla.
+La capability del lotto di fatturazione per il dettaglio dell'API: quali azioni proporre sul lotto, quali spegnere e perché.
+
+Il pulsante e la funzione che esegue l'azione leggono la stessa precondizione: un'azione che il database rifiuterebbe arriva spenta, col motivo, invece di essere accesa e fallire.
 
 ---
 
-### Regole applicate
+### Le azioni vengono dalla matrice, filtrate dal permesso
 
-* `available_actions` — i verbi di **stato** sono letti in modo **data-driven** da
-  `config.stati_doc_fiscale_transizioni`, dal `meta` (`action_key`, `label_key`,
-  `requires_confirm`, `outlined`, `manuale`):
+Le azioni di stato sono i passaggi **manuali** della matrice fiscale dallo stato corrente del lotto, letti da `script.fn_doc_azioni_permesse`: righe ammesse, che non valgono per la sola fattura, `manuale`, con `action_key` e `label_key` nel `meta`.
 
-  | Transizione | `action_key` |
-  | --- | --- |
-  | `EMESSA → DEFINITIVA` | `numera` |
-  | `EMESSA → DRAFT` | `riporta_a_draft` |
-  | `DRAFT → ANNULLATA` | `annulla` |
+Un passaggio che porta un'azione di processo sulla sua riga della matrice si **nasconde** a chi non ha l'azione. Uno stato che non lo permette, invece, **spegne** l'azione e dice perché.
 
-* Il filtro sulla matrice è **lo stesso predicato del guard vivo**
-  `vendite.trgfn_fatturazione_lotti_guard_stato`: `ammesso`, `solo_fattura = false`,
-  `meta.tipo_lotto` compatibile col tipo del lotto. Se la matrice cambia, cambiano insieme
-  il guard e i pulsanti — non ci sono due posti da tenere allineati.
-* `ristampa` è **cablata** e non nasce dalla matrice: non è una transizione, perché
-  stampare è leggere (I-4). Compare su lotto `DEFINITIVA`, cioè quando le fatture sono
-  numerate.
-* `enabled` + `reasons` di `annulla` e `riporta_a_draft` arrivano dalle funzioni **pure**
-  `script.fn_check_lotto_annullabile` e `script.fn_check_lotto_riportabile_a_draft` — le
-  **stesse** che `vendite.fn_annulla_lotto_da_draft` e `vendite.fn_riporta_lotto_a_draft`
-  usano per sollevare. Sorgente unica: la UI non può divergere dal DB.
-* `can_change_state` è calcolato sulle sole azioni **abilitate** e sulle sole
-  **transizioni** (la ristampa non cambia stato). Con le azioni disabilitate presenti in
-  lista, un semplice conteggio dell'array sarebbe sempre `true`.
-* Fallback sicuro: ritorna `NULL` se il lotto non esiste.
+Ogni azione porta la chiave e l'etichetta, la destinazione col suo codice e la sua descrizione leggibile, se chiede conferma, l'aspetto, `enabled` e l'elenco intero dei motivi (`reasons`).
 
 ---
 
-### ⚠️ Contratto per i consumatori
+### I motivi, per nome dell'azione
 
-> La presenza di un'azione in `available_actions` **non** significa che sia eseguibile.
-> Chi consuma deve leggere `enabled` e mostrare `reasons` (tooltip sul pulsante
-> disabilitato). È lo stesso contratto dichiarato da `fn_available_actions_commessa`.
+* L'azione `annulla` prende i motivi di `script.fn_check_lotto_annullabile`.
+* L'azione `riporta_a_draft` prende quelli di `script.fn_check_lotto_riportabile_a_draft`.
+* Le altre sono accese, senza motivi.
 
----
-
-### 🔴 Cosa NON espone, e perché
-
-`avanza_step` e `rilancia_step` **non sono qui**. Il loro gate è fatto di tre pezzi —
-criticità attive, esistenza dello step successivo, e la distinzione fra avanzamento e
-rilancio dello stesso step (D-Q p.1) — che oggi vivono per intero in
-`LottoPipelineRunner._resolve_steps_for_run` e in `lotto_segnalazioni_service`.
-Ricostruirli qui creerebbe la **seconda copia** proprio della regola che questa funzione
-serve a de-duplicare. Finché quel gate sta in Python, il DB non finge di possederlo: il
-verdetto sull'avanzamento resta di chi lo applica davvero.
-
-Far scendere quel gate nel DB è una decisione a sé, e va presa in un colpo solo — non a
-metà. Vedi `risposta-db-azioni-lista-lotto.md` §5.
+Sono le stesse check che le funzioni d'annullo e di ritorno in bozza usano per rifiutare.
 
 ---
 
-### Output (jsonb)
+### La ristampa non è un passaggio
 
-* `available_actions` — array di
-  `{ key, target_state, label_key, requires_confirm, outlined, enabled, reasons }`.
-  Icona e colore non arrivano dal DB: il frontend li sceglie dal `key` (l'icona dal
-  2026-09-27, il colore `severity` dal 2026-09-28).
-* `can_change_state` — bool (solo transizioni abilitate)
-* `stato_codice` — `config.stati_doc_fiscale.codice_interno` del lotto
-* `tipo_lotto` — `MASSIVO` | `GIORNALIERO`
+La ristampa non nasce dalla matrice: stampare è leggere, non cambia lo stato. Si aggiunge in coda alle azioni, accesa e con conferma, quando il lotto è nello stato `DEFINITIVA`; negli altri stati non compare.
+
+---
+
+### Che cosa dice, oltre alle azioni
+
+* `can_change_state` — vero se almeno un passaggio di stato è **acceso**; la ristampa non conta.
+* `stato_codice` — il codice interno dello stato corrente.
+* `tipo_lotto` — il tipo del lotto.
+
+Restituisce `NULL` se il lotto non si legge.
+
+---
+
+### ⛔ Che cosa non espone: l'avanzamento degli step
+
+L'avanzamento e il rilancio degli step del lotto non sono qui. Il loro verdetto (criticità attive, esistenza dello step successivo, avanzare contro rilanciare lo stesso step) vive per intero nel backend: ricostruirlo qui ne farebbe una seconda copia. Finché quella regola sta nel backend, il database non finge di possederla.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* I motivi si scelgono dal **nome** dell'azione (`annulla`, `riporta_a_draft`), non dal significato della destinazione (lo stato d'annullo, lo stato iniziale) come nelle altre capability di vendita. Se nella matrice si rinomina un `action_key`, il motivo si stacca in silenzio e il pulsante appare acceso.
+* La ristampa compare solo sullo stato `DEFINITIVA`, scritto nel corpo e non letto da una colonna del vocabolario: negli stati successivi del lotto numerato non compare.
+* `can_change_state` conta le sole azioni accese, mentre la regola delle capability chiede di contare anche quelle spente, perché la barra compaia col pulsante grigio e il suo motivo; le capability dell'ordine, della bolla, del contratto, dell'offerta e del reso contano anche quelle spente.
+* Le azioni non portano `reason` e `reason_key`, il primo motivo, che le altre capability di vendita (tranne la commessa) emettono accanto a `reasons`.
+
+---
+
+### Test
+
+* `db/pgtap/vendite/test-available-actions-lotto-v1.sql` — il pulsante e la funzione dicono la stessa cosa: l'annullo e il ritorno in bozza spenti col motivo dove la funzione rifiuta.
+* `db/pgtap/vendite/test-fattura-lotto-al-modello-v1.sql` — il lotto sul modello del documento: la matrice, il permesso sul passaggio, la capability.
+
+---
+
+### Note di migrazione
+
+* 2026-08-04 — nasce: fino ad allora il pulsante «Annulla lotto» era visibile anche dove la funzione d'annullo rifiuta, e la precondizione era ricopiata nel frontend.
+* 2026-09-27, 2026-09-28 — le azioni non portano più icona e colore: li sceglie il frontend dalla chiave.
+* 2026-10-27 — i passaggi permessi arrivano da `script.fn_doc_azioni_permesse`, col permesso sul passaggio.
 
 ---
 

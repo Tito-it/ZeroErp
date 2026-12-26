@@ -74,7 +74,11 @@ SELECT d.id,
     reg.codice AS registro_codice,
     reg.descrizione AS registro_descrizione,
     d.sorgente_id,
-    sd.pdf_mode
+    sd.pdf_mode,
+    d.progressivo,
+    o_src.anno AS ordine_origine_anno,
+    o_src.serie AS ordine_origine_serie,
+    o_src.progressivo AS ordine_origine_progressivo
    FROM ((((((((((((((((((((vendite.ddt d
      JOIN config.stati_doc_ddt sd ON ((sd.id = d.stato_doc_ddt_id)))
      JOIN anagrafiche.soggetti_ruoli sr_dest ON ((sr_dest.id = d.destinatario_soggetto_ruolo_id)))

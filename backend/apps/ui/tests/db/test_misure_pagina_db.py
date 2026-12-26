@@ -92,7 +92,7 @@ class MisurePaginaDbTests(unittest.TestCase):
         preset_id = int(riga[0])
         misura = self._fuori_catalogo()
         self._rifiuto(
-            lambda: ListaPresetAdminService().update_preset(
+            lambda: ListaPresetAdminService(emittenti_visibili=None).update_preset(
                 preset_id, {"pagina_dimensione": misura},
             ),
             _CODICE_PRESET,

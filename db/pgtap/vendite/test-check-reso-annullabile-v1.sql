@@ -22,7 +22,8 @@
 --    4) una rettifica porta via 7: restano 1, lo storno ne toglierebbe 2 ->
 --       E_RESO_ANNULLO_MERCE_USCITA, reason RESO_MERCE_USCITA
 --    5) ...coi valori della frase: articolo, magazzino, 1 presenti, 2 da togliere
---    6) ...il dettaglio dice la causa della primitiva e il reso
+--    6) ...il dettaglio dice la causa della primitiva, il reso, e la reason e la
+--       chiave della primitiva (riga_reason, riga_reason_key)
 --    7) ...«Annulla» spento col motivo e la sua chiave
 --    8) ...`reasons` e' l'array della check, intero
 --    9) ...l'azione resta nell'elenco: grigia, non sparita
@@ -151,9 +152,10 @@ SELECT is(
     '["PGT-RA-ART", "PGT-RA-MAG", "1", "2"]'::jsonb,
     '5) ...coi valori della frase: articolo, magazzino, 1 presente, 2 da togliere');
 SELECT is(
-    (SELECT jsonb_build_array(motivi #> '{0,dettaglio,causa}', (motivi #>> '{0,dettaglio,reso_id}')::bigint = (SELECT reso FROM _f)) FROM _c),
-    '["E_MAG_GIACENZA_INSUFFICIENTE", true]'::jsonb,
-    '6) ...il dettaglio dice la causa della primitiva e il reso');
+    (SELECT jsonb_build_array(motivi #> '{0,dettaglio,causa}', (motivi #>> '{0,dettaglio,reso_id}')::bigint = (SELECT reso FROM _f),
+                              motivi #> '{0,dettaglio,riga_reason}', motivi #> '{0,dettaglio,riga_reason_key}') FROM _c),
+    '["E_MAG_GIACENZA_INSUFFICIENTE", true, "GIACENZA_INSUFFICIENTE", "magazzino.disponibilita.blocco.giacenza_insufficiente"]'::jsonb,
+    '6) ...il dettaglio dice la causa della primitiva, il reso, e la reason della primitiva');
 SELECT is(
     (SELECT jsonb_build_array(a -> 'enabled', a -> 'reason', a -> 'reason_key') FROM pg_temp.annulla() a),
     '[false, "RESO_MERCE_USCITA", "vendite.reso.annulla_reason.merce_uscita"]'::jsonb,

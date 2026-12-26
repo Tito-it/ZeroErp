@@ -15,7 +15,8 @@
 #  - riga UNA_TANTUM/FISSA (addebito standard, qta+prezzo)
 #  - /emetti/ → ATTIVO (prereq documentale gated: skip se template/emittente assente)
 #  - push CONTRATTO (POST /commesse/push/run/, batch globale sorgente CONTRATTO)
-#  - 1 commesse_attivita per riga, segment_key CONTRATTO:<uid>:R:<riga>:M:<YYYY-MM inizio>
+#  - 1 commesse_attivita per riga, segment_key CONTRATTO:<uid>:R:<riga>:D:<valido_dal>
+#    (al giorno dal 2026-12-19, brief-db-canone-due-pezzi-nello-stesso-mese; prima :M:<YYYY-MM>)
 #  - commessa emittibile (PRONTA_FATTURAZIONE + approvate >= 1)
 #  - idempotenza push: re-run = nessun doppione (upsert su segment_key)
 #
@@ -140,7 +141,8 @@ if [[ -z "$ARTICOLO_ID" ]]; then echo -e "${RED}Setup fallito: nessun articolo.$
 log_info "articolo_id = $ARTICOLO_ID"
 
 OGGI=$(date +%F)
-MESE_INIZIO=$(date +%Y-%m)   # date_trunc('month', valido_dal) → YYYY-MM atteso nel segment_key
+MESE_INIZIO=$(date +%Y-%m)   # date_trunc('month', valido_dal) → competenza_mese attesa
+# Il segment_key porta il GIORNO di valido_dal (OGGI), non il mese.
 
 # --- 2. Crea contratto DRAFT ---
 echo ""; echo "-- 2. Crea contratto DRAFT --"
@@ -236,7 +238,7 @@ else
     log_info "Body: $(echo "$LAST_BODY" | head -c 200)"
 fi
 
-# Funzione: cerca la nostra attività (segment_key CONTRATTO:<uid>:R:<riga>:M:...) tra
+# Funzione: cerca la nostra attività (segment_key CONTRATTO:<uid>:R:<riga>:D:...) tra
 # le commesse passate in $@ e stampa "commessa_id|segment_key|competenza_mese".
 trova_attivita() {
     local uid="$1"; shift
@@ -279,7 +281,7 @@ except Exception: pass
     fi
 
     # --- 6. Verifica attività con segment_key del nostro contratto ---
-    echo ""; echo "-- 6. Attività con segment_key CONTRATTO:<uid>:R:<riga>:M:<mese-inizio> --"
+    echo ""; echo "-- 6. Attività con segment_key CONTRATTO:<uid>:R:<riga>:D:<valido_dal> --"
     COMMESSA_ID=""; SEG=""; COMPETENZA=""
     if [[ "$PUSH_OK" == "1" ]]; then
         # shellcheck disable=SC2086  # voluto: COMMESSE_IDS si spezza in un argomento per commessa
@@ -288,10 +290,10 @@ except Exception: pass
             COMMESSA_ID="${HIT%%|*}"; rest="${HIT#*|}"; SEG="${rest%%|*}"; COMPETENZA="${rest##*|}"
             log_ok "attività trovata (commessa=$COMMESSA_ID)"
             log_info "segment_key = $SEG ; competenza_mese = $COMPETENZA"
-            if [[ "$SEG" == "CONTRATTO:${CONTRATTO_UID}:R:${RIGA_ID}:M:${MESE_INIZIO}" ]]; then
-                log_ok "segment_key atteso (riga $RIGA_ID, mese-inizio $MESE_INIZIO)"
+            if [[ "$SEG" == "CONTRATTO:${CONTRATTO_UID}:R:${RIGA_ID}:D:${OGGI}" ]]; then
+                log_ok "segment_key atteso (riga $RIGA_ID, valido_dal $OGGI)"
             else
-                log_fail "segment_key inatteso: atteso CONTRATTO:${CONTRATTO_UID}:R:${RIGA_ID}:M:${MESE_INIZIO}"
+                log_fail "segment_key inatteso: atteso CONTRATTO:${CONTRATTO_UID}:R:${RIGA_ID}:D:${OGGI}"
             fi
             [[ "$COMPETENZA" == "${MESE_INIZIO}-01" ]] \
                 && log_ok "competenza_mese = ${MESE_INIZIO}-01 (mese inizio contratto)" \

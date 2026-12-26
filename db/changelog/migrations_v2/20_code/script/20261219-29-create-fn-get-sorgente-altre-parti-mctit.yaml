@@ -1,0 +1,164 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto C: le altre parti di un documento
+#   Brief: brief-db-email-documenti-stampati §3-bis (D-25), §2.7 (W9), §5 lotti A e G.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La bolla si manda anche al vettore, l'ordine in copia all'agente: i loro contatti
+#   si propongono accanto a quelli della controparte. Quali colonne di un documento
+#   portino «un'altra parte» lo dichiara config.sorgenti.altre_parti_selector
+#   (20261219-26), non un elenco scritto in una funzione.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · una riga per colonna dichiarata E valorizzata sul documento: (colonna,
+#     soggetto_ruolo_id). Nessuna riga se il tipo non dichiara altre parti o se il
+#     documento le ha tutte vuote;
+#   · ogni colonna dichiarata porta un RUOLO (script.fn_sorgente_colonna_parte): una
+#     colonna che non esiste, o che porta altro, e' un catalogo incoerente ->
+#     E_SORG_CONF, come nella gemella della controparte;
+#   · tipo, chiave e documento li giudica il preambolo comune,
+#     script.fn_sorgente_documento_richiesto (20261219-62): E_SORG_CONF,
+#     E_SORG_KEY_MISSING, E_SORG_NOT_FOUND;
+#   · SECURITY DEFINER per la stessa ragione della gemella; risponde id di ruolo e il
+#     nome della colonna, niente altro.
+#
+# Rollback: la funzione si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261219-29-create-fn-get-sorgente-altre-parti-mctit.yaml
+
+  - changeSet:
+      id: 20261219-29-create-fn-get-sorgente-altre-parti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuova script.fn_get_sorgente_altre_parti: i ruoli delle altre parti di un documento (vettore,
+        agente), dalle colonne che config.sorgenti dichiara in altre_parti_selector.
+        Brief: brief-db-email-documenti-stampati, lotto C (D-25).
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: config
+            tableName: sorgenti
+            columnName: altre_parti_selector
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_sorgente_colonna_parte';
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_get_sorgente_altre_parti';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_sorgente_altre_parti(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_sorgente_id      bigint,   -- chiave polimorfa: la tabella la dice il tipo
+                  p_sorgente_uid     uuid      -- idem, per i tipi con chiave uid
+              )
+              RETURNS TABLE (
+                  colonna           name,      -- il nome della colonna dichiarata, come in pg_attribute
+                  soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE
+              )
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              ROWS 2
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_colonne   config.sorgenti.altre_parti_selector%TYPE;
+                  v_col       text;      -- una voce della lista dichiarata
+                  v_relid     pg_catalog.pg_class.oid%TYPE;
+                  v_schema    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella   pg_catalog.pg_class.relname%TYPE;
+                  v_doc_id    bigint;    -- id del documento: polimorfo, la tabella la dice il tipo
+                  v_valore    anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dato (tipo sorgente, chiave del documento) dare i ruoli
+                  --   delle ALTRE parti del documento, quelle che non sono la
+                  --   controparte: una riga per colonna dichiarata in
+                  --   config.sorgenti.altre_parti_selector e valorizzata.
+                  --
+                  -- ⚠️ SECURITY DEFINER: come la gemella della controparte, i
+                  --   documenti hanno la RLS.
+                  -- ⛔ Solleva sul catalogo incoerente e sul documento che non
+                  --   c'e'; nessuna riga vuol dire «nessun'altra parte».
+                  -- =========================================================
+                  -- Tipo, chiave e documento: dal preambolo comune, che solleva.
+                  SELECT r.documento_relid, r.documento_schema, r.documento_tabella, r.documento_id
+                    INTO v_relid, v_schema, v_tabella, v_doc_id
+                    FROM script.fn_sorgente_documento_richiesto(
+                             p_sorgente_tipo_id, p_sorgente_id, p_sorgente_uid,
+                             'fn_get_sorgente_altre_parti') r;
+
+                  SELECT s.altre_parti_selector INTO v_colonne
+                    FROM config.sorgenti s
+                   WHERE s.id = p_sorgente_tipo_id;
+
+                  -- Il tipo non dichiara altre parti: nessuna riga.
+                  IF v_colonne IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  -- Ogni colonna dichiarata porta un ruolo: si giudicano tutte
+                  -- prima di leggerne una, perche' e' un difetto del catalogo.
+                  FOREACH v_col IN ARRAY v_colonne LOOP
+                      IF script.fn_sorgente_colonna_parte(v_relid, v_col::name)
+                         IS DISTINCT FROM 'RUOLO' THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'script', 'fn_get_sorgente_altre_parti', 'E_SORG_CONF',
+                              jsonb_build_object('detail', 'altre_parti_selector: la colonna non esiste o non porta un ruolo',
+                                                 'sorgente_tipo_id', p_sorgente_tipo_id,
+                                                 'target_table', v_schema || '.' || v_tabella,
+                                                 'colonna', v_col),
+                              NULL::uuid, p_sorgente_tipo_id::text);
+                      END IF;
+                  END LOOP;
+
+                  FOREACH v_col IN ARRAY v_colonne LOOP
+                      EXECUTE format('SELECT t.%I::bigint FROM %I.%I t WHERE t.id = $1',
+                                     v_col, v_schema, v_tabella)
+                         INTO v_valore
+                        USING v_doc_id;
+
+                      CONTINUE WHEN v_valore IS NULL;
+
+                      colonna           := v_col::name;
+                      soggetto_ruolo_id := v_valore;
+                      RETURN NEXT;
+                  END LOOP;
+
+                  RETURN;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_sorgente_altre_parti(config.sorgenti.id%TYPE, bigint, uuid) IS
+                'Le altre parti di un documento, quelle che non sono la controparte (il vettore della bolla, l''agente dell''ordine): dato il tipo (config.sorgenti) e la chiave del documento (sorgente_id o sorgente_uid) risponde una riga per ogni colonna dichiarata in config.sorgenti.altre_parti_selector e valorizzata sul documento, col nome della colonna e il soggetto_ruolo che porta. Nessuna riga se il tipo non dichiara altre parti o il documento le ha vuote. Sono destinatari possibili di una comunicazione sul documento, e non decidono di chi e'': quello lo dice script.fn_get_sorgente_controparte_sr_id. Ogni colonna dichiarata deve portare un ruolo (script.fn_sorgente_colonna_parte, che ammette anche la FK verso la specializzazione del ruolo, come anagrafiche.vettori.soggetto_ruolo_id): se non esiste o porta altro solleva E_SORG_CONF. Tipo mancante, spento o senza target_table -> E_SORG_CONF; nessuna chiave -> E_SORG_KEY_MISSING; documento che non esiste -> E_SORG_NOT_FOUND: li giudica script.fn_sorgente_documento_richiesto, prima delle colonne. SECURITY DEFINER: i documenti hanno la row level security.';
+
+              REVOKE ALL ON FUNCTION script.fn_get_sorgente_altre_parti(config.sorgenti.id%TYPE, bigint, uuid) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION script.fn_get_sorgente_altre_parti(config.sorgenti.id%TYPE, bigint, uuid) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_get_sorgente_altre_parti(bigint, bigint, uuid);

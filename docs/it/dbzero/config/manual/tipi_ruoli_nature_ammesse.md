@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_ruoli_nature_ammesse`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -104,10 +104,9 @@ La logica implementata dal guard su `anagrafiche.soggetti_ruoli` e:
 
  **2️⃣ Soggetto senza tipo_soggetto_dettaglio**
 
-Se il soggetto ha `tipo_soggetto_dettaglio_id = NULL` e il ruolo ha una matrice configurata,
-l'assegnazione viene **bloccata** con errore `E_RUOLO_NATURA_TIPO_DET_NULL`.
-
-Il soggetto deve avere un tipo dettaglio configurato prima di poter ricevere un ruolo vincolato.
+Se il soggetto ha `tipo_soggetto_dettaglio_id = NULL` l'assegnazione viene **bloccata** con errore
+`E_RUOLO_NATURA_TIPO_DET_NULL`, che il ruolo abbia o no una matrice: prima la natura, poi i ruoli. Non lo decide
+questa tabella ma il flag `natura_richiesta` di `config.tipi_ruoli`, spento solo per il processo automatico.
 
 ---
 

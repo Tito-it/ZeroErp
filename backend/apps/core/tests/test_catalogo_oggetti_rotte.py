@@ -132,6 +132,8 @@ _PERIMETRI: tuple[Perimetro, ...] = (
     # T13 (D-T13-10, 2026-11-30): vettore in Anagrafiche, PSP in Pagamenti.
     Perimetro(("anagrafiche", "vettore"), (r"^api/v1/anagrafiche/vettori/",)),
     Perimetro(("pagamenti", "psp"), (r"^api/v1/pagamenti/psp/",)),
+    # Il reseller (brief-db-reseller §6.5 punto 4, §6.6.5): in Anagrafiche.
+    Perimetro(("anagrafiche", "reseller"), (r"^api/v1/anagrafiche/resellers/",)),
     Perimetro(("anagrafiche", "conto_bancario"), (
         r"^api/v1/anagrafiche/(soggetti/<str:soggetto_id>|ruoli/<int:soggetto_ruolo_id>)/conti-bancari/",
         r"^api/v1/anagrafiche/conti-bancari/",
@@ -194,6 +196,7 @@ _NASCITE: dict[tuple[str, str], frozenset[tuple[str, str]]] = {
     ("api/v1/anagrafiche/fornitori/", "post"): _RECAPITI,
     ("api/v1/anagrafiche/vettori/", "post"): _RECAPITI,
     ("api/v1/pagamenti/psp/", "post"): _RECAPITI,
+    ("api/v1/anagrafiche/resellers/", "post"): _RECAPITI,
     # Approvare la domanda fa nascere soggetto, contatto e indirizzi.
     ("api/v1/anagrafiche/iscrizioni/<int:iscrizione_id>/approva/", "post"): _RECAPITI,
 }

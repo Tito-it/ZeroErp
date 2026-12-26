@@ -28,11 +28,9 @@ Nello stesso file stanno altre tre permission class, descritte in fondo
 
 ```text
 1. Utente non autenticato?                  → nega (DRF: 401 E_NOT_AUTHENTICATED)
-2. PermissionResolver.is_super_admin()?     → OK (binding SUPER_ADMIN, solo veste OPERATORE)
-   (⛔ «is_superuser Django → OK» ritirato il 2026-11-24, D-J di brief-db-porte-aperte-dalla-sola-guc)
-4. ViewSet con <action>_permission?         → check_azione() via PermissionResolver
-5. APIView (nessuna action) con <method>_permission? → check_azione()
-6. CRUD standard:
+2. ViewSet con <action>_permission?         → check_azione() via PermissionResolver
+3. APIView (nessuna action) con <method>_permission? → check_azione()
+4. CRUD standard:
    a. Determina required (view/add/change/delete)
    b. Azione sconosciuta (required = None)? → nega (fail-closed)
    c. Risolvi area funzionale
@@ -42,6 +40,12 @@ Nello stesso file stanno altre tre permission class, descritte in fondo
    e. Risolvi livello (oggetto se c'e' un model, altrimenti area)
    f. Verifica required ∈ LIVELLO_MAP[livello]
 ```
+
+Nessun passo guarda chi è l'utente: al `SUPER_ADMIN` risponde il DB, con `TUTTO`
+sulle aree accese e ogni azione non ritirata. Un'area spenta o fuori catalogo e
+un'azione ritirata o fuori catalogo sono chiuse anche a lui (dal 2026-12-21; prima
+passava senza che si chiedesse niente). Il superuser Django non concede niente dal
+2026-11-24 (D-J di `brief-db-porte-aperte-dalla-sola-guc`).
 
 Ogni diniego dopo l'autenticazione diventa un `PermissionDenied` DRF → **403**
 `E_PERMISSION_DENIED`.
@@ -182,7 +186,7 @@ Redis nel `finally`. Un utente non autenticato e' negato da `IsAdminZeroERP` e
 
 | Classe | Usata da | Regola | Diniego |
 |---|---|---|---|
-| `IsAdminZeroERP` | `AdminAPIView` | superuser Django o `PermissionResolver.is_super_admin()` (binding SUPER_ADMIN, senza passare da profili area/override) | log `security.admin_denied`, messaggio "Accesso riservato agli amministratori." |
+| `IsAdminZeroERP` | `AdminAPIView` | `PermissionResolver.is_super_admin()` (binding SUPER_ADMIN, senza passare da profili area/override) | log `security.admin_denied`, messaggio "Accesso riservato agli amministratori." |
 | `PortaleBasePermission` | `PortaleAPIView` (`/api/portale/*`) | ruolo applicativo in `RUOLI_PORTALE` (cliente e fornitore portale); nessun controllo di area o livello, lo scope dati e' di RLS + `script.fn_scope_*` | log `security.portale_denied`, messaggio "Accesso riservato agli utenti portale." |
 | `ShopBasePermission` | `ShopAPIView` (`/api/shop/*`) | utente anonimo **ammesso** (catalogo pubblico); se autenticato, ruolo applicativo in `RUOLI_SHOP` (vuoto dal 2026-12-04: `SHOP_CUSTOMER` ritirata). Le view che richiedono login verificano `request.user.is_authenticated` da sole | log `security.shop_denied`, messaggio "Accesso riservato ai clienti shop." |
 

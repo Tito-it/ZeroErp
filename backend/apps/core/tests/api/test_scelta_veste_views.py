@@ -20,7 +20,7 @@ Indice test eseguiti:
  4) test_veste_non_fra_quelle_della_porta_401 — niente sessione
  5) test_senza_identita_id_400
  6) test_blocco_dopo_la_password_ferma_la_scelta
- 7) test_credenziale_disattivata_401
+ 7) test_credenziale_disattivata_401, test_password_cambiata_dopo_la_sfida_401
  8) test_la_scelta_ha_un_contatore_suo
  9) test_opzioni_tolgono_la_veste_di_sessione — la porta dalla veste del token
 10) test_operatore_non_ha_altre_vesti — porta admin: l'elenco ha solo la sua
@@ -33,6 +33,7 @@ Indice test eseguiti:
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
@@ -54,6 +55,7 @@ _AUTH = "apps.core.api.auth_views"
 _THROTTLE_DELLA_SCELTA = list(AuditSceltaVesteTokenView.throttle_classes)
 _URL = "/api/v1/portale/token/veste/"
 _IP = "203.0.113.7"
+_IMPRONTA = "impronta-della-password"
 _ALFA = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "CLIENTE", "denominazione": "Alfa Srl"}
 _BETA = {"id": 8, "soggetto_ruolo_id": 80, "ruolo_applicativo": "CLIENTE", "denominazione": "Beta Spa"}
 _GAMMA = {"id": 9, "soggetto_ruolo_id": 90, "ruolo_applicativo": "FORNITORE_PORTALE", "denominazione": "Gamma"}
@@ -61,7 +63,8 @@ _GAMMA = {"id": 9, "soggetto_ruolo_id": 90, "ruolo_applicativo": "FORNITORE_PORT
 
 def _sfida(*, porta: str = "portale", specie: str = SPECIE_SCELTA, secondo_fattore: str | None = "TOTP") -> str:
     return emetti_sfida(
-        Sfida(auth_user_id=42, identita_id=None, porta=porta, provenienza=_IP, secondo_fattore=secondo_fattore),
+        Sfida(auth_user_id=42, identita_id=None, porta=porta, provenienza=_IP, impronta=_IMPRONTA,
+              secondo_fattore=secondo_fattore),
         specie=specie,
     )
 
@@ -87,7 +90,8 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
 
         self.utente = MagicMock(id=42, is_active=True)
         self.utente.get_username.return_value = "mario@example.com"
-        user_cls = patch(f"{_MOD}.User")
+        self.utente.get_session_auth_hash.return_value = _IMPRONTA
+        user_cls = patch("apps.core.services.sfida_secondo_fattore.User")
         self.user_cls = user_cls.start()
         self.user_cls.objects.filter.return_value.first.return_value = self.utente
         self.addCleanup(user_cls.stop)
@@ -97,6 +101,12 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
         self.repo.list_vesti_della_porta.return_value = [_ALFA, _BETA, _GAMMA]
         self.addCleanup(repo.stop)
 
+        # Il lucchetto e il blocco riletto sotto vogliono il DB: li prova
+        # `test_sessione_fine_e_riuso_db`. La password resta quella dell'utente.
+        for nome in ("lucchetto_sessioni", "richiedi_credenziale_non_bloccata"):
+            p = patch(f"{_AUTH}.{nome}")
+            setattr(self, nome, p.start())
+            self.addCleanup(p.stop)
         chiudi = patch(f"{_AUTH}.chiudi_accesso_riuscito", return_value=False)
         self.chiudi = chiudi.start()
         self.addCleanup(chiudi.stop)
@@ -163,6 +173,11 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
         self.user_cls.objects.filter.return_value.first.return_value = None
         self._assert_superata(self._post({"sfida": _sfida(), "identita_id": 8}))
 
+    # Scopo: Un reset fra la password e la scelta chiude il login a meta' (B-3).
+    def test_password_cambiata_dopo_la_sfida_401(self):
+        self.utente.get_session_auth_hash.return_value = "impronta-della-password-nuova"
+        self._assert_superata(self._post({"sfida": _sfida(), "identita_id": 8}))
+
     # Scopo: Come il secondo passo, un secchio suo: col login condiviso chi
     #        ha piu' vesti consumerebbe due accessi per entrare.
     def test_la_scelta_ha_un_contatore_suo(self):
@@ -209,14 +224,15 @@ class VesteDiSessioneTests(SimpleTestCase):
         self.repo.list_vesti_della_porta.return_value = [_ALFA, _BETA, _GAMMA]
         self.addCleanup(repo.stop)
         for nome in (
-            "emetti_refresh_veste", "chiudi_sessione", "session_audit_service", "transaction",
+            "emetti_refresh_veste", "chiudi_sessione", "session_audit_service", "lucchetto_sessioni",
             "sessione_aperta",
         ):
             p = patch(f"{_MOD}.{nome}")
             setattr(self, nome, p.start())
             self.addCleanup(p.stop)
         self.emetti_refresh_veste.return_value = _refresh_finto()
-        self.sessione_aperta.return_value = True
+        self.fine_sessione = datetime(2026, 12, 25, 20, 0, tzinfo=UTC)
+        self.sessione_aperta.return_value = self.fine_sessione
 
     def test_opzioni_tolgono_la_veste_di_sessione(self):
         resp = VesteDiSessioneView().get(_request())
@@ -248,6 +264,9 @@ class VesteDiSessioneTests(SimpleTestCase):
         self.assertEqual(_corpo(resp)["data"], {"access": "access.nuovo"})
         self.assertEqual(resp.cookies[REFRESH_COOKIE_NAME].value, "refresh.nuovo")
         self.assertEqual(self.emetti_refresh_veste.call_args.args[1]["id"], 9)
+        # D-VS-2: il cambio non chiede la password, e non allunga la sessione.
+        self.assertEqual(self.emetti_refresh_veste.call_args.kwargs, {"fine": self.fine_sessione})
+        self.lucchetto_sessioni.assert_called_once_with(42)
         # La sessione di prima si chiude (token del sid in blacklist e riga
         # LOGOUT, il BB `chiudi_sessione`), col motivo del cambio.
         self.assertEqual(self.chiudi_sessione.call_args.args, (42, "sid-vecchio"))
@@ -258,7 +277,7 @@ class VesteDiSessioneTests(SimpleTestCase):
     # Scopo: L'access di una sessione gia' chiusa (logout, un cambio gia'
     #        fatto) non apre una sessione nuova: niente refresh, niente audit.
     def test_cambio_da_una_sessione_chiusa_404(self):
-        self.sessione_aperta.return_value = False
+        self.sessione_aperta.return_value = None
         resp = VesteDiSessioneView().post(_request({"identita_id": 9}))
         self.assertEqual(resp.status_code, 404, resp.content)
         self.assertEqual(_corpo(resp)["error"]["code"], "E_SESSIONE_NOT_FOUND")

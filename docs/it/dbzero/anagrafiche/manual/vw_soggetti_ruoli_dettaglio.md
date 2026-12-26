@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_soggetti_ruoli_dettaglio`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,10 @@
 > * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — l'identità del soggetto del ruolo
 > * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — il tipo di ruolo, decodificato
 > * [config.titoli_cortesia](/dbzero/config/tabelle/titoli_cortesia) — il titolo di cortesia, se c'è
+>
+> Approfondimento viste:
+>
+> * [anagrafiche.vw_contatti_predefiniti_soggetto](/dbzero/anagrafiche/views/vw_contatti_predefiniti_soggetto) — il contatto predefinito del soggetto, da cui viene `default_contatto_id`
 >
 > Approfondimento funzioni:
 >
@@ -43,6 +47,14 @@ ruolo e quelli del soggetto.
 La leggono, nel database, la funzione che restituisce i dati del soggetto a partire da un ruolo e la
 fotografia dell'intestazione della fattura, che dalla vista prende l'identità dell'emittente e del cliente,
 ciascuno dal suo ruolo. La vista non aggiunge regole: espone le tabelle così come sono.
+
+---
+
+### Il contatto predefinito del soggetto
+
+`default_contatto_id` è il contatto predefinito del contesto del soggetto (senza ruolo e senza istanza). La vista non
+lo cerca da sé: lo prende da `anagrafiche.vw_contatti_predefiniti_soggetto`, la sola sede di quella risposta, che ha al
+più una riga per soggetto. I predefiniti di un ruolo o di un'istanza non entrano qui.
 
 ---
 

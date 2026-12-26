@@ -12,7 +12,7 @@ import math
 from django.conf import settings
 from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 
-from apps.core.services.request_context import get_client_ip
+from apps.core.services.request_context import chiave_di_provenienza, get_client_ip
 
 # Throttling DRF: limita endpoint sensibili.
 
@@ -39,9 +39,11 @@ class _ClientIpIdentMixin(SimpleRateThrottle):
     ogni volta. La regola dell'hop fidato sta in un solo posto.
     """
 
-    # Scopo: Identifica il chiamante con l'IP fidato del BB `get_client_ip`.
+    # Scopo: Identifica il chiamante con l'IP fidato del BB `get_client_ip`,
+    #        ridotto alla rete se e' IPv6 (`chiave_di_provenienza`).
     def get_ident(self, request):
-        return get_client_ip(request) or _IDENT_IP_SCONOSCIUTO
+        ip = get_client_ip(request)
+        return chiave_di_provenienza(ip) if ip else _IDENT_IP_SCONOSCIUTO
 
     # Scopo: Un limite che scatta lascia traccia nel log di sicurezza.
     #        ⛔ Fino al 2026-10-02 un 429 non si vedeva da nessuna parte: il
@@ -192,7 +194,7 @@ class ConfermaTokenRateThrottle(_CustomRateAnonThrottle):
 class VerificaTokenRateThrottle(_CustomRateAnonThrottle):
     """Limita l'APERTURA di un link di reset per IP: 10 ogni 15 minuti.
 
-    `GET password-reset-validate`: la lettura passa dal verbo del DB
+    `POST password-reset-validate`: la lettura passa dal verbo del DB
     (`fn_reset_del_token`), che per un link non valido scrive una riga nel
     giornale degli errori. Anonima e senza limite, la pagina lasciava riempire
     il giornale a chiunque (2026-12-10, decisione di Tid). Lo stesso ritmo della

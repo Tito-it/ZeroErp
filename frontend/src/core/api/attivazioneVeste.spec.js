@@ -11,6 +11,7 @@
 //   1) con la password: i due campi coi nomi del BE
 //   2) senza password: nessun campo
 //   3) ⭐ le porte delle vesti e quella dell'iscrizione mandano la stessa password
+//   4) ⛔ la verifica di ogni porta manda il token nel corpo, mai nel percorso
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -19,6 +20,7 @@ const apiPost = vi.fn()
 vi.mock('../api', () => ({ default: { post: (...a) => apiPost(...a), get: vi.fn() } }))
 
 const { corpoPassword, PORTE_ATTIVAZIONE } = await import('./attivazioneVeste')
+const { validaTokenResetPassword } = await import('./password')
 const { PORTA_ISCRIZIONE } = await import('../../anagrafiche/api/iscrizione')
 
 const PASSWORD = { newPassword: 'Segreta-1', newPasswordConfirm: 'Segreta-1' }
@@ -41,8 +43,20 @@ describe('corpoPassword', () => {
     await PORTA_ISCRIZIONE.conferma('tok', { newPassword: '' })
     expect(apiPost.mock.calls).toEqual([
       ['/portale/attivazione/conferma/', { token: 'tok', new_password: 'Segreta-1', new_password_confirm: 'Segreta-1' }],
-      ['/auth/iscrizione/tok/', { new_password: 'Segreta-1', new_password_confirm: 'Segreta-1' }],
-      ['/auth/iscrizione/tok/', {}],
+      ['/auth/iscrizione/conferma/', { token: 'tok', new_password: 'Segreta-1', new_password_confirm: 'Segreta-1' }],
+      ['/auth/iscrizione/conferma/', { token: 'tok' }],
+    ])
+  })
+
+  it('4) la verifica di ogni porta manda il token nel corpo, mai nel percorso', async () => {
+    for (const porta of [...Object.values(PORTE_ATTIVAZIONE), PORTA_ISCRIZIONE]) await porta.valida('tok')
+    await validaTokenResetPassword('tok')
+    expect(apiPost.mock.calls).toEqual([
+      ['/auth/attivazione-validate/', { token: 'tok' }],
+      ['/portale/attivazione/validate/', { token: 'tok' }],
+      ['/shop/attivazione/validate/', { token: 'tok' }],
+      ['/auth/iscrizione/link/', { token: 'tok' }],
+      ['/auth/password-reset-validate/', { token: 'tok' }],
     ])
   })
 })

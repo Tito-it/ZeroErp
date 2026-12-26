@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_porta_url_canonico.md" %}
 # ⚙️ Funzione `fn_porta_url_canonico`
 
 ```sql

@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -34,6 +34,21 @@
 > * [vendite.fn_escludi_documento_da_giro](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro) — «escludi dal giro»: un documento rotto esce, il lotto riparte
 > * [vendite.fn_cleanup_fatture_by_ids](/dbzero/vendite/funzioni/fn_cleanup_fatture_by_ids) — la pulizia comune ai verbi del reset, riservata al proprietario
 > * [vendite.fn_porta_reset_lotto_aperta](/dbzero/vendite/funzioni/fn_porta_reset_lotto_aperta) — la porta del reset del lotto: la GUC e il proprietario
+> * [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura) · [vendite.fn_fatture_legami](/dbzero/vendite/funzioni/fn_fatture_legami) — che cosa sta attaccato a una fattura, chi lo disfa e come
+> * [script.fn_check_fatture_legami_fermano_pulizia](/dbzero/script/funzioni/fn_check_fatture_legami_fermano_pulizia) — i legami che fermano un'uscita dal lotto
+> * [vendite.fn_recupero_fatture_punti_di_partenza](/dbzero/vendite/funzioni/fn_recupero_fatture_punti_di_partenza) · [vendite.fn_recupero_fatture_insieme](/dbzero/vendite/funzioni/fn_recupero_fatture_insieme) — recupero dei numeri: da dove si può ripartire e che cosa si libera
+> * [script.fn_check_registro_recuperabile](/dbzero/script/funzioni/fn_check_registro_recuperabile) — per quali registri vale il recupero
+> * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
+> * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché; l'elenco è [vendite.vw_recuperi_numeri](/dbzero/vendite/views/vw_recuperi_numeri)
+> * [vendite.fn_apri_correzione_fattura](/dbzero/vendite/funzioni/fn_apri_correzione_fattura) · [vendite.fn_correzione_riprendi_attivita](/dbzero/vendite/funzioni/fn_correzione_riprendi_attivita) · [vendite.fn_chiudi_correzione_fattura](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura) — correggere una fattura numerata tenendo numero e data
+> * [script.fn_check_fattura_correggibile](/dbzero/script/funzioni/fn_check_fattura_correggibile) — che cosa ferma una correzione
+> * [vendite.correzioni_fatture](/dbzero/vendite/tabelle/correzioni_fatture) · [vendite.correzioni_fatture_attivita](/dbzero/vendite/tabelle/correzioni_fatture_attivita) — la traccia delle correzioni, e le attività riservate
+> * [vendite.fn_fattura_precede](/dbzero/vendite/funzioni/fn_fattura_precede) · [vendite.fn_fatture_cliente_da_risolvere](/dbzero/vendite/funzioni/fn_fatture_cliente_da_risolvere) — quale fattura viene prima, e quali fermano la numerazione delle altre del cliente
+> * [vendite.fn_applica_fondi_fattura](/dbzero/vendite/funzioni/fn_applica_fondi_fattura) — il fondo va alla fattura successiva
+> * [vendite.fn_fattura_incoerenze](/dbzero/vendite/funzioni/fn_fattura_incoerenze) — le otto condizioni di coerenza, alla numerazione e alla chiusura di una correzione
+> * [vendite.fatture_sdi](/dbzero/vendite/tabelle/fatture_sdi) · [config.stati_sdi](/dbzero/config/tabelle/stati_sdi) — i tentativi di invio allo SDI e i loro stati
+> * [vendite.fn_fattura_partita_sdi](/dbzero/vendite/funzioni/fn_fattura_partita_sdi) · [vendite.fn_fattura_inviata_sdi](/dbzero/vendite/funzioni/fn_fattura_inviata_sdi) — la fattura è partita, la fattura è inviata
+> * [vendite.trgfn_fatture_sdi_guard_fattura_numerata](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_fattura_numerata) · [vendite.trgfn_fatture_sdi_guard_partito_non_torna](/dbzero/vendite/funzioni/trgfn_fatture_sdi_guard_partito_non_torna) — le regole sui tentativi di invio
 > * [vendite.fn_guard_passaggio_lotto](/dbzero/vendite/funzioni/fn_guard_passaggio_lotto) — il permesso dell'annullo e del ritorno in bozza
 > * [script.fn_guard_livello_area](/dbzero/script/funzioni/fn_guard_livello_area) — il livello `TUTTO` sull'area `vendite`, quando il passaggio non ha azione
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
@@ -580,9 +595,15 @@ distinta, il piano di quella fattura non si può rifare (`E_SCADENZE_RATE_IMPEGN
 suo registro, e il giro prosegue con le altre. Che cosa fare è in
 [Termini di pagamento](/guide/termini-di-pagamento).
 
+**Il piano si rifà una seconda volta se il plafond non basta.** Lo step DEFINITIVA, prima di numerare, consuma il
+plafond dei titoli IVA. Se una riga passa così all'aliquota ordinaria, lo stesso passo rifà riepilogo IVA, totali e
+rate di quella fattura. Qui una rata già citata da un incasso **ferma il lotto**, e il plafond non risulta consumato.
+Vedi [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga).
+
 > Rollback: ammesso solo da stati **pre-fiscali** (DRAFT/EMESSA). `fn_annulla_lotto_da_draft`
 > **cancella** le fatture pre-fiscali del lotto (non numerate); le fiscali (DEFINITIVA in poi)
-> sono rifiutate.
+> sono rifiutate. Fa eccezione la fattura passata da un recupero dei numeri e già stampata: esce
+> dal lotto, vuota, e non si cancella.
 
 ### La fattura minima: le soglie, e il fondo che la riporta
 
@@ -674,6 +695,8 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
 > 2. **ripristina i fondi** delle fatture sorgente (`fn_reset_fondi_fattura`) — vedi
 >    il caveat sotto.
 > 3. **cancella fisicamente** riepiloghi IVA, righe, log, note e **le fatture stesse**.
+>    Una sola eccezione, la fattura **recuperata e già stampata**: vedi sotto,
+>    «La fattura recuperata esce dal lotto».
 > 4. **sblocca le righe** di `attivita_fatturabili` (`fattura_riga_id` → NULL,
 >    `fatturato` → false, lock rimosso): sopravvivono e restano pronte.
 > 5. **chiude il lotto**: `stato_doc_fiscale` = ANNULLATA (dal verbo del lotto,
@@ -733,6 +756,19 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
 > fattura dal lotto* (una sola fattura, il lotto prosegue). Lato operatore:
 > [Cruscotti fatturazione §7.6](/guide/cruscotti-fatturazione).
 
+**La fattura recuperata esce dal lotto.** Una fattura passata da un [recupero dei numeri](#recuperare-i-numeri-di-fatture-non-inviate)
+tiene i PDF già stampati, segnati come superati: sono la traccia di un documento che può essere già uscito, e finché ci
+sono la fattura non si cancella. Annullando il lotto, quella fattura si **svuota ed esce dal lotto**: resta in bozza,
+senza numero, fuori da ogni lotto, e le sue attività tornano libere. Le altre fatture si cancellano come sempre, e il
+lotto annullato resta vuoto. Nel giornale del lotto c'è `LOTTO_TESTATE_SGANCIATE`.
+
+Vale solo se il PDF superato è **l'unica** cosa che la ferma. Un incasso, un consumo di plafond, o una stampa nuova fatta
+dopo il recupero fermano l'annullo come prima.
+
+Le altre due vie seguono la stessa regola, ognuna a modo suo. **Riporta in lavorazione** svuota quella fattura e la
+**lascia nel lotto**, perché il lotto resta vivo: la rigenerazione la riempie di nuovo. **Togli la fattura dal lotto** la
+svuota e la fa **uscire**, come l'annullo; se però nel lotto c'è una sua nota di credito, si ferma.
+
 **Vincoli:**
 
 * L'annullo pretende il lotto già in **DRAFT**; le **fatture** del lotto possono
@@ -742,9 +778,10 @@ forward, **e poi cancella le fatture e chiude il lotto**. Non è un rollback rev
   vivo solo sul MASSIVO sta leggendo una versione precedente.
 * Dopo la DEFINITIVA (numerazione fiscale) il rollback globale non è più possibile;
   il sistema usa resume per fattura.
-* Le **fatture non tornano mai a DRAFT**: nella matrice `config.stati_doc_fiscale_transizioni`
-  la transizione EMESSA→DRAFT ha `solo_lotto = true`, quindi vale per il **lotto**, non per
-  il documento. Una fattura EMESSA si può solo **cancellare** (dal reset), mai retrocedere.
+* Una **fattura non torna a DRAFT** per mano dell'operatore: si può solo **cancellare**, dal
+  reset. Ce la riportano, mentre lavorano, il recupero dei numeri e le tre vie d'uscita quando
+  una fattura recuperata si svuota. Le loro righe della matrice `config.stati_doc_fiscale_transizioni`
+  non hanno un pulsante.
 * L'annullo non gira mai da solo, perché è distruttivo: serve una richiesta esplicita
   (`POST /lotti/<id>/reset-draft/`). Fino al 2026-11-24 era anche il task di rollback
   `reset_lotto_draft`, che l'auto-rollback escludeva per nome; il task è ritirato.
@@ -805,6 +842,239 @@ lasciano passare solo se chi scrive è anche il proprietario della tabella
 per il gesto «cancella il fondo»: nessuna GUC salta il controllo della fattura figlia congelata. Nel
 reset la figlia è una fattura pre-fiscale per costruzione, quindi quel motivo non scatta; se un
 giorno scattasse, il fondo resterebbe e il diario lo direbbe (`W_FONDO_FIGLIA_CONGELATA`).
+
+**Che cosa ferma un'uscita: i legami della fattura.** Tutto ciò che può stare attaccato a una fattura
+ha un tipo nel vocabolario `vendite.tipi_legami_fattura`, e ogni tipo dice chi lo disfa: va via con la
+fattura, lo toglie la pulizia, lo toglie solo la procedura di recupero, lo disfa la fattura dall'altra
+parte, oppure non si disfa da qui. Un'uscita dal lotto si ferma quando la fattura ha un legame che la
+pulizia non toglie. I motivi sono tre, uguali per tutte le uscite: una riga già rettificata
+(`E_FATTURE_RIGHE_RETTIFICATE`), il plafond IVA già consumato (`E_FATTURE_PLAFOND_CONSUMATO`), e un
+motivo generico per tutti gli altri legami (`E_FATTURE_LEGAMI_FERMANO`), che porta l'elenco dei
+legami e, per ognuno, come si disfa.
+
+* La regola si legge su un **gruppo** di fatture: la nota di credito che sta nello stesso lotto della
+  fattura che rettifica non ferma, perché le due si disfano insieme; se sta fuori ferma.
+* Chi aggiunge un collegamento nuovo verso la fattura aggiunge il suo tipo: il vocabolario è l'unico
+  posto in cui sta scritto come si disfa.
+
+L'elenco dei tipi e la regola di ognuno stanno nella scheda di
+[vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura). Per una fattura sola si leggono a video
+nella sua scheda «Legami»: prima ciò che la trattiene, poi il resto, e per ognuno come si disfa.
+
+### Recuperare i numeri di fatture non inviate
+
+Una fattura numerata non esce più dal lotto coi verbi ordinari: il numero è un atto fiscale. Finché non è partita
+per lo SDI, però, quel numero lo conosce solo l'azienda, e si può liberare per rifare il lavoro. Lo fa una procedura
+a parte, il **recupero**.
+
+Il recupero ha due momenti: la **domanda** (che cosa si può liberare, e perché no) e il **gesto** che libera
+davvero (`vendite.fn_recupera_numeri_fatture`).
+
+Si parte dalla scheda del registro di numerazione: nella tabella dei contatori, chi ha il permesso trova «Recupera
+numeri» accanto a ogni contatore. Il pulsante c'è solo sui registri di fatture, gli unici per cui la procedura vale: lo
+dice `script.fn_check_registro_recuperabile`, la stessa regola con cui la procedura rifiuta gli altri.
+
+La domanda si fa su un contatore (registro, anno, serie) e segue tre regole.
+
+* **Si libera una coda.** Dal numero scelto fino all'ultimo consegnato: mai un numero in mezzo, che lascerebbe un
+  buco.
+* **Si liberano lotti interi.** È il lotto che torna in bozza, con tutte le sue fatture, anche quelle rimaste senza
+  numero. Per questo i punti da cui si può ripartire sono i confini fra i lotti, e li propone il database
+  (`fn_recupero_fatture_punti_di_partenza`).
+* **Un lotto può trascinarne altri.** Un lotto numera su più registri e serie: per liberarlo intero i suoi numeri
+  devono essere in fondo a ognuno dei suoi contatori. Se sopra ci sono i numeri di un altro lotto, entra anche
+  quello. `fn_recupero_fatture_insieme` calcola l'insieme completo e dice dove scenderebbe ogni contatore.
+
+**Che cosa ferma.** Una fattura partita per lo SDI, una fattura che il lotto non governa più (registrata in
+contabilità), un fondo già passato in contabilità, e i legami che il recupero non scioglie: incasso, distinta,
+riporto, nota di credito o fondo verso una fattura che resta fuori. Per i legami vale il vocabolario, con una regola
+più corta di quella delle uscite ordinarie: numero, PDF, tentativo SDI ancora da inviare e consumo di plafond qui
+non fermano, perché è il recupero a disfarli.
+
+Ferma anche la sequenza che non si legge per intero: se chi chiede non vede tutte le fatture della coda, la
+risposta è no. Non si decide su ciò che non si vede.
+
+**Che cosa avvisa e non ferma.** Il PDF già scaricato o spedito per posta, e il plafond che, tolti i movimenti delle
+fatture, resterebbe sopra il tetto. Li legge l'operatore prima di confermare.
+
+Quando il registro ha cambiato politica di azzeramento, un contatore libera solo i numeri che ha dato lui: quelli
+sotto il suo punto di ripartenza appartengono alla numerazione di prima.
+
+**Una fattura sta in un lotto solo.** Lo garantisce un vincolo sul legame fra lotto e fattura. «Lotti interi» conta
+su questo: il lotto di una fattura è uno, e riportarlo in bozza la riporta tutta.
+
+**Chi può lanciarlo.** Il recupero ha un permesso suo, `recupera_numeri_fatture`. Non lo riceve nessun profilo alla
+nascita: lo assegna chi amministra, a chi deve poterlo fare. Avere il permesso di numerare non basta.
+
+**Che cosa resta scritto.** Ogni recupero lascia un atto in `vendite.recuperi_numeri`, con le fatture liberate in
+`vendite.recuperi_numeri_fatture`: da dove si è partiti, chi, perché, e i contatori prima e dopo. È un registro in
+sola aggiunta e senza scadenza, a differenza dei diari del lotto. Nomina fattura e lotto senza un legame, perché il
+lotto liberato si rigenera e la fattura può non esistere più: i valori che servono stanno copiati nella riga.
+
+I recuperi fatti si leggono in un elenco, uno per riga: registro e contatore, la coda liberata, quante fatture e quanti
+lotti, il motivo, chi e quando (`vendite.vw_recuperi_numeri`, lista `vendite.recuperi_numeri`). L'elenco è il tab
+«Recuperi di numeri» di **Tool fatturazione**, nel menu delle vendite: si cerca per registro, motivo o utente, si
+ordina e si esporta. Le righe sono di sola lettura, e chi vede più aziende ne sceglie una. Da qui il pulsante
+«Recupera numeri» apre la procedura facendo scegliere registro di fatture e contatore.
+
+#### Il gesto: che cosa fa il recupero
+
+Chi conferma manda il contatore, il numero di partenza, il **motivo** (obbligatorio) e l'**elenco delle fatture
+che ha visto** nella domanda. Il database rifà la domanda a righe bloccate, ed è quella risposta che vale.
+
+* **Se nel frattempo l'insieme è cambiato, non si fa niente.** Fra la domanda e la conferma un altro lotto può
+  aver numerato sullo stesso registro: la coda si è allungata. Il recupero rifiuta («le fatture da liberare sono
+  cambiate») e l'operatore rilegge. Non si liberano fatture che nessuno ha visto.
+* **Tutto o niente.** Il recupero è un'operazione sola: se un passo non riesce non resta niente a metà.
+
+Quando riesce:
+
+1. scrive la traccia, con i movimenti di plafond copiati per intero;
+2. segna **superato** il PDF di ogni fattura liberata, una volta sola. Il PDF resta, con la sua storia: porta un
+   numero che non è più di quella fattura;
+3. cancella i tentativi SDI ancora da inviare, che portano nel tracciato il numero vecchio;
+4. cancella i movimenti di plafond delle fatture liberate, toglie il numero, e fa scendere i contatori al numero
+   prima della soglia, con la data dell'ultima fattura che resta numerata;
+5. riporta le fatture in bozza e le **svuota**: righe, riepiloghi, scadenze, indirizzi, atti e importi. Le attività
+   fatturate tornano libere, i fondi tornano com'erano. La **testata resta nel suo lotto**: la rigenerazione la
+   ritrova e la riempie, e la fattura tiene il suo PDF superato e la sua storia;
+6. riapre i lotti in bozza. Nel giornale del lotto resta l'evento `LOTTO_NUMERI_RECUPERATI`.
+
+Da lì il lotto si lavora come un lotto in bozza: si rigenera e si numera di nuovo, e i numeri liberati tornano
+ai primi documenti che li chiedono.
+
+**La testata che la rigenerazione non ritrova.** Può capitare che il documento che aveva dato origine a una fattura
+non sia più da fatturare. La sua testata resta vuota, e una fattura senza righe non si numera: fermerebbe il lotto.
+Quando il lotto lascia la bozza, le testate rimaste vuote **escono dal lotto** da sole
+(`LOTTO_TESTATE_SGANCIATE` nel giornale). Lo stesso succede alla fattura già stampata quando il
+lotto recuperato si annulla, o quando la si toglie dal lotto. Restano fatture in bozza, vuote, fuori da ogni lotto, e la loro scheda lo
+dice in testa, col numero che portavano e il giorno del recupero. Vale solo per i
+lotti passati da un recupero: in un lotto qualunque una testata vuota è un difetto, e ferma la numerazione.
+
+**Le porte.** Togliere un numero, far scendere un contatore e cancellare un movimento di plafond sono tre cose
+che il database rifiuta a chiunque. Il recupero le fa attraverso una porta sola
+(`vendite.fn_porta_recupero_numeri_aperta`), che si apre solo dall'interno del verbo. Anche a porta aperta una
+fattura numerata non si cancella, un contatore non scende sotto il suo punto di ripartenza, e una forzatura di
+plafond non si cancella.
+
+**I due pezzi in comune.** Lo svuotamento delle fatture e la riapertura del lotto non sono scritti due volte:
+`vendite.fn_svuota_fatture_by_ids` serve la pulizia ordinaria (che poi cancella la testata) e il recupero (che la
+tiene); `vendite.fn_lotto_riapri_in_bozza` serve «riporta in lavorazione» e il recupero. Nessuno dei due chiede un
+permesso: li eseguono solo i verbi.
+
+### Correggere una fattura numerata, tenendo numero e data
+
+Il recupero libera una coda di numeri. Ci sono fatture sbagliate il cui numero va invece **tenuto**:
+
+* la fattura sta **sotto** una già inviata di un altro cliente;
+* nel suo lotto c'è una fattura **già partita**, e il recupero libera solo lotti interi;
+* la fattura è stata **scartata dallo SDI**: si rimanda corretta, con lo stesso numero e la stessa data.
+
+In questi casi la fattura si **corregge**. Non si scrive sulle sue righe: si corregge il documento da cui viene, e la
+fattura si rigenera. Sono due momenti, e in mezzo lavora una persona.
+
+**1. Si apre** (`vendite.fn_apri_correzione_fattura`), scrivendo il motivo. La fattura si svuota e torna in bozza, nel
+suo lotto, col suo numero, la sua data e le note di testata scritte a mano. Com'era prima resta copiato nella traccia
+(`vendite.correzioni_fatture`). Il PDF resta, segnato superato. Il tentativo SDI ancora da inviare si cancella, quello
+scartato resta. Il plafond consumato torna al titolo.
+
+**2. Si corregge la sorgente.** Le attività della fattura tornano modificabili. Restano però **riservate** a lei, con le
+altre dello stesso documento che non superano la sua competenza: nessun altro lotto le prende.
+
+**3. Si chiude.** Le attività tornano sulla fattura (`vendite.fn_correzione_riprendi_attivita`), il backend rifà righe,
+fondi, IVA, rate e plafond, e `vendite.fn_chiudi_correzione_fattura` la riporta allo stato del suo lotto. Se il lotto è
+già INVIATA nasce un tentativo SDI nuovo, per quella fattura sola. I passi del terzo momento riescono o falliscono
+insieme: se uno si ferma, la correzione resta aperta.
+
+⛔ **Una successiva del cliente la chiude.** Appena lo stesso cliente ha una fattura numerata successiva, nello stesso
+registro, quella prima non si corregge più: si fa una nota di credito. Successiva vuol dire con data maggiore, oppure
+dello stesso giorno con un numero più alto nella stessa serie. Una successiva ancora senza numero non conta, e nemmeno
+quelle di altri clienti.
+
+La **scartata dallo SDI** è la sola eccezione: per il fisco non è emessa, e si corregge anche se il cliente ha già una
+successiva, finché non è rispedita.
+
+**Che cosa ferma l'apertura** (`script.fn_check_fattura_correggibile`): una fattura in invio, inviata o consegnata; una
+registrata in contabilità; una numerata in un lotto ancora fermo a metà; un fondo già contabilizzato; un incasso, una
+distinta, un riporto, una nota di credito o un fondo verso un'altra fattura. Un incasso si disfa prima.
+
+**Che cosa ferma la chiusura:**
+
+* **la testata cambierebbe**: un altro cliente, azienda, utility, registro o tipo, oppure una fattura che diventa nota di
+  credito. Lì servono una nota di credito e una fattura nuova. Le condizioni di pagamento invece possono cambiare, e le
+  rate si rifanno;
+* **un'attività riservata non è pronta**, per esempio da approvare. Se non va più fatturata si annulla: così l'assenza è
+  una scelta e non una dimenticanza;
+* **i conti non tornano**: valgono le stesse otto condizioni della numerazione.
+
+⭐ **Il plafond che non basta non ferma niente.** La capienza può essere stata usata da fatture successive: la parte
+scoperta passa all'aliquota ordinaria, come in ogni fatturazione.
+
+**Mentre è aperta** il lotto va avanti con le altre fatture; quella in correzione non si stampa, non si invia, non si
+recupera e non riceve riporti. Non c'è un «annulla la correzione»: chi ha aperto per sbaglio chiude senza cambiare niente, e la fattura si
+rigenera.
+
+**I fondi guardano il tempo.** Alla chiusura la fattura riceve solo il fondo di una fattura che la precede: quello di una
+successiva resta disponibile per la prossima.
+
+#### Il cliente con una fattura da risolvere
+
+Finché un cliente ha una fattura **scartata dallo SDI**, o **in correzione** nello stesso registro, le sue fatture nuove
+si generano ma **non si numerano** (`E_FATTURA_CLIENTE_DA_RISOLVERE`). La bozza lo dice subito, con un avviso che porta
+alla fattura da sistemare. Gli altri clienti vanno avanti. Un lotto però si numera insieme: o si risolve quella fattura, o
+si toglie dal lotto quella del cliente.
+
+Il blocco cade da solo quando la correzione si chiude, e l'avviso si ritira quando la fattura prende il numero. Se anche il nuovo invio è scartato, torna.
+
+⚠️ **Che cosa oggi non copre.** Nessuna funzione registra ancora gli esiti dello SDI, quindi la parte sulla scartata
+scatterà quando ci sarà. Manca anche un modo per dichiarare risolta una scartata che non si può correggere, per esempio
+perché intestata al cliente sbagliato.
+
+Per chi sviluppa: l'ordine fra due fatture lo dice
+[vendite.fn_fattura_precede](/dbzero/vendite/funzioni/fn_fattura_precede), l'elenco di ciò che ferma
+[vendite.fn_fatture_cliente_da_risolvere](/dbzero/vendite/funzioni/fn_fatture_cliente_da_risolvere). L'apertura di una
+correzione e la numerazione prendono la stessa fila, quella della sequenza (registro e serie), prima di guardarsi;
+l'apertura la prende per ogni serie in cui il cliente ha una fattura.
+
+**Chi può correggere.** Il permesso è `correggi_fattura_numerata`. Non lo riceve nessun profilo alla nascita.
+
+#### I tentativi di invio allo SDI: partita, inviata
+
+Che una fattura sia uscita dall'azienda si legge dai suoi **tentativi di invio** (`vendite.fatture_sdi`). Ogni
+tentativo ha uno stato (`config.stati_sdi`):
+
+| Stato | Vuol dire | Partita | Inviata |
+| --- | --- | --- | --- |
+| da inviare | il file è preparato, non è uscito niente | no | no |
+| in invio | l'invio è cominciato, l'esito non è ancora scritto | sì | no |
+| inviata | lo SDI ha ricevuto il file | sì | sì |
+| consegnata | lo SDI lo ha consegnato | sì | sì |
+| scartata | lo SDI lo ha rifiutato | sì | no |
+
+Sono due domande diverse, e nel dubbio rispondono in modo opposto.
+
+* **Partita** (`vendite.fn_fattura_partita_sdi`): basta un tentativo che non sia più «da inviare». Una fattura
+  partita **non si recupera**. Uno stato che non si riesce a leggere conta come partito.
+* **Inviata** (`vendite.fn_fattura_inviata_sdi`): l'**ultimo** tentativo è inviato o consegnato. Solo una fattura
+  inviata **si spedisce per email** al cliente: finché il numero si può liberare, il PDF che lo porta non esce
+  dall'azienda (vedi [Documenti e stampe](/guide/documenti-e-stampe#61-spedire-un-documento-generato)). Uno stato
+  che non si riesce a leggere non conta come inviato.
+
+In mezzo c'è la fattura partita e non inviata, per esempio scartata: il suo numero resta suo, e il suo PDF aspetta
+l'invio riuscito.
+
+**Lo stato «in invio».** Chi invia lo scrive, e lo conferma, **prima** di chiamare lo SDI. Così una chiamata rimasta
+senza risposta lascia la fattura partita, e nessuno ne libera il numero mentre il file forse è già arrivato.
+
+**Tre regole che il database tiene sui tentativi**, perché da loro dipende un numero fiscale:
+
+1. **Un tentativo parte solo da una fattura numerata.** In uno stato diverso da «da inviare» chiede che la fattura
+   abbia il numero. Se il recupero sta togliendo il numero proprio in quel momento, il tentativo che nasce aspetta e
+   viene rifiutato; il tentativo che esisteva già non c'è più, e chi invia non trova niente da aggiornare: la
+   fattura è stata recuperata, il file non si spedisce.
+2. **Un tentativo partito non torna indietro.** Non si cancella e non torna «da inviare». Dopo uno scarto si apre un
+   tentativo nuovo, col numero successivo.
+3. **La fattura e il numero di un tentativo non cambiano.** Sono la sua identità.
 
 ### Regole operative del modello lotti
 
@@ -1037,15 +1307,21 @@ Lo calcola il **database**, con un trigger, a ogni scrittura:
 imponibile_riga = arrotonda(qta × prezzo × (1 − sconto/100), decimali, metodo)
 ```
 
-dove decimali e metodo vengono da `vendite.articolo_regole_fatturazione`
-**dell'articolo** (default 2 / HALF_UP), applicati da
-`script.fn_arrotonda_importo` — unico punto in cui vive la regola.
+dove decimali e metodo vengono dalle regole **dell'articolo**
+(`vendite.articolo_regole_fatturazione`) se l'articolo ne ha; altrimenti dai parametri
+dell'azienda per l'utility della fattura, con i valori di sistema dell'utility dove l'azienda
+non li personalizza. Senza regole dell'articolo e senza utility la riga è rifiutata
+(`E_CONFIG_MANCANTE`): non c'è un valore di riserva fisso. La scelta sta in un posto solo,
+[vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga);
+l'arrotondamento lo applica `script.fn_arrotonda_importo`, unico punto in cui vive la regola
+(i metodi sono `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`; un metodo sconosciuto è un errore). Una
+regola d'articolo nuova nasce con 2 decimali e `HALF_UP`, se non si dice altro.
 
 **Due arrotondamenti diversi, da non confondere**:
 
 | Cosa                | Configurazione                                        | Chi lo applica                                                   |
 | ------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| Importo di **riga** | `articolo_regole_fatturazione` (per articolo)         | trigger sulla riga                                               |
+| Importo di **riga** | `articolo_regole_fatturazione` (per articolo), altrimenti i parametri dell'azienda per l'utility | trigger sulla riga                                               |
 | **Totale a pagare** | `emittenti_fiscali_utilities` (per emittente-utility) | `fn_ricalcola_totali_fattura`, con saldo riportato fra documenti |
 
 ⚠️ `arrotondamento_quantita_dec` si applica alla quantità della **singola
@@ -1118,8 +1394,9 @@ e indistinguibile da un dato buono.
 
 Ne segue, senza bisogno di altri meccanismi, che **una fattura emessa non cambia
 aspetto nel tempo**: cambiare la distinta o le regole dell'articolo non tocca i
-documenti già emessi. Rigenerare una fattura passa invece dal reset del lotto,
-che riscrive le righe leggendo le regole correnti.
+documenti già emessi. Rigenerare una fattura passa invece dal reset del lotto, o
+da una correzione se la fattura è numerata: tutti e due riscrivono le righe
+leggendo le regole correnti.
 
 ### Non si numera un documento incoerente
 
@@ -1136,14 +1413,15 @@ lì valgono per qualunque percorso, senza doverli enumerare.
 > sta nella guida
 > [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici).
 
-Rifiuta in due casi, entrambi **prima** di consumare il progressivo:
+Rifiuta in tre casi, tutti **prima** di consumare il progressivo:
 
 | Codice                                          | Quando                                                  |
 | ----------------------------------------------- | ------------------------------------------------------- |
 | `E_FATTURA_SENZA_RIGHE`                         | il documento non ha righe                               |
-| `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — sette condizioni, qui sotto |
+| `E_FATTURA_CLIENTE_DA_RISOLVERE` | il cliente ha un'altra fattura scartata dallo SDI o in correzione |
+| `E_FATTURA_NON_NUMERABILE_INCOERENTE` (**574**) | il documento è incoerente — otto condizioni, qui sotto |
 
-A questi si aggiunge un terzo rifiuto che **non** vive in
+A questi si aggiunge un quarto rifiuto che **non** vive in
 `fn_assign_numero_fattura` ma un gradino sopra, in
 `fn_numera_fattura_opz_emessa` — e la differenza di sede è voluta: gli altri due
 guardano il documento *in sé*, questo guarda il suo **rapporto con un altro
@@ -1187,14 +1465,14 @@ ora esplicito nel task (`sorted()` in `_handle_numera_fatture_task`), non
 ereditato dall'`ORDER BY` del repository. ⛔ Il caso **cross-lotto** invece deve
 fermarsi: è la ragione per cui la guardia esiste.
 
-Le sette condizioni del secondo non sono un elenco
+Le otto condizioni del secondo non sono un elenco
 di controlli scelti a gusto: verificano una **catena continua**, senza anelli
 scoperti, fra ciò che il documento dichiara e ciò che lo compone.
 
 ```text
-riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare ──(3/4)──► rate
-                            │
-                           (7)──► natura del documento
+righe ──(8)──► riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare ──(3/4)──► rate
+                                            │
+                                           (7)──► natura del documento
 ```
 
 1. `totale_a_pagare` è `NULL` — i totali non sono mai stati calcolati;
@@ -1212,7 +1490,10 @@ riepiloghi IVA ──(5)──► totale_doc ──(6)──► totale_a_pagare 
    ammesso da entrambe le parti. Si guarda il totale del **documento** e non il
    totale a pagare: un credito riportato più grande della fattura porta sotto zero
    ciò che il cliente deve, e il documento resta una fattura
-   ([Le eccedenze](/guide/gestione-dei-pagamenti)).
+   ([Le eccedenze](/guide/gestione-dei-pagamenti));
+8. il riepilogo IVA **non torna con le righe**, codice IVA per codice IVA: una riga
+   ha cambiato IVA o importo dopo il ricalcolo. Le altre condizioni non se ne
+   accorgono, perché confrontano riepilogo, testata e rate fra loro.
 
 L'errore arriva con **tutti** i motivi insieme, non uno per volta: un solo
 rilancio dice all'operatore tutto ciò che manca al documento.
@@ -1232,9 +1513,9 @@ rilancio dice all'operatore tutto ciò che manca al documento.
 > **Il danno che il guard evita è l'opposto, ed è irreversibile**: un numero
 > fiscale valido su un documento invalido. Una volta numerato il documento è
 > DEFINITIVA, i satelliti sono congelati, e **le rate mancanti non si possono più
-> aggiungere** — si ripara solo con una nota di variazione, quando il documento è
-> già in mano al cliente e magari già allo SDI. Un salto nella sequenza è
-> un'anomalia di registro che si spiega; una fattura sbagliata no.
+> aggiungere** a mano: si ripara con una correzione se la fattura non è ancora
+> arrivata allo SDI, con una nota di variazione se ci è arrivata. Un salto nella
+> sequenza è un'anomalia di registro che si spiega; una fattura sbagliata no.
 
 ---
 
@@ -1341,12 +1622,15 @@ tipo: senza, etichetterebbero «Fattura» un accredito.
 
 📌 Dettagli d'API: [api_lineage_passaggi.md](../backend/vendite/manual/api_lineage_passaggi.md).
 
-### Le due strade, complementari
+### Le strade, complementari
 
-La metà **pre**-numerazione — il ritorno di un lotto a DRAFT — è l'altra strada,
-complementare a questa: la nota di credito copre ciò che è già uscito, il ritorno
-in bozza ciò che non è ancora numerato. Il verbo è `fn_riporta_lotto_a_draft`,
-descritto in §«Rollback di step» di questa guida.
+La nota di credito copre ciò che è già **uscito**. Prima valgono le altre:
+
+* ciò che **non è ancora numerato** torna in bozza col suo lotto
+  (`fn_riporta_lotto_a_draft`, §«Rollback di step»);
+* ciò che è **numerato e non arrivato allo SDI** si recupera, liberando il numero, o
+  si corregge, tenendolo (§«Recuperare i numeri» e §«Correggere una fattura
+  numerata»).
 
 ---
 

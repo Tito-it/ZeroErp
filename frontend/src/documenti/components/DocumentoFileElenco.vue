@@ -18,11 +18,18 @@
 // ⚠️ `versione`: il padre la incrementa dopo aver aggiunto allegati al
 //    documento, e un dettaglio gia' aperto rilegge i file — senza, il nuovo
 //    allegato comparirebbe solo richiudendo e riaprendo la riga.
+// ⭐ `scelta` (2026-12-20, picker «allega dalle altre stampe» della mail di un
+//    documento): accanto al download compare «Allega», che emette `scegli` col
+//    file. Chi sceglie e cosa ne fa e' del chiamante.
 import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useNotify } from '../../core/composables/useNotify'
 import { useApiHandler } from '../../core/composables/useApiHandler'
+import { messaggioErroreDownload } from '../../core/composables/useFileDownload'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
+import ScaricaFileButton from '../../core/components/ScaricaFileButton.vue'
+import VediFileButton from '../../core/components/VediFileButton.vue'
 import { downloadBlob } from '../../core/utils/download'
 import { formatSize } from '../../core/utils/format'
 import { MANAGE_ICONS } from '../../core/constants'
@@ -34,7 +41,9 @@ const props = defineProps({
   sorgenteId: { type: Number, required: true },
   documentoId: { type: Number, required: true },
   versione: { type: Number, default: 0 },
+  scelta: { type: Boolean, default: false },
 })
+const emit = defineEmits(['scegli'])
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -60,13 +69,25 @@ async function carica() {
   }
 }
 
+// Il file da vedere (`AnteprimaFileDialog`); `null` = dialog chiuso.
+const fileDaVedere = ref(null)
+function vedi(f) {
+  fileDaVedere.value = {
+    nome: f.file_name,
+    carica: () => {
+      azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
+      return azioni.downloadFile(props.documentoId, f.id)
+    },
+  }
+}
+
 async function scarica(fileId) {
   try {
     azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
     const { blob, fileName } = await azioni.downloadFile(props.documentoId, fileId)
     downloadBlob(blob, fileName)
   } catch (err) {
-    notify.error(t('documenti.genera_pdf.download_error'))
+    notify.error(await messaggioErroreDownload(err) || t('documenti.genera_pdf.download_error'))
     console.error('downloadFile', err)
   }
 }
@@ -80,29 +101,32 @@ watch(() => props.versione, carica)
     <div v-if="caricamento" class="app-text-muted">
       {{ t('documenti.allegati.files_loading') }}
     </div>
-    <ul v-else-if="files.length" class="documento-file-elenco__lista">
-      <li v-for="f in files" :key="f.id" class="documento-file-elenco__file">
+    <ul v-else-if="files.length" class="app-elenco-voci">
+      <li v-for="f in files" :key="f.id" class="app-elenco-voce">
         <Tag
           :value="f.is_principale
             ? t('documenti.allegati.tipo_principale')
             : t('documenti.allegati.tipo_allegato')"
           :severity="f.is_principale ? 'info' : 'secondary'"
         />
-        <span class="documento-file-elenco__nome">{{ f.file_name }}</span>
+        <span class="app-elenco-voce__nome">{{ f.file_name }}</span>
         <span class="documento-file-elenco__dimensione">{{ formatSize(f.file_size_bytes) }}</span>
+        <VediFileButton :nome="f.file_name" :mime="f.mime_type" @click="vedi(f)" />
+        <ScaricaFileButton @click="scarica(f.id)" />
         <Button
-          :icon="MANAGE_ICONS.DOWNLOAD"
-          text
-          rounded
+          v-if="scelta"
+          :icon="MANAGE_ICONS.ALLEGATI"
+          :label="t('documenti.email.allega')"
           size="small"
-          v-tooltip.top="t('documenti.lista.action_download')"
-          @click="scarica(f.id)"
+          outlined
+          @click="emit('scegli', f)"
         />
       </li>
     </ul>
     <div v-else class="app-text-muted">
       {{ t('documenti.allegati.files_empty') }}
     </div>
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
   </div>
 </template>
 
@@ -110,37 +134,8 @@ watch(() => props.versione, carica)
 .documento-file-elenco {
   padding: 0.5rem 1rem;
 }
-.documento-file-elenco__lista {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.documento-file-elenco__file {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--app-border-color);
-  border-radius: var(--app-border-radius);
-}
-/* ⛔ `width: 0` + `flex: 1 1 0`, non `flex: 1 1 auto` (rilievo di Tid sul
-   telefono, 2026-12-18). Questo elenco sta nella riga di espansione di una
-   tabella, e una cella si allarga fino al contenuto MINIMO dei figli: con
-   `auto` il nome intero del PDF (senza a capo) era quel minimo, la tabella si
-   allargava oltre lo schermo e le azioni di riga finivano fuori, dietro la
-   scrollbar orizzontale. Larghezza zero e poi crescita: il nome prende lo
-   spazio che resta, e quello che non ci sta va in ellissi. */
-.documento-file-elenco__nome {
-  flex: 1 1 0;
-  width: 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* L'elenco e' il BB `app-elenco-voci` (main.css): li' anche la ragione della
+   larghezza zero del nome. */
 .documento-file-elenco__dimensione {
   color: var(--app-text-muted);
   font-size: 0.85rem;

@@ -245,7 +245,7 @@ Errori: `E_BILLING_ACCOUNT_NOT_FOUND` (404) se `billing_account_id` non esiste o
 | `solo_ultima_revisione` | bool    | Default `true`: solo la revisione non rimpiazzata per lineage (`vw_offerte_commerciali_lista.is_superata IS FALSE`). Filtra sulla posizione nella catena, non sullo stato: le ANNULLATE restano visibili. `false` = storico revisioni completo |
 | `limit`                | int      | Default 25                                                                                  |
 | `offset`               | int      | Default 0                                                                                   |
-| `order_by`             | string   | `campo_sorgente` catalogo `vendite.offerte`: `codice` \| `ragione_sociale_completa` \| `ba_codice` \| `id_fiscale_univoco_cf_piva` \| `utility_codice` \| `utility_descrizione` \| `listino_codice` \| `listino_versione_bloccata` \| `validita_dal` \| `validita_al` \| `data_emissione` \| `data_accettazione` \| `data_rifiuto` \| `data_annullamento` \| `stato_descrizione` \| `data_insert` \| `pratica_numero` \| `fase` (default `data_insert`). Fuori whitelist → 400. `revisione_numero` **non ordinabile** |
+| `order_by`             | string   | `campo_sorgente` catalogo `vendite.offerte`: `codice` \| `ragione_sociale_completa` \| `ba_codice` \| `id_fiscale_univoco_cf_piva` \| `utility_codice` \| `utility_descrizione` \| `listino_codice` \| `listino_versione_bloccata` \| `validita_dal` \| `validita_al` \| `data` \| `data_emissione` \| `data_accettazione` \| `data_rifiuto` \| `data_annullamento` \| `stato_descrizione` \| `data_insert` \| `pratica_numero` \| `fase` (default `data_insert`). Fuori whitelist → 400. `revisione_numero` **non ordinabile** |
 | `order_dir`            | string   | `asc` \| `desc`. Assente: `asc` sulla colonna chiesta, date comprese; `desc` solo senza `order_by` o su `data_insert`, il default della lista (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 
 > **`search` corto o vuoto**: vuoto, whitespace-only o sotto 3 caratteri →
@@ -262,6 +262,10 @@ Errori: `E_BILLING_ACCOUNT_NOT_FOUND` (404) se `billing_account_id` non esiste o
 > Fino a quel giorno la lista offerte era l'unica di testata del dominio senza
 > — il «B1» dell'analisi RLS. Presidio:
 > `apps/vendite/tests/db/test_offerte_scope_emittente.py`.
+
+Ogni riga porta anche `data`, la data del documento (dal 2026-12-21, D-40 di
+brief-db-email-documenti-stampati): `order_by=data` e' in whitelist, ed e' una
+colonna a catalogo della lista `vendite.offerte`, visibile nella vista standard.
 
 Ogni riga porta anche `listino_versione_bloccata` (booleano, dal 2026-12-17). La
 colonna a video aspetta la sua riga in `ui.lista_colonna`
@@ -346,6 +350,15 @@ Note:
   campo (400). Fuori bozza li ferma il lock di testata
   (`E_DOC_CONDIZIONI_FUORI_BOZZA`, 409). Il passaggio a contratto li copia. Una
   riga a canone con `generazione_canone` vuota segue la testata.
+- **Data del documento** (dal 2026-12-21, D-40 di
+  brief-db-email-documenti-stampati), in creazione e in PATCH: `data`, una data ISO
+  (`YYYY-MM-DD`). Assente o `null` in creazione = il default del DB, la data
+  operativa; in PATCH un `null` non e' una modifica. Una stringa che non e' una
+  data e' un 400 sul campo (`E_VENDITE_VALIDATION`, `field: "data"`). Fuori bozza
+  la ferma il lock di testata (`E_DOC_IDENTITA_FUORI_BOZZA`, 409) e la capability
+  la mette in `non_editable_fields`. La revisione nasce con la data di oggi. E' la
+  data che va in stampa (`offerta.data`, `offerta.data_iso` nel contesto) e nella
+  mail del documento; `data_emissione` resta il momento dell'emissione.
 - **Prezzi bloccati** (dal 2026-12-17, P-2 di
   brief-db-listino-versione-chiusa-dalle-date), in creazione e in PATCH:
   `listino_versione_bloccata`, booleano JSON, default `false`, mai `null`. Dice che
@@ -385,6 +398,7 @@ che la vista chiama (D-SCAD): dettaglio e lista dicono la stessa cosa. `contator
     "valuta_descrizione": "Euro",
     "tipo_variazione_globale": "PERCENTUALE",
     "valore_variazione_globale": "-5.00",
+    "data": "2026-06-01",
     "validita_dal": "2026-06-01", "validita_al": "2026-12-31",
     "is_scaduta": false,
     "stato_doc_offerta_id": 1,
@@ -505,7 +519,7 @@ dal 2026-12-06). Offerta inesistente o fuori perimetro → 404. Whitelist campi
 mutabili (`UPDATE_KEYS_OFFERTA`): `billing_account_id`, `istanza_utility_id`,
 `listino_id`, `listino_versione_id`, `listino_versione_bloccata`,
 `valore_variazione_globale`,
-`tipo_variazione_globale`, `validita_dal`, `validita_al`,
+`tipo_variazione_globale`, `data`, `validita_dal`, `validita_al`,
 `generazione_canone`, `mese_partenza_canone`, `meta`, `utility` (sub-oggetto
 opzionale). Ogni altra chiave → 400 `E_VENDITE_VALIDATION`.
 
@@ -869,8 +883,8 @@ drawer). Lettura libera in ogni stato.
 | Parametro | Tipo | Descrizione |
 | --- | --- | --- |
 | `limit` / `offset` | int | Default 25 / 0 |
-| `order_by` | string | `revisione_numero` (default) \| `codice` \| `data_emissione` \| `stato_descrizione` |
-| `order_dir` | string | `asc` \| `desc`. Assente: `asc` su ogni colonna, `data_emissione` compresa: le bozze, senza data, vanno in testa (il vuoto vale come il minimo; dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
+| `order_by` | string | `revisione_numero` (default) \| `codice` \| `data` (la data del documento) \| `stato_descrizione`. Fuori whitelist → 400, `data_emissione` compresa (dal 2026-12-21) |
+| `order_dir` | string | `asc` \| `desc`. Assente: `asc` su ogni colonna, `data` compresa (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 | `emittente_fiscale_id` | int | Emittente del documento (PK). Lo legge solo il cancello di perimetro, per chi vede più emittenti: non filtra le righe |
 
 ```json
@@ -879,9 +893,9 @@ drawer). Lettura libera in ogni stato.
     "count": 3,
     "results": [
       {"id": 1,  "codice": "OFC-0000001", "revisione_numero": 1,
-       "stato_codice_interno": "SUPERATA", "data_emissione": "2026-04-10T09:15:00Z", "...": "..."},
+       "stato_codice_interno": "SUPERATA", "data": "2026-04-10", "data_emissione": "2026-04-10T09:15:00Z", "...": "..."},
       {"id": 42, "codice": "OFC-0000019", "revisione_numero": 3,
-       "stato_codice_interno": "EMESSA", "data_emissione": "2026-05-25T11:00:00Z", "...": "..."}
+       "stato_codice_interno": "EMESSA", "data": "2026-05-25", "data_emissione": "2026-05-25T11:00:00Z", "...": "..."}
     ]
   }
 }
@@ -1152,7 +1166,8 @@ Mirror dei componenti di riga del contratto. «Solo in bozza» lo dice il DB
 - `POST /<id>/eccezioni/preview-componenti/` — sola lettura, prima del save di
   un'eccezione composita: componenti BoM col prezzo suggerito dal resolver
   bundle-aware. Body `{articolo_id, quantita, uom_operativa_id?}`; risposta
-  `{"data": [ ... ]}`. Offerta inesistente → 404 `E_VENDITE_NOT_FOUND`.
+  `{"data": [ ... ]}`. Offerta inesistente → 404 `E_VENDITE_NOT_FOUND`;
+  `uom_operativa_id` non intero → 400 `E_VALIDATION_INPUT`.
 - `GET /<id>/eccezioni/<eid>/componenti/?solo_attivi=true|false` — componenti
   persistiti (default solo attivi; `false` include gli opzionali disattivati).
   Eccezione non dell'offerta dell'URL → 404 `E_VENDITE_NOT_FOUND`.

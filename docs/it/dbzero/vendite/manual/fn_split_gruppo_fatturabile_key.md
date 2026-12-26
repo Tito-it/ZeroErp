@@ -1,13 +1,13 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_split_gruppo_fatturabile_key`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento funzioni:
 >
 > * [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key) — **la gemella, da leggere insieme**
-> * [vendite.fn_riferimento_gruppo_fatturabile](/dbzero/vendite/funzioni/fn_riferimento_gruppo_fatturabile) — chi la usa per dare un nome alla chiave
+> * [vendite.fn_get_gruppo_fatturabile_riferimento](/dbzero/vendite/funzioni/fn_get_gruppo_fatturabile_riferimento) — chi la usa per dare un nome alla chiave
 > * [script.fn_sorgente_documento_da_chiave](/dbzero/script/funzioni/fn_sorgente_documento_da_chiave) — chi risolve il documento dalla chiave in testo
 >
 > Guide:
@@ -46,7 +46,7 @@ scrive nelle colonne tipizzate del modello (`sorgente_id` / `sorgente_uid` uuid)
 Chi deve arrivare al documento non lo traduce da sé: passa tipo e testo al ponte delle chiavi in
 testo, [`script.fn_sorgente_documento_da_chiave`](/dbzero/script/funzioni/fn_sorgente_documento_da_chiave),
 che riconosce la forma canonica e risolve come il BB che risolve. È ciò che fa
-`vendite.fn_riferimento_gruppo_fatturabile`, attraverso `vendite.fn_get_sorgente_documento_ref`.
+`vendite.fn_get_gruppo_fatturabile_riferimento`, attraverso `vendite.fn_get_sorgente_documento_ref`.
 
 ---
 

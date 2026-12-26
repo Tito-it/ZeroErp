@@ -21,6 +21,14 @@
 //    Un registro che non ha mai consegnato un numero si modifica; uno che l'ha
 //    fatto no, e il motivo si LEGGE: un campo grigio senza spiegazione è la
 //    stessa promessa mancata del cestino spento senza tooltip.
+//    ⭐ LE CIFRE FANNO ECCEZIONE, E SOLO IN AUMENTO (2026-12-23,
+//    brief-db-revisione-script §7): a forma bloccata il campo delle cifre resta
+//    acceso col minimo alle cifre salvate, perche' il database ammette quel
+//    solo cambio — un numero con una cifra in piu' non puo' uguagliare uno
+//    gia' consegnato, ed e' la via d'uscita di un registro che ha finito le
+//    cifre (`E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`). Prefisso e suffisso restano
+//    spenti. ⛔ Il minimo qui e' un aiuto alla digitazione: a rifiutare una
+//    diminuzione e' il guard del database, con la stessa check.
 //
 // ⚠️ I TRE CAMPI FISCALI SOLO DOVE LA FAMIGLIA LI AMMETTE, e non basta
 //    nasconderli: vanno anche non spediti. Il `CHECK` chk_registri_
@@ -45,6 +53,7 @@ import { displayDate, oggiAziendale } from '../../core/utils/date'
 import { useLookup } from '../../core/composables/useLookup'
 import { DRAWER_WIDTH, FIELD_LENGTH, MANAGE_ICONS } from '../../core/constants'
 import {
+  AZIONE_RECUPERA_NUMERI_FATTURE,
   REGISTRO_CIFRE_MAX,
   REGISTRO_CIFRE_MIN,
   REGISTRO_POLITICA_DATA,
@@ -54,6 +63,9 @@ import {
 } from '../constants'
 import { useRegistriNumerazioneStore } from '../stores/registriNumerazione'
 import { getRegistro, listRegistri } from '../api/registriNumerazione'
+import RecuperoNumeriDialog from './RecuperoNumeriDialog.vue'
+import { useActionPermission } from '../../core/composables/useActionPermission'
+import Button from 'primevue/button'
 import { lookupFamiglie } from '../api/famiglieDocumento'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import InputText from 'primevue/inputtext'
@@ -85,6 +97,36 @@ const form = ref(defaultForm())
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(form, { visibile: () => props.visible })
 const dettaglio = ref(null)
 const salvando = ref(false)
+
+// ── Il recupero dei numeri di fattura, dalla riga del contatore ──
+// ⭐ La voce c'e' per chi ha l'azione, non e' in sola lettura e guarda un
+//    registro per cui la procedura vale: lo dice il database
+//    (`can_recuperare_numeri`), e altrove il gesto non esiste, quindi si
+//    nasconde e non si spegne. ⛔ Non si guarda qui se c'e' qualcosa da
+//    liberare: lo dice la domanda, che il dialog fa all'apertura e di cui
+//    mostra la risposta, rifiuto compreso.
+const { isAllowed: puoRecuperareNumeri } = useActionPermission(AZIONE_RECUPERA_NUMERI_FATTURE)
+const mostraRecupero = computed(() => (
+  puoRecuperareNumeri.value && !isReadonly.value && dettaglio.value?.can_recuperare_numeri === true
+))
+const recuperoVisibile = ref(false)
+const recuperoContatore = ref(null)
+
+function apriRecupero(p) {
+  recuperoContatore.value = { anno: p.anno, serie: p.serie || '' }
+  recuperoVisibile.value = true
+}
+
+// Scopo: dopo un recupero i contatori a video sono stantii: si rileggono i
+//        soli contatori.
+// ⛔ Non `carica()`: rifarebbe il form, e butterebbe le modifiche non salvate.
+async function ricaricaContatori() {
+  const id = props.registroId
+  const dati = await execute(() => getRegistro(id))
+  if (dati && dettaglio.value && id === props.registroId) {
+    dettaglio.value = { ...dettaglio.value, progressivi: dati.progressivi }
+  }
+}
 
 // Vocabolario APERTO: le famiglie stanno in `vendite.famiglie_documento` e una
 // nuova arriva dal suo CRUD, non da un rilascio del frontend.
@@ -225,6 +267,26 @@ const motivoForma = computed(() =>
   dettaglio.value ? motivoBloccoRiga(t, te, dettaglio.value, 'forma_blocco') : '',
 )
 
+// ⭐ LE CIFRE A FORMA BLOCCATA: solo in aumento. `cifreSalvate` e' il valore
+//    che il registro ha a database, letto dal dettaglio e non dal form.
+const cifreSalvate = computed(() => dettaglio.value?.lunghezza_numero ?? null)
+const cifreSoloInAumento = computed(
+  () => formaBloccata.value && cifreSalvate.value != null,
+)
+const cifreMinime = computed(
+  () => (cifreSoloInAumento.value ? cifreSalvate.value : REGISTRO_CIFRE_MIN),
+)
+// Senza spazio per aumentare il campo si spegne: non c'e' un valore ammesso
+// diverso da quello salvato.
+const cifreBloccate = computed(
+  () => formaBloccata.value
+    && (cifreSalvate.value == null || cifreSalvate.value >= REGISTRO_CIFRE_MAX),
+)
+const cifreAumentate = computed(
+  () => cifreSoloInAumento.value
+    && Number(form.value.lunghezza_numero) > cifreSalvate.value,
+)
+
 // ⭐ L'ANTEPRIMA, e si compone QUI. Non è una regola: è la concatenazione di
 //    ciò che l'operatore ha appena scritto, quindi chiederla al backend
 //    significherebbe un giro di rete per una `padStart`. È l'unica forma in cui
@@ -348,9 +410,14 @@ function payload() {
   }
   // La forma si spedisce solo quando è davvero modificabile: in creazione
   // sempre, in modifica solo se la check non l'ha bloccata.
+  // ⭐ A forma bloccata partono le SOLE cifre, e solo se aumentate: e' l'unico
+  //    cambio che il guard del database ammette, e lo riconosce proprio dal
+  //    fatto che prefisso e suffisso non si muovono.
   if (!isEdit.value || !formaBloccata.value) {
     p.prefisso = form.value.prefisso
     p.suffisso = form.value.suffisso
+    p.lunghezza_numero = form.value.lunghezza_numero
+  } else if (cifreAumentate.value) {
     p.lunghezza_numero = form.value.lunghezza_numero
   }
   // ⛔ `reset_policy` sta QUI e non fra i campi di modifica: è un asse della
@@ -535,9 +602,9 @@ const titolo = computed(() => {
         <label>{{ t('vendite.registri_numerazione.col_lunghezza_numero') }}</label>
         <InputNumber
           v-model="form.lunghezza_numero"
-          :min="REGISTRO_CIFRE_MIN"
+          :min="cifreMinime"
           :max="REGISTRO_CIFRE_MAX"
-          :disabled="isReadonly || formaBloccata"
+          :disabled="isReadonly || cifreBloccate"
           :invalid="campiErrati.includes('lunghezza_numero')"
         />
       </div>
@@ -607,6 +674,10 @@ const titolo = computed(() => {
          "per l'amministratore": cambiare `last_numero` a mano significa
          riassegnare un numero già uscito, cioè due documenti con lo stesso
          numero sullo stesso sezionale.
+         ⭐ L'unica via per far scendere un contatore è la procedura di
+         recupero dei numeri di fattura (`RecuperoNumeriDialog`), che parte
+         dalla riga: libera i numeri insieme alle fatture che li portavano, e
+         a decidere che cosa è liberabile è il database.
          ⚠️ Tabella HTML e non `DataTable`: sono poche righe di sola lettura
          dentro un drawer, e importare `primevue/datatable` qui farebbe salire
          il contatore della regola zero per una cosa che non è una lista. -->
@@ -619,6 +690,7 @@ const titolo = computed(() => {
             <th>{{ t('vendite.registri_numerazione.col_serie_default') }}</th>
             <th>{{ t('amministrazione.registri_numerazione.col_ultimo_numero') }}</th>
             <th>{{ t('amministrazione.registri_numerazione.col_ultima_data') }}</th>
+            <th v-if="mostraRecupero" />
           </tr>
         </thead>
         <tbody>
@@ -629,28 +701,28 @@ const titolo = computed(() => {
             <td>{{ p.serie || '—' }}</td>
             <td>{{ p.last_numero }}</td>
             <td>{{ displayDate(p.ultima_data) }}</td>
+            <td v-if="mostraRecupero">
+              <Button
+                size="small"
+                text
+                :icon="MANAGE_ICONS.RIPORTA_A_BOZZA"
+                :label="t('amministrazione.registri_numerazione.recupero.azione')"
+                :data-test="`recupera-${p.anno}-${p.serie}`"
+                @click="apriRecupero(p)"
+              />
+            </td>
           </tr>
         </tbody>
       </table>
     </template>
+
+    <RecuperoNumeriDialog
+      v-if="isEdit"
+      v-model:visible="recuperoVisibile"
+      :registro-id="registroId"
+      :anno="recuperoContatore?.anno ?? null"
+      :serie="recuperoContatore?.serie ?? ''"
+      @recuperato="ricaricaContatori"
+    />
   </AppDrawer>
 </template>
-
-<style scoped>
-/* Tabella di sola lettura dei contatori: quattro colonne, poche righe.
-   ⛔ Non è una lista e non deve sembrarlo — niente paginator, niente azioni. */
-.app-mini-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-}
-.app-mini-table th,
-.app-mini-table td {
-  padding: 0.35rem 0.5rem;
-  border-bottom: 1px solid var(--app-border-color);
-  text-align: left;
-}
-.app-mini-table th {
-  font-weight: 600;
-}
-</style>

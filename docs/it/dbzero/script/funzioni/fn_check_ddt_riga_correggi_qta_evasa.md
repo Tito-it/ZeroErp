@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_ddt_riga_correggi_qta_evasa.md" %}
 # ⚙️ Funzione `fn_check_ddt_riga_correggi_qta_evasa`
 
 ```sql

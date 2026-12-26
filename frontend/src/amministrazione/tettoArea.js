@@ -12,7 +12,7 @@
 //        `permessi-effettivi`, il reparto `limitata_da_area` della lettura del
 //        profilo, entrambi calcolati a DB (decisione Tid «sola regola DB»).
 // Note: ⛔ NON e' la sede della regola. La sede e' il DB:
-//       `script.fn_area_consente_azione` e `script.fn_livello_con_tetto_area`,
+//       `script.fn_livello_arriva_al_minimo` e `script.fn_livello_con_tetto_area`,
 //       lette dai resolver, dalle mappe di `/me/` e dal pannello (endpoint
 //       `permessi-effettivi`). Qui ce n'e' una copia DICHIARATA, ammessa solo
 //       per l'anteprima di valori non ancora salvati; dopo il salvataggio il
@@ -33,7 +33,7 @@ const RANGO = {
   [LIVELLO_ACCESSO.BLOCCATO]: 3,
 }
 
-// Scopo: Copia di `script.fn_area_consente_azione`: il livello d'area arriva
+// Scopo: Copia di `script.fn_livello_arriva_al_minimo`: il livello d'area arriva
 //        al minimo che l'azione dichiara? NULL (o un valore sconosciuto) da
 //        qualunque parte vale no (fail-closed).
 export function areaConsenteAzione(livelloArea, livelloMinimo) {

@@ -18,12 +18,21 @@
 -- OPERATORE) e il unique parziale su (soggetto_ruolo_id, attivo).
 -- Quando non c'e' un caso esistente che matcha, usiamo skip() pgTAP.
 --
--- Indice test (1..4):
+-- rev 2026-12-20: la veste si giudica con script.fn_veste_utilizzabile e il
+--   rapporto con le sue date (20261220-05, brief-db-revisione-script A1-1).
+--   I test 5-7 costruiscono l'operatore (dbops.fn_pgtap_crea_operatore_umano)
+--   e non dipendono dai dati: prima una veste scaduta o un rapporto chiuso
+--   davano ancora la UO.
+--
+-- Indice test (1..7):
 --    1. Utente auth_user_id inesistente -> NULL
 --    2. Utente CLIENTE esistente -> NULL (filtro ruolo OPERATORE)
 --    3. Utente OPERATORE senza UO -> NULL (SR con RU ma UO NULL oppure
 --       identita OPERATORE senza RU attiva)
 --    4. Utente OPERATORE con RU attiva + UO -> ritorna UO id atteso
+--    5. Operatore costruito, veste e rapporto in corso, UO assegnata -> la UO
+--    6. La stessa veste scaduta ieri (valido_al) -> NULL
+--    7. Lo stesso rapporto chiuso ieri (valido_al) -> NULL
 --
 -- BEGIN; + rollback implicito a fine file.
 -- ------------------------------------------------------------
@@ -45,7 +54,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(4);
+SELECT plan(7);
 
 -- =========================================================
 -- 1) auth_user_id inesistente -> NULL
@@ -181,6 +190,45 @@ SELECT CASE
     )
     ELSE skip('Nessun OPERATORE con RU+UO: test 4 skippato', 1)
 END;
+
+-- =========================================================
+-- 5..7) Operatore costruito: la veste e il rapporto nelle loro date
+-- =========================================================
+-- La fixture non apre il contesto e lascia i vincoli IMMEDIATE; cio' che
+-- scrive si legge in un'istruzione separata.
+CREATE TEMP TABLE _op AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('PGT-UO-VESTE');
+CREATE TEMP TABLE _uo AS SELECT id FROM config.unita_organizzative ORDER BY id LIMIT 1;
+UPDATE anagrafiche.risorse_umane
+   SET unita_organizzativa_id = (SELECT id FROM _uo)
+ WHERE id = (SELECT risorsa_umana_id FROM _op);
+
+SELECT is(
+    script.fn_get_uo_id_for_user((SELECT auth_user_id FROM _op)),
+    (SELECT id FROM _uo),
+    '5. Operatore con veste utilizzabile e rapporto in corso: la UO del rapporto');
+
+SAVEPOINT veste_scaduta;
+-- L'app non aggiorna identita_digitali: la veste si invecchia dalla fixture.
+SELECT dbops.fn_pgtap_imposta_veste(
+    (SELECT identita_id FROM _op),
+    jsonb_build_object('valido_dal', script.fn_data_operativa() - 10,
+                       'valido_al',  script.fn_data_operativa() - 1));
+
+SELECT is(
+    script.fn_get_uo_id_for_user((SELECT auth_user_id FROM _op)),
+    NULL::integer,
+    '6. La veste OPERATORE scaduta ieri (attivo resta true): NULL, la veste non e'' utilizzabile');
+ROLLBACK TO SAVEPOINT veste_scaduta;
+
+UPDATE anagrafiche.risorse_umane
+   SET valido_dal = script.fn_data_operativa() - 10,
+       valido_al  = script.fn_data_operativa() - 1
+ WHERE id = (SELECT risorsa_umana_id FROM _op);
+
+SELECT is(
+    script.fn_get_uo_id_for_user((SELECT auth_user_id FROM _op)),
+    NULL::integer,
+    '7. Il rapporto chiuso ieri (attivo resta true): NULL, un rapporto chiuso non porta una UO');
 
 SELECT * FROM finish();
 ROLLBACK;

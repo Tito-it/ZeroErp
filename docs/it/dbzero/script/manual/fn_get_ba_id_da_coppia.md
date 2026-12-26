@@ -1,68 +1,70 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_get_ba_id_da_coppia(...)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_ba_id_da_coppia`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'emittente del billing account
-> [fn_scope_ef_perimetro](fn_scope_ef_perimetro.md) — la funzione di scope col perimetro
-> [fn_resolve_emittente_fiscale_id](fn_resolve_emittente_fiscale_id.md) — lo stesso disegno, per l'emittente di una riga
-> [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento tabelle:
 >
-> **Tabelle correlate:** [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account),
-> [anagrafiche.istanze_dati_precontrattuali](/dbzero/anagrafiche/tabelle/istanze_dati_precontrattuali)
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — la risposta: un conto per coppia (istanza, utility)
+> * [anagrafiche.istanze_dati_precontrattuali](/dbzero/anagrafiche/tabelle/istanze_dati_precontrattuali) — la tabella che porta la coppia invece del conto
 >
-> Brief: `brief-db-perimetro-una-volta-famiglie-residue` §4 (P-3)
+> Approfondimento funzioni:
+>
+> * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'emittente del billing account, il passo dopo nella policy
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — la domanda di permesso, che resta alla policy
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — lo stesso disegno, per l'emittente di una riga
+> * [dbops.fn_storico_risolvi_scope](/dbzero/dbops/funzioni/fn_storico_risolvi_scope) — lo storico, che la usa per il modo della coppia
+>
+> Guide:
+>
+> * [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls) — il perimetro calcolato una volta per istruzione
 
 ---
 
 ### 🎯 Scopo Principale
 
-(nata il 2026-10-21, `20261021-24`)
+Dice quale billing account è la coppia (istanza, utility): lo restituisce, oppure niente se la coppia non porta a nessun conto.
 
-**Quale billing account è la coppia (istanza, utility)?** Alcune righe non
-portano il billing account ma la coppia di colonne `istanza_utility_id`,
-`utility_id`. La coppia individua al massimo un billing account
-(`uq_billing_instance_utility`): questa funzione lo restituisce, o `NULL` se la
-coppia non ne ha uno.
+Alcune righe non portano il billing account ma la coppia di colonne istanza e utility. La coppia individua al massimo un conto,
+perché il conto è unico per istanza e utility.
 
-Risponde a una domanda di **fatto**, non di permesso. Per questo è
-`SECURITY DEFINER`: `anagrafiche.billing_account` è sotto RLS, e letta da una
-policy di un'altra tabella rieseguirebbe per ogni riga la policy del billing
-account, con dentro il perimetro dell'operatore. Il permesso lo decide chi la
-chiama.
+---
+
+### Una domanda di fatto, non di permesso
+
+La funzione dice **quale** conto, non se chi chiede lo può vedere. Per questo legge coi permessi del proprietario:
+`anagrafiche.billing_account` è sotto RLS, e letta dalla policy di un'altra tabella rieseguirebbe per ogni riga la policy del
+conto, con dentro il perimetro dell'operatore. Il permesso lo decide chi la chiama.
+
+⚠️ Funziona perché sul conto la RLS è **abilitata ma non forzata**: il proprietario delle tabelle, che è anche il proprietario
+della funzione, la scavalca. Con la RLS forzata andrebbe rivista, come `script.fn_resolve_emittente_fiscale_id`.
 
 ---
 
 ### Chi la usa
 
-* la policy `rls_istanze_dati_precontrattuali_ef_whitelist` su
-  `anagrafiche.istanze_dati_precontrattuali`: il perimetro dell'operatore una
-  volta per istruzione, per riga l'emittente del billing account della coppia;
-* il modo `COPPIA` di [`dbops.fn_storico_risolvi_scope`](/dbzero/dbops/manual/fn_storico_risolvi_scope)
-  (dal `20261021-28`).
+* la policy degli operatori su `anagrafiche.istanze_dati_precontrattuali`: il perimetro dell'operatore si calcola una volta per
+  istruzione, e per ogni riga si chiede l'emittente del billing account della coppia;
+* il modo della coppia di `dbops.fn_storico_risolvi_scope`, che assegna l'ambito alle righe dello storico.
 
-⭐ Prima la stessa domanda era scritta due volte: dentro
-`script.fn_scope_ef_whitelist_via_coppia`, che la policy chiamava per riga e
-che è stata ritirata dal `20261021-27`, e nel ramo `COPPIA` dello storico. Ora
-la risposta è una sola.
+La stessa domanda prima era scritta due volte, nell'adattatore di scope che la policy chiamava per riga e nello storico: oggi la
+risposta è una sola.
 
 ---
 
-### Parametri e risultato
+### Test
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_istanza_utility_id` | `anagrafiche.billing_account.istanza_utility_id%TYPE` | L'istanza della coppia. |
-| `p_utility_id` | `anagrafiche.billing_account.utility_id%TYPE` | La utility della coppia. |
+* `db/pgtap/rls/test-rls-istanze-dati-precontrattuali-v1.sql` — il perimetro esercitato, con la RLS del conto accesa.
+* `db/pgtap/script/test-scope-ef-perimetro-una-volta-per-istruzione-v1.sql` — la forma della policy, col perimetro calcolato una
+  volta.
 
-Risultato: `anagrafiche.billing_account.id%TYPE`, oppure `NULL`.
+---
 
-⚠️ Funziona perché la RLS è **abilitata ma non forzata**: il proprietario delle
-tabelle, che è anche il proprietario della funzione, la scavalca. Con un
-`FORCE ROW LEVEL SECURITY` andrebbe rivista, come `fn_resolve_emittente_fiscale_id`.
+### Note di migrazione
 
-Presidi: `rls/test-rls-istanze-dati-precontrattuali-v1` (il perimetro
-esercitato, con la RLS del billing account accesa) e
-`script/test-scope-ef-perimetro-una-volta-per-istruzione-v1` (il piano).
+* 2026-10-21 — nasce per togliere la stessa domanda da due posti: l'adattatore di scope della coppia, ritirato nello stesso
+  giro, e il ramo della coppia dello storico, che da allora la chiama.
 
 ---
 

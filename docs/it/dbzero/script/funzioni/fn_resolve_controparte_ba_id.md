@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_resolve_controparte_ba_id.md" %}
 # ⚙️ Funzione `fn_resolve_controparte_ba_id`
 
 ```sql

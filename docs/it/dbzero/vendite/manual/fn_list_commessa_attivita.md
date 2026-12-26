@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_list_commessa_attivita`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -81,6 +81,11 @@ Restituisce il dettaglio righe di una commessa (`commesse_attivita`) con filtri 
     `sorgente_codice` fino al 21-10-2026), `sorgente_documento_numero`,
     `gruppo_key` (20-08).
   * `p_order_dir` — `asc` (default) o `desc`.
+  * ⭐ **`sorgente_documento_numero` non si ordina per testo.** Nella stessa commessa stanno righe di ordini, bolle, resi e
+    preventivi: vengono per tipo di documento, poi per anno, serie e progressivo del registro
+    ([`vendite.fn_get_documento_progressivo`](/dbzero/vendite/funzioni/fn_get_documento_progressivo)), poi per il testo, che
+    ordina fra loro i documenti senza registro. Il verso vale per tutti i termini; le righe senza numero (consumi,
+    rettifiche, oneri) stanno in fondo in tutti e due.
   * ⚠️ **La whitelist e il catalogo `ui.lista_colonna` si muovono insieme.** Una
     colonna dichiarata a catalogo con `ordinabile = t` su un nome che questa
     mappa non conosce **non** produce una freccia inerte: fa **rompere la
@@ -212,6 +217,8 @@ fattura per documento sorgente.
   la colonna d'uscita `sorgente_uid` resta, ed è l'uid del documento risolto. Il gruppo
   fatturabile viene da `vendite.fn_gruppo_fatturabile_key_di_attivita`
   (brief-db-sorgente-documento-e-riga).
+* 2026-12-26 — il numero del documento d'origine si ordina per tipo e progressivo, non per testo
+  (brief-db-progressivo-numerico-sui-documenti, D-PN-10).
 
 ---
 

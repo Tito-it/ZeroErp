@@ -1,0 +1,46 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# documenti.documenti_generati.versione_sorgente: la versione del documento stampata
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.14 B.
+#   Una stampa legge il documento, disegna il PDF e solo dopo si salva. Se nel
+#   mezzo il documento cambia, il PDF porta il contenuto vecchio. Chi stampa legge
+#   la versione prima di leggere il documento e la scrive qui; il guard
+#   (20261226-62) la confronta con quella del momento.
+#   Default 0: e' la versione di un documento mai cambiato dopo l'emissione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/documenti/20261226-52-add-documenti-generati-versione-sorgente-mctit.yaml
+
+  - changeSet:
+      id: 20261226-52-add-documenti-generati-versione-sorgente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        documenti.documenti_generati prende versione_sorgente, la versione del documento letta prima
+        di stamparlo. Brief: brief-db-be-correzione-fattura-numerata, §7.14.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE documenti.documenti_generati
+                  ADD COLUMN versione_sorgente integer NOT NULL DEFAULT 0
+                      CONSTRAINT chk_documenti_generati_versione_sorgente CHECK (versione_sorgente >= 0);
+
+              COMMENT ON COLUMN documenti.documenti_generati.versione_sorgente IS
+                  'La versione del documento stampato, da documenti.fn_versione_sorgente: chi stampa la legge prima di leggere il documento e la scrive qui. Alla nascita deve essere quella del momento (E_DOCUMENTI_SORGENTE_CAMBIATA), poi non cambia. 0: un documento mai corretto ne'' recuperato, o un tipo di documento che non ha versioni.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE documenti.documenti_generati DROP COLUMN IF EXISTS versione_sorgente;

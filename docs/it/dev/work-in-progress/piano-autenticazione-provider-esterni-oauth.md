@@ -130,7 +130,7 @@ stessi punti di emissione (sfida, scelta, JWT). Il §E e il §B.3.5 vanno letti 
 ### B.0.4 Pezzi costruiti che il piano riusa
 
 * L'**iscrizione da sé** (guida §8.2): `POST /api/v1/auth/iscrizione/`, il link
-  `/api/v1/auth/iscrizione/<token>/`, `anagrafiche.fn_registra_iscrizione`,
+  `/api/v1/auth/iscrizione/{link,conferma}/`, `anagrafiche.fn_registra_iscrizione`,
   `fn_conferma_iscrizione`, il suo freno sulla provenienza. L'iscrizione via provider del privato
   (D-M9 a) è una variante di questa, non un percorso nuovo: cambia la prova dell'email.
 * I **token monouso** in una sede sola (`config.token_monouso`): l'OTP via email del collegamento

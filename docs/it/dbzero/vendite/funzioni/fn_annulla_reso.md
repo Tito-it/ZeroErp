@@ -64,7 +64,7 @@ BEGIN
     SELECT r.* INTO v_reso
       FROM vendite.resi r
      WHERE r.id = p_reso_id
-       AND script.fn_scope_ef_whitelist_via_reso(v_utente, r.id)
+       AND script.fn_scope_ef_via(v_utente, 'reso', r.id)
        FOR UPDATE;
 
     IF NOT FOUND THEN

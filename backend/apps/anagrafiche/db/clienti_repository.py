@@ -223,8 +223,11 @@ class ClientiRepository:
     #        operatore-emittenti, follow-up BE-3.5). `emittente_ids=None`
     #        bypassa il filtro (admin globale, "0 emittenti");
     #        lista vuota ⇒ nessun risultato.
-    # ⛔ Lo scope DELEGA a `script.fn_check_ba_visible_for_emittenti`, come
-    #    gia' `billing_account_repository` e `istanze_utility_repository`.
+    # ⛔ Lo scope DELEGA alla composizione della policy dei BA —
+    #    `script.fn_scope_ef_perimetro` sopra `script.fn_get_ba_emittente_sr_id`
+    #    — come `billing_account_repository` e `istanze_utility_repository`
+    #    (dal 2026-12-24; prima `script.fn_check_ba_visible_for_emittenti`, col
+    #    NULL capovolto e il ramo «tutti» scritto a mano: B-12).
     #    Fino al 2026-09-13 la regola stava qui INLINE («mapping specifico,
     #    altrimenti default se il BA non ha mapping», per lasciare al planner
     #    il semi-join) e il commento la dichiarava «identica alla fn canonica»:
@@ -251,14 +254,14 @@ class ClientiRepository:
             "(%s::integer IS NULL OR v.utility_id = %s)",
             "(%s::integer IS NULL OR v.stato_cliente_id = %s)",
             "(%s::boolean IS NULL OR v.da_verificare = %s)",
-            "(%s::bigint[] IS NULL"
-            " OR script.fn_check_ba_visible_for_emittenti(v.billing_account_id, %s::bigint[]))",
+            "script.fn_scope_ef_perimetro("
+            "%s::bigint[], script.fn_get_ba_emittente_sr_id(v.billing_account_id))",
         ]
         params: list[Any] = [
             utility_id, utility_id,
             stato_cliente_id, stato_cliente_id,
             da_verificare, da_verificare,
-            emittente_ids, emittente_ids,
+            emittente_ids,
         ]
         # ⚠️ Sotto la soglia della lista (catalogo) il termine non filtra: fino al
         #    2026-09-24 la ricerca scritta a mano filtrava da un carattere (e

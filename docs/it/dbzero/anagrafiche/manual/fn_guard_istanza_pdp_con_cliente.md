@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_pdp_con_cliente`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -40,12 +40,14 @@ codice dell'istanza e i due PDP; un'istanza senza codice si nomina col suo id.
 ### Codici errore
 
 * `E_ISTANZA_PDP_CON_CLIENTE` — campo `pdp_id`: il PDP di un'istanza con clienti cambia o si toglie.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — la stessa cosa, quando chi agisce non vede nessuno di quei clienti ([script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro)).
 
 ---
 
 ### Test
 
-* `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (18) — il PDP dell'istanza di un cliente non cambia.
+* `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (18, 18-bis) — il PDP dell'istanza di un cliente non cambia,
+  e un'altra azienda non legge perché.
 * `db/pgtap/anagrafiche/test-catena-istanze-v1.sql` (21) — il primo PDP di un'istanza con un cliente passa.
 
 ---

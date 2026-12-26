@@ -28,7 +28,9 @@ BEGIN
     --
     -- Parametri:
     --   p_comune_id: filtra per comune (caso principale)
-    --   p_search:    testo ILIKE su indirizzo_normalizzato
+    --   p_search:    testo cercato in indirizzo_normalizzato, nella
+    --                forma della colonna (script.fn_norm_testo) e
+    --                come letterale (script.fn_like_letterale)
     --   p_limit:     max righe (default 30)
     --
     -- Almeno uno tra p_comune_id e p_search obbligatorio.
@@ -48,7 +50,11 @@ BEGIN
     -- Normalizzazione parametro ricerca
     -- =============================================================
 
-    v_search := NULLIF(BTRIM(p_search), '');
+    -- Il termine passa dalla stessa normalizzazione che ha scritto la
+    -- colonna (config.trgfn_stradario_generale_normalize -> fn_norm_via
+    -- -> fn_norm_testo): minuscole, accenti tolti, punteggiatura in
+    -- spazio. Cosi' «Sant'Angelo» e «sant angelo» cercano la stessa via.
+    v_search := NULLIF(script.fn_norm_testo(p_search), '');
 
     -- =============================================================
     -- Guard: almeno un criterio
@@ -112,7 +118,9 @@ BEGIN
       AND s.obsoleto_dal IS NULL          -- una via soppressa non si sceglie
       AND (p_comune_id IS NULL OR s.comune_id = p_comune_id)
       AND (v_search IS NULL
-           OR sg.indirizzo_normalizzato ILIKE '%' || v_search || '%')
+           -- fn_norm_testo lascia il '_' (e' \w): fra i jolly del
+           -- pattern il termine resta un letterale.
+           OR sg.indirizzo_normalizzato ILIKE '%' || script.fn_like_letterale(v_search) || '%')
     ORDER BY sg.indirizzo_normalizzato, s.id
     LIMIT p_limit;
 
@@ -120,7 +128,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_search_stradario(p_comune_id integer, p_search text, p_limit integer)
-IS 'Ricerca delle vie (config.stradario) per l''autocompletamento: per comune, per testo, o per entrambi. Restituisce solo le vie vive di una toponomastica attiva: una via soppressa (obsoleto_dal valorizzata, fusa in un''altra) non si sceglie per il nuovo. provincia_sigla e cap sono text esplicito, perche'' una firma a %TYPE si congelerebbe al tipo del giorno della CREATE.';
+IS 'Ricerca delle vie (config.stradario) per l''autocompletamento: per comune, per testo, o per entrambi; almeno uno dei due, altrimenti E_ADMIN_VALIDAZIONE. Il testo si cerca in config.stradario_generale.indirizzo_normalizzato nella forma della colonna, cioe'' passato da script.fn_norm_testo (minuscole, accenti tolti, punteggiatura in spazio: «Sant''Angelo» trova «sant angelo»), e come letterale (script.fn_like_letterale: ''%'' e ''_'' non fanno da jolly). Un testo di sola punteggiatura vale come assente. Restituisce solo le vie vive di una toponomastica attiva: una via soppressa (obsoleto_dal valorizzata, fusa in un''altra) non si sceglie per il nuovo. Ordine per indirizzo normalizzato, al massimo p_limit righe. provincia_sigla e cap sono text: il contratto col backend.';
 ```
 
 </div>

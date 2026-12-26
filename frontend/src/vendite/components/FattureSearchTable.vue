@@ -298,6 +298,7 @@ onMounted(() => {
             :value="data.stato_descrizione"
             :severity="statoDocFiscaleSeverity(data.stato_codice_interno)"
           />
+          <Tag v-if="data.in_correzione" severity="warn" class="ml-05" :value="t('vendite.fatture.correzione.segno')" />
         </template>
 
         <!-- Colonne lineage, come sulle sorelle. -->

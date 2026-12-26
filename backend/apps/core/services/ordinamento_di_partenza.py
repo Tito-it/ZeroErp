@@ -54,12 +54,15 @@ import logging
 from typing import Any
 
 from apps.core.db.lista_catalogo_repository import (
+    fetch_campi_bloccati,
     fetch_colonne_vuoto_massimo,
     fetch_misura_lista,
     fetch_ordinamento_lista,
 )
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.request_context import (
+    campi_bloccati,
+    imposta_campi_bloccati,
     imposta_misura_di_partenza,
     imposta_vuoti_come_massimo,
     proponi_ordinamento,
@@ -222,3 +225,34 @@ def vuoti_come_massimo_risolti(lista_codice: str) -> frozenset[str]:
 #       regola generale, il vuoto come il minimo.
 def applica_vuoti_come_massimo(request: Any, *, lista_codice: str) -> None:
     imposta_vuoti_come_massimo(lambda: vuoti_come_massimo_risolti(lista_codice))
+
+
+# Scopo: la LETTURA dei campi che l'utente corrente ha `BLOCCATO` nella lista.
+# ⭐ Come `misura_risolta`, e' il punto che `JwtMockedApiTest` mocka.
+def campi_bloccati_risolti(lista_codice: str) -> frozenset[str]:
+    return fetch_campi_bloccati(lista_codice)
+
+
+# Scopo: IL PERMESSO DI COLONNA SUL DATO (D-VS-4, Tid 2026-12-25; S-9 di
+#        brief-be-fe-db-verifica-sicurezza-2026-12): la base view registra la
+#        lettura dei campi bloccati della sua lista, e `success_response` li
+#        toglie dalle righe. Fino a quel giorno `BLOCCATO` nascondeva la colonna
+#        a video e nell'export, ma il valore viaggiava nel JSON.
+# ⛔ Non e' nelle viste ne' nei repository: una lista nuova che dichiara
+#    `lista_codice` e' coperta senza ricordarsene.
+# ⚠️ Vale per le RIGHE di una lista: il dettaglio dell'entita' ha i suoi
+#    permessi, di area e di oggetto.
+# ⛔ E una colonna bloccata non si ORDINA (B-30 dello stesso brief): l'ordine
+#    delle righe direbbe chi ha il valore piu' alto. Un `order_by` chiesto dal
+#    client su un campo bloccato e' lo stesso 400 di una chiave fuori whitelist.
+# ⚠️ Si guarda la richiesta, non `colonna_ordinamento`: li' arriva anche il
+#    default della view, che il client non ha chiesto, e rifiutarlo chiuderebbe
+#    la lista. La proposta del preset la filtra gia' il DB (`ui.fn_ordinamento_lista`):
+#    per questo va chiamata PRIMA di `applica_ordinamento_di_partenza`.
+def applica_campi_bloccati(request: Any, *, lista_codice: str) -> None:
+    if request.method not in _METODI_DI_LETTURA:
+        return
+    imposta_campi_bloccati(lambda: campi_bloccati_risolti(lista_codice))
+    chiesto = (request._request.GET.get("order_by") or "").strip()
+    if chiesto and chiesto in campi_bloccati():
+        raise ValueError("order_by_invalid")

@@ -18,6 +18,7 @@ from apps.core.db._helpers import (
     add_ricerca_full_condition,
     fetch_paged_with_total,
     limiti_pagina,
+    rows_to_list,
     sql_order_clause,
 )
 
@@ -208,6 +209,75 @@ class ParameterRepository:
                 results[code] = valore
         return results
 
+    # Scopo: Il parametro e' una soglia di autorizzazione (S-2,
+    #        `config.parameters.soglia_autorizzazione`): i suoi override li
+    #        scrive solo chi amministra. False se il parametro non esiste: il 404
+    #        lo dice l'upsert.
+    def e_soglia_autorizzazione(self, code: str) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT soglia_autorizzazione FROM config.parameters WHERE code = %s", [code],
+            )
+            row = cursor.fetchone()
+        return bool(row and row[0])
+
+    # Scopo: Come sopra, dall'id di un override: e' cio' che la DELETE riceve.
+    def e_override_di_soglia(self, override_id: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT p.soglia_autorizzazione"
+                "  FROM config.parameter_overrides o"
+                "  JOIN config.parameters p ON p.id = o.parameter_id"
+                " WHERE o.id = %s",
+                [override_id],
+            )
+            row = cursor.fetchone()
+        return bool(row and row[0])
+
+    # Scopo: Per chi e' personalizzato un parametro: gli override accesi di un
+    #        utente e di una categoria cliente, con chi li ha scritti e quando.
+    #        Un utente disattivato resta in elenco: il suo override esiste ancora.
+    #        Codice inesistente: due elenchi vuoti.
+    # ⚠️ Nomina ogni utente e ogni categoria: l'endpoint e' di chi amministra.
+    def list_personalizzazioni(self, code: str) -> dict[str, list[dict[str, Any]]]:
+        sql_utenti = """
+            SELECT o.id               AS override_id,
+                   o.django_user_id   AS auth_user_id,
+                   u.username,
+                   script.fn_denominazione_della_credenziale(u.id) AS denominazione,
+                   u.is_active,
+                   o.overridden_value AS value,
+                   o.user_update,
+                   o.data_update
+              FROM config.parameter_overrides o
+              JOIN config.parameters p ON p.id = o.parameter_id
+              JOIN auth_user           u ON u.id = o.django_user_id
+             WHERE p.code = %s
+               AND o.attivo
+             ORDER BY denominazione NULLS LAST, u.username
+        """
+        sql_categorie = """
+            SELECT o.id               AS override_id,
+                   o.categoria_cliente_id,
+                   c.codice,
+                   c.descrizione,
+                   c.attivo           AS is_active,
+                   o.overridden_value AS value,
+                   o.user_update,
+                   o.data_update
+              FROM config.parameter_overrides o
+              JOIN config.parameters p             ON p.id = o.parameter_id
+              JOIN anagrafiche.categorie_clienti c ON c.id = o.categoria_cliente_id
+             WHERE p.code = %s
+               AND o.attivo
+             ORDER BY c.descrizione, c.id
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql_utenti, [code])
+            utenti = rows_to_list(cursor)
+            cursor.execute(sql_categorie, [code])
+            return {"utenti": utenti, "categorie_cliente": rows_to_list(cursor)}
+
     # Scopo: La pagina della lista `config.parametri_impostazioni` (108): i
     #        parametri con i valori risolti a ogni livello di scope (emittente,
     #        gruppo, utente, categoria_cliente) e il valore finale, con ricerca
@@ -225,6 +295,7 @@ class ParameterRepository:
         emittente_fiscale_id: int | None = None,
         categoria_cliente_id: int | None = None,
         *,
+        code: str | None = None,
         search: str | None = None,
         order_by: str | None = None,
         order_dir: str | None = None,
@@ -234,6 +305,9 @@ class ParameterRepository:
         safe_limit, safe_offset = limiti_pagina(limit, offset)
         conditions: list[str] = []
         params: list[Any] = [django_user_id, group_ids, emittente_fiscale_id, categoria_cliente_id]
+        if code is not None:
+            conditions.append("p.code = %s")
+            params.append(code)
         add_ricerca_full_condition(conditions, params, search, _RICERCA_IMPOSTAZIONI, alias="p")
         where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
         ordinamento = sql_order_clause(

@@ -1,0 +1,105 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.soggetti_titoli_iva_movimenti: la «sola aggiunta» del plafond ha una porta sulla DELETE
+#   Brief: brief-db-fattura-numerata-non-inviata, D-10 e S-3 (Tid, 2026-12-22 e 2026-12-23), §11.
+#
+#   ⚠️ REVOCA DICHIARATA. Il registro era «solo aggiunte» per chiunque: un
+#   solo trigger, BEFORE UPDATE OR DELETE, sul building block
+#   script.trgfn_prevent_modification_generic, che per costruzione non ha
+#   porte. La procedura di recupero dei numeri cancella i movimenti delle
+#   fatture che libera: quel consumo, come il numero, non e' mai diventato
+#   un fatto fiscale, e la fattura rigenerata riconsuma.
+#   Il building block resta la sola sede del rifiuto (codice, frase,
+#   contesto): non nasce una copia. Il montaggio si divide in due:
+#   · UPDATE: rifiutato sempre, come prima;
+#   · DELETE: rifiutata, salvo quando la riga e' il movimento di un
+#     documento (fattura_id valorizzato) e la porta del recupero e' aperta
+#     (vendite.fn_porta_recupero_numeri_aperta, 20261223-87: GUC accesa dal
+#     verbo e proprietario della tabella). La condizione sta nel WHEN del
+#     trigger: a porta aperta il trigger non scatta.
+#   Una FORZATURA non ha fattura e non passa nemmeno a porta aperta: si
+#   annulla col suo contro-movimento, come sempre.
+#   Il montaggio di prima si toglie per funzione, non per nome (linee guida
+#   dei trigger): i suoi due nomi storici, con IF EXISTS.
+#   Per tornare indietro: DROP dei due trigger, CREATE di quello unico.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261223-90-update-trigger-soggetti-titoli-iva-movimenti-append-only-porta-recupero-mctit.yaml
+
+  - changeSet:
+      id: 20261223-90-update-trigger-soggetti-titoli-iva-movimenti-append-only-porta-recupero
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.soggetti_titoli_iva_movimenti: la sola aggiunta resta sul building block, in due
+        trigger; quello della DELETE lascia passare il movimento di un documento dalla porta della
+        procedura di recupero. Brief: brief-db-fattura-numerata-non-inviata, D-10.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+               WHERE t.tgrelid = 'anagrafiche.soggetti_titoli_iva_movimenti'::regclass
+                 AND t.tgfoid = 'script.trgfn_prevent_modification_generic'::regproc
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_movimenti_a03_append_only_upd_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti;
+              DROP TRIGGER IF EXISTS trg_stiva_movimenti_a10_append_only_upd_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti;
+
+              CREATE TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_upd
+                  BEFORE UPDATE ON anagrafiche.soggetti_titoli_iva_movimenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_prevent_modification_generic(
+                      'E_TITOLO_IVA_MOVIMENTO_IMMUTABILE', 'tipo_movimento', 'data_movimento');
+
+              COMMENT ON TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_upd
+                  ON anagrafiche.soggetti_titoli_iva_movimenti IS
+                  'Il registro dei movimenti di plafond IVA e'' «solo aggiunte»: una riga non si modifica, da nessun ruolo e da nessuna porta (E_TITOLO_IVA_MOVIMENTO_IMMUTABILE, con il tipo e la data del movimento nella frase). Si corregge con un contro-movimento di segno opposto (anagrafiche.fn_annulla_movimento_titolo_iva).';
+
+              -- La porta sta nel WHEN: a porta aperta, sul movimento di un
+              -- documento, il trigger non scatta. La porta chiede la GUC e il
+              -- proprietario della tabella: la sola GUC, accesa dall'app, non apre.
+              CREATE TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_dlt
+                  BEFORE DELETE ON anagrafiche.soggetti_titoli_iva_movimenti
+                  FOR EACH ROW
+                  WHEN (NOT (OLD.fattura_id IS NOT NULL
+                             AND vendite.fn_porta_recupero_numeri_aperta(
+                                     'anagrafiche.soggetti_titoli_iva_movimenti'::regclass)))
+                  EXECUTE FUNCTION script.trgfn_prevent_modification_generic(
+                      'E_TITOLO_IVA_MOVIMENTO_IMMUTABILE', 'tipo_movimento', 'data_movimento');
+
+              COMMENT ON TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti IS
+                  'Il registro dei movimenti di plafond IVA e'' «solo aggiunte»: una riga non si cancella (E_TITOLO_IVA_MOVIMENTO_IMMUTABILE, con il tipo e la data del movimento nella frase). Una sola porta, nel WHEN: la procedura di recupero dei numeri (vendite.fn_recupera_numeri_fatture) cancella i movimenti delle fatture che libera, cioe'' le righe con fattura_id valorizzato, quando vendite.fn_porta_recupero_numeri_aperta risponde vero (GUC accesa dal verbo e proprietario della tabella). Una forzatura non ha fattura e non passa: si annulla col contro-movimento (anagrafiche.fn_annulla_movimento_titolo_iva).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_movimenti_a03_append_only_upd
+                  ON anagrafiche.soggetti_titoli_iva_movimenti;
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_movimenti_a03_append_only_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti;
+              CREATE TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_upd_dlt
+                  BEFORE UPDATE OR DELETE ON anagrafiche.soggetti_titoli_iva_movimenti
+                  FOR EACH ROW
+                  EXECUTE FUNCTION script.trgfn_prevent_modification_generic(
+                      'E_TITOLO_IVA_MOVIMENTO_IMMUTABILE', 'tipo_movimento', 'data_movimento');
+              COMMENT ON TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_upd_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti IS
+                  'Il registro dei movimenti di plafond IVA e'' «solo aggiunte»: una riga non si modifica e non si cancella, da nessun ruolo (E_TITOLO_IVA_MOVIMENTO_IMMUTABILE, con il tipo e la data del movimento nella frase). Si corregge con un contro-movimento di segno opposto (anagrafiche.fn_annulla_movimento_titolo_iva).';

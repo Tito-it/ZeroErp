@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL MOTIVO CHE NASCE DA UN DATO CHE CHI AGISCE NON VEDE
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.15.
+#
+# D-VS-14, e la regola di guide/architettura-permessi-e-autorizzazioni.md §6.5: un rifiuto per un
+# dato di un'azienda fuori dal perimetro non dice che c'entra un'altra azienda, ne' quanti dati
+# sono o di che tipo, nemmeno nel codice, nel dettaglio o nei valori. Una sede sola decide chi
+# legge il motivo completo: gli altri rifiuti li porta qui brief-db-be-fe-messaggi-cross-azienda.
+# Il codice E_MODIFICA_RISERVATA_AMMINISTRATORE e la frase sono nei CSV di config.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261226-43-create-fn-motivo-fuori-perimetro-mctit.yaml
+
+  - changeSet:
+      id: 20261226-43-create-fn-motivo-fuori-perimetro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_motivo_fuori_perimetro: il motivo completo al super admin e ai processi, uno generico a
+        tutti gli altri.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_motivo_fuori_perimetro(
+                  p_motivo jsonb)  -- un motivo di una fn_check_*: nessuna colonna
+              RETURNS jsonb
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- Scopo: chi legge per intero un motivo che nasce da dati fuori dal
+                  --   perimetro di chi agisce? Il SUPER_ADMIN, anche se ha scelto un'azienda
+                  --   di lavoro, e chi non ha una veste (un processo). Gli altri leggono un
+                  --   motivo generico: del dettaglio resta il solo campo da accendere.
+                  SELECT CASE
+                      WHEN p_motivo IS NULL THEN NULL
+                      WHEN script.fn_ruolo_applicativo_di_sessione('script.fn_motivo_fuori_perimetro') IS NULL
+                        OR coalesce(script.fn_is_super_admin(
+                                        script.fn_utente_di_sessione('script.fn_motivo_fuori_perimetro')), false)
+                      THEN p_motivo
+                      ELSE jsonb_build_object(
+                          'codice',     'E_MODIFICA_RISERVATA_AMMINISTRATORE',
+                          'reason',     'RISERVATA_AMMINISTRATORE',
+                          'reason_key', 'common.azione_reason.riservata_amministratore',
+                          'dettaglio',  jsonb_strip_nulls(jsonb_build_object('campo', p_motivo #> '{dettaglio,campo}')),
+                          'valori',     '[]'::jsonb)
+                  END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_motivo_fuori_perimetro(jsonb) IS
+                'Il motivo di rifiuto che nasce da dati di un''azienda che chi agisce non vede, come lo può leggere chi agisce. Riceve il motivo completo di una fn_check_* ({codice, reason, reason_key, dettaglio, valori}) e lo rende com''è al SUPER_ADMIN, anche quando ha scelto un''azienda di lavoro, e a una sessione senza veste (un processo). A tutti gli altri rende un motivo generico: codice E_MODIFICA_RISERVATA_AMMINISTRATORE, reason_key common.azione_reason.riservata_amministratore, nessun valore, e del dettaglio il solo campo. Il motivo generico non dice che c''entra un''altra azienda, né quanti dati fermano la modifica o di che tipo. Due motivi generici sullo stesso campo sono uguali: chi compone l''elenco ne tiene uno. Decide chi chiama se il dato è fuori dal perimetro. NULL: NULL. La legge anagrafiche.fn_check_cambio_natura_soggetto.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_motivo_fuori_perimetro(jsonb) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_motivo_fuori_perimetro(jsonb);

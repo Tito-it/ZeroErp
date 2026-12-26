@@ -18,7 +18,8 @@
 Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 1) RistampaFedeleDbTests.test_documento_generato_si_ristampa
    il contesto congelato arriva come dizionario, e la ristampa da' il PDF con
-   la stessa versione e lo stesso contenuto (template_hash).
+   la stessa versione e lo stesso contenuto (template_hash); chiesto dal path
+   di un'altra sorgente, il documento non esiste.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ from unittest.mock import MagicMock
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 
+from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import Annulla, richiedi_db_provvisto
 from apps.documenti.tests.db._stampa import giudica_la_stampa_al_commit
 
@@ -68,16 +70,44 @@ class RistampaFedeleDbTests(unittest.TestCase):
                                     )
 
                 # La giuntura: il contesto congelato e' un dizionario.
-                snapshot = DocumentiRepository().get_documento_generato_snapshot(
-                    generato["id"], emittente_ids_scope=None,
+                repo = DocumentiRepository()
+                # La chiave la dice il DB: per il preventivo e' l'uid, non l'id.
+                chiave_id, chiave_uid = repo.chiave_sorgente(
+                    sorgente_tipo_id=sorgente, chiave=str(preventivo_id),
+                )
+                snapshot = repo.get_documento_generato_snapshot(
+                    generato["id"], sorgente_tipo_id=sorgente,
+                    sorgente_id=chiave_id, sorgente_uid=chiave_uid,
+                    emittente_ids_scope=None,
                 )
                 assert snapshot is not None
                 self.assertIsInstance(snapshot["context_json"], dict)
 
-                ristampa = svc.ristampa_fedele(user, generato["id"])
+                ristampa = svc.ristampa_fedele(
+                    user, generato["id"],
+                    sorgente_tipo_id=sorgente, sorgente_id=preventivo_id,
+                )
                 self.assertTrue(ristampa["pdf_bytes"].startswith(b"%PDF"))
                 self.assertEqual(ristampa["template_versione_id"], generato["template_versione_id"])
                 self.assertIs(ristampa["template_hash_match"], True)
+
+                # S-4: lo stesso documento, chiesto dal path di un'ALTRA
+                # sorgente, non esiste per nessuna delle letture.
+                cur.execute(
+                    "SELECT preventivo_id FROM"
+                    " dbops.fn_pgtap_crea_preventivo_con_righe('altra sorgente be')"
+                )
+                altro_id = cur.fetchone()[0]
+                for lettura in (
+                    svc.ristampa_fedele, svc.download_documento, svc.list_documento_files,
+                ):
+                    with self.subTest(lettura=lettura.__name__):
+                        with self.assertRaises(ServiceError) as ctx:
+                            lettura(
+                                user, generato["id"],
+                                sorgente_tipo_id=sorgente, sorgente_id=altro_id,
+                            )
+                        self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
                 raise Annulla
         except Annulla:
             pass

@@ -50,7 +50,8 @@
 #   SECURITY DEFINER del proprietario. All'app SELECT e REVOKE di INSERT, UPDATE,
 #   DELETE (fino al 2026-11-28 era senza DELETE soltanto, perche' il trigger era
 #   INVOKER e scriveva coi privilegi dell'app). Anche i privilegi di default dello
-#   schema danno il solo SELECT. Il trigger e' in `v_fn_riservate`.
+#   schema danno il solo SELECT. Il trigger lo chiude la specie delle funzioni
+#   trigger DEFINER (sotto, dal 2026-12-23); fino ad allora stava in `v_fn_riservate`.
 #   Su dev agisce subito il forward 90_end/20261128-51; shadow per shadow
 #   converge `dbops.fn_storico_arma_scope` (20261128-41). Presidio:
 #   `db/pgtap/storico/test-storico-scritto-dal-proprietario-v1.sql`.
@@ -84,6 +85,8 @@
 #   `db/pgtap/config/test-credenziali-porta-v1.sql`.
 #   ⭐ Dal 2026-09-25 anche le gemelle del NOME TENTATO (R-7, sezione 13):
 #   `config.nomi_tentati` e `config.nomi_tentati_provenienze`, stessa porta.
+#   ⭐ Dal 2026-12-25 anche `config.credenziali_provenienze_note`, le provenienze
+#   esenti dall'attesa del login (forward `90_end/20261224-92`).
 #
 # ── ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25) ─────────────
 #   Brief: brief-db-pannello-config-verbo-generico, sezione 3.5
@@ -102,7 +105,7 @@
 #
 # ── ⭐ IL REGISTRO DEGLI OWNER (dal 2026-09-26) ─────────────────────────────
 #   Brief: brief-db-registro-owner-e-sync-riservati-al-migratore, sezione 2.2
-#   `dbops.sec_functions_owner` entra in `v_tabelle_sola_lettura_app`: chi lo
+#   `dbops.sec_functions_owner` in sola lettura: chi lo
 #   scrive sceglie il proprietario delle DEFINER di postgres, e lo scrive solo
 #   il migratore. ⚠️ La sync `dbops.fn_sync_functions_owner` NON entra in
 #   `v_fn_riservate`, per scelta (D-3): e' di postgres, e l'ACL non la difende
@@ -169,6 +172,16 @@
 #   `90_end/20261125-22`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/vendite/test-porta-reset-lotto-e-fondo-v1.sql`.
 #
+# ── ⭐ I NUCLEI DELLA PULIZIA E DELLA RIAPERTURA DEL LOTTO (dal 2026-12-23) ──
+#   Brief: brief-db-fattura-numerata-non-inviata, §11 (R-4)
+#   In `v_fn_riservate` i due nuclei: `vendite.fn_svuota_fatture_by_ids`
+#   (accende la porta del reset) e `vendite.fn_lotto_riapri_in_bozza` (riporta
+#   il lotto allo stato iniziale). Nessuno dei due chiede un permesso: l'app ci
+#   arriva solo dai verbi DEFINER della pulizia, di «riporta in lavorazione» e
+#   del recupero dei numeri. Forward su dev `90_end/20261223-98`; terza sede il
+#   blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql`.
+#
 # ── ⭐ LE VISTE IN SOLA LETTURA (dal 2026-11-24) ─────────────────────────────
 #   Brief: brief-db-porte-aperte-dalla-sola-guc, §5 (D-V), giro 3
 #   Ogni vista e vista materializzata riceve solo SELECT: il ramo per tipo
@@ -222,15 +235,25 @@
 # ── ⭐ IL SEED DI PRIMO IMPIANTO E LE PORTE DI MANUTENZIONE (dal 2026-11-18) ──
 #   Brief: brief-db-seed-primo-impianto-non-si-riscrive, §16.11
 #   `dbops.seed_righe`, `dbops.porte_manutenzione_passaggi` e
-#   `dbops.automazione_seed_primo_impianto` entrano in
-#   `v_tabelle_sola_lettura_app`: i due registri li scrivono solo le DEFINER
+#   `dbops.automazione_seed_primo_impianto` in sola
+#   lettura: i due registri li scrivono solo le DEFINER
 #   del seed e della porta, il terzo il CSV. Forward su dev `90_end/20261117-21`;
 #   terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql`.
 #
+# ── ⭐ LO SCHEMA dbops (dal 2026-12-25) ──────────────────────────────────────
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12, §6.11 (D-VS-9)
+#   `dbops` e' in sola lettura per l'app, tranne le tabelle di
+#   `v_dbops_scritte_dall_app` e i due registri append-only. La regola e' dello
+#   schema: un registro nuovo nasce chiuso, privilegi di default compresi. Le
+#   tabelle di dbops chiuse prima di questa data (qui sotto, coi loro motivi) non
+#   stanno piu' in `v_tabelle_sola_lettura_app`: le copre la regola. Forward su dev
+#   `90_end/20261225-13`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/dbops/test-dbops-sola-lettura-app-v1.sql`.
+#
 # ── ⭐ L'AMBIENTE DELL'INSTALLAZIONE (dal 2026-10-16) ──────────────────────
 #   Brief: brief-db-processi-accensione-per-ambiente, R-3
-#   `dbops.installazione` entra in `v_tabelle_sola_lettura_app`: l'ambiente lo
+#   `dbops.installazione` in sola lettura: l'ambiente lo
 #   scrive solo la fase post del provisioning, una volta. Se l'app lo potesse
 #   cambiare, il controllo «il provisioning di sviluppo parte solo in
 #   SVILUPPO» non reggerebbe. Forward su dev `90_end/20261016-32`; terza sede il
@@ -248,8 +271,8 @@
 #
 # ── ⭐ LE ETICHETTE DI PROVA (dal 2026-10-18) ──────────────────────────────
 #   Brief: brief-db-processi-accensione-per-ambiente, R-4 (2b-3)
-#   `dbops.credenziali_di_prova` e `dbops.soggetti_di_prova` entrano in
-#   `v_tabelle_sola_lettura_app`: le scrive solo il verbo dei dati di sviluppo
+#   `dbops.credenziali_di_prova` e `dbops.soggetti_di_prova` in sola
+#   lettura: le scrive solo il verbo dei dati di sviluppo
 #   (anagrafiche.fn_provisiona_dati_di_sviluppo, DEFINER). Forward su dev
 #   `90_end/20261018-61`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/dbops/test-etichette-di-prova-v1.sql`.
@@ -401,17 +424,51 @@
 #   `90_end/20261214-35`; terza sede il blocco del provisioning; pgTAP
 #   `db/pgtap/config/test-token-postura-app-v1.sql`.
 #
+# ── ⭐ I TIPI DI LEGAME DELLA FATTURA (dal 2026-12-23) ───────────────────────
+#   Brief: brief-db-fattura-numerata-non-inviata, D-12
+#   `vendite.tipi_legami_fattura` entra in `v_tabelle_sola_lettura_app`: la
+#   possiede il CSV, un tipo nasce col vincolo che lo crea. Forward su dev
+#   `90_end/20261223-33`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql`.
+#
+# ── ⭐ LA TRACCIA DEI RECUPERI DI NUMERI (dal 2026-12-23) ────────────────────
+#   Brief: brief-db-fattura-numerata-non-inviata, C-3
+#   `vendite.recuperi_numeri` e `vendite.recuperi_numeri_fatture` entrano in
+#   `v_tabelle_sola_lettura_app`: la traccia la scrive il verbo della procedura
+#   di recupero, da proprietario. Forward su dev `90_end/20261223-74`; terza
+#   sede il blocco del provisioning; pgTAP
+#   `db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql`.
+#
+# ── ⭐ LA TRACCIA DELLE CORREZIONI DI FATTURA (dal 2026-12-26) ───────────────
+#   Brief: brief-db-be-correzione-fattura-numerata, §7
+#   `vendite.correzioni_fatture` e `vendite.correzioni_fatture_attivita` entrano
+#   in `v_tabelle_sola_lettura_app`: le scrivono i verbi della correzione, da
+#   proprietario. Forward su dev `90_end/20261226-37`; terza sede il blocco del
+#   provisioning; pgTAP `db/pgtap/vendite/test-correzione-fattura-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
-#   Entrano in `v_fn_riservate` dieci funzioni che l'app raggiunge solo dai
+#   Entrano in `v_fn_riservate` nove funzioni che l'app raggiunge solo dai
 #   verbi DEFINER o da madri gia' riservate: i guard della credenziale e della
 #   veste, il cliente proposto all'iscrizione, gli indirizzi dell'operatore, la
-#   check dell'albero dei conti, e tre DEFINER che leggono oltre la RLS (le
-#   aziende dei conti del soggetto, la storia del conto, il documento fiscale
-#   del soggetto). Forward su dev `90_end/20261214-47`; terza sede il blocco del
+#   check dell'albero dei conti, e due DEFINER che leggono oltre la RLS (le
+#   aziende dei conti del soggetto, la storia del conto). La terza, il documento
+#   fiscale del soggetto, e' ritirata (`90_end/20261226-77`). Forward su dev `90_end/20261214-47`; terza sede il blocco del
 #   provisioning; pgTAP `db/pgtap/anagrafiche/test-funzioni-interne-riservate-v1.sql`.
 #   `anagrafiche.fn_utility_aperte_iscrizione`, chiusa da quel forward, ne e' uscita
 #   (D12, `90_end/20261214-64`): la legge per nome il modulo d'iscrizione.
+#
+# ── ⭐ LE FUNZIONI TRIGGER DEFINER (dal 2026-12-23) ─────────────────────────
+#   Brief: brief-db-revisione-script §5.2 (Q-S-18, D-TF-1)
+#   Una funzione trigger SECURITY DEFINER non riceve l'EXECUTE dell'app e perde
+#   quello di PUBLIC: l'EXECUTE di una funzione trigger si controlla al CREATE
+#   TRIGGER, e chi lo ha la monta su una tabella sua (una temporanea, una in
+#   `django`) e la fa girare come proprietario. PER SPECIE, non per nome: i
+#   privilegi di default danno l'EXECUTE all'app su ogni funzione che nasce, e
+#   quella di domani si chiude alla prima passata. `script.trgfn_storico_generic`
+#   esce da `v_fn_riservate`: la specie la copre. Forward su dev
+#   `90_end/20261223-76`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql`.
 # ------------------------------------------------------------
 
 databaseChangeLog:
@@ -502,6 +559,20 @@ databaseChangeLog:
                   'vendite.fn_cleanup_fatture_by_ids',
                   'vendite.fn_reset_fondi_fattura',
                   'vendite.fn_applica_cancellazione_fondo_fattura',
+                  -- ⭐ Dal 2026-12-23 i due nuclei della pulizia e della riapertura: lo
+                  --   svuotamento delle fatture e il ritorno del lotto in bozza. Senza
+                  --   guard del permesso; l'app ci arriva solo dai verbi DEFINER della
+                  --   pulizia, di «riporta in lavorazione» e del recupero dei numeri.
+                  --   Brief: brief-db-fattura-numerata-non-inviata, R-4 (20261223-98).
+                  'vendite.fn_svuota_fatture_by_ids',
+                  'vendite.fn_lotto_riapri_in_bozza',
+                  -- ⭐ Dal 2026-12-25 le tre primitive delle fatture che un reset conserva
+                  --   (recuperate, con soli PDF superati): il ritorno in bozza, la pulizia
+                  --   che ne tiene qualcuna, l'uscita dal lotto. Ci arrivano solo i verbi.
+                  --   Brief: brief-db-fattura-numerata-non-inviata, §13.8 (20261224-77).
+                  'vendite.fn_lotto_sgancia_fatture',
+                  'vendite.fn_riporta_fatture_in_bozza',
+                  'vendite.fn_cleanup_fatture_conservando',
                   -- ⭐ Dal 2026-12-16 il riallineamento di totali e rate della fattura che
                   --   riceve o perde un fondo: ci arrivano la conferma e l'annullo di una
                   --   sistemazione e «cancella il fondo».
@@ -524,11 +595,8 @@ databaseChangeLog:
                   --   guard del SUPER_ADMIN.
                   --   Brief: brief-db-porte-aperte-dalla-sola-guc, giro 10-quater (20261126-63).
                   'config.fn_applica_imposta_override',
-                  -- ⭐ Dal 2026-11-29 il trigger dello storico: SECURITY DEFINER del
-                  --   proprietario, scrive le shadow. Senza EXECUTE nessun altro ruolo
-                  --   lo puo' montare su una tabella sua; scattare scatta lo stesso.
-                  --   Brief: brief-db-storico-scrivibile-dall-app (giro 1), forward 90_end/20261128-51.
-                  'script.trgfn_storico_generic',
+                  -- (Dal 2026-12-23 il trigger dello storico non sta piu' qui: lo chiude
+                  --   la specie delle funzioni trigger DEFINER, nel ramo delle funzioni.)
                   -- ⭐ Dal 2026-12-04 la madre della veste: crea una veste senza permesso;
                   --   l'app ci arriva solo dal verbo dell'invito anagrafiche.fn_invita_veste
                   --   (guard per azienda). Brief: brief-db-accessi-area-clienti §5.13,
@@ -589,8 +657,7 @@ databaseChangeLog:
                   'anagrafiche.fn_crea_indirizzi_operatore',
                   'anagrafiche.fn_check_ba_coppia_emittente_omogenea',
                   'anagrafiche.fn_aziende_dei_conti_del_soggetto',
-                  'anagrafiche.fn_get_storia_emittente_ba',
-                  'anagrafiche.fn_soggetto_ha_documento_fiscale'
+                  'anagrafiche.fn_get_storia_emittente_ba'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
@@ -605,6 +672,18 @@ databaseChangeLog:
                 --   Brief: brief-db-storico-scrivibile-dall-app (giro 1).
                 v_schemi_sola_lettura_app text[] := ARRAY[
                   'storico'
+                ];
+                -- ⭐ Lo schema dbops e' in SOLA LETTURA per l'applicazione, tranne queste
+                --   tabelle, che scrive il backend o una funzione INVOKER. I suoi registri
+                --   governano cio' che il proprietario esegue: li scrive il migratore.
+                --   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.11 (90_end/20261225-13).
+                v_dbops_scritte_dall_app text[] := ARRAY[
+                  'dbops.ai_query_log',
+                  'dbops.coda_lavori',
+                  'dbops.idempotency_keys',
+                  'dbops.processi_accensione',
+                  'dbops.request_log',
+                  'dbops.sessioni_utente'
                 ];
                 -- ⭐ Tabelle in SOLA LETTURA per l'applicazione: l'app legge, scrive
                 --   solo una porta del proprietario (una DEFINER, un seed, il
@@ -622,6 +701,7 @@ databaseChangeLog:
                   'magazzino.valore_giacenza',
                   'config.credenziali',
                   'config.credenziali_provenienze',
+                  'config.credenziali_provenienze_note',
                   'config.nomi_tentati',
                   'config.nomi_tentati_provenienze',
                   -- ⭐ Dal 2026-09-25 il PANNELLO: le causali di magazzino le scrive
@@ -632,11 +712,6 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-09-28 il catalogo delle AREE: lo possiede il CSV
                   --   (D-P9, brief-db-pannello-config-verbo-generico §4.2).
                   'config.aree_funzionali',
-                  -- ⭐ Dal 2026-09-26 il REGISTRO DEGLI OWNER: chi lo scrive sceglie
-                  --   il proprietario delle DEFINER di postgres. Lo scrive solo il
-                  --   migratore; la sync ha la sua guardia nel corpo
-                  --   (brief-db-registro-owner-e-sync-riservati-al-migratore §2.2).
-                  'dbops.sec_functions_owner',
                   -- ⭐ Dal 2026-09-28 (Lotto 3, D-L3-j): i blocchi di magazzino li
                   --   aprono e li liberano i verbi fn_apri_blocco / fn_libera_blocco.
                   'magazzino.movimenti_attesi',
@@ -654,14 +729,6 @@ databaseChangeLog:
                   --   anagrafiche.fn_scrivi_dati_societari
                   --   (brief-db-dati-fiscali-e-societari-del-soggetto, B-5).
                   'anagrafiche.dati_societari',
-                  -- ⭐ Dal 2026-10-16 l'AMBIENTE DELL'INSTALLAZIONE: lo scrive solo la
-                  --   fase post del provisioning, una volta
-                  --   (brief-db-processi-accensione-per-ambiente, R-3).
-                  'dbops.installazione',
-                  -- ⭐ Dal 2026-10-18 le ETICHETTE DI PROVA: le scrive solo il verbo
-                  --   dei dati di sviluppo (brief-db-processi-accensione-per-ambiente, R-4).
-                  'dbops.credenziali_di_prova',
-                  'dbops.soggetti_di_prova',
                   -- ⭐ Dal 2026-11-16 i VOCABOLARI DI documenti e i FORMATI DI FILE: li
                   --   possiede il CSV, un valore nasce col codice che lo sa usare
                   --   (brief-db-revisione-documenti, Q10). Forward 90_end/20261115-98.
@@ -675,15 +742,9 @@ databaseChangeLog:
                   'config.formati_file',
                   'documenti.tipi_asset_documento_formati',
                   'documenti.tipi_file_documento_formati',
-                  -- ⭐ Dal 2026-11-18 il SEED DI PRIMO IMPIANTO e le PORTE DI
-                  --   MANUTENZIONE: il registro delle righe di seed lo scrive solo il
-                  --   trigger DEFINER, il diario delle porte solo
-                  --   script.fn_porta_manutenzione_aperta, il registro delle tabelle
-                  --   iscritte il CSV (brief-db-seed-primo-impianto-non-si-riscrive).
-                  --   Forward 90_end/20261117-21.
-                  'dbops.seed_righe',
-                  'dbops.porte_manutenzione_passaggi',
-                  'dbops.automazione_seed_primo_impianto',
+                  -- ⭐ Dal 2026-12-20 i FORMATI AMMESSI DALLA MAIL: li possiede il CSV,
+                  --   come gli abbinamenti delle stampe. Forward 90_end/20261219-33.
+                  'config.email_formati_ammessi',
                   -- ⭐ Dal 2026-11-21 il CATALOGO DELLE DASHBOARD: lo possiede il CSV,
                   --   come ui.misure_pagina; le preferenze restano scrivibili
                   --   (brief-db-revisione-ui, giro 5, U31). Forward 90_end/20261120-60.
@@ -802,7 +863,20 @@ databaseChangeLog:
                   'pagamenti.enti_incasso',
                   -- ⭐ Dal 2026-12-14 i TIPI DI TOKEN MONOUSO: li possiede il CSV
                   --   (brief-db-revisione-anagrafiche-fix, D2). Forward 90_end/20261214-35.
-                  'config.tipi_token_monouso'
+                  'config.tipi_token_monouso',
+                  -- ⭐ Dal 2026-12-23 i TIPI DI LEGAME DELLA FATTURA: li possiede il CSV
+                  --   (brief-db-fattura-numerata-non-inviata, D-12). Forward 90_end/20261223-33.
+                  'vendite.tipi_legami_fattura',
+                  -- ⭐ Dal 2026-12-23 la TRACCIA DEI RECUPERI DI NUMERI: la scrive il verbo
+                  --   della procedura di recupero, da proprietario
+                  --   (brief-db-fattura-numerata-non-inviata, C-3). Forward 90_end/20261223-74.
+                  'vendite.recuperi_numeri',
+                  'vendite.recuperi_numeri_fatture',
+                  -- ⭐ Dal 2026-12-26 la traccia delle correzioni di fattura e la riserva
+                  --   delle sue attivita': le scrivono i verbi della correzione.
+                  --   Brief: brief-db-be-correzione-fattura-numerata (20261226-37).
+                  'vendite.correzioni_fatture',
+                  'vendite.correzioni_fatture_attivita'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.
@@ -876,6 +950,11 @@ databaseChangeLog:
                         -- rimedio. Senza questo ramo il GRANT sotto la annullerebbe.
                         EXECUTE format('GRANT SELECT, INSERT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
                         EXECUTE format('REVOKE UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
+                      ELSIF v_schema = 'dbops'
+                            AND v_rel.nome_qualificato <> ALL (v_dbops_scritte_dall_app) THEN
+                        -- I registri di dbops: li scrivono il migratore e le DEFINER.
+                        EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
+                        EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', v_rel.obj_sig, v_app_role);
                       ELSIF v_schema = ANY (v_schemi_sola_lettura_app) THEN
                         -- Shadow di storico: le scrive il trigger come proprietario.
                         EXECUTE format('GRANT SELECT ON TABLE %s TO %I', v_rel.obj_sig, v_app_role);
@@ -928,13 +1007,23 @@ databaseChangeLog:
                                        WHERE s.schema_name = n.nspname
                                          AND s.function_name = p.proname)
                       AND p.oid IS DISTINCT FROM to_regprocedure('dbops.fn_sync_functions_owner()') AS fn_definer,
+                      -- ⭐ La specie che monta solo il proprietario (dal 2026-12-23).
+                      --   Senza l'eccezione del registro: una funzione trigger non la
+                      --   chiama nessuno, PUBLIC non le serve.
+                      p.prosecdef AND p.prorettype = 'pg_catalog.trigger'::regtype AS fn_trigger_definer,
                       n.nspname || '.' || p.proname AS nome_qualificato
                     FROM pg_proc p
                     JOIN pg_namespace n ON n.oid = p.pronamespace
                     WHERE n.nspname = v_schema
                       AND pg_get_userbyid(p.proowner) = current_user
                   LOOP
-                    IF v_fn.fn_kind = 'f' AND v_fn.nome_qualificato = ANY (v_fn_riservate) THEN
+                    IF v_fn.fn_kind = 'f' AND v_fn.fn_trigger_definer THEN
+                      -- Funzione trigger DEFINER: niente EXECUTE a nessuno tranne il
+                      -- proprietario. Chi lo ha la monta su una tabella sua, e li'
+                      -- gira come proprietario. Presidio
+                      -- dbops/test-trigger-definer-non-montabili-v1.
+                      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC, %I', v_fn.fn_sig, v_app_role);
+                    ELSIF v_fn.fn_kind = 'f' AND v_fn.nome_qualificato = ANY (v_fn_riservate) THEN
                       -- Porta riservata: la chiusura va anche a PUBLIC, che sulle
                       -- funzioni ha EXECUTE per default (`=X`). Il proprietario
                       -- esegue sempre; i grant espliciti (ruoli batch) restano.
@@ -959,8 +1048,8 @@ databaseChangeLog:
 
                   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_migrator_role) THEN
                     BEGIN
-                      IF v_schema = ANY (v_schemi_sola_lettura_app) THEN
-                        -- La shadow di domani nasce gia' in sola lettura per l'app.
+                      IF v_schema = ANY (v_schemi_sola_lettura_app) OR v_schema = 'dbops' THEN
+                        -- La shadow, o il registro, di domani nasce gia' in sola lettura per l'app.
                         EXECUTE format(
                           'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT ON TABLES TO %I',
                           v_migrator_role, v_schema, v_app_role

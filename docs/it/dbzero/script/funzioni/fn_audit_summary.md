@@ -44,7 +44,9 @@ BEGIN
     --   1. Guard parametri.
     --   2. Lookup dbops.audit_sources per dispatch dinamico.
     --   3. EXECUTE format(): trova snapshot + LAG(prev) sulla
-    --      partizione storico_pk_col.
+    --      storia della stessa riga: storico_pk_col e
+    --      origine_schema, perche' due madri omonime
+    --      scrivono nella stessa shadow.
     --   4. jsonb_object_keys + filtro audit cols + filtro
     --      "valore cambiato" (IS DISTINCT FROM = NULL-safe).
     --   5. Compose summary "<N> modifiche".
@@ -57,7 +59,7 @@ BEGIN
        OR length(trim(p_audit_source_code)) = 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
-            'fn_audit_summary',
+            'script.fn_audit_summary',
             'E_AUDIT_SUMMARY_PARAM_NON_VALIDO',
             jsonb_build_object(
                 'param', 'p_audit_source_code',
@@ -71,7 +73,7 @@ BEGIN
     IF p_storico_id IS NULL OR p_storico_id <= 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
-            'fn_audit_summary',
+            'script.fn_audit_summary',
             'E_AUDIT_SUMMARY_PARAM_NON_VALIDO',
             jsonb_build_object(
                 'param', 'p_storico_id',
@@ -93,7 +95,7 @@ BEGIN
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
-            'fn_audit_summary',
+            'script.fn_audit_summary',
             'E_AUDIT_SOURCE_NON_TROVATO',
             jsonb_build_object(
                 'audit_source_code', p_audit_source_code
@@ -116,7 +118,7 @@ BEGIN
     EXECUTE format(
         $sql$
         WITH target AS (
-            SELECT %1$I AS row_id
+            SELECT %1$I AS row_id, origine_schema
               FROM %2$I.%3$I
              WHERE id = $1
         ),
@@ -128,6 +130,7 @@ BEGIN
                        OVER (ORDER BY s.valid_from, s.id) AS prev
               FROM %2$I.%3$I s
               JOIN target t ON s.%1$I = t.row_id
+                           AND s.origine_schema = t.origine_schema
         )
         SELECT snapshot, prev, origine_schema FROM ranked WHERE id = $1
         $sql$,
@@ -141,7 +144,7 @@ BEGIN
     IF v_snapshot IS NULL THEN
         PERFORM script.fn_log_and_raise_error(
             'database',
-            'fn_audit_summary',
+            'script.fn_audit_summary',
             'E_AUDIT_SNAPSHOT_NON_TROVATO',
             jsonb_build_object(
                 'audit_source_code', p_audit_source_code,
@@ -203,7 +206,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_audit_summary(p_audit_source_code text, p_storico_id bigint)
-IS 'Il diff fra una versione dello storico e la precedente della stessa riga, calcolato in lettura. La tabella di storico e la sua colonna di riga si leggono da dbops.audit_sources (storico_table, storico_pk_col), per codice. Restituisce jsonb {summary: "<N> modifiche", diff: [{field, old, new}, ...]}. Fuori dal confronto le colonne di script.fn_colonne_fuori_confronto per la madre (lo schema dalla versione, origine_schema, il nome dalla tabella di storico): le tecniche, che cambiano a ogni salvataggio, e le generate, vuote nelle versioni scritte da un trigger BEFORE e calcolate in quelle AFTER; una generata deriva dalle altre colonne, che il diff mostra. Una madre che non esiste più dà le sole tecniche. data_insert e user_insert ci sono, perché un loro cambio è un cambio vero. Il confronto è NULL-safe (IS DISTINCT FROM). STABLE: non scrive niente.';
+IS 'Il diff fra una versione dello storico e la precedente della stessa riga, calcolato in lettura. La stessa riga è lo stesso id nello stesso origine_schema: due madri omonime scrivono nella stessa tabella di storico. La tabella di storico e la sua colonna di riga si leggono da dbops.audit_sources (storico_table, storico_pk_col), per codice. Restituisce jsonb {summary: "<N> modifiche", diff: [{field, old, new}, ...]}. Fuori dal confronto le colonne di script.fn_colonne_fuori_confronto per la madre (lo schema dalla versione, origine_schema, il nome dalla tabella di storico): le tecniche, che cambiano a ogni salvataggio, e le generate, vuote nelle versioni scritte da un trigger BEFORE e calcolate in quelle AFTER; una generata deriva dalle altre colonne, che il diff mostra. Una madre che non esiste più dà le sole tecniche. data_insert e user_insert ci sono, perché un loro cambio è un cambio vero. Il confronto è NULL-safe (IS DISTINCT FROM). Non scrive niente.';
 ```
 
 </div>

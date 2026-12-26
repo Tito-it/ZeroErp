@@ -1,67 +1,84 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_scrivi_riga_da_jsonb()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scrivi_riga_da_jsonb`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> [script.fn_prima_chiave_estranea](/dbzero/script/manual/fn_prima_chiave_estranea) ·
-> [anagrafiche.fn_crea_emittente_fiscale](/dbzero/anagrafiche/manual/fn_crea_emittente_fiscale)
+> Approfondimento funzioni:
+>
+> * [script.fn_prima_chiave_estranea](/dbzero/script/funzioni/fn_prima_chiave_estranea) — per rifiutare una chiave che non è una colonna
+> * [script.fn_togli_chiavi_null](/dbzero/script/funzioni/fn_togli_chiavi_null) — alla nascita, per lasciare il DEFAULT alle chiavi nulle
+> * [config.fn_pannello_scrivi](/dbzero/config/funzioni/fn_pannello_scrivi) — il pannello di configurazione, uno dei chiamanti
+> * [anagrafiche.fn_crea_cliente](/dbzero/anagrafiche/funzioni/fn_crea_cliente) — un chiamante con la rilettura
 
-### 🎯 Scopo
-(17-10-2026 — brief `brief-db-processi-accensione-per-ambiente`, 2b-1)
+---
 
-**Scrivere una riga con le sole colonne del payload.** I verbi che ricevono i
-campi come oggetto JSON (la creazione di un emittente, il pannello di
-configurazione, la creazione di un contratto) scrivono solo le chiavi
-presenti: le altre restano al loro default, o com'erano.
+### 🎯 Scopo Principale
 
-| `p_dove` | Effetto |
+Scrive una riga di una tabella con le sole colonne presenti nei dati ricevuti come oggetto: le altre restano al
+loro default in inserimento, o com'erano in modifica.
+
+---
+
+### Inserimento o modifica, secondo la chiave della riga
+
+| Chiave della riga | Effetto |
 | --- | --- |
-| `NULL` | **INSERT**: le colonne assenti prendono il DEFAULT (payload vuoto: `DEFAULT VALUES`) |
-| `{colonna: valore, ...}` | **UPDATE** delle righe con quei valori: le colonne assenti restano com'erano (payload vuoto: nessuna scrittura) |
+| assente | **inserimento**: le colonne assenti prendono il DEFAULT; dati vuoti, una riga tutta di default |
+| un oggetto colonna → valore | **modifica** delle righe con quei valori: le colonne assenti restano com'erano; dati vuoti, nessuna scrittura e la riga com'è |
 
-I valori li converte PostgreSQL sul tipo della colonna. Restituisce la riga
-scritta, o `NULL` se l'UPDATE non trova righe. I trigger della tabella
-scattano come sempre.
+I valori li converte PostgreSQL sul tipo della colonna. La funzione restituisce la riga scritta, oppure nulla
+se la modifica non trova righe. La chiave della riga deve individuarne una: se ne individua più d'una, le scrive
+tutte e restituisce la prima. I trigger della tabella scattano come sempre.
+
+---
 
 ### Rileggere la riga a istruzione finita
-(18-10-2026, lotto 5)
 
-Il quarto parametro, `p_rileggi_per`, serve alle tabelle protette dalla
-sicurezza per riga il cui legame lo scrive un trigger che parte **dopo** la
-scrittura: il billing account e il cliente, che chi agisce vede solo quando il
-BA è legato alla sua azienda. Una scrittura che chiede subito la riga
-(`RETURNING`) la chiede prima di quel legame, e muore.
+Alcune tabelle sotto la sicurezza per riga diventano visibili a chi scrive solo dopo che un trigger AFTER ha
+scritto il loro legame: il billing account e il cliente, che chi agisce vede quando il billing account è legato
+alla sua azienda. Una scrittura che chiede subito indietro la riga la chiede prima di quel legame, e fallisce.
 
-Con `p_rileggi_per` (le colonne del payload che individuano la riga, per
-esempio `{istanza_utility_id, utility_id}`) la riga si scrive senza chiederla e
-si rilegge dopo. Vale solo per l'inserimento. Se la riga, scritta, non si vede
-lo stesso, è un errore (`E_SCRIPT_CHIAMATA_NON_VALIDA`), non un `NULL` muto.
+Per queste c'è l'elenco delle colonne di rilettura: le colonne dei dati che individuano la riga, tutte
+valorizzate. La riga si inserisce senza chiederla e si rilegge a istruzione finita. Vale solo per l'inserimento.
+Se la riga, scritta, non si vede lo stesso, è un errore, non una risposta vuota.
 
-### Regole
+---
 
-* **Le chiavi le sceglie chi chiama.** Il pannello rifiuta una chiave
-  estranea, la creazione del contratto la scarta: sono regole diverse, e
-  restano a ciascun verbo. Per rifiutare c'è
-  [fn_prima_chiave_estranea](/dbzero/script/manual/fn_prima_chiave_estranea).
-* **Un `null` si scrive.** Alla nascita chi chiama toglie prima le chiavi a `null` con
-  [fn_togli_chiavi_null](/dbzero/script/manual/fn_togli_chiavi_null), così la colonna prende il
-  DEFAULT; in modifica un `null` svuota la colonna.
-* `SECURITY INVOKER`: scrive coi privilegi di chi chiama.
-* Chiamata malformata (tabella mancante, dati che non sono un oggetto, chiave
-  di riga vuota): `E_SCRIPT_CHIAMATA_NON_VALIDA`.
+### Le regole che restano al chiamante
 
-### Chi la usa
+* **Le chiavi le sceglie chi chiama.** Qui ogni chiave è una colonna. Rifiutare una chiave estranea (il
+  pannello) o scartarla (la creazione del contratto) è una regola diversa per ciascun verbo. Per rifiutare c'è
+  [fn_prima_chiave_estranea](/dbzero/script/funzioni/fn_prima_chiave_estranea).
+* **Un `null` si scrive.** Alla nascita chi chiama toglie prima le chiavi nulle con
+  [fn_togli_chiavi_null](/dbzero/script/funzioni/fn_togli_chiavi_null), così la colonna prende il DEFAULT; in
+  modifica un `null` svuota la colonna.
+* `SECURITY INVOKER`: scrive coi privilegi e sotto le policy di chi chiama.
 
-`config.fn_pannello_scrivi`, `vendite.fn_create_contratto`,
-`anagrafiche.fn_crea_emittente_fiscale`, `anagrafiche.fn_crea_contatto`,
-`anagrafiche.fn_crea_fornitore`; con la rilettura
-`anagrafiche.fn_crea_billing_account` e `anagrafiche.fn_crea_cliente`. Prima
-ciascuno componeva la stessa scrittura a mano.
+La usano i verbi che ricevono i campi come oggetto: la creazione e la modifica delle anagrafiche, delle
+anagrafiche del magazzino e dei suoi documenti interni, degli enti d'incasso e delle righe contabili, il pannello
+di configurazione, la creazione del contratto, le bozze delle mail.
+
+---
+
+### Codici errore
+
+* `E_SCRIPT_CHIAMATA_NON_VALIDA` — tabella mancante, dati che non sono un oggetto, chiave della riga vuota,
+  rilettura chiesta in modifica o con una colonna non valorizzata; oppure la riga riletta non si vede.
+
+---
 
 ### Test
 
-`db/pgtap/script/test-fn-scrivi-riga-da-jsonb-v1.sql`.
+* `db/pgtap/script/test-fn-scrivi-riga-da-jsonb-v1.sql` — inserimento, modifica, rilettura e chiamate malformate.
+
+---
+
+### Note di migrazione
+
+* 2026-10-17 — nasce al posto delle scritture composte a mano in `config.fn_pannello_scrivi` e
+  `vendite.fn_create_contratto`.
+* 2026-10-18 — arriva la rilettura, dalla forma dei builder pgTAP del cliente.
 
 ---
 

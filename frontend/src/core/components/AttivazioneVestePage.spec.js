@@ -16,7 +16,7 @@
 //  3. con `esito` che non porta al login: la frase della porta, nessun salto
 //  4. conferma rifiutata col link ancora buono: l'errore, il form resta
 //  5. link che non vale: la frase della sezione, nessun form
-//  6. la porta dell'iscrizione: token nel percorso, l'esito dalla risposta
+//  6. la porta dell'iscrizione: token nel corpo, l'esito dalla risposta
 //  7. 429 all'apertura: «troppe richieste», non «link non valido»
 //  8. 429, rete o guasto alla ri-verifica dopo una conferma rifiutata: l'errore, il form resta
 //  9. rete o guasto all'apertura: «non verificato», non «link non valido»
@@ -117,10 +117,10 @@ describe('AttivazioneVestePage — il contratto della porta', () => {
     expect(w.find('form').exists()).toBe(false)
   })
 
-  it('6. la porta dell\'iscrizione: token nel percorso, l\'esito dalla risposta', async () => {
+  it('6. la porta dell\'iscrizione: token nel corpo, l\'esito dalla risposta', async () => {
     api.post.mockResolvedValue({ data: { data: { esito: 'RICHIESTA', message: 'Decide l\'azienda' } } })
     const res = await PORTA_ISCRIZIONE.conferma('tok123', { newPassword: 'a', newPasswordConfirm: 'a' })
-    expect(api.post).toHaveBeenCalledWith('/auth/iscrizione/tok123/', { new_password: 'a', new_password_confirm: 'a' })
+    expect(api.post).toHaveBeenCalledWith('/auth/iscrizione/conferma/', { token: 'tok123', new_password: 'a', new_password_confirm: 'a' })
     expect(PORTA_ISCRIZIONE.esito(res)).toEqual({ messaggio: 'Decide l\'azienda', versoLogin: false })
     expect(PORTA_ISCRIZIONE.esito({ data: { data: { esito: 'CONFERMATA', message: 'ok' } } }))
       .toEqual({ messaggio: 'ok', versoLogin: true })

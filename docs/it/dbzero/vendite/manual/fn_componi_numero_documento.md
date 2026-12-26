@@ -10,7 +10,7 @@
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-31, sera)
+(rev 2026-12-21)
 
 Compone la stringa di un numero documento:
 
@@ -68,6 +68,16 @@ insieme al campo.
 ⚠️ Resta invece un separatore **dentro il corpo** della commessa (`sigla-anno-`):
 quello è del dominio commessa, non della forma del numero, e vive dove si costruisce
 il corpo.
+
+---
+
+### ⛔ Le cifre in più si tagliano: il controllo sta in chi chiama
+
+Il riempimento con gli zeri **taglia** un progressivo più lungo delle cifre: `100` su
+due cifre diventa `10`. La funzione non lo impedisce, perché è pura e sollevare un
+errore scrive nel log. Lo impedisce l'unica chiamante,
+[vendite.fn_assegna_numero_documento](/dbzero/vendite/manual/fn_assegna_numero_documento),
+che si ferma prima di comporre. Un chiamante nuovo fa lo stesso controllo.
 
 ---
 

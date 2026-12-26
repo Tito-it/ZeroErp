@@ -1,189 +1,136 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_accredito_annullabile`
-### 🎯 Scopo Principale
-(latest review 12-12-2026)
 
-Elenca i **motivi che impediscono di annullare l'accredito di una riga di reso**.
-Funzione **pura** (`fn_check_*`): non solleva errori di dominio e non scrive.
-Ritorna `[]` quando l'accredito si può annullare.
-
-**Sede unica della regola.** La legge `vendite.fn_annulla_accredito_riga_reso`,
-che solleva il codice del **primo** motivo; e la legge il **read-side** —
-`vendite.vw_resi_da_accreditare` e le righe del reso — per spegnere il pulsante
-e dire perché, invece di far scoprire il vincolo sbagliando.
-
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso)
-> [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare)
-> [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti)
-> [script.fn_check_fattura_eliminabile_da_lotto](/dbzero/script/funzioni/fn_check_fattura_eliminabile_da_lotto) — il gemello per forma
+> Approfondimento tabelle:
+>
+> * [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti) — il ponte fra la riga di reso e le sue rettifiche
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — le rettifiche, con la loro emissione
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — il blocco in fatturazione
+>
+> Approfondimento viste:
+>
+> * [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la coda accrediti, che ne mostra il primo motivo
+> * [vendite.vw_resi_righe_dettaglio](/dbzero/vendite/views/vw_resi_righe_dettaglio) — le righe del reso, con lo stesso motivo
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso) — il verbo, che solleva il primo motivo
+> * [vendite.fn_resi_da_accreditare](/dbzero/vendite/funzioni/fn_resi_da_accreditare) — la lettura della coda accrediti
+> * [script.fn_check_rinuncia_reversibile](/dbzero/script/funzioni/fn_check_rinuncia_reversibile) — legata a questa dal modo in cui l'annullo cancella il ponte
+> * [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile) — idem, col motivo `E_RESO_ANNULLO_CON_ACCREDITO`
 
 ---
 
-### Perché esiste
+### 🎯 Scopo Principale
 
-Richiesta del team BE, 2026-08-25:
+Elenca i motivi che impediscono di annullare l'accredito di una riga di reso. Risponde `[]` quando l'accredito si può
+annullare; non scrive e non solleva errori di dominio.
 
-> *Il pulsante «Annulla l'accredito» è acceso anche quando l'annullo non è più
-> possibile: l'operatore apre la dialog, scrive il motivo obbligatorio,
-> conferma, e solo lì riceve `E_ACCREDITO_ANNULLO_NON_AMMESSO`.*
-
-`linee-guida-sql` §12.1: **«Permesso ⇒ nascondi. Stato ⇒ disabilita col
-motivo.»** Avere una rettifica già emessa è uno **stato**, quindi il pulsante non
-va nascosto e non va lasciato acceso: va disabilitato, e deve dire perché.
-
-Finché il predicato viveva solo dentro la funzione di mutazione, il frontend
-poteva solo proporre l'azione e sperare.
+È la sede unica della regola. La legge il verbo `vendite.fn_annulla_accredito_riga_reso`, che solleva il codice del
+primo motivo, e la legge il lato di lettura (la coda accrediti e le righe del reso) per spegnere il pulsante e dire
+perché, invece di far scoprire il vincolo sbagliando. Avere una rettifica già emessa è uno stato: il pulsante non si
+nasconde, si disabilita col motivo.
 
 ---
 
 ### I tre motivi, nell'ordine
 
-| # | `reason` | Codice | Quando |
-| --- | --- | --- | --- |
-| 1 | `NESSUN_ACCREDITO` | `E_ACCREDITO_NON_TROVATO` | non c'è nessuna riga di ponte per quella riga di reso |
-| 2 | `FUORI_PERIMETRO` | `E_ACCREDITO_ANNULLO_INCOMPLETO` | le rettifiche non sono tutte visibili sotto RLS |
-| 3 | `RETTIFICA_EMESSA` | `E_ACCREDITO_ANNULLO_NON_AMMESSO` | almeno una rettifica è uscita dalla finestra |
+| `reason` | Codice | Quando |
+| --- | --- | --- |
+| `NESSUN_ACCREDITO` | `E_ACCREDITO_NON_TROVATO` | non c'è nessuna riga di ponte per quella riga di reso |
+| `FUORI_PERIMETRO` | `E_ACCREDITO_ANNULLO_INCOMPLETO` | non tutte le rettifiche sono visibili a chi chiede |
+| `RETTIFICA_EMESSA` | `E_ACCREDITO_ANNULLO_NON_AMMESSO` | almeno una rettifica è uscita dalla finestra |
 
-⛔ **Nessun codice errore nuovo**: sono i tre che la funzione di mutazione
-solleva già. Questa non li solleva — li **nomina**.
+I codici sono quelli che il verbo solleva: questa funzione non li solleva, li nomina. ⚠️ L'ordine è il contratto,
+perché il verbo solleva il primo: se qui divergesse, il tooltip direbbe una cosa e l'errore un'altra.
 
-⚠️ **L'ordine è il contratto**, perché la mutazione solleva il primo. Se qui
-divergesse, il tooltip direbbe una cosa e l'errore un'altra: cioè il difetto di
-partenza, spostato di un passo.
-
-I motivi 2 e 3 **escono subito** invece di accumularsi: leggono l'insieme delle
-rettifiche, e senza insieme (motivo 1) direbbero il falso; su un insieme non
-visibile per intero (motivo 2) il conteggio del 3 uscirebbe più basso del vero.
+Il primo e il secondo motivo chiudono la risposta invece di accumularsi: i successivi leggono l'insieme delle
+rettifiche, e senza insieme direbbero il falso; su un insieme non visibile per intero il conteggio del terzo uscirebbe
+più basso del vero.
 
 ---
 
-### La forma del motivo
+### Che cosa porta un motivo
 
-```json
-{ "codice":     "E_ACCREDITO_ANNULLO_NON_AMMESSO",
-  "reason":     "RETTIFICA_EMESSA",
-  "reason_key": "vendite.resi.annullo_blocco.rettifica_emessa",
-  "dettaglio":  { "bloccate": 3, "totali": 3 },
-  "valori":     ["24", "3", "3"] }
-```
-
-`codice` / `reason` / `reason_key` / `dettaglio` sono i quattro campi della
-famiglia. **`valori` è il quinto e non è decorativo**: è il `VARIADIC` che la
-funzione di mutazione passa a `script.fn_log_and_raise_error`, cioè i pezzi che
-compongono **la frase che l'operatore legge**. Sta qui perché quella frase non si
-ricomponga in due posti diversi.
+Ogni motivo porta i quattro campi della famiglia `fn_check_*` (`codice`, `reason`, `reason_key`, `dettaglio`) e un
+quinto, `valori`: i pezzi che compongono la frase che l'operatore legge, gli stessi che il verbo passa al lanciatore
+d'errore. Stanno qui perché quella frase non si ricomponga in due posti diversi. Le `reason_key` stanno sotto
+`vendite.resi.annullo_blocco.*`.
 
 ---
 
-### ⛔ Il motivo 3 ha tre condizioni, e si tengono tutte e tre
+### ⛔ La rettifica è bloccata per tre condizioni, e si tengono tutte e tre
 
-```sql
-ca.stato_emissione <> 'NON_EMESSA'
-OR EXISTS (SELECT 1 FROM vendite.attivita_fatturabili af
-            WHERE af.commessa_attivita_id = ca.id
-              AND (COALESCE(af.lock_in_fatturazione, false)
-                   OR af.fattura_riga_id IS NOT NULL))
-```
+Una rettifica è uscita dalla finestra se è stata emessa, oppure se la sua attività fatturabile è bloccata in
+fatturazione o è già legata a una riga di fattura.
 
-Sembrerebbe più prudente scrivere *«esiste una riga in `attivita_fatturabili` →
-bloccato»*. **Sarebbe sbagliato**: dopo un reset di lotto quella riga
-**sopravvive** — `fn_cleanup_fatture_by_ids` la sblocca e le azzera
-`fattura_riga_id`, non la cancella. La scorciatoia vieterebbe **per sempre**
-l'annullo dopo un reset legittimo.
+Sembrerebbe più prudente dire «esiste un'attività fatturabile, quindi è bloccata». Sarebbe sbagliato: dopo un reset di
+lotto quell'attività sopravvive, sbloccata e senza riga di fattura. La scorciatoia vieterebbe per sempre l'annullo dopo
+un reset legittimo.
 
-⛔ **Ed è tutto-o-niente**: basta **una** rettifica bloccata per rifiutare
-l'intero accredito. Un annullo parziale lascerebbe la coda a chiedere un residuo
-che nessuno può più soddisfare — la malattia per cui il cantiere esiste.
+⛔ La regola è tutto o niente: basta una rettifica bloccata per rifiutare l'intero accredito. Un annullo parziale
+lascerebbe la coda a chiedere un residuo che nessuno può più soddisfare.
 
 ---
 
-### ⚠️ Il motivo 2 è l'unico che dipende da chi guarda
+### ⚠️ Il secondo motivo dipende da chi guarda
 
-`vendite.commesse_attivita` ha la RLS, la tabella di ponte no. Una rettifica
-fuori perimetro emittente si legge come «non c'è», e zero non è un dato: è
-**fail-closed**.
+Le rettifiche hanno la row security per emittente, il ponte no. Una rettifica fuori perimetro si legge come «non c'è»,
+e uno zero qui non è un dato: la funzione chiude. Due operatori possono quindi vedere lo stesso reso col pulsante in
+stati diversi; è coerente col verbo, che rifiuterebbe comunque.
 
-Ne discende che due operatori possono vedere lo stesso reso con il pulsante in
-stati diversi. È **coerente** con la mutazione, che rifiuterebbe comunque — ma va
-saputo, perché è l'unico motivo che non parla dello stato del documento.
-
-Per la stessa ragione la funzione è **`SECURITY INVOKER`**: con `DEFINER`
-risponderebbe sempre «si può», e il pulsante resterebbe acceso su un annullo che
-verrà rifiutato.
+Per la stessa ragione la funzione gira come chi la chiama: da proprietario risponderebbe sempre «si può», e il pulsante
+resterebbe acceso su un annullo che verrà rifiutato.
 
 ---
 
 ### ⚠️ «Mai accreditato» e «già annullato» sono lo stesso motivo
 
-Il motivo 1 li copre insieme, e non è un difetto: l'annullo **cancella** le righe
-di ponte, quindi lo stato osservabile è identico.
+Il primo motivo li copre insieme, e non è un difetto: l'annullo cancella le righe di ponte, quindi lo stato osservabile
+è identico. Distinguerli richiederebbe di tenere le righe annullate, e cambierebbe insieme altre due regole che si
+reggono sulla sparizione della riga: `script.fn_check_rinuncia_reversibile` e il motivo `E_RESO_ANNULLO_CON_ACCREDITO`
+di `script.fn_check_reso_annullabile`. Le tre si cambiano insieme o non si cambiano.
 
-Distinguerli richiederebbe un soft-delete, e il soft-delete romperebbe altre due
-cose — è il **vincolo C-3**, su tre posti che si cambiano insieme:
-
-1. questa funzione (motivo 1);
-2. `script.fn_check_rinuncia_reversibile`;
-3. il motivo `E_RESO_ANNULLO_CON_ACCREDITO` di
-   [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile), da cui
-   `vendite.fn_annulla_reso` rifiuta e il pulsante «Annulla» del reso si spegne.
-
-Gli ultimi due tornano permissivi **solo perché la riga sparisce davvero**.
+Una riga di reso inesistente non è un motivo a sé: risponde `NESSUN_ACCREDITO`, perché la funzione legge il ponte e
+non la riga. A distinguere il caso è il verbo, quando blocca la riga.
 
 ---
 
-### 🔴 Non è una capability per riga
+### Una funzione per riga, e una colonna sua
 
-`linee-guida-sql` §12.4: *«le capability stanno solo sul DETTAGLIO, mai per riga
-di lista; le liste fanno il gate sui codici che hanno già in riga»*.
+La coda accrediti la chiama una volta per riga e ne mostra il primo motivo in `annullo_blocco_codice`. È la forma
+ammessa per una lista, uno scalare per riga, come le altre letture per riga della coda. La colonna è nuova, non un
+allargamento di `blocco_codice`: quella risponde a «perché non posso accreditare», e il suo valore `GIA_ACCREDITATO` è
+proprio la condizione che abilita l'annullo.
 
-Questa funzione è uno **scalare**, che è proprio la forma ammessa: la coda
-accrediti la chiama una volta per riga e proietta il risultato in
-`annullo_blocco_codice`, esattamente come già fa con
-`fn_resi_riga_accreditato_partita` e `fn_resi_riga_residuo_riconsegna`.
-
-⛔ E la colonna è **nuova**, non un allargamento di `blocco_codice`: quella
-risponde a «perché non posso **accreditare**» e il suo unico valore,
-`GIA_ACCREDITATO`, è esattamente la condizione che **abilita** l'annullo.
+La funzione è `STABLE`: è una lettura, e le viste che la chiamano per riga restano letture.
 
 ---
 
-### Esempio d'uso
+### Codici errore
 
-```sql
--- Si può annullare?
-SELECT jsonb_array_length(script.fn_check_accredito_annullabile(24)) = 0 AS ammesso;
+* `E_PARAMETRO_INVALIDO` — la riga di reso manca o non è positiva (tecnico).
 
--- Perché no?
-SELECT script.fn_check_accredito_annullabile(24) -> 0 ->> 'reason';
--- → RETTIFICA_EMESSA
-
--- Come lo legge una lista (il primo motivo, NULL se ammesso)
-SELECT resi_riga_id, annullo_blocco_codice
-  FROM vendite.vw_resi_da_accreditare;
-```
+I codici dei motivi sono nella tabella sopra: la funzione non li solleva.
 
 ---
 
-### Note operative
+### Test
 
-* **`STABLE`**: è una lettura, non un verbo. Se un domani scrivesse, la vista che
-  la chiama per riga diventerebbe una scrittura per riga di lista.
-* **Guard di parametro**: `p_resi_riga_id` obbligatorio e `> 0`, altrimenti
-  `E_PARAMETRO_INVALIDO` — un id assente non esce da nessuna interfaccia, lo
-  produce un chiamante rotto.
-* ⚠️ **La riga di reso inesistente non è un motivo**: la funzione risponde
-  `NESSUN_ACCREDITO`, perché legge il ponte e non la riga. È la funzione di
-  mutazione a distinguere il caso, col suo `FOR UPDATE`.
-* 🔴 Le tre `reason_key` vanno presenti nei locales: `check_i18n_keys.py`
-  (controllo 4) fallisce se manca anche una sola, e un tooltip vuoto è peggio del
-  pulsante acceso.
-* Test: `db/pgtap/vendite/test-annulla-accredito-riga-reso-v1.sql` (19..23). ⭐ Il
-  **22** è il presidio della richiesta del BE, ed è **strutturale**: asserisce che
-  la funzione di mutazione *chiama* questa e *non contiene più* il predicato. Un
-  test comportamentale proverebbe che oggi coincidono; questo prova che **non
-  possono divergere**.
-* Cantiere: `brief-design-note-credito-resi.md` §45.
+* `db/pgtap/vendite/test-annulla-accredito-riga-reso-v1.sql` — i tre motivi e il loro ordine; un test strutturale
+  verifica che il verbo chiami questa funzione e non contenga più la regola, così le due non possono divergere.
+* `db/pgtap/vendite/test-vw-resi-righe-dettaglio-v1.sql` — il motivo mostrato sulle righe del reso.
+
+---
+
+### Note di migrazione
+
+* 2026-08-25 — nasce su richiesta del backend: il pulsante «Annulla l'accredito» restava acceso anche quando l'annullo
+  non era più possibile, e l'operatore scopriva il rifiuto solo dopo aver scritto il motivo. Il predicato esce dal
+  verbo e diventa leggibile prima. Cantiere: `brief-design-note-credito-resi` §45.
 
 ---
 

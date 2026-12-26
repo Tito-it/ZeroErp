@@ -156,7 +156,7 @@ class CancellazioneColonnaDbTests(unittest.TestCase):
             # Senza campo sorgente non si esporta (U25, giro 4 di brief-db-revisione-ui).
             "esportabile": False,
         })
-        errore = self._rifiuto(lambda: ListaPresetAdminService().replace_preset_colonne(
+        errore = self._rifiuto(lambda: ListaPresetAdminService(emittenti_visibili=None).replace_preset_colonne(
             self.preset_id, {"colonne": [{"colonna_id": altra_colonna_id, "ordine": 1}]},
         ))
         self.assertEqual(errore.code, E_PRESET_VALIDATION)

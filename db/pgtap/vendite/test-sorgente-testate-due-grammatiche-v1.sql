@@ -25,7 +25,9 @@
 --  11) script.fn_get_sorgente_emittente_sr_id(tipo, id, NULL): l'emittente dell'ordine
 --  12) ... (tipo, NULL, uid): lo stesso
 --  13) la firma testuale si e' ritirata (giro C.2: i chiamanti passano le colonne del modello)
---  14) firma nuova: nessuna chiave E_SORG_KEY_MISSING, documento che non c'e' E_SORG_EMITTENTE_NON_RISOLTO
+--  14) firma nuova: nessuna chiave E_SORG_KEY_MISSING, documento che non c'e' E_SORG_NOT_FOUND
+--      (il codice del preambolo comune, lo stesso della controparte e delle altre parti:
+--      script/test-sorgente-controparte-v1, casi 17 e 22)
 --  15) le firme vecchie dei due BB di bolla sono ritirate, le nuove ci sono
 --
 -- ⚠️ I resi non si provano qui nella grammatica del lotto T: resi.sorgente_uid e'
@@ -157,8 +159,8 @@ SELECT is(
   (SELECT COALESCE(dbops.fn_pgtap_codice_errore(format('SELECT script.fn_get_sorgente_emittente_sr_id(%s, NULL::bigint, NULL::uuid)', t_ord)), 'PASSA') FROM _k)
   || ' / ' ||
   (SELECT COALESCE(dbops.fn_pgtap_codice_errore(format('SELECT script.fn_get_sorgente_emittente_sr_id(%s, 999999999999::bigint, NULL::uuid)', t_ord)), 'PASSA') FROM _k),
-  'E_SORG_KEY_MISSING / E_SORG_EMITTENTE_NON_RISOLTO',
-  '14) ... i codici: nessuna chiave E_SORG_KEY_MISSING, documento che non c''e'' E_SORG_EMITTENTE_NON_RISOLTO');
+  'E_SORG_KEY_MISSING / E_SORG_NOT_FOUND',
+  '14) ... i codici: nessuna chiave E_SORG_KEY_MISSING, documento che non c''e'' E_SORG_NOT_FOUND');
 
 SELECT is(
   ARRAY[to_regprocedure('vendite.fn_ddt_trigger_ordine_testata(bigint,uuid)') IS NOT NULL,

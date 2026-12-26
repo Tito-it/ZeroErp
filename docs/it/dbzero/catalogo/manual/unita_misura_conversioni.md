@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `catalogo.unita_misura_conversioni`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -101,6 +101,7 @@ l'articolo non mappa. Le righe già scritte tengono il fattore che hanno fotogra
   `E_UOM_STORIA_CHIUSA` — le regole della storia, qui sopra.
 * `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI` — una conversione chiusa o spenta mentre un listino
   attivo ne usa le unità oltre la nuova fine, alla fine della transazione.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando quei listini sono solo di aziende che chi agisce non vede.
 
 ---
 

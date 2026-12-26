@@ -17,7 +17,7 @@
 --  1) identita_digitali ha la colonna tecnica
 --  2) il default e' false: il pregresso resta di persone
 --  3) il tipo ruolo dei processi e' a catalogo
---  4) ⭐ il tipo ruolo dei processi NON vincola la natura — decisione dichiarata
+--  4) ⭐ il tipo ruolo dei processi NON vincola la natura e non la chiede — decisione dichiarata
 --  5) un processo DOMINIO headless senza utente tecnico finisce nel presidio
 --  6) un processo su canale CODA NON finisce nel presidio (ha gia' l'operatore)
 --  7) un'identita' col flag che nessun processo rivendica finisce nel presidio
@@ -86,12 +86,16 @@ SELECT isnt_empty(
 --   costringerebbe a inventare una categoria anagrafica per una cosa che
 --   anagrafica non e'.
 --   ⚠️ Senza questo test, la riga mancante sembrerebbe un buco da tappare.
-SELECT is_empty(
-    $$SELECT 1
-        FROM config.tipi_ruoli_nature_ammesse m
-        JOIN config.tipi_ruoli tr ON tr.id = m.tipo_ruolo_id
-       WHERE tr.codice_interno = 'PROC_AUTO'$$,
-    'il tipo ruolo dei processi non vincola la natura — decisione dichiarata'
+--   Dal 2026-12-21 la matrice vuota non basta: un soggetto senza natura riceve
+--   solo un ruolo che non la chiede (config.tipi_ruoli.natura_richiesta).
+SELECT is(
+    (SELECT concat_ws('|', tr.natura_richiesta,
+                      EXISTS (SELECT 1 FROM config.tipi_ruoli_nature_ammesse m
+                               WHERE m.tipo_ruolo_id = tr.id))
+       FROM config.tipi_ruoli tr
+      WHERE tr.codice_interno = 'PROC_AUTO'),
+    'f|f',
+    'il tipo ruolo dei processi non chiede la natura e non la vincola — decisione dichiarata'
 );
 
 -- ============================================================

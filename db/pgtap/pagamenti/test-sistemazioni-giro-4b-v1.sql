@@ -528,6 +528,14 @@ SELECT m.dest, 1, 'giro 4b', 1, 40,
        script.fn_data_operativa(), script.fn_data_operativa()
   FROM _m m;
 
+-- E un riepilogo che dica le righe, codice per codice (l'ottava condizione): quello
+-- della fixture nasce senza codice IVA, perche' la fattura non aveva righe.
+UPDATE vendite.fatture_riepiloghi_iva i
+   SET iva_id = r.iva_id
+  FROM vendite.fatture_righe r
+ WHERE i.fattura_id = (SELECT dest FROM _m)
+   AND r.fattura_id = i.fattura_id;
+
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
     'SELECT * FROM vendite.fn_assign_numero_fattura(%s)', (SELECT dest FROM _m))),

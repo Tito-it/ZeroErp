@@ -2,7 +2,7 @@
 // Scopo: Pagina contenitore "Gestione personalizzazioni liste".
 //        Esposta sotto /config/personalizzazioni-liste, configurazione
 //        operativa accessibile a tenant admin con almeno una delle
-//        2 azioni di processo o a SUPER_ADMIN (bypass).
+//        2 azioni di processo (al SUPER_ADMIN le da' il DB).
 //
 //        Header: Select "Lista corrente" condiviso da tutti i tab.
 //        Tabs lazy con tab condizionali alle azioni:
@@ -45,10 +45,10 @@ const auth = useAuthStore()
 useReadonlyMode(READONLY_DOMAINS.CONFIG)
 
 const canManagePreset = computed(
-  () => auth.isSuperAdmin || auth.isActionAllowed('ui_preset_manage'),
+  () => auth.isActionAllowed('ui_preset_manage'),
 )
 const canManagePermesso = computed(
-  () => auth.isSuperAdmin || auth.isActionAllowed('ui_permesso_manage'),
+  () => auth.isActionAllowed('ui_permesso_manage'),
 )
 const canAccess = computed(
   () => canManagePreset.value || canManagePermesso.value,

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_admin_merge_stradario`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,6 @@
 >
 > * [dbops.fn_admin_merge_comune](/dbzero/dbops/funzioni/fn_admin_merge_comune) — la gemella, un livello più in alto: fonde due comuni
 > * [dbops.fn_fusione_ripunta_figlie](/dbzero/dbops/funzioni/fn_fusione_ripunta_figlie) — il ripuntamento, con il controllo dei doppi
-> * [script.fn_get_vie_discendenti](/dbzero/script/funzioni/fn_get_vie_discendenti) — percorre la catena delle trasformazioni
 > * [anagrafiche.trgfn_indirizzi_dettaglio_protect_update](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_dettaglio_protect_update) — il trigger che protegge la via di un indirizzo
 > * [dbops.fn_audit_log_once](/dbzero/dbops/funzioni/fn_audit_log_once) — la porta da cui si scrive l'audit
 >
@@ -87,8 +86,9 @@ descrive `dbops.fn_fusione_righe_doppie`.
 fusioni**, scritto solo da qui: nessuna madre, nessun trigger di storicizzazione, nessuna riga
 nella mappa dello scope dello storico.
 
-⭐ Il registro si legge con `script.fn_get_vie_discendenti`, che risale da una via a tutte
-quelle che ne sono derivate: chi cerca la via nuova trova anche ciò che stava sulle vecchie.
+Oggi nessuna funzione lo percorre: resta come traccia di che cosa è confluito in che cosa. Le
+trasformazioni si incatenano (una via fusa in un'altra può essere fusa a sua volta), e nessun
+vincolo esclude un giro: chi lo percorrerà dovrà ricordare le vie già viste.
 
 ⭐ La via d'origine **resta** in `config.stradario`, soppressa: è la radice della catena, e lo
 storico degli indirizzi la nomina ancora. Non si sceglie più per il nuovo, non riceve indirizzi,
@@ -127,7 +127,7 @@ non valido) arriva col codice di quel guard.
 `db/pgtap/dbops/test-fusioni-comune-stradario-v1.sql`, test 3-14: il doppio che ferma la
 fusione senza spostare niente, la porta chiusa dopo il rifiuto e dopo la fusione, gli indirizzi
 sulla destinazione, la riga d'audit con la durata, il registro, i tre rifiuti di parametro;
-test 29, 34 e 35: la via d'origine soppressa alla data operativa, e una via soppressa che non si
+test 29, 33 e 34: la via d'origine soppressa alla data operativa, e una via soppressa che non si
 fonde né come origine né come destinazione.
 `db/pgtap/dbops/test-character-n-v1.sql` controlla la forma del parametro del tipo di evento.
 

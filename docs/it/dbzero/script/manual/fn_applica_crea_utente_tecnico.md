@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_applica_crea_utente_tecnico`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,6 +8,7 @@
 >
 > * [script.fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico) — il verbo che la chiama, col permesso
 > * [dbops.fn_pgtap_fixture_crea_utente_tecnico](/dbzero/dbops/funzioni/fn_pgtap_fixture_crea_utente_tecnico) — la fixture dei pgTAP
+> * [script.fn_processo_ammette_utente_tecnico](/dbzero/script/funzioni/fn_processo_ammette_utente_tecnico) — quale processo può avere un utente tecnico: la regola si legge da lì
 > * [config.fn_applica_lega_profilo_identita](/dbzero/config/funzioni/fn_applica_lega_profilo_identita) — il legame del profilo chiesto
 >
 > Guide:
@@ -41,4 +42,12 @@ SQL §11.8, `v_fn_riservate`).
 
 La chiamano il verbo, dopo il permesso, e la fixture dei pgTAP, solo dove sono ammessi i dati di sviluppo.
 
-Test: `db/pgtap/script/test-fn-crea-utente-tecnico.sql`.
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-crea-utente-tecnico.sql` — le regole della creazione, passando dal verbo.
+
+---
+
+{% include-markdown "signature-core.md" %}

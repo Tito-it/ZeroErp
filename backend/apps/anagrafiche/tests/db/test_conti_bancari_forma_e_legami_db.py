@@ -51,6 +51,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 11) test_legame_di_ruolo_su_ruolo_spento (brief-db-revisione-anagrafiche
     §28.6 (2), D-QBE1-4) — un vettore spento: `E_CONTO_LEGAME_RUOLO_SPENTO`
     sul campo `soggetto_ruolo_id`; lo stesso vettore riacceso lega il conto
+12) test_conto_di_incasso_di_un_altro_ruolo — l'esclusione del legame di RUOLO
+    scatta anche fra due ruoli dello stesso soggetto: 409, e la frase non dice
+    di chi e' il conto (§5 di brief-db-be-fe-messaggi-cross-azienda)
 """
 from __future__ import annotations
 
@@ -300,3 +303,17 @@ class ContiBancariFormaELegamiDbTests(unittest.TestCase):
             )
         legame = self.svc.create_conto_ruolo(ruolo, dict(payload))
         self.assertIsNotNone(legame["id"])
+
+    # 12. Lo stesso soggetto, due ruoli: «di un altro soggetto» sarebbe falso, e
+    #     se l'altro ruolo e' di un cliente non visibile non si dice di chi.
+    def test_conto_di_incasso_di_un_altro_ruolo(self) -> None:
+        with connection.cursor() as cur:
+            cur.execute("SELECT soggetto_ruolo_id FROM _cliente")
+            primo = int(cur.fetchone()[0])
+            cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s::uuid, 'VE')", [self.soggetto])
+            secondo = int(cur.fetchone()[0])
+        dati = {"iban": self._iban(), "bank_branch_id": self.filiale, "uso": "INCASSO"}
+        self.svc.create_conto_ruolo(primo, dati)
+        api = self._rifiuto(lambda: self.svc.create_conto_ruolo(secondo, dati))
+        self.assertEqual(api.code, "E_ANAG_DUPLICATO")
+        self.assertNotIn("altro", api.message)

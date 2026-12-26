@@ -1,0 +1,106 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_riporta_fatture_in_bozza: le fatture tornano bozze vuote, nel loro lotto
+#   Brief: brief-db-fattura-numerata-non-inviata, §13.8 (regola del 2).
+#
+#   Sono i passi 5 e 6 della procedura di recupero (stato iniziale, svuotamento con la
+#   regola RECUPERO, ponte come alla nascita). Servono uguali quando un reset conserva
+#   una fattura: escono dal verbo del recupero, che li chiama qui.
+#   Riservata al proprietario: 90_end, in questo stesso giro.
+#   Per tornare indietro: DROP, dopo aver riportato i chiamanti al corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-78-create-fn-riporta-fatture-in-bozza-mctit.yaml
+
+  - changeSet:
+      id: 20261224-78-create-fn-riporta-fatture-in-bozza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_riporta_fatture_in_bozza: stato iniziale, svuotamento e ponte, in una sede.
+        Brief: brief-db-fattura-numerata-non-inviata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_riporta_fatture_in_bozza(
+                  -- Array esplicito: `colonna%TYPE[]` in firma e' un errore di sintassi; gli
+                  -- elementi sono vendite.fatture.id
+                  p_fatture_ids    bigint[],
+                  -- Array esplicito: gli elementi sono vendite.fatturazione_lotti.lock_batch_id
+                  p_lock_batch_ids uuid[])
+               RETURNS TABLE(
+                  -- contatori calcolati: nessuna colonna dietro
+                  deleted_righe      integer,
+                  updated_attivita   integer,
+                  riemesse_attivita  integer)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: riportare un gruppo di fatture a bozze vuote, tenendo la testata
+              --   e il suo lotto: la rigenerazione le ritrova e le riempie.
+              -- ⛔ Il gruppo INTERO in una chiamata: una nota di credito e la sua fattura
+              --   svuotate a pezzi si fermerebbero a vicenda.
+              -- ⚠️ Vuole fatture gia' senza numero e senza tentativi SDI: lo pretende il
+              --   nucleo dello svuotamento.
+              -- ⚠️ Non chiede permessi e non controlla il perimetro: e' una primitiva
+              --   riservata, dentro verbi DEFINER che l'hanno gia' fatto.
+              DECLARE
+                  v_bozza_id          vendite.fatture.stato_doc_fiscale_id%TYPE;
+                  v_fattura_id        vendite.fatture.id%TYPE;
+                  v_deleted_righe     integer := 0;
+                  v_updated_attivita  integer := 0;
+                  v_riemesse_attivita integer := 0;
+              BEGIN
+                  -- Prima lo stato: un fondo non si resetta su una fattura congelata, e il
+                  -- nucleo vuole le fatture in bozza. Passa dalla porta «solo dal verbo»; la
+                  -- matrice la giudica il guard della fattura.
+                  v_bozza_id := script.fn_doc_stato_iniziale_id('vendite.fatture'::regclass);
+
+                  FOR v_fattura_id IN
+                      SELECT f.id
+                        FROM vendite.fatture f
+                       WHERE f.id = ANY (p_fatture_ids)
+                         AND f.stato_doc_fiscale_id IS DISTINCT FROM v_bozza_id
+                       ORDER BY f.id
+                  LOOP
+                      PERFORM script.fn_doc_scrivi_stato('vendite.fatture'::regclass, v_fattura_id, v_bozza_id);
+                  END LOOP;
+
+                  SELECT s.deleted_righe, s.updated_attivita, s.riemesse_attivita
+                    INTO v_deleted_righe, v_updated_attivita, v_riemesse_attivita
+                    FROM vendite.fn_svuota_fatture_by_ids(
+                             p_fatture_ids, p_lock_batch_ids, 'RECUPERO') AS s;
+
+                  -- Il ponte torna com'era alla nascita della testata.
+                  UPDATE vendite.fatturazione_lotti_fatture lf
+                     SET stato_sdi_id         = NULL,
+                         stato_doc_fiscale_id = NULL,
+                         stato_esecuzione     = 'PENDING',
+                         data_update          = now(),
+                         user_update          = current_user
+                   WHERE lf.fattura_id = ANY (p_fatture_ids);
+
+                  RETURN QUERY SELECT v_deleted_righe, v_updated_attivita, v_riemesse_attivita;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_riporta_fatture_in_bozza(bigint[], uuid[]) IS
+                  'Riporta un gruppo di fatture a bozze vuote, tenendo la testata e il suo legame col lotto: stato iniziale con la scrittura comune (script.fn_doc_scrivi_stato; la matrice la giudica il guard della fattura), svuotamento col nucleo vendite.fn_svuota_fatture_by_ids sulla regola RECUPERO, e la riga del ponte vendite.fatturazione_lotti_fatture come alla nascita (PENDING, senza stati). Il gruppo si passa intero: i legami fra le sue fatture si giudicano insieme. Il secondo parametro sono i marchi dei giri da liberare per intero, come nel nucleo. Le fatture devono arrivare senza numero e senza tentativi SDI. Ritorna righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_recupera_numeri_fatture e vendite.fn_cleanup_fatture_conservando, dentro verbi SECURITY DEFINER che rimettono perimetro e permesso.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_riporta_fatture_in_bozza(bigint[], uuid[]);

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `documenti.documenti_generati_eventi`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -35,10 +35,22 @@ Gli eventi si aggiungono e basta: non si modificano e non si cancellano. Una cor
 `evento_tipo` ammette, con un `CHECK`:
 
 * `GENERATO` — la stampa è stata emessa e il suo PDF salvato;
-* `SCARICATO` — il PDF salvato è stato scaricato; si registra a ogni scaricamento, l'anteprima no;
+* `SCARICATO` — il PDF salvato è stato scaricato o aperto a video; si registra a ogni lettura del file. L'anteprima
+  di una bozza no: non c'è ancora un file salvato;
 * `ALLEGATO_AGGIUNTO` — dopo l'emissione si sono aggiunti degli allegati alla stampa;
 * `RISTAMPA_FEDELE` — la stampa è stata riprodotta dal contesto congelato e dalla versione registrata. Non è
-  un'emissione: non nasce una riga nuova in `documenti_generati`.
+  un'emissione: non nasce una riga nuova in `documenti_generati`;
+* `INVIATO_EMAIL` — la stampa è stata allegata a una mail arrivata a un esito finale. L'esito dell'evento è quello
+  della mail: `OK` spedita, `WARN` solo simulata, `KO` fallita a tentativi esauriti, col motivo nel messaggio. Lo
+  scrive il verbo che registra l'esito della mail, uno per stampa e per tentativo, e il dettaglio porta il
+  riferimento alla riga del registro delle mail. Un tentativo che verrà riprovato non lascia eventi;
+* `SUPERATO` — la stampa non rappresenta più il suo documento. O la procedura di recupero dei numeri
+  ([`vendite.fn_recupera_numeri_fatture`](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture)) ha liberato il
+  numero della fattura, o si è aperta la sua correzione
+  ([`vendite.fn_apri_correzione_fattura`](/dbzero/vendite/funzioni/fn_apri_correzione_fattura)), che tiene il numero e
+  cambia il contenuto. La stampa resta, con la sua storia; il dettaglio porta il recupero o la correzione, la fattura
+  e il numero che la stampa portava. Una stampa lo prende una volta sola: se la stessa fattura passa da un secondo
+  recupero o da una seconda correzione, la stampa già superata non riceve un altro evento.
 
 Un file rimasto nello storage senza registrazione non è un evento: nasce proprio quando la stampa non esiste, e un
 evento appartiene sempre a una stampa. Il backend lo registra nel log applicativo.
@@ -92,6 +104,9 @@ policy prima ancora della foreign key.
 * 2026-08-03 — si aggiunge `RISTAMPA_FEDELE`.
 * 2026-09-10 — la tabella entra nel perimetro delle aziende.
 * 2026-11-15 — esce `STORAGE_ORPHAN`, che nessuno poteva scrivere; i due rifiuti passano al building block comune.
+* 2026-12-20 — si aggiunge `INVIATO_EMAIL`.
+* 2026-12-24 — si aggiunge `SUPERATO`, scritto dal recupero dei numeri di fattura.
+* 2026-12-26 — `SUPERATO` lo scrive anche l'apertura di una correzione.
 
 ---
 

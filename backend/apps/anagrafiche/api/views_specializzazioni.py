@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Le BASI delle view di una specializzazione semplice (vettore, PSP):
+# Scopo: Le BASI delle view di una specializzazione semplice (vettore, PSP,
+#        reseller):
 #        lista paginata e creazione, dettaglio e PATCH, export. Sottili: la
 #        logica sta in `SpecializzazioniService`.
 # Note: ⭐ Regola del 2 (D-BE-T13-1 (a), ok Tid 2026-11-30). Basi e non una
@@ -60,6 +61,11 @@ _CREA = inline_serializer(name="SpecializzazioneCreateReq", fields={
 _AGGIORNA = inline_serializer(name="SpecializzazioneUpdateReq", fields={
     "descrizione": serializers.CharField(required=False),
     "attivo": serializers.BooleanField(required=False),
+    "obsoleto_dal": serializers.DateField(
+        required=False, allow_null=True,
+        help_text="Solo per chi si ritira (il reseller): la data del ritiro, "
+                  "null per rimetterlo in uso. Per le altre e' un 400.",
+    ),
 })
 
 
@@ -126,7 +132,8 @@ class SpecializzazioneListaView(_SpecializzazioneBase):
 
 
 class SpecializzazioneDettaglioView(_SpecializzazioneBase):
-    """GET dettaglio, PATCH di `descrizione` e `attivo`."""
+    """GET dettaglio, PATCH di `descrizione`, `attivo` (e `obsoleto_dal` per chi
+    si ritira)."""
 
     @extend_schema(responses={200: _RISPOSTA})
     # Scopo: il dettaglio dalla vista della lista.
@@ -134,7 +141,8 @@ class SpecializzazioneDettaglioView(_SpecializzazioneBase):
         return success_response(self._service().dettaglio(specializzazione_id))
 
     @extend_schema(request=_AGGIORNA, responses={200: _RISPOSTA})
-    # Scopo: la PATCH; i rifiuti (PSP con canali accesi, descrizione vuota) dal DB.
+    # Scopo: la PATCH; i rifiuti (PSP con canali accesi, reseller nominato,
+    #        descrizione vuota) dal DB.
     def patch(self, request: Request, specializzazione_id: int) -> JsonResponse:
         return success_response(
             self._service().aggiorna(specializzazione_id, corpo_oggetto(request)),

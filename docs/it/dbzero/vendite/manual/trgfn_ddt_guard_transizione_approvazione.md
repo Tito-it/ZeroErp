@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.trgfn_ddt_guard_transizione_approvazione`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -50,7 +50,7 @@ il punto 5. Ne segue che il DDT non si emette neppure con un prezzo **rifiutato*
 componente **spento** non conta più. Il ramo della valorizzazione non cambia.
 
 `E_COMPONENTE_PREZZO_PENDENTE` resta vivo, ma solo come codice del guard **per riga**
-([`trgfn_ddt_righe_componenti_guard_pending`](/dbzero/vendite/funzioni/trgfn_ddt_righe_componenti_guard_pending)):
+([`script.trgfn_righe_guard_pending`](/dbzero/script/funzioni/trgfn_righe_guard_pending)):
 un componente in attesa non si modifica.
 
 I codici si confrontano col motivo **letterali**, come gli altri rami del ciclo: il guard sceglie

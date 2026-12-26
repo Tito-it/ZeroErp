@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GENERA SUBITO I LUCCHETTI DEL NUMERO E DEL PROGRESSIVO, E RITIRA I DUE GUARD
+# SU MISURA DI BOLLA E RESO
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9 F2, §10.4 (D-PN-6 e D-PN-8, Tid 2026-12-25).
+#
+#   | Tabella                      | Colonne bloccate da questo giro          |
+#   | vendite.ddt, vendite.resi    | numero, progressivo                      |
+#   | vendite.ordini               | registro_id, anno, serie, progressivo    |
+#   |                              | (numero c'era gia')                      |
+#   | vendite.commesse             | codice, registro_id, anno, progressivo   |
+#   | pagamenti.vendite_contabili  | progressivo (il resto c'era gia')        |
+#
+#   Le righe sono in 80_data/sql/dbops/automation_lock_columns.csv, il codice e'
+#   E_CODICE_NON_MODIFICABILE, che c'e' gia'.
+#
+#   Tre difetti che si chiudono: il numero di una bolla o di un reso in bozza si
+#   scriveva a mano, e all'emissione il generatore lo teneva per buono, senza
+#   registro ne' anno; codice, registro e anno della commessa non li bloccava
+#   nessuno; registro, anno e serie dell'ordine erano fermi solo fuori bozza, ma
+#   l'ordine nasce numerato gia' in bozza.
+#
+#   vendite.trgfn_v_ddt_protect_num e trgfn_v_resi_protect_num lasciavano passare
+#   il primo valore perche' il numero nasce dopo l'INSERT. Non serve: il
+#   lucchetto (a03) guarda la riga prima del generatore (z10 sulla bolla, a10 sul
+#   reso), quindi vede solo cio' che scrive chi chiama. Escono qui, dopo il
+#   runner, con tutti i nomi che i loro trigger hanno avuto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261225-09-provision-lock-numero-e-progressivo-documenti-mctit.yaml
+
+  - changeSet:
+      id: 20261225-09-provision-lock-numero-e-progressivo-documenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Monta i lucchetti di colonna su numero e progressivo dei documenti numerati sui registri, su codice,
+        registro e anno della commessa e su registro, anno e serie dell'ordine; ritira i due guard su misura di vendite.ddt e vendite.resi.
+      preConditions:
+        - onFail: HALT
+        # Le tredici righe del registro devono esserci: senza, il runner non monta
+        # il lucchetto e i due guard di prima se ne andrebbero senza sostituto.
+        - sqlCheck:
+            expectedResult: 13
+            sql: |
+              SELECT count(*) FROM dbops.automation_lock_columns
+               WHERE enabled IS TRUE
+                 AND upper(btrim(exec_mode)) = 'AUTO'
+                 AND error_code = 'E_CODICE_NON_MODIFICABILE'
+                 AND (target_schema, target_table, column_name) IN (
+                     ('vendite', 'ddt', 'numero'),
+                     ('vendite', 'ddt', 'progressivo'),
+                     ('vendite', 'ordini', 'progressivo'),
+                     ('vendite', 'ordini', 'registro_id'),
+                     ('vendite', 'ordini', 'anno'),
+                     ('vendite', 'ordini', 'serie'),
+                     ('vendite', 'resi', 'numero'),
+                     ('vendite', 'resi', 'progressivo'),
+                     ('vendite', 'commesse', 'codice'),
+                     ('vendite', 'commesse', 'registro_id'),
+                     ('vendite', 'commesse', 'anno'),
+                     ('vendite', 'commesse', 'progressivo'),
+                     ('pagamenti', 'vendite_contabili', 'progressivo'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['vendite', 'pagamenti'], false);
+
+              DROP TRIGGER IF EXISTS trg_ddt_a10_v_protect_num_upd  ON vendite.ddt;
+              DROP TRIGGER IF EXISTS trg_ddt_a03_v_protect_num_upd  ON vendite.ddt;
+              DROP TRIGGER IF EXISTS trg_resi_a10_v_protect_num_upd ON vendite.resi;
+              DROP TRIGGER IF EXISTS trg_resi_a03_v_protect_num_upd ON vendite.resi;
+
+              DROP FUNCTION IF EXISTS vendite.trgfn_v_ddt_protect_num();
+              DROP FUNCTION IF EXISTS vendite.trgfn_v_resi_protect_num();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- I lucchetti li governa il registro: per tornare indietro si spengono le righe
+              -- di automation_lock_columns e si rigira il runner, che converge. I due guard
+              -- ritirati restano nella storia del repo.
+              SELECT 1;

@@ -105,18 +105,16 @@ BEGIN
                   ELSE '[]'::jsonb END),
             '[]'::jsonb);
 
-        PERFORM script.fn_log_and_raise_error(
-            'vendite',
-            'fn_riporta_attivita_da_emettere',
-            v_motivi -> 0 ->> 'codice',
-            jsonb_build_object(
-                'attivita_fatturabili_ids', to_jsonb(p_attivita_fatturabili_ids),
-                'motivi',                   v_motivi)
+        -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`; il
+        --   contesto resta quello di sempre: le attivita', il bersaglio se
+        --   c'e', poi `motivi` (lo aggiunge l'helper).
+        PERFORM script.fn_raise_primo_motivo_se_presente(
+            'vendite', 'fn_riporta_attivita_da_emettere', v_motivi,
+            p_context_extra => jsonb_build_object(
+                'attivita_fatturabili_ids', to_jsonb(p_attivita_fatturabili_ids))
             || CASE WHEN jsonb_array_length(v_bersaglio) > 0
                     THEN jsonb_build_object('bersaglio', v_bersaglio)
-                    ELSE '{}'::jsonb END,
-            NULL::uuid,
-            v_motivi -> 0 ->> 'dettaglio');
+                    ELSE '{}'::jsonb END);
     END IF;
 
     -- ── 3. Lo snapshot, PRIMA di liberare ────────────────────

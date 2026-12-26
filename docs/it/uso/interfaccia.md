@@ -1,5 +1,9 @@
 # Usare ZeroErp - UI
 
+> **Ultimo aggiornamento**: 26 dicembre 2026
+>
+> **Destinatari**: chi usa il programma ogni giorno.
+
 Questa pagina spiega come si usa lo schermo di ZeroErp: com'è fatta la
 finestra, come si lavora con liste, pannelli e schede, quali tasti si possono
 premere e che cosa vogliono dire le icone.
@@ -167,6 +171,12 @@ piccoli finiscono dentro i tre puntini. Sono le stesse azioni.
 Dai tre puntini della lista scegli **Personalizza colonne**. Puoi decidere
 quali colonne vedere, in che ordine (con le frecce su e giù) e quanto larghe.
 
+La larghezza si cambia anche col mouse, trascinando il **bordo destro** del
+titolo della colonna; con un doppio clic sul bordo la colonna si adatta a ciò
+che contiene. Se lo spazio non basta, altre colonne passano nella riga che si
+apre con la freccia. Per tenere la nuova larghezza apri **Personalizza colonne**
+e salva.
+
 - La scelta vale **solo per te**.
 - Fino a quando non salvi, la modifica è **temporanea**: lo dice un'etichetta
   sopra la lista.
@@ -276,13 +286,21 @@ Il programma ricorda le tue scelte la volta dopo.
 
 ## Gli schermi piccoli
 
-ZeroErp si usa anche da tablet e telefono. Su uno schermo piccolo:
+ZeroErp si usa anche da tablet e telefono.
 
-- il menu a sinistra si apre con il pulsante a tre righe;
-- le schede diventano una **tendina** in alto;
+Sul **tablet**:
+
+- il menu a sinistra resta **stretto**, con le sole icone;
 - i filtri delle liste si aprono dal basso;
-- le azioni stanno dentro i tre puntini;
+- resta in vista l'azione principale, le altre stanno dentro i tre puntini;
 - le schede affiancate non si possono usare.
+
+Sul **telefono**, in più:
+
+- il menu a sinistra si apre con il pulsante a tre righe, e resta aperto
+  finché non scegli una pagina;
+- le schede diventano una **tendina** in alto;
+- le liste mostrano meno righe per pagina.
 
 ---
 

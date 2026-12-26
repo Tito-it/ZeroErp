@@ -19,7 +19,7 @@
 --   SUPER_ADMIN» si costruisce spegnendo gli ALTRI binding, come
 --   config/test-profili-accesso-guard-ultimo-super-admin.sql.
 --
--- Elenco test (plan 16):
+-- Elenco test (plan 21):
 --   Il permesso (D-B1)
 --    1) chi agisce non e' SUPER_ADMIN -> E_PERMESSO_NEGATO
 --    2) nessun utente in sessione -> E_PERMESSO_NEGATO (fail-closed)
@@ -41,6 +41,13 @@
 --   14) con un secondo SUPER_ADMIN, bloccarlo e' ammesso
 --   15) ...e il bloccato non conta: fn_check_ultimo_super_admin_attivo(primo) = true
 --   16) ...fn_check_almeno_un_super_admin_attivo resta true (il primo c'e')
+--   La lettura del solo blocco, per aprire e rinnovare le sessioni
+--   (20261225-10, script.fn_credenziale_bloccata)
+--   17) credenziale senza riga: no
+--   18) ⭐ frenata e in attesa per le password sbagliate: no
+--   19) bloccata dall'amministratore: si'
+--   20) sbloccata: no
+--   21) credenziale NULL -> E_AUTH_CHIAMATA_NON_VALIDA
 --
 -- ⚠️ Gira come l'APPLICAZIONE: i verbi sono DEFINER e leggono chi agisce dalla
 --   GUC, come in esercizio. I test 13-16 cambiano lo stato dei binding: stanno
@@ -50,7 +57,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(16);
+SELECT plan(21);
 
 -- ============================================================
 -- Fixture
@@ -187,6 +194,43 @@ SELECT is(
     script.fn_check_almeno_un_super_admin_attivo(),
     true,
     '16) fn_check_almeno_un_super_admin_attivo resta true: il primo c''e''');
+
+-- ============================================================
+-- 17-21 La lettura del solo blocco
+-- ============================================================
+INSERT INTO django.auth_user (username, password, is_active, is_staff, is_superuser,
+                              first_name, last_name, email, date_joined)
+VALUES ('_pgtap_lettura_' || substring(md5(clock_timestamp()::text) from 1 for 8),
+        '!', true, false, false, '', '', '', now());
+CREATE TEMP TABLE _l AS SELECT max(id) AS uid FROM django.auth_user WHERE username LIKE '\_pgtap\_lettura\_%';
+
+SELECT is(script.fn_credenziale_bloccata((SELECT uid FROM _l)), false,
+    '17) credenziale senza riga: non bloccata');
+
+-- Oltre il tetto e oltre la soglia, tutto dalla stessa macchina.
+DO $$
+BEGIN
+    FOR i IN 1 .. (SELECT greatest(lp.tetto_credenziale, lp.max_tentativi) FROM script.fn_login_parametri() lp) LOOP
+        PERFORM script.fn_registra_tentativo_login((SELECT uid FROM _l), sha256('pgtap-lettura'::bytea), '203.0.113.77'::inet, false);
+    END LOOP;
+END $$;
+
+SELECT is(script.fn_credenziale_bloccata((SELECT uid FROM _l)), false,
+    '18) frenata e in attesa per le password sbagliate: non e'' un blocco, la sessione del titolare resta');
+
+SELECT pg_temp.agisci((SELECT auth_user_id FROM _sa));
+SELECT script.fn_blocca_credenziale((SELECT uid FROM _l), 'prova lettura');
+SELECT is(script.fn_credenziale_bloccata((SELECT uid FROM _l)), true,
+    '19) bloccata dall''amministratore: vero');
+
+SELECT script.fn_sblocca_credenziale((SELECT uid FROM _l));
+SELECT is(script.fn_credenziale_bloccata((SELECT uid FROM _l)), false,
+    '20) sbloccata: no');
+
+SELECT throws_like(
+    $$ SELECT script.fn_credenziale_bloccata(NULL) $$,
+    '%Chiamata non valida a script.fn_credenziale_bloccata%',
+    '21) credenziale NULL: chiamata non valida, non un «no»');
 
 SELECT * FROM finish();
 ROLLBACK;

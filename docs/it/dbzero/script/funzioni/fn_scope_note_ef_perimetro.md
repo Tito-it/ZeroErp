@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_scope_note_ef_perimetro.md" %}
 # ⚙️ Funzione `fn_scope_note_ef_perimetro`
 
 ```sql

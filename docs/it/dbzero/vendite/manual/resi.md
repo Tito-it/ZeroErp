@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.resi`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -73,7 +73,8 @@ il normalize e vede i valori finali.
   transizioni), presidiata da `trgfn_resi_guard_transizione`: `DRAFT → CONFERMATO → (ANNULLATO)`.
   Nessun reso cambia stato con una modifica diretta: lo impedisce la porta comune
   [script.trgfn_doc_stato_solo_dal_verbo](/dbzero/script/funzioni/trgfn_doc_stato_solo_dal_verbo).
-* **Numero** assegnato alla **conferma** (vuoto in bozza), poi immutabile.
+* **Numero** assegnato alla **conferma**, insieme a `progressivo`, il numero nudo del contatore. In bozza sono vuoti e
+  non si scrivono a mano; dopo non cambiano (lucchetto di colonna).
 * **Cancellazione**: si cancella solo la **bozza vuota**, nello stato iniziale del vocabolario e
   senza righe attive
   ([vendite.trgfn_doc_guard_delete_solo_bozza](/dbzero/vendite/funzioni/trgfn_doc_guard_delete_solo_bozza)).

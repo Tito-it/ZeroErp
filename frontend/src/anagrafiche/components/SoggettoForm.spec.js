@@ -22,6 +22,8 @@
 //     CF», niente validazione al blur (avviserebbe dei duplicati)
 //  8. «Genera CF» rifiutato dal DB (`E_CF_CALCOLO_*`): sotto il campo la frase
 //     del DB, non un testo fisso (2026-12-09, il calcolo e' del DB)
+//  9. `tipiAmmessiIds` (creazione dal resolver): `null` non filtra, un elenco
+//     tiene i suoi, un elenco VUOTO non propone nessun tipo (2026-12-21)
 // ------------------------------------------------------------
 
 import { describe, expect, it, vi } from 'vitest'
@@ -135,5 +137,25 @@ describe('SoggettoForm — gli aiuti dalla fonte delle letture', () => {
     await flushPromises()
     expect(anagrafiche.generaCF).toHaveBeenCalled()
     expect(w.text()).toContain(frase)
+  })
+})
+
+describe('SoggettoForm — i tipi ammessi dal resolver', () => {
+  const TIPI = [{ id: 1, descrizione: 'Privato' }, { id: 2, descrizione: 'Ditta individuale' }]
+  const proposti = (tipiAmmessiIds) => {
+    const w = monta(SoggettoForm, {
+      form: { tipo_soggetto_dettaglio_id: null, codice_fiscale: '', partita_iva: '' },
+      tipiSoggetto: { items: ref(TIPI), loading: ref(false) },
+      tipiAmmessiIds,
+    })
+    return w.findAllComponents(Select)
+      .find((s) => s.props('placeholder') === 'common.select_tipo_soggetto')
+      .props('options').map((o) => o.id)
+  }
+
+  it('9. null non filtra, un elenco tiene i suoi, l\'elenco vuoto non propone niente', () => {
+    expect(proposti(null)).toEqual([1, 2])
+    expect(proposti([2])).toEqual([2])
+    expect(proposti([])).toEqual([])
   })
 })

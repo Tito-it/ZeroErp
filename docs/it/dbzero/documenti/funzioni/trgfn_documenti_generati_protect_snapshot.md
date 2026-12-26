@@ -25,7 +25,7 @@ AS $function$
 --     - tipo_documento_output_id, template_documento_id,
 --       template_versione_id, sorgente_tipo_id, sorgente_id,
 --       sorgente_uid, sorgente_riga, progressivo_sorgente,
---       emittente_fiscale_id
+--       emittente_fiscale_id, versione_sorgente
 --     - context_json, context_hash, template_hash, pdf_hash
 --     - titolo, nome_file
 --     - generato_at, generato_da_user_id
@@ -52,6 +52,7 @@ BEGIN
        NEW.sorgente_riga                 IS DISTINCT FROM OLD.sorgente_riga   OR
        NEW.progressivo_sorgente          != OLD.progressivo_sorgente          OR
        NEW.emittente_fiscale_id          != OLD.emittente_fiscale_id          OR
+       NEW.versione_sorgente             != OLD.versione_sorgente             OR
        NEW.context_json                  != OLD.context_json                  OR
        NEW.context_hash                  != OLD.context_hash                  OR
        NEW.template_hash                 != OLD.template_hash                 OR
@@ -77,7 +78,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION documenti.trgfn_documenti_generati_protect_snapshot()
-IS 'Tiene ferma la fotografia di una stampa: identita'' (id, uid), modello e versione, tipo, sorgente con le sue due chiavi e la riga, azienda, dati e hash, titolo, nome del file, chi e quando l''ha generata. Resta libero solo meta; lo stato ha un valore solo. Le colonne che possono essere NULL si confrontano con IS DISTINCT FROM. Solleva E_DOCUMENTI_GENERATO_SNAPSHOT_IMMUTABILE, da qualunque ruolo: non ha porte.';
+IS 'Tiene ferma la fotografia di una stampa: identita'' (id, uid), modello e versione, tipo, sorgente con le sue due chiavi, la riga e la versione, azienda, dati e hash, titolo, nome del file, chi e quando l''ha generata. Resta libero solo meta; lo stato ha un valore solo. Le colonne che possono essere NULL si confrontano con IS DISTINCT FROM. Solleva E_DOCUMENTI_GENERATO_SNAPSHOT_IMMUTABILE, da qualunque ruolo: non ha porte.';
 ```
 
 </div>

@@ -17,6 +17,7 @@
 #         5. list_per_sorgente_input_guard_su_id_non_positivo
 #         6. list_per_sorgente_anon_user_raises_validation
 #         7. download_happy_path_legge_storage_emit_scaricato
+#         7b. letture_del_documento_dentro_la_sua_sorgente (S-4)
 #         8. download_documento_inesistente_raises_not_found
 #         9. download_file_principale_assente_raises_not_found
 #        10. download_storage_read_fail_raises_storage_failed
@@ -36,6 +37,7 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 from apps.documenti.tests.services.generazione_fakes import (
+    SORGENTE,
     make_user,
     patch_get_builder,
     patch_render,
@@ -297,7 +299,7 @@ class DownloadDocumentoTests(SimpleTestCase):
             with patch(
                 "apps.documenti.services.document_generation_service.transaction.atomic",
             ):
-                result = svc.download_documento(make_user(), 99)
+                result = svc.download_documento(make_user(), 99, **SORGENTE)
 
         self.assertEqual(result["pdf_bytes"], b"PDF-bytes")
         self.assertEqual(result["nome_file"], "preventivo-1.pdf")
@@ -315,6 +317,31 @@ class DownloadDocumentoTests(SimpleTestCase):
         # Niente tx_id esplicito (Decisione 76).
         self.assertNotIn("tx_id", evento_data)
 
+    # 7b. S-4: le letture passano al repository la chiave della sorgente del
+    #     path, come la da' il DB. Per un tipo a chiave uid e' l'uid, e l'id
+    #     resta None: col solo id quei documenti sarebbero sempre un 404.
+    def test_letture_del_documento_dentro_la_sua_sorgente(self) -> None:
+        uid = "0190b000-0000-0000-0000-000000000042"
+        letture = {
+            "download_documento": ("get_documento_generato", ()),
+            "download_documento_file": ("get_documento_generato", (3,)),
+            "list_documento_files": ("get_documento_generato", ()),
+            "aggiungi_allegati": ("get_documento_generato", ([],)),
+            "ristampa_fedele": ("get_documento_generato_snapshot", ()),
+        }
+        for metodo, (lettura, argomenti) in letture.items():
+            with self.subTest(metodo=metodo):
+                svc, repo, _, _ = service_with_mocks(repo_methods={lettura: None})
+                repo.chiave_sorgente.side_effect = None
+                repo.chiave_sorgente.return_value = (None, uid)
+                with patch_scope([11]), self.assertRaises(ServiceError) as ctx:
+                    getattr(svc, metodo)(make_user(), 99, *argomenti, **SORGENTE)
+                self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
+                getattr(repo, lettura).assert_called_once_with(
+                    99, sorgente_tipo_id=10, sorgente_id=None, sorgente_uid=uid,
+                    emittente_ids_scope=[11],
+                )
+
     # 8. documento inesistente -> NOT_FOUND, no read storage.
     def test_download_documento_inesistente_raises_not_found(self) -> None:
         svc, repo, _, storage = service_with_mocks(
@@ -322,7 +349,7 @@ class DownloadDocumentoTests(SimpleTestCase):
         )
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.download_documento(make_user(), 999)
+                svc.download_documento(make_user(), 999, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
         storage.read.assert_not_called()
         repo.emit_evento_documento.assert_not_called()
@@ -338,7 +365,7 @@ class DownloadDocumentoTests(SimpleTestCase):
         )
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.download_documento(make_user(), 99)
+                svc.download_documento(make_user(), 99, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_NOT_FOUND")
         storage.read.assert_not_called()
         repo.emit_evento_documento.assert_not_called()
@@ -360,7 +387,7 @@ class DownloadDocumentoTests(SimpleTestCase):
         storage.read.side_effect = OSError("storage offline")
         with patch_scope(None):
             with self.assertRaises(ServiceError) as ctx:
-                svc.download_documento(make_user(), 99)
+                svc.download_documento(make_user(), 99, **SORGENTE)
         self.assertEqual(ctx.exception.code, "E_DOCUMENTI_STORAGE_FAILED")
         # Niente evento se storage fail.
         repo.emit_evento_documento.assert_not_called()
@@ -385,7 +412,7 @@ class DownloadDocumentoTests(SimpleTestCase):
             with patch(
                 "apps.documenti.services.document_generation_service.transaction.atomic",
             ):
-                result = svc.download_documento(make_user(), 99)
+                result = svc.download_documento(make_user(), 99, **SORGENTE)
         self.assertEqual(result["pdf_bytes"], b"BYTES")
 
     # 12. id non positivo -> VALIDATION pre-DB.
@@ -395,6 +422,6 @@ class DownloadDocumentoTests(SimpleTestCase):
             with self.subTest(id=bad):
                 with patch_scope(None):
                     with self.assertRaises(ServiceError) as ctx:
-                        svc.download_documento(make_user(), bad)
+                        svc.download_documento(make_user(), bad, **SORGENTE)
                 self.assertEqual(ctx.exception.code, "E_DOCUMENTI_VALIDATION")
         repo.get_documento_generato.assert_not_called()

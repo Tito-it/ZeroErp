@@ -38,7 +38,7 @@ La logica e` implementata in `apps/core/api/endpoint_helpers.py` e viene usata d
 
 ## Altri helper del modulo
 
-- `get_scope_user_id(request)`: `auth_user_id` per il filtro di scope emittente; `None` per il superuser Django (nessun filtro).
+- `get_scope_user_id(request)`: `auth_user_id` per il filtro di scope emittente; `None` solo se la richiesta non è autenticata.
 - `get_risorsa_umana_id(request)`: la risorsa umana dell'utente (identita' OPERATORE attiva → `risorse_umane` attiva), con cache per richiesta; `None` se non associato.
 
 ## Dipendenze DB

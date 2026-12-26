@@ -22,7 +22,8 @@
       "indirizzo_non_del_cliente": "A document address does not belong to its customer: pick one of the customer's addresses, or type it in, in the Addresses section.",
       "prezzo_pendente": "Some prices are waiting for approval ({0}).",
       "prezzo_rifiutato": "Some prices were rejected by the manager ({0}): correct them or remove the lines.",
-      "riga_non_ammessa": "{0}: the line for item {1} is not allowed."
+      "riga_non_ammessa": "{0}: the line for item {1} is not allowed.",
+      "riservata_amministratore": "This change is not possible with your profile: contact an administrator."
     },
     "refine_hint_troncato": "Showing the first {shown}. Refine your search to see the others.",
     "save": "Save",
@@ -473,6 +474,7 @@
       "clienti": "Clients",
       "fornitori": "Suppliers",
       "vettori": "Carriers",
+      "resellers": "Resellers",
       "indirizzi": "Addresses",
       "titoli-iva-sfondati": "Exceeding VAT titles",
       "iscrizioni": "Sign-up applications"
@@ -625,6 +627,7 @@
       "abilita_fattura": "Enables invoice",
       "accettazione": "Acceptance state",
       "aliquota_iva": "VAT rate",
+      "altre_parti_selector": "Other parties selectors",
       "applica_fattura": "Applies to invoice",
       "applica_lotto": "Applies to batch",
       "apribile": "Openable (has its own page)",
@@ -633,6 +636,10 @@
       "arrotondamento_metodo": "Rounding method",
       "arrotondamento_importi_dec": "Amount decimals",
       "citato_in_fattura": "Cited on invoice",
+      "controparte_selector": "Counterparty selector",
+      "data_selector": "Date selector",
+      "emittente_selector": "Issuer selector",
+      "natura_richiesta": "Requires the party type",
       "metodo_arrotondamento_importi": "Amount rounding",
       "assoggettamento_id": "VAT liability",
       "attende_sorgente_tipo_id": "Waits for source document of type",
@@ -732,6 +739,7 @@
       "pre_attivazione": "Pre activation",
       "prefisso": "Prefix",
       "primo_offset_giorni": "First offset (days)",
+      "privato_ammesso": "Allowed for a private individual",
       "rea_policy": "REA policy",
       "regole_match": "Matching rules (JSON)",
       "riapre_residuo": "Reopens the residual",
@@ -945,6 +953,7 @@
     "password": "Password",
     "login": "Login",
     "logout": "Logout",
+    "logout_non_completato": "You are not logged out: the server is not responding and the session is still open on this computer. Try again shortly.",
     "super_admin_badge": "Super Admin",
     "veste_non_attiva": "This user has no access to this channel.",
     "ruolo_applicativo": {
@@ -1076,6 +1085,9 @@
     "back_to_search": "Back to search",
     "already_role": "Already registered as {ruolo}",
     "natura_blocked": "Subject type not allowed for this role",
+    "natura_mancante": "The {ruolo} role can only be assigned to a subject whose subject type is set",
+    "config_non_letta": "The subject types allowed for this role could not be loaded",
+    "nessuna_natura_ammessa": "This role currently allows no subject type",
     "open": "Search or create subject",
     "change": "Change subject",
     "no_results": "No subject found",
@@ -1236,7 +1248,49 @@
       "limite_giorno_mese": "Issuing limit (day of month)",
       "col_anno": "Year",
       "col_ultimo_numero": "Last number",
-      "col_ultima_data": "Last date"
+      "col_ultima_data": "Last date",
+      "recupero": {
+        "azione": "Recover numbers",
+        "scelta": {
+          "titolo": "Choose register and counter",
+          "intro": "The procedure only applies to invoice registers.",
+          "registro": "Register",
+          "registro_placeholder": "Choose a register",
+          "contatore": "Counter",
+          "contatore_placeholder": "Choose a counter",
+          "contatore_opzione": "{contatore} — last number {numero}",
+          "registro_spento": "{registro} (disabled)",
+          "avanti": "Next",
+          "nessun_registro": "No invoice register found.",
+          "nessun_contatore": "This register has not issued any number yet: there is nothing to recover."
+        },
+        "titolo": "Number recovery — {registro} {contatore}",
+        "anno_continuo": "continuous",
+        "intro": "Frees the last numbers of a counter by taking the batches that used them back to draft. Only invoices never sent to SDI can be recovered: what can be freed is decided by the system.",
+        "sezione_punti": "Where numbering can restart from",
+        "nessun_punto": "This counter has no numbers to free.",
+        "col_numero_da": "From number",
+        "col_fatture": "Invoices",
+        "col_lotti": "Batches",
+        "col_esito": "Outcome",
+        "col_contatore": "Counter",
+        "col_fattura": "Invoice",
+        "col_data": "Date",
+        "col_cliente": "Customer",
+        "col_totale": "Total",
+        "liberabile": "Can be freed",
+        "non_liberabile": "Cannot be freed",
+        "scegli": "Choose",
+        "sezione_insieme": "What is freed restarting from number {numero}",
+        "sezione_lotti": "Batches taken back to draft ({n})",
+        "sezione_fatture": "Invoices losing their number ({n})",
+        "libera": "Free the numbers",
+        "motivo": "Reason for the recovery",
+        "motivo_aiuto": "It is kept in the recovery trail, with who did it and the numbers freed.",
+        "conferma": "You are about to remove the number from {fatture} invoice(s) and take {lotti} batch(es) back to draft: the counter restarts from number {numero}. This cannot be undone.",
+        "fatto": "Numbers freed: {fatture} invoice(s), the counter restarts from number {numero}.",
+        "riletto": "The recovery was not confirmed as successful and the situation has been read again: check what is freed now before confirming again."
+      }
     },
     "famiglie_documento": {
       "new": "New family",
@@ -1292,7 +1346,10 @@
         "ha_distinte": "Register {codice} has already numbered {quante} collection sheets: deactivating it would leave those documents without the register that numbered them. And a collection sheet is never deleted, so from here on this register can no longer be switched off."
       },
       "forma_blocco": {
-        "ha_numerato": "Register {codice} has already issued numbers (last: {ultimo_numero}): the number format can no longer be changed. The counter does not restart when the format changes, it carries on — so the same register would hold two formats with consecutive numbers."
+        "ha_numerato": "Register {codice} has already issued numbers (last: {ultimo_numero}): prefix and suffix can no longer be changed, and the digits can only be increased. The counter does not restart when the format changes, it carries on — so the same register would hold two formats with consecutive numbers."
+      },
+      "recupero_blocco": {
+        "non_di_fatture": "Register {codice} does not number invoices: number recovery applies to invoices only. For other documents the counter only moves forward."
       },
       "serie_blocco": {
         "non_gestita": "Documents in the {famiglia_documento} family do not record the series anywhere: giving this register series {serie} would open a new counter, restarting from 1 over numbers already issued — and the document would no longer get a number. A series can only be used where the document carries it in a column."
@@ -1587,6 +1644,7 @@
     "email_stato": "Status",
     "email_errore": "Error",
     "email_emittente": "Issuer",
+    "email_allegati": "Attachments",
     "email_inviato_at": "Sent on",
     "email_account": "Account",
     "email_account_title": "Email account",
@@ -1876,6 +1934,7 @@
       "col_colonna": "Column",
       "identita_help": "This process works one company at a time, and each one needs its own technical user.",
       "identita_non_serve": "This process does not need a technical user: either a person starts it and it runs with that person's identity, or it touches no company data at all.",
+      "identita_ritirato": "This process has been retired: it no longer runs, so it does not need a technical user.",
       "col_utente": "Technical user",
       "col_azienda": "Company",
       "aziende_scoperte": "{n} active company/companies have no technical user for this process: their work is not done, and no error reports it.",
@@ -2343,7 +2402,7 @@
         "iva_discordante": "Its VAT rate differs from the kit's: components carry the parent's VAT."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "It has bundle prices in other companies' price lists, which you cannot see: the link cannot be closed while those prices stay open.",
+        "prezzi_altre_aziende": "It has bundle prices in other companies' price lists: clear the working company selection, then close the link.",
         "prezzi_dopo_la_fine": "It has bundle prices in active price lists that start after this date: the link can be closed from their start at the earliest."
       }
     },
@@ -2354,7 +2413,6 @@
       "esito_chiude": "closes on the same date",
       "esito_toglie": "is removed (draft)",
       "esito_blocca": "prevents the closing",
-      "fuori_perimetro": "{n} prices in price lists you cannot see",
       "nessun_prezzo": "In the meantime this component's bundle prices are gone: the link closes without touching any price list.",
       "spiegazione": "A bundle price only applies while the component is in the kit: by confirming, the listed prices end together with the link, and from that date the kit price in those price lists no longer includes the component."
     }
@@ -2367,6 +2425,11 @@
     "pdp_label": "PDP",
     "utility_label": "Utility",
     "select_ba": "Select billing account..."
+  },
+  "operatore_lookup": {
+    "search_placeholder": "Search by name, username or email...",
+    "no_results": "No operator found",
+    "refine_hint": "Showing {shown} of {total}. Refine your search to see more results."
   },
   "soggetto_ruolo_lookup": {
     "search_placeholder": "Search by business name, tax code or VAT...",
@@ -2385,6 +2448,12 @@
     "indirizzo_label": "Address"
   },
   "vendite": {
+    "documenti": {
+      "listino_reason": {
+        "con_righe": "The price list cannot be changed: there are lines loaded with the current one.",
+        "rimozione_con_eccezioni": "The price list cannot be removed: price or exclusion exceptions depend on it."
+      }
+    },
     "righe": {
       "sposta_reason": {
         "gia_in_cima": "It is already the first line of its group (items, then charges): it cannot move further up.",
@@ -2402,7 +2471,9 @@
         "tipologia_mancante": "The item has no price-list type: it cannot enter a price list.",
         "tipologia_incompatibile": "The item's type is not the price list's type.",
         "kit_senza_componenti": "Kit without components: complete its bill of materials before using it.",
-        "obsoleto": "Item withdrawn: it cannot be chosen for a new line."
+        "obsoleto": "Item withdrawn: it cannot be chosen for a new line.",
+        "tipologia_fuori_utility": "The item belongs to a type that the document's utility does not allow.",
+        "erogazione_fuori_perimetro": "The item is not delivered this way: choose a delivery mode and a quantity source among those it allows."
       }
     },
     "date_consegna": {
@@ -3378,6 +3449,19 @@
       "sez_righe": "Lines",
       "tab_documento": "Document",
       "tab_storia": "History",
+      "tab_legami": "Links",
+      "legami": {
+        "sez_ferma": "What holds it back",
+        "sez_libero": "What does not hold it back",
+        "ferma_pulizia": "Blocks leaving the batch",
+        "ferma_recupero": "Blocks number recovery",
+        "dove": "{tabella}, id {ids}",
+        "dove_altri": "{tabella}, id {ids} and {n} more",
+        "controparte_id": "Invoice with id {id}",
+        "nessuno": "Nothing is linked to this invoice.",
+        "non_caricati": "The invoice links could not be read. Reopen the tab to try again."
+      },
+      "uscita_dal_lotto": "This invoice is empty and outside every batch. It was {numero} dated {data}: its number was recovered on {recupero}.",
       "giornale_vai": "See document history",
       "cliente": "Company name",
       "id_fiscale": "Tax ID / VAT no.",
@@ -3438,7 +3522,48 @@
       "collegamento_cliente": "Invoices for {valore} — no date limit.",
       "collegamento_soggetto_con_data": "Invoices for entity {valore}.",
       "collegamento_cliente_con_data": "Invoices for {valore}.",
-      "collegamento_rimuovi": "Clear filter"
+      "collegamento_rimuovi": "Clear filter",
+      "recupero_reason": {
+        "fattura_non_trovata": "Cannot recover: some invoices cannot be found or read (id {0}).",
+        "fattura_partita_sdi": "Cannot recover: {0} invoice(s) have already been sent to the SDI.",
+        "fattura_fuori_dal_lotto": "Cannot recover: {0} invoice(s) are in a status the batch does not bring back to draft ({1}).",
+        "fondo_contabilizzato": "Cannot recover: {0} fund(s) of these invoices have already been posted to accounting.",
+        "legami_fermano": "Cannot recover: {0} invoice(s) have links that prevent it ({1}).",
+        "numero_fuori_fascia": "Number {0} cannot be released: on this counter the numbers above {1} and up to {2} can be released.",
+        "fattura_sotto_il_seme": "Cannot recover: {0} invoice(s) of the same batch have a number that no counter can take back.",
+        "sequenza_non_intera": "Cannot recover: the sequence cannot be read in full (difference between numbers and invoices: {0}).",
+        "fattura_senza_lotto": "Cannot recover: {0} numbered invoice(s) do not belong to any batch.",
+        "correzione_aperta": "Cannot recover: {0} invoice(s) are being corrected."
+      },
+      "correzione": {
+        "azione_apri": "Correct",
+        "azione_chiudi": "Close correction",
+        "segno": "Being corrected",
+        "apri_spiega": "Invoice {numero} is emptied and goes back to draft, keeping its number and date. Then correct the source document and close the correction. The previous content cannot be restored.",
+        "motivo": "Reason for the correction",
+        "motivo_aiuto": "It stays in the correction history.",
+        "aperta_ok": "Correction opened: now correct the source document.",
+        "banner": "Being corrected since {data} ({utente}): {motivo}",
+        "banner_come": "Correct the source document, then close the correction: the invoice is rebuilt from there.",
+        "non_si_stampa": "The invoice is being corrected: it can be printed after closing.",
+        "chiudi_conferma": "The invoice is rebuilt from the source documents as they are now, with the same number and date. It is printed again after closing. Continue?",
+        "chiusa_ok": "Correction closed: the invoice is complete again.",
+        "plafond_scoperto": "The allowance does not fully cover {n} line(s): the uncovered part moved to standard VAT."
+      },
+      "correzione_reason": {
+        "fattura_non_trovata": "Cannot correct: the invoice cannot be found or read (id {0}).",
+        "fattura_senza_numero": "This invoice has no number yet: it is corrected from its batch, not from here.",
+        "correzione_gia_aperta": "Invoice {0} is already being corrected.",
+        "stato_non_ammesso": "Invoice {0} cannot be corrected in status “{1}”.",
+        "fattura_inviata_sdi": "Invoice {0} cannot be corrected: its submission to the SDI is in status “{1}”.",
+        "esiste_successiva": "Invoice {0} cannot be corrected: the customer already has the later invoice {1}. A credit note is needed.",
+        "fondo_contabilizzato": "Invoice {0} cannot be corrected: {1} fund(s) it receives have already been posted to accounting.",
+        "legami_fermano": "Cannot correct: the invoice has links that prevent it ({1})."
+      },
+      "recupero_avviso": {
+        "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a copy carrying a number about to be released is out there.",
+        "plafond_sopra_il_tetto": "Without these invoices, {0} allowance title(s) would remain above their ceiling."
+      }
     },
     "cliente": {
       "cambio_titolo": "Change customer",
@@ -3812,16 +3937,19 @@
       "ristampa_conferma": "Queue the reprint of all the batch invoice documents? PDFs will be regenerated in the background; no numbering.",
       "ristampa_esito": "{n} documents queued for printing",
       "reset_header": "Cancel the batch",
-      "reset_conferma": "Warning: this action DESTROYS the batch's pre-fiscal invoices (unnumbered). Activities become free again for a new batch. The batch is set to CANCELLED and closed: it cannot be reopened. Proceed?",
+      "reset_conferma": "Warning: this action DESTROYS the batch's pre-fiscal invoices (unnumbered). Activities become free again for a new batch. The batch is set to CANCELLED and closed: it cannot be reopened. An invoice already printed and taken through a number recovery is not deleted: it is emptied and leaves the batch. Proceed?",
       "reset_accept": "Cancel the batch",
-      "reset_esito": "Batch cancelled: {fatture} invoices deleted, {attivita} activities freed",
+      "reset_esito": "Batch cancelled: {fatture} invoices deleted, {attivita} activities freed.",
+      "reset_esito_conservate": "Invoices already printed before a number recovery: {n}. They were not deleted: they left the batch and remain as drafts, empty and without a number.",
       "riporta_draft_header": "Reopen this batch for processing?",
-      "riporta_draft_conferma": "The invoices in this batch will be DELETED and the job-order lines will go back to «to be issued». The batch stays open: the next run regenerates the invoices, so you can fix the upstream data and redo them. This cannot be undone, and is not possible once an invoice has been numbered.",
+      "riporta_draft_conferma": "The invoices in this batch will be DELETED and the job-order lines will go back to «to be issued». The batch stays open: the next run regenerates the invoices, so you can fix the upstream data and redo them. This cannot be undone, and is not possible once an invoice has been numbered. An invoice already printed and taken through a number recovery is not deleted: it is emptied and stays in the batch.",
       "riporta_draft_accept": "Reopen for processing",
       "riporta_draft_esito": "Batch reopened: {fatture} invoices deleted, {attivita} job-order lines back to be issued.",
+      "riporta_draft_esito_conservate": "Invoices already printed before a number recovery: {n}. They were not deleted: they stay in the batch, empty, and the next run fills them again.",
       "reset_fattura_header": "Send the document back to processing?",
-      "reset_fattura_conferma": "The document is DELETED — lines, summaries, notes and logs go with it — and its work goes back to «to be issued»: it will be picked up by the NEXT invoicing run, not by this batch. The batch stays where it is. Allowed only while the document is not numbered. Proceed?",
+      "reset_fattura_conferma": "The document is DELETED — lines, summaries, notes and logs go with it — and its work goes back to «to be issued»: it will be picked up by the NEXT invoicing run, not by this batch. The batch stays where it is. Allowed only while the document is not numbered. If it was already printed and taken through a number recovery it is not deleted: it is emptied and leaves the batch. Proceed?",
       "reset_fattura_esito": "Document sent back to processing: {attivita} activities released, {riemesse} job lines to be issued again",
+      "reset_fattura_esito_conservata": "The document had already been printed before a number recovery: it was not deleted. It left the batch and remains a draft, empty and without a number. {attivita} activities released, {riemesse} job lines to be issued again",
       "azione_reset_fattura": "Send back to processing",
       "azione_anteprima_fattura": "PDF preview",
       "azione_documenti_fattura": "Documents",
@@ -3863,7 +3991,9 @@
         "fattura_non_pre_fiscale": "The invoice is beyond the pre-fiscal stage: it cannot be deleted.",
         "fattura_numerata": "The invoice is already numbered: deleting it would leave a gap in the fiscal numbering.",
         "fattura_plafond_consumato": "The document has already moved the allowance of a declaration of intent (an invoice uses it, a credit note gives it back): it cannot be deleted. Move the batch forward: finalising it does not move the allowance twice.",
-        "righe_rettificate": "This batch contains rows that rectify another invoice: the credit is already recorded and cannot be undone from here."
+        "righe_rettificate": "A credit has already been recorded on some rows of this batch: undo that credit first, which cannot be done from here.",
+        "legami_fermano": "The batch contains invoices with links that prevent the clean-up: undo those links first.",
+        "fattura_legami_fermano": "The invoice has links that prevent the clean-up: undo those links first."
       },
       "azione_non_piu_disponibile": "This action is no longer available on this batch: the list has been refreshed.",
       "col_emittente": "Issuer",
@@ -3932,6 +4062,7 @@
       "col_validita_al": "Valid to",
       "col_rev": "Rev.",
       "col_ragione_sociale": "Client",
+      "col_data": "Date",
       "col_data_emissione": "Issued",
       "col_utility_descrizione": "Utility descr.",
       "col_istanza_utility": "Instance code",
@@ -3966,6 +4097,7 @@
       "field_tipo_variazione": "Global variation type",
       "field_valore_variazione": "Variation value",
       "field_valuta": "Currency",
+      "field_data": "Offer date",
       "field_validita_dal": "Valid from",
       "field_validita_al": "Valid to (expiry)",
       "field_tipo_utenza": "Customer type",
@@ -4862,10 +4994,29 @@
       "cancella_messaggio": "The {importo} entry on invoice {numero} will be deleted. This cannot be undone: the entry leaves no audit trail, because it never moved any money. The automatic run may propose a new one from the balance at that time.",
       "cancellato": "Invoice-fund entry deleted."
     },
+    "recuperi_numeri": {
+      "col_recupero": "Recovery",
+      "col_data_recupero": "When",
+      "col_registro": "Register",
+      "col_contatore_anno": "Year",
+      "col_serie": "Series",
+      "col_numero_da": "From number",
+      "col_numero_a": "To number",
+      "col_fatture_liberate": "Invoices",
+      "col_lotti_riaperti": "Batches",
+      "col_motivo": "Reason",
+      "col_utente": "Done by",
+      "col_emittente_fiscale": "Company",
+      "col_avvisi_accettati": "Warnings",
+      "col_plafond_movimenti_cancellati": "Plafond movements",
+      "col_registro_descrizione": "Register description",
+      "nessuna_riga": "No number recovery found."
+    },
     "tool_fatturazione": {
       "page_title": "Invoicing tools",
       "page_description": "The lists the automatic run produces but cannot close by itself: a person decides them here.",
-      "tab_fondi_da_decidere": "Funds to decide"
+      "tab_fondi_da_decidere": "Funds to decide",
+      "tab_recuperi_numeri": "Number recoveries"
     },
     "attivita": {
       "azione_reason": {
@@ -6172,12 +6323,16 @@
       "search_placeholder": "Search by title or file name",
       "originale_presente": "Available",
       "originale_assente": "Not stored",
+      "superata": "Superseded",
+      "superata_hint": "The document changed after this print: the file stays in the archive but cannot be emailed.",
       "download_non_disponibile": "The original file was not stored for this document: use the faithful reprint.",
       "action_ristampa_fedele": "Faithful reprint",
       "ristampa_fedele_hint": "Reproduces the document as it was: template and data of that time.",
       "ristampa_fedele_ok": "Faithful reprint completed: identical to the original.",
       "ristampa_fedele_contenuto": "Reprint faithful in content: the file differs from the original in bytes only (different print engine).",
-      "ristampa_fedele_error": "Faithful reprint failed."
+      "ristampa_fedele_error": "Faithful reprint failed.",
+      "tab_stampe": "Prints",
+      "tab_email": "Email"
     },
     "emissione": {
       "titolo": "Document issuance",
@@ -6239,6 +6394,59 @@
     },
     "render_engine_documento": {
       "weasyprint": "WeasyPrint"
+    },
+    "email": {
+      "azione": "Send by email",
+      "dopo_emissione": "The document has been generated. Do you want to send it by email?",
+      "dopo_emissione_si": "Prepare the email",
+      "dopo_emissione_no": "Not now",
+      "titolo": "Send by email",
+      "invia": "Send",
+      "destinatario": "To",
+      "destinatario_vuoto": "Pick a recipient from the suggested ones, or type an address.",
+      "destinatario_non_valido": "The address is not valid.",
+      "proposti": "Suggested recipients",
+      "predefinito": "Default",
+      "altra_parte": "Other party of the document",
+      "usa_come_a": "To",
+      "usa_come_cc": "CC",
+      "cc": "Carbon copy (CC)",
+      "cc_placeholder": "Type an address and press Enter",
+      "cc_non_valido": "The CC address is not valid.",
+      "aggiungi_cc": "Add to CC",
+      "togli_cc": "Remove from CC",
+      "oggetto": "Subject",
+      "testo": "Text",
+      "testo_incompleto": "The text has unfilled fields, written between double braces (for example the document date): fill them in before sending.",
+      "ambito": "Who sees it",
+      "ambito_reparto": "The department",
+      "ambito_personale": "Only me",
+      "ambito_hint": "Department: your colleagues see it too. Personal: only you see it.",
+      "ambito_solo_autore": "Only the author of the email can change it.",
+      "ambito_senza_reparto": "You have no department: the email stays personal.",
+      "allegati": "Attachments",
+      "allega_file": "Attach file",
+      "allega_da_stampe": "From the document's prints",
+      "allega": "Attach",
+      "origine_stampa": "Print",
+      "origine_file": "File",
+      "togli_allegato": "Remove the attachment",
+      "nessun_allegato": "No attachments.",
+      "esito_inviata": "Email sent.",
+      "esito_simulata": "Email recorded and not sent: this environment simulates sending.",
+      "esito_in_invio": "The email did not go out on the first attempt: the system retries on its own, and the outcome shows in the sent emails.",
+      "esito_fallita": "The email was not sent and the system will not retry: check the recipient and send again, or cancel it.",
+      "abbandona_titolo": "Discard the email",
+      "abbandona_messaggio": "The email has not been sent. Leaving discards the draft, with the attachments added.",
+      "abbandona_conferma": "Discard the email"
+    },
+    "generati": {
+      "invia_email_reason": {
+        "azienda_non_scelta": "Choose a company: a document's email is sent from the company that issued it.",
+        "fattura_non_inviata_sdi": "The invoice has not been sent to SDI yet: the print can be emailed after it is sent.",
+        "senza_file": "The print has no file: generate a new document to send it.",
+        "superato": "The print is superseded: the document changed afterwards. Print it again to send it."
+      }
     }
   },
   "config": {
@@ -6300,8 +6508,8 @@
       "field_context_builder_placeholder": "Select a builder",
       "field_context_builder_unregistered_warn": "Builder not yet active on the backend: document generation will be rejected until the source domain registers it.",
       "field_file_name_pattern": "File name pattern",
-      "field_file_name_pattern_placeholder": "e.g. quote-{numero}.pdf",
-      "field_file_name_pattern_hint": "Python str.format variables from context (e.g. {numero}). Leave empty to use template code.",
+      "field_file_name_pattern_placeholder": "e.g. quote-{'{'}preventivo[numero]{'}'}.pdf",
+      "field_file_name_pattern_hint": "Placeholders from the document data, for example {'{'}preventivo[numero]{'}'}: if the value is missing, the placeholder leaves no trace in the name. Empty: the name is the template code.",
       "field_is_default": "Default template for (output, source, issuer)",
       "field_is_default_hint": "Only one template can be the default for the same combination.",
       "versioni": {
@@ -6409,7 +6617,6 @@
       "your_override": "Your value",
       "emittente_override": "Value for the company",
       "scope_label": "Apply to",
-      "scope_user": "Only me (personal)",
       "scope_emittente": "Whole company (issuer)",
       "scope_categoria_cliente": "Customer category",
       "field_categoria_cliente": "Customer category",
@@ -6422,7 +6629,23 @@
       "level_categoria_cliente": "Customer category",
       "level_user": "User",
       "per_tutti": "Same for everyone",
-      "per_tutti_hint": "This parameter applies to everyone and cannot be customised: it is set by the system configuration; to change it, contact the system administrator."
+      "per_tutti_hint": "This parameter applies to everyone and cannot be customised: it is set by the system configuration; to change it, contact the system administrator.",
+      "scope_utente": "One user",
+      "field_utente": "User",
+      "utente_vuoto": "You (pick to choose someone else)",
+      "utente_override": "Value for the selected user",
+      "col_utenti_personalizzati": "Users",
+      "col_categorie_personalizzate": "Categories",
+      "personalizzazioni_utenti": "Users with a personal value",
+      "personalizzazioni_categorie": "Customer categories with their own value",
+      "personalizzazioni_nessun_utente": "No user has a personal value.",
+      "personalizzazioni_nessuna_categoria": "No customer category has its own value.",
+      "personalizzazioni_valore": "Value",
+      "personalizzazioni_modifica": "Last change",
+      "personalizzazioni_non_attivo": "Inactive",
+      "personalizzazioni_rimuovi": "Remove the value",
+      "personalizzazioni_conferma": "The value {valore} of \"{nome}\" will be removed: the next level will apply. Continue?",
+      "soglia_hint": "This parameter sets what can be done without approval: only an administrator can change it."
     },
     "documenti": {
       "tab_modelli": "Document templates",
@@ -6484,6 +6707,8 @@
     },
     "eventi_dominio": {
       "emittibilita_fallita": "Issuability check not passed",
+      "lotto_numeri_recuperati": "Batch moved back to draft by a number recovery: invoices unnumbered and emptied",
+      "lotto_testate_sganciate": "Invoices left empty after a number recovery: removed from the batch",
       "lotto_riaperto": "Batch reopened for rework: documents deleted",
       "pipeline_completed": "Invoicing run finished",
       "pipeline_error": "Invoicing run stopped by an error",
@@ -6497,7 +6722,13 @@
       "webp": "WebP",
       "gif": "GIF",
       "pdf": "PDF",
-      "css": "CSS"
+      "css": "CSS",
+      "docx": "Word (DOCX)",
+      "doc": "Word (DOC)",
+      "xlsx": "Excel (XLSX)",
+      "xls": "Excel (XLS)",
+      "txt": "Text (TXT)",
+      "csv": "CSV"
     }
   },
   "lista_config": {
@@ -6512,6 +6743,7 @@
     "colonne_nuove_disponibili": "Customize columns — {n} new available",
     "colonna_obbligatoria": "Mandatory column, always visible.",
     "larghezza_tooltip": "Column width in pixels. Empty = use default.",
+    "ridimensiona_tooltip": "Drag to change the width, double-click to fit the content.",
     "sposta_su": "Move up",
     "sposta_giu": "Move down",
     "tag_sensibile": "Sensitive",
@@ -6677,6 +6909,33 @@
       "esito_disattiva": "Carrier deactivated",
       "esito_riattiva": "Carrier reactivated"
     },
+    "resellers": {
+      "col_codice": "Code",
+      "col_ragione_sociale": "Business name",
+      "col_id_fiscale": "Tax ID",
+      "col_descrizione": "Description",
+      "col_emittente_fiscale": "Company",
+      "col_attivo": "Active",
+      "col_obsoleto_dal": "Retired from",
+      "col_data_insert": "Created",
+      "col_data_update": "Updated",
+      "titolo": "Reseller",
+      "nuovo": "New reseller",
+      "section_soggetto": "Reseller party",
+      "placeholder_codice": "Empty: generated by the system",
+      "search_placeholder": "Search by code, business name, tax ID, description",
+      "creato": "Reseller created",
+      "salvato": "Reseller saved",
+      "hint_attivo": "A reseller given to a customer cannot be switched off: it is retired with a date.",
+      "hint_ritiro": "From the retirement date the reseller is no longer given to new customers; those who have it keep it. A future date schedules the retirement, empty puts it back in use.",
+      "ritirato": "Retired",
+      "conferma_disattiva_title": "Deactivate reseller",
+      "conferma_disattiva": "Deactivate reseller {codice}? If a customer has it, it cannot be switched off: retire it with a date.",
+      "conferma_riattiva_title": "Reactivate reseller",
+      "conferma_riattiva": "Reactivate reseller {codice}?",
+      "esito_disattiva": "Reseller deactivated",
+      "esito_riattiva": "Reseller reactivated"
+    },
     "conti_bancari": {
       "titolo": "Bank accounts",
       "nessun_conto": "No bank accounts",
@@ -6800,10 +7059,11 @@
         "cliente_pa": "The chosen nature cannot be a Public Administration: set «Public Administration client» back to No.",
         "split_payment": "The chosen nature does not allow split payment: set «Split payment» back to No.",
         "titoli_iva": "The chosen nature does not allow {titoli} VAT exemption declarations still in force: close them first (end-of-validity date).",
-        "titoli_iva_altri_emittenti": "The chosen nature does not allow {titoli} VAT exemption declarations in force with other companies, not visible from here: an administrator, or the company that received them, must close them.",
+        "titoli_iva_altri_emittenti": "The chosen nature does not allow {titoli} VAT exemption declarations in force with other companies, not visible with the selected working company: clear the company selection and close them first (end-of-validity date).",
         "dati_societari": "The chosen nature has no company data: delete it before the change.",
         "indirizzi": "The chosen nature does not allow {indirizzi} addresses of the party: delete them before the change.",
-        "indirizzi_ruolo": "The chosen nature does not allow {indirizzi} addresses of the {ruolo} role: delete them from the role before the change."
+        "indirizzi_ruolo": "The chosen nature does not allow {indirizzi} addresses of the {ruolo} role: delete them from the role before the change.",
+        "ruoli": "The chosen nature is not allowed for the party's {ruolo} role (roles that do not allow it: {ruoli}): the change cannot be made while the party has these roles."
       },
       "dati_societari_elimina_blocco": {
         "natura_li_richiede": "The party's legal nature requires company data: to delete it, first change the nature to one that does not require it."
@@ -6826,7 +7086,7 @@
       "dati_societari_eliminati": "Company data deleted.",
       "dati_societari_non_previsti": "The chosen legal nature has no company data: delete it before the change.",
       "verifica_reason": {
-        "senza_conto_azienda": "The party has no account with your company: it is verified by the company that serves it."
+        "senza_conto_azienda": "The party has no account with your company: it cannot be verified from here."
       },
       "correzione_id_fiscale_reason": {
         "documento_fiscale": "The tax identifier is already on a tax document: it can no longer be corrected from here. If the invoice is still a draft, regenerate the batch and then correct it; otherwise ask a software administrator.",
@@ -7151,7 +7411,33 @@
     },
     "email_log": {
       "stato": "Status",
-      "stato_tutti": "All statuses"
+      "stato_tutti": "All statuses",
+      "solo_mie": "Only mine"
+    },
+    "anteprima_file": {
+      "titolo": "Preview",
+      "vedi": "View",
+      "scarica": "Download",
+      "errore": "The file could not be read.",
+      "non_visibile": "This format cannot be viewed here: download it to open it.",
+      "pdf_non_disegnabile": "This browser does not show PDFs inside the page: download it to open it.",
+      "troncato": "Only the beginning of the file is shown: download it to read it all."
+    },
+    "allegati_spia": "1 attachment | {n} attachments",
+    "email_storico": {
+      "azione": "Sent emails",
+      "titolo": "Sent emails",
+      "titolo_di": "Emails sent to {nome}",
+      "dettaglio_titolo": "Email",
+      "inviata_il": "Date",
+      "destinatario": "To",
+      "cc": "CC",
+      "tentativi": "Attempts",
+      "errore": "Error",
+      "allegati": "Attachments",
+      "nessun_allegato": "No attachments.",
+      "vuoto": "No emails.",
+      "scegli_azienda": "Choose a company at the top to see the company's mail: without one, only system emails are shown."
     }
   },
   "fattura_lookup": {

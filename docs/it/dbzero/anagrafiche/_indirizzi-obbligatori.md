@@ -1,6 +1,6 @@
 ### 📍 Gli indirizzi obbligatori
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 Un soggetto e i suoi ruoli devono avere certi indirizzi: per esempio una società la sede legale, un cliente
 l'indirizzo di fatturazione. Il database lo pretende su due livelli, ognuno con la sua richiesta, le sue tabelle e il suo
@@ -86,7 +86,7 @@ constraint trigger **differiti alla conferma della transazione** (`DEFERRABLE IN
 | nasce il ruolo | `anagrafiche.trgfn_soggetti_ruoli_guard_indirizzi_required` | `soggetti_ruoli`, INSERT | il ruolo |
 | si cancella un indirizzo del soggetto, o se ne cambia il tipo | `anagrafiche.trgfn_indirizzi_soggetti_guard_obbligatori_soggetto` | `indirizzi_soggetti`, DELETE e UPDATE | il soggetto da cui l'indirizzo esce, per ciò che l'indirizzo dava |
 | si cancella un indirizzo del ruolo, o se ne cambia il tipo | `anagrafiche.trgfn_indirizzi_guard_obbligatori_ruolo` | `indirizzi`, DELETE e UPDATE | il ruolo da cui l'indirizzo esce, per ciò che l'indirizzo dava |
-| cambia la natura del soggetto | [trgfn_soggetti_guard_obbligatori_ruoli](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_obbligatori_ruoli) | `soggetti`, UPDATE della natura | tutti i suoi ruoli |
+| cambia la natura del soggetto | [trgfn_soggetti_guard_obbligatori_ruoli](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_obbligatori_ruoli) | `soggetti`, UPDATE della natura | i suoi ruoli che chi agisce vede; tutti, senza una veste in sessione |
 
 Aggiungere un indirizzo non toglie mai niente, e nessun trigger lo guarda. Il titolare di un indirizzo non si
 sposta, salvo dalla porta di manutenzione: soggetto e ruolo sono bloccati
@@ -116,7 +116,9 @@ Le funzioni dei mancanti prendono la natura come **parametro**, non la leggono d
 cambio di natura chiede che cosa la natura proposta pretende, prima di salvarla.
 `anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli` mette insieme i due livelli per il form del
 cambio di natura, che chiede questi indirizzi e li manda nello stesso salvataggio, scritti dopo la natura: al
-COMMIT i guard trovano ciò che la lista aveva chiesto. Gli indirizzi che la natura nuova **vieta** non sono
+COMMIT i guard trovano ciò che la lista aveva chiesto. Tutti e due guardano i soli ruoli che chi agisce vede
+([fn_ruolo_visibile_a_chi_agisce](/dbzero/script/funzioni/fn_ruolo_visibile_a_chi_agisce)): se al cliente di un'altra
+azienda manca un indirizzo, il cambio passa in silenzio, e lo completa chi gestisce quel cliente. Gli indirizzi che la natura nuova **vieta** non sono
 qui: sono motivi di rifiuto di [fn_check_cambio_natura_soggetto](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto),
 che li ferma prima.
 

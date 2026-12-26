@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,11 +39,16 @@ mano e non lo genera l'automazione dello spegnimento.
 canali della propria azienda: da invocante il guard lascerebbe spegnere un PSP che un'altra azienda usa. La funzione
 conta tutti i canali, ha il `search_path` fissato e risponde solo il rifiuto.
 
+Se nessuno dei canali in uso è di un'azienda che chi spegne vede, il motivo passa da
+[script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): un operatore legge `E_MODIFICA_RISERVATA_AMMINISTRATORE`, e non che un'altra azienda
+incassa con quel PSP.
+
 ---
 
 ### Codici errore
 
 * `E_PSP_ENTI_INCASSO_ATTIVI` (`CONFLITTO_STATO`) — il PSP ha canali d'incasso in uso.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — li hanno solo altre aziende.
 
 ---
 
@@ -51,7 +56,8 @@ conta tutti i canali, ha il `search_path` fissato e risponde solo il rifiuto.
 
 * `db/pgtap/anagrafiche/test-ruoli-impresa-psp-vettore-gestore-v1.sql` — il PSP con un canale acceso non si spegne;
   spento il canale, sì.
-* `db/pgtap/pagamenti/test-enti-incasso-verbi-e-ritiro-v1.sql` — ritirato il canale, il PSP si spegne.
+* `db/pgtap/pagamenti/test-enti-incasso-verbi-e-ritiro-v1.sql` — ritirato il canale, il PSP si spegne; un'azienda che
+  non ha canali su quel PSP legge il motivo generico (28-bis).
 
 ---
 

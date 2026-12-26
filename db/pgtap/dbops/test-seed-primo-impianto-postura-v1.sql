@@ -5,7 +5,7 @@
 -- Test: la POSTURA del seed di primo impianto e delle porte di manutenzione.
 --   Brief: brief-db-seed-primo-impianto-non-si-riscrive (§16.11).
 --   ChangeSet: 90_end/20261117-21 (forward), 90_end/ci_apply/20260205-41
---   (v_tabelle_sola_lettura_app), scripts/sql/provision_zeroerp.sql (fase post).
+--   (la regola dello schema dbops), scripts/sql/provision_zeroerp.sql (fase post).
 --
 -- ⭐ E' il presidio che tiene allineate le TRE sedi della postura (linee-guida
 --   §11.8): verde su dev col solo forward, rosso su un database ricostruito se

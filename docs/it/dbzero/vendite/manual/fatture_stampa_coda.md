@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_stampa_coda`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,8 +72,9 @@ di numerazione e **non** tiene il lock del registro fiscale.
 * **Satellite della fattura**: `sorgente_id` FK a `vendite.fatture` (`ON DELETE CASCADE`: la
   fattura cancellata si porta via la sua coda). ⭐ Per questo la tabella **non monta il guard
   unico** della provenienza: esistenza e cancellazione le tiene la FK, ed è un'esenzione
-  dichiarata del presidio. La RLS operatori (scope emittente) **delega alla fattura** via
-  `script.fn_scope_ef_whitelist_via_fattura(sorgente_id)`, senza colonna emittente
+  dichiarata del presidio. La RLS operatori (scope emittente) **delega alla fattura**: risale
+  all'emittente da `sorgente_id` (`script.fn_resolve_emittente_fiscale_id`, modo `fattura`) e lo
+  confronta col perimetro (`script.fn_scope_ef_perimetro`), senza colonna emittente
   denormalizzata.
   ⭐ La policy è `rls_fatture_stampa_coda_ef_whitelist`, `FOR ALL` con `WITH CHECK = USING`,
   gate `OPERATORE`, `NO FORCE` a parità con la famiglia fatture: la coda ha una lista a video

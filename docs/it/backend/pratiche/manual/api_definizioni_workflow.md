@@ -131,7 +131,7 @@ Note contratto:
 
 ## `POST /definizioni/<id>/fork/` — crea l'edizione BOZZA di un emittente
 
-**Body**: `{ "emittente_fiscale_id": <int> }`. Header `Idempotency-Key` **obbligatorio**.
+**Body**: `{ "emittente_fiscale_id": <int> }` (non intero → 400 `E_VALIDATION_INPUT` col campo). Header `Idempotency-Key` **obbligatorio**.
 Copia (via `fn_fork_definizione`) header + step + figli in una nuova BOZZA d'emittente
 con provenance (`preset_origine_id`/`versione_origine`). **Output**:
 `{ "definizione_id": <nuovo_id> }`.

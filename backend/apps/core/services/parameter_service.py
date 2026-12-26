@@ -202,6 +202,7 @@ class ParameterService:
         emittente_fiscale_id: int | None = None,
         categoria_cliente_id: int | None = None,
         *,
+        code: str | None = None,
         search: str | None = None,
         order_by: str | None = None,
         order_dir: str | None = None,
@@ -220,9 +221,30 @@ class ParameterService:
         return self._repo.list_for_user(
             django_user_id, group_ids, emittente_fiscale_id,
             categoria_cliente_id=categoria_cliente_id,
-            search=search, order_by=order_by, order_dir=order_dir,
+            code=code, search=search, order_by=order_by, order_dir=order_dir,
             limit=limit, offset=offset,
         )
+
+    # Scopo: Gli utenti e le categorie cliente con un valore loro per un
+    #        parametro. Riservato agli admin: il check e' a carico della view.
+    def list_personalizzazioni(self, parameter_code: str | None) -> dict[str, list[dict[str, Any]]]:
+        codice = (parameter_code or "").strip()
+        ErrorManager.require(
+            bool(codice),
+            code="E_PARAMETER_VALIDATION",
+            message="Codice parametro obbligatorio.",
+            context={"field": "code"},
+        )
+        return self._repo.list_personalizzazioni(codice)
+
+    # Scopo: Il parametro (dal codice, o da un suo override) e' una soglia di
+    #        autorizzazione? La view lo chiede prima di scrivere un override
+    #        personale; la regola vera e' il guard del DB.
+    def e_soglia_autorizzazione(self, parameter_code: str) -> bool:
+        return self._repo.e_soglia_autorizzazione(parameter_code)
+
+    def e_override_di_soglia(self, override_id: int) -> bool:
+        return self._repo.e_override_di_soglia(override_id)
 
     # Scopo: Crea o aggiorna un override personale dell'utente per un parametro.
     def upsert_user_override(

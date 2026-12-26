@@ -58,7 +58,9 @@ SELECT ok(
                AND pg_get_triggerdef(t.oid) LIKE
                    '%BEFORE INSERT OR UPDATE OF billing_account_id, emittente_fiscale_id ON magazzino.assets%'
                AND pg_get_triggerdef(t.oid) LIKE
-                   '%trgfn_doc_guard_emittente_ba(''Seriale'', ''seriale'', ''emittente_fiscale_id'', ''E_DOC_EMITTENTE_BA_INCOERENTE'')%'),
+                   -- Il seriale non e' una sorgente: etichetta e colonna che lo
+                   -- identifica le porta il montaggio, in coda (20261220-07).
+                   '%trgfn_doc_guard_emittente_ba(''emittente_fiscale_id'', ''E_DOC_EMITTENTE_BA_INCOERENTE'', ''Seriale'', ''seriale'')%'),
     '1) trg_assets_a10_guard_emittente_ba_ins_upd e'' montato con gli argomenti del seriale');
 
 -- 2-3

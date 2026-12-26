@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# La porta della traccia dei recuperi: a zeroerp_app SELECT soltanto, su
+#   vendite.recuperi_numeri e vendite.recuperi_numeri_fatture.
+#   La traccia la scrive il verbo della procedura di recupero, che gira come
+#   proprietario: l'applicazione la legge. Forward su dev (linee-guida-sql
+#   §11.8): la postura la rendono stabile il loop
+#   90_end/ci_apply/20260205-41 (v_tabelle_sola_lettura_app) e la fase post di
+#   scripts/sql/provision_zeroerp.sql. Presidio:
+#   db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql.
+#   Brief: brief-db-fattura-numerata-non-inviata, C-3.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261223-74-postura-recuperi-numeri-mctit.yaml
+
+  - changeSet:
+      id: 20261223-74-postura-recuperi-numeri
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La porta della traccia dei recuperi di numeri: a zeroerp_app SELECT soltanto (la scrive il
+        verbo del proprietario). Postura resa stabile dal loop 20260205-41 e dal provisioning.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta della traccia dei recuperi.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE vendite.recuperi_numeri, vendite.recuperi_numeri_fatture
+                     TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE
+                      ON TABLE vendite.recuperi_numeri, vendite.recuperi_numeri_fatture
+                    FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Senza togliere le voci dal loop 20260205-41 e dal provisioning la
+              -- passata ci_apply successiva richiude la porta.
+              GRANT SELECT, INSERT, UPDATE, DELETE
+                 ON TABLE vendite.recuperi_numeri, vendite.recuperi_numeri_fatture
+                 TO zeroerp_app;

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_aperto_documenti`
 
+> **Ultimo aggiornamento**: 26 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 [vw_dash_fatturazione_documenti](vw_dash_fatturazione_documenti.md)
@@ -24,7 +26,7 @@ notte dei tempi* documenti già passati avanti, informazione non azionabile.
 
 | Aspetto | Regola |
 |---------|--------|
-| **Perimetro (DL-15 — 4 predicati)** | `area <> 'COMMESSE' AND NOT is_abortito AND is_transitato IS DISTINCT FROM true AND fase <> 'CHIUSO'`. Le COMMESSE sono coperte dalla Lente 1; gli abortiti (esito NEGATIVO) sono marcati dai resolver ed esclusi qui |
+| **Perimetro (DL-15 — 4 predicati)** | `area <> 'COMMESSA' AND NOT is_abortito AND is_transitato IS DISTINCT FROM true AND fase <> 'CHIUSO'`. Le COMMESSE sono coperte dalla Lente 1; gli abortiti (esito NEGATIVO) sono marcati dai resolver ed esclusi qui |
 | **I due filtri servono entrambi** | `is_transitato IS DISTINCT FROM true` toglie i **transitati-non-chiusi** (es. preventivo ACCETTATO già completamente smistato, resta IN_CORSO); `fase <> 'CHIUSO'` toglie i **chiusi-non-transitati** (es. preventivo EVASO con riga residua: POSITIVO → non abortito, non transitato). ⚠️ Un'offerta SUPERATA **non** è un chiuso-non-transitato: SUPERATA ha esito NEGATIVO → è già abortita |
 | **Contratti (DL-18)** | Giudizio sospeso (`is_transitato NULL` → aperto): compaiono DRAFT + ATTIVO; CESSATO escono con `fase<>CHIUSO`, ANNULLATO sono abortiti. Un ATTIVO figura come IN_CORSO (astrazione fase normalizzata, accettata) |
 | Valori | Da resolver: € per PREVENTIVI/ORDINI, `NULL` per OFFERTE/CONTRATTI (aree a conteggi, DL-11) |
@@ -43,7 +45,7 @@ WHERE, dalla union). `motivo_fermo` **tenuto** come hint informativo di riga.
 -- "aperti da oltre N giorni" è BE-side su data_riferimento (solo sulla lista).
 SELECT codice, cliente_display, stato_codice, motivo_fermo, data_riferimento
 FROM vendite.vw_dash_aperto_documenti
-WHERE area = 'PREVENTIVI' AND fase = 'IN_ATTESA';
+WHERE area = 'PREVENTIVO' AND fase = 'IN_ATTESA';
 ```
 
 ---
@@ -79,6 +81,15 @@ perimetro-emittente §7, decisione 3). Il controllo automatico
 `dbops.vw_liste_multi_emittente_non_certificate` deve restare a zero righe.
 
 * Test: `db/pgtap/vendite/test-viste-dash-emittente-v1.sql`.
+
+---
+
+### Per ordinare per numero
+
+La lista mescola tipi di documento diversi: si ordina per `area`, poi per (`anno`, `serie`, `progressivo`),
+poi per `codice`. Come le altre, le tre colonne vanno elencate: la proiezione non eredita dalla vista a monte.
+Le tre colonne sono vuote per preventivi, offerte e contratti, che non hanno un registro:
+fra loro ordina il codice.
 
 ---
 

@@ -68,6 +68,12 @@ BEGIN
           FROM vendite.fatturazione_lotti_fatture lf
           JOIN vendite.fatture f ON f.id = lf.fattura_id
          WHERE lf.lotto_id = p_lotto_id
+           -- La fattura in correzione e' vuota: il suo tentativo lo apre la
+           -- chiusura della correzione.
+           AND NOT EXISTS (SELECT 1
+                             FROM vendite.correzioni_fatture c
+                            WHERE c.fattura_id = f.id
+                              AND c.chiusa_il IS NULL)
     ), upserted AS (
         INSERT INTO vendite.fatture_sdi (fattura_id, tentativo_num, stato_sdi_id, meta)
         SELECT tf.f_id,
@@ -82,7 +88,16 @@ BEGIN
                            WHERE fs2.fattura_id = tf.f_id), 0) + 1)::smallint,
                v_stato_sdi_id, '{}'::jsonb
           FROM target_fatture tf
-         WHERE p_force_new_tentativo IS TRUE
+         -- ⛔ Il tentativo forzato non si apre sopra uno in viaggio o arrivato:
+         --   il lotto ha anche fatture gia' consegnate, e l'ultimo tentativo
+         --   e' quello che dice se sono inviate.
+         WHERE (p_force_new_tentativo IS TRUE
+                AND COALESCE((SELECT st.codice_interno
+                                FROM vendite.fatture_sdi fu
+                                LEFT JOIN config.stati_sdi st ON st.id = fu.stato_sdi_id
+                               WHERE fu.fattura_id = tf.f_id
+                               ORDER BY fu.tentativo_num DESC
+                               LIMIT 1), 'DA_INVIARE') IN ('DA_INVIARE', 'SCARTATA'))
             OR NOT EXISTS (SELECT 1 FROM vendite.fatture_sdi fs3 WHERE fs3.fattura_id = tf.f_id)
         -- ⚠️ Conflict target sul NOME del vincolo: `fattura_id` e
         --    `tentativo_num` sono anche parametri OUT di questa
@@ -112,7 +127,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_prepare_sdi_payload(p_lotto_id bigint, p_stato_sdi_codice_interno character varying, p_force_new_tentativo boolean)
-IS 'Prepara/aggiorna le righe vendite.fatture_sdi del lotto e ne restituisce il payload. Tentativo numerato MAX+1 (>= 1, come da chk_fatture_sdi_tentativo_num). Task pipeline prepare_sdi_payload_lotto.';
+IS 'Apre in vendite.fatture_sdi i tentativi di invio delle fatture di un lotto e ne restituisce i dati. Ogni tentativo prende il numero successivo della sua fattura. Senza forzatura apre solo dove non c''e'' ancora un tentativo; con p_force_new_tentativo ne apre uno nuovo anche sulle fatture il cui ultimo tentativo e'' da inviare o scartato, mai su quelle in invio, inviate o consegnate. Salta le fatture con una correzione aperta (vendite.correzioni_fatture): il loro tentativo lo apre vendite.fn_chiudi_correzione_fattura. Task della pipeline: prepare_sdi_payload_lotto.';
 ```
 
 </div>

@@ -18,10 +18,10 @@ AS $function$
 
 DECLARE
     v_order_col   text;
-    -- ⭐ Il verso dei NULL non e' piu' una costante: dipende da COSA vuol dire
-    --    il NULL su quella colonna. Vedi dove viene deciso, piu' sotto.
-    v_order_nulls text;
     v_order_dir   text;
+    -- la clausola intera, col verso e i vuoti: una lettura del CASE chiuso
+    v_order_by    text;
+    v_per_riferimento boolean;
     v_solo_attive boolean;
     v_solo_job    boolean;
     v_limit       integer;
@@ -118,6 +118,8 @@ BEGIN
         WHEN 'error_code'        THEN 'x.error_code'
         WHEN 'fase'              THEN 'x.fase'
         WHEN 'job_corrente'      THEN 'x.job_corrente'
+        -- La chiave d'ordine del riferimento e' composta sotto: mescola documenti
+        --    di tipo diverso e non e' una colonna sola.
         -- ⭐ Si ordina sul RIFERIMENTO, non sulla chiave: e' l'etichetta che
         --    l'operatore legge, e raggruppare le critiche per documento e'
         --    come si legge questa scheda.
@@ -140,21 +142,6 @@ BEGIN
     v_order_dir := CASE WHEN lower(btrim(COALESCE(p_order_dir, 'desc'))) = 'asc'
                         THEN 'ASC' ELSE 'DESC' END;
 
-    -- ⭐ DOVE VANNO LE CRITICHE DEL GIRO, e non e' un dettaglio estetico.
-    --    Il NULLS LAST di default e' scritto per le colonne dove il NULL vuol
-    --    dire «questo dato non c'e'» — l'importo su una riga di lotto, la fase
-    --    su una riga di fattura. Roba da mettere in fondo.
-    -- ⛔ Sul RIFERIMENTO il NULL non e' un dato mancante: e' la critica DEL
-    --    GIRO, quella che blocca e che l'operatore non puo' togliere in nessun
-    --    modo. In coda finirebbe sotto le altre — su una lista paginata,
-    --    magari a pagina due: l'operatore toglierebbe trenta documenti uno per
-    --    uno e il lotto non ripartirebbe lo stesso, per una riga che non ha
-    --    mai visto.
-    -- ⚠️ FIRST in ENTRAMBI i versi, come il LAST che sostituisce: la posizione
-    --    dice «questa e' di un'altra specie», non «e' la piu' piccola».
-    v_order_nulls := CASE WHEN v_order_col = 'x.riferimento'
-                          THEN 'NULLS FIRST' ELSE 'NULLS LAST' END;
-
     -- ⚠️ NULLS LAST in ENTRAMBI i versi: meta' delle colonne e' NULL
     --    su meta' delle righe PER COSTRUZIONE (documento e importo
     --    solo su FATTURA, fase solo su LOTTO). Sul DESC PostgreSQL
@@ -163,6 +150,28 @@ BEGIN
     --    l'hanno.
     --    Il pareggio si rompe su (origine, id): la union ha due spazi
     --    di id, e la coppia e' l'unica chiave stabile.
+    v_order_by := format('%s %s NULLS LAST', v_order_col, v_order_dir);
+
+    -- ⭐ IL RIFERIMENTO si ordina per tipo, poi per anno, serie e progressivo, poi
+    --    per il testo: il testo da solo mette «1000» prima di «999» quando le cifre
+    --    del registro aumentano. Il testo ordina fra loro i riferimenti che un
+    --    registro non ce l'hanno.
+    -- ⛔ Prima di tutto, e in TESTA nei due versi, le righe SENZA riferimento. Li' il
+    --    vuoto non e' un dato mancante: e' la critica DEL GIRO, quella che blocca e
+    --    che l'operatore non puo' togliere. In coda, su una lista paginata, toglierebbe
+    --    trenta documenti uno per uno e il lotto non ripartirebbe lo stesso, per una
+    --    riga che non ha mai visto.
+    -- ⚠️ Il CASE: un ROW con dentro dei vuoti per PostgreSQL non e' vuoto, e
+    --    NULLS LAST non lo vedrebbe.
+    v_per_riferimento := (v_order_col = 'x.riferimento');
+    IF v_per_riferimento THEN
+        v_order_by := format($o$(x.riferimento IS NULL) DESC,
+                   n.tipo_gruppo %1$s NULLS LAST,
+                   CASE WHEN n.progressivo IS NOT NULL
+                        THEN ROW(n.anno, COALESCE(n.serie, ''), n.progressivo) END %1$s NULLS LAST,
+                   x.riferimento %1$s NULLS LAST$o$, v_order_dir);
+    END IF;
+
     RETURN QUERY EXECUTE format($q$
         WITH base AS (
             SELECT 'FATTURA'::text                                  AS origine,
@@ -211,7 +220,8 @@ BEGIN
                    NULL::text                                       AS gruppo_key,
                    -- Senza chiave non c'e' riferimento: e' lo stesso NULL di
                    -- sopra, letto dall'altro lato.
-                   NULL::text                                       AS riferimento
+                   NULL::text                                       AS riferimento,
+                   NULL::bigint                                     AS commessa_contesto_id
               FROM vendite.fatturazione_lotti_fatture lf
               JOIN vendite.fatture_log fl ON fl.fattura_id = lf.fattura_id
               -- LEFT: il log esiste anche se la fattura non e'
@@ -267,25 +277,26 @@ BEGIN
                    --   scala di ripiego.
                    -- ⚠️ NULL entra e NULL esce: la segnalazione del GIRO non
                    --   ha un documento da nominare.
-                   -- ⭐ rev 2026-11-08 (giro Z.5, V-7-bis): con la COMMESSA
-                   --   DI QUESTO LOTTO, per il documento senza numero. La
-                   --   dichiara la riga (commessa_id, scritta da chi solleva);
-                   --   se la riga non la dice (l'uscita dal giro), quella che
-                   --   dichiarano le altre righe dello stesso documento nello
-                   --   stesso lotto, se e' UNA sola. Due commesse diverse per
-                   --   lo stesso documento nello stesso lotto non si scelgono:
-                   --   si lascia il ripiego della funzione.
-                   vendite.fn_riferimento_gruppo_fatturabile(
-                       ll.gruppo_key,
-                       COALESCE(
-                           ll.commessa_id,
-                           (SELECT CASE WHEN count(DISTINCT s.commessa_id) = 1
-                                        THEN min(s.commessa_id) END
-                              FROM vendite.fatturazione_lotti_log s
-                             WHERE s.lotto_id   = ll.lotto_id
-                               AND s.gruppo_key = ll.gruppo_key
-                               AND s.commessa_id IS NOT NULL)))
+                   -- ⭐ Con la COMMESSA DI QUESTO LOTTO (cm, sotto), per il
+                   --   documento senza numero.
+                   vendite.fn_riferimento_gruppo_fatturabile(ll.gruppo_key, cm.id),
+                   cm.id
               FROM vendite.fatturazione_lotti_log ll
+              -- La commessa la dichiara la riga (commessa_id, scritta da chi
+              -- solleva); se la riga non la dice (l'uscita dal giro), quella che
+              -- dichiarano le altre righe dello stesso documento nello stesso
+              -- lotto, se e' UNA sola. Due commesse diverse per lo stesso
+              -- documento nello stesso lotto non si scelgono: si lascia il
+              -- ripiego della funzione.
+             CROSS JOIN LATERAL (
+                   SELECT COALESCE(
+                              ll.commessa_id,
+                              (SELECT CASE WHEN count(DISTINCT s.commessa_id) = 1
+                                           THEN min(s.commessa_id) END
+                                 FROM vendite.fatturazione_lotti_log s
+                                WHERE s.lotto_id   = ll.lotto_id
+                                  AND s.gruppo_key = ll.gruppo_key
+                                  AND s.commessa_id IS NOT NULL)) AS id) cm
              WHERE ll.lotto_id = $1
         ), filtrata AS (
             SELECT b.*
@@ -317,17 +328,21 @@ BEGIN
                x.gruppo_key,
                x.riferimento
           FROM filtrata x
+          -- Tipo, anno, serie e progressivo di cio' che il riferimento nomina. ⚠️ $9
+          --   spegne la chiamata quando si ordina per altro: costa solo a chi la chiede.
+          LEFT JOIN LATERAL vendite.fn_get_gruppo_fatturabile_riferimento(
+                                x.gruppo_key, x.commessa_contesto_id) n ON $9
          WHERE (NOT $6 OR x.job_corrente)
-         ORDER BY %s %s %s, x.data_ora DESC, x.origine, x.id
+         ORDER BY %s, x.data_ora DESC, x.origine, x.id
          LIMIT $7 OFFSET $8
-    $q$, v_order_col, v_order_dir, v_order_nulls)
+    $q$, v_order_by)
     USING p_lotto_id, v_ancora, p_origine, p_livello,
-          v_solo_attive, v_solo_job, v_limit, v_offset;
+          v_solo_attive, v_solo_job, v_limit, v_offset, v_per_riferimento;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_list_lotto_segnalazioni(p_lotto_id bigint, p_origine text, p_livello character, p_solo_attive boolean, p_solo_job_corrente boolean, p_limit integer, p_offset integer, p_order_by text, p_order_dir text)
-IS 'Le segnalazioni di un lotto, dai DUE registri (fatture_log e fatturazione_lotti_log) in una lista sola, paginata e ordinabile. ⭐ rev 2026-09-08: espone `riferimento` accanto a `gruppo_key` — la stessa cosa, leggibile: ORD0036004 invece di ORDINE_VENDITA:<uuid>. La CHIAVE resta in riga perche'' la vuole vendite.fn_escludi_documento_da_giro, cioe'' il pulsante «Togli dal giro»; il RIFERIMENTO e'' per la persona, ed e'' l''unico dei due che si vede (la colonna gruppo_fatturabile e'' spenta a catalogo dallo stesso giro). ⛔ La risoluzione non e'' scritta qui: la fa vendite.fn_riferimento_gruppo_fatturabile, che compone lo split della chiave e fn_get_sorgente_documento_ref — riscriverla sarebbe la terza sede della stessa scala di ripiego. ⭐ Si ordina sul RIFERIMENTO e non sulla chiave (decisione Tid 2026-09-08): e'' l''etichetta che l''operatore legge. ⛔ `gruppo_key` NON entra in whitelist — la sua colonna e'' spenta, quindi non c''e'' nessuna freccia da cliccare, e una voce che il seed non offre e'' una capacita'' irraggiungibile che il presidio di gen_seed_lista.py segnala. ⛔ Ordinando per riferimento i NULL vanno in TESTA e non in coda: li'' il NULL non e'' un dato mancante, e'' la critica DEL GIRO — quella che blocca e che non si puo'' togliere in nessun modo. In coda, su una lista paginata, l''operatore toglierebbe trenta documenti uno per uno e il lotto non ripartirebbe lo stesso. ⚠️ La colonna nuova e'' IN CODA: spostare le esistenti cambia significato a ogni lettore posizionale senza fallire. ⚠️ DROP + CREATE, perche'' CREATE OR REPLACE non cambia una RETURNS TABLE. Brief: brief-db-uscita-documento-dal-giro §6.2.';
+IS 'Le segnalazioni di un lotto, dai due registri (vendite.fatture_log e vendite.fatturazione_lotti_log) in una lista sola, paginata e ordinabile. gruppo_key e'' la chiave del documento di cui parla la riga, per vendite.fn_escludi_documento_da_giro; riferimento e'' la stessa cosa leggibile, da vendite.fn_riferimento_gruppo_fatturabile con la commessa di quel lotto. Vuoti tutti e due sulle righe di fattura, che possono coprire piu'' documenti, e sulle critiche del giro. L''ordinamento e'' una whitelist chiusa: un nome che non c''e'', come un''origine o un livello fuori vocabolario, solleva E_PARAMETRO_INVALIDO. riferimento si ordina per tipo di documento, poi per anno, serie e progressivo del registro (vendite.fn_get_gruppo_fatturabile_riferimento), poi per il testo, con le righe senza riferimento in testa nei due versi: fra loro ci sono le critiche del giro, che bloccano e non si possono togliere. Per le altre colonne i vuoti stanno in fondo nei due versi. A parita'', la piu'' recente prima. Un lotto che chi chiede non vede solleva E_VALORE_MANCANTE, non risponde zero righe.';
 ```
 
 </div>

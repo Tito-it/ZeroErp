@@ -1,0 +1,92 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL REGISTRO DELLE MAIL: LA CONTROPARTE, E LA BOZZA CHE NON SPARISCE SOTTO
+#   config.email_log.soggetto_ruolo_id             (nuova, FK anagrafiche.soggetti_ruoli)
+#   ix_email_log_soggetto_ruolo_inviato            (controparte, piu' recenti prima)
+#   fk_email_log_outbox                            (da ON DELETE SET NULL a RESTRICT)
+#   ix_email_log_email_outbox_id                   (l'indice della FK, che mancava)
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il registro e' la storia: «che cosa abbiamo spedito a questo cliente» si
+#   legge qui, per controparte e dalla piu' recente. La controparte arriva
+#   dalla bozza quando l'invio si conferma.
+#   Una riga del registro appartiene a una bozza. Con ON DELETE SET NULL,
+#   cancellare la bozza staccava i suoi tentativi in silenzio: restavano righe
+#   senza una mail a cui appartenere. Una bozza che ha gia' un tentativo non si
+#   cancella, si annulla: la FK lo impone, e il guard di cancellazione della
+#   bozza lo dice prima, con la sua frase.
+# -- NOTE -----------------------------------------------------------------
+#   · La FK verso la bozza non aveva un indice: con RESTRICT ogni cancellazione
+#     di una bozza cerca le sue righe di registro, e il guard le conta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261219-36-alter-email-log-add-soggetto-ruolo-fk-outbox-restrict-mctit.yaml
+
+  - changeSet:
+      id: 20261219-36-alter-email-log-add-soggetto-ruolo-fk-outbox-restrict
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La controparte sul registro delle mail col suo indice; la FK verso la bozza diventa RESTRICT.
+      preConditions:
+        - onFail: HALT
+        - not:
+            - columnExists:
+                schemaName: config
+                tableName: email_log
+                columnName: soggetto_ruolo_id
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'config.email_log'::regclass AND conname = 'fk_email_log_outbox'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.email_log
+                  ADD COLUMN soggetto_ruolo_id BIGINT
+                      CONSTRAINT fk_email_log_soggetto_ruolo
+                      REFERENCES anagrafiche.soggetti_ruoli (id)
+                      ON UPDATE RESTRICT ON DELETE RESTRICT,
+                  DROP CONSTRAINT fk_email_log_outbox,
+                  ADD CONSTRAINT fk_email_log_outbox
+                      FOREIGN KEY (email_outbox_id) REFERENCES config.email_outbox (id)
+                      ON UPDATE RESTRICT ON DELETE RESTRICT;
+
+              CREATE INDEX ix_email_log_soggetto_ruolo_inviato
+                  ON config.email_log (soggetto_ruolo_id, inviato_at DESC);
+              CREATE INDEX ix_email_log_email_outbox_id
+                  ON config.email_log (email_outbox_id);
+
+              COMMENT ON COLUMN config.email_log.soggetto_ruolo_id IS
+                  'La controparte a cui la mail e'' stata rivolta: il soggetto nel suo ruolo, copiato dalla bozza quando l''invio si conferma. Lo storico della posta di una controparte si legge da qui. NULL per le mail senza controparte.';
+              COMMENT ON CONSTRAINT fk_email_log_soggetto_ruolo ON config.email_log IS
+                  'La controparte e'' un ruolo dell''anagrafica, che non si cancella finche'' una mail del registro lo cita.';
+              COMMENT ON CONSTRAINT fk_email_log_outbox ON config.email_log IS
+                  'La bozza da cui il tentativo nasce. Una bozza che ha gia'' un tentativo nel registro non si cancella: si annulla.';
+              COMMENT ON INDEX config.ix_email_log_soggetto_ruolo_inviato IS
+                  'Lo storico della posta di una controparte, dalla mail piu'' recente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP INDEX IF EXISTS config.ix_email_log_email_outbox_id;
+              DROP INDEX IF EXISTS config.ix_email_log_soggetto_ruolo_inviato;
+              ALTER TABLE config.email_log
+                  DROP CONSTRAINT fk_email_log_outbox,
+                  ADD CONSTRAINT fk_email_log_outbox
+                      FOREIGN KEY (email_outbox_id) REFERENCES config.email_outbox (id)
+                      ON DELETE SET NULL,
+                  DROP COLUMN IF EXISTS soggetto_ruolo_id;

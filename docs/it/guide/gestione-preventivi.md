@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -617,8 +617,10 @@ l'attesa. Gli stessi motivi spengono i pulsanti **Emetti** e **Accetta** con il
 loro tooltip, perché bottone e database leggono la stessa funzione:
 [script.fn_check_prezzi_autorizzati](/dbzero/script/funzioni/fn_check_prezzi_autorizzati),
 chiamata da [script.fn_check_preventivo_emettibile](/dbzero/script/funzioni/fn_check_preventivo_emettibile)
-per l'emissione e da [vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione)
-per l'accettazione.
+per l'emissione e da [script.fn_check_preventivo_accettabile](/dbzero/script/funzioni/fn_check_preventivo_accettabile)
+per l'accettazione; il guard di transizione del preventivo
+([vendite.trgfn_preventivi_guard_transizione](/dbzero/vendite/funzioni/trgfn_preventivi_guard_transizione))
+le chiama tutte e due e rifiuta col primo motivo.
 
 Per rimediare, l'operatore attende l'esito della pratica oppure corregge o
 toglie la riga: riportando il prezzo a un valore accettabile lo stato di
@@ -832,7 +834,7 @@ Codici lanciati dal dominio preventivi (registrati in `error_policies`):
 | `E_PRV_REVISIONE_STATO_NON_AMMESSO`         | 400  | Crea revisione da stato diverso da EMESSO                                             |
 | `E_PRV_REVISIONE_BOZZA_ESISTENTE`           | 400  | Esiste già una DRAFT per quel numero                                                  |
 | `E_DOC_COMPOSITO_BOM_VUOTA`                 | 400  | Composito senza figli BoM validi alla data                                            |
-| `E_DOC_COMPONENTE_OBBLIGATORIO`             | 400  | Tentativo disattivare componente obbligatorio                                         |
+| `E_DOC_COMPONENTE_OBBLIGATORIO`             | 400  | Componente obbligatorio spento o cancellato da solo dalla riga                        |
 | `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 400  | Prezzo 0 su obbligatorio                                                              |
 | `E_BOM_IVA_DISCORDANTE`                     | 400  | IVA componente ≠ IVA padre (vincolo BoM)                                              |
 | `E_PREZZO_LISTINO_NON_TROVATO`              | 400  | Resolver non trova listino applicabile                                                |

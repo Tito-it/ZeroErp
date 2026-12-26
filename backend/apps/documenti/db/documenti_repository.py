@@ -25,6 +25,7 @@ from apps.core.db._helpers import (
     RicercaFull,
     add_ricerca_full_condition,
     fetch_paged_with_total,
+    fetchone_scalar,
     row_to_dict,
     rows_to_list,
     sql_order_clause,
@@ -232,6 +233,8 @@ DOCUMENTO_GENERATO_CREATE_COLUMNS: tuple[str, ...] = (
     "sorgente_id",
     "sorgente_uid",
     "sorgente_riga",
+    # La versione del documento letta a inizio stampa (`versione_sorgente`).
+    "versione_sorgente",
     "progressivo_sorgente",
     "stato",
     "titolo",
@@ -508,18 +511,14 @@ _VERSIONI_FROM = """
 """
 
 
-# Scopo: Il DOCUMENTO di una stampa, in SQL: tipo, la chiave nella colonna del
-#        `key_selector` del tipo (l'altra è NULL per CHECK, e non si guarda) e
-#        la riga (`IS NULL` = la testata). Ritorna `(condizioni, params)`.
-#        Un frammento, due usi: il progressivo e la lista delle stampe di un
-#        documento devono contare lo STESSO insieme di righe.
+# Scopo: la SORGENTE di una stampa, per tipo e chiave (id o uid): la parte del
+#        filtro che vale per ogni documento suo, di testata o di riga.
 # ⛔ Una sola delle due chiavi: la coppia viene da `chiave_sorgente`, e due
 #    chiavi o nessuna sono un errore del chiamante, non un filtro vuoto.
-def _filtro_documento_sorgente(
+def _filtro_sorgente(
     sorgente_tipo_id: int,
     sorgente_id: int | None,
     sorgente_uid: str | None,
-    sorgente_riga: int | None,
     *,
     alias: str = "",
 ) -> tuple[list[str], list[Any]]:
@@ -536,6 +535,25 @@ def _filtro_documento_sorgente(
     else:
         conditions.append(f"{alias}sorgente_uid = %s::uuid")
         params.append(str(sorgente_uid))
+    return conditions, params
+
+
+# Scopo: Il DOCUMENTO di una stampa, in SQL: tipo, la chiave nella colonna del
+#        `key_selector` del tipo (l'altra è NULL per CHECK, e non si guarda) e
+#        la riga (`IS NULL` = la testata). Ritorna `(condizioni, params)`.
+#        Un frammento, due usi: il progressivo e la lista delle stampe di un
+#        documento devono contare lo STESSO insieme di righe.
+def _filtro_documento_sorgente(
+    sorgente_tipo_id: int,
+    sorgente_id: int | None,
+    sorgente_uid: str | None,
+    sorgente_riga: int | None,
+    *,
+    alias: str = "",
+) -> tuple[list[str], list[Any]]:
+    conditions, params = _filtro_sorgente(
+        sorgente_tipo_id, sorgente_id, sorgente_uid, alias=alias,
+    )
     if sorgente_riga is None:
         conditions.append(f"{alias}sorgente_riga IS NULL")
     else:
@@ -1301,6 +1319,22 @@ class DocumentiRepository:
             raise RuntimeError("fn_sorgente_chiave senza riga e senza errore")
         return (None if row[0] is None else int(row[0])), row[1]
 
+    # Scopo: La versione del documento da stampare, da `documenti.fn_versione_
+    #        sorgente`: per una fattura cresce a ogni correzione aperta o chiusa
+    #        e a ogni recupero del numero, per gli altri documenti vale 0. Si
+    #        riscrive com'e' in `versione_sorgente`, senza interpretarla: al
+    #        salvataggio il DB la rilegge e, se e' cambiata, rifiuta la stampa
+    #        (`E_DOCUMENTI_SORGENTE_CAMBIATA`).
+    # ⛔ Va letta PRIMA del documento: dopo, un cambio avvenuto durante le
+    #    letture passerebbe per gia' visto.
+    def versione_sorgente(self, *, sorgente_tipo_id: int, sorgente_id: int) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT documenti.fn_versione_sorgente(%s, %s)",
+                [int(sorgente_tipo_id), int(sorgente_id)],
+            )
+            return int(fetchone_scalar(cursor))
+
     # Scopo: Calcola il prossimo progressivo per (tipo, chiave del documento,
     #        riga) — la chiave della stampa del giro D.1, una per documento
     #        (`uq_documenti_generati_sorgente_progressivo`, `NULLS NOT
@@ -1461,9 +1495,29 @@ class DocumentiRepository:
             f"WHERE {' AND '.join(conditions)}"
         )
 
-        return fetch_paged_with_total(
+        # ⭐ La capability «Invia per email» (D-31, lotto H di
+        #    brief-db-email-documenti-stampati): `invia_email_blocco_reason` e
+        #    `_key` dalla superficie del DB `documenti.vw_documenti_generati_
+        #    azioni`, che chiama `script.fn_check_invia_email_documento` per
+        #    riga. ⚠️ Si innesta SOPRA la pagina (BB `sql_lateral_primo_motivo`,
+        #    «costo»): sotto la `COUNT(*) OVER ()` girerebbe per ogni riga
+        #    filtrata, non per le sole mostrate. L'ordine della pagina lo porta
+        #    `_pos`, che si toglie dalle righe.
+        # ⭐ `superata` (K-16 di brief-db-fattura-numerata-non-inviata): la
+        #    stampa porta un dato che il documento non ha piu'. La regola e'
+        #    del DB (`documenti.fn_documento_generato_superato`), innestata
+        #    sopra la pagina come la capability, per lo stesso costo.
+        # ⛔ Il permesso `invia_email` non e' un motivo: nasconde l'azione
+        #    (lo decide la UI dal profilo), qui non entra.
+        righe, totale = fetch_paged_with_total(
             f"""
+            SELECT p.*,
+                   documenti.fn_documento_generato_superato(p.id) AS superata,
+                   az.invia_email_blocco_reason,
+                   az.invia_email_blocco_reason_key
+              FROM (
             SELECT
+                ROW_NUMBER() OVER (ORDER BY {ordinamento}) AS _pos,
                 d.id,
                 d.uid::text AS uid,
                 d.tipo_documento_output_id,
@@ -1499,24 +1553,42 @@ class DocumentiRepository:
             {from_where}
             ORDER BY {ordinamento}
             LIMIT %s OFFSET %s
+                   ) p
+              LEFT JOIN documenti.vw_documenti_generati_azioni az
+                ON az.documento_generato_id = p.id
+             ORDER BY p._pos
             """,  # noqa: S608 — ORDER BY da sql_order_clause su whitelist DOCUMENTI_SORGENTE_ORDER_COLUMNS, WHERE da condizioni letterali + add_ricerca_full_condition (espressioni dichiarate nel repo), valori come parametri
             params + [safe_limit, safe_offset],
             fallback_count_sql=f"SELECT COUNT(*) {from_where}",  # stesso FROM/WHERE della pagina
             fallback_params=params,
             offset=safe_offset,
         )
+        for riga in righe:
+            riga.pop("_pos", None)
+        return righe, totale
 
     # Scopo: Dettaglio documento generato per id, con scope emittente.
     #        Ritorna None se inesistente o fuori scope (il service traduce
     #        in 404 unificato, no leak). Proiezione completa per audit.
+    # ⛔ La SORGENTE (tipo e chiave) e' obbligatoria, qui e nello snapshot
+    #    (2026-12-25, S-4 di brief-be-fe-db-verifica-sicurezza-2026-12): il
+    #    permesso della rotta e' quello della sorgente nel path, e col solo id
+    #    chi legge un preventivo scaricava il PDF di una fattura che gli e'
+    #    bloccata. Il documento di un'altra sorgente e' un 404 come gli altri.
     def get_documento_generato(
         self,
         documento_id: int,
         *,
+        sorgente_tipo_id: int,
+        sorgente_id: int | None,
+        sorgente_uid: str | None,
         emittente_ids_scope: list[int] | None,
     ) -> dict[str, Any] | None:
-        conditions = ["d.id = %s"]
-        params: list[Any] = [int(documento_id)]
+        conditions, params = _filtro_sorgente(
+            sorgente_tipo_id, sorgente_id, sorgente_uid, alias="d.",
+        )
+        conditions.append("d.id = %s")
+        params.append(int(documento_id))
         if emittente_ids_scope is not None:
             conditions.append("d.emittente_fiscale_id = ANY(%s)")
             params.append(list(emittente_ids_scope))
@@ -1565,10 +1637,16 @@ class DocumentiRepository:
         self,
         documento_id: int,
         *,
+        sorgente_tipo_id: int,
+        sorgente_id: int | None,
+        sorgente_uid: str | None,
         emittente_ids_scope: list[int] | None,
     ) -> dict[str, Any] | None:
-        conditions = ["d.id = %s"]
-        params: list[Any] = [int(documento_id)]
+        conditions, params = _filtro_sorgente(
+            sorgente_tipo_id, sorgente_id, sorgente_uid, alias="d.",
+        )
+        conditions.append("d.id = %s")
+        params.append(int(documento_id))
         if emittente_ids_scope is not None:
             conditions.append("d.emittente_fiscale_id = ANY(%s)")
             params.append(list(emittente_ids_scope))

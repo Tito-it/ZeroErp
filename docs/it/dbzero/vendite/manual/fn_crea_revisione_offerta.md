@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_crea_revisione_offerta(...)`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -46,6 +46,8 @@ attive coi loro componenti e utility (1:1). Il pattern riusa concettualmente
 - **`revisione_numero`** = rev.N.`revisione_numero` + 1.
 - **`revisione_padre_id`** = `p_offerta_id` (FK self alla rev.N).
 - **Stato iniziale rev.N+1**: `BOZZA`.
+- **Data del documento** (`data`): non si copia, la revisione nasce col giorno di oggi dell'azienda
+  (il default della colonna), come quella del preventivo.
 - **Timestamp di transizione** (`data_emissione`, `data_accettazione`,
   `data_rifiuto`, `data_annullamento`) restano `NULL` sulla rev.N+1: vengono
   valorizzati al momento delle proprie future transizioni.

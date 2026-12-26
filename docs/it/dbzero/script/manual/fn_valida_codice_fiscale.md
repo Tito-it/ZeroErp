@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_valida_codice_fiscale(cf TEXT)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_valida_codice_fiscale`
 
-> **Ultimo aggiornamento**: 9 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,8 +24,11 @@
 
 ### 🎯 Scopo Principale
 
-Risponde a una domanda: **il codice fiscale italiano è formalmente valido?** Rende `true` o `false`,
+Risponde a una domanda: il codice fiscale italiano di una persona è formalmente valido? Rende vero o falso,
 mai un errore.
+
+La chiama [`script.fn_validate_cf_piva_it`](/dbzero/script/funzioni/fn_validate_cf_piva_it) quando la natura del
+soggetto ha il formato `ALFANUM_16`.
 
 ---
 
@@ -52,6 +55,15 @@ due persone con gli stessi dati.
 
 ---
 
+### ⚠️ Che cosa oggi non copre
+
+* «Formalmente valido» vuol dire sedici lettere o cifre e il carattere di controllo giusto, non la struttura
+  per posizione. Un codice con lettere dove vanno le cifre di anno, giorno e comune (fuori dalle lettere
+  dell'omocodia), o con una cifra al posto della lettera del mese, è valido se il controllo torna. La coerenza
+  coi dati lo ferma solo quando la data o il comune di nascita sono scritti, e sul soggetto sono facoltativi.
+
+---
+
 ### Test
 
 * `db/pgtap/script/test-codice-fiscale-calcolato-v1.sql` — il carattere di controllo, anche su un corpo
@@ -62,9 +74,8 @@ due persone con gli stessi dati.
 
 ### Note di migrazione
 
-* 2026-12-09 — il carattere di controllo si calcola in `script.fn_codice_fiscale_controllo`
-  (`20261208-66`, `-67`); la firma porta il `%TYPE` di `anagrafiche.soggetti.codice_fiscale`. Stesso esito
-  di prima.
+* 2026-12-09 — il carattere di controllo si calcola in `script.fn_codice_fiscale_controllo`; la variabile del
+  codice porta il tipo di `anagrafiche.soggetti.codice_fiscale`. Stesso esito di prima.
 
 ---
 

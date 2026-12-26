@@ -34,6 +34,7 @@ from typing import Any
 
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -284,9 +285,13 @@ def build_documenti_sorgente_views(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
             # `inline`: l'anteprima e' temporanea per design, no download forzato.
-            response["Content-Disposition"] = (
-                f'inline; filename="{result["nome_file"]}"'
+            # Inline: Django torna None solo senza nome file (nessun header
+            # da scrivere); gli stub lo tipizzano `str | None`.
+            disposition = content_disposition_header(
+                as_attachment=False, filename=result["nome_file"],
             )
+            if disposition is not None:
+                response["Content-Disposition"] = disposition
             response["Content-Length"] = str(result["size_bytes"])
             return response
 
@@ -374,9 +379,10 @@ def build_documenti_sorgente_views(
         def get(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> JsonResponse:
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
             result = doc_service().list_documento_files(
                 request.user, int(documento_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             return success_response(result)
 
@@ -401,10 +407,11 @@ def build_documenti_sorgente_views(
         def post(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> JsonResponse:
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
             allegati = extract_allegati(request)
             result = doc_service().aggiungi_allegati(
                 request.user, int(documento_id), allegati,
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             return success_response(result)
 
@@ -413,24 +420,25 @@ def build_documenti_sorgente_views(
     class DocumentoFile(DomainAPIView):
         @extend_schema(responses={200: bytes})
         # Scopo: Download PDF persistito + emit evento `SCARICATO`. La path
-        #        nidifica l'id sorgente per coerenza URL ma il service applica
-        #        scope sul `documento_id`: defense-in-depth contro tampering
-        #        URL (documento di altra sorgente -> 404 unificato no leak).
+        #        nidifica l'id sorgente e il documento si legge DENTRO quella
+        #        sorgente (tipo e id nel WHERE del repository, S-4 della
+        #        verifica di sicurezza 2026-12-25): il permesso della rotta e'
+        #        quello della sorgente, e un documento di un'altra e' un 404.
         def get(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> HttpResponse:
-            # Defense-in-depth: verifica che la sorgente esista e sia visibile.
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
 
             result = doc_service().download_documento(
                 request.user, int(documento_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
             # `attachment`: il browser propone "Salva con nome".
-            response["Content-Disposition"] = (
-                f'attachment; filename="{result["nome_file"]}"'
+            response["Content-Disposition"] = content_disposition_header(
+                as_attachment=True, filename=result["nome_file"],
             )
             response["Content-Length"] = str(result["size_bytes"])
             return response
@@ -449,15 +457,16 @@ def build_documenti_sorgente_views(
             documento_id: int,
             file_id: int,
         ) -> HttpResponse:
-            _resolve_contesto(sorgente_id)
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
             result = doc_service().download_documento_file(
                 request.user, int(documento_id), int(file_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
-            response["Content-Disposition"] = (
-                f'attachment; filename="{result["nome_file"]}"'
+            response["Content-Disposition"] = content_disposition_header(
+                as_attachment=True, filename=result["nome_file"],
             )
             response["Content-Length"] = str(result["size_bytes"])
             return response
@@ -497,19 +506,24 @@ def build_documenti_sorgente_views(
         def get(
             self, request: Request, sorgente_id: int, documento_id: int,
         ) -> HttpResponse:
-            # Defense-in-depth come gli altri endpoint nested: la sorgente
-            # deve esistere ed essere visibile; lo scope vero e' sul documento.
-            _resolve_contesto(sorgente_id)
+            # Come gli altri endpoint nested: la sorgente deve esistere ed
+            # essere visibile, e il documento deve essere suo.
+            entity, sorgente_tipo_id = _resolve_contesto(sorgente_id)
 
             result = doc_service().ristampa_fedele(
                 request.user, int(documento_id),
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=int(entity["id"]),
             )
             response = HttpResponse(
                 result["pdf_bytes"], content_type=result["mime_type"],
             )
-            response["Content-Disposition"] = (
-                f'inline; filename="{result["nome_file"]}"'
+            # Inline: Django torna None solo senza nome file (nessun header
+            # da scrivere); gli stub lo tipizzano `str | None`.
+            disposition = content_disposition_header(
+                as_attachment=False, filename=result["nome_file"],
             )
+            if disposition is not None:
+                response["Content-Disposition"] = disposition
             response["Content-Length"] = str(result["size_bytes"])
             response["X-Ristampa-Pdf-Hash-Match"] = (
                 "1" if result["pdf_hash_match"] else "0"

@@ -140,7 +140,7 @@ class RicercaListeAnagraficheDbTests(unittest.TestCase):
                 verifica_ricerca_colonna_per_colonna(
                     self, cur, "anagrafiche.soggetti", soggetto_id,
                     {"ragione_sociale_completa": "ricragsog", "id_fiscale_univoco_cf_piva": id_fiscale},
-                    lambda t: SoggettiRepository().list_soggetti(search=t, limit=500)[0],
+                    lambda t: SoggettiRepository().list_soggetti(emittente_ids=None, search=t, limit=500)[0],
                 )
                 raise Annulla
         except Annulla:

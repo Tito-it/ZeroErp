@@ -46,6 +46,7 @@ class VenditeResetLottoDraftApiTests(JwtMockedApiTest):
             "updated_attivita": 2,
             "deleted_fatture": 3,
             "deleted_righe": 4,
+            "fatture_conservate": 0,
         }
         response = self.client.post(
             "/api/v1/vendite/lotti/123/reset-draft/",

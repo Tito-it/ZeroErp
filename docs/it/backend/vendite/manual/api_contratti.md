@@ -355,7 +355,7 @@ avrà — quello del payload, o quello che ha (cascata user →
 categoria_cliente → group → emittente). Sconto/maggiorazione oltre soglia →
 403 retryable con `E_PRICING_SCONTO_ECCESSIVO`/`E_PRICING_MAGGIORAZIONE_ECCESSIVA`.
 Il tipo ammesso è solo `PERCENTUALE`: `VALORE_FISSO` è rifiutato prima (400
-`E_VENDITE_VALIDATION`), non «saltato». Superuser bypass.
+`E_VENDITE_VALIDATION`), non «saltato». La soglia vale per tutti, `SUPER_ADMIN` compreso.
 
 ### Cambio stato `POST /api/v1/vendite/contratti/<id>/cambia-stato/`
 
@@ -832,7 +832,7 @@ mostrare i prezzi pre-popolati. Per ogni componente vengono restituiti
 `prezzo_suggerito` ed `origine_prezzo`, oppure `null` con
 `resolver_error_reason` se il listino manca. Solleva
 `E_VENDITE_VALIDATION` se `valido_dal`/`utility_id` contratto NULL o
-emittente non risolvibile.
+emittente non risolvibile, `E_VALIDATION_INPUT` se `uom_operativa_id` non è un intero.
 
 #### Lista componenti `GET /api/v1/vendite/contratti/<id>/righe/<rid>/componenti/`
 
@@ -922,6 +922,7 @@ attiva) via helper condiviso
 | `POST` | `/api/v1/vendite/contratti/<id>/documenti/anteprima/` | Render PDF temporaneo, non persistito |
 | `POST` | `/api/v1/vendite/contratti/<id>/documenti/genera/` | Persiste PDF + record DB + evento `GENERATO` (per contratti già ATTIVI: ristampe successive all'attivazione) |
 | `GET` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/file/` | Download PDF principale + evento `SCARICATO` |
+| `GET` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/file/<file_id>/` | Un file preciso (principale o allegato) + evento `SCARICATO` |
 | `GET` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/allegati/` | Lista files del documento (principale + allegati) |
 | `POST` | `/api/v1/vendite/contratti/<id>/documenti/<documento_id>/allegati/` | Append allegati multipart su documento esistente |
 
@@ -940,25 +941,23 @@ Payload opzionale per `anteprima/` e `genera/`:
 }
 ```
 
-Se `template_documento_id` non e' indicato, il service usa il template
-`is_default=true` per `(sorgente=CONTRATTO, emittente_fiscale_id,
-tipo_documento_output_id)`. Il context builder backend e'
+Se `template_documento_id` non e' indicato, il modello lo sceglie il DB ([api_documenti_per_sorgente](../../documenti/manual/api_documenti_per_sorgente.md) §3.2). Il context builder backend e'
 `CONTRATTO`; il template iniziale e' documentato in
 [template_contratto_iniziale](template_contratto_iniziale.md).
 
 **Endpoint `allegati/` (nuovi 2026-05-28)**:
 
-- GET: ritorna `{"data": {"principale": {...}, "allegati": [{...}, {...}]}}`.
-  Consumato dal row-expand di `DocumentiGeneratiSorgenteList` per popolare
-  `filesPerDoc`
+- GET: ritorna `{"data": {"results": [{...}], "total_count": n}}`, principale e
+  allegati insieme, distinti da `is_principale`. Lo legge `DocumentoFileElenco`,
+  il dettaglio di riga della lista delle stampe
 - POST: multipart con campo ripetuto `allegati`. Modalità append
   post-attivazione. Non rigenera il PDF principale, aggiunge solo file
   secondari al documento esistente. MIME/size validati dal service
 
 ### Regole stampa contratto
 
-- In stato `DRAFT`, il frontend usa `anteprima/`: il PDF viene renderizzato ma
-  non viene persistito in `documenti.documenti_generati`.
+- In stato `DRAFT`, il frontend usa `anteprima/`: il PDF viene renderizzato e
+  mostrato a video, ma non viene persistito in `documenti.documenti_generati`.
 - La transizione `DRAFT → ATTIVO` passa ora per l'endpoint dedicato
   `POST /<id>/emetti/` (multipart), che in `transaction.atomic()` cambia
   stato (con freeze `listino_versione_id` via trigger, a prezzi bloccati) e persiste il PDF
@@ -1149,8 +1148,8 @@ alle righe di contratto via `target_riga_id`.
 | `E_CONTRATTO_CLASSE_TIPO_INCOERENTE` | 400 | DB P0001 | `trgfn_contratti_utilities_guard_tipo_classe` |
 | `E_CONTRATTO_UTILITY_SENZA_DIMENSIONE_TIPO_CLASSE_VIETATI` | 400 | DB P0001 | `trgfn_contratti_utilities_guard_tipo_classe` |
 | `E_DOC_COMPOSITO_BOM_VUOTA` | 400 | DB P0001 (auto-init componenti riga: articolo composito senza figli BoM validi alla data) | `fn_contratto_riga_componenti_init` |
-| `E_DOC_COMPONENTE_OBBLIGATORIO` | 400 | DB P0001 (tentativo di disattivare un componente obbligatorio) | `trgfn_contratti_righe_componenti_guard_obbligatorio` |
-| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 400 | DB P0001 (override prezzo 0 su componente obbligatorio) | `trgfn_contratti_righe_componenti_guard_prezzo` |
+| `E_DOC_COMPONENTE_OBBLIGATORIO` | 400 | DB P0001 (componente obbligatorio spento o cancellato da solo) | `script.trgfn_componenti_guard_obbligatorio` |
+| `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | 400 | DB P0001 (override prezzo 0 su componente obbligatorio) | `script.trgfn_componenti_check_prezzo_obbligatorio` |
 | `E_BOM_IVA_DISCORDANTE` | 400 | DB P0001 (IVA componente diversa da padre — vincolo modello unificato) | trigger catalogo IVA coerenza |
 | `E_DOCUMENTI_VALIDATION` | 400/422 | Endpoint `/emetti/` + sezione "Documenti contratto": emittente non risolto, sorgente CONTRATTO non attiva, template assente/non applicabile, MIME allegato non ammesso, size oltre limite. Sollevato da `apps.documenti.api.contesto_helpers.resolve_contesto_documentale` o da `DocumentGenerationService` | — |
 | `E_DOCUMENTI_NOT_FOUND` | 404 | Endpoint `/emetti/` + sezione "Documenti contratto": contratto o documento atteso non trovato dal resolver di contesto | — |
@@ -1179,10 +1178,9 @@ alle righe di contratto via `target_riga_id`.
   → `script.trgfn_componenti_propaga_qta` — ricalcolo `quantita` componente
   al cambio `quantita` riga padre.
 - `trg_contratti_righe_componenti_a10_guard_pending_upd`
-  → `script.trgfn_componenti_guard_pending` — immutabilita' componenti
-  quando `stato_approvazione_prezzo = PENDING` (L3 approvazioni prezzo).
-  Generico dal 2026-05-26 (`20260526-23`): sostituisce il vecchio
-  `trgfn_contratti_righe_componenti_guard_pending`, droppato il 2026-08-04.
+  → `script.trgfn_righe_guard_pending` — immutabilita' componenti
+  quando `stato_approvazione_prezzo = PENDING` (L3 approvazioni prezzo),
+  provenienza del prezzo compresa. Lo stesso guard delle righe.
 
 **Stati** gestiti via `config.stati_doc_contratti`
 (DRAFT/ATTIVO/CESSATO/ANNULLATO), scritti solo dai verbi: «Emetti» dal verbo di

@@ -13,7 +13,7 @@
 --   - Soggetto PF + ruolo RIS_UMANA: OK
 --   - Soggetto PF + ruolo CL: OK (PF ammesso per CL)
 --   - Soggetto ENC + ruolo CL: OK (ENC ammesso per CL)
---   - Soggetto senza tipo_det + ruolo GE: FALLISCE (tipo_det NULL)
+--   Il soggetto senza natura sta in test-ruolo-natura-richiesta-v1.
 --
 -- Nota: per ogni soggetto viene creato almeno un contatto
 --       per rispettare i vincoli/trigger esistenti.
@@ -48,6 +48,13 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- SECURITY disattivo l'owner salta la RLS e il test non la esercita mai.
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Rev 2026-12-26 (20261226-17): da SUPER_ADMIN. I casi 9 e 10 costruiscono un ruolo cliente
+--   nudo, senza conto: e' di nessuna azienda, e la policy degli indirizzi lo lascia scrivere
+--   solo a chi non ha restrizioni.
+DO $sa$ BEGIN
+    PERFORM dbops.fn_pgtap_entra_come_super_admin('natura-ammessa');
+    PERFORM set_config('app.current_emittente_id', '', true);
+END $sa$;
 
 SELECT plan(10);
 

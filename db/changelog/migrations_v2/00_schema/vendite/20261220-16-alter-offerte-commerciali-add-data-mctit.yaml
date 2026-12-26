@@ -1,0 +1,50 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DATA DEL DOCUMENTO SULL'OFFERTA (1 di 3): la colonna
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-40).
+#
+# L'offerta era l'unico documento di vendita senza la colonna data: portava solo
+#   data_emissione, un istante scritto dalla transizione e vuoto in bozza. La data del
+#   documento e' un giorno, si sceglie in bozza e si ferma con l'emissione, come sul
+#   preventivo, sull'ordine e sul contratto.
+#
+# La colonna nasce nuda. Un DEFAULT script.fn_data_operativa() nell'ADD COLUMN si
+#   valuterebbe subito, e su un database nuovo il fuso dell'azienda non c'e' ancora (e' un
+#   seed di 80_data). Valori in 20261220-17, default e NOT NULL in 20261220-18.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261220-16-alter-offerte-commerciali-add-data-mctit.yaml
+
+  - changeSet:
+      id: 20261220-16-alter-offerte-commerciali-add-data
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.offerte_commerciali.data, nullable e senza default: i valori e il default
+        seguono in 20261220-17 e 20261220-18. Brief: brief-db-email-documenti-stampati §7-ter (D-40).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.offerte_commerciali
+                  ADD COLUMN data date;
+
+              COMMENT ON COLUMN vendite.offerte_commerciali.data IS
+                  'La data del documento: il giorno che l''offerta porta scritto, scelto in bozza e fermo dopo l''emissione. Se chi crea non la dice e'' il giorno di oggi dell''azienda (script.fn_data_operativa), anche per una revisione. Non e'' data_emissione, che e'' l''istante in cui l''offerta e'' passata a EMESSA.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.offerte_commerciali DROP COLUMN IF EXISTS data;

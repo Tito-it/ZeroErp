@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.db import transaction
 from django.http import HttpRequest
 
 from apps.core.db.session_audit_repository import SessionAuditRepository
@@ -93,6 +94,11 @@ def record_revoca(
 
 # Scopo: Registra un evento generico nella tabella sessioni_utente.
 # Gestisce errori silenziosamente per non interrompere il flusso principale.
+# ⛔ L'INSERT sta in un `atomic` suo (2026-12-25): chi chiama da dentro una
+#    transazione (il lucchetto delle sessioni: rinnovo, riuso del refresh,
+#    cambio di veste) deve poterla finire. Senza il savepoint un INSERT fallito
+#    lasciava la transazione guasta, e l'errore inghiottito qui si portava via
+#    la blacklist appena scritta: 500 al posto del 401, sessione ancora aperta.
 def _log_event(
     *,
     auth_user_id: int,
@@ -103,15 +109,16 @@ def _log_event(
 ) -> None:
     try:
         repo = SessionAuditRepository()
-        repo.log_session_event(
-            auth_user_id=auth_user_id,
-            evento=evento,
-            jti=jti,
-            ip_address=get_client_ip(request),
-            user_agent=get_user_agent(request),
-            request_id=get_request_id(),
-            dettaglio=dettaglio,
-        )
+        with transaction.atomic():
+            repo.log_session_event(
+                auth_user_id=auth_user_id,
+                evento=evento,
+                jti=jti,
+                ip_address=get_client_ip(request),
+                user_agent=get_user_agent(request),
+                request_id=get_request_id(),
+                dettaglio=dettaglio,
+            )
     except Exception:
         logger.exception(
             "session_audit.log_event_failed evento=%s user_id=%s",

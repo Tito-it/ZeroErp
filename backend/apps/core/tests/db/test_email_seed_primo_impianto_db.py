@@ -213,11 +213,17 @@ class EmailSeedPrimoImpiantoDbTests(unittest.TestCase):
                 emittente, operatore = cur.fetchone()
                 repo = EmailRepository()
                 account_id = self._nuovo_account(repo)
-                repo.insert_log(
-                    email_account_id=account_id, email_template_id=None,
-                    destinatario="cliente@esempio.test", oggetto="Spedita",
-                    stato="SENT", ambito="OPERATORE",
-                    emittente_fiscale_id=emittente, creato_da_user_id=operatore,
+                # ⚠️ Fixture: dal 2026-12-20 il backend non scrive la mail d'azienda
+                #    con `insert_log` (nasce dalla conferma della bozza). Qui
+                #    serve solo una riga del registro che citi l'account.
+                cur.execute(
+                    """
+                    INSERT INTO config.email_log
+                           (email_account_id, destinatario, oggetto, stato, ambito,
+                            emittente_fiscale_id, creato_da_user_id)
+                    VALUES (%s, 'cliente@esempio.test', 'Spedita', 'SENT', 'OPERATORE', %s, %s)
+                    """,
+                    [account_id, emittente, operatore],
                 )
 
                 self.assertTrue(repo.update_account(account_id, attivo=False))

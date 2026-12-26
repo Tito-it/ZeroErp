@@ -3,8 +3,8 @@
 -- pgTAP test per Zero ERP
 --
 -- pgtap-runner: owner
--- pgtap-runner-motivo: la fixture deve RETRODATARE righe di config.email_log
---   (data_insert, prossimo_tentativo) e cambiarne lo stato a mano — scritture
+-- pgtap-runner-motivo: la fixture fa NASCERE righe di config.email_log gia'
+--   retrodatate e nello stato del caso (data_insert, prossimo_tentativo) — scritture
 --   che l'applicazione non fa e che la policy di ambito SISTEMA non ammette a
 --   un operatore. E le righe di sistema si RILEGGONO solo da owner: e' la
 --   stessa situazione di db/pgtap/config/test-fn-email-sistema.sql. ⭐ Che
@@ -36,8 +36,8 @@
 --   una volta in config.vw_email_in_coda, la definizione la leggono in due.
 --
 -- ⚠️ Le date si scrivono a mano, indietro nel tempo: la soglia e' una regola
---   sul dato, e si prova sul dato. config.email_log non ha un audit trigger
---   su data_insert, quindi l'UPDATE da owner basta.
+--   sul dato, e si prova sul dato. Si scrivono alla NASCITA della riga: il
+--   registro non si riscrive (brief-db-email-documenti-stampati, lotto E).
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -54,50 +54,36 @@ SELECT plan(8);
 -- ⭐ Si passa dalla porta di sistema (fn_accoda_email_sistema): non servono
 --   anagrafiche ne' emittenti, quindi la fixture si costruisce anche su un
 --   database ricostruito da zero.
-DO $fixture$
-DECLARE
-    v_id config.email_log.id%TYPE;
-BEGIN
-    -- 1) mai presa in mano: il cron non gira
-    v_id := config.fn_accoda_email_sistema('a@example.invalid', 'pgtap:pending_vecchia', '<p/>');
-    UPDATE config.email_log SET data_insert = now() - interval '2 hours' WHERE id = v_id;
+-- ⚠️ Le righe retrodatate NASCONO gia' com'e' il caso (stato, tentativi, date), con
+--   un INSERT da proprietario: il registro delle mail non si riscrive
+--   (config.trgfn_email_log_guard_registro), e un UPDATE di data_insert o di
+--   max_tentativi su una riga nata e' rifiutato. Fino al 2026-12-20 la fixture
+--   accodava dalla porta di sistema e poi ritoccava la riga.
+CREATE FUNCTION pg_temp.riga(
+    p_oggetto text, p_stato text, p_tentativi int, p_nata interval,
+    p_prossimo interval DEFAULT NULL, p_inviato boolean DEFAULT false
+) RETURNS void
+LANGUAGE sql AS $$
+    INSERT INTO config.email_log
+        (destinatario, oggetto, corpo_inviato_html, ambito, stato, tentativi, max_tentativi,
+         prossimo_tentativo, inviato_at, data_insert)
+    VALUES ('pgtap@example.invalid', p_oggetto, '<p/>', 'SISTEMA', p_stato, p_tentativi, 3,
+            now() + p_prossimo, CASE WHEN p_inviato THEN now() - p_nata END, now() - p_nata);
+$$;
 
-    -- 2) fallita, ha tentativi residui, il ritentativo era dovuto due ore fa
-    v_id := config.fn_accoda_email_sistema('b@example.invalid', 'pgtap:failed_ripescabile', '<p/>');
-    UPDATE config.email_log
-       SET stato = 'FAILED', tentativi = 1, max_tentativi = 3,
-           prossimo_tentativo = now() - interval '2 hours',
-           data_insert = now() - interval '3 hours'
-     WHERE id = v_id;
-
-    -- 3) in RETRY, ma il prossimo tentativo e' fra dieci minuti: backoff
-    v_id := config.fn_accoda_email_sistema('c@example.invalid', 'pgtap:retry_non_dovuto', '<p/>');
-    UPDATE config.email_log
-       SET stato = 'RETRY', tentativi = 1, max_tentativi = 3,
-           prossimo_tentativo = now() + interval '10 minutes',
-           data_insert = now() - interval '3 hours'
-     WHERE id = v_id;
-
-    -- 4) fallita per sempre: tentativi esauriti
-    v_id := config.fn_accoda_email_sistema('d@example.invalid', 'pgtap:failed_terminale', '<p/>');
-    UPDATE config.email_log
-       SET stato = 'FAILED', tentativi = 3, max_tentativi = 3,
-           prossimo_tentativo = now() - interval '2 hours',
-           data_insert = now() - interval '3 hours'
-     WHERE id = v_id;
-
-    -- 5) appena accodata: e' normale
-    PERFORM config.fn_accoda_email_sistema('e@example.invalid', 'pgtap:pending_fresca', '<p/>');
-
-    -- 6) consegnata, e simulata: chiuse
-    v_id := config.fn_accoda_email_sistema('f@example.invalid', 'pgtap:sent', '<p/>');
-    PERFORM config.fn_chiudi_email_sistema(v_id, 'SENT', NULL, now());
-    UPDATE config.email_log SET data_insert = now() - interval '3 hours' WHERE id = v_id;
-    v_id := config.fn_accoda_email_sistema('g@example.invalid', 'pgtap:simulata', '<p/>');
-    PERFORM config.fn_chiudi_email_sistema(v_id, 'SIMULATA');
-    UPDATE config.email_log SET data_insert = now() - interval '3 hours' WHERE id = v_id;
-END
-$fixture$;
+-- 1) mai presa in mano: il cron non gira
+SELECT pg_temp.riga('pgtap:pending_vecchia', 'PENDING', 0, interval '2 hours');
+-- 2) fallita, ha tentativi residui, il ritentativo era dovuto due ore fa
+SELECT pg_temp.riga('pgtap:failed_ripescabile', 'FAILED', 1, interval '3 hours', interval '-2 hours');
+-- 3) in RETRY, ma il prossimo tentativo e' fra dieci minuti: backoff
+SELECT pg_temp.riga('pgtap:retry_non_dovuto', 'RETRY', 1, interval '3 hours', interval '10 minutes');
+-- 4) fallita per sempre: tentativi esauriti
+SELECT pg_temp.riga('pgtap:failed_terminale', 'FAILED', 3, interval '3 hours', interval '-2 hours');
+-- 5) appena accodata, dalla porta di sistema: e' normale
+SELECT config.fn_accoda_email_sistema('e@example.invalid', 'pgtap:pending_fresca', '<p/>');
+-- 6) consegnata, e simulata: chiuse
+SELECT pg_temp.riga('pgtap:sent', 'SENT', 1, interval '3 hours', NULL, true);
+SELECT pg_temp.riga('pgtap:simulata', 'SIMULATA', 1, interval '3 hours');
 
 -- ============================================================
 -- 1..2. ⛔ I due guasti, e i due motivi

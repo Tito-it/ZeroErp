@@ -1,0 +1,53 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA TABELLA HA UN GENERATORE DI CODICI, NON DUE
+#   config.sistema_codici: UNIQUE (schema_tabella, nome_tabella).
+#   Brief: brief-db-revisione-script §4.2, giro 1b, G-3 (Q-S-12).
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   La funzione e il trigger generati prendono il nome della tabella, non della
+#   riga ne' della colonna: due righe sulla stessa tabella si sovrascrivono, e
+#   l'ultima salvata spegne la prima senza dirlo. Il vincolo lo impedisce.
+#   Le righe senza tabella (generatori non montati) restano libere: NULL e NULL
+#   non si confrontano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261221-19-add-uq-sistema-codici-tabella-mctit.yaml
+
+  - changeSet:
+      id: 20261221-19-add-uq-sistema-codici-tabella
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.sistema_codici: al massimo una riga per tabella (uq_sistema_codici_schema_tabella_nome_tabella).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.sistema_codici
+                ADD CONSTRAINT uq_sistema_codici_schema_tabella_nome_tabella
+                UNIQUE (schema_tabella, nome_tabella);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON CONSTRAINT uq_sistema_codici_schema_tabella_nome_tabella ON config.sistema_codici
+              IS 'Una tabella ha al massimo un generatore di codici: funzione e trigger generati da script.trgfn_config_sistema_codici_sync_gen_codice portano il nome della tabella, e due righe si sovrascriverebbero.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: la versione precedente sta nel changeSet che l'aveva scritta.
+              SELECT 1;

@@ -1,135 +1,68 @@
-# fn_check_ultimo_super_admin_attivo
+## 📘 Documentazione Concettuale – Funzione `script.fn_check_ultimo_super_admin_attivo`
 
-### Scopo
-
-Predicato per-utente: ritorna `true` **sse** rimuovere il privilegio
-`SUPER_ADMIN` da `p_auth_user_id` porterebbe il sistema a 0 super-admin
-attivi (lockout).
-
-È la primitiva alle capability `can_disable` e `can_demote_super_admin`
-del [drawer Operatore](/dbzero/script/funzioni/fn_get_operatore_detail)
-(P1 2026-04-29). Allinea la semantica del guard 384
-(`E_PROFILO_ULTIMO_SUPER_ADMIN`) — che lavora "globale, post-transizione" —
-a una **vista per-utente** consultabile a costo zero per l'UI.
-
-> **Vedi anche**
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
-> - [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth)
-> - [fn_check_almeno_un_super_admin_attivo](/dbzero/script/funzioni/fn_check_almeno_un_super_admin_attivo) — check globale (no parametro), usato dai trigger
-> - [fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — check per-utente (no lockout)
+> 👀 **Vedi anche**
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_identita_super_admin_senza_scadenza](/dbzero/script/funzioni/fn_identita_super_admin_senza_scadenza) — la regola per una veste
+> * [script.fn_check_almeno_un_super_admin_attivo](/dbzero/script/funzioni/fn_check_almeno_un_super_admin_attivo) — la stessa domanda per il sistema, chiesta dai guard
+> * [script.fn_get_operatore_detail](/dbzero/script/funzioni/fn_get_operatore_detail) — il drawer dell'operatore, che ne ricava le capability
+> * [script.fn_check_credenziale_bloccabile](/dbzero/script/funzioni/fn_check_credenziale_bloccabile) — il blocco della credenziale
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — l'anti-lockout del super admin
 
-## Schema
+---
 
-`script` (cross-dominio: legge `anagrafiche.identita_digitali` +
-`config.profili_accesso*`).
+### 🎯 Scopo Principale
 
-## Firma
+Dice se un utente è **l'ultimo SUPER_ADMIN senza scadenza** del sistema: togliergli la garanzia lascerebbe il sistema senza un amministratore che entra oggi e domani.
 
-```sql
-script.fn_check_ultimo_super_admin_attivo(
-    p_auth_user_id INTEGER
-) RETURNS boolean
-```
+È la stessa domanda dell'anti-lockout, vista da un utente: serve alle schermate per spegnere in anticipo il pulsante che il guard rifiuterebbe.
 
-## Parametri
+---
 
-| Parametro | Tipo | Obbligatorio | Descrizione |
-|---|---|:---:|---|
-| `p_auth_user_id` | `INTEGER` | Sì | ID utente Django (`django.auth_user.id`). Tipo esplicito per la regola anti-pattern Liquibase/Django ordering: niente `%TYPE` su colonne `django.*`. |
+### La stessa regola dei guard, dallo stesso building block
 
-## Output
+«SUPER_ADMIN» qui vuol dire **senza scadenza**, come per [fn_check_almeno_un_super_admin_attivo](/dbzero/script/funzioni/fn_check_almeno_un_super_admin_attivo): la regola per una veste la scrive [fn_identita_super_admin_senza_scadenza](/dbzero/script/funzioni/fn_identita_super_admin_senza_scadenza), e la funzione la chiede due volte: per l'utente in esame, e per «nessun altro utente».
 
-| Stato rilevato | Risultato |
-|---|---|
-| `p_auth_user_id` è `NULL` | `false` |
-| `p_auth_user_id` non è SUPER_ADMIN attivo | `false` |
-| `p_auth_user_id` è SUPER_ADMIN ma esiste **almeno un altro** SUPER_ADMIN attivo | `false` |
-| `p_auth_user_id` è l'**unico** SUPER_ADMIN attivo del sistema | `true` |
+La risposta è sì solo se l'utente ha una veste che soddisfa la regola e nessun altro utente ne ha una. In ogni altro caso è no: utente nullo, utente che non è SUPER_ADMIN, utente che non è l'unico.
 
-## Definizione: SUPER_ADMIN **senza scadenza**
+Un amministratore che ha **già** una data di fine non è «senza scadenza»: spegnerlo non riduce la garanzia, e qui la risposta è no, quindi il drawer lo lascia spegnere.
 
-Dal 07-10-2026 (decisione di Tid) «SUPER_ADMIN» qui vuol dire **senza scadenza**:
-[`fn_identita_super_admin_senza_scadenza`](/dbzero/script/funzioni/fn_identita_super_admin_senza_scadenza)
-(binding e profilo attivi, identità utilizzabile oggi, nessuna data di fine su veste e
-rapporto, credenziale non bloccata). La funzione chiede quel building block due volte:
-per l'utente in esame e per «nessun altro».
+---
 
-⭐ È la stessa definizione di
-[`fn_check_almeno_un_super_admin_attivo`](/dbzero/script/funzioni/fn_check_almeno_un_super_admin_attivo),
-dallo stesso building block: fino al 07-10-2026 quella guardava solo `attivo` e questa
-anche la finestra, e le due funzioni dell'anti-lockout rispondevano su due regole diverse.
+### Chi la chiede
 
-Conseguenza per il drawer: un amministratore che ha **già** una data di fine non è
-«l'ultimo», perché spegnerlo non riduce la garanzia, e il pulsante resta acceso.
+* Il drawer dell'operatore, per le capability di disattivazione e di revoca del profilo `SUPER_ADMIN`: un utente che è l'ultimo non si può spegnere né degradare.
+* Il blocco della credenziale, per sapere se la credenziale si può bloccare.
+* Lo scope delle aziende dell'operatore, in lettura e in scrittura, per la stessa ragione.
 
-## Algoritmo
+⚠️ Le capability sono un'**anteprima** della decisione dei guard, non una garanzia: fra la lettura del drawer e la scrittura un'altra sessione può cambiare lo stato, e il guard può comunque rifiutare con `E_PROFILO_ULTIMO_SUPER_ADMIN`. Il client gestisce quel codice anche quando la capability diceva sì.
 
-Singola valutazione boolean, senza materializzazione:
+---
 
-1. `p_auth_user_id IS NOT NULL`
-2. `EXISTS` (target è SUPER_ADMIN senza scadenza) — short-circuit alla prima riga
-3. `NOT EXISTS` (un altro auth_user è SUPER_ADMIN senza scadenza) — short-circuit
-   alla prima riga "altra"
+### Che cosa non fa
 
-Dal 07-10-2026 i due `EXISTS` non ricopiano più un blocco di filtri: chiamano entrambi
-il building block, per riga di `identita_digitali`. Il blocco duplicato «per le
-prestazioni» era il punto in cui le due metà potevano divergere, e l'insieme dei
-SUPER_ADMIN è piccolo.
+* Non solleva errori: il rifiuto è dei guard dell'anti-lockout.
+* Non legge la veste di sessione: la risposta vale in qualunque sessione.
 
-## Caratteristiche
+---
 
-* `LANGUAGE sql STABLE` — read-only, cache-friendly (non inlineabile: contiene `EXISTS`).
-* **Pure check**: non solleva mai eccezioni; l'enforcement resta nei
-  trigger guard 384.
-* Nessun riferimento a `django.*` → `LANGUAGE sql` ammesso (vedi
-  [memoria pattern Liquibase ordering](/dev/work-done/2026/refactor-operatore-emittenti#7bis6)).
-* **Non GUC-aware**: la chiamata vale per qualsiasi sessione.
+### Test
 
-## Capability di drawer derivate
+`db/pgtap/script/test-fn-check-ultimo-super-admin-attivo.sql` (i casi della regola), `db/pgtap/anagrafiche/test-super-admin-senza-scadenza-v1.sql` (l'amministratore con una data di fine) e `db/pgtap/config/test-credenziale-blocco-admin-v1.sql` (la credenziale bloccata).
 
-| Capability del drawer | Logica |
-|---|---|
-| `can_disable` | `NOT fn_check_ultimo_super_admin_attivo(au.id)` |
-| `can_demote_super_admin` | `NULL` se non SA, altrimenti `NOT fn_check_ultimo_super_admin_attivo(au.id)` |
+---
 
-> Le capability sono **preview** delle decisioni del trigger 384, non
-> garanzie. Una concorrenza tra drawer e altre sessioni può comunque
-> portare il guard a respingere l'UPDATE: il client deve gestire l'errore
-> `E_PROFILO_ULTIMO_SUPER_ADMIN` indipendentemente dal valore di capability
-> letto pochi millisecondi prima.
+### Note di migrazione
 
-## Dipendenze
+* 2026-04-29 — nasce per le capability del drawer dell'operatore, come vista per utente del guard globale dell'anti-lockout.
+* 2026-10-07 — la definizione diventa «senza scadenza» e si legge dallo stesso building block della funzione globale; prima le due funzioni avevano ognuna il suo blocco di filtri, e non coincidevano (questa guardava la finestra delle date, l'altra no).
 
-- `anagrafiche.identita_digitali`
-- `config.profili_accesso`
-- `config.profili_accesso_bindings`
-- `config.tipo_profilo_accesso` (enum, valore `SUPER_ADMIN`)
-- `config.ruolo_applicativo` (enum, valore `OPERATORE`)
+---
 
-## Chi la chiama
-
-- [`script.fn_get_operatore_detail`](/dbzero/script/funzioni/fn_get_operatore_detail) — proietta `can_disable` / `can_demote_super_admin` nel drawer admin operatore.
-- Test pgTAP: `db/pgtap/script/test-fn-check-ultimo-super-admin-attivo.sql`.
-
-## Riferimenti
-
-- WIP: [refactor operatore-emittenti — Fase 1 capability](/dev/work-done/2026/refactor-operatore-emittenti)
-- Codice errore `E_PROFILO_ULTIMO_SUPER_ADMIN` (id 384) in
-  `config.messaggi_errore`.
-- Migration: `db/changelog/migrations_v2/20_code/script/20260429-01-create-fn-check-ultimo-super-admin-attivo-mctit.yaml`
-
-## Esempio
-
-```sql
--- Multi super-admin: l'utente non è "ultimo" → capability di disable concessa
-SELECT script.fn_check_ultimo_super_admin_attivo(42);
--- false
-
--- Single super-admin: l'utente è l'ultimo → drawer mostra disable bloccato
-SELECT script.fn_check_ultimo_super_admin_attivo(7);
--- true
-
--- Utente non super-admin (qualunque scenario)
-SELECT script.fn_check_ultimo_super_admin_attivo(99);
--- false
-```
+{% include-markdown "signature-core.md" %}

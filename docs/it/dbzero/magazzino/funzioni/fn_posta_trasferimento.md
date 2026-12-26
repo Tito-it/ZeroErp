@@ -48,7 +48,7 @@ BEGIN
     SELECT t.* INTO v_t
       FROM magazzino.trasferimenti t
      WHERE t.id = p_trasferimento_id
-       AND script.fn_scope_ef_whitelist_via_magazzino(v_utente, t.magazzino_id_from)
+       AND script.fn_scope_ef_via(v_utente, 'magazzino', t.magazzino_id_from)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_posta_trasferimento',

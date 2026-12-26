@@ -1,33 +1,40 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_documento_interno_registrabile`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari), [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche), [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — le testate delle tre famiglie
+> * [magazzino.inventari](/dbzero/magazzino/tabelle/inventari) — la testata dell'inventario
+> * [magazzino.rettifiche](/dbzero/magazzino/tabelle/rettifiche) — la testata della rettifica
+> * [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — la testata del trasferimento
 >
 > Approfondimento funzioni:
 >
-> * [magazzino.fn_posta_inventario](/dbzero/magazzino/funzioni/fn_posta_inventario), [magazzino.fn_posta_rettifica](/dbzero/magazzino/funzioni/fn_posta_rettifica), [magazzino.fn_posta_trasferimento](/dbzero/magazzino/funzioni/fn_posta_trasferimento) — **sollevano** il codice del primo motivo
-> * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — **spegne** il pulsante «Registra» con lo stesso motivo
+> * [magazzino.fn_posta_inventario](/dbzero/magazzino/funzioni/fn_posta_inventario) — registra l'inventario e solleva il primo motivo
+> * [magazzino.fn_posta_rettifica](/dbzero/magazzino/funzioni/fn_posta_rettifica) — registra la rettifica e solleva il primo motivo
+> * [magazzino.fn_posta_trasferimento](/dbzero/magazzino/funzioni/fn_posta_trasferimento) — registra il trasferimento e solleva il primo motivo
+> * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — spegne il pulsante «Registra» con lo stesso motivo
 > * [script.fn_check_riga_magazzino](/dbzero/script/funzioni/fn_check_riga_magazzino) — la stessa check che la primitiva chiama, per i motivi di riga
 > * [magazzino.fn_inventario_piano](/dbzero/magazzino/funzioni/fn_inventario_piano) — per l'inventario, la sede che dice quali righe sono postabili
 > * [script.fn_check_registro_chiuso](/dbzero/script/funzioni/fn_check_registro_chiuso) — il giorno già contato da un inventario
+> * [script.fn_primo_registro_chiuso](/dbzero/script/funzioni/fn_primo_registro_chiuso) — il primo articolo col giorno chiuso
+> * [script.fn_motivo_delegato](/dbzero/script/funzioni/fn_motivo_delegato) — come il motivo di una primitiva si veste da motivo del documento
 > * [script.fn_check_disponibilita_uscita](/dbzero/script/funzioni/fn_check_disponibilita_uscita) — la merce per la differenza negativa di un inventario
 > * [magazzino.fn_documento_interno_famiglia](/dbzero/magazzino/funzioni/fn_documento_interno_famiglia) — il registro delle famiglie: tabelle e colonne
 >
 > Guide:
 >
 > * [Linee guida SQL](/linee-guida-sql) — §12.1 e §12.5: la capability e la madre leggono la stessa check
+> * [Gestione del magazzino](/guide/gestione-magazzino) — i documenti interni e la loro registrazione
 
 ---
 
 ### 🎯 Scopo Principale
 
-Elenca i motivi, **ordinati**, che impediscono di **registrare** un documento interno di
-magazzino: un inventario, una rettifica o un trasferimento. Risponde `[]` quando si può.
+Elenca, in ordine, i motivi che impediscono di registrare un documento interno di magazzino: un inventario, una
+rettifica o un trasferimento. Se si può, risponde con un elenco vuoto.
 
 «Registrare» è il verbo irreversibile del magazzino: scrive i movimenti sul registro. Per
 questo la domanda *«si può?»* serve in due momenti diversi: prima, per accendere o spegnere il
@@ -64,10 +71,20 @@ serve al pulsante: `reason` e `reason_key` sono del **documento**, perché il su
 *«ci sono righe da sistemare»*; quale riga e perché sta nel `dettaglio` (`riga_id`,
 `riga_reason`, `riga_reason_key`, il campo) e nella lista delle righe.
 
+Lo stesso vestito lo portano tutti i motivi che vengono da una primitiva: la riga, il giorno
+chiuso, la merce già uscita e la merce di rettifica e trasferimento. Codice e `valori` della
+primitiva, `reason` e `reason_key` del documento, e nel `dettaglio` la famiglia, il documento,
+la riga e la ragione della primitiva con la sua chiave. Lo mette
+[script.fn_motivo_delegato](/dbzero/script/funzioni/fn_motivo_delegato).
+
+Il giorno chiuso si chiede per ogni articolo, nell'ordine della sua prima riga, e per ognuno
+nei magazzini che il documento tocca (il trasferimento ne tocca due, la partenza e poi
+l'arrivo). La riga del motivo è la prima riga con quell'articolo
+([script.fn_primo_registro_chiuso](/dbzero/script/funzioni/fn_primo_registro_chiuso)).
+
 Le `reason_key` sono `magazzino.documenti_interni.registra_reason.{non_confermato,
 gia_registrato, annullato, senza_righe, giorno_non_finito, righe_non_postabili, registro_chiuso,
-merce_gia_uscita, merce_non_disponibile, seriale_fuori_posto}`: senza le voci nei locales del
-frontend il pulsante spento mostra un suggerimento vuoto.
+merce_gia_uscita, merce_non_disponibile, seriale_fuori_posto}`.
 
 ---
 
@@ -123,15 +140,12 @@ primitiva. Le domande sono quelle della primitiva, coi suoi codici e i suoi nume
   stesso magazzino non li guarda: la merce non lascia il magazzino.
 
 I `valori` sono quelli della frase della primitiva: per la merce la giacenza al momento del
-movimento e la quantità della riga. Il `dettaglio` aggiunge la famiglia, il documento, la riga,
-la causale e quanto i movimenti precedenti avevano già spostato.
-
-### ⚠️ Che cosa oggi non copre
-
-**Un seriale in un magazzino che l'operatore non vede.** Letta dall'applicazione, la check sta
-sotto la sicurezza di riga, come la disponibilità: un seriale dentro un magazzino di un'altra
-azienda non si vede, e il pulsante resta acceso. La registrazione gira da proprietario, lo vede, e
-rifiuta col codice della primitiva.
+movimento e la quantità della riga. La `reason` è quella del documento: `SERIALE_FUORI_POSTO` per
+il seriale, `MERCE_NON_DISPONIBILE` per il fisico e per i blocchi. Per la merce la ragione della
+primitiva (giacenza insufficiente, merce bloccata) resta in `riga_reason`. Il seriale fuori posto
+non viene da una primitiva: il motivo lo compone questa check, e non ha `riga_reason`. Il
+`dettaglio` aggiunge la famiglia, il documento, la riga, la causale e quanto i movimenti precedenti
+avevano già spostato.
 
 ---
 
@@ -159,6 +173,15 @@ Il `reason` non porta il prefisso `E_`.
 
 La famiglia e le sue tabelle le legge dal registro delle famiglie: `p_documento_id` è un
 `bigint` e non un `%TYPE`, ed è voluto, perché la funzione serve tre tabelle.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+**Un seriale in un magazzino che l'operatore non vede.** Letta dall'applicazione, la check sta
+sotto la sicurezza di riga, come la disponibilità: un seriale dentro un magazzino di un'altra
+azienda non si vede, e il pulsante resta acceso. La registrazione gira da proprietario, lo vede, e
+rifiuta col codice della primitiva.
 
 ---
 
@@ -201,16 +224,17 @@ I motivi non si sollevano qui: li solleva la registrazione che legge il primo.
 
 ### Note di migrazione
 
-* 2026-09-22 — nasce (`brief-db-magazzino-lotto-2-bis-be-fe`, R-1) per inventario e
-  rettifica: le condizioni per registrare escono dalle due registrazioni e passano in una sede
+* 2026-09-22 — nasce per inventario e rettifica: le condizioni per registrare escono dalle due registrazioni e passano in una sede
   sola, letta anche dalla capability. La prima stesura rispondeva `DOCUMENTO_NON_CONFERMATO`
   anche su un documento registrato.
-* 2026-09-28 — entra la terza famiglia, il trasferimento interno, con le tre domande per riga
-  (`brief-db-magazzino-lotto-3-scarico-da-ddt`).
-* 2026-12-10 — `brief-db-revisione-magazzino`: entrano il giorno non finito, il giorno chiuso e la merce
+* 2026-09-28 — entra la terza famiglia, il trasferimento interno, con le tre domande per riga.
+* 2026-12-10 — entrano il giorno non finito, il giorno chiuso e la merce
   già uscita.
-* 2026-12-12 — `brief-db-revisione-magazzino`: la merce di rettifica e trasferimento, movimento per
+* 2026-12-12 — la merce di rettifica e trasferimento, movimento per
   movimento; prima il rifiuto arrivava solo dalla primitiva, alla scrittura.
+* 2026-12-22 — i motivi delegati prendono il vestito da `script.fn_motivo_delegato`: il giorno chiuso e la merce di
+  rettifica e trasferimento portano anche loro la ragione della primitiva nel dettaglio, e quella della merce non si
+  perde più sotto `MERCE_NON_DISPONIBILE`.
 
 ---
 

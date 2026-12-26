@@ -18,6 +18,11 @@ Indice test:
 6) test_patch_specializzazione_inesistente_e_404
 7) test_view_con_lista_di_un_altra_specializzazione_esplode_all_import
 8) test_ogni_specializzazione_ha_il_ripiego_d_integrita — 2026-12-03 (Q-BE-2): un'integrita' non mappata e' un 400 del dominio, anche per il fornitore
+9) test_ritiro_solo_per_chi_si_ritira — `obsoleto_dal` e' un 400 sul vettore, si scrive sul reseller (data o null)
+10) test_ritiro_data_storta_e_400 — la scrittura non parte
+11) test_sorgente_con_ritiro_proietta_ordina_e_scrive_la_data — e il giudizio `ritirato` e' del DB
+12) test_sorgente_senza_ritiro_resta_com_era — vettore e PSP non cambiano
+13) test_reseller_traduce_i_suoi_vincoli — la seconda riga per la stessa azienda e il codice doppio
 """
 
 from unittest import TestCase
@@ -119,6 +124,78 @@ class TestRipiegoIntegrita(TestCase):
             SPEC_PSP,
             SPEC_VETTORE,
         )
-        for spec in (SPEC_FORNITORE, SPEC_VETTORE, SPEC_PSP):
+        from apps.anagrafiche.services.specializzazioni_service import SPEC_RESELLER
+
+        for spec in (SPEC_FORNITORE, SPEC_VETTORE, SPEC_PSP, SPEC_RESELLER):
             with self.subTest(spec=spec.nome):
                 self.assertTrue(spec.ripiego_integrita)
+
+
+def _svc_reseller():
+    from apps.anagrafiche.services.specializzazioni_service import (
+        SPEC_RESELLER,
+        SpecializzazioniService,
+    )
+    return SpecializzazioniService(SPEC_RESELLER)
+
+
+class TestRitiro(TestCase):
+    # 9-13. Il reseller si ritira con una data (D-R-3 di brief-db-reseller);
+    #       vettore e PSP no (brief-db-reseller §6.6.3, ok Tid 2026-12-20).
+
+    @patch(REPO, autospec=True)
+    def test_ritiro_solo_per_chi_si_ritira(self, mock_repo):
+        mock_repo.return_value.dettaglio.return_value = {"id": 1}
+        mock_repo.return_value.aggiorna.return_value = True
+        with self.assertRaises(ServiceError) as ctx:
+            _svc().aggiorna(1, {"obsoleto_dal": "2027-01-31"})
+        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        mock_repo.return_value.aggiorna.assert_not_called()
+
+        from datetime import date
+        for valore, atteso in (("2027-01-31", date(2027, 1, 31)), (None, None)):
+            with self.subTest(valore=valore):
+                _svc_reseller().aggiorna(1, {"obsoleto_dal": valore})
+                self.assertEqual(
+                    mock_repo.return_value.aggiorna.call_args.args,
+                    (1, {"obsoleto_dal": atteso}),
+                )
+
+    @patch(REPO, autospec=True)
+    def test_ritiro_data_storta_e_400(self, mock_repo):
+        mock_repo.return_value.dettaglio.return_value = {"id": 1}
+        with self.assertRaises(ServiceError) as ctx:
+            _svc_reseller().aggiorna(1, {"obsoleto_dal": "31/01/2027"})
+        self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+        mock_repo.return_value.aggiorna.assert_not_called()
+
+    def test_sorgente_con_ritiro_proietta_ordina_e_scrive_la_data(self):
+        from apps.anagrafiche.db.specializzazioni_repository import SORGENTE_RESELLER as s
+
+        self.assertIn("obsoleto_dal", s.colonne_vista())
+        self.assertIn("emittente_ragione_sociale", s.colonne_vista())
+        self.assertIn("script.fn_e_obsoleto(v.obsoleto_dal) AS ritirato", s.proiezione())
+        self.assertEqual(s.colonne_ordine()["obsoleto_dal"], "v.obsoleto_dal")
+        self.assertEqual(s.colonne_scrivibili(), {"descrizione", "attivo", "obsoleto_dal"})
+
+    def test_sorgente_senza_ritiro_resta_com_era(self):
+        from apps.anagrafiche.db.specializzazioni_repository import (
+            SORGENTE_PSP,
+            SORGENTE_VETTORE,
+            SPECIALIZZAZIONE_UPDATE_ALLOWED,
+        )
+        for s in (SORGENTE_VETTORE, SORGENTE_PSP):
+            with self.subTest(tabella=s.tabella):
+                self.assertNotIn("obsoleto_dal", s.colonne_vista())
+                self.assertNotIn("ritirato", s.proiezione())
+                self.assertNotIn("obsoleto_dal", s.colonne_ordine())
+                self.assertEqual(s.colonne_scrivibili(), SPECIALIZZAZIONE_UPDATE_ALLOWED)
+
+    def test_reseller_traduce_i_suoi_vincoli(self):
+        from apps.anagrafiche.services.specializzazioni_service import SPEC_RESELLER
+
+        self.assertEqual(
+            set(SPEC_RESELLER.vincoli),
+            {"uq_resellers_ruolo_emittente", "uq_resellers_codice"},
+        )
+        self.assertEqual(SPEC_RESELLER.vincoli["uq_resellers_codice"][1], "codice")

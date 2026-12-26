@@ -1,0 +1,147 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_motivo_stampa_non_spedibile: perche' questa stampa non si spedisce per email
+#   Brief: brief-db-fattura-numerata-non-inviata, S-4, D-2 (c), T-1 e T-3 (Tid, 2026-12-24), §12.
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Una stampa entra in una mail da tre strade: il gesto «invia per email»
+#   sulla sua riga, l'allegato aggiunto a una bozza, la conferma di una bozza
+#   aperta prima (che copia gli allegati sul registro). Le prime due hanno gia'
+#   una check ciascuna, con parametri e diritti diversi
+#   (script.fn_check_invia_email_documento, INVOKER, sul documento;
+#   config.fn_check_email_allegato_documento, DEFINER, sul file e sulla mail), e
+#   la terza passa dal guard degli allegati, cioe' dalla seconda.
+#   I due motivi nuovi riguardano la STAMPA, non chi guarda ne' la mail: stanno
+#   in un building block, e le due check lo accodano ai loro (20261224-06, -07).
+#
+# -- I MOTIVI, NELL'ORDINE ------------------------------------------------
+#   1. SUPERATO (E_EMAIL_DOCUMENTO_SUPERATO): la stampa porta un dato che il
+#      documento non ha piu' (documenti.fn_documento_generato_superato).
+#   2. FATTURA_NON_INVIATA_SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI): la stampa e'
+#      di una fattura che lo SDI non ha ancora ricevuto
+#      (vendite.fn_fattura_inviata_sdi). Finche' il numero si puo' liberare, il
+#      PDF non esce dall'azienda.
+#   Il superato viene prima: su una stampa superata «aspetta l'invio allo SDI»
+#   sarebbe il consiglio sbagliato, quella stampa non si spedira' mai.
+#
+#   ⚠️ INVOKER: dal gesto legge sotto la RLS di chi guarda, dal guard degli
+#   allegati (che la chiama da una check DEFINER) legge da proprietario. Chi
+#   non vede eventi o tentativi ha comunque il rifiuto del guard.
+#   Riconosciuto come sorgente di motivi da dbops.vw_funzioni_check_codici
+#   (20261224-02): i due codici risalgono alle check e ai punti che li sollevano.
+#   Rollback: DROP della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-05-create-fn-motivo-stampa-non-spedibile-mctit.yaml
+
+  - changeSet:
+      id: 20261224-05-create-fn-motivo-stampa-non-spedibile
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_motivo_stampa_non_spedibile: il motivo per cui una stampa non si spedisce per email
+        (superata, o di una fattura non ancora inviata allo SDI).
+        Brief: brief-db-fattura-numerata-non-inviata, S-4, T-1, T-3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+               WHERE p.oid IN (to_regprocedure('documenti.fn_documento_generato_superato(bigint)'),
+                               to_regprocedure('vendite.fn_fattura_inviata_sdi(bigint)'))
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_motivo_stampa_non_spedibile(
+                  p_documento_generato_id documenti.documenti_generati.id%TYPE)
+              -- Tipo esplicito: UN motivo di una fn_check_*, o NULL; nessuna colonna dietro.
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: dire perche' la stampa non si spedisce per email, per cio'
+              --   che la STAMPA e': superata, oppure di una fattura che lo SDI non
+              --   ha ancora ricevuto. Chi guarda e la mail non c'entrano: quelli
+              --   sono motivi delle check che chiamano.
+              --   Funzione PURA: nessun raise di dominio, nessuna scrittura.
+              -- Ritorna: NULL se la stampa si puo' spedire; altrimenti UN oggetto
+              --   {codice, reason, reason_key, dettaglio, valori}.
+              DECLARE
+                  v_chi         text := 'script.fn_motivo_stampa_non_spedibile';  -- un nome: nessuna colonna
+                  v_titolo      documenti.documenti_generati.titolo%TYPE;
+                  v_sorgente_id documenti.documenti_generati.sorgente_id%TYPE;
+                  v_sorgente    config.sorgenti.codice_interno%TYPE;
+              BEGIN
+                  IF p_documento_generato_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', v_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('documento_generato_id', p_documento_generato_id),
+                          NULL::uuid,
+                          v_chi,
+                          'documento mancante');
+                  END IF;
+
+                  SELECT d.titolo, d.sorgente_id, s.codice_interno
+                    INTO v_titolo, v_sorgente_id, v_sorgente
+                    FROM documenti.documenti_generati d
+                    LEFT JOIN config.sorgenti s ON s.id = d.sorgente_tipo_id
+                   WHERE d.id = p_documento_generato_id;
+
+                  -- Documento inesistente o invisibile: nessun motivo, decide chi chiama.
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- ══ 1. La stampa superata ═══════════════════════════════════
+                  -- ⭐ Prima dello SDI: una stampa superata non si spedira' mai,
+                  --   e «aspetta l'invio» sarebbe il consiglio sbagliato.
+                  IF documenti.fn_documento_generato_superato(p_documento_generato_id) THEN
+                      RETURN jsonb_build_object(
+                          'codice',     'E_EMAIL_DOCUMENTO_SUPERATO',
+                          'reason',     'SUPERATO',
+                          'reason_key', 'documenti.generati.invia_email_reason.superato',
+                          'dettaglio',  jsonb_build_object('documento_generato_id', p_documento_generato_id),
+                          'valori',     jsonb_build_array(v_titolo));
+                  END IF;
+
+                  -- ══ 2. La fattura che lo SDI non ha ancora ricevuto ══════════
+                  -- Finche' la fattura non e' inviata il suo numero si puo'
+                  -- liberare: il PDF che lo porta non esce dall'azienda.
+                  -- ⚠️ Solo le stampe di sorgente FATTURA: gli altri documenti
+                  --   non passano dallo SDI.
+                  IF v_sorgente = 'FATTURA'
+                     AND NOT vendite.fn_fattura_inviata_sdi(v_sorgente_id) THEN
+                      RETURN jsonb_build_object(
+                          'codice',     'E_EMAIL_FATTURA_NON_INVIATA_SDI',
+                          'reason',     'FATTURA_NON_INVIATA_SDI',
+                          'reason_key', 'documenti.generati.invia_email_reason.fattura_non_inviata_sdi',
+                          'dettaglio',  jsonb_build_object('documento_generato_id', p_documento_generato_id,
+                                                           'fattura_id',            v_sorgente_id),
+                          'valori',     jsonb_build_array(v_titolo));
+                  END IF;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_motivo_stampa_non_spedibile(documenti.documenti_generati.id%TYPE) IS
+                  'Il motivo per cui un documento generato non si spedisce per email, per cio'' che la stampa e'': NULL se si puo'' spedire, altrimenti un oggetto {codice, reason, reason_key, dettaglio, valori}. Primo: SUPERATO (E_EMAIL_DOCUMENTO_SUPERATO), la stampa porta un dato che il documento non ha piu'' (documenti.fn_documento_generato_superato); non si spedira'' mai, e il documento si stampa di nuovo. Secondo: FATTURA_NON_INVIATA_SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI), la stampa e'' di una fattura (sorgente FATTURA) che non e'' ancora inviata allo SDI (vendite.fn_fattura_inviata_sdi): finche'' il suo numero si puo'' liberare, il PDF non esce dall''azienda. Il valore della frase e'' il titolo del documento. I motivi di chi guarda e della mail (azienda, controparte, file mancante) restano delle check che la chiamano: script.fn_check_invia_email_documento, per il gesto sulla riga della stampa, e config.fn_check_email_allegato_documento, per l''allegato di una bozza e per la conferma. Documento che non esiste o che chi chiama non vede: NULL. Documento nullo: E_SCRIPT_CHIAMATA_NON_VALIDA. Funzione pura, STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama, e da una check SECURITY DEFINER legge da proprietario.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_motivo_stampa_non_spedibile(documenti.documenti_generati.id%TYPE);

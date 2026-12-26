@@ -1,131 +1,132 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_famiglia_documento_disattivabile`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> **Consumatori:**
+> Approfondimento tabelle:
 >
-> • [vendite.trgfn_famiglie_documento_guard_disattivazione](/dbzero/vendite/manual/trgfn_famiglie_documento_guard_disattivazione) — il guard, che la **chiama** e solleva il primo motivo
-> • [vendite.vw_famiglie_documento_lista](/dbzero/vendite/manual/vw_famiglie_documento_lista) — l'elenco, che spegne il cestino e dice **perché**
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — la riga che si vuole spegnere
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — i registri accesi sulla famiglia, primo motivo
 >
-> **Sorgente:**
+> Approfondimento viste:
 >
-> • [vendite.famiglie_documento](/dbzero/vendite/manual/famiglie_documento)
-> • [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)
-> • le tabelle dei documenti, che **non sono elencate qui**: si leggono dalla famiglia stessa
+> * [vendite.vw_famiglie_documento_lista](/dbzero/vendite/views/vw_famiglie_documento_lista) — l'elenco, che spegne il cestino e dice perché
 >
-> **Gemelle:**
+> Approfondimento funzioni:
 >
-> • [script.fn_check_famiglia_documento_struttura_modificabile](/dbzero/script/manual/fn_check_famiglia_documento_struttura_modificabile) — l'altro divieto sulla stessa riga
-> • [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/manual/fn_get_storia_emittente_ba) — conta gli stessi documenti, per il presidio che questa funzione difende
+> * [vendite.trgfn_famiglie_documento_guard_disattivazione](/dbzero/vendite/funzioni/trgfn_famiglie_documento_guard_disattivazione) — il guard, che la chiama e solleva il primo motivo
+> * [config.fn_sorgente_tabella](/dbzero/config/funzioni/fn_sorgente_tabella) — dice in quale tabella vivono i documenti della famiglia
+> * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — il presidio che questa funzione difende
+> * [anagrafiche.fn_get_storia_emittente_ba](/dbzero/anagrafiche/funzioni/fn_get_storia_emittente_ba) — conta gli stessi documenti con lo stesso predicato
+> * [script.fn_check_famiglia_documento_struttura_modificabile](/dbzero/script/funzioni/fn_check_famiglia_documento_struttura_modificabile) — l'altro divieto sulla stessa riga
+>
+> Guide:
+>
+> * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — famiglie, registri e contatori
+> * [Sorgente polimorfa](/guide/sorgente-polimorfa) — la sorgente che dichiara la tabella del documento
 
 ---
 
 ### 🎯 Scopo Principale
 
-*(rev 2026-09-01 — funzione nata il 2026-09-01)*
+Dice perché una famiglia di documento non si può spegnere; se si può, risponde con un elenco vuoto.
 
-**Dice se una famiglia di documento si può spegnere, e quando non si può dice
-perché.** Ritorna `[]` se si può, altrimenti l'array **ordinato** dei motivi:
-`[{codice, reason, reason_key, dettaglio}, …]`.
+La stessa risposta serve a due lettori: l'**elenco delle famiglie**, che tiene spento il cestino e mostra il motivo, e il
+**guard** sulla tabella, che rifiuta lo spegnimento col primo motivo. Così il pulsante spento e il rifiuto non possono
+dire due cose diverse.
 
 ---
 
-### ⛔ Che cosa si sta difendendo: non un catalogo, un PRESIDIO
+### ⛔ Che cosa si difende: non un catalogo, un presidio
 
 Spegnere una famiglia sembra nascondere una voce da un elenco. Non è così.
 
-Il controllo che risponde *«questo cliente ha già documenti?»* —
-`anagrafiche.fn_ba_ha_storia_emittente` e la sua gemella — scorre le famiglie
-**attive**. Una famiglia spenta **esce dal giro**, e da quel momento i suoi
-documenti smettono di trattenere il cliente presso l'emittente che li ha
-scritti.
+Il controllo che risponde «questo cliente ha già documenti presso questo emittente?»
+(`anagrafiche.fn_ba_ha_storia_emittente` e la sua gemella) scorre solo le famiglie **attive**. Una famiglia spenta esce
+dal giro, e da quel momento i suoi documenti smettono di trattenere il billing account presso l'emittente che li ha
+numerati.
 
-⚠️ **Nessun errore, nessuna riga di diario**: il controllo guarda semplicemente
-in un posto in meno. È il difetto peggiore, perché non si vede.
-
-⭐ Finora non era un rischio: in quella tabella scriveva solo un seed. Dal CRUD
-è un clic.
+⚠️ Nessun errore e nessuna riga di diario: il controllo guarda semplicemente in un posto in meno. È il difetto peggiore,
+perché non si vede.
 
 ---
 
-### ⭐ Due motivi, e l'ordine non è estetico
+### ⭐ Due motivi, e il rimediabile va per primo
 
-| Ordine | `reason` | Predicato | Si può rimediare? |
+| Ordine | Motivo | Quando | Si può rimediare? |
 | --- | --- | --- | --- |
-| 1 | `HA_REGISTRI_ATTIVI` | esiste un registro **acceso** su questa famiglia | **sì** — si spengono |
-| 2 | `HA_DOCUMENTI_NUMERATI` | esiste un documento che **porta un numero** | **no** — quei numeri sono usciti |
+| 1 | `HA_REGISTRI_ATTIVI` | esiste un registro **acceso** su questa famiglia | sì: si spengono i registri |
+| 2 | `HA_DOCUMENTI_NUMERATI` | esiste un documento della famiglia che **porta un numero** | no: quei numeri sono usciti |
 
-Il guard solleva il **primo** motivo. Va per primo quello su cui l'operatore può
-fare qualcosa: dirgli per primo ciò che non può cambiare è una porta chiusa senza
-maniglia.
+Il guard solleva il primo motivo: all'operatore va detta per prima la cosa su cui può fare qualcosa.
 
-⚠️ Il primo motivo guarda `attivo` e non l'esistenza: un registro spento non
-numera più niente, e tenerlo in conto vieterebbe per sempre lo spegnimento di una
-famiglia già ritirata.
+⚠️ Il primo motivo guarda i registri accesi, non la loro esistenza: un registro spento non numera più niente, e tenerlo
+in conto vieterebbe per sempre di spegnere una famiglia già ritirata.
 
----
-
-### ⭐ Nessun elenco di tabelle, e il perché
-
-Le tabelle dei documenti **non sono scritte dentro la funzione**: si leggono
-dalla famiglia stessa (`schema_tabella`, `nome_tabella`, `colonna_numero`) e si
-compongono in SQL dinamico.
-
-⇒ Una famiglia nuova entra nel controllo **il giorno in cui nasce**, senza che
-nessuno debba ricordarsi di aggiungerla. È lo stesso principio per cui esiste il
-catalogo delle famiglie.
-
-⚠️ Si usa `to_regclass` e non un cast: una famiglia ritirata può nominare una
-tabella che non c'è più — è storia — e la verifica deve **rispondere**, non
-esplodere.
+Il secondo motivo usa lo stesso predicato del presidio: non basta che il documento esista, deve avere un numero non
+vuoto, cioè aver consumato il contatore.
 
 ---
 
-### ⚠️ `SECURITY DEFINER`, e qui è obbligatorio
+### ⭐ La tabella dei documenti la dichiara la sorgente
 
-Le cinque tabelle dei documenti — fatture, ddt, ordini, commesse, resi — hanno la
-**RLS attiva** (verificato il 2026-09-01). Un conteggio `SECURITY INVOKER`
-tornerebbe **zero** all'operatore che non vede quei documenti, e zero qui
-significa *«si può spegnere»*.
+Le tabelle dei documenti non sono scritte dentro la funzione: per la famiglia si chiede alla sorgente con lo stesso
+codice interno quale sia la sua tabella (`config.fn_sorgente_tabella`), e la colonna del numero si legge dalla famiglia.
+Il conteggio si compone dinamicamente su quella tabella.
 
-⛔ Sarebbe un **fail-open che non fallisce mai**: uno zero sotto RLS non è un
-dato, è una risposta troncata. È la stessa scelta già fatta da
-`anagrafiche.fn_get_storia_emittente_ba`, che conta gli stessi documenti per lo
-stesso genere di presidio.
-
-⭐ La gemella sulla struttura è invece `SECURITY INVOKER`, e non è
-un'incoerenza: legge solo due tabelle **senza** RLS. Un privilegio si chiede
-quando serve, non per simmetria.
+* Una famiglia nuova entra nel controllo il giorno in cui nasce, senza che nessuno debba ricordarsi di aggiungerla.
+* Una sorgente che non dichiara una tabella non conta niente: il secondo motivo non si presenta e la check risponde,
+  non esplode.
 
 ---
 
-### 📤 Cosa torna
+### ⚠️ Gira coi privilegi del proprietario, e qui è obbligatorio
 
-| Chiave | Contenuto |
-| --- | --- |
-| `codice` | `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` (registri) / `E_ATTIVO_BLOCK_CHILDREN_EXIST` (documenti) — ⭐ **riusati**, non coniati: sono i codici del guard generico di disattivazione, con la stessa frase |
-| `reason` | `HA_REGISTRI_ATTIVI` / `HA_DOCUMENTI_NUMERATI`. ⛔ Senza prefisso `E_`, riservato ai codici a catalogo |
-| `reason_key` | `amministrazione.famiglie_documento.disattiva_blocco.*` |
-| `dettaglio` | `famiglia_id`, `codice_interno`, il conteggio, e per i documenti anche la tabella |
+Le tabelle dei documenti hanno la RLS per emittente. Un conteggio fatto coi privilegi di chi chiama tornerebbe zero
+all'operatore che non vede quei documenti, e zero qui significa «si può spegnere»: sarebbe un via libera che non
+fallisce mai. Per questo la funzione è `SECURITY DEFINER`, come `anagrafiche.fn_get_storia_emittente_ba` che conta gli
+stessi documenti per lo stesso genere di presidio.
 
-Non c'è una chiave `valori`: le frasi dei due codici non hanno segnaposti, e non nominano tabelle.
-La tabella dei documenti sta nel `dettaglio`, che il guard porta nel contesto del registro errori.
-
-⚠️ La `reason_key` è un **debito verso il frontend**: va nei file di lingua nello
-stesso giro del lavoro sulla maschera.
+La gemella sulla struttura invece gira coi privilegi di chi chiama, e non è un'incoerenza: legge solo tabelle senza RLS.
 
 ---
 
-### ⚠️ Note operative
+### Che cosa porta ogni motivo
 
-* **Famiglia inesistente**: si **solleva** `E_VENDITE_CHIAMATA_NON_VALIDA` invece
-  di rispondere `[]` — «si può spegnere» su una riga che non esiste è una frase
-  senza senso. Stesso ramo delle gemelle sui registri.
-* **`STABLE`**: non scrive niente e non solleva errori di dominio. Il rifiuto è
-  del guard, non suo.
+* Il **codice** è riusato, non coniato: `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` per i registri ed
+  `E_ATTIVO_BLOCK_CHILDREN_EXIST` per i documenti, gli stessi del guard generico di disattivazione, con la stessa frase.
+* La **reason_key** sta sotto `amministrazione.famiglie_documento.disattiva_blocco`.
+* Non ci sono **valori**: le frasi dei due codici non hanno segnaposti.
+* Il **dettaglio** porta la famiglia, il suo codice interno, quanti registri o documenti trattengono e, per i documenti,
+  la tabella; il guard lo porta nel contesto del registro errori.
+
+La check non scrive niente e non solleva errori di dominio: il rifiuto è del guard.
 
 ---
 
-*Piano: `brief-be-fe-crud-registri-di-numerazione`, sezione 11.4.*
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — identificativo assente o non positivo, oppure famiglia inesistente: «si può
+  spegnere» su una riga che non esiste sarebbe una frase senza senso, quindi qui si solleva invece di rispondere vuoto.
+* `E_ATTIVO_BLOCK_CHILDREN_ACTIVE`, `E_ATTIVO_BLOCK_CHILDREN_EXIST` — non li solleva: sono i codici che porta nei motivi.
+
+---
+
+### Test
+
+* `test-famiglie-documento-crud-v1.sql` — una famiglia con registri accesi non si spegne, una senza figli sì, e
+  riaccendere è sempre lecito.
+* `test-bersaglio-guard-attivo-v1.sql` — i motivi non portano valori, perché le frasi dei due codici non ne hanno.
+
+---
+
+### Note di migrazione
+
+* 2026-09-01 — nasce col CRUD dei registri di numerazione, quando le famiglie diventano modificabili dall'interfaccia.
+* 2026-10-20 — la tabella dei documenti si legge dalla sorgente della famiglia e non più da colonne della famiglia, che
+  sono state ritirate.
+
+---
+
+{% include-markdown "signature-core.md" %}

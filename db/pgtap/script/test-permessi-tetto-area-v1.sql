@@ -22,17 +22,19 @@
 --   «resolver/mappa/limitato»: la mappa = resolver puntuale (R8 i) e la provenienza
 --   del pannello (R8 j) si provano in OGNI caso, non in uno a parte.
 --
--- Elenco test (plan 26):
+-- Elenco test (plan 37):
 --   La forma
 --    1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO
---    2) un minimo BLOCCATO e' rifiutato dal CHECK (23514)
---    3) fn_area_consente_azione, tutti e due i versi dell'enum rovesciato
+--    2) un minimo BLOCCATO e' ammesso: dichiara un'azione SENZA tetto d'area
+--    3) fn_livello_arriva_al_minimo, tutti e due i versi dell'enum rovesciato
 --    4) fn_livello_con_tetto_area: lo specifico restringe, non allarga
 --    5) ⭐ sede unica: resolver e mappe LEGGONO i building block, che chiamano le
 --       due regole e non riscrivono il confronto
 --    6) i quattro nuovi sono INVOKER e l'app li esegue
 --   Le azioni (operatore A, override)
 --    7) (a) area BLOCCATO + override che abilita (minimo TUTTO) -> negata, limitata
+--    7-bis) ⭐ azione senza tetto: sotto l'area BLOCCATO vale per chi ce l'ha
+--       abilitata e non e' limitata; chi non ce l'ha resta negato
 --    8) (b) area LETTURA + minimo TUTTO -> negata, limitata
 --    9) (b) area LETTURA + minimo LETTURA -> abilitata
 --   10) area TUTTO -> abilitate tutte e due, nessuna limitata
@@ -55,6 +57,23 @@
 --   La fixture dei pgTAP
 --   23) fn_pgtap_concedi_azione apre l'area AL MINIMO dell'azione (LETTURA, non TUTTO)
 --   24) ...e non scavalca un override d'area che il test ha scritto: RAISE
+--   Cio' che il catalogo non ha, o ha ritirato (20261221-01, -02, -43)
+--   24-a) super admin, codename fuori catalogo: negata, non limitata
+--   24-b) super admin, azione ritirata (attivo = false): negata, e la riga lo dice
+--         (un'azione con override o profili non si ritira: lo ferma il guard dei
+--         figli, quindi il caso di un altro operatore non si costruisce)
+--   24-c) super admin, area fuori catalogo: BLOCCATO; l'area a catalogo: TUTTO
+--   24-d) riaccesa l'azione, il super admin la ha di nuovo
+--   24-j) l'oggetto la cui area non e' a catalogo (20261221-43): BLOCCATO al super
+--         admin e all'operatore, nel resolver e nella catena, e il guard dei verbi
+--         rifiuta il super admin; anche con l'app_label NULL. Fuori da
+--         area_model_overrides con l'area di un'app accesa vale la sua area: TUTTO
+--   L'area spenta (config.aree_funzionali.attivo = false): 20261221-22, -23, -24
+--   24-e) l'area: BLOCCATO all'operatore con l'override TUTTO e al super admin
+--   24-f) le azioni: negate a tutti e due, anche quella senza tetto, e non limitate
+--   24-g) l'oggetto: BLOCCATO a tutti e due, anche con l'override sull'oggetto
+--   24-h) la mappa delle aree dice lo stesso: l'area spenta non c'e'
+--   24-i) riaccesa l'area, tutto torna: la decide l'interruttore, non la fixture
 --   Il contesto (in coda: cambia la veste di sessione)
 --   25) veste CLIENTE: azioni negate e oggetti BLOCCATO, nei resolver e nelle mappe
 --   26) ...e la provenienza non segna limitato cio' che e' negato dal gate
@@ -66,7 +85,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(26);
+SELECT plan(37);
 
 -- ============================================================
 -- Fixture — catalogo: due azioni e due oggetti, con area e minimo noti
@@ -167,23 +186,28 @@ SELECT is(
     'true/true/true',
     '1) azioni_processo.livello_minimo_area: livello_accesso NOT NULL DEFAULT TUTTO');
 
-SELECT throws_ok(
+-- ⭐ Un minimo BLOCCATO non e' un valore sbagliato: e' il modo di dichiarare
+--   un'azione senza tetto d'area (un'azione trasversale: sta in un'area, la usa chi
+--   lavora in altre). L'azione che nasce qui serve al caso 7-bis.
+SELECT lives_ok(
     $$ INSERT INTO config.azioni_processo (area_id, permission_codename, descrizione, livello_minimo_area)
-       SELECT af.id, 'pgtap_tetto_bloccato', 'x', 'BLOCCATO' FROM config.aree_funzionali af
+       SELECT af.id, 'pgtap_tetto_libera', 'Fixture pgTAP tetto d''area', 'BLOCCATO' FROM config.aree_funzionali af
         WHERE af.schema_db = 'vendite' $$,
-    '23514', NULL,
-    '2) un minimo d''area BLOCCATO e'' rifiutato (non vieterebbe niente)');
+    '2) un minimo d''area BLOCCATO e'' ammesso: dichiara un''azione senza tetto');
 
 SELECT is(
     concat_ws(' ',
-        script.fn_area_consente_azione('LETTURA', 'TUTTO'),
-        script.fn_area_consente_azione('LETTURA', 'LETTURA'),
-        script.fn_area_consente_azione('TUTTO', 'LETTURA'),
-        script.fn_area_consente_azione('BLOCCATO', 'LETTURA'),
-        script.fn_area_consente_azione(NULL, 'TUTTO'),
-        script.fn_area_consente_azione('TUTTO', NULL)),
-    'f t t f f f',   -- concat_ws su boolean stampa t/f
-    '3) fn_area_consente_azione: LETTURA non basta a TUTTO, basta a LETTURA; NULL vale no (enum TUTTO < LETTURA < BLOCCATO)');
+        script.fn_livello_arriva_al_minimo('LETTURA', 'TUTTO'),
+        script.fn_livello_arriva_al_minimo('LETTURA', 'LETTURA'),
+        script.fn_livello_arriva_al_minimo('TUTTO', 'LETTURA'),
+        script.fn_livello_arriva_al_minimo('BLOCCATO', 'LETTURA'),
+        script.fn_livello_arriva_al_minimo(NULL, 'TUTTO'),
+        script.fn_livello_arriva_al_minimo('TUTTO', NULL),
+        script.fn_livello_arriva_al_minimo('BLOCCATO', 'BLOCCATO'),
+        script.fn_livello_arriva_al_minimo('TUTTO', 'BLOCCATO'),
+        script.fn_livello_arriva_al_minimo(NULL, 'BLOCCATO')),
+    'f t t f f f t t f',   -- concat_ws su boolean stampa t/f
+    '3) fn_livello_arriva_al_minimo: LETTURA non basta a TUTTO, basta a LETTURA; al minimo BLOCCATO (senza tetto) arriva ogni livello; NULL vale no (enum TUTTO < LETTURA < BLOCCATO)');
 
 SELECT is(
     concat_ws(' ',
@@ -212,28 +236,39 @@ SELECT is(
                         WHEN 'fn_get_user_object_permissions_map' THEN
                              s ~ 'script\.fn_get_permessi_effettivi_oggetti\s*\(' AND s !~ 'user_override_oggetti\s'
                         WHEN 'fn_get_permessi_effettivi_azioni' THEN
-                             s ~ 'script\.fn_area_consente_azione\s*\(' AND s !~ '<='
+                             s ~ 'script\.fn_livello_arriva_al_minimo\s*\(' AND s !~ '<='
                         WHEN 'fn_get_permessi_effettivi_oggetti' THEN
                              s ~ 'script\.fn_livello_con_tetto_area\s*\(' AND s !~* 'greatest'
+                        -- La catena d'area e il confronto col minimo (20261223-41 … -50).
+                        WHEN 'fn_resolve_livello_area' THEN
+                             s ~ 'script\.fn_get_permessi_effettivi_aree\s*\(' AND s !~ 'user_override_aree\s'
+                        WHEN 'fn_get_user_permissions_map' THEN
+                             s ~ 'script\.fn_get_permessi_effettivi_aree\s*\(' AND s !~ 'user_override_aree\s'
+                        WHEN 'fn_guard_livello' THEN
+                             s ~ 'script\.fn_livello_arriva_al_minimo\s*\(' AND s !~ 'v_livello\s*[<>]'
+                        WHEN 'fn_guard_livello_area' THEN
+                             s ~ 'script\.fn_livello_arriva_al_minimo\s*\(' AND s !~ 'v_livello\s*[<>]'
                     END AS ok
                FROM pg_proc p
                CROSS JOIN LATERAL (SELECT regexp_replace(p.prosrc, '--[^\n]*', '', 'g') AS s) t
               WHERE p.pronamespace = 'script'::regnamespace
                 AND p.proname IN ('fn_check_azione_processo', 'fn_get_user_actions_map',
                                   'fn_resolve_livello_oggetto', 'fn_get_user_object_permissions_map',
-                                  'fn_get_permessi_effettivi_azioni', 'fn_get_permessi_effettivi_oggetti')) x),
+                                  'fn_get_permessi_effettivi_azioni', 'fn_get_permessi_effettivi_oggetti',
+                                  'fn_resolve_livello_area', 'fn_get_user_permissions_map',
+                                  'fn_guard_livello', 'fn_guard_livello_area')) x),
     NULL,
-    '5) sede unica: resolver e mappe leggono i building block, che chiamano le due regole senza riscriverle');
+    '5) sede unica: resolver, mappe e guard leggono i building block, che chiamano le due regole senza riscriverle');
 
 SELECT is(
     (SELECT string_agg(p.proname || '=' || p.prosecdef::text || '/'
                        || has_function_privilege('zeroerp_app', p.oid, 'EXECUTE')::text, ',' ORDER BY p.proname)
        FROM pg_proc p
       WHERE p.pronamespace = 'script'::regnamespace
-        AND p.proname IN ('fn_area_consente_azione', 'fn_livello_con_tetto_area',
+        AND p.proname IN ('fn_livello_arriva_al_minimo', 'fn_livello_con_tetto_area',
                           'fn_get_permessi_effettivi_azioni', 'fn_get_permessi_effettivi_oggetti')),
-    'fn_area_consente_azione=false/true,fn_get_permessi_effettivi_azioni=false/true,'
-    || 'fn_get_permessi_effettivi_oggetti=false/true,fn_livello_con_tetto_area=false/true',
+    'fn_get_permessi_effettivi_azioni=false/true,fn_get_permessi_effettivi_oggetti=false/true,'
+    || 'fn_livello_arriva_al_minimo=false/true,fn_livello_con_tetto_area=false/true',
     '6) i quattro nuovi sono INVOKER e l''app li esegue');
 
 -- ============================================================
@@ -242,12 +277,18 @@ SELECT is(
 INSERT INTO config.user_override_azioni (auth_user_id, azione_id, abilitata, motivo)
 SELECT pg_temp.op('A'), ap.id, true, 'Fixture pgTAP'
   FROM config.azioni_processo ap
- WHERE ap.permission_codename IN ('pgtap_tetto_scrive', 'pgtap_tetto_legge');
+ WHERE ap.permission_codename IN ('pgtap_tetto_scrive', 'pgtap_tetto_legge', 'pgtap_tetto_libera');
 
 SELECT pg_temp.area(pg_temp.op('A'), 'vendite', 'BLOCCATO');
 
 SELECT is(pg_temp.az(pg_temp.op('A'), 'pgtap_tetto_scrive'), 'false/false/true',
     '7) (a) area BLOCCATO + override che abilita: negata, e limitata dall''area');
+
+-- Stessa area chiusa, stesso override: l'azione senza tetto vale. «Senza tetto» non
+--   e' «per tutti»: B, che non ce l'ha abilitata, resta negato (e non «limitato»).
+SELECT is(pg_temp.az(pg_temp.op('A'), 'pgtap_tetto_libera') || ' ' || pg_temp.az(pg_temp.op('B'), 'pgtap_tetto_libera'),
+    'true/true/false false/false/false',
+    '7-bis) azione senza tetto (minimo BLOCCATO): sotto l''area BLOCCATO vale per chi ce l''ha abilitata, non e'' limitata; chi non ce l''ha resta negato');
 
 SELECT pg_temp.area(pg_temp.op('A'), 'vendite', 'LETTURA');
 
@@ -396,6 +437,112 @@ SELECT throws_like(
     $$ SELECT dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM _t_fix), 'pgtap_tetto_scrive') $$,
     '%chiusa da un override d''area del test%',
     '24) ...e non scavalca un override d''area scritto dal test: RAISE');
+
+-- ============================================================
+-- 24-a … 24-d Cio' che il catalogo non ha, o ha ritirato: negato a tutti
+-- ============================================================
+CREATE FUNCTION pg_temp.una(p_user integer, p_codename text) RETURNS text LANGUAGE sql STABLE
+AS $$
+    SELECT format('%s|%s|%s|%s', COALESCE(e.attivo::text, 'fuori'), e.abilitata_specifica, e.abilitata, e.limitata_da_area)
+      FROM script.fn_get_permessi_effettivi_azioni(p_user, p_codename) e
+$$;
+
+SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_codename_che_non_esiste')
+    || ' ' || script.fn_check_azione_processo(pg_temp.op('S'), 'pgtap_codename_che_non_esiste')::text,
+    'fuori|f|f|f false',
+    '24-a) super admin, codename fuori catalogo: negata, e non per l''area');
+
+-- Un'azione che nessuno ha: si puo' ritirare.
+INSERT INTO config.azioni_processo (area_id, permission_codename, descrizione, livello_minimo_area, attivo)
+SELECT af.id, 'pgtap_tetto_ritirata', 'Fixture pgTAP tetto d''area', 'TUTTO', false
+  FROM config.aree_funzionali af WHERE af.schema_db = 'vendite';
+
+SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_tetto_ritirata')
+    || ' ' || script.fn_check_azione_processo(pg_temp.op('S'), 'pgtap_tetto_ritirata')::text,
+    'false|f|f|f false',
+    '24-b) super admin, azione ritirata: negata, e la riga dice attivo = false');
+
+SELECT is(script.fn_resolve_livello_area(pg_temp.op('S'), 'pgtap_area_che_non_esiste')::text
+    || '|' || script.fn_resolve_livello_area(pg_temp.op('S'), 'vendite')::text,
+    'BLOCCATO|TUTTO',
+    '24-c) super admin: BLOCCATO su un''area che il catalogo non ha, TUTTO su una che ha');
+
+UPDATE config.azioni_processo SET attivo = true WHERE permission_codename = 'pgtap_tetto_ritirata';
+SELECT is(pg_temp.una(pg_temp.op('S'), 'pgtap_tetto_ritirata'), 'true|t|t|f',
+    '24-d) riaccesa, il super admin la ha di nuovo');
+
+-- L'oggetto: l'area la dice fn_area_di_oggetto, e qui non e' in config.aree_funzionali.
+SELECT is(
+    script.fn_resolve_livello_oggetto(pg_temp.op('S'), 'pgtap_area_che_non_esiste', 'pgtap_ogg', NULL)::text
+    || '|' || (SELECT e.livello_specifico::text || '/' || e.livello::text
+                 FROM script.fn_get_permessi_effettivi_oggetti(pg_temp.op('S'), 'pgtap_area_che_non_esiste', 'pgtap_ogg') e)
+    || '|' || script.fn_resolve_livello_oggetto(pg_temp.op('A'), 'pgtap_area_che_non_esiste', 'pgtap_ogg', NULL)::text
+    || '|' || script.fn_resolve_livello_oggetto(pg_temp.op('S'), NULL, 'pgtap_ogg', NULL)::text
+    || '|' || pg_temp.codice_di(format($q$ SELECT script.fn_guard_livello(%s, 'pgtap_area_che_non_esiste', 'pgtap_ogg', 'LETTURA') $q$, pg_temp.op('S')))
+    || '|' || script.fn_resolve_livello_oggetto(pg_temp.op('S'), 'vendite', 'pgtap_non_a_catalogo', NULL)::text,
+    'BLOCCATO|BLOCCATO/BLOCCATO|BLOCCATO|BLOCCATO|E_PERMESSO_NEGATO|TUTTO',
+    '24-j) oggetto con l''area fuori catalogo: BLOCCATO a super admin e operatore, il guard rifiuta; fuori da area_model_overrides vale la sua area');
+
+-- ============================================================
+-- 24-e … 24-i L'area spenta: chiusa a tutti, super admin compreso
+--   L'area nasce spenta coi suoi figli: i trigger che lo vietano sono differiti, e il
+--   caso vive dentro la transazione. Cosi' si prova la regola dei permessi, non loro.
+-- ============================================================
+SET CONSTRAINTS ALL DEFERRED;
+
+INSERT INTO config.aree_funzionali (codice, codice_interno, descrizione, schema_db, attivo)
+VALUES ('pgtap_spenta', 'PGTAP_SPENTA', 'Fixture pgTAP area spenta', 'pgtap_spenta', false);
+
+INSERT INTO config.azioni_processo (area_id, permission_codename, descrizione, livello_minimo_area)
+SELECT af.id, v.codename, 'Fixture pgTAP area spenta', v.minimo::config.livello_accesso
+  FROM config.aree_funzionali af,
+       (VALUES ('pgtap_spenta_tetto', 'TUTTO'), ('pgtap_spenta_libera', 'BLOCCATO')) v(codename, minimo)
+ WHERE af.schema_db = 'pgtap_spenta';
+
+INSERT INTO config.area_model_overrides (app_label, model_name, area_id)
+SELECT 'pgtap_app', 'pgtap_spenta_ogg', af.id
+  FROM config.aree_funzionali af WHERE af.schema_db = 'pgtap_spenta';
+
+INSERT INTO config.user_override_azioni (auth_user_id, azione_id, abilitata, motivo)
+SELECT pg_temp.op('A'), ap.id, true, 'Fixture pgTAP'
+  FROM config.azioni_processo ap
+ WHERE ap.permission_codename IN ('pgtap_spenta_tetto', 'pgtap_spenta_libera');
+
+SELECT pg_temp.area(pg_temp.op('A'), 'pgtap_spenta', 'TUTTO');
+SELECT pg_temp.oggetto(pg_temp.op('A'), 'pgtap_spenta_ogg', 'TUTTO');
+
+SELECT is(script.fn_resolve_livello_area(pg_temp.op('A'), 'pgtap_spenta')::text
+    || '|' || script.fn_resolve_livello_area(pg_temp.op('S'), 'pgtap_spenta')::text,
+    'BLOCCATO|BLOCCATO',
+    '24-e) area spenta: BLOCCATO all''operatore con l''override TUTTO e al super admin');
+
+SELECT is(
+    (SELECT string_agg(pg_temp.az(pg_temp.op(o.sigla), c.codename), ' ' ORDER BY o.sigla, c.codename)
+       FROM (VALUES ('A'), ('S')) o(sigla),
+            (VALUES ('pgtap_spenta_libera'), ('pgtap_spenta_tetto')) c(codename)),
+    'false/false/false false/false/false false/false/false false/false/false',
+    '24-f) le azioni dell''area spenta: negate a tutti e due, anche quella senza tetto, e non limitate');
+
+SELECT is(pg_temp.ogg(pg_temp.op('A'), 'pgtap_spenta_ogg') || ' ' || pg_temp.ogg(pg_temp.op('S'), 'pgtap_spenta_ogg'),
+    'BLOCCATO/BLOCCATO/false BLOCCATO/BLOCCATO/false',
+    '24-g) l''oggetto dell''area spenta: BLOCCATO a tutti e due, anche con l''override sull''oggetto');
+
+SELECT ok(NOT jsonb_exists(script.fn_get_user_permissions_map(pg_temp.op('S')), 'pgtap_spenta')
+      AND jsonb_exists(script.fn_get_user_permissions_map(pg_temp.op('S')), 'vendite'),
+    '24-h) la mappa delle aree dice lo stesso: l''area spenta non c''e'', quella accesa si''');
+
+UPDATE config.aree_funzionali SET attivo = true WHERE schema_db = 'pgtap_spenta';
+
+SELECT is(
+    (SELECT string_agg(script.fn_resolve_livello_area(pg_temp.op(o.sigla), 'pgtap_spenta')::text
+              || ' ' || pg_temp.az(pg_temp.op(o.sigla), 'pgtap_spenta_tetto')
+              || ' ' || pg_temp.ogg(pg_temp.op(o.sigla), 'pgtap_spenta_ogg'), '; ' ORDER BY o.sigla)
+       FROM (VALUES ('A'), ('S')) o(sigla)),
+    'TUTTO true/true/false TUTTO/TUTTO/false; TUTTO true/true/false TUTTO/TUTTO/false',
+    '24-i) riaccesa l''area, tutto torna a tutti e due');
+
+-- I figli sono in regola con l'area accesa: i vincoli tornano immediati.
+SET CONSTRAINTS ALL IMMEDIATE;
 
 -- ============================================================
 -- 25-26 Il contesto (in coda: cambia la veste di sessione)

@@ -9,6 +9,7 @@
 --   vendite.fn_get_or_create_commessa          (20260831-16)
 --   vendite.fn_assegna_numero_documento        (20260831-55 — la lunghezza dal registro)
 --   Piano: brief-db-registri-di-numerazione-emittente-e-trasloco, §3.6
+-- rev 2026-12-25 (brief-db-progressivo-numerico-sui-documenti, D-PN-6): il test 7 spegne il registro di una seconda azienda senza commesse; la commessa non si stacca piu' dal suo registro.
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): la bolla in bozza da dbops.fn_pgtap_crea_ddt_senza_ordine (p_data 2101-12-20), l'ordine confermato da dbops.fn_pgtap_crea_ordine_con_righe; restano a mano il cambio di data prima dell'emissione (il caso del test 2), la commessa e il registro spento.
 -- rev 2026-10-20 (brief-db-grammatica-unica-documenti §13, 2c/2d): la famiglia della bolla e' DDT_VENDITA.
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito): il reso in bozza dal builder dbops.fn_pgtap_crea_reso; resta scritta la conferma dal verbo vendite.fn_conferma_reso, perche' e' il passo che numera (8-9).
@@ -306,53 +307,26 @@ SELECT is(
 -- ⭐ E' il fail-closed nuovo, e va provato che sia RUMOROSO: un emittente
 --   configurato a meta' deve fermare la creazione con una frase, non produrre
 --   un documento senza numero che si scopre molto piu' tardi.
--- ⚠️ Si spegne il registro invece di cancellarlo: la FK dalle commesse
---   esistenti lo tratterrebbe, e `attivo = false` e' comunque il modo in cui
---   un registro si ritira davvero.
--- ⛔ E si spegne in DUE PASSI, «figli prima, padre poi»: il test 5) ha appena
---   fatto girare il contatore, quindi su quel registro c'e' una riga ATTIVA in
---   vendite.registri_fatturazione_progressivi e dbops.trgfn_prevent_deactivate_if_children
---   rifiuta di spegnere il padre. Non e' un intralcio da aggirare: e' il
---   presidio che impedisce di ritirare un sezionale lasciandogli sotto un
---   contatore vivo — e il rimedio e' quello che il messaggio stesso indica.
-CREATE TEMP TABLE tmp_num_reg_cmm AS
-SELECT r.id AS registro_id
-  FROM vendite.registri_fatturazione r
- WHERE r.famiglia_documento = 'COMMESSA'
-   AND r.emittente_soggetto_ruolo_id = (SELECT emittente_sr_id FROM tmp_num_refs);
-
-UPDATE vendite.registri_fatturazione_progressivi p
-   SET attivo = false
- WHERE p.registro_id IN (SELECT registro_id FROM tmp_num_reg_cmm);
-
--- ⛔ E DAL 2026-09-02 I PASSI SONO TRE, non due. `vendite.commesse` ha
---   guadagnato `registro_id` (changeSet 20260902-07) e l'automazione ATTIVO ha
---   montato il SETTIMO guard di disattivazione da sola, a partire dalla FK: le
---   commesse gia' numerate su questo registro lo trattengono.
--- ⚠️ E qui non c'e' un «figli prima»: `vendite.commesse` NON ha la colonna
---   `attivo`, quindi il guard cade nel ramo dell'ESISTENZA — ne basta UNA
---   qualsiasi, e spegnerla non e' un'opzione. L'unico modo di liberare il padre
---   e' STACCARLE.
--- ⭐ Il caso piu' stretto e' che il test se lo procura da solo: il 5) ha appena
---   creato una commessa su QUESTO registro, quindi senza questa riga il file si
---   blocca su cio' che ha appena fatto.
--- ⚠️ Lo stacco vive dentro la transazione che il file annulla: non tocca il
---   database oltre il ROLLBACK, ed e' fixture, non un rimedio di dominio. Nella
---   realta' un registro che ha numerato una commessa non si spegne piu' — ed e'
---   la durezza che script.fn_check_registro_disattivabile ora DICHIARA prima
---   del click (motivo HA_COMMESSE, changeSet 20260902-12).
-UPDATE vendite.commesse cm
-   SET registro_id = NULL
- WHERE cm.registro_id IN (SELECT registro_id FROM tmp_num_reg_cmm);
+-- ⚠️ Si spegne il registro invece di cancellarlo: `attivo = false` e' il modo in
+--   cui un registro si ritira davvero.
+-- ⛔ E si spegne quello di un'azienda che NON ha ancora commesse: un registro che
+--   ne ha numerata una non si spegne piu' (script.fn_check_registro_disattivabile,
+--   HA_COMMESSE), e la commessa non si stacca dal suo registro, che e' identita'
+--   (lucchetto di colonna, 20261225-09). Quindi qui il mondo e' un secondo, coi
+--   registri vergini: nessun contatore e nessun documento da mettere da parte.
+CREATE TEMP TABLE _az2 AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az2)); END $ctx$;
+CREATE TEMP TABLE _m2 AS SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP num senza registro');
 
 UPDATE vendite.registri_fatturazione r
    SET attivo = false
- WHERE r.id IN (SELECT registro_id FROM tmp_num_reg_cmm);
+ WHERE r.famiglia_documento = 'COMMESSA'
+   AND r.emittente_soggetto_ruolo_id = (SELECT emittente_soggetto_ruolo_id FROM _m2);
 
 PREPARE num_commessa_senza_registro AS
 SELECT vendite.fn_get_or_create_commessa(
-           p_billing_account_id => (SELECT billing_account_id FROM tmp_num_refs),
-           p_utility_id         => (SELECT utility_id FROM tmp_num_refs),
+           p_billing_account_id => (SELECT billing_account_id FROM _m2),
+           p_utility_id         => (SELECT utility_id FROM _m2),
            p_force_new          => true);
 
 SELECT throws_ok(
@@ -360,6 +334,9 @@ SELECT throws_ok(
     'P0001',
     NULL,
     '7) Senza registro COMMESSA attivo la commessa non nasce, e lo dice');
+
+-- Il resto del file torna sull'azienda di prima.
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _az)); END $ctx$;
 
 -- =========================================================
 -- 8/9) ⭐ IL RESO — l'ultimo dei quattro, e il piu' scoperto

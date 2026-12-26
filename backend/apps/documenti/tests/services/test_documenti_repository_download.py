@@ -18,6 +18,7 @@
 #   4-ter. list_documenti_per_sorgente_passa_la_ricerca_al_bb
 #   5. get_documento_generato_returns_row_or_none
 #   6. get_documento_generato_with_scope_passes_anyarray
+#   6b. get_documento_generato_sorgente_per_uid
 #   7. get_documento_generato_file_principale_filtra_is_principale_e_limit_1
 #   8. get_documento_generato_file_principale_returns_none_when_no_match
 # ------------------------------------------------------------
@@ -29,6 +30,11 @@ from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
 from apps.documenti.db.documenti_repository import DocumentiRepository
+
+# La sorgente (a chiave id) dentro cui si legge il documento generato.
+_SORGENTE: dict[str, Any] = {
+    "sorgente_tipo_id": 10, "sorgente_id": 100, "sorgente_uid": None,
+}
 
 
 # Scopo: Cursor mock con context manager + sequenza programmata di execute.
@@ -236,7 +242,7 @@ class GetDocumentoGeneratoTests(TestCase):
         )
         mocked_factory.return_value = cursor_ok
         row = DocumentiRepository().get_documento_generato(
-            99, emittente_ids_scope=None,
+            99, **_SORGENTE, emittente_ids_scope=None,
         )
         self.assertEqual(row, {"id": 99, "uid": "uid-x"})
 
@@ -248,7 +254,7 @@ class GetDocumentoGeneratoTests(TestCase):
         mocked_factory.return_value = cursor_none
         self.assertIsNone(
             DocumentiRepository().get_documento_generato(
-                999, emittente_ids_scope=[1, 2],
+                999, **_SORGENTE, emittente_ids_scope=[1, 2],
             ),
         )
 
@@ -265,12 +271,35 @@ class GetDocumentoGeneratoTests(TestCase):
         mocked_factory.return_value = cursor
 
         DocumentiRepository().get_documento_generato(
-            99, emittente_ids_scope=[11],
+            99, **_SORGENTE, emittente_ids_scope=[11],
         )
         sql, params = cursor.execute.call_args_list[0].args
         self.assertIn("d.id = %s", sql)
         self.assertIn("d.emittente_fiscale_id = ANY(%s)", sql)
-        self.assertEqual(params, [99, [11]])
+        self.assertIn("d.sorgente_tipo_id = %s", sql)
+        self.assertIn("d.sorgente_id = %s", sql)
+        # Una riga del documento e' della stessa sorgente: la riga non filtra.
+        self.assertNotIn("d.sorgente_riga IS NULL", sql)
+        self.assertEqual(params, [10, 100, 99, [11]])
+
+    # 6b. la chiave della sorgente e' l'uid -> si filtra sull'uid, non sull'id.
+    @patch("apps.documenti.db.documenti_repository.connection.cursor")
+    def test_get_documento_generato_sorgente_per_uid(self, mocked_factory) -> None:
+        cursor = _mk_cursor(
+            fetchone_results=[None],
+            descriptions=[_columns("id")],
+            fetchall_results=[[]],
+        )
+        mocked_factory.return_value = cursor
+        uid = "0190b000-0000-0000-0000-000000000042"
+
+        DocumentiRepository().get_documento_generato(
+            99, sorgente_tipo_id=10, sorgente_id=None, sorgente_uid=uid,
+            emittente_ids_scope=None,
+        )
+        sql, params = cursor.execute.call_args_list[0].args
+        self.assertIn("d.sorgente_uid = %s::uuid", sql)
+        self.assertEqual(params, [10, uid, 99])
 
 
 class GetDocumentoGeneratoFilePrincipaleTests(TestCase):

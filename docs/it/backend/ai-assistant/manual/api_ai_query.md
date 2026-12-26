@@ -19,13 +19,16 @@ POST delega a `ai_assistant_service.query()` che orchestra il flusso completo: v
 - Body:
   - `message` (string, obbligatorio) — messaggio in linguaggio naturale, max 2000 caratteri
   - `conversation_id` (string UUID, opzionale) — ID conversazione esistente per mantenere il contesto intra-sessione; se omesso, viene creata una nuova conversazione
+  - `confirmation_id` (string UUID, solo con `__confirm__`/`__cancel__`) — la proposta a cui si risponde
 
 #### Protocollo di conferma delle scritture
 
 Quando l'LLM chiede un tool che scrive, il service esegue solo l'anteprima e restituisce in `actions` una voce `{"type": "confirm", "label", "confirmation_id"}`. Il client risponde con una seconda POST sulla stessa rotta:
 
-- `{"message": "__confirm__", "conversation_id": "<id>"}` — esegue l'operazione in attesa per quella conversazione;
-- `{"message": "__cancel__", "conversation_id": "<id>"}` — la annulla.
+- `{"message": "__confirm__", "conversation_id": "<id>", "confirmation_id": "<id proposta>"}` — esegue **quella** proposta;
+- `{"message": "__cancel__", "conversation_id": "<id>", "confirmation_id": "<id proposta>"}` — la annulla.
+
+Una risposta può portare **più** proposte: ognuna si conferma o si annulla per conto suo. Una proposta si consuma una volta sola, prima di essere eseguita: una seconda conferma, anche contemporanea, o una senza `confirmation_id` riceve «Nessuna operazione in attesa di conferma.» e non esegue niente.
 
 I due messaggi riservati valgono solo insieme a `conversation_id` e saltano la validazione del messaggio. L'esito è sempre un `200` con il testo in `response` (es. «Operazione annullata.», «Nessuna operazione in attesa di conferma.», «Operazione non piu' consentita: permessi non sufficienti.», o il messaggio d'errore dell'esecuzione); `actions` è vuoto.
 
@@ -63,7 +66,7 @@ I due messaggi riservati valgono solo insieme a `conversation_id` e saltano la v
 | `actions[].type` | string | `navigate` oppure `confirm` |
 | `actions[].label` | string | Testo del link o riepilogo dell'operazione da confermare, gia' localizzato |
 | `actions[].route` | object | Solo per `navigate`: oggetto compatibile con Vue Router `router.push()` |
-| `actions[].confirmation_id` | string | Solo per `confirm` (senza `route`): id della conferma pendente; si conferma con `__confirm__` (vedi §Protocollo di conferma) |
+| `actions[].confirmation_id` | string | Solo per `confirm` (senza `route`): id della conferma pendente; si rimanda con `__confirm__` (vedi §Protocollo di conferma) |
 | `has_more` | boolean | `true` se il loop tool si e' fermato per limite di iterazioni o di tempo (risposta parziale) |
 
 ### Errori:
@@ -85,7 +88,7 @@ Un errore del provider AI non è un errore HTTP: la risposta è `200` con un tes
 - **Le letture non scrivono, e lo garantisce il DB**: ogni tool di lettura e l'anteprima di ogni tool di scrittura girano in `transazione_sola_lettura`; una scrittura tentata li' dentro fallisce con `25006`. Fuori restano l'esecuzione confermata e l'INSERT in `dbops.ai_query_log`.
 - Il loop tool_call ha un limite di 8 iterazioni (`MAX_TOOL_ITERATIONS`) e un tempo massimo complessivo di 30 secondi (`MAX_TOOL_LOOP_TIMEOUT`). Al superamento di uno dei due restituisce risposta parziale con `has_more: true`.
 - La conversazione in-memory ha un TTL di 15 minuti (configurabile via `AI_CONVERSATION_TTL`). Dopo la scadenza, il `conversation_id` non e' piu' valido e viene creata una nuova conversazione.
-- **Conferme di scrittura durabili in cache** (`django.core.cache` → Redis in prod): le conferme pendenti sopravvivono tra i worker gunicorn, con TTL nativo di 5 minuti. Chiave per scope `(conversazione, owner_user_id, owner_identita_id)`: una conferma per conversazione (un nuovo preview sovrascrive) e isolamento sicurezza nella chiave (un altro owner non vede/annulla la conferma altrui).
+- **Conferme di scrittura durabili in cache** (`django.core.cache` → Redis in prod): le conferme pendenti sopravvivono tra i worker gunicorn, con TTL nativo di 5 minuti. Chiave `(owner_user_id, owner_identita_id, conversazione, confirmation_id)`: una voce per proposta (dal 2026-12-25; prima l'ultimo preview sovrascriveva, e la conferma del primo eseguiva il secondo) e isolamento sicurezza nella chiave (un altro owner non vede/annulla la conferma altrui).
 - Il system prompt non contiene mai dati dal database — solo vocabolario e regole operative; i dati arrivano come `tool_result`. ⚠️ Questo è **igiene** (riduce injection diretta e invenzioni), **non** una protezione contro la prompt injection: per il modello `tool_result` e system prompt sono lo stesso flusso. La difesa vera è il *blast radius* — permessi + RLS + conferma sulle scritture (vedi [guida AI §4](../../../guide/integrazione-ai.md)).
 - Ogni interazione viene loggata in `dbops.ai_query_log` con `request_id`, strumenti chiamati, token consumati e durata. Il logging delle **letture** è best-effort (un errore non blocca la risposta); per le **scritture confermate** è **affidabile** (`reliable=True`): se l'audit fallisce viene emesso un **alert ERROR** (l'audit è anche il sistema di rilevamento anomalie). Retention via framework `dbops` cleanup (`cleanup_at`, regola `*all` 30gg default).
 - L'endpoint richiede `area_funzionale = ai_assistant` nel sistema permessi (`ZeroERPPermission`), in **lettura**: `post_accesso = "view"`, perche' una domanda e' una lettura anche se viaggia in una POST. Basta `LETTURA` per entrare; `BLOCCATO` risponde 403.

@@ -147,6 +147,11 @@ SELECT is(
           --   dichiarazione. ⚠️ Il flag e' della LISTA, non dell'operatore:
           --   l'unico attore multi-emittente resta il super admin.
           'anagrafiche.operatori',
+          -- ⭐ 2026-12-21 — brief-db-reseller §6.6.13: una riga per soggetto e
+          --   azienda. Il biglietto e' la colonna «Azienda» (campo_sorgente
+          --   `emittente_ragione_sociale`, attiva e visibile nel preset),
+          --   collaudata a video da Tid prima di accendere il flag.
+          'anagrafiche.resellers',
           -- ⭐ 2026-09-19 — D-4 di Tid, stesso brief: ogni email e' spedita per
           --   conto di UN emittente (o di nessuno: le righe `SISTEMA`, cella
           --   vuota), e su «Tutti» il super admin ne vede di aziende diverse.

@@ -1,44 +1,41 @@
-## 📘 Documentazione Concettuale – View `script.vw_stradario_esteso`
+## 📘 Documentazione Concettuale – Vista `script.vw_stradario_esteso`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-Approfondimento tabelle:   
+> Approfondimento tabelle:
 >
-[config.stradario_generale](/dbzero/config/tabelle/stradario_generale)   
-> [config.toponomastica](/dbzero/config/tabelle/toponomastica)   
-> [config.stati](/dbzero/config/tabelle/stati)   
+> * [config.stradario_generale](/dbzero/config/tabelle/stradario_generale) — la via senza località
+> * [config.toponomastica](/dbzero/config/tabelle/toponomastica) — il toponimo della via
+> * [config.stati](/dbzero/config/tabelle/stati) — lo stato del toponimo
 >
-Approfondimento view:   
+> Approfondimento viste:
 >
-[script.vw_indirizzo_completo](/dbzero/script/views/vw_indirizzo_completo)    
-
-
-La view **`script.vw_stradario_esteso`** offre una rappresentazione denormalizzata delle vie, combinando i dati base di **`stradario_generale`** con le relative informazioni di tipologia toponomastica e stato, per semplificare le query di indirizzo.
+> * [script.vw_indirizzo_completo](/dbzero/script/views/vw_indirizzo_completo) — la vista che la legge
+>
+> Guide:
+>
+> * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — stradario e gerarchia geografica
 
 ---
+
 ### 🎯 Scopo Principale
-* **Aggregazione logica**: unire in un’unica sorgente i dati di via, toponomastica e stato, evitando join ripetuti nei client e nelle applicazioni.
-* **Pulizia dati**: fornire alias chiari (`id_via`, `id_toponomastica`, `tipo_toponimo`, `sigla_stato`, `nome_strada`) per facilitare l’interpretazione dei risultati.
-* **Performance**: ridurre il carico di join runtime raggruppando più tabelle in un’unica view materializzata (se necessario).
+
+La via generale con il suo toponimo e lo stato del toponimo, e il nome composto «toponimo nome»
+(`indirizzo_generale`).
 
 ---
 
+### Un mattone di `vw_indirizzo_completo`
 
-### Vantaggi Operativi
+La vista non ha lettori diretti nel backend: la legge `script.vw_indirizzo_completo`, che compone
+l'indirizzo intero. Mostra tutte le vie generali, comprese quelle di un toponimo disattivato; lo
+stato è vuoto quando il toponimo non ne indica uno.
 
-* **Sviluppo semplificato**: i client possono accedere a tutti i dettagli di via con una singola query.
-* **Flessibilità**: la view può essere indicizzata o materializzata per scenari ad alto carico di lettura.
-* **Coerenza terminologica**: garantisce che la costruzione di `indirizzo_generale` sia uniforme in tutte le parti dell’applicazione.
-
----
-
-### 🔖 Commento sulla View
-
-```sql
-COMMENT ON VIEW script.vw_stradario_esteso
-  IS 'View che estende stradario_generale con dati di toponomastica e stato, "indirizzo_generale" = tipo_toponimo || nome_strada';
-```
+Il nome composto unisce toponimo e nome della via così come sono scritti: non è la forma
+normalizzata (`indirizzo_normalizzato`) che usano le ricerche.
 
 ---
 
-> **“`vw_stradario_esteso` è lo strumento ideale per ottenere in un colpo solo tutte le informazioni essenziali di una via, facilitando integrazioni e reportistica.”**
+{% include-markdown "signature-core.md" %}

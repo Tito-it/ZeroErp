@@ -1,6 +1,8 @@
 # Mappa Concentrica — Stato dello Sviluppo ZeroERP
 
-> **Ultimo aggiornamento**: 10 dicembre 2026 — tutte le misure del documento valgono a questa data.
+> **Ultimo aggiornamento**: 22 dicembre 2026 (la mail del documento stampato è fatta, collaudata e archiviata: esce dai
+> previsti, l'[analisi](dev/work-done/2026/analisi-email-documenti-stampati.md)) — le misure del documento valgono al 10
+> dicembre 2026.
 >
 > Documento vivo. Aggiornare ad ogni milestone significativa.
 >
@@ -644,7 +646,7 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
 
 | Cosa | Dove sta | Stato |
 | --- | --- | --- |
-| **Il reseller** | [brief DB](dev/work-in-progress/brief-db-reseller.md) | Aperto, non iniziato: il codice senza generatore, il legame col billing account senza periodo, il reseller della fattura preso dal legame più vecchio. Deciso il 2026-12-16: un reseller per billing account, come colonna, e il ritiro con una data; decisioni tutte prese, aspetta il via di Tid |
+| **Fornitore, venditore e distributore per azienda** | [brief DB](dev/work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md) | Aperto, non iniziato: una riga per azienda, come il reseller. È il residuo del [brief del reseller](dev/work-done/2026/brief-db-reseller.md), chiuso il 2026-12-21 |
 | **Il cliente: i temi aperti** | [temi](dev/work-in-progress/clienti-temi-aperti.md) | Aperto, non iniziato: subentro e disdetta dall'applicazione (le funzioni DB ci sono, nessuno le chiama), il conto padre, le azioni sul cliente |
 
 #### Fatturazione elettronica, interfaccia e AI
@@ -668,7 +670,6 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
   che promuove le sue astrazioni da *proposte* a *contratti* (manifesto §7)
 - **ORARIO e CONSUMO del contratto in commessa** (G-4 del brief del canone): le ore lavorate aspettano il timesheet, i consumi le letture. Il canone è fatto; la voce D31 del registro resta aperta per loro
 - **Rettifiche prezzi (DB-L4)**: motore delta + canali manuale/automatico
-- **La mail del documento stampato**: decisa, riparte dal primo giro a DB. [Analisi](dev/work-in-progress/analisi-email-documenti-stampati.md)
 - **Provider di autenticazione esterni** (OAuth, il [piano](dev/work-in-progress/piano-autenticazione-provider-esterni-oauth.md)): il secondo fattore è fatto, i provider no
 - **Upload file allegati pratiche** (storage filesystem/object storage)
 - **Fatturazione elettronica SDI**: payload pronto; il builder XML e la persistenza dell'esito sono da scrivere, e il blocco `2.4 DatiPagamento` dipende dalle rate, che ora esistono. Nessun documento vivo, quindi non è «In corso»

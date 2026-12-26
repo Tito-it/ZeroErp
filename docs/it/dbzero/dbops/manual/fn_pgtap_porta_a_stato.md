@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_porta_a_stato`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -80,7 +80,7 @@ Una testata con la porta di cui la fixture non conosce il verbo si ferma.
   rivisitare uno stato. A parità di lunghezza vince il percorso con gli id di stato minori: una
   scelta fissa, non quella del piano.
 * **L'azione** che un passaggio chiede viene **concessa** all'operatore del contesto prima del
-  passo: la fixture porta lo stato, non prova il permesso.
+  passo, se non ce l'ha già: la fixture porta lo stato, non prova il permesso. A un super admin non scrive niente.
 * **Ogni passo** passa dai controlli veri: righe presenti, aliquote, prezzi autorizzati,
   emettibilità. Un documento che non si potrebbe confermare la fixture non lo conferma, e il
   test lo scopre lì, con il motivo vero.
@@ -140,6 +140,8 @@ Esce con i vincoli **richiusi** (`IMMEDIATE`), come ogni helper di fixture.
   avvenuto solleva, invece di restituire lo stato di prima.
 * 2026-12-16 — la versione di listino ha il solo passaggio dell'attivazione
   (`brief-db-listino-versione-chiusa-dalle-date`).
+* 2026-12-25 — l'azione si concede solo a chi non ce l'ha: uno smoke che chiama la fixture fuori da una transazione
+  annullata, come super admin, lasciava a ogni giro un super admin finto e un'eccezione inutile.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.fn_chiudi_legame_distinta`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -85,7 +85,9 @@ Un legame **senza prezzi** da toccare chiede solo il permesso sul catalogo, e ne
 * `E_PARAMETRO_INVALIDO` — legame o data mancanti.
 * `E_PERMESSO_NEGATO` — manca il livello TUTTO sul catalogo, o sui listini quando ci sono prezzi.
 * `E_BOM_LEGAME_NOT_FOUND` — il legame non esiste.
-* `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` — campo `valido_al`: ciò che vieta.
+* `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` — campo `valido_al`: un prezzo comincia dopo la fine.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — campo `valido_al`: prezzi in listini di aziende che chi chiude non vede; il motivo completo,
+  `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, lo leggono il SUPER_ADMIN che ha scelto un'azienda di lavoro e i processi.
 * `E_BOM_CHIUSURA_CON_PREZZI` — campo `valido_al`: la conferma manca o non corrisponde; valori componente, kit,
   numero di prezzi e di versioni; bersaglio il kit.
 * Dal guard della distinta: `E_BOM_LEGAME_CHIUSO`, `E_BOM_CHIUSURA_RETROATTIVA`.

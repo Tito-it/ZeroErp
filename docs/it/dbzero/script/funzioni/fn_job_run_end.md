@@ -30,6 +30,28 @@ BEGIN
     FROM maintenance.job_run_log l
    WHERE l.id = p_id;
 
+  -- ⛔ Una corsa che non esiste non si chiude, e il silenzio sarebbe
+  --   il guasto peggiore: zero righe aggiornate e il lucchetto della
+  --   corsia tenuto fino alla fine della connessione. Si rilascia
+  --   PRIMA di sollevare: il lucchetto di sessione non segue il
+  --   ROLLBACK, e chi ha passato la chiave lo possiede (lo ha preso
+  --   fn_job_run_start). Se non lo possiede, pg_advisory_unlock
+  --   risponde false con un avviso, e non tocca il lucchetto d'altri.
+  -- ⚠️ TECNICO, come la corsa saltata: lo produce solo un chiamante
+  --   rotto (un id perso o sbagliato).
+  IF NOT FOUND THEN
+    IF p_lock_key IS NOT NULL THEN
+      PERFORM pg_advisory_unlock(script.fn_chiave_lucchetto_job_run(p_lock_key));
+    END IF;
+    PERFORM script.fn_log_and_raise_error(
+        'database',
+        'script.fn_job_run_end',
+        'E_JOB_RUN_NON_TROVATA',
+        jsonb_build_object('job_run_id', p_id, 'lock_key', p_lock_key),
+        NULL::uuid,
+        coalesce(p_id::text, 'NULL'));
+  END IF;
+
   -- ⛔ Una corsa SALTATA non si chiude. Non ha
   --   fatto lavoro e nasce gia' chiusa, senza esito (CHECK
   --   chk_job_run_log_saltata): chiuderla le scriverebbe un esito
@@ -72,13 +94,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_job_run_end(p_id bigint, p_ok boolean, p_message text, p_rows_affected bigint, p_error_code text, p_error_detail text, p_meta jsonb, p_lock_key text, p_sqlstate text)
-IS 'Chiude una corsa aperta da script.fn_job_run_start: esito, messaggio, righe toccate, errore e meta; rilascia il
-lucchetto di sessione della corsia (la chiave la da'' script.fn_chiave_lucchetto_job_run) solo se questo flusso
-lo possiede, cioe'' se la riga era ancora aperta. SECURITY DEFINER con search_path fisso: e'' la porta di
-scrittura del giornale per chi non ha UPDATE su maintenance.job_run_log. Rifiuta una corsa SALTATA
-(E_JOB_RUN_SALTATA_NON_CHIUDIBILE, TECNICO): non ha fatto lavoro e nasce chiusa senza esito, e chiuderla le
-scriverebbe un esito. Chi riceve acquired = false salta il lavoro e non chiama questa funzione. p_sqlstate e'' lo
-SQLSTATE di un errore passato dal database; p_error_code e'' il codice del backend.';
+IS 'Chiude una corsa aperta da script.fn_job_run_start: esito, messaggio, righe toccate, errore e meta; rilascia il lucchetto di sessione della corsia (la chiave la da'' script.fn_chiave_lucchetto_job_run) solo se questo flusso lo possiede, cioe'' se la riga era ancora aperta. SECURITY DEFINER con search_path fisso: e'' la porta di scrittura del giornale per chi non ha UPDATE su maintenance.job_run_log. Rifiuta una corsa SALTATA (E_JOB_RUN_SALTATA_NON_CHIUDIBILE, TECNICO): non ha fatto lavoro e nasce chiusa senza esito, e chiuderla le scriverebbe un esito. Chi riceve acquired = false salta il lavoro e non chiama questa funzione. Rifiuta una corsa che non esiste (E_JOB_RUN_NON_TROVATA, TECNICO), dopo aver rilasciato il lucchetto della corsia se riceve la chiave: il lucchetto di sessione non segue il ROLLBACK, e la corsia non resta chiusa fino alla fine della connessione. p_sqlstate e'' lo SQLSTATE di un errore passato dal database; p_error_code e'' il codice del backend.';
 ```
 
 </div>

@@ -82,7 +82,7 @@ BEGIN
     -- (trigger _z90_ricalcola_padre -> SUM figli) in violazione del CHECK.
     -- rev 2026-10-29 (20261029-42, G-0-ter): anche l'ADESIONE, che il prezzo
     -- non lo ha: il kit aderito prende prezzo e componenti dal listino.
-    IF v_tipo_eccezione IN ('ESCLUSIONE', 'ADESIONE') THEN RETURN 0; END IF;
+    IF NOT vendite.fn_tipo_eccezione_porta_prezzo(v_tipo_eccezione) THEN RETURN 0; END IF;
 
     -- No-op su riga a consumo senza quantita fissa
     IF v_qta_padre IS NULL THEN RETURN 0; END IF;
@@ -203,7 +203,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_contratto_riga_componenti_init(p_riga_id bigint, p_emittente_sr_id bigint, p_data_riferimento date, p_componenti_overrides jsonb)
-IS 'Inizializza componenti BoM per riga contratto. rev 2026-08-07, tre correzioni dal quarto lato (brief §18.3/§19.4): (1) riga inesistente -> E_CONTRATTO_RIGA_NON_TROVATA (897) invece di E_PARAMETRO_INVALIDO, 400 su un 404; (2) componente obbligatorio con prezzo override zero -> E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO, che gia'' esisteva: e'' una regola di dominio, non un parametro malformato, e il suo messaggio nomina il COMPONENTE quindi cambia anche il valore variadico; (3) tolto l''handler EXCEPTION WHEN SQLSTATE P0001, che inghiottiva SETTE codici diversi del resolver listini e li ri-sollevava tutti come listino mancante, perdendo il codice strutturato originale.';
+IS 'Crea i componenti di una riga di contratto il cui articolo e'' un kit, uno per ogni voce della distinta in vigore alla data di riferimento (catalogo.fn_distinta_alla_data), e rende quanti ne ha creati. Rende 0, senza creare niente, se l''articolo non e'' un kit, se la riga non porta un prezzo proprio (vendite.fn_tipo_eccezione_porta_prezzo: ADESIONE ed ESCLUSIONE), se la riga non ha quantita'' o se ha gia'' dei componenti. Il prezzo di un componente e'' quello di p_componenti_overrides (chiave: l''id dell''articolo componente; letto da vendite.fn_componente_override), altrimenti quello del listino col kit come contesto (vendite.fn_resolve_prezzo_listino_v2). Un errore del listino passa col suo codice. Errori: E_PARAMETRO_INVALIDO (riga o emittente mancanti), E_CONTRATTO_RIGA_NON_TROVATA, E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO (override a zero su un componente obbligatorio), E_DOC_COMPOSITO_BOM_VUOTA (nessuna voce in vigore alla data). Gemella: vendite.fn_offerta_eccezione_componenti_init. SECURITY INVOKER.';
 ```
 
 </div>

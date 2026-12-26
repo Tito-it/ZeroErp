@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.storico_scope_policy`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,7 +37,7 @@ nel codice. Una riga per madre, con chiave schema e tabella.
 
 ---
 
-### ⭐ Sei strade verso lo stesso fatto
+### ⭐ Cinque strade verso lo stesso fatto, e due eccezioni
 
 | `modo` | Che cosa dice | Che cosa c'è in `colonna` |
 | --- | --- | --- |
@@ -46,10 +46,12 @@ nel codice. Una riga per madre, con chiave schema e tabella.
 | `BA` | la riga porta un billing account, che ha **esattamente un** emittente | la colonna del billing account |
 | `COPPIA` | la riga porta la coppia (istanza, utility) di un billing account: si prende l'emittente del billing account di quella coppia | i due nomi, «istanza,utility», separati da una virgola |
 | `PADRE` | la riga è un satellite: si risale al padre e si continua sulla **riga di mappa del padre**, anche per più salti | la FK verso il padre; padre in `padre_schema` e `padre_tabella` |
+| `RISERVATO` | la madre è protetta, ma la sua riga può essere di **più aziende** insieme: non se ne congela nessuna. La shadow si arma, e senza un emittente la legge solo chi non ha restrizioni; `ragione` dice perché | vuota |
 | `NESSUNO` | la madre non è protetta: la shadow non si arma, e `ragione` dice perché | vuota |
 
-⭐ Il valore che si congela è sempre uno solo, un `emittenti_fiscali.id`: i sei modi sono sei
-modi di arrivarci, non sei cose diverse. Ogni modo ha una sua forma, e un vincolo la impone:
+⭐ Il valore che si congela è sempre uno solo, un `emittenti_fiscali.id`: i primi cinque modi sono
+cinque strade per arrivarci. `RISERVATO` è per ciò che di aziende ne ha più d'una, come gli indirizzi
+e i conti di un ruolo cliente: sceglierne una nasconderebbe la storia alle altre. Ogni modo ha una sua forma, e un vincolo la impone:
 le colonne che un modo non usa devono restare vuote.
 
 ---
@@ -69,7 +71,7 @@ digest settimanale, che deve restare vuota. Il pgTAP verifica anche che la mappa
 la colonna dichiarata esiste, la FK verso il padre punta davvero a quel padre, ogni catena arriva
 a un emittente e non gira in cerchio.
 
-⛔ Una riga `NESSUNO` deve dire **perché**, in almeno quaranta caratteri: «la tabella non ha la row
+⛔ Una riga `NESSUNO` o `RISERVATO` deve dire **perché**, in almeno quaranta caratteri: «la tabella non ha la row
 level security», non «TODO». La data di registrazione è l'orologio del debito.
 
 ---
@@ -121,6 +123,8 @@ la shadow armata quelle versioni non le vede nessun operatore.
 * 2026-11-08 — perde `tx_id`, `data_update` e `user_update`, che nessun trigger scriveva: la tabella
   la scrive solo la migrazione, dal CSV (regola dello scrittore, `automazione-db.md` §1.1;
   `brief-db-revisione-dbops`, giro 7-bis). Esce dal registro `dbops.marcatori_automazione_debito`.
+* 2026-12-26 — arriva il modo `RISERVATO` (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13): primi adottanti
+  `anagrafiche.indirizzi` e `anagrafiche.soggetti_ruoli_conti_bancari`.
 
 ---
 

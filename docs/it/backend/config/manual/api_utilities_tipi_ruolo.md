@@ -32,7 +32,7 @@ fornitori/clienti) per i parametri di fatturazione utility-specifici.
 | PATCH | `/api/v1/config/utilities-tipi-ruolo/<id>/` | Aggiorna `attivo` |
 | GET | `/api/v1/config/utilities-tipi-ruolo/<id>/usage/` | Emittenti che usano la matrice |
 
-Tutti gli endpoint sono riservati agli amministratori (`AdminAPIView` → `IsAdminZeroERP`): binding `SUPER_ADMIN` o superuser Django. Altrimenti `403` `E_ACCESSO_RISERVATO_ADMIN`.
+Tutti gli endpoint sono riservati agli amministratori (`AdminAPIView` → `IsAdminZeroERP`): binding `SUPER_ADMIN` attivo. Altrimenti `403` `E_ACCESSO_RISERVATO_ADMIN`.
 
 ### Query params lista
 
@@ -154,7 +154,7 @@ emittenti per ruoli diversi da Emittente Fiscale).
   `script.fn_guard_utility_tipo_ruolo` fail-closed, dal 2026-11-27).
 - Validita' temporale (`valido_dal/al`): non gestita da questo CRUD (fuori
   scope per la prima iterazione, default DB applicato).
-- Permessi: binding `SUPER_ADMIN` o superuser (`403` `E_ACCESSO_RISERVATO_ADMIN`).
+- Permessi: binding `SUPER_ADMIN` (`403` `E_ACCESSO_RISERVATO_ADMIN`).
 
 ## Codici errore
 

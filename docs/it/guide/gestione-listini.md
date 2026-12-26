@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -396,9 +396,19 @@ Quando l'operatore inserisce una riga su articolo composito CASO A:
    `origine_prezzo = 'MANUALE'`. L'UI mostra un warning e l'operatore
    digita il prezzo a mano (richiede L1, vedi §6).
 3. Il `prezzo_unitario` della riga padre e' **readonly** lato UI e
-   ricalcolato automaticamente da un trigger DB come
-   `SUM(prezzo_componente × coeff_qta_snapshot)`. Cambia ad ogni
-   modifica di componenti.
+   ricalcolato automaticamente da un trigger DB a ogni modifica dei
+   componenti, contando solo quelli attivi
+   ([script.fn_ricalcola_prezzo_padre_da_componenti](/dbzero/script/funzioni/fn_ricalcola_prezzo_padre_da_componenti)):
+   * tutti i componenti hanno un prezzo → la somma di prezzo del
+     componente per coefficiente;
+   * anche un solo componente è senza prezzo (succede sul DDT, dove un
+     kit può viaggiare senza vendersi) → il prezzo del kit è **vuoto**,
+     non la somma degli altri: un prezzo parziale sarebbe sbagliato;
+   * nessun componente attivo → zero.
+
+   Con il prezzo il trigger scrive anche la **provenienza**: origine
+   `COMPONENTI` (il prezzo sta su ciascun componente) e nessun listino.
+   Quando il prezzo è vuoto, l'origine resta vuota anche lei.
 4. Al push commessa, il `BoMComponentExpander` legge direttamente i
    prezzi gia' fissati su `<sorgente>_righe_componenti` — **senza
    ri-chiamare il resolver**. Snapshot pricing immutabile
@@ -471,7 +481,7 @@ Il badge UI mostra l'origine del prezzo (`PROMO` / `CONTRATTO_OVERRIDE` /
 `CONTRATTO_LISTINO` / `CATEGORIA` / `LISTINO_BUNDLE` / `MANUALE` / `COMPONENTI`, elenco
 unico in `vendite.fn_origine_prezzo_ammessa`) e il delta eventuale.
 
-L2 (limite sconto/maggiorazione %) è attivo: vedi `VENDITE_MAX_SCONTO_PCT` / `VENDITE_MAX_MAGGIORAZIONE_PCT` in `config.parameters` e l'endpoint diagnostico `GET /vendite/pricing/limiti-utente/`.
+L2 (limite sconto/maggiorazione %) è attivo: vedi `VENDITE_MAX_SCONTO_PCT` / `VENDITE_MAX_MAGGIORAZIONE_PCT` in `config.parameters` e l'endpoint diagnostico `GET /vendite/pricing/limiti-utente/`. I due limiti sono soglie di autorizzazione: i loro override, anche quello personale, li imposta solo un super admin.
 
 ### 6.1 L1/L2/L3 sui componenti BoM CASO A
 
@@ -507,10 +517,15 @@ Dal 2026-09-24 un solo componente attivo PENDING o REJECTED blocca
 l'uscita dalla bozza e l'accettazione del documento sorgente (es.
 preventivo → EMESSO e → ACCETTATO): lo decide
 [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati),
-chiesto dal guard di transizione di ogni documento. La
-modifica della struttura del componente PENDING e' bloccata da
-`trgfn_<sorgente>_righe_componenti_guard_pending` (simmetrico al guard
-della riga padre).
+chiesto dal guard di transizione di ogni documento.
+
+Un componente PENDING non si modifica (`E_COMPONENTE_PREZZO_PENDENTE`),
+come la riga padre in attesa. Il guard è uno solo per righe e componenti di
+tutti i documenti,
+[script.trgfn_righe_guard_pending](/dbzero/script/funzioni/trgfn_righe_guard_pending):
+in attesa passano l'esito, la pratica e i metadati, e ogni altra colonna è ferma,
+provenienza del prezzo compresa (versione e riga di listino, contesto del
+resolver). Una colonna nuova nasce ferma.
 
 ### 6.2 L3 — Workflow approvazione out-of-policy
 

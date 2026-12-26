@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.sistema_codici`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 La tabella **`config.sistema_codici`** definisce le regole per la generazione automatica di codici alfanumerici (clienti, soggetti, fornitori, vettori, istanze di utility, pratiche, preventivi, contratti, offerte commerciali, lotti di fatturazione).
 
@@ -35,6 +35,11 @@ La tabella **`config.sistema_codici`** definisce le regole per la generazione au
   Booleano che, se **true**, indica che il codice numerico è generato tramite una sequenza di database; se **false**, occorre gestire manualmente l’incremento.
 * **`schema_tabella`**, **`nome_tabella`**, **`nome_colonna`**
   Identificano la tabella e la colonna a cui si applica la numerazione e servono per calcolare il nome sequenza automatico `<schema>.<tabella>_<colonna>_seq`.
+  ⭐ Una tabella ha **un generatore solo**: la coppia `schema_tabella`, `nome_tabella` è unica, perché la funzione e il
+  trigger generati portano il nome della tabella. Le righe senza tabella non si contendono niente.
+* **`lunghezza_numero`**
+  Le cifre della parte numerica. Quando il numero non ci sta più, la generazione si ferma con
+  `E_CODICE_CIFRE_ESAURITE` invece di tagliarlo e ripetere un codice già dato: si alza questo valore.
 
 ---
 
@@ -122,7 +127,9 @@ contatore *deve* essere per azienda o la sigla **mente**.
 Per ogni documento che passa ai registri, **in quest'ordine**:
 
 1. la tabella guadagna `registro_id` (nullable: il documento in bozza il registro
-   non ce l'ha ancora);
+   non ce l'ha ancora) e `progressivo bigint`, il numero nudo che il motore
+   restituisce: il generatore lo scrive insieme al numero, e i due hanno il loro
+   lucchetto in `dbops.automation_lock_columns`;
 2. ⛔ **il vincolo di unicità guadagna `registro_id` nello STESSO passo**, e
    **prima** che esca il primo numero nuovo. È l'unico errore che non degrada ma
    **ferma**: due aziende che ripartono entrambe da 1 e una violazione di indice

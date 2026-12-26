@@ -1,6 +1,6 @@
 # Guida — Configurazione, Personalizzazione e Responsività delle Liste
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: amministratori del sistema (SUPER_ADMIN), tenant admin
 > con azioni `ui_preset_manage` / `ui_permesso_manage`, operatori finali
@@ -177,7 +177,11 @@ accesso** specifico per profilo accesso:
 * `TUTTO` → la colonna è visibile, personalizzabile ed esportabile
 * `LETTURA` → la colonna è visibile a video ma **non esce nell'export**
 * `BLOCCATO` → la colonna è completamente nascosta: non arriva alla lista, non appare
-  nella modale di personalizzazione, non esce nell'export e la ricerca libera non ci cerca
+  nella modale di personalizzazione, non esce nell'export e la ricerca libera non ci cerca.
+  Il valore **non parte dal server**: non è solo nascosto a video. E per quella colonna non si
+  ordina, nemmeno chiedendolo all'API: l'ordine delle righe direbbe il valore. Restano i filtri
+  della pagina, che seguono i permessi della pagina e non quelli di colonna. Vale per le righe della lista;
+  la scheda dell'entità segue i permessi di area e di oggetto
 
 Senza permessi la colonna vale `TUTTO`, tranne le colonne `sensibile`, che senza un
 permesso valgono `BLOCCATO`: per loro il permesso è un **lasciapassare** (si concede
@@ -291,6 +295,11 @@ preferenza.
 Accessibile a **tenant admin** con azione di processo `ui_preset_manage`
 oppure `ui_permesso_manage`, e a SUPER_ADMIN. Ogni tab compare a chi ha
 l'azione corrispondente.
+
+**Che cosa si governa con le due azioni.** Il preset di un'**azienda** lo vede e lo cambia solo
+chi vede quell'azienda. I preset di **sistema** e di **ruolo**, e i **permessi di colonna**, sono
+invece di tutta l'installazione: chi ha l'azione li cambia per ogni azienda. Le due azioni si danno
+quindi a chi amministra per tutti.
 
 Header: **Select "Lista corrente"** — sceglie su quale lista
 operare. Tutti i tab sotto si aggiornano di conseguenza.
@@ -433,6 +442,7 @@ la cella (`CellaConfigurabile`), a meno che la view non fornisca uno slot
 | `yesno` | etichetta **Sì / No** (building block `SiNoTag`); `null` resta vuoto | ⭐ **è la resa di un booleano in lista**: una colonna booleana è una riga di `ui.lista_colonna` con questo formato, non uno slot riscritto nella view. Un `tipo_dato = boolean` **senza** formato prende la stessa resa, così un booleano dimenticato non esce mai come `true`/`false` grezzi |
 | `predefinito` | la puntina del predefinito (building block `PredefinitoSegno`) sulla voce scelta; sul falso e sul `null` niente | ⭐ **è la resa del booleano che dice quale voce è la scelta fra le altre** (il magazzino predefinito, il modello di documento, la porta principale dell'azienda): una sola per gruppo, quindi non un «Sì» su una riga e un «No» su tutte le altre. L'export scrive comunque «Sì»/«No» (aggiornato il 2026-12-04) |
 | `natura_doc` | la natura del documento come tag (`NaturaDocTag`) | |
+| `allegati` | la graffetta col numero degli allegati (building block `AllegatiSpia`); a zero niente | per una colonna numerica che conta gli allegati di una voce, come la colonna «Allegati» della lista delle mail. L'export scrive il numero (dal 2026-12-21) |
 | *(vuoto o altro)* | il valore com'è | |
 
 #### 5.2.2 Vincoli automatici e colonne composte
@@ -495,6 +505,10 @@ L'operatore vede ogni lista personalizzabile con due affordance:
   Le colonne arrivate nel catalogo dopo l'ultimo salvataggio sono contate e
   segnalate come nuove. Quali colonne restano fissate a sinistra lo decidono il
   preset e il tipo di colonna, non la modale.
+* **Bordo destro dell'intestazione** — si trascina per allargare o stringere la colonna; il doppio
+  clic la adatta al contenuto delle righe a video. Se lo spazio finisce, le altre colonne passano
+  nella riga che si espande: la barra orizzontale non compare mai. La larghezza è la stessa della
+  modale, e resta temporanea finché non si salva da lì. Sugli schermi touch si usa la modale.
 * **Intestazione delle colonne** — un clic ordina la lista per quella colonna. Il giro è lo stesso
   per ogni colonna, date comprese: primo clic crescente, secondo decrescente, terzo toglie
   l'ordinamento scelto e la lista torna a quello del preset, con l'intestazione di partenza di nuovo
@@ -731,7 +745,7 @@ Luca (profilo "Tecnico") apre la stessa lista:
 
 | Ruolo | Pagina admin operativa | Pagina admin tecnica | Personalizzazione personale |
 | --- | --- | --- | --- |
-| **SUPER_ADMIN** | ✓ (bypass) | ✓ | ✓ |
+| **SUPER_ADMIN** | ✓ | ✓ | ✓ |
 | **Tenant admin** con `ui_preset_manage` | ✓ (tab Preset) | ✗ | ✓ |
 | **Tenant admin** con `ui_permesso_manage` | ✓ (tab Permessi) | ✗ | ✓ |
 | **Operatore standard** | ✗ | ✗ | ✓ |
@@ -740,9 +754,10 @@ Le azioni di processo `ui_preset_manage` e `ui_permesso_manage` si concedono a u
 profilo come ogni altra azione di processo: la decisione è del tenant, che sceglie a
 chi delegare la gestione di preset e permessi (vedi
 [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni)).
+Che cosa vale per tutta l'installazione e che cosa per la sola azienda è nel §4.
 
-Il super-admin **bypassa** i controlli sulle azioni: entra in entrambe le pagine e
-modifica tutto. ⚠️ Il **livello di colonna** (§2.4) invece non ha eccezioni: lo
+Il super-admin ha **tutte le azioni** non ritirate delle aree accese: entra in entrambe
+le pagine e modifica tutto. ⚠️ Il **livello di colonna** (§2.4) invece non ha eccezioni: lo
 calcola il database sui profili di chi guarda, e una colonna `sensibile` senza un
 permesso concesso a un suo profilo non la vede nemmeno il super-admin.
 

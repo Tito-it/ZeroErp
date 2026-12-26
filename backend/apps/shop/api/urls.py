@@ -19,7 +19,7 @@ from apps.shop.api.views_attivazione import (
 urlpatterns = [
     # §13.7 B1: attivazione shop customer (INVITO o CROSS).
     path(
-        "attivazione/validate/<str:token>/",
+        "attivazione/validate/",
         AttivazioneShopValidateView.as_view(),
         name="shop-attivazione-validate",
     ),

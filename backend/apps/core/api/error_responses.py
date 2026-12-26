@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from django.db import IntegrityError
 from django.http import JsonResponse
 from rest_framework import exceptions as drf_exceptions
 from rest_framework.views import exception_handler as drf_default_handler
@@ -51,10 +52,12 @@ def exception_to_error_response(exc: Exception) -> JsonResponse:
         )
     else:
         logger.warning(
-            "api_exception[biz] code=%s http=%s message=%s",
+            "api_exception[biz] code=%s http=%s message=%s%s",
             api_error.code,
             status_code,
             api_error.message,
+            # Il testo di PostgreSQL, che al client non esce.
+            f" causa={exc.__cause__}" if isinstance(exc.__cause__, IntegrityError) else "",
         )
     payload = {"error": api_error.to_dict()}
     meta = _build_meta()

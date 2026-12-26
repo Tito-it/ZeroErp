@@ -19,6 +19,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useTabEvents } from '../../core/composables/useTabEvents'
+import { extractFileName } from '../../core/utils/download'
 import { SORGENTE_CLIENT_MAP } from '../api/documentiPerSorgente'
 
 const STORE_NAME = 'documenti-per-sorgente'
@@ -133,22 +134,3 @@ export const useDocumentiPerSorgenteStore = defineStore(STORE_NAME, () => {
     listFiles, aggiungiAllegati, downloadFile, ristampaFedele,
   }
 }, { userScoped: true })
-
-
-// Scopo: Estrae `filename` da un Content-Disposition. Helper standalone
-//        per non dipendere da pacchetti esterni. Gestisce sia
-//        `filename="x.pdf"` sia `filename*=UTF-8''x.pdf` (RFC 5987).
-//        axios espone gia' `response.headers` come oggetto plain-object
-//        case-insensitive: niente `.get()` Headers-API.
-function extractFileName(response) {
-  const cd = response.headers?.['content-disposition']
-  if (!cd) return null
-  // Cerco filename*=UTF-8''... (RFC 5987) prima di filename="..."
-  const m1 = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(cd)
-  if (m1) {
-    try { return decodeURIComponent(m1[1].trim()) } catch { /* fallback */ }
-  }
-  const m2 = /filename="?([^";]+)"?/i.exec(cd)
-  if (m2) return m2[1].trim()
-  return null
-}

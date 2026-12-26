@@ -18,7 +18,7 @@ from apps.core.services.fan_out import FanOutRunLogger, messaggio_eccezione, run
 from apps.core.services.service_errors import ServiceError
 from apps.core.api.payload_validators import optional_bool
 from apps.vendite.db.commesse_repository import CommesseRepository
-from apps.vendite.db.pipeline_repository import LottoContext, VenditePipelineRepository
+from apps.vendite.db.pipeline_repository import TIPO_FONDO_DEFAULT, LottoContext, VenditePipelineRepository
 # Il vocabolario dell'esito di esecuzione dentro un lotto — specchio del CHECK
 # di tabella. Vive con le altre liste chiuse del dominio (`DASH_COMPETENZA_STADI`,
 # `TIPO_GRUPPO_ONERI`, …): una sede sola, e chi scrive e chi legge la usano
@@ -1036,7 +1036,7 @@ class PipelineStepExecutor:
         dry_run: bool,
     ) -> None:
         # Genera/aggiorna source fondi su tutte le fatture del lotto.
-        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or "F_F_ADD_ACC")
+        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or TIPO_FONDO_DEFAULT)
         self._run_validated_task(
             task=task,
             fn_name=fn_name,
@@ -1062,7 +1062,7 @@ class PipelineStepExecutor:
         dry_run: bool,
     ) -> None:
         # Applica i fondi source alle fatture del lotto.
-        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or "F_F_ADD_ACC")
+        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or TIPO_FONDO_DEFAULT)
         self._run_validated_task(
             task=task,
             fn_name=fn_name,
@@ -1613,7 +1613,9 @@ class PipelineStepExecutor:
     #    rende innocuo il secondo giro.
     # Scopo: Task `consuma_plafond_lotto` (step DEFINITIVA, `I4` / `P5`):
     #        consuma il plafond dei titoli IVA sulle fatture del lotto e spezza
-    #        le righe che il titolo copre solo in parte.
+    #        le righe che il titolo copre solo in parte. Se l'IVA di una riga
+    #        cambia, rifa' riepilogo, totali e rate della sua fattura (K-19):
+    #        in questo step non c'e' un altro task che lo faccia.
     #
     # ⛔ VA PRIMA DI `numera_fatture`, e non e' una preferenza: li' la fattura e'
     #    ancora `EMESSA`, e il guard di congelamento legge lo stato VIVO. Dopo,
@@ -1648,9 +1650,9 @@ class PipelineStepExecutor:
             #    lavorato affatto.
             logging.getLogger(__name__).info(
                 "pipeline.consuma_plafond_lotto lotto_id=%s fatture=%s "
-                "righe_spezzate=%s movimenti=%s restituzioni=%s",
+                "righe_spezzate=%s movimenti=%s restituzioni=%s ricalcolate=%s",
                 lotto_id, esito["fatture"], esito["righe_spezzate"],
-                esito["movimenti"], esito["restituzioni"],
+                esito["movimenti"], esito["restituzioni"], esito["ricalcolate"],
             )
 
         self._run_validated_task(

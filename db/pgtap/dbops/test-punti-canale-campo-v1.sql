@@ -5,7 +5,7 @@
 --   contesto operatore non cambierebbe una riga del risultato, e metterlo
 --   darebbe l'impressione che la RLS qui sia esercitata, che sarebbe falso.
 -- pgtap-runner: owner
--- pgtap-runner-motivo: i test 3..19 CREANO uno schema di prova e funzioni
+-- pgtap-runner-motivo: i test 3..22 CREANO due schemi di prova e funzioni
 --   plpgsql (in transazione, poi annullata) perche' un criterio si prova
 --   COSTRUENDO i casi. E' DDL piu' CREATE FUNCTION: il ruolo applicativo non
 --   ne fa e non ne deve fare. Stesso criterio del gemello
@@ -21,10 +21,13 @@
 --                           20261103-01..03 (il codice negli argomenti del
 --                           trigger, t.17-18 — D24),
 --                           20261208-81 (il primo motivo e le check senza
---                           motivi, t.19)
+--                           motivi, t.19),
+--                           20261224-01 (la sorgente di motivi dal contratto,
+--                           t.20-21),
+--                           20261224-02 (il building block fn_motivo_*, t.22)
 -- Brief: brief-be-presidio-ui-action-e-canale-campi §2, §3-bis.4, §4, §4-bis, §4-ter
 --
--- Indice test (plan 19):
+-- Indice test (plan 22):
 --   1) ⛔ LA SANATURA NON SI DISFA: i 27 guard sanati il 21-09 e le 8 funzioni
 --      del 22-09 portano ancora il canale (IN_CHIAMATA, chiave campo) per i
 --      loro codici — un corpo riemesso da uno YAML stantio qui diventa rosso
@@ -72,6 +75,22 @@
 --      motivi non aggiunge al primo motivo una riga senza codice; da sola,
 --      il ramo cieco resta visibile (20261208-81, COSTRUITO — la forma di
 --      vendite.fn_documento_riga_scambia, che il 09-12 faceva rosso il 2)
+--  20) ⭐ LA SORGENTE DAL CONTRATTO (20261224-01): una funzione che non si
+--      chiama fn_check_* ma dichiara in uscita `motivi jsonb` e' una sorgente
+--      di motivi — i suoi, e quelli della check a cui delega — e chi ne
+--      solleva il primo si lega a tutti (COSTRUITO — la forma di
+--      vendite.fn_recupero_fatture_insieme col verbo
+--      vendite.fn_recupera_numeri_fatture, che il 24-12 faceva rosso il 2)
+--  21) ⛔ IL CONTRATTO, non il nome: una funzione con lo stesso nome in un
+--      altro schema, che restituisce jsonb senza la colonna `motivi`, non e'
+--      una sorgente, e chi ne solleva il primo motivo resta un ramo cieco
+--      (COSTRUITO)
+--  22) ⭐ IL BUILDING BLOCK fn_motivo_* (20261224-02): una funzione che
+--      costruisce UN motivo e lo restituisce a una check, che lo accoda ai
+--      suoi, e' una sorgente — la check ne eredita il codice, e chi solleva il
+--      primo motivo della check si lega anche a quello (COSTRUITO — la forma
+--      di script.fn_motivo_fatture_legami_fermano con
+--      script.fn_check_fatture_recuperabili)
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⛔ IL PROBLEMA, E PERCHE' NON SI VEDE.
@@ -102,7 +121,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(19);
+SELECT plan(22);
 
 -- ============================================================
 -- I casi costruiti — da qui in giu' si semina
@@ -397,6 +416,108 @@ BEGIN
 END
 $f$;
 
+-- 20) ⭐ la sorgente dal CONTRATTO (20261224-01): una domanda che restituisce
+--     i motivi in una colonna d'uscita `motivi jsonb`, accanto ad altro. Ne
+--     costruisce uno suo e accoda quelli di una check (la delega).
+CREATE FUNCTION pgtap_c2.fn_pgtap_domanda(p_x int)
+RETURNS TABLE (liberabile boolean, motivi jsonb) LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb := '[]'::jsonb;
+BEGIN
+    IF p_x = 0 THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice', 'E_PGTAP_DOMANDA_SUO',
+            'reason', 'SUO',
+            'dettaglio', p_x,
+            'valori', jsonb_build_array(p_x::text));
+    END IF;
+    v_motivi := v_motivi || pgtap_c2.fn_check_pgtap_canale(p_x);
+    liberabile := (v_motivi = '[]'::jsonb);
+    motivi     := v_motivi;
+    RETURN NEXT;
+END
+$f$;
+
+-- il verbo: legge la domanda in FROM e ne solleva il primo motivo. Nel suo
+--   corpo non c'e' nessuna fn_check_*.
+CREATE FUNCTION pgtap_c2.fn_primo_motivo_dalla_domanda(p_x int) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+    v_d record;
+BEGIN
+    SELECT d.* INTO v_d FROM pgtap_c2.fn_pgtap_domanda(p_x) AS d;
+    PERFORM script.fn_raise_primo_motivo_se_presente('dbops', 'pgtap', v_d.motivi, NULL, NULL::uuid);
+END
+$f$;
+
+-- 21) ⛔ lo stesso NOME in un altro schema, SENZA il contratto: restituisce
+--     jsonb e basta. Non e' una sorgente, anche se costruisce un motivo.
+-- ⚠️ Un secondo schema: nello stesso, due funzioni dallo stesso nome non si
+--   distinguono dal testo di chi le chiama.
+CREATE SCHEMA pgtap_c2b;
+
+CREATE FUNCTION pgtap_c2b.fn_pgtap_domanda(p_x int)
+RETURNS jsonb LANGUAGE plpgsql AS $f$
+BEGIN
+    RETURN jsonb_build_array(jsonb_build_object(
+        'codice', 'E_PGTAP_OMONIMA',
+        'reason', 'OMONIMA'));
+END
+$f$;
+
+CREATE FUNCTION pgtap_c2b.fn_primo_motivo_dall_omonima(p_x int) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb;
+BEGIN
+    v_motivi := pgtap_c2b.fn_pgtap_domanda(p_x);
+    PERFORM script.fn_raise_primo_motivo_se_presente('dbops', 'pgtap', v_motivi, NULL, NULL::uuid);
+END
+$f$;
+
+-- 22) ⭐ il building block fn_motivo_* (20261224-02): costruisce UN motivo,
+--     un oggetto jsonb o NULL, e la check lo accoda ai suoi passando da una
+--     variabile.
+CREATE FUNCTION pgtap_c2.fn_motivo_pgtap_solo(p_x int)
+RETURNS jsonb LANGUAGE plpgsql AS $f$
+BEGIN
+    IF p_x <> 0 THEN
+        RETURN NULL;
+    END IF;
+    RETURN jsonb_build_object(
+        'codice', 'E_PGTAP_MOTIVO_BB',
+        'reason', 'BB',
+        'dettaglio', p_x,
+        'valori', jsonb_build_array(p_x::text));
+END
+$f$;
+
+CREATE FUNCTION pgtap_c2.fn_check_pgtap_col_motivo(p_x int)
+RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb := '[]'::jsonb;
+    v_uno    jsonb;
+BEGIN
+    IF p_x < 0 THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice', 'E_PGTAP_CHECK_SUO',
+            'reason', 'SUO');
+    END IF;
+    v_uno := pgtap_c2.fn_motivo_pgtap_solo(p_x);
+    IF v_uno IS NOT NULL THEN
+        v_motivi := v_motivi || v_uno;
+    END IF;
+    RETURN v_motivi;
+END
+$f$;
+
+CREATE FUNCTION pgtap_c2.fn_primo_motivo_col_bb(p_x int) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE
+    v_motivi jsonb;
+BEGIN
+    v_motivi := pgtap_c2.fn_check_pgtap_col_motivo(p_x);
+    PERFORM script.fn_raise_primo_motivo_se_presente('dbops', 'pgtap', v_motivi, NULL, NULL::uuid);
+END
+$f$;
+
 -- ⚠️ Le due viste si leggono UNA volta sola, dopo la semina, e le asserzioni
 --   leggono le copie. Sono scansioni di tutto pg_proc (~3,8 s la prima, ~1,1 s
 --   la seconda, misura del 2026-09-26 su dbdev) e un filtro su `funzione` NON
@@ -407,7 +528,7 @@ CREATE TEMP TABLE _punti AS
 SELECT * FROM dbops.vw_punti_canale_campo;
 
 CREATE TEMP TABLE _c2 AS
-SELECT * FROM _punti WHERE funzione LIKE 'pgtap_c2.%';
+SELECT * FROM _punti WHERE funzione ~ '^pgtap_c2b?\.';
 
 CREATE TEMP TABLE _c2_check AS
 SELECT * FROM dbops.vw_funzioni_check_codici WHERE funzione LIKE 'pgtap_c2.%';
@@ -502,7 +623,7 @@ SELECT is(
     (SELECT string_agg(funzione, ', ' ORDER BY funzione)
        FROM _punti
       WHERE via = 'PRIMO_MOTIVO' AND codice IS NULL
-        AND funzione NOT LIKE 'pgtap_c2.%'),
+        AND funzione !~ '^pgtap_c2b?\.'),
     NULL,
     '2. ogni sito che solleva il primo motivo si lega ad almeno un codice: nessun ramo cieco'
 );
@@ -675,7 +796,71 @@ SELECT is(
     '19. una fn_check_* senza motivi accanto a una coi motivi non aggiunge una riga senza codice; da sola, il ramo cieco resta visibile'
 );
 
+-- ============================================================
+-- 20. ⭐ La sorgente di motivi dal CONTRATTO (20261224-01)
+-- ============================================================
+-- Una funzione che dichiara in uscita `motivi jsonb` e' una sorgente come una
+--   fn_check_*: la risalita la riconosce da pg_proc, non dal nome. Il verbo
+--   che ne solleva il primo motivo si lega al motivo SUO e a quelli della
+--   check a cui lei delega; e i suoi codici compaiono come MOTIVO. Prima il
+--   verbo usciva senza codici (vendite.fn_recupera_numeri_fatture nel test 2)
+--   e i motivi della domanda non li leggeva nessuno.
+SELECT is(
+    (SELECT string_agg(coalesce(codice, '(nessuno)') || ':' || coalesce(check_funzioni, '-'), ', '
+                       ORDER BY codice NULLS FIRST)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_primo_motivo_dalla_domanda' AND via = 'PRIMO_MOTIVO')
+    || ' | ' ||
+    (SELECT string_agg(codice, ', ' ORDER BY codice)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_pgtap_domanda' AND via = 'MOTIVO'),
+    'E_PGTAP_DOMANDA_SUO:fn_pgtap_domanda, E_PGTAP_MOTIVO_CON:fn_pgtap_domanda, E_PGTAP_MOTIVO_SENZA:fn_pgtap_domanda'
+    || ' | ' ||
+    'E_PGTAP_DOMANDA_SUO, E_PGTAP_MOTIVO_CON, E_PGTAP_MOTIVO_SENZA',
+    '20. una funzione con `motivi jsonb` in uscita e'' una sorgente di motivi: chi ne solleva il primo si lega al suo e a quelli della check delegata'
+);
+
+-- ============================================================
+-- 21. ⛔ Il contratto, non il nome
+-- ============================================================
+-- Lo stesso nome in un altro schema, senza la colonna `motivi`: la risalita
+--   non la prende per una sorgente, e il sito resta una riga senza codice.
+--   Se questo test diventa rosso, la risalita ha cominciato a legare per nome.
+SELECT is(
+    (SELECT string_agg(coalesce(codice, '(nessuno)') || ':' || coalesce(check_funzioni, '-'), ', '
+                       ORDER BY codice NULLS FIRST)
+       FROM _c2 WHERE funzione = 'pgtap_c2b.fn_primo_motivo_dall_omonima' AND via = 'PRIMO_MOTIVO'),
+    '(nessuno):-',
+    '21. un''omonima senza `motivi jsonb` in uscita non e'' una sorgente: chi ne solleva il primo motivo resta un ramo cieco'
+);
+
+-- ============================================================
+-- 22. ⭐ Il building block fn_motivo_* e' una sorgente (20261224-02)
+-- ============================================================
+-- Un motivo costruito fuori dalla check, in un building block che lo
+--   restituisce da solo: la check lo prende in una variabile e lo accoda. La
+--   risalita lo segue come una delega: il codice e' un MOTIVO della check, e
+--   chi ne solleva il primo si lega anche a lui. Prima il codice restava
+--   NOMINATO nel building block (E_FATTURE_LEGAMI_FERMANO nelle due check
+--   delle fatture).
+SELECT is(
+    (SELECT string_agg(coalesce(codice, '(nessuno)') || ':' || coalesce(check_funzioni, '-'), ', '
+                       ORDER BY codice NULLS FIRST)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_primo_motivo_col_bb' AND via = 'PRIMO_MOTIVO')
+    || ' | ' ||
+    (SELECT string_agg(codice, ', ' ORDER BY codice)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_check_pgtap_col_motivo' AND via = 'MOTIVO')
+    || ' | ' ||
+    (SELECT string_agg(codice || '/' || via, ', ' ORDER BY codice, via)
+       FROM _c2 WHERE funzione = 'pgtap_c2.fn_motivo_pgtap_solo'),
+    'E_PGTAP_CHECK_SUO:fn_check_pgtap_col_motivo, E_PGTAP_MOTIVO_BB:fn_check_pgtap_col_motivo'
+    || ' | ' ||
+    'E_PGTAP_CHECK_SUO, E_PGTAP_MOTIVO_BB'
+    || ' | ' ||
+    'E_PGTAP_MOTIVO_BB/MOTIVO',
+    '22. un building block fn_motivo_* e'' una sorgente: la check che ne accoda il motivo ne eredita il codice, e chi solleva il primo motivo della check si lega anche a quello'
+);
+
 DROP SCHEMA pgtap_c2 CASCADE;
+DROP SCHEMA pgtap_c2b CASCADE;
 
 SELECT * FROM finish();
 

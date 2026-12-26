@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `vendite.vw_dash_fatturazione_contratti`
 
-> **Ultimo aggiornamento**: 1 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -93,6 +93,13 @@ GROUP BY 1, 2;
   `test-vw-dash-backlog-v1.sql`.
 
 Brief: `brief-db-contratto-righe-periodiche-in-commessa` §6.13 (decisioni F-12 … F-15).
+
+---
+
+### Per ordinare per numero: qui sempre vuote
+
+`anno`, `serie` e `progressivo` sono sempre vuote: il contratto prende il codice dal catalogo dei formati, non da un
+registro. Le colonne ci sono perché la union dei documenti le chiede a ogni ramo.
 
 ---
 

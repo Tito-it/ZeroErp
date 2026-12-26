@@ -19,7 +19,7 @@ CREATE OR REPLACE FUNCTION script.fn_check_listino_cambiabile(p_documento charac
 AS $function$
 
 -- ⚠️ Tipi nudi DICHIARATI: p_documento e' un selettore (CONTRATTO |
---   OFFERTA) senza colonna di vocabolario; p_documento_id e' POLIMORFO
+--   OFFERTA_COMMERCIALE); p_documento_id e' POLIMORFO
 --   (l'id di due testate diverse). I conteggi sono calcolati.
 DECLARE
     v_righe      bigint;
@@ -41,8 +41,8 @@ BEGIN
     --      c'era, o sostituito) su un documento con righe attive:
     --      le righe sono state caricate contro il listino di prima;
     --   2. LISTINO_RIMOZIONE_CON_ECCEZIONI — il listino tolto con
-    --      eccezioni OVERRIDE o ESCLUSIONE attive: senza listino
-    --      non vogliono dire niente. Le AGGIUNTE valgono anche
+    --      righe OVERRIDE, ESCLUSIONE o ADESIONE attive: senza
+    --      listino non vogliono dire niente. Le AGGIUNTE valgono anche
     --      senza listino.
     --   Listino invariato: nessun motivo.
     -- Le righe del documento: contratti_righe (contratto_id) per il
@@ -95,6 +95,7 @@ BEGIN
         v_motivi := v_motivi || jsonb_build_array(jsonb_build_object(
             'codice',     'E_DOC_LISTINO_CAMBIO_CON_RIGHE',
             'reason',     'LISTINO_CON_RIGHE',
+            'reason_key', 'vendite.documenti.listino_reason.con_righe',
             'dettaglio',  jsonb_build_object('campo', 'listino_id',
                                              'documento', p_documento,
                                              'documento_id', p_documento_id,
@@ -107,6 +108,7 @@ BEGIN
         v_motivi := v_motivi || jsonb_build_array(jsonb_build_object(
             'codice',     'E_DOC_LISTINO_RIMOZIONE_CON_ECCEZIONI',
             'reason',     'LISTINO_RIMOZIONE_CON_ECCEZIONI',
+            'reason_key', 'vendite.documenti.listino_reason.rimozione_con_eccezioni',
             'dettaglio',  jsonb_build_object('campo', 'listino_id',
                                              'documento', p_documento,
                                              'documento_id', p_documento_id,
@@ -120,7 +122,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_listino_cambiabile(p_documento character varying, p_documento_id bigint, p_listino_da bigint, p_listino_a bigint)
-IS 'Check pura (2026-10-11, brief-db-testata-dopo-emissione §11, R-DB-4 e D-11 di Tid): i motivi per cui il listino di un documento (CONTRATTO: vendite.contratti_righe; OFFERTA: vendite.offerte_commerciali_eccezioni) non puo'' passare da p_listino_da a p_listino_a. ''[]'' = puo''. Motivi in ordine: 1) E_DOC_LISTINO_CAMBIO_CON_RIGHE (reason LISTINO_CON_RIGHE): un listino nuovo, messo o sostituito, su un documento con righe attive, caricate contro il listino di prima; 2) E_DOC_LISTINO_RIMOZIONE_CON_ECCEZIONI (reason LISTINO_RIMOZIONE_CON_ECCEZIONI): il listino tolto con eccezioni OVERRIDE o ESCLUSIONE attive (le AGGIUNTE valgono anche senza listino). Campo listino_id in dettaglio.campo; valori: l''etichetta del documento e il conteggio. Listino invariato: nessun motivo; p_documento fuori da CONTRATTO | OFFERTA: E_DOC_TIPO_NON_GESTITO (errore di chiamante). Le due regole vivevano solo nel backend del contratto (contratti_service.update_contratto, E_CONTRATTO_CAMPI_BLOCCATI_CON_RIGHE ed E_CONTRATTO_LISTINO_RIMOZIONE_CON_ECCEZIONI, ritirati), e l''offerta, con le stesse righe, non ne aveva nessuna. Lettore: script.trgfn_doc_guard_listino_con_righe (solleva il primo motivo). Fuori bozza il listino e'' gia'' fermo dal lock di testata: le due regole contano in bozza. ⭐ rev 2026-10-19 (20261019-45, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti (DDT -> DDT_VENDITA, ORDINE -> ORDINE_VENDITA, OFFERTA -> OFFERTA_COMMERCIALE, RESO -> RESO_VENDITA, EMAIL_BOZZA -> EMAIL; PREVENTIVO, CONTRATTO, COMMESSA, FATTURA invariati); dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente. p_documento ancorato a config.sorgenti.codice_interno%TYPE: la firma passa da text a character varying (DROP + CREATE, nessun dipendente registrato).';
+IS 'Check pura: i motivi per cui il listino di un documento (CONTRATTO: righe in vendite.contratti_righe; OFFERTA_COMMERCIALE: righe in vendite.offerte_commerciali_eccezioni) non può passare da p_listino_da a p_listino_a. ''[]'' = può. Ogni motivo porta codice, reason, reason_key, dettaglio (campo listino_id, documento, listini e conteggio) e valori (l''etichetta del documento e il conteggio). Motivi: 1) E_DOC_LISTINO_CAMBIO_CON_RIGHE (reason LISTINO_CON_RIGHE, reason_key vendite.documenti.listino_reason.con_righe): un listino nuovo, messo o sostituito, su un documento con righe attive, caricate contro il listino di prima; 2) E_DOC_LISTINO_RIMOZIONE_CON_ECCEZIONI (reason LISTINO_RIMOZIONE_CON_ECCEZIONI, reason_key vendite.documenti.listino_reason.rimozione_con_eccezioni): il listino tolto con righe OVERRIDE, ESCLUSIONE o ADESIONE attive; le AGGIUNTE valgono anche senza listino. Listino invariato, o nessuna riga attiva: nessun motivo. Un altro p_documento: E_DOC_TIPO_NON_GESTITO. Il primo motivo lo solleva script.trgfn_doc_guard_listino_con_righe; fuori bozza il listino è già fermo per il blocco della testata.';
 ```
 
 </div>

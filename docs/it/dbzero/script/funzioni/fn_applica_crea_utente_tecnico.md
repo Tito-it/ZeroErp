@@ -42,9 +42,9 @@ BEGIN
       FROM dbops.processi
      WHERE codice = p_processo_codice;
 
-    -- ⭐ Rev 2026-09-05: «non esiste» e «esiste ma non e' eleggibile» erano lo
-    --   STESSO errore, e mandano a cercare in due posti diversi: il primo nel
-    --   seed del catalogo, il secondo nella riga che c'e' gia'.
+    -- «Non esiste» e «esiste ma non e' eleggibile» sono due errori: mandano a
+    --   cercare in due posti diversi, il primo nel seed del catalogo, il
+    --   secondo nella riga che c'e' gia'.
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'script.fn_crea_utente_tecnico',
@@ -53,9 +53,8 @@ BEGIN
             NULL::uuid, p_processo_codice);
     END IF;
 
-    IF script.fn_e_obsoleto(v_processo.obsoleto_dal)
-       OR v_processo.classe <> 'DOMINIO'
-       OR v_processo.canale NOT IN ('PGAGENT', 'COMMAND', 'CODA_AUTOMATICA') THEN
+    IF NOT script.fn_processo_ammette_utente_tecnico(
+               v_processo.classe, v_processo.canale, v_processo.obsoleto_dal) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'script.fn_crea_utente_tecnico',
             'E_PROCESSO_NON_ELEGGIBILE_UTENTE_TECNICO',
@@ -113,16 +112,16 @@ BEGIN
 
     SELECT id INTO v_tipo_ruolo_id
       FROM config.tipi_ruoli WHERE codice_interno = 'PROC_AUTO';
-    -- D-T5-6 b: il tipo proposto, non 'PRINCIPALE' scritto nel corpo.
+    -- Il tipo proposto, non 'PRINCIPALE' scritto nel corpo.
     v_tipo_contatto_id := script.fn_tipo_contatto_proposto_id('script.fn_crea_utente_tecnico');
-    -- Rev 2026-10-18 (D-1 di Tid): lo stato proposto, non 'IT' nel codice.
+    -- Lo stato proposto, non 'IT' nel codice.
     v_stato_id := script.fn_stato_proposto_id('script.fn_crea_utente_tecnico');
 
     -- ⭐ Lo username porta ENTRAMBI: e' un badge per posto di
     --   lavoro, e il posto di lavoro qui e' (processo, emittente).
     --   Cosi' resta unico e leggibile quando gli emittenti sono N.
-    -- ⛔ Col codice SALVATO dell'emittente, non con quello ricevuto
-    --   (rev 2026-11-04): 'P@deva' accanto a 'P@DEVA' sarebbe un secondo
+    -- ⛔ Col codice SALVATO dell'emittente, non con quello ricevuto:
+    --   'P@deva' accanto a 'P@DEVA' sarebbe un secondo
     --   utente per lo stesso posto di lavoro.
     v_username := p_processo_codice || '@' || v_emittente.codice;
 
@@ -131,16 +130,12 @@ BEGIN
     --   DIVERSO di segnaposto:
     --     guard 4  E_UTENTE_TECNICO_GIA_ESISTE     1 %s  «esiste ed e' ATTIVO»
     --     qui      E_UTENTE_TECNICO_DA_RIATTIVARE  2 %s  «esiste ed e' SPENTO»
-    --   ⛔ Rinominarne uno «per uniformita'» fa crashare format(). E' successo:
-    --     una sostituzione globale del nome ha toccato anche il guard 4, e a
-    --     prenderlo e' stato il presidio
-    --     db/pgtap/script/test-catalogo-messaggi-errore-completo.sql.
-    -- ⛔ IL MURO CHE NON PARLAVA. Il guard sul duplicato piu' sopra guarda
+    --   ⛔ Rinominarne uno «per uniformita'» fa crashare format().
+    -- ⛔ Il guard sul duplicato piu' sopra guarda
     --   dbops.processi_identita.attivo; lo username NO, e il suo UNIQUE su
-    --   django.auth_user non ha condizioni. ⇒ Disattivare il legame — che e' la
-    --   via documentata per sostituire l'utente di un processo — liberava il
-    --   guard e lasciava in piedi `auth_user_username_key`: un 23505 NUDO, che
-    --   non dice quale regola sia stata toccata.
+    --   django.auth_user non ha condizioni: disattivare il legame, che e' la
+    --   via documentata per sostituire l'utente di un processo, lascia lo
+    --   username occupato, e l'INSERT uscirebbe con un 23505 nudo.
     --   ⭐ Qui ci si ferma prima, e si indica il verbo giusto: l'utente non va
     --     rifatto, va RIATTIVATO (script.fn_riattiva_utente_tecnico).
     IF EXISTS (SELECT 1 FROM django.auth_user au WHERE au.username = v_username) THEN
@@ -174,7 +169,7 @@ BEGIN
     -- 3. Il contatto di riferimento: il guard differito sui
     --    contatti ammette esplicitamente `is_default` coi canali
     --    vuoti, ed e' la verita' — un processo canali non ne ha.
-    --    (BB anagrafiche.fn_crea_contatto, rev 2026-10-17)
+    --    (BB anagrafiche.fn_crea_contatto)
     PERFORM anagrafiche.fn_crea_contatto(
         v_soggetto_id, NULL,
         jsonb_build_object('tipo_contatto_id', v_tipo_contatto_id,
@@ -203,7 +198,7 @@ BEGIN
     -- 5. ⭐ IL PERIMETRO. Una riga sola, perche' la tabella e'
     --    1-a-1 sull'utente. Non e' il sistema che si concede un
     --    permesso: l'emittente e' arrivato come parametro, deciso
-    --    da chi ha scritto la chiamata (D-9).
+    --    da chi ha scritto la chiamata.
     INSERT INTO config.user_emittenti_fiscali
         (auth_user_id, emittente_fiscale_id)
     VALUES (v_auth_user_id, v_emittente.id);
@@ -224,7 +219,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_applica_crea_utente_tecnico(p_processo_codice text, p_emittente_codice character varying, p_profilo_codice character varying)
-IS 'Primitiva: Crea l''utente tecnico di un processo automatico PER UN EMITTENTE: utente Django con password inutilizzabile e username processo@emittente, soggetto dedicato col suo contatto, soggetto_ruolo PROC_AUTO, identita'' OPERATORE col flag tecnica, accesa (la tabella la farebbe nascere spenta), la riga di perimetro in config.user_emittenti_fiscali e il legame in dbops.processi_identita. Ritorna l''auth_user_id. ⭐ L''emittente e'' OBBLIGATORIO e costitutivo: config.user_emittenti_fiscali e'' 1-a-1 sull''utente, quindi un processo che serve N emittenti ha N utenti tecnici. ⚠️ La funzione non SCEGLIE l''emittente (D-9), lo riceve da chi scrive la chiamata; lo cerca, come il profilo, con script.fn_codice_normalizzato, e compone lo username col codice SALVATO dell''emittente. Il codice del processo resta com''e'' (dbops.processi e'' in eccezione a CODICE_MAIUSCOLO). Il profilo e'' facoltativo e di norma non si passa; se indicato dev''essere AD_HOC, e il binding lo scrive config.fn_applica_lega_profilo_identita. ⛔ Mai SUPER_ADMIN. Accetta i canali eleggibili all''identita'' tecnica, CODA_AUTOMATICA compresa; il canale CODA «umano» si rifiuta, perche'' li'' l''identita'' la porta l''operatore che accoda. Processo inesistente: E_PROCESSO_NON_TROVATO; username gia'' presente: E_UTENTE_TECNICO_DA_RIATTIVARE, che indica il verbo giusto, script.fn_riattiva_utente_tecnico. Il contatto lo scrive anagrafiche.fn_crea_contatto, col tipo proposto (script.fn_tipo_contatto_proposto_id); lo stato del soggetto e'' lo stato proposto (script.fn_stato_proposto_id). Tutti e due li chiede col proprio nome, il livello «function» della cascata degli override. Non chiede permessi, e l''applicazione non la esegue: la chiamano il verbo script.fn_crea_utente_tecnico e la fixture dei pgTAP dbops.fn_pgtap_fixture_crea_utente_tecnico. Testi d''errore e chiavi della configurazione proposta portano il nome del verbo.';
+IS 'Primitiva: Crea l''utente tecnico di un processo automatico PER UN EMITTENTE: utente Django con password inutilizzabile e username processo@emittente, soggetto dedicato col suo contatto, soggetto_ruolo PROC_AUTO, identita'' OPERATORE col flag tecnica, accesa (la tabella la farebbe nascere spenta), la riga di perimetro in config.user_emittenti_fiscali e il legame in dbops.processi_identita. Ritorna l''auth_user_id. ⭐ L''emittente e'' OBBLIGATORIO e costitutivo: config.user_emittenti_fiscali e'' 1-a-1 sull''utente, quindi un processo che serve N emittenti ha N utenti tecnici. ⚠️ La funzione non SCEGLIE l''emittente, lo riceve da chi scrive la chiamata; lo cerca, come il profilo, con script.fn_codice_normalizzato, e compone lo username col codice SALVATO dell''emittente. Il codice del processo resta com''e'' (dbops.processi e'' in eccezione a CODICE_MAIUSCOLO). Il profilo e'' facoltativo e di norma non si passa; se indicato dev''essere AD_HOC, e il binding lo scrive config.fn_applica_lega_profilo_identita. ⛔ Mai SUPER_ADMIN. Quale processo la puo'' avere lo dice script.fn_processo_ammette_utente_tecnico: gli altri li rifiuta con E_PROCESSO_NON_ELEGGIBILE_UTENTE_TECNICO. Processo inesistente: E_PROCESSO_NON_TROVATO; username gia'' presente: E_UTENTE_TECNICO_DA_RIATTIVARE, che indica il verbo giusto, script.fn_riattiva_utente_tecnico. Il contatto lo scrive anagrafiche.fn_crea_contatto, col tipo proposto (script.fn_tipo_contatto_proposto_id); lo stato del soggetto e'' lo stato proposto (script.fn_stato_proposto_id). Tutti e due li chiede col proprio nome, il livello «function» della cascata degli override. Non chiede permessi, e l''applicazione non la esegue: la chiamano il verbo script.fn_crea_utente_tecnico e la fixture dei pgTAP dbops.fn_pgtap_fixture_crea_utente_tecnico. Testi d''errore e chiavi della configurazione proposta portano il nome del verbo.';
 ```
 
 </div>

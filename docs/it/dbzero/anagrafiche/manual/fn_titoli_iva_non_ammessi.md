@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_titoli_iva_non_ammessi`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -29,7 +29,8 @@ Gira coi permessi di chi la chiama, sotto la RLS dei titoli: un operatore ottien
 emittenti del suo perimetro. Per ogni titolo dà il tipo e il suo ordine; l'ordine è stabile (ordine del tipo, poi
 gli identificativi), perché il rifiuto del cambio di natura nomina il tipo del primo.
 
-Con la natura assente ogni titolo in vigore è non ammesso: è la domanda che serve quando la natura si toglie.
+Con la natura assente ogni titolo in vigore è non ammesso. Il cambio di natura non arriva a chiederlo: una natura
+scritta non si toglie.
 
 `anagrafiche.fn_titoli_iva_non_ammessi_conta` la chiama coi privilegi del proprietario, e allora la stessa
 funzione vede tutti i titoli: il predicato resta scritto una volta sola.

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from django.conf import settings
 from django.db import connection
 
 from apps.core.api.constants import DEFAULT_LIMIT
@@ -30,8 +31,8 @@ from apps.core.db._helpers import (
 # + primo LOGIN), la proiezione e il FROM/WHERE. Una sede sola per la regola
 # «attiva»: fino al 2026-09-27 c'era una query sola, e la pagina e il
 # conteggio ne avrebbero fatte due copie.
-# ⚠️ La CTE prende l'utente DUE volte (`%s` posizionali): i parametri si
-#    scrivono `[auth_user_id, auth_user_id, ...]`.
+# ⚠️ La CTE prende l'utente DUE volte (`%s` posizionali) e il FROM la finestra:
+#    i parametri li da' `_parametri_sessioni_attive`, una sede sola.
 _SESSIONI_ATTIVE_CTE = """
     WITH ranked AS (
         SELECT jti, evento, ip_address, user_agent, data_insert,
@@ -73,8 +74,22 @@ _SESSIONI_ATTIVE_FROM = """
       LEFT JOIN primo_login pl ON pl.jti = r.jti
      WHERE r.rn = 1
        AND r.evento IN ('LOGIN', 'REFRESH')
-       AND r.data_insert > now() - INTERVAL '1 day'
+       AND r.data_insert > now() - %s::interval
 """
+
+
+# Scopo: i parametri posizionali delle sessioni attive: l'utente (due volte,
+#        per la CTE) e la FINESTRA, cioe' la durata della sessione.
+# ⭐ La finestra e' `REFRESH_TOKEN_LIFETIME`, non un numero scritto qui
+#    (2026-12-25): dopo l'ultimo LOGIN o REFRESH nessun refresh vive di piu',
+#    quindi oltre quel tempo la sessione e' finita. Fino a quel giorno era
+#    «1 giorno» cablato, pari alla durata di allora; con la sessione a 12 ore
+#    dal login il pannello mostrava attive sessioni gia' scadute.
+# ⚠️ Resta una stima per eccesso: la sessione finisce a durata dal LOGIN, non
+#    dall'ultimo rinnovo, e dopo un cambio di veste eredita la fine di quella
+#    che sostituisce. La fine esatta sta nei token (`sessione_aperta`).
+def _parametri_sessioni_attive(auth_user_id: int) -> list[Any]:
+    return [auth_user_id, auth_user_id, settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]]
 
 # Whitelist ORDER BY della lista `core.sessioni_attive`: chiave = `campo_sorgente`
 # del catalogo (cio' che il frontend manda come `order_by`), valore = colonna
@@ -138,7 +153,7 @@ class SessionAuditRepository:
 
     # Scopo: Recupera le sessioni attive per un utente, TUTTE e senza pagine.
     # Una sessione e' attiva se l'ultimo evento per quel jti e' LOGIN o REFRESH
-    # e il timestamp e' entro il TTL del refresh token (1 giorno).
+    # e il timestamp e' entro la durata della sessione (`_parametri_sessioni_attive`).
     # ⚠️ Non e' la lista del pannello (quella e' `list_sessioni_attive_paginata`):
     #    la legge «revoca tutte» (`SessioniRevocaTutteView`), che deve scrivere
     #    una REVOCA per OGNI sessione attiva — una pagina ne perderebbe.
@@ -148,7 +163,7 @@ class SessionAuditRepository:
             " ORDER BY r.data_insert DESC"
         )  # frammenti SQL letterali del modulo, valori come parametri
         with connection.cursor() as cursor:
-            cursor.execute(sql, [auth_user_id, auth_user_id])
+            cursor.execute(sql, _parametri_sessioni_attive(auth_user_id))
             return rows_to_list(cursor)
 
     # Scopo: La lista del pannello «altre sessioni attive» (`core.sessioni_attive`):
@@ -211,10 +226,10 @@ class SessionAuditRepository:
     def _sql_conta(from_where: str) -> str:
         return f"{_SESSIONI_ATTIVE_CTE} SELECT COUNT(*) {from_where}"  # frammenti SQL letterali del modulo, valori come parametri
 
-    # Scopo: i parametri della CTE (l'utente, due volte) e la condizione che
+    # Scopo: i parametri delle sessioni attive e la condizione che
     #        toglie la sessione corrente — la parte comune a pagina e conteggio.
     @staticmethod
     def _condizioni_altre_sessioni(
         auth_user_id: int, escludi_jti: str | None,
     ) -> tuple[list[str], list[Any]]:
-        return ["r.jti IS DISTINCT FROM %s"], [auth_user_id, auth_user_id, escludi_jti]
+        return ["r.jti IS DISTINCT FROM %s"], [*_parametri_sessioni_attive(auth_user_id), escludi_jti]

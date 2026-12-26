@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_id_fiscale_univoco_cf_piva.md" %}
 # ⚙️ Funzione `fn_id_fiscale_univoco_cf_piva`
 
 ```sql

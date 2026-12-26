@@ -24,13 +24,26 @@
 //
 //        v1: niente azioni di stato (ARCHIVIA/ANNULLA) ne' eliminazione
 //        (trigger DB block_delete su documenti_generati).
-import { nextTick, ref, watch } from 'vue'
+//
+// ⭐ «INVIA PER EMAIL» (2026-12-20, brief-db-email-documenti-stampati): apre
+//    `EmailDocumentoDrawer` sulla stampa. La voce c'e' solo per chi ha
+//    l'azione `invia_email` (il permesso nasconde, non spiega); e' SPENTA col
+//    motivo che la riga porta (azienda non scelta, stampa senza file), letto
+//    dal registro delle azioni di riga (`useAzioneRiga`, riga
+//    INVIA_EMAIL_DOCUMENTO): nessun confronto scritto qui.
+//    ⚠️ Il drawer si importa ASINCRONO: il suo picker riusa questa lista
+//    (`PdfDocumentiSorgenteDialog`), e un import statico chiuderebbe il cerchio.
+// ⭐ MODO SCELTA (`scelta`): niente kebab, e ogni file della riga espansa ha
+//    «Allega», che esce come `scegli-file` col file. E' il picker della mail.
+import { defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useDocumentiSorgenteListaStore } from '../stores/documentiSorgenteLista'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
+import { messaggioErroreDownload } from '../../core/composables/useFileDownload'
 import { useNotify } from '../../core/composables/useNotify'
 import DrawerTabLista from '../../core/components/DrawerTabLista.vue'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import DocumentoEmissioneDialog from './DocumentoEmissioneDialog.vue'
 import DocumentoFileElenco from './DocumentoFileElenco.vue'
@@ -38,6 +51,14 @@ import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import { downloadBlob } from '../../core/utils/download'
 import { MANAGE_ICONS } from '../../core/constants'
+import { AZIONE_INVIA_EMAIL } from '../constants'
+import { useActionPermission } from '../../core/composables/useActionPermission'
+import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
+
+const EmailDocumentoDrawer = defineAsyncComponent(() => import('./EmailDocumentoDrawer.vue'))
+
+// La riga di `config.azioni_riga` della mail di una stampa.
+const AZIONE_RIGA_INVIA_EMAIL = 'INVIA_EMAIL_DOCUMENTO'
 
 const props = defineProps({
   // ⚠️ Letto UNA volta, alla creazione: sceglie lo store della sorgente
@@ -59,7 +80,10 @@ const props = defineProps({
   // `PdfDocumentiSorgenteDialog`: in modalita' picker ha senso mostrare
   // subito il contenuto completo.
   defaultExpanded: { type: Boolean, default: false },
+  // Modo scelta: niente azioni di riga, «Allega» su ogni file (`scegli-file`).
+  scelta: { type: Boolean, default: false },
 })
+const emit = defineEmits(['scegli-file'])
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -85,6 +109,12 @@ const allegatiLoading = ref(false)
 // Versione dei file per documento: incrementata dopo un append, fa rileggere
 // il dettaglio gia' aperto (`DocumentoFileElenco`, prop `versione`).
 const versioneFile = ref({})
+
+// «Invia per email»: chi puo' spedire, e perche' una riga non si spedisce.
+const { isAllowed: puoInviareEmail } = useActionPermission(AZIONE_INVIA_EMAIL)
+const invioEmail = useAzioneRiga(AZIONE_RIGA_INVIA_EMAIL)
+const emailDocumentoId = ref(null)
+const emailDrawerVisibile = ref(false)
 
 // Scopo: con `defaultExpanded`, apre il dettaglio di tutte le righe di OGNI
 //        pagina caricata. ⚠️ Dopo `nextTick`: `espandiTutte` legge le righe
@@ -132,6 +162,14 @@ function buildRowActions(row) {
   const conFile = haFile(row)
   const actions = [
     {
+      key: 'vedi',
+      label: t('core.anteprima_file.vedi'),
+      icon: MANAGE_ICONS.INSPECT,
+      disabled: !conFile,
+      tooltip: conFile ? '' : t('documenti.lista.download_non_disponibile'),
+      command: () => vediStampa(row),
+    },
+    {
       key: 'download',
       label: t('documenti.lista.action_download'),
       icon: MANAGE_ICONS.DOWNLOAD,
@@ -148,6 +186,17 @@ function buildRowActions(row) {
       command: () => onRistampaFedele(row.id),
     },
   ]
+  if (puoInviareEmail.value) {
+    const motivo = invioEmail.motivo(row)
+    actions.push({
+      key: 'invia-email',
+      label: t('documenti.email.azione'),
+      icon: MANAGE_ICONS.SEND,
+      disabled: Boolean(motivo),
+      tooltip: motivo || '',
+      command: () => apriEmail(row.id),
+    })
+  }
   if (props.allowAllegati) {
     actions.push({
       key: 'allegati',
@@ -157,6 +206,11 @@ function buildRowActions(row) {
     })
   }
   return actions
+}
+
+function apriEmail(documentoId) {
+  emailDocumentoId.value = documentoId
+  emailDrawerVisibile.value = true
 }
 
 function openAllegati(documentoId) {
@@ -186,13 +240,26 @@ async function onAllegatiConferma(payload) {
   }
 }
 
+// La stampa da vedere (`AnteprimaFileDialog`): l'originale conservato, lo
+// stesso file di «Scarica originale». `null` = dialog chiuso.
+const fileDaVedere = ref(null)
+function vediStampa(row) {
+  fileDaVedere.value = {
+    nome: row.titolo || '',
+    carica: () => {
+      azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
+      return azioni.download(row.id)
+    },
+  }
+}
+
 async function onDownload(documentoId) {
   try {
     azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
     const { blob, fileName } = await azioni.download(documentoId)
     downloadBlob(blob, fileName)
   } catch (err) {
-    notify.error(t('documenti.genera_pdf.download_error'))
+    notify.error(await messaggioErroreDownload(err) || t('documenti.genera_pdf.download_error'))
     console.error('download', err)
   }
 }
@@ -214,7 +281,7 @@ async function onRistampaFedele(documentoId) {
       notify.success(t('documenti.lista.ristampa_fedele_ok'))
     }
   } catch (err) {
-    notify.error(t('documenti.lista.ristampa_fedele_error'))
+    notify.error(await messaggioErroreDownload(err) || t('documenti.lista.ristampa_fedele_error'))
     console.error('ristampaFedele', err)
   }
 }
@@ -264,6 +331,16 @@ async function onRistampaFedele(documentoId) {
 
       <template #cell-stato="{ data }">
         <Tag :value="data.stato" :severity="statoSeverity(data.stato)" />
+        <!-- La stampa porta un dato che il documento non ha piu' (il numero
+             tolto da un recupero). Lo dice il DB, riga per riga (`superata`):
+             qui non si guarda la cronologia. -->
+        <Tag
+          v-if="data.superata"
+          class="ml-05"
+          :value="t('documenti.lista.superata')"
+          severity="warn"
+          v-tooltip.top="t('documenti.lista.superata_hint')"
+        />
       </template>
 
       <!-- Presenza del file originale: dice a colpo d'occhio quali documenti
@@ -279,7 +356,7 @@ async function onRistampaFedele(documentoId) {
         />
       </template>
 
-      <template #actions="{ data }">
+      <template v-if="!scelta" #actions="{ data }">
         <RowActionsMenu :row="data" :actions="buildRowActions(data)" />
       </template>
 
@@ -291,6 +368,8 @@ async function onRistampaFedele(documentoId) {
           :sorgente-id="sorgenteId"
           :documento-id="data.id"
           :versione="versioneFile[data.id] ?? 0"
+          :scelta="scelta"
+          @scegli="(f) => emit('scegli-file', f)"
         />
       </template>
     </DrawerTabLista>
@@ -306,6 +385,18 @@ async function onRistampaFedele(documentoId) {
       :confirm-label="t('documenti.allegati.conferma')"
       :loading="allegatiLoading"
       @confirm="onAllegatiConferma"
+    />
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
+
+    <!-- La mail della stampa: montato solo dopo la prima apertura. -->
+    <EmailDocumentoDrawer
+      v-if="emailDocumentoId != null"
+      v-model:visible="emailDrawerVisibile"
+      :documento-generato-id="emailDocumentoId"
+      :sorgente-code="sorgenteCode"
+      :sorgente-id="sorgenteId"
+      :emittente-fiscale-id="emittenteFiscaleId"
     />
   </div>
 </template>

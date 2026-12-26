@@ -1,0 +1,52 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE VISTE SUI FIGLI DEL RUOLO LEGGONO COME CHI LE CHIAMA
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# Senza security_invoker una vista legge come il proprietario, che la policy non filtra: da
+# li' indirizzi, contatti e conti di ogni azienda uscirebbero lo stesso. La catena si perde al
+# primo anello spento (rls/test-rls-viste-security-invoker): si accendono tutte.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-16-alter-viste-figli-del-ruolo-security-invoker-mctit.yaml
+
+  - changeSet:
+      id: 20261226-16-alter-viste-figli-del-ruolo-security-invoker
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le viste che leggono contatti, indirizzi e legami di conto del ruolo prendono security_invoker.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_base SET (security_invoker = true);
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_ruolo SET (security_invoker = true);
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_soggetto SET (security_invoker = true);
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_all SET (security_invoker = true);
+              ALTER VIEW anagrafiche.vw_conti_bancari_per_ruolo SET (security_invoker = true);
+              ALTER VIEW anagrafiche.vw_soggetti_ruoli_dettaglio SET (security_invoker = true);
+              ALTER VIEW anagrafiche.vw_risorse_umane_dettaglio SET (security_invoker = true);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_base RESET (security_invoker);
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_ruolo RESET (security_invoker);
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_soggetto RESET (security_invoker);
+              ALTER VIEW anagrafiche.vw_indirizzi_resolved_all RESET (security_invoker);
+              ALTER VIEW anagrafiche.vw_conti_bancari_per_ruolo RESET (security_invoker);
+              ALTER VIEW anagrafiche.vw_soggetti_ruoli_dettaglio RESET (security_invoker);
+              ALTER VIEW anagrafiche.vw_risorse_umane_dettaglio RESET (security_invoker);

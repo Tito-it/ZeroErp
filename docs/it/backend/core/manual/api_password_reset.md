@@ -24,15 +24,16 @@ Il flusso e' completamente self-service. L'admin non interviene.
 1. Operatore clicca "Password dimenticata?" nel frontend
    |
 2. POST /password-reset-request/ { identificativo }
-   → Cerca la credenziale per email (se c'e' una «@»), poi per nome utente
-   → Se trovato e ha email: genera token + invia email con link
-   → Risposta SEMPRE 200 (non rivela se utente esiste)
+   → Risposta SEMPRE 200, subito (non rivela se utente esiste, nemmeno col tempo)
+   → DOPO la risposta (BB `dopo_la_risposta`): cerca la credenziale per email
+     (se c'e' una «@»), poi per nome utente; se trovata e ha email, genera il
+     token e invia il link. Un guasto qui va solo nel log
    |
 3. La persona riceve email con link: {base}/reset-password/{token}
    (base = url della porta da cui ha chiesto; fuori dalle porte FRONTEND_URL, solo per l'operatore: vedi sotto)
    |
 4. Frontend apre la pagina e chiama:
-   GET /password-reset-validate/{token}/
+   POST /password-reset-validate/
    → { valid: true } o { valid: false, message: "..." }
    |
 5. Se valido, operatore inserisce nuova password e conferma:
@@ -115,8 +116,14 @@ utente. Vale per ogni credenziale: la prova
 ### 2. Validazione token
 
 ```http
-GET /api/v1/auth/password-reset-validate/{token}/
+POST /api/v1/auth/password-reset-validate/
 ```
+
+```json
+{ "token": "..." }
+```
+
+Il token sta nel corpo, mai nel percorso: il percorso finisce nei log (2026-12-25).
 
 **Non autenticato**. Rate limiting: `VerificaTokenRateThrottle`, 10 richieste / 15 minuti per IP
 (dal 2026-12-10). Non consuma il token. La risposta la da' il verbo

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `ui.fn_resolve_lista_config`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -55,7 +55,7 @@ ricerca libera e le due dichiarazioni sull'emittente (se la lista sa dire l'emit
 e se ha un perimetro di emittente), che il risultato ripete così come sono.
 
 La veste della sessione la legge [fn_veste_corrente](/dbzero/ui/funzioni/fn_veste_corrente): una
-veste che non esiste vale come nessuna veste. La veste serve alla scelta del preset di base e al
+veste che non esiste ferma la lettura con `E_SCRIPT_CHIAMATA_NON_VALIDA`. La veste serve alla scelta del preset di base e al
 livello di colonna, che leggono i profili dell'utente ciascuno nella propria sede.
 
 ---

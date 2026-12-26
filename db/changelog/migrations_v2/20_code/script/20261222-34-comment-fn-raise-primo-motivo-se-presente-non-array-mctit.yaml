@@ -1,0 +1,43 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_raise_primo_motivo_se_presente: il COMMENT dice il non-array come il corpo
+#   Brief: brief-db-revisione-script §4.4 (C2-10, residuo del giro delle check).
+#
+#   Il COMMENT diceva che la funzione tace anche quando p_motivi non e' un array. Il
+#   corpo no, e di proposito: NULL e array vuoto sono «nessun motivo», un non-array e'
+#   un contratto rotto della check e jsonb_array_length lo fa fallire con 22023. Lo
+#   dicono anche il commento nel corpo e la pagina manual/. Ha ragione il corpo: si
+#   riscrive il COMMENT, al presente, senza brief, date e incidenti (linee-guida-sql
+#   §5d). Il corpo non cambia.
+#   Nessuna fase tardiva riscrive questo COMMENT (cercato in migrations_v2,
+#   2026-12-22).
+#   Firma ancorata come i parametri (20260908-17).
+#   Rollback: forward-only, il testo di prima e' 20260908-17.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261222-34-comment-fn-raise-primo-motivo-se-presente-non-array-mctit.yaml
+
+  - changeSet:
+      id: 20261222-34-comment-fn-raise-primo-motivo-se-presente-non-array
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_raise_primo_motivo_se_presente: il COMMENT al presente, un non-array fallisce come fa il corpo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_raise_primo_motivo_se_presente(
+                  dbops.error_log.area%TYPE, dbops.error_log.function_name%TYPE, jsonb, text,
+                  dbops.error_log.tx_id%TYPE, dbops.error_log.context%TYPE) IS
+                  'Solleva il codice del PRIMO motivo di una fn_check_*, in un posto solo: chi chiama passa l''array com''e'' tornato dalla check, e la funzione sceglie l''elemento, spacchetta i valori e compone il contesto. Tace se p_motivi e'' NULL o vuoto: «nessun motivo» e'' la risposta che dice passa, e il suffisso _se_presente lo dichiara dal nome (linee-guida-sql §5). Un p_motivi che non e'' un array e'' un contratto rotto della check, e fallisce con 22023: trattarlo come «nessun motivo» toglierebbe un rifiuto senza far fallire niente. Solleva il primo elemento: l''ordine dell''array e'' il contratto della check (§12.5.2), e per sollevarne un altro si cambia l''ordine nella check. Il tx_id lo passa chi chiama, perche'' dipende dalla fase e dal trigger. Contesto composto in ordine dichiarato, e in jsonb || vince la destra: p_context_extra || dettaglio || motivi || campo. motivi viaggia sempre (il backend puo'' mostrarli tutti anche se la frase ne nomina uno); campo solo se passato (su un TECNICO non c''e'' nessun campo da accendere). valori normalizzato sul TIPO e non con COALESCE: una chiave con null JSON non e'' SQL NULL e farebbe fallire con 22023 lo spacchettamento DENTRO il percorso d''errore, perdendo il rifiuto e non solo la frase. Non difende dall''ordine dei valori dentro la check: quella difesa e'' un throws_like sulla frase resa, nel pgTAP della check.';

@@ -35,6 +35,7 @@ Ogni area corrisponde a uno **schema PostgreSQL** (es. `vendite`, `anagrafiche`,
 | `codice_interno` | Codice immutabile per mapping applicativo |
 | `schema_db` | Nome dello schema PostgreSQL associato (chiave del mapping automatico) |
 | `ordinamento` | Ordine di visualizzazione nella UI gestione profili |
+| `attivo` | L'interruttore dell'area: spenta, è chiusa a tutti |
 
 **Nota:** `codice` e `schema_db` sono separati per consentire la rinomina della label dell'area senza impatto sullo schema fisico (es. `codice='finanza'`, `schema_db='contabilita'`).
 
@@ -56,6 +57,14 @@ Ogni area corrisponde a uno **schema PostgreSQL** (es. `vendite`, `anagrafiche`,
 ### Chi la scrive
 
 **Solo il CSV** `80_data/sql/config/aree_funzionali.csv`. Il nome dell'area (`descrizione`) e l'ordine (`ordinamento`) si cambiano lì, e il migrate successivo li porta ovunque. L'applicazione la legge e basta: non è nel pannello di configurazione e non ha una schermata di modifica. Un'area nuova è un modulo nuovo, quindi nasce nel CSV con il suo schema.
+
+---
+
+### Spegnere un'area
+
+Un'area con `attivo` falso è chiusa a **tutti**, super admin compreso: il livello è BLOCCATO, le sue azioni sono negate, i suoi oggetti sono BLOCCATO, e l'area non compare nella mappa dei permessi. La regola sta nelle tre catene dei permessi (`script.fn_resolve_livello_area`, `script.fn_get_permessi_effettivi_azioni`, `script.fn_get_permessi_effettivi_oggetti`).
+
+Un'area si spegne solo quando niente di attivo la usa: finché ha azioni attive, modelli riassegnati, profili, override o widget, i trigger della tabella rifiutano. Si spegne e si riaccende dal CSV, come ogni altra modifica: dall'applicazione nessuno può chiudersi fuori.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ordini`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -87,7 +87,7 @@ RLS operatore (convenzione PK).
 |---|---|---|
 | `rls_ordini_cliente_ownership` | `CLIENTE_PORTALE` | `soggetto_ruolo_id` (proprio SR) |
 | `rls_ordini_shop` | `SHOP_CUSTOMER` | SR + `canale_origine = 'SHOP'` |
-| **`rls_ordini_ef_whitelist`** *(nuova)* | `OPERATORE` | `emittente_fiscale_id` in whitelist (via `fn_scope_ef_whitelist`) |
+| **`rls_ordini_ef_whitelist`** *(nuova)* | `OPERATORE` | `emittente_fiscale_id` nel perimetro dell'operatore (via `fn_scope_ef_perimetro`) |
 
 Ogni policy è **gated sul proprio ruolo**: un OPERATORE filtra solo per
 emittente e **non eredita** la visibilità delle facce portale/shop (e
@@ -114,7 +114,7 @@ creazione**:
   `dbops.automation_lock_columns` → trigger generato
   `trg_ordini_a03_lock_columns_upd` (`script.trgfn_lock_columns`), codice errore
   **`E_ORD_CLIENTE_IMMUTABILE`** (id 469). Lo stesso trigger continua a lockare
-  `numero` (`CODICE_NON_MODIFICABILE`). L'`INSERT` resta libero.
+  `numero`, `progressivo`, `registro_id`, `anno` e `serie` (`E_CODICE_NON_MODIFICABILE`), anche in bozza. L'`INSERT` resta libero.
 * Si lockano **entrambe** le colonne: il solo BA non basterebbe perché gli ordini
   con `billing_account_id` NULL sono identificati dal solo `soggetto_ruolo_id`.
 * **Via di manutenzione**: override straordinario

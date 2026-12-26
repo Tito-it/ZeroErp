@@ -149,21 +149,27 @@ watch(() => messages.value.length, () => {
                 </button>
               </div>
 
-              <!-- Bottoni conferma/annulla per operazioni in scrittura -->
-              <div v-if="msg.pendingConfirmation" class="ai-confirm-bar">
+              <!-- Una barra per proposta: il riepilogo e' quello del server -->
+              <div
+                v-for="conferma in msg.conferme || []"
+                :key="conferma.confirmationId"
+                class="ai-confirm-bar"
+              >
+                <span class="ai-confirm-summary">{{ conferma.summary }}</span>
                 <Button
                   :label="t('ai.confirm_cancel')"
                   severity="secondary"
                   size="small"
                   text
-                  @click="cancelOperation"
+                  :disabled="loading"
+                  @click="cancelOperation(conferma.confirmationId)"
                 />
                 <Button
                   :label="t('common.confirm')"
                   severity="primary"
                   size="small"
                   :loading="loading"
-                  @click="confirmOperation"
+                  @click="confirmOperation(conferma.confirmationId)"
                 />
               </div>
 
@@ -432,6 +438,11 @@ watch(() => messages.value.length, () => {
 
 .ai-message-tools i {
   font-size: 0.6rem;
+}
+
+/* Il riepilogo della proposta, accanto ai suoi pulsanti */
+.ai-confirm-summary {
+  flex: 1;
 }
 
 /* Barra conferma operazione */

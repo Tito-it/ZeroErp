@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_nature_proponibili_soggetto`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -65,9 +65,8 @@ motivo, che è un campo della riga.
 ### ⚠️ Che cosa oggi non copre
 
 * **Il passaggio per la natura vuota.** A un soggetto senza natura il picker propone ogni natura senza i due
-  motivi definitivi (la macro-tipologia e i documenti), perché la regola non ha una natura di partenza. Vale
-  anche per il soggetto che una natura l'aveva e ci è arrivato svuotandola: con i suoi documenti, gli si
-  accendono le nature di un'altra famiglia.
+  motivi definitivi (la macro-tipologia e i documenti), perché la regola non ha una natura di partenza. Una
+  natura scritta non si svuota, quindi il caso è solo quello di chi non ne ha mai avuta una.
 
 ---
 

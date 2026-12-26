@@ -25,6 +25,12 @@
 #           `ogni_veste = True`, e si elenca qui con la ragione: deve agire su
 #           se' stessi, perche' per un cliente ogni dato dell'azienda e' altrui.
 #
+#        4. Una view FUORI dalle due catene (`ZeroERPPermission`,
+#           `IsAdminZeroERP`) non la guarda nessuno dei controlli sopra: una
+#           `[AllowAny]` nuova era invisibile qui e altrove. Il registro delle
+#           rotte fuori catena e' chiuso, ognuna con la ragione (B-20 di
+#           brief-be-fe-db-verifica-sicurezza-2026-12).
+#
 #        I registri sono a cricchetto: rosso se crescono, rosso anche se calano
 #        senza che la riga venga tolta — un registro che non cala smette di
 #        essere un elenco di eccezioni e diventa il posto in cui si mettono le
@@ -50,6 +56,7 @@ Indice test (0..N):
  2. test_chi_scrive_con_lo_skip_dichiara_un_permesso
  3. test_chi_e_in_attesa_e_ancora_coperto_dall_area
  4. test_chi_vale_per_ogni_veste_e_nel_registro
+ 5. test_chi_e_fuori_dalle_catene_e_nel_registro
 """
 
 from dataclasses import dataclass, field
@@ -59,8 +66,8 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from apps.anagrafiche.api.views_ruoli_config import RuoliConfigResolverView
-from apps.core.api.email_views import EmailOutboxSendView
-from apps.core.api.permissions import ZeroERPPermission, chiamata_in_scrittura
+from apps.core.api.views_config_crud import ConfigTablesListView
+from apps.core.api.permissions import IsAdminZeroERP, ZeroERPPermission, chiamata_in_scrittura
 from apps.core.api.rotte import classi_view
 
 # I metodi HTTP che una view puo' servire come scrittura. Se lo fa DAVVERO lo
@@ -153,6 +160,45 @@ _OGNI_VESTE: dict[str, str] = {
 }
 
 
+# ✅ Registro 5 — view FUORI dalle due catene dei permessi. Ogni riga dice chi
+#    la puo' chiamare e che cosa la protegge al posto della catena.
+_FUORI_CATENA: dict[str, str] = {
+    "apps.ai_assistant.api.views.AIStatusView": "ogni autenticato: dice solo se l'assistente e' acceso e se puo' usarlo",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneCodiciPostaliView": "anonima: i dati pubblici del modulo d'iscrizione, con freno",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneComuniView": "anonima: i dati pubblici del modulo d'iscrizione, con freno",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneConfermaView": "anonima: la protegge il token del link, con freno",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneDomandaView": "anonima: la domanda d'iscrizione, con freno e risposta unica",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneLinkView": "anonima: la protegge il token del link, con freno",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneModuloView": "anonima: i dati pubblici del modulo d'iscrizione, con freno",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneStradarioGeneraleView": "anonima: i dati pubblici del modulo d'iscrizione, con freno",
+    "apps.anagrafiche.api.views_iscrizione.IscrizioneStradarioView": "anonima: i dati pubblici del modulo d'iscrizione, con freno",
+    "apps.core.api.attivazione_view.AttivazioneValidateView": "anonima: la protegge il token d'invito, con freno",
+    "apps.core.api.attivazione_view.AttivazioneView": "anonima: la protegge il token d'invito, con freno",
+    "apps.core.api.auth_views.AdminTokenRefreshView": "anonima: la protegge il refresh del cookie",
+    "apps.core.api.auth_views.AdminTokenView": "anonima: e' il login, col freno della provenienza",
+    "apps.core.api.auth_views.PortaleTokenRefreshView": "anonima: la protegge il refresh del cookie",
+    "apps.core.api.auth_views.PortaleTokenView": "anonima: e' il login, col freno della provenienza",
+    "apps.core.api.auth_views.ShopTokenRefreshView": "anonima: la protegge il refresh del cookie",
+    "apps.core.api.auth_views.ShopTokenView": "anonima: e' il login, col freno della provenienza",
+    "apps.core.api.password_reset_views.PasswordResetConfirmView": "anonima: la protegge il token del reset, con freno",
+    "apps.core.api.password_reset_views.PasswordResetRequestView": "anonima: risposta unica, con freno",
+    "apps.core.api.password_reset_views.PasswordResetValidateView": "anonima: la protegge il token del reset, con freno",
+    "apps.core.api.porta_views.PortaDellaPaginaView": "anonima: i dati pubblici della porta, con freno",
+    "apps.core.api.scelta_veste_views.AdminSceltaVesteTokenView": "anonima: la protegge la sfida del login, con freno",
+    "apps.core.api.scelta_veste_views.PortaleSceltaVesteTokenView": "anonima: la protegge la sfida del login, con freno",
+    "apps.core.api.scelta_veste_views.ShopSceltaVesteTokenView": "anonima: la protegge la sfida del login, con freno",
+    "apps.core.api.secondo_fattore_token_views.AdminSecondoFattoreTokenView": "anonima: la protegge la sfida del login, con freno",
+    "apps.core.api.secondo_fattore_token_views.PortaleSecondoFattoreTokenView": "anonima: la protegge la sfida del login, con freno",
+    "apps.core.api.secondo_fattore_token_views.ShopSecondoFattoreTokenView": "anonima: la protegge la sfida del login, con freno",
+    "apps.portale.api.views.AttivazionePortaleValidateView": "anonima: la protegge il token d'invito, con freno",
+    "apps.portale.api.views.AttivazionePortaleView": "anonima: la protegge il token d'invito, con freno",
+    "apps.shop.api.views_attivazione.AttivazioneShopValidateView": "anonima: la protegge il token d'invito, con freno",
+    "apps.shop.api.views_attivazione.AttivazioneShopView": "anonima: la protegge il token d'invito, con freno",
+    "drf_spectacular.views.SpectacularAPIView": "anonima: il contratto dell'API, solo con `solo_se_api_docs_abilitate`",
+    "drf_spectacular.views.SpectacularSwaggerView": "anonima: il contratto dell'API, solo con `solo_se_api_docs_abilitate`",
+}
+
+
 @dataclass(frozen=True)
 class _Vista:
     chiave: str
@@ -229,6 +275,15 @@ def _scrivono_senza_permesso() -> set[str]:
     return {v.chiave for v in _scansione().values() if v.skip and v.scritture_scoperte}
 
 
+# Scopo: le view instradate che non passano da nessuna delle due catene.
+def _fuori_catena() -> set[str]:
+    catene = {ZeroERPPermission, IsAdminZeroERP}
+    return {
+        _chiave(cls) for cls in _classi_instradate()
+        if not catene & set(getattr(cls, "permission_classes", ()))
+    }
+
+
 # Scopo: formatta un elenco di chiavi per un messaggio di fallimento leggibile.
 def _elenco(chiavi: set[str]) -> str:
     return "\n  - " + "\n  - ".join(sorted(chiavi))
@@ -238,15 +293,18 @@ class SkipAreaCheckRegistroTests(SimpleTestCase):
     def test_la_scansione_vede_le_view_che_deve_vedere(self) -> None:
         """Un presidio che scansiona zero view passa a vuoto: qui non puo'.
 
-        ⚠️ Le due classi sono le stesse che `test_permissions_decisione_skip_area`
-        importa e prova: se la scansione non le vede con gli attributi che quel
-        test dimostra a runtime, sta guardando una cosa diversa dalla catena.
+        ⚠️ Il resolver e' la stessa classe che `test_permissions_decisione_skip_area`
+        prova a runtime: se la scansione non la vede con gli attributi che quel
+        test dimostra, sta guardando una cosa diversa dalla catena. L'elenco
+        delle tabelle di configurazione e' il campione «area dichiarata».
         """
         viste = _scansione()
         resolver = viste[_chiave(RuoliConfigResolverView)]
         self.assertTrue(resolver.skip and not resolver.area_dichiarata)
-        outbox = viste[_chiave(EmailOutboxSendView)]
-        self.assertTrue(outbox.area_dichiarata and not outbox.skip)
+        # ⚠️ Fino al 2026-12-20 il campione «area, niente skip» era l'invio
+        #    della bozza email: ora chiede l'azione `invia_email` (D-30).
+        tabelle = viste[_chiave(ConfigTablesListView)]
+        self.assertTrue(tabelle.area_dichiarata and not tabelle.skip)
 
     def test_lo_skip_non_convive_con_un_area_dichiarata(self) -> None:
         """Skip + area = due dichiarazioni opposte, e vince l'area in silenzio."""
@@ -343,4 +401,22 @@ class SkipAreaCheckRegistroTests(SimpleTestCase):
             pagate, set(),
             "righe di `_OGNI_VESTE` che non descrivono piu' una view aperta a ogni "
             "veste: togliere la riga." + _elenco(pagate),
+        )
+
+    def test_chi_e_fuori_dalle_catene_e_nel_registro(self) -> None:
+        """Una rotta senza catena dei permessi si dichiara, o e' un buco."""
+        trovate = _fuori_catena()
+        nuove = trovate - set(_FUORI_CATENA)
+        self.assertEqual(
+            nuove, set(),
+            "view che non passano ne' da `ZeroERPPermission` ne' da "
+            "`IsAdminZeroERP`: nessun altro controllo le guarda. Usare una base "
+            "coi permessi, o aggiungere la riga a `_FUORI_CATENA` con chi le "
+            "chiama e che cosa le protegge." + _elenco(nuove),
+        )
+        pagate = set(_FUORI_CATENA) - trovate
+        self.assertEqual(
+            pagate, set(),
+            "righe di `_FUORI_CATENA` che non descrivono piu' una view fuori "
+            "catena: togliere la riga." + _elenco(pagate),
         )

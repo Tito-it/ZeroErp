@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_accoda_lavoro`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -77,7 +77,9 @@ Proprio perché vede tutto, la porta fa da sé il controllo che la policy farebb
 dell'applicazione (il ruolo di connessione è membro di `zeroerp_app`):
 
 * un lavoro operatore si accoda solo **a proprio nome** (lo scope nomina l'utente in sessione, con
-  la veste `OPERATORE`) e **dentro il proprio perimetro**;
+  la veste `OPERATORE`) e **dentro il proprio perimetro**. La veste è quella di
+  [script.fn_ruolo_applicativo_di_sessione](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione):
+  una sessione senza veste non è da operatore, e non accoda;
 * un lavoro vivo con la stessa chiave si restituisce solo se chi chiama potrebbe vederlo;
 * un lavoro `SISTEMA` lo accoda anche un operatore: non ha azienda, e la classe del processo dice
   già che non tocca dati di dominio.
@@ -169,6 +171,7 @@ quella dello scope arrivano dai vincoli della tabella (23514).
 * 2026-09-04 — il guard di classe (`brief-db-processi-automatici-identita-e-perimetro`).
 * 2026-11-07 — `SECURITY DEFINER` col controllo di chi accoda, l'azienda del lavoro, il ciclo
   dell'upsert (`brief-db-revisione-dbops`, giro 5, `20261107-53`).
+* 2026-12-24 — la veste di chi accoda si legge dalla sua sede (`20261224-29`).
 
 ---
 

@@ -33,10 +33,9 @@ BEGIN
                          p_auth_user_id, p_app_label, p_model_name, v_area);
     END IF;
 
-    -- ⛔ L'enum e' TUTTO < LETTURA < BLOCCATO: sotto il minimo vuol dire
-    --    livello > minimo. NULL da qualunque parte vale no (fail-closed).
-    IF v_livello IS NULL OR p_livello_minimo IS NULL
-       OR v_livello > p_livello_minimo THEN
+    -- Il confronto sta in script.fn_livello_arriva_al_minimo, sede unica:
+    --    NULL da qualunque parte vale no (fail-closed).
+    IF NOT script.fn_livello_arriva_al_minimo(v_livello, p_livello_minimo) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'script.fn_guard_livello', 'E_PERMESSO_NEGATO',
             jsonb_build_object('app_label',      p_app_label,

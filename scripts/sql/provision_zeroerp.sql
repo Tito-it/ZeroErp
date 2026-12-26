@@ -493,6 +493,31 @@ SELECT format(
 WHERE EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'storico')
 \gexec
 
+-- ⭐ LO SCHEMA dbops (dal 2026-12-25): brief
+--   brief-be-fe-db-verifica-sicurezza-2026-12, §6.11 (D-VS-9). I registri di dbops
+--   governano cio' che il proprietario esegue (indici, vincoli, lucchetti, storico,
+--   presidi): l'app li legge soltanto, tranne le tabelle qui sotto, che scrive il
+--   backend o una funzione INVOKER. audit_log ed error_log restano append-only (blocco
+--   sopra). La regola e' dello schema: un registro nuovo nasce chiuso, anche nei
+--   privilegi di default. Stesso elenco di `v_dbops_scritte_dall_app` nel loop
+--   20260205-41 e del forward 90_end/20261225-13;
+--   `db/pgtap/dbops/test-dbops-sola-lettura-app-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', c.oid::regclass, :'app_role')
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'dbops'
+  AND c.relkind IN ('r', 'p')
+  AND c.relname NOT IN ('audit_log', 'error_log',
+                        'ai_query_log', 'coda_lavori', 'idempotency_keys',
+                        'processi_accensione', 'request_log', 'sessioni_utente')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I REVOKE INSERT, UPDATE, DELETE ON TABLES FROM %I',
+    :'migrator_role', 'dbops', :'app_role')
+WHERE EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'dbops')
+\gexec
+
 -- ⭐ LA PORTA DEL LEDGER DI MAGAZZINO (dal 2026-09-18): brief
 --   brief-db-magazzino-lotto-2-motore, sezione 4.1 (D-L2-b) e 6-ter C2.
 --   `magazzino.movimenti` e `magazzino.valore_giacenza` sono in SOLA LETTURA
@@ -536,9 +561,13 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   DELLE CREDENZIALI ELIMINATE, `config.credenziali_eliminate`
 --   (brief-db-elimina-credenziale-senza-veste §4.2): la scrive solo
 --   script.fn_elimina_credenziale; forward 90_end/20261006-15, pgTAP
---   `db/pgtap/config/test-elimina-credenziale-v1.sql`.
+--   `db/pgtap/config/test-elimina-credenziale-v1.sql`. Dal 2026-12-25 anche le
+--   PROVENIENZE NOTE, `config.credenziali_provenienze_note`, esenti dall'attesa del
+--   login: le scrive solo script.fn_registra_tentativo_login; forward
+--   90_end/20261224-92, pgTAP `db/pgtap/config/test-credenziali-porta-v1.sql`.
 SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
 FROM (VALUES ('config.credenziali'), ('config.credenziali_provenienze'),
+             ('config.credenziali_provenienze_note'),
              ('config.nomi_tentati'), ('config.nomi_tentati_provenienze'),
              ('config.auth_totp_device'), ('config.credenziali_eliminate')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
@@ -577,25 +606,17 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   SOLA LETTURA per l'applicazione: lo scrive solo questa fase, una volta
 --   (blocco «L'ambiente» piu' sotto). Se l'app lo potesse cambiare, il
 --   provisioning di sviluppo si accenderebbe in produzione con un giro di
---   UPDATE. Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41
---   e del forward 90_end/20261016-32;
+--   UPDATE. Forward 90_end/20261016-32;
 --   `db/pgtap/dbops/test-installazione-ambiente-v1.sql` lo dice se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.installazione')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ LE ETICHETTE DI PROVA (dal 2026-10-18): brief
 --   brief-db-processi-accensione-per-ambiente, R-4. `dbops.credenziali_di_prova`
 --   e `dbops.soggetti_di_prova` sono in SOLA LETTURA per l'applicazione: le
---   scrive solo il verbo dei dati di sviluppo (DEFINER). Stesso elenco di
---   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   scrive solo il verbo dei dati di sviluppo (DEFINER). Forward
 --   90_end/20261018-61; `db/pgtap/dbops/test-etichette-di-prova-v1.sql` lo dice
 --   se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.credenziali_di_prova'), ('dbops.soggetti_di_prova')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ I VOCABOLARI DI documenti E I FORMATI DI FILE (dal 2026-11-16): brief
 --   brief-db-revisione-documenti, Q10. Li possiede il CSV: un valore nasce col
@@ -613,18 +634,23 @@ FROM (VALUES ('documenti.tipi_documento_output'), ('documenti.tipi_file_document
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ I FORMATI AMMESSI DALLA MAIL (dal 2026-12-20): li possiede il CSV, come gli
+--   abbinamenti delle stampe qui sopra. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261219-33; `db/pgtap/config/test-email-formati-ammessi-v1.sql` lo
+--   dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.email_formati_ammessi')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ IL SEED DI PRIMO IMPIANTO E LE PORTE DI MANUTENZIONE (dal 2026-11-18): brief
 --   brief-db-seed-primo-impianto-non-si-riscrive, §16.11. Il registro delle righe di
 --   seed lo scrive solo il trigger DEFINER script.trgfn_seed_primo_impianto, il
 --   diario delle porte solo script.fn_porta_manutenzione_aperta, il registro delle
---   tabelle iscritte il CSV. Stesso elenco di `v_tabelle_sola_lettura_app` nel
---   loop 20260205-41 e del forward 90_end/20261117-21;
+--   tabelle iscritte il CSV. Forward 90_end/20261117-21;
 --   `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql` lo dice se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.seed_righe'), ('dbops.porte_manutenzione_passaggi'),
-             ('dbops.automazione_seed_primo_impianto')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ IL CATALOGO DEI REGIMI FISCALI (dal 2026-11-22): brief
 --   brief-db-fornitore-doppioni-del-soggetto, D-8 (la Q10 applicata). Lo possiede
@@ -800,6 +826,39 @@ FROM (VALUES ('config.tipi_token_monouso')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ I TIPI DI LEGAME DELLA FATTURA (dal 2026-12-23): brief
+--   brief-db-fattura-numerata-non-inviata, D-12. L'elenco dei tipi di legame lo
+--   possiede il CSV: l'applicazione lo legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261223-33; `db/pgtap/vendite/test-tipi-legami-fattura-v1.sql` lo dice
+--   se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('vendite.tipi_legami_fattura')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
+-- ⭐ LA TRACCIA DEI RECUPERI DI NUMERI (dal 2026-12-23): brief
+--   brief-db-fattura-numerata-non-inviata, C-3. La traccia la scrive il verbo
+--   della procedura di recupero, da proprietario: l'applicazione la legge
+--   soltanto. Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41
+--   e del forward 90_end/20261223-74;
+--   `db/pgtap/vendite/test-recuperi-numeri-traccia-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('vendite.recuperi_numeri'), ('vendite.recuperi_numeri_fatture')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
+-- ⭐ LA TRACCIA DELLE CORREZIONI DI FATTURA (dal 2026-12-26): brief
+--   brief-db-be-correzione-fattura-numerata, §7. La scrivono i verbi della correzione, da
+--   proprietario: l'applicazione la legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261226-37; `db/pgtap/vendite/test-correzione-fattura-v1.sql` lo dice
+--   se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('vendite.correzioni_fatture'), ('vendite.correzioni_fatture_attivita')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -829,14 +888,10 @@ WHERE to_regclass(t.nome) IS NOT NULL
 --   la sync la applica: chi scrive il registro sceglie il proprietario. Lo scrive
 --   solo il migratore; l'app legge. La sync NON si revoca qui (D-3): e' di
 --   postgres, la difende la guardia nel suo corpo (20_code/dbops/20260926-11), e
---   il `GRANT ... ON ALL FUNCTIONS` sopra resta innocuo. Stesso elenco di
---   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   il `GRANT ... ON ALL FUNCTIONS` sopra resta innocuo. Forward
 --   90_end/20260926-12; `db/pgtap/dbops/test-sec-functions-owner-riservato-v1.sql`
 --   lo dice se non lo fa.
-SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
-FROM (VALUES ('dbops.sec_functions_owner')) AS t(nome)
-WHERE to_regclass(t.nome) IS NOT NULL
-\gexec
+-- La revoca la fa il blocco «LO SCHEMA dbops» qui sopra, che copre tutto lo schema.
 
 -- ⭐ E LA PORTA SULLE FUNZIONI (dal 2026-09-24): brief
 --   brief-db-magazzino-verbi-con-permesso, sezione 2.3 (P-4). La primitiva e il
@@ -883,6 +938,16 @@ WHERE (n.nspname, p.proname) IN (
         --   Forward 90_end/20261125-22; presidio vendite/test-porta-reset-lotto-e-fondo-v1.
         ('vendite', 'fn_cleanup_fatture_by_ids'), ('vendite', 'fn_reset_fondi_fattura'),
         ('vendite', 'fn_applica_cancellazione_fondo_fattura'),
+        -- ⭐ Dal 2026-12-23 i nuclei della pulizia e della riapertura del lotto: ci si arriva
+        --   solo dai verbi DEFINER della pulizia, di «riporta in lavorazione» e del recupero
+        --   dei numeri. Forward 90_end/20261223-98; presidio
+        --   vendite/test-recupera-numeri-fatture-v1.
+        ('vendite', 'fn_svuota_fatture_by_ids'), ('vendite', 'fn_lotto_riapri_in_bozza'),
+        -- ⭐ Dal 2026-12-25 le tre primitive delle fatture che un reset conserva (recuperate,
+        --   con soli PDF superati): ci arrivano solo i verbi. Forward 90_end/20261224-77;
+        --   presidio vendite/test-annulla-lotto-dopo-recupero-v1.
+        ('vendite', 'fn_lotto_sgancia_fatture'), ('vendite', 'fn_riporta_fatture_in_bozza'),
+        ('vendite', 'fn_cleanup_fatture_conservando'),
         -- ⭐ Dal 2026-12-16 il riallineamento della fattura che riceve o perde un fondo.
         --   Forward 90_end/20261215-14; presidio pagamenti/test-porta-pagamenti-postura-v1.
         ('vendite', 'fn_riallinea_figlia_fondo'),
@@ -896,10 +961,8 @@ WHERE (n.nspname, p.proname) IN (
         --   dai tre verbi DEFINER col guard del SUPER_ADMIN. Forward 90_end/20261126-63;
         --   presidio config/test-porta-override-permessi-v1.
         ('config', 'fn_applica_imposta_override'),
-        -- ⭐ Dal 2026-11-29 il trigger dello storico: scrive le shadow come proprietario,
-        --   e senza EXECUTE nessun altro ruolo lo monta. Forward 90_end/20261128-51;
-        --   presidio storico/test-storico-scritto-dal-proprietario-v1.
-        ('script', 'trgfn_storico_generic'),
+        -- (Dal 2026-12-23 il trigger dello storico non sta piu' qui: lo chiude il blocco
+        --   delle funzioni trigger DEFINER, subito sotto.)
         -- ⭐ Dal 2026-12-04 la madre della veste: ci si arriva solo dal verbo dell'invito
         --   anagrafiche.fn_invita_veste (guard per azienda). Forward 90_end/20261203-52;
         --   il pgTAP di postura arriva col lotto G del brief degli accessi.
@@ -955,9 +1018,26 @@ WHERE (n.nspname, p.proname) IN (
         ('anagrafiche', 'fn_crea_indirizzi_operatore'),
         ('anagrafiche', 'fn_check_ba_coppia_emittente_omogenea'),
         ('anagrafiche', 'fn_aziende_dei_conti_del_soggetto'),
-        ('anagrafiche', 'fn_get_storia_emittente_ba'),
-        ('anagrafiche', 'fn_soggetto_ha_documento_fiscale'))
+        ('anagrafiche', 'fn_get_storia_emittente_ba'))
   AND p.prokind = 'f'
+\gexec
+
+-- ⭐ E LE FUNZIONI TRIGGER SECURITY DEFINER (dal 2026-12-23): brief
+--   brief-db-revisione-script §5.2 (Q-S-18, D-TF-1). L'EXECUTE di una funzione
+--   trigger si controlla al CREATE TRIGGER: chi lo ha la monta su una tabella sua
+--   (una temporanea, una in `django`) e la fa girare come proprietario. Il
+--   `GRANT EXECUTE ON ALL FUNCTIONS` qui sopra le riapre tutte: questo blocco le
+--   richiude. PER SPECIE, non per nome: vale per la funzione di domani. Stessa
+--   regola nel loop 20260205-41 e nel forward 90_end/20261223-76;
+--   `db/pgtap/dbops/test-trigger-definer-non-montabili-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE EXECUTE ON FUNCTION %I.%I(%s) FROM PUBLIC, %I',
+              n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), :'app_role')
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prosecdef
+  AND p.prorettype = 'pg_catalog.trigger'::regtype
+  AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                   WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
 \gexec
 
 -- ------------------------------------------------------------------

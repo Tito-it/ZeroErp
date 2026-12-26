@@ -115,10 +115,11 @@ BEGIN
     --    diversi prenderebbero lock DIVERSI e passerebbero
     --    entrambe.
     -- ⚠️ Forma a DUE argomenti (namespace + chiave).
-    PERFORM pg_advisory_xact_lock(
-        hashtext('registri_fatturazione_progressivi'),
-        hashtext(p_registro_id::text || '|' || v_serie)
-    );
+    -- ⭐ Dal 2026-12-22 il lock ha una sede sola,
+    --    vendite.fn_blocca_sequenza_progressivo: lo prende anche il guard
+    --    della tabella su un INSERT scritto a mano, e una chiave copiata in
+    --    due posti e' un lock che prima o poi non serializza piu' niente.
+    PERFORM vendite.fn_blocca_sequenza_progressivo(p_registro_id, v_serie);
 
     -- ─── ⭐ IL CANCELLO ───────────────────────────────────
     -- ⚠️ La lettura resta SOTTO il lock: la parte di sequenza
@@ -253,36 +254,14 @@ BEGIN
 
     IF v_last IS NULL THEN
         -- ⭐ IL SEME DEL SECCHIO NUOVO, e non e' zero.
-        --   Un secchio nasce quando cambia la CHIAVE, e la chiave cambia in
-        --   due momenti: a capodanno (ANNUALE) e quando qualcuno cambia
-        --   reset_policy su un registro che ha gia' numerato. Nel secondo caso
-        --   ripartire da 1 consegna un numero che nell'anno solare del
-        --   documento e' gia' stato emesso: il vincolo di unicita' del
-        --   documento lo respinge, il rollback riporta indietro anche
-        --   l'incremento, e al tentativo dopo si sbatte di nuovo. Cioe' un
-        --   numeratore PIANTATO, con un errore che parla del numero e non
-        --   nomina la causa.
-        --
-        -- ⛔ Il criterio NON e' «il massimo di sempre»: sotto ANNUALE il primo
-        --   documento dell'anno DEVE ripartire da 1, ed e' tutto il senso della
-        --   politica. Si guardano solo i secchi che possono COLLIDERE, cioe'
-        --   quelli i cui documenti condividono un anno solare con questo:
-        --     · secchio continuo (v_anno = 0)  -> li attraversa TUTTI  ⇒ max su tutti;
-        --     · secchio d'anno   (v_anno = Y)  -> solo il continuo, se esiste;
-        --       gli altri anni no, altrimenti l'azzeramento non avverrebbe mai.
-        --
-        -- ⚠️ Su un registro che il secchio continuo non ce l'ha, il massimo e'
-        --   su zero righe e il COALESCE rende 0: il comportamento di prima,
-        --   identico. Il ramo si accende SOLO dove una politica e' cambiata.
-        -- ⭐ E gira gia' sotto il lock giusto: la chiave dell'advisory lock non
-        --   porta l'anno (vedi sopra), quindi due transazioni con date in anni
-        --   diversi sullo stesso (registro, serie) sono comunque serializzate.
-        SELECT COALESCE(max(rp.last_numero), 0)
-          INTO v_seme
-          FROM vendite.registri_fatturazione_progressivi rp
-         WHERE rp.registro_id = p_registro_id
-           AND rp.serie       = v_serie
-           AND (v_anno = 0 OR rp.anno = 0);
+        --   Il criterio — quali secchi possono collidere con questo — sta in
+        --   vendite.fn_seme_secchio_progressivo dal 2026-12-22: lo legge anche
+        --   il guard della tabella, che rifiuta un INSERT scritto a mano sotto
+        --   il seme. Il perche' del criterio e' nel commento di quella funzione.
+        -- ⭐ Gira gia' sotto il lock giusto: la chiave dell'advisory lock non
+        --   porta l'anno, quindi due transazioni con date in anni diversi
+        --   sullo stesso (registro, serie) sono comunque serializzate.
+        v_seme := vendite.fn_seme_secchio_progressivo(p_registro_id, v_anno, v_serie);
 
         INSERT INTO vendite.registri_fatturazione_progressivi
                (registro_id, anno, serie, last_numero, attivo)

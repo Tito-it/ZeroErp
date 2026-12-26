@@ -229,7 +229,7 @@ Nuovo endpoint multipart 2026-05-28. Mirror del flusso offerta `POST /api/v1/ven
 - Parser: `MultiPartParser`, `FormParser` (override del default DRF JSON-only)
 - Auth: JWT, `area_funzionale = "vendite"`, livello sul preventivo, e l'azione dalla riga del passaggio DRAFT → EMESSO (`emetti_passaggio` della factory; oggi `emetti_preventivo`): 403 prima della transazione a chi non ce l'ha. Fino al 2026-10-25 `cambia_stato_preventivi`, spenta
 - Body multipart:
-  - `template_documento_id` (int, opzionale) — id template documentale da usare. Se omesso, il motore documentale seleziona il template `is_default=true` per `(sorgente=PREVENTIVO, emittente_fiscale_id, tipo_documento_output_id)`
+  - `template_documento_id` (int, opzionale) — id template documentale da usare. Se omesso, il modello lo sceglie il DB ([api_documenti_per_sorgente](../../documenti/manual/api_documenti_per_sorgente.md) §3.2)
   - `tipo_documento_output_id` (int, opzionale) — id tipo output (PDF, ecc.). Se omesso, default del template
   - `allegati` (file ripetuto, opzionale) — file secondari da persistere assieme al PDF principale. MIME/size validati dal `DocumentGenerationService`
 - Output `200`:
@@ -318,7 +318,8 @@ Smista a un **ordine di vendita DRAFT** **solo le righe MERCE** del preventivo
   volta delega alla **primitiva DB** `vendite.fn_push_preventivo_a_ordine`.
 - **Body JSON** (opzionale): `{ "righe_ids": [int, ...] }` — sottoinsieme di
   righe da smistare (smistamento selettivo). **Assente/null** = tutte le righe
-  MERCE residue; **lista vuota** = `E_PREV_VALIDAZIONE` (non degrada a "tutte").
+  MERCE residue; **lista vuota**, o con un elemento che non è un intero positivo =
+  `400 E_PREV_VALIDAZIONE` (non degrada a "tutte"). Un numero scritto come testo è rifiutato.
 - **Cosa fa la fn DB** (non più orchestrazione Python):
   - copia **solo** le righe natura `ORDINE_VENDITA` (i **servizi una-tantum** vanno a
     commessa via push commessa; il **ricorrente** è bloccato a monte, D9);
@@ -415,8 +416,8 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Regole:
   - Ammesso solo in stato BOZZA
   - **Auto-fill prezzo**: se `prezzo_unitario` non e' nel payload e la testata ha BA+utility+data validi, il service chiama `PricingService.resolve_prezzo` e popola il prezzo dal resolver v5 (3 stadi: promo/contratto/categoria)
-  - **L1 override**: se `prezzo_unitario` e' passato e differisce dal resolver, serve l'azione di processo `prezzo_override_manuale`; altrimenti `E_PRICING_OVERRIDE_NON_AUTORIZZATO` (403). Stessa autorizzazione per `componenti_overrides` non vuoto. Superuser bypassato
-  - **L2 limite variazione (Sprint D)**: dopo L1, se `prezzo_resolver` e' noto e non zero, calcola `delta_pct` firmato; sconto > `VENDITE_MAX_SCONTO_PCT` o maggiorazione > `VENDITE_MAX_MAGGIORAZIONE_PCT` -> `E_PRICING_SCONTO_ECCESSIVO`/`E_PRICING_MAGGIORAZIONE_ECCESSIVA` (403, **`retryable=True`** dopo Fase 5.B2: il FE puo' offrire CTA "richiedi approvazione" e ri-tentare con `richiesta_approvazione=true`). Parametri risolti via `ParameterService` con **cascata estesa (refactor 2026-05-15)**: `user → categoria_cliente → group → emittente → session → function → default`. La `categoria_cliente_id` viene recuperata dal BA della testata preventivo (`BillingAccountRepository.get_categoria_cliente_id`) e propagata al risolutore: cosi' un'azienda puo' configurare soglie commerciali per categoria cliente (es. PREMIUM max sconto 5% indipendentemente dal seniority dell'operatore). Superuser bypass.
+  - **L1 override**: se `prezzo_unitario` e' passato e differisce dal resolver, serve l'azione di processo `prezzo_override_manuale`; altrimenti `E_PRICING_OVERRIDE_NON_AUTORIZZATO` (403). Stessa autorizzazione per `componenti_overrides` non vuoto. Al `SUPER_ADMIN` l'azione la dà il DB
+  - **L2 limite variazione (Sprint D)**: dopo L1, se `prezzo_resolver` e' noto e non zero, calcola `delta_pct` firmato; sconto > `VENDITE_MAX_SCONTO_PCT` o maggiorazione > `VENDITE_MAX_MAGGIORAZIONE_PCT` -> `E_PRICING_SCONTO_ECCESSIVO`/`E_PRICING_MAGGIORAZIONE_ECCESSIVA` (403, **`retryable=True`** dopo Fase 5.B2: il FE puo' offrire CTA "richiedi approvazione" e ri-tentare con `richiesta_approvazione=true`). Parametri risolti via `ParameterService` con **cascata estesa (refactor 2026-05-15)**: `user → categoria_cliente → group → emittente → session → function → default`. La `categoria_cliente_id` viene recuperata dal BA della testata preventivo (`BillingAccountRepository.get_categoria_cliente_id`) e propagata al risolutore: cosi' un'azienda puo' configurare soglie commerciali per categoria cliente (es. PREMIUM max sconto 5% indipendentemente dal seniority dell'operatore). La soglia vale per tutti, `SUPER_ADMIN` compreso.
   - **L3 workflow approvazione (Sprint E)**: se `richiesta_approvazione=true` e L2 viola, l'errore L2 viene catturato, viene creata pratica `APPROVAZIONE_PREZZO` (stato APERTA) e la riga inserita con `stato_approvazione_prezzo='PENDING'` + `pratica_approvazione_prezzo_id`. Email best-effort al recipient configurato in parameter `VENDITE_APPROVAZIONE_PREZZO_RECIPIENT_EMAIL`. La pratica e' visibile nella coda approver via `GET /vendite/approvazioni-prezzo/`.
   - **Componenti BoM CASO composito**: dopo `create_riga`, se l'articolo e' `is_composito=TRUE`, il service invoca `fn_preventivo_riga_componenti_init` che popola `preventivi_righe_componenti` per tutti i figli BoM validi alla data. Errori bloccanti: `E_DOC_COMPOSITO_BOM_VUOTA` (422) se la BoM e' vuota/scaduta alla data del documento; `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` (400) se un override mette prezzo 0 su un obbligatorio; `E_DOC_COMPONENTE_LISTINO_MANCANTE` (422) se il resolver fallisce per un componente senza override. Tutta la transazione e' atomica (init + UPDATE attivazioni avvengono in `@transaction.atomic`).
   - **Meta audit**: popolato sempre con `origine_prezzo` (PROMO/CONTRATTO_OVERRIDE/CONTRATTO_LISTINO/CATEGORIA/MANUALE/LISTINO_BUNDLE) + `prezzo_resolver_context` (listino/contratto/promo + variazione). Se override manuale: anche `prezzo_base_resolver`, `delta_override`, `delta_override_pct`, `override_user_id`. Se workflow L3: anche `richiesta_approvazione_pending=true` + `violazione_l2` (tipo, variazione_abs_pct, limite_pct).
@@ -447,7 +448,7 @@ Alimenta il dialog di smistamento riga-per-riga (§6c): ritorna **solo** le righ
 - Output `200`: `{ "data": { "prezzo_finale": "50.00", "prezzo_base_snapshot": "52.50", "origine": "CATEGORIA", "listino_id": 100, "contratto_id": null, "promo_id": null, "tipo_variazione_applicata": "PERCENTUALE", "valore_variazione_applicata": "-5.00" } }`
 - Contesto derivato: BA, utility, data dalla testata preventivo; emittente dal JWT operatore
 - Permesso: oggetto `("vendite", "preventivo")` livello **TUTTO** — è un `POST`, e i POST non di ricerca chiedono il livello pieno anche se non scrivono
-- Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400 — testata senza BA/utility/data o utente senza emittenti autorizzati), errori applicativi del resolver (es. `E_CATEGORIA_LISTINO_NON_MAPPATA`)
+- Errori: `E_PREV_NOT_FOUND` (404), `E_PREV_VALIDAZIONE` (400 — testata senza BA/utility/data o utente senza emittenti autorizzati), `E_VALIDATION_INPUT` (400 — `uom_id` non intero), errori applicativi del resolver (es. `E_CATEGORIA_LISTINO_NON_MAPPATA`)
 
 ---
 
@@ -583,9 +584,9 @@ inesistente o fuori perimetro → 404 `E_PREV_NOT_FOUND`. Usato dal pannello
 - Body JSON (opzionale): `{ "righe_ids": [int, ...] }` — sottoinsieme di righe
   **servizio** da pushare (smistamento selettivo dal Pannello Smistamento,
   [brief-db-smistamento-preventivi.md](../../../dev/work-done/2026/brief-db-smistamento-preventivi.md) C).
-  **Assente/null** = tutte le righe servizio eleggibili; **lista vuota** =
-  `E_PREV_VALIDAZIONE` (non degrada a "tutte" — stessa regola su
-  `/genera-ordine/`, helper `_parse_righe_ids`). Il filtro arriva alla fn DB
+  **Assente/null** = tutte le righe servizio eleggibili; **lista vuota**, o con un
+  elemento che non è un intero positivo = `400 E_PREV_VALIDAZIONE` (non degrada a
+  "tutte" — stessa regola su `/genera-ordine/`, helper `_parse_righe_ids`). Il filtro arriva alla fn DB
   `fn_list_preventivi_da_pushare(p_righe_ids)` attraverso la catena
   `push_a_commessa → pr_run_commesse_push_one → CommessaPushOrchestrator →
   handler → CommesseRepository.fetch_pushable_rows` (5° parametro, supportato
@@ -800,6 +801,7 @@ attiva) via helper condiviso `apps.documenti.api.contesto_helpers.resolve_contes
 | `POST` | `/api/v1/vendite/preventivi/<id>/documenti/anteprima/` | Render PDF temporaneo, no persist (Decisione 30) |
 | `POST` | `/api/v1/vendite/preventivi/<id>/documenti/genera/` | Persiste PDF + record DB + evento `GENERATO` (per preventivi già EMESSI: ristampe successive all'emissione iniziale) |
 | `GET` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/file/` | Download PDF principale + evento `SCARICATO` (Decisione 31) |
+| `GET` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/file/<file_id>/` | Un file preciso (principale o allegato) + evento `SCARICATO` |
 | `GET` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/allegati/` | Lista files del documento (principale + allegati) |
 | `POST` | `/api/v1/vendite/preventivi/<id>/documenti/<doc_id>/allegati/` | Append allegati multipart su documento esistente |
 
@@ -816,7 +818,7 @@ Entrambi opzionali; selezione default come §5b. Permessi: oggetto `("vendite", 
 
 **Endpoint `allegati/` (nuovi 2026-05-28)**:
 
-- GET: ritorna `{"data": {"principale": {...}, "allegati": [{...}, {...}]}}`. Consumato dal row-expand di `DocumentiGeneratiSorgenteList` per popolare `filesPerDoc`
+- GET: ritorna `{"data": {"results": [{...}], "total_count": n}}`, principale e allegati insieme, distinti da `is_principale`. Lo legge `DocumentoFileElenco`, il dettaglio di riga della lista delle stampe
 - POST: multipart con campo ripetuto `allegati`. Modalità append post-emissione. Non rigenera il PDF principale, aggiunge solo file secondari al documento esistente
 
 Errori comuni di tutta la sezione: `E_DOCUMENTI_VALIDATION` (400), `E_DOCUMENTI_NOT_FOUND` (404).

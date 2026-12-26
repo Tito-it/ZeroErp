@@ -113,6 +113,9 @@ const ENTITA_ID_KEY = {
   [TIPO_RUOLO.FORNITORE]: 'fornitore_id',
   [TIPO_RUOLO.VETTORE]: 'entita_id',
   [TIPO_RUOLO.PSP]: 'entita_id',
+  // Il reseller e' una riga per azienda: l'id arriva solo se ce n'e' una
+  // (`useSearchDetail`), e solo dal ramo generico del DB.
+  [TIPO_RUOLO.RESELLER]: 'entita_id',
 }
 
 // Scopo: imposta il contesto globale dall'entita' selezionata (il chip in

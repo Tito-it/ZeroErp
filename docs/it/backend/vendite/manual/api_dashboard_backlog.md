@@ -73,7 +73,7 @@ Nessun parametro.
   valori, ordinarla raggruppa il lavoro per tipo di intervento); `order_dir` =
   `asc` | `desc`. Con `order_by` e senza `order_dir` la colonna
   chiesta va in crescente (anche `anzianita_giorni`); il default della lista
-  resta il suo. Server-side
+  resta il suo. `codice` ordina per **area**, poi per anno, serie e progressivo del registro, poi per il testo: preventivi, offerte e contratti, che non hanno un registro, e i numeri scritti da fuori stanno in fondo alla loro area nei due versi. Server-side
   perché la lista è paginata: ordine corretto su **tutte** le pagine, non solo
   su quella visibile. Colonna fuori whitelist o direzione ≠ asc/desc → 400
   (`E_VENDITE_VALIDATION`). Tiebreak stabile `area ASC, documento_id <stessa
@@ -150,7 +150,7 @@ classe ha una data nota (età sconosciuta ≠ 0 giorni).
   `classe = 'ANOMALIA'` (COALESCE in vista), mai perso; simmetricamente il
   service accoda le classi sconosciute nel riepilogo.
 - **Anzianità v1 = proxy data documento** (`data_riferimento` per area:
-  data preventivo/ordine, catena emissione offerte, mese esploso contratti,
+  data preventivo/ordine/offerta, mese esploso contratti,
   competenza commesse). Il timestamp di transito (DL-5) non serve al backlog:
   i suoi elementi non sono ancora transitati.
 - **Scope emittente — interamente DB-side**: RLS invoker sulle aree documentali

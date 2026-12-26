@@ -323,7 +323,7 @@ class AmmSoftwareService:
             # Segnaposto non utilizzabile: la password la sceglie la persona.
             password_hash=make_password(None),
             qualifica_id=qualifica_id,  # type: ignore[arg-type]
-            unita_organizzativa_id=int(payload["unita_organizzativa_id"]) if payload.get("unita_organizzativa_id") else None,
+            unita_organizzativa_id=_V_AMM.optional_int(payload, "unita_organizzativa_id"),
             data_nascita=payload.get("data_nascita"),
             # Col soggetto esistente (flusso B) il DB non lo legge.
             sesso=sesso if not soggetto_id else None,

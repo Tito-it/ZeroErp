@@ -19,9 +19,10 @@
 --   anagrafiche.fn_crea_reseller, anagrafiche.fn_guard_ba_reseller_azienda e i
 --   suoi due trigger differiti, anagrafiche.fn_resellers_proponibili,
 --   anagrafiche.vw_soggetti_ruoli_stato,
---   anagrafiche.trgfn_soggetti_guard_ruoli_accesi.
--- ChangeSet: 20261219-01 … -23.
--- Brief: brief-db-reseller §7.6.
+--   anagrafiche.trgfn_soggetti_guard_ruoli_accesi,
+--   anagrafiche.vw_resellers_dettaglio.
+-- ChangeSet: 20261219-01 … -24.
+-- Brief: brief-db-reseller §7.6, §6.6.2.
 --
 -- Elenco test (plan 16):
 --   1) fn_crea_reseller, dall'operatore di A e da quello di B: due reseller
@@ -53,6 +54,14 @@
 --      predefinita). La predefinita, se l'installazione non ce l'ha, e' una
 --      terza azienda della fixture; il suo reseller, su un soggetto nuovo,
 --      si costruisce da proprietario, senza utente di sessione.
+--  18) vw_resellers_dettaglio, per l'operatore di A: la riga di A col suo
+--      soggetto e la sua azienda, non quella di B dello stesso soggetto
+--  La ricerca universale (brief-db-reseller §6.6.6, §6.6.8)
+--  19) il catalogo: il reseller ha la sua tabella per il codice e per l'esistenza
+--  20) l'operatore di A trova il soggetto che e' reseller anche per A, non quello
+--      che e' reseller solo per B
+--  21) il dettaglio dell'operatore di A: una riga sola, il reseller di A col suo
+--      entita_id; per il reseller solo di B nessun dettaglio
 --
 -- Scopo:
 --   ogni caso si COSTRUISCE: due aziende coi loro operatori
@@ -72,7 +81,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(17);
+SELECT plan(21);
 
 -- ============================================================
 -- Fixture
@@ -108,7 +117,8 @@ LANGUAGE sql AS $f$ SELECT ba_id FROM _ba WHERE etichetta = p_etichetta $f$;
 
 CREATE TEMP TABLE _sogg AS
 SELECT dbops.fn_pgtap_crea_soggetto_pg('Reseller per azienda uno pgTAP') AS s1,
-       dbops.fn_pgtap_crea_soggetto_pg('Reseller per azienda due pgTAP') AS s2;
+       dbops.fn_pgtap_crea_soggetto_pg('Reseller per azienda due pgTAP') AS s2,
+       dbops.fn_pgtap_crea_soggetto_pg('Reseller per azienda tre pgTAP') AS s3;
 
 -- Il requisito degli indirizzi del reseller, costruito VUOTO: e' configurazione
 -- dell'amministratore, non l'oggetto del test (come test-reseller-billing-account-v1).
@@ -136,10 +146,16 @@ SELECT pg_temp.crea_reseller('RA',  'A', (SELECT s1 FROM _sogg));
 SELECT pg_temp.crea_reseller('RB',  'B', (SELECT s1 FROM _sogg));
 SELECT pg_temp.crea_reseller('RA2', 'A', (SELECT s2 FROM _sogg));
 SELECT pg_temp.crea_reseller('RB2', 'B', (SELECT s2 FROM _sogg));
+-- s3 e' reseller solo per B: il caso della ricerca (20, 21).
+SELECT pg_temp.crea_reseller('RB3', 'B', (SELECT s3 FROM _sogg));
 
 CREATE OR REPLACE FUNCTION pg_temp.r(p_etichetta text)
 RETURNS anagrafiche.resellers.id%TYPE
 LANGUAGE sql AS $f$ SELECT reseller_id FROM _res WHERE etichetta = p_etichetta $f$;
+
+CREATE OR REPLACE FUNCTION pg_temp.sr(p_etichetta text)
+RETURNS anagrafiche.soggetti_ruoli.id%TYPE
+LANGUAGE sql AS $f$ SELECT sr_id FROM _res WHERE etichetta = p_etichetta $f$;
 
 -- Da qui agisce l'operatore di A.
 SELECT script.fn_pgtap_set_contesto_operatore(pg_temp.utente('A'));
@@ -300,6 +316,50 @@ SELECT is(
 
 SELECT set_config('app.ruolo_applicativo', 'OPERATORE', true);
 
+-- La vista della lista e del dettaglio e' security_invoker: vale la policy della
+-- tabella. Il soggetto e l'azienda si leggono dalle loro tabelle, senza RLS.
+SELECT is(
+    (SELECT string_agg(format('%s|%s|%s|%s', v.id, v.ragione_sociale_completa,
+                              v.emittente_soggetto_ruolo_id, v.emittente_ragione_sociale), ' ; ')
+       FROM anagrafiche.vw_resellers_dettaglio v
+      WHERE v.id IN (pg_temp.r('RA'), pg_temp.r('RB'))),
+    (SELECT format('%s|%s|%s|%s', pg_temp.r('RA'), s.ragione_sociale_completa,
+                   pg_temp.az('A'), s_ef.ragione_sociale_completa)
+       FROM anagrafiche.soggetti s, anagrafiche.soggetti_ruoli sr_ef
+       JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
+      WHERE s.id = (SELECT s1 FROM _sogg) AND sr_ef.id = pg_temp.az('A')),
+    '18) vw_resellers_dettaglio: l''operatore di A vede la riga di A, col soggetto e l''azienda; non quella di B');
+
+-- ============================================================
+-- 19-21. La ricerca universale
+-- ============================================================
+SELECT is(
+    (SELECT concat_ws('|', tr.entita_tabella, tr.entita_esistenza)
+       FROM config.tipi_ruoli tr WHERE tr.codice_interno = 'RE'),
+    'anagrafiche.resellers|anagrafiche.resellers',
+    '19) il catalogo: il reseller ha la sua tabella per il codice e per l''esistenza');
+
+-- La lista della ricerca per l'operatore di A: quali dei due soggetti-ruolo trova.
+SELECT is(
+    (SELECT string_agg(CASE r.soggetto_ruolo_id WHEN pg_temp.sr('RA') THEN 's1' ELSE 's3' END, ',' ORDER BY 1)
+       FROM script.fn_search_soggetti_universale(
+                'Reseller per azienda', (SELECT id FROM config.tipi_ruoli WHERE codice_interno = 'RE'),
+                200, 0, NULL, 'ASC') r
+      WHERE r.soggetto_ruolo_id IN (pg_temp.sr('RA'), pg_temp.sr('RB3'))),
+    's1',
+    '20) la ricerca dell''operatore di A trova il reseller anche di A, non quello solo di B');
+
+SELECT is(
+    ARRAY[(SELECT string_agg(e ->> 'entita_id', ',')
+             FROM jsonb_array_elements(
+                      script.fn_get_search_detail((SELECT s1 FROM _sogg),
+                          (SELECT id FROM config.tipi_ruoli WHERE codice_interno = 'RE'))
+                      -> 'entita_detail' -> 'righe') e),
+          COALESCE(script.fn_get_search_detail((SELECT s3 FROM _sogg),
+                       (SELECT id FROM config.tipi_ruoli WHERE codice_interno = 'RE'))::text, 'NULL')],
+    ARRAY[pg_temp.r('RA')::text, 'NULL'],
+    '21) il dettaglio dell''operatore di A: il solo reseller di A, col suo entita_id; per il reseller solo di B nessun dettaglio');
+
 -- ⚠️ Il guard dei ruoli accesi e' SECURITY DEFINER del proprietario, e in
 --   esercizio nessuna tabella ha il FORCE: il guard vede i reseller di tutte le
 --   aziende anche quando agisce l'operatore di A. Il FORCE del test lo
@@ -313,8 +373,8 @@ RESET lock_timeout;
 SELECT is(
     dbops.fn_pgtap_codice_errore($$UPDATE anagrafiche.soggetti SET attivo = false
                                     WHERE id = (SELECT s2 FROM _sogg)$$),
-    'E_SOGGETTO_RUOLI_ACCESI',
-    '14) il soggetto non si spegne col reseller acceso presso B, anche per l''operatore di A');
+    'E_MODIFICA_RISERVATA_AMMINISTRATORE',
+    '14) il soggetto non si spegne col reseller acceso presso B, e l''operatore di A non legge perche''');
 
 SET LOCAL lock_timeout = '5s';
 ALTER TABLE anagrafiche.resellers FORCE ROW LEVEL SECURITY;

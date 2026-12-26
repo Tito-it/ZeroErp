@@ -29,6 +29,8 @@
 //   3) capability vuota (fail-closed): il form e' chiuso, il Salva spento
 //   4) aperto da pratica: ai campi della capability si aggiungono quelli
 //      ereditati, senza perdere quelli del DB
+//   5) emesso: si chiede della mail sulla stampa nata, e `saved` (che chiude
+//      il drawer) esce solo quando la mail e' finita
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,6 +39,7 @@ import { flushPromises } from '@vue/test-utils'
 
 const fetchDetail = vi.fn()
 const update = vi.fn()
+const emetti = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/vendite/preventivi', query: {}, fullPath: '/vendite/preventivi' }),
@@ -46,6 +49,7 @@ vi.mock('../stores/preventivi', () => ({
   usePreventiviStore: () => ({
     fetchDetail: (...a) => fetchDetail(...a),
     update: (...a) => update(...a),
+    emetti: (...a) => emetti(...a),
     create: vi.fn(),
     elimina: vi.fn(),
     loadRiepilogoIva: vi.fn().mockResolvedValue(null),
@@ -64,6 +68,10 @@ vi.mock('../api/preventiviApi', async (originale) => ({
 vi.mock('../../api/formDefaults', async (originale) => ({
   ...(await originale()),
   getPreventivoFormDefaults: vi.fn().mockResolvedValue({ data: { data: {} } }),
+}))
+// La rilettura del cliente va in rete, e `loadDetail` la aspetta (caso 5).
+vi.mock('../../../core/utils/ripristinaLookup', () => ({
+  ripristinaBillingAccount: vi.fn(), ripristinaIstanzaUtility: vi.fn(),
 }))
 vi.mock('../../../core/composables/useParameterDefaults', () => ({
   useParameterDefaults: () => ({ defaults: ref({}), load: () => Promise.resolve() }),
@@ -101,6 +109,14 @@ const FormSonda = defineComponent({
   render: () => h('div', { class: 'form-sonda' }),
 })
 const Vuoto = defineComponent({ render: () => null })
+// I due pezzi dell'emissione: chi conferma, e chi chiede della mail.
+const EmissioneSonda = defineComponent({
+  name: 'EmissioneSonda', emits: ['confirm'], render: () => null,
+})
+const proponi = vi.fn()
+const EmailSonda = defineComponent({
+  setup(_, { expose }) { expose({ proponi }); return () => null },
+})
 
 // Le colonne che il DB tiene ferme sul preventivo in DRAFT: il lucchetto di
 // colonna, in ogni stato (`fn_doc_testata_in_stato`, 2026-12-06).
@@ -129,7 +145,7 @@ async function apri(capabilities, { praticaContext = null } = {}) {
         DrawerActionsBar: Vuoto, DrawerEntityHeader: Vuoto, DocumentoCollegamentiBar: Vuoto,
         DocumentoIndirizziSection: Vuoto, PreventiviRigheTable: Vuoto, RiepilogoIvaTable: Vuoto,
         RevisioniTab: Vuoto, VenditeNoteDrawer: Vuoto, EntityPdfButton: Vuoto,
-        PreventiviSmistamentoDialog: Vuoto, PreventivoEmissioneDialog: Vuoto,
+        PreventiviSmistamentoDialog: Vuoto, PreventivoEmissioneDialog: EmissioneSonda, EmailDopoEmissione: EmailSonda,
         PreventivoAccettazioneDialog: Vuoto, DocumentoAnnulloLegamiDialog: Vuoto,
         DateConsegnaRigheDialog: Vuoto,
       },
@@ -193,5 +209,20 @@ describe('PreventiviDrawer — la testata in modifica', () => {
     expect([...sonda(w).props('nonEditableFields')].sort()).toEqual(
       [...FERME_IN_BOZZA, 'billing_account_id', 'istanza_utility_id'].sort(),
     )
+  })
+
+  it('5) emesso: prima la mail, poi `saved`', async () => {
+    let mailFinita
+    proponi.mockReturnValue(new Promise((r) => { mailFinita = r }))
+    emetti.mockResolvedValue({ preventivo: { id: 9 }, documento: { id: 99 } })
+    const w = await apri(BOZZA)
+    w.findComponent(EmissioneSonda).vm.$emit('confirm', { files: [] })
+    await flushPromises()
+
+    expect(proponi).toHaveBeenCalledWith({ id: 99 })
+    expect(w.emitted('saved')).toBeUndefined()
+    mailFinita()
+    await flushPromises()
+    expect(w.emitted('saved')).toHaveLength(1)
   })
 })

@@ -2064,7 +2064,7 @@ service, tenute uguali ai `CHECK` di `dbops.processi` dal guardrail
 | `id`, `codice`, `descrizione`, `classe`, `canale`, `attivo` | dal registro |
 | `obsoleto_dal` | data di ritiro (testo PG) o `null` |
 | `vivo` | ritiro non raggiunto (vedi filtro) |
-| `vuole_identita` | il processo deve avere un utente tecnico per emittente: classe `DOMINIO` e canale `PGAGENT`/`COMMAND`/`CODA_AUTOMATICA`. Un processo di `CODA` gira con l'identità di chi lo accoda, e qui lo dice `false` invece di sembrare «manca qualcosa» |
+| `vuole_identita` | il processo deve avere un utente tecnico per emittente. La risposta è di `script.fn_processo_ammette_utente_tecnico`: classe `DOMINIO`, canale `PGAGENT`/`COMMAND`/`CODA_AUTOMATICA`, non ritirato. Un processo di `CODA` gira con l'identità di chi lo accoda, e qui lo dice `false` invece di sembrare «manca qualcosa» |
 | `identita_attive` | quante identità attive in `dbops.processi_identita` |
 | `bersagli` | quante tabelle dichiarate in `dbops.processi_bersagli` |
 | `ultimo_run` | la riga **più recente** del giornale `maintenance.job_run_log` per `processo_codice`: segno di vita, saltate comprese. `null` = mai girato. È anche la chiave di ordinamento `ultimo_run` |

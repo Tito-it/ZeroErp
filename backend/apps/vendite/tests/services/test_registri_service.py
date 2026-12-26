@@ -396,19 +396,21 @@ class RegistriProgressiviTests(TestCase):
 
 
 class RegistriRepositoryQueryTests(TestCase):
-    """La query di lista porta i DUE verbi, con due nomi diversi."""
+    """La query di lista porta le TRE check, con tre nomi diversi."""
 
-    # Scopo: le due LATERAL ci sono entrambe, e le colonne non si confondono.
+    # Scopo: le tre LATERAL ci sono tutte, e le colonne non si confondono.
     # ⛔ Riusare `rimozione_blocco_*` per la domanda sulla forma mostrerebbe la
     #    frase sbagliata senza che niente fallisca: su un registro che ha
     #    numerato sono spenti entrambi, ma per motivi diversi.
     @patch("apps.vendite.db.registri_repository.connection.cursor")
-    def test_la_lista_legge_le_due_check(self, mock_factory):
+    def test_la_lista_legge_le_tre_check(self, mock_factory):
         mock_factory.return_value = _mock_cursor(fetchall=[], description=[])
         RegistriRepository().list_registri(None)
         sql = mock_factory.return_value.execute.call_args[0][0]
         self.assertIn("script.fn_check_registro_disattivabile", sql)
         self.assertIn("script.fn_check_registro_forma_modificabile", sql)
+        self.assertIn("script.fn_check_registro_recuperabile", sql)
+        self.assertIn("can_recuperare_numeri", sql)
         for col in ("rimozione_blocco_reason_key", "forma_blocco_reason_key",
                     "rimozione_blocco_dettaglio", "forma_blocco_dettaglio"):
             self.assertIn(col, sql)
@@ -416,7 +418,7 @@ class RegistriRepositoryQueryTests(TestCase):
         #    l'azione e' ammessa, e un CROSS JOIN farebbe sparire dalla lista
         #    proprio i registri senza problemi.
         self.assertNotIn("CROSS JOIN LATERAL", sql)
-        self.assertEqual(sql.count("LEFT JOIN LATERAL"), 2)
+        self.assertEqual(sql.count("LEFT JOIN LATERAL"), 3)
 
     # Scopo: `order_by` fuori whitelist e' un 400 (`order_by_invalid`) e non
     #        arriva all'SQL: la colonna viene dal client e un ORDER BY non e'

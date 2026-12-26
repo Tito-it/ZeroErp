@@ -607,7 +607,7 @@ class ApiDistintaRegistra(DomainAPIView):
 
     area_funzionale = AREA
     # 🔴 Il cancello sull'unico gesto di questo dominio che non si puo' disfare.
-    # ⚠️ L'azione `registra_distinta` va seminata a catalogo e ASSEGNATA a un
+    # ⚠️ L'azione `registra_distinta` e' a catalogo, e va ASSEGNATA a un
     #    profilo: finche' non lo e', `fn_check_azione_processo` risponde
     #    `false` per tutti tranne i super admin — fail-closed, che e' il verso
     #    giusto in cui sbagliare su un gesto irreversibile.

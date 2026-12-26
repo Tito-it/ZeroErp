@@ -30,6 +30,8 @@ DECLARE
     v_data_rif          date;
     v_sql               text;
     v_bom               record;
+    -- Il legame nasce, o cambia: solo allora si chiede la distinta alla data.
+    v_legame_nuovo      boolean;
 BEGIN
     -- Legge id riga padre da NEW tramite nome colonna FK in TG_ARGV[2]
     EXECUTE format('SELECT ($1).%I', TG_ARGV[2])
@@ -102,11 +104,22 @@ BEGIN
         );
     END IF;
 
+    -- Il documento tiene la sua copia della distinta: un legame spento o
+    --   chiuso nel catalogo DOPO non ferma le modifiche che non lo toccano (il
+    --   prezzo, la quantita' propagata dalla riga del kit).
+    v_legame_nuovo := TG_OP = 'INSERT';
+    IF TG_OP = 'UPDATE' THEN
+        v_legame_nuovo :=
+               NEW.articolo_componente_id IS DISTINCT FROM OLD.articolo_componente_id
+            OR NEW.componente_id          IS DISTINCT FROM OLD.componente_id
+            OR (to_jsonb(NEW) -> TG_ARGV[2]) IS DISTINCT FROM (to_jsonb(OLD) -> TG_ARGV[2]);
+    END IF;
+
     -- Guard 4: il legame sta nella distinta del padre alla data della testata,
     --   cioe' e' attivo e in vigore quel giorno. La domanda e' di
     --   catalogo.fn_distinta_alla_data, sede unica. La data della testata e'
     --   NOT NULL; se mancasse, il BB non darebbe nessun legame e il guard rifiuta.
-    IF NOT EXISTS (
+    IF v_legame_nuovo AND NOT EXISTS (
            SELECT 1
              FROM catalogo.fn_distinta_alla_data(v_articolo_id_padre, v_data_rif) d
             WHERE d.id = NEW.articolo_componente_id) THEN
@@ -128,7 +141,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_componenti_guard_coerenza_bom()
-IS 'Guard BEFORE INSERT OR UPDATE, riga per riga, fascia _a10_, sui componenti delle righe di documento: la riga componente corrisponde a una voce valida della distinta base dell''articolo della riga padre. Quattro controlli: (1) l''articolo della riga padre e'' composito (is_composito; una riga padre che non si trova vale come non composita) -> E_DOC_RIGA_NON_COMPOSITO; (2) articolo_componente_id e'' una voce di catalogo.articoli_componenti dell''articolo padre -> E_DOC_COMPONENTE_NON_BOM; (3) componente_id e'' il componente di quella voce -> E_DOC_COMPONENTE_ID_INCOERENTE; (4) la voce sta nella distinta dell''articolo padre alla data di riferimento della testata, cioe'' e'' attiva e la sua validita contiene quella data (catalogo.fn_distinta_alla_data) -> E_DOC_COMPONENTE_BOM_NON_VALIDA. Non guarda l''esposizione in fattura. TG_ARGV[0..5]: schema, tabella della riga padre, colonna FK componente -> riga padre, tabella della testata, colonna FK riga padre -> testata, colonna data della testata; articolo_componente_id e componente_id hanno lo stesso nome su ogni tabella e si leggono diretti. Montata su vendite.preventivi_righe_componenti, vendite.ordini_righe_componenti, vendite.ddt_righe_componenti e vendite.contratti_righe_componenti (data della testata) e su vendite.offerte_commerciali_eccezioni_componenti (validita_dal dell''offerta). vendite.listini_righe_componenti ha il suo guard, script.trgfn_listini_righe_comp_guard_coerenza_bom. SECURITY INVOKER.';
+IS 'Guard BEFORE INSERT OR UPDATE, riga per riga, fascia _a10_, sui componenti delle righe di documento: la riga componente corrisponde a una voce valida della distinta base dell''articolo della riga padre. Quattro controlli: (1) l''articolo della riga padre e'' composito (is_composito; una riga padre che non si trova vale come non composita) -> E_DOC_RIGA_NON_COMPOSITO; (2) articolo_componente_id e'' una voce di catalogo.articoli_componenti dell''articolo padre -> E_DOC_COMPONENTE_NON_BOM; (3) componente_id e'' il componente di quella voce -> E_DOC_COMPONENTE_ID_INCOERENTE; (4) la voce sta nella distinta dell''articolo padre alla data di riferimento della testata, cioe'' e'' attiva e la sua validita contiene quella data (catalogo.fn_distinta_alla_data) -> E_DOC_COMPONENTE_BOM_NON_VALIDA. I controlli 1, 2 e 3 valgono a ogni scrittura; il 4 solo quando il legame nasce o cambia (INSERT, o UPDATE che cambia articolo_componente_id, componente_id o la riga padre): il documento tiene la sua copia della distinta, e una voce spenta o chiusa nel catalogo dopo non ferma le modifiche che non toccano il legame. Non guarda l''esposizione in fattura. TG_ARGV[0..5]: schema, tabella della riga padre, colonna FK componente -> riga padre, tabella della testata, colonna FK riga padre -> testata, colonna data della testata; articolo_componente_id e componente_id hanno lo stesso nome su ogni tabella e si leggono diretti. Montata su vendite.preventivi_righe_componenti, vendite.ordini_righe_componenti, vendite.ddt_righe_componenti e vendite.contratti_righe_componenti (data della testata) e su vendite.offerte_commerciali_eccezioni_componenti (validita_dal dell''offerta). vendite.listini_righe_componenti ha il suo guard, script.trgfn_listini_righe_comp_guard_coerenza_bom. SECURITY INVOKER.';
 ```
 
 </div>

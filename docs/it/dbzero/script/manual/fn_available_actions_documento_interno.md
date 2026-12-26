@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_documento_interno`
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 >
 > Guide:
 >
+> * [Gestione magazzino](/guide/gestione-magazzino) — le tre famiglie di documenti interni e la loro matrice
 > * [Linee guida SQL](/linee-guida-sql) — §12: la capability e le sue regole
 
 ---
@@ -108,13 +109,11 @@ della merce, per la rettifica e, dall'involucro, per il trasferimento.
 
 ### Note di migrazione
 
-* 2026-09-22 — nasce (`brief-db-magazzino-lotto-2-bis-be-fe`, R-1) per inventario e
-  rettifica, con i due involucri.
-* 2026-09-28 — il corpo accetta la terza famiglia, il trasferimento interno
-  (`brief-db-magazzino-lotto-3-scarico-da-ddt`); l'involucro del trasferimento non nasce.
-* 2026-11-15 — entra `can_registra_reason_valori`, i segnaposti del primo motivo
-  (`brief-db-stati-documento-dal-vocabolario`).
-* 2026-12-12 — nasce l'involucro del trasferimento (`brief-db-revisione-magazzino`).
+* 2026-09-22 — nasce per inventario e rettifica, con i due involucri.
+* 2026-09-28 — il corpo accetta la terza famiglia, il trasferimento interno; l'involucro del
+  trasferimento non nasce.
+* 2026-11-15 — entra `can_registra_reason_valori`, i segnaposti del primo motivo.
+* 2026-12-12 — nasce l'involucro del trasferimento.
 
 ---
 

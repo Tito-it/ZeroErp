@@ -1,0 +1,64 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# QUALE TIPO DI ECCEZIONE PORTA UN PREZZO PROPRIO: UNA SEDE SOLA
+#   vendite.fn_tipo_eccezione_porta_prezzo
+#   Brief: brief-db-revisione-script, Q-S-11 (D-4, Tid 2026-12-20).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   La regola «niente componenti sotto ADESIONE ed ESCLUSIONE» diventa una
+#   regola di tabella (20261224-51). Il suo criterio, il tipo senza prezzo
+#   proprio, era gia' scritto a mano nei due init dei componenti e nella check
+#   d'emissione dell'offerta: qui prende una sede, e le tre copie si ritirano
+#   nello stesso giro (20261224-52, -53, -54).
+#   I due CHECK chk_*_prezzo_per_tipo_eccezione restano la rete, con l'elenco
+#   scritto: li confronta il pgTAP.
+#
+#   Rollback: DROP della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-47-create-fn-tipo-eccezione-porta-prezzo-mctit.yaml
+
+  - changeSet:
+      id: 20261224-47-create-fn-tipo-eccezione-porta-prezzo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_tipo_eccezione_porta_prezzo: true su OVERRIDE e AGGIUNTA, false su ADESIONE ed
+        ESCLUSIONE. Brief: brief-db-revisione-script, Q-S-11 (D-4).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_tipo_eccezione_porta_prezzo(
+                  p_tipo_eccezione vendite.contratti_righe.tipo_eccezione%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               IMMUTABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- OVERRIDE e AGGIUNTA: il prezzo e' scritto sulla riga.
+                  -- ADESIONE: lo da' il listino. ESCLUSIONE: l'articolo non si vende.
+                  SELECT p_tipo_eccezione IN ('OVERRIDE', 'AGGIUNTA');
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_tipo_eccezione_porta_prezzo(vendite.contratti_righe.tipo_eccezione%TYPE) IS
+                'Building block: true se il tipo di eccezione di una riga di contratto o di offerta porta un prezzo proprio (OVERRIDE, AGGIUNTA); false se non lo porta (ADESIONE, che lo prende dal listino; ESCLUSIONE, che non si vende; e ogni tipo nuovo finche'' non lo si aggiunge qui); NULL su tipo NULL. Un kit senza prezzo proprio non ha componenti sul documento, perche'' il prezzo del kit e'' la somma dei suoi componenti. Lettori: vendite.trgfn_componenti_guard_riga_con_prezzo, vendite.fn_contratto_riga_componenti_init, vendite.fn_offerta_eccezione_componenti_init, script.fn_check_offerta_kit_con_componenti. I CHECK chk_contrighe_prezzo_per_tipo_eccezione e chk_offerte_eccezioni_prezzo_per_tipo_eccezione tengono lo stesso elenco come rete. IMMUTABLE, SECURITY INVOKER.';
+
+              GRANT EXECUTE ON FUNCTION vendite.fn_tipo_eccezione_porta_prezzo(vendite.contratti_righe.tipo_eccezione%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_tipo_eccezione_porta_prezzo(vendite.contratti_righe.tipo_eccezione%TYPE);

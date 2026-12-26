@@ -69,7 +69,7 @@ class SeedPrimoImpiantoUiDbTests(unittest.TestCase):
                 p
                 for d in self.repo.list_definizioni_admin()
                 if d["nata_dal_seed"]
-                for p in self.repo.list_preset_by_lista(d["id"])
+                for p in self.repo.list_preset_by_lista(d["id"], emittente_ids=None)
             ],
             "preset",
         )
@@ -144,7 +144,7 @@ class SeedPrimoImpiantoUiDbTests(unittest.TestCase):
         liste = {
             "definizione": ({r["id"]: r for r in self.repo.list_definizioni_admin()}, lista_id),
             "colonna": ({r["id"]: r for r in self.repo.list_colonne_by_lista_admin(lista_id)}, colonna_id),
-            "preset": ({r["id"]: r for r in self.repo.list_preset_by_lista(lista_id)}, preset_id),
+            "preset": ({r["id"]: r for r in self.repo.list_preset_by_lista(lista_id, emittente_ids=None)}, preset_id),
         }
         for cosa, (per_id, mio_id) in liste.items():
             with self.subTest(lista=cosa):
@@ -159,7 +159,7 @@ class SeedPrimoImpiantoUiDbTests(unittest.TestCase):
         gesti = {
             "definizione": lambda: ListaDefinizioneAdminService().delete_definizione(self.def_seed["id"]),
             "colonna": lambda: ListaColonnaAdminService().delete_colonna(self.col_seed["id"]),
-            "preset": lambda: ListaPresetAdminService().delete_preset(self.preset_seed["id"]),
+            "preset": lambda: ListaPresetAdminService(emittenti_visibili=None).delete_preset(self.preset_seed["id"]),
         }
         for cosa, gesto in gesti.items():
             with self.subTest(cosa=cosa):
@@ -178,7 +178,7 @@ class SeedPrimoImpiantoUiDbTests(unittest.TestCase):
             "colonna": lambda: ListaColonnaAdminService().update_colonna(
                 self.col_seed["id"], {"formato": "test_seed_formato"},
             ),
-            "preset": lambda: ListaPresetAdminService().update_preset(
+            "preset": lambda: ListaPresetAdminService(emittenti_visibili=None).update_preset(
                 self.preset_seed["id"], {"codice": "test_seed_rinomina"},
             ),
         }
@@ -194,7 +194,7 @@ class SeedPrimoImpiantoUiDbTests(unittest.TestCase):
         # Un campo dell'installazione su una riga di seed si cambia.
         try:
             with transaction.atomic():
-                ListaPresetAdminService().update_preset(
+                ListaPresetAdminService(emittenti_visibili=None).update_preset(
                     self.preset_seed["id"], {"descrizione": "Descritta dall'installazione"},
                 )
                 preset = self.repo.get_preset(self.preset_seed["id"])

@@ -62,7 +62,6 @@ search:
 - [fornitori](tabelle/fornitori.md)
 - [handler_flussi](tabelle/handler_flussi.md)
 - [identita_digitali](tabelle/identita_digitali.md)
-- [identita_scope_bindings](tabelle/identita_scope_bindings.md)
 - [indirizzi](tabelle/indirizzi.md)
 - [indirizzi_dettaglio](tabelle/indirizzi_dettaglio.md)
 - [indirizzi_soggetti](tabelle/indirizzi_soggetti.md)
@@ -115,7 +114,6 @@ search:
 - [rettifiche_righe](tabelle/rettifiche_righe.md)
 - [ricevute](tabelle/ricevute.md)
 - [risorse_umane](tabelle/risorse_umane.md)
-- [scope_policy](tabelle/scope_policy.md)
 - [sepa_mandati](tabelle/sepa_mandati.md)
 - [sistema_codici](tabelle/sistema_codici.md)
 - [soggetti](tabelle/soggetti.md) — * **Versionamento dei soggetti**   Ogni modifica che cambia un soggetto (UPDATE) e ogni cancellazione (DELETE) su `anagrafiche.soggetti` generano un record in storico, con il tipo di operazione e i metadati di audit. L'inserimento non lascia versioni, e nemmeno un salvataggio che riscrive la riga identica.

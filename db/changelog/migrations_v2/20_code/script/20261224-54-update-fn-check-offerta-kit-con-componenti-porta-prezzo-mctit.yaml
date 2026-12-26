@@ -1,0 +1,104 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL KIT COL PREZZO NEGOZIATO SI CHIEDE AL BUILDING BLOCK
+#   script.fn_check_offerta_kit_con_componenti
+#   Brief: brief-db-revisione-script, Q-S-11 (D-4, Tid 2026-12-20).
+#
+#   Ritirata la copia dell'elenco dei tipi: la domanda va a
+#   vendite.fn_tipo_eccezione_porta_prezzo (20261224-47). Stesso esito. Il
+#   COMMENT e il GRANT restano quelli che ci sono (CREATE OR REPLACE non li
+#   tocca).
+#
+#   Rollback: il corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-54-update-fn-check-offerta-kit-con-componenti-porta-prezzo-mctit.yaml
+
+  - changeSet:
+      id: 20261224-54-update-fn-check-offerta-kit-con-componenti-porta-prezzo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_check_offerta_kit_con_componenti: il kit col prezzo proprio da
+        vendite.fn_tipo_eccezione_porta_prezzo. Brief: brief-db-revisione-script, Q-S-11 (D-4).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_check_offerta_kit_con_componenti(
+                  p_offerta_id vendite.offerte_commerciali.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                             'codice',     'E_OFFERTA_EMISSIONE_KIT_SENZA_COMPONENTI',
+                             'reason',     'KIT_SENZA_COMPONENTI',
+                             'reason_key', 'vendite.offerte.azione_reason.kit_senza_componenti',
+                             'valori',     jsonb_build_array(COALESCE(o.codice, o.id::text), a.codice),
+                             'dettaglio',  jsonb_build_object(
+                                               'campo',          'componenti',
+                                               'offerta_id',     o.id,
+                                               'eccezione_id',   e.id,
+                                               'articolo_id',    e.articolo_id,
+                                               'tipo_eccezione', e.tipo_eccezione))
+                             ORDER BY e.ordine, e.id), '[]'::jsonb)
+                    FROM vendite.offerte_commerciali o
+                    JOIN vendite.offerte_commerciali_eccezioni e ON e.offerta_id = o.id
+                    JOIN catalogo.articoli a ON a.id = e.articolo_id
+                   WHERE o.id = p_offerta_id
+                     AND e.attivo
+                     AND a.is_composito
+                     AND vendite.fn_tipo_eccezione_porta_prezzo(e.tipo_eccezione)
+                     AND e.quantita IS NOT NULL
+                     AND NOT EXISTS (SELECT 1 FROM vendite.offerte_commerciali_eccezioni_componenti c
+                                      WHERE c.eccezione_offerta_id = e.id AND c.attivo);
+              END;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_check_offerta_kit_con_componenti(
+                  p_offerta_id vendite.offerte_commerciali.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              BEGIN ATOMIC
+                  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                             'codice',     'E_OFFERTA_EMISSIONE_KIT_SENZA_COMPONENTI',
+                             'reason',     'KIT_SENZA_COMPONENTI',
+                             'reason_key', 'vendite.offerte.azione_reason.kit_senza_componenti',
+                             'valori',     jsonb_build_array(COALESCE(o.codice, o.id::text), a.codice),
+                             'dettaglio',  jsonb_build_object(
+                                               'campo',          'componenti',
+                                               'offerta_id',     o.id,
+                                               'eccezione_id',   e.id,
+                                               'articolo_id',    e.articolo_id,
+                                               'tipo_eccezione', e.tipo_eccezione))
+                             ORDER BY e.ordine, e.id), '[]'::jsonb)
+                    FROM vendite.offerte_commerciali o
+                    JOIN vendite.offerte_commerciali_eccezioni e ON e.offerta_id = o.id
+                    JOIN catalogo.articoli a ON a.id = e.articolo_id
+                   WHERE o.id = p_offerta_id
+                     AND e.attivo
+                     AND a.is_composito
+                     AND e.tipo_eccezione IN ('OVERRIDE'::vendite.tipo_eccezione_contratto,
+                                              'AGGIUNTA'::vendite.tipo_eccezione_contratto)
+                     AND e.quantita IS NOT NULL
+                     AND NOT EXISTS (SELECT 1 FROM vendite.offerte_commerciali_eccezioni_componenti c
+                                      WHERE c.eccezione_offerta_id = e.id AND c.attivo);
+              END;

@@ -1,6 +1,6 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_scope_coda_lavori_perimetro(...)`
+## 📘 Documentazione Concettuale – Funzione `script.fn_scope_coda_lavori_perimetro`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,8 +23,8 @@
 
 ### 🎯 Scopo Principale
 
-**Chi guarda può vedere questo lavoro della coda?** È la regola della policy
-`rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`, e ne è la sede unica:
+La regola di visibilità della coda dei lavori: chi guarda può vedere questo lavoro? È la sede unica della regola
+della policy `rls_coda_lavori_ef_perimetro` su `dbops.coda_lavori`.
 
 | Lavoro | Chi lo vede |
 | --- | --- |
@@ -73,7 +73,7 @@ sempre un booleano, e un `run_as` fuori vocabolario non vede nessuno.
 
 ### Note di migrazione
 
-* 2026-11-07 — nasce con la policy della coda (`brief-db-revisione-dbops`, giro 5, `20261107-52`).
+* 2026-11-07 — nasce con la policy della coda, come sede unica della sua regola.
 
 ---
 

@@ -91,6 +91,9 @@ _ORDER_COLS_OFFERTE: dict[str, str] = {
     "utility_descrizione": "v.utility_descrizione",
     "listino_codice": "v.listino_codice",
     "listino_versione_bloccata": "v.listino_versione_bloccata",
+    # La data del documento (D-40, 2026-12-21), come sul preventivo: un `date`
+    # NOT NULL. `data_emissione` qui sotto e' l'ISTANTE del passaggio di stato.
+    "data": "v.data",
     "validita_dal": "v.validita_dal",
     # Il vuoto («non scade mai») va come il massimo: lo dichiara il catalogo
     # (`ui.lista_colonna.vuoto_ordinato_come_massimo`), non questa whitelist.
@@ -114,16 +117,16 @@ _ORDER_COLS_OFFERTE: dict[str, str] = {
 #    invece e' l'ordine naturale della catena.
 # ⚠️ Chiavi = `campo_sorgente` della lista 90. Le colonne sono GEMELLE di
 #    quelle dei preventivi (stessi codici `rev`/`data`), ma il campo sorgente
-#    e' dell'offerta: `revisione_numero`, `data_emissione`.
-# ⚠️ `data_emissione` e' NULL sulle bozze: il vuoto si ordina come il valore
-#    minimo (`sql_order_direction`, decisione Tid 2026-07-19) — in coda nel
-#    verso naturale DESC, in testa se l'operatore inverte.
+#    e' dell'offerta per la revisione: `revisione_numero`.
+# ⭐ `data` e' la data del DOCUMENTO (D-40, 2026-12-21), NOT NULL, come nel
+#    preventivo. `data_emissione`, l'istante del passaggio di stato, non e'
+#    piu' una colonna di questa lista e non ci ordina: e' un 400.
 # ⚠️ `codice` (colonna «numero») e `stato_descrizione` dal 2026-09-28
 #    (§9.1 dello stesso brief), gemelle di quelle dei preventivi.
 OFFERTA_REVISIONI_ORDER_COLUMNS: dict[str, str] = {
     "revisione_numero": "v.revisione_numero",
     "codice": "v.codice",
-    "data_emissione": "v.data_emissione",
+    "data": "v.data",
     "stato_descrizione": "v.stato_descrizione",
 }
 
@@ -177,6 +180,8 @@ _SELECT_COLS_OFFERTA = """
     v_val.descrizione        AS valuta_descrizione,
     o.tipo_variazione_globale,
     o.valore_variazione_globale,
+    -- La data del documento (D-40): `date` NOT NULL, default la data operativa.
+    o.data,
     o.validita_dal,
     o.validita_al,
     -- «Quest'offerta e' scaduta» chiesto alla sede della regola,
@@ -609,6 +614,7 @@ class OfferteRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositoryM
         "valuta_id",
         "valore_variazione_globale",
         "tipo_variazione_globale",
+        "data",
         "validita_dal",
         "validita_al",
         "generazione_canone",
@@ -632,6 +638,7 @@ class OfferteRepository(ComponentiRepositoryMixin, IndirizziDocumentoRepositoryM
         "listino_versione_bloccata",
         "valore_variazione_globale",
         "tipo_variazione_globale",
+        "data",
         "validita_dal",
         "validita_al",
         "generazione_canone",

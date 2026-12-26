@@ -1,0 +1,336 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_snapshot_indirizzo, script.fn_snapshot_indirizzo_soggetto: LA FORMA DAL BB
+#   Brief: brief-db-revisione-script §4.4 (F-13).
+#
+#   Le due gemelle chiamano script.fn_snapshot_indirizzo_componi (20261223-14)
+#   al posto delle due copie del calcolo della via e del jsonb a sette chiavi.
+#   Resta a ciascuna cio' che la distingue: la vista letta, la chiave
+#   d'ingresso, il «non trovato» (errore per il ruolo, zero righe per il
+#   soggetto). Firme e RETURNS TABLE invariati (testate di 20260731-04):
+#   CREATE OR REPLACE, EXECUTE invariato; STABLE ridetto. Stessi codici d'errore.
+#   I COMMENT tornano al presente.
+# La rollback rimette corpi e COMMENT di 20260731-04.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-15-update-fn-snapshot-indirizzo-gemelle-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261223-15-update-fn-snapshot-indirizzo-gemelle-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_snapshot_indirizzo e script.fn_snapshot_indirizzo_soggetto compongono lo snapshot con
+        script.fn_snapshot_indirizzo_componi. Firme e codici d'errore invariati. Brief: brief-db-
+        revisione-script §4.4, F-13.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_snapshot_indirizzo(
+                  p_indirizzo_id anagrafiche.indirizzi.id%TYPE
+              )
+              RETURNS TABLE (
+                  snapshot                   jsonb,
+                  origine_soggetto_ruolo_id  anagrafiche.soggetti_ruoli.id%TYPE
+              )
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              -- Scopo: lo snapshot canonico di un indirizzo del layer RUOLO, dal suo
+              --        id, col ruolo da cui viene. La forma la compone
+              --        script.fn_snapshot_indirizzo_componi.
+              DECLARE
+                  v_r  record;
+              BEGIN
+                  -- Guard input (ID: errore se NULL o <= 0).
+                  IF p_indirizzo_id IS NULL OR p_indirizzo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo', 'E_VALIDAZIONE',
+                          jsonb_build_object('p_indirizzo_id', p_indirizzo_id),
+                          NULL::uuid, 'p_indirizzo_id deve essere > 0');
+                  END IF;
+
+                  -- Risoluzione dell'indirizzo di ruolo + intestazione soggetto.
+                  SELECT r.soggetto_ruolo_id,
+                         script.fn_snapshot_indirizzo_componi(
+                             s.ragione_sociale_completa::text,
+                             r.is_normalizzato,
+                             r.via_norm::text,
+                             r.civico::text,
+                             r.indirizzo_libero::text,
+                             r.cap::text,
+                             r.comune_descrizione::text,
+                             r.provincia_sigla::text,
+                             r.stato_iso2::text,
+                             r.indirizzo_display::text) AS snapshot
+                    INTO v_r
+                    FROM anagrafiche.vw_indirizzi_resolved_ruolo r
+                    LEFT JOIN anagrafiche.soggetti s ON s.id = r.soggetto_id
+                   WHERE r.indirizzo_id = p_indirizzo_id;
+
+                  -- L'id deve esistere: chi chiama l'ha letto da un documento o da un ruolo.
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo',
+                          'E_INDIRIZZO_SNAPSHOT_NOT_FOUND',
+                          jsonb_build_object('indirizzo_id', p_indirizzo_id),
+                          NULL::uuid, p_indirizzo_id::text);
+                  END IF;
+
+                  snapshot := v_r.snapshot;
+                  origine_soggetto_ruolo_id := v_r.soggetto_ruolo_id;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_snapshot_indirizzo(anagrafiche.indirizzi.id%TYPE) IS
+                'Lo snapshot canonico (intestazione, via, cap, citta, prov, stato, display) di un indirizzo del layer RUOLO, a partire dal suo id, col ruolo da cui viene (origine_soggetto_ruolo_id). Legge anagrafiche.vw_indirizzi_resolved_ruolo e l''intestazione del soggetto; la forma la compone script.fn_snapshot_indirizzo_componi, la stessa della gemella script.fn_snapshot_indirizzo_soggetto. L''id deve esistere: se non c''e'' solleva E_INDIRIZZO_SNAPSHOT_NOT_FOUND; NULL o non positivo E_VALIDAZIONE.';
+
+              CREATE OR REPLACE FUNCTION script.fn_snapshot_indirizzo_soggetto(
+                  p_soggetto_id       anagrafiche.indirizzi_soggetti.soggetto_id%TYPE,
+                  p_tipo_indirizzo_id anagrafiche.indirizzi_soggetti.tipo_indirizzo_id%TYPE)
+               RETURNS TABLE(snapshot jsonb)
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              -- Scopo: lo snapshot canonico di un indirizzo del layer SOGGETTO
+              --        (anagrafiche.indirizzi_soggetti), che non ha riga in
+              --        anagrafiche.indirizzi e quindi non e' raggiungibile da
+              --        script.fn_snapshot_indirizzo. La forma la compone
+              --        script.fn_snapshot_indirizzo_componi.
+              -- Uso:   fallback della catena di risoluzione, dopo il layer RUOLO
+              --        (script.fn_resolve_indirizzo_documento).
+              BEGIN
+                  -- Guard input. Il soggetto e' un uuid: si controlla solo il
+                  -- NULL; il tipo e' un id numerico e vale la regola generale
+                  -- (errore se NULL o <= 0, mai normalizzazione silenziosa).
+                  IF p_soggetto_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo_soggetto', 'E_VALIDAZIONE',
+                          jsonb_build_object('p_soggetto_id', p_soggetto_id),
+                          NULL::uuid, 'p_soggetto_id obbligatorio');
+                  END IF;
+
+                  IF p_tipo_indirizzo_id IS NULL OR p_tipo_indirizzo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo_soggetto', 'E_VALIDAZIONE',
+                          jsonb_build_object('p_tipo_indirizzo_id', p_tipo_indirizzo_id),
+                          NULL::uuid, 'p_tipo_indirizzo_id deve essere > 0');
+                  END IF;
+
+                  -- La coppia (soggetto, tipo) e' UNIQUE
+                  -- (uq_indirizzi_soggetti_soggetto_tipo): la riga e' una sola per
+                  -- costruzione. Assenza = zero righe, NON errore: e' il caso normale
+                  -- di un fallback, e chi chiama deve poter scendere di livello.
+                  RETURN QUERY
+                  SELECT script.fn_snapshot_indirizzo_componi(
+                             s.ragione_sociale_completa::text,
+                             r.is_normalizzato,
+                             r.via_norm::text,
+                             r.civico::text,
+                             r.indirizzo_libero::text,
+                             r.cap::text,
+                             r.comune_descrizione::text,
+                             r.provincia_sigla::text,
+                             r.stato_iso2::text,
+                             r.indirizzo_display::text)
+                    FROM anagrafiche.vw_indirizzi_resolved_soggetto r
+                    LEFT JOIN anagrafiche.soggetti s ON s.id = r.soggetto_id
+                   WHERE r.soggetto_id = p_soggetto_id
+                     AND r.tipo_indirizzo_id = p_tipo_indirizzo_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_snapshot_indirizzo_soggetto(anagrafiche.indirizzi_soggetti.soggetto_id%TYPE, anagrafiche.indirizzi_soggetti.tipo_indirizzo_id%TYPE) IS
+                'Gemella di script.fn_snapshot_indirizzo per il layer SOGGETTO: lo stesso snapshot canonico (intestazione, via, cap, citta, prov, stato, display), composto da script.fn_snapshot_indirizzo_componi, a partire da (soggetto_id, tipo_indirizzo_id). Esiste perche'' gli indirizzi di soggetto stanno in anagrafiche.indirizzi_soggetti e non hanno riga in anagrafiche.indirizzi: non c''e'' un p_indirizzo_id da passare alla gemella, e la colonna indirizzo_id della vista soggetto e'' la PK di un''ALTRA tabella; passarla alla gemella renderebbe in silenzio l''indirizzo di ruolo con lo stesso numero. Prende la coppia (soggetto, tipo) proprio per rendere impossibile quello scambio. Assenza = zero righe e non errore: e'' il fallback della catena e il chiamante deve poter scendere di livello. Una riga al piu'', per uq_indirizzi_soggetti_soggetto_tipo. STABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_snapshot_indirizzo(
+                  p_indirizzo_id anagrafiche.indirizzi.id%TYPE
+              )
+              RETURNS TABLE (
+                  snapshot                   jsonb,
+                  origine_soggetto_ruolo_id  anagrafiche.soggetti_ruoli.id%TYPE
+              )
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              DECLARE
+                  v_r        record;
+                  v_via      text;
+              BEGIN
+                  -- Guard input (ID: errore se NULL o <= 0).
+                  IF p_indirizzo_id IS NULL OR p_indirizzo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo', 'E_VALIDAZIONE',
+                          jsonb_build_object('p_indirizzo_id', p_indirizzo_id),
+                          NULL::uuid, 'p_indirizzo_id deve essere > 0');
+                  END IF;
+
+                  -- Risoluzione dell'indirizzo di ruolo + intestazione soggetto.
+                  SELECT r.soggetto_ruolo_id,
+                         r.soggetto_id,
+                         r.is_normalizzato,
+                         r.via_norm,
+                         r.civico,
+                         r.cap,
+                         r.comune_descrizione,
+                         r.provincia_sigla,
+                         r.stato_iso2,
+                         r.indirizzo_display,
+                         r.indirizzo_libero,
+                         s.ragione_sociale_completa
+                    INTO v_r
+                    FROM anagrafiche.vw_indirizzi_resolved_ruolo r
+                    LEFT JOIN anagrafiche.soggetti s ON s.id = r.soggetto_id
+                   WHERE r.indirizzo_id = p_indirizzo_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo',
+                          'E_INDIRIZZO_SNAPSHOT_NOT_FOUND',
+                          jsonb_build_object('indirizzo_id', p_indirizzo_id),
+                          NULL::uuid, p_indirizzo_id::text);
+                  END IF;
+
+                  -- Componente "via": normalizzato -> via_norm + civico;
+                  -- libero -> indirizzo_libero.
+                  v_via := CASE
+                             WHEN v_r.is_normalizzato
+                               THEN NULLIF(trim(both ' ' FROM
+                                      COALESCE(v_r.via_norm::text, '') || ' ' ||
+                                      COALESCE(v_r.civico::text, '')), '')
+                             ELSE v_r.indirizzo_libero
+                           END;
+
+                  -- Shape canonico (Q1): etichette umane + display.
+                  -- jsonb_strip_nulls: le chiavi nulle non compaiono.
+                  -- ⚠️ NULLIF(btrim(...)) su OGNI valore: `prov` arriva da un
+                  -- character(10) e `stato` da un character(n), quindi senza
+                  -- btrim lo snapshot congelerebbe "AV        " per sempre.
+                  -- Applicato a tutti i campi, non solo ai due colpevoli: cosi'
+                  -- la domanda «questo e' a larghezza fissa?» non si ripresenta.
+                  snapshot := jsonb_strip_nulls(jsonb_build_object(
+                      'intestazione', NULLIF(btrim(v_r.ragione_sociale_completa::text), ''),
+                      'via',          NULLIF(btrim(v_via), ''),
+                      'cap',          NULLIF(btrim(v_r.cap::text), ''),
+                      'citta',        NULLIF(btrim(v_r.comune_descrizione::text), ''),
+                      'prov',         NULLIF(btrim(v_r.provincia_sigla::text), ''),
+                      'stato',        NULLIF(btrim(v_r.stato_iso2::text), ''),
+                      'display',      NULLIF(btrim(v_r.indirizzo_display::text), '')
+                  ));
+
+                  origine_soggetto_ruolo_id := v_r.soggetto_ruolo_id;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_snapshot_indirizzo(bigint)
+              IS 'Compone lo snapshot canonico (intestazione, via, cap, citta, prov, stato, display) di un indirizzo del layer RUOLO, a partire dal suo id. Ogni valore passa da NULLIF(btrim(...)): `prov` arriva da config.province.sigla che e'' un character(10) e `stato` da config.stati.codice_iso2 — senza il btrim lo snapshot congelerebbe il riempimento a spazi per sempre, e la Provincia della FatturaPA e'' di due caratteri (fix 2026-07-31, segnalazione BE su giro reale). Le chiavi vuote diventano NULL e spariscono con jsonb_strip_nulls. Gemella: script.fn_snapshot_indirizzo_soggetto, che deve restare identica nello shape.';
+
+              CREATE OR REPLACE FUNCTION script.fn_snapshot_indirizzo_soggetto(
+                  p_soggetto_id       anagrafiche.indirizzi_soggetti.soggetto_id%TYPE,
+                  p_tipo_indirizzo_id anagrafiche.indirizzi_soggetti.tipo_indirizzo_id%TYPE)
+               RETURNS TABLE(snapshot jsonb)
+               LANGUAGE plpgsql
+               STABLE
+              AS $function$
+              -- Scopo: comporre lo snapshot canonico di un indirizzo del layer
+              --        SOGGETTO (anagrafiche.indirizzi_soggetti), che non ha
+              --        riga in anagrafiche.indirizzi e quindi non e'
+              --        raggiungibile da script.fn_snapshot_indirizzo.
+              -- Uso:   fallback della catena di risoluzione, dopo il layer RUOLO
+              --        (script.fn_resolve_indirizzo_documento).
+              DECLARE
+                  v_r   record;
+                  v_via text;
+              BEGIN
+                  -- Guard input. Il soggetto e' un uuid: si controlla solo il
+                  -- NULL; il tipo e' un id numerico e vale la regola generale
+                  -- (errore se NULL o <= 0, mai normalizzazione silenziosa).
+                  IF p_soggetto_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo_soggetto', 'E_VALIDAZIONE',
+                          jsonb_build_object('p_soggetto_id', p_soggetto_id),
+                          NULL::uuid, 'p_soggetto_id obbligatorio');
+                  END IF;
+
+                  IF p_tipo_indirizzo_id IS NULL OR p_tipo_indirizzo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'script', 'fn_snapshot_indirizzo_soggetto', 'E_VALIDAZIONE',
+                          jsonb_build_object('p_tipo_indirizzo_id', p_tipo_indirizzo_id),
+                          NULL::uuid, 'p_tipo_indirizzo_id deve essere > 0');
+                  END IF;
+
+                  -- Risoluzione: la coppia (soggetto, tipo) e' UNIQUE
+                  -- (uq_indirizzi_soggetti_soggetto_tipo), quindi la riga e'
+                  -- una sola per costruzione — nessun LIMIT 1 da giustificare.
+                  SELECT r.is_normalizzato,
+                         r.via_norm,
+                         r.civico,
+                         r.cap,
+                         r.comune_descrizione,
+                         r.provincia_sigla,
+                         r.stato_iso2,
+                         r.indirizzo_display,
+                         r.indirizzo_libero,
+                         s.ragione_sociale_completa
+                    INTO v_r
+                    FROM anagrafiche.vw_indirizzi_resolved_soggetto r
+                    LEFT JOIN anagrafiche.soggetti s ON s.id = r.soggetto_id
+                   WHERE r.soggetto_id = p_soggetto_id
+                     AND r.tipo_indirizzo_id = p_tipo_indirizzo_id;
+
+                  -- Assenza = zero righe, NON errore: e' il caso normale di un
+                  -- fallback. Differenza deliberata dalla gemella, che invece
+                  -- riceve un id che deve esistere e solleva se non lo trova.
+                  IF NOT FOUND THEN
+                      RETURN;
+                  END IF;
+
+                  -- Componente "via": normalizzato -> via_norm + civico;
+                  -- libero -> indirizzo_libero. Identica alla gemella.
+                  v_via := CASE
+                             WHEN v_r.is_normalizzato
+                               THEN NULLIF(trim(both ' ' FROM
+                                      COALESCE(v_r.via_norm::text, '') || ' ' ||
+                                      COALESCE(v_r.civico::text, '')), '')
+                             ELSE v_r.indirizzo_libero
+                           END;
+
+                  -- Shape canonico (Q1), identico alla gemella — btrim incluso:
+                  -- la parita' vale anche per le correzioni, altrimenti lo
+                  -- stesso indirizzo cambierebbe forma a seconda del layer.
+                  snapshot := jsonb_strip_nulls(jsonb_build_object(
+                      'intestazione', NULLIF(btrim(v_r.ragione_sociale_completa::text), ''),
+                      'via',          NULLIF(btrim(v_via), ''),
+                      'cap',          NULLIF(btrim(v_r.cap::text), ''),
+                      'citta',        NULLIF(btrim(v_r.comune_descrizione::text), ''),
+                      'prov',         NULLIF(btrim(v_r.provincia_sigla::text), ''),
+                      'stato',        NULLIF(btrim(v_r.stato_iso2::text), ''),
+                      'display',      NULLIF(btrim(v_r.indirizzo_display::text), '')
+                  ));
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_snapshot_indirizzo_soggetto(uuid, integer)
+              IS 'Gemella di script.fn_snapshot_indirizzo per il layer SOGGETTO: compone lo STESSO shape canonico (intestazione, via, cap, citta, prov, stato, display) a partire da (soggetto_id, tipo_indirizzo_id). Esiste perche'' gli indirizzi di soggetto stanno in anagrafiche.indirizzi_soggetti e non hanno riga in anagrafiche.indirizzi: non c''e'' un p_indirizzo_id da passare alla gemella, e la colonna indirizzo_id della vista soggetto e'' la PK di un''ALTRA tabella — passarla alla gemella restituirebbe in silenzio l''indirizzo di ruolo con lo stesso numero. Prende la coppia (soggetto, tipo) proprio per rendere impossibile quello scambio. Assenza = zero righe e non errore: e'' il fallback della catena e il chiamante deve poter scendere di livello. Determinismo garantito da uq_indirizzi_soggetti_soggetto_tipo. Ogni valore passa da NULLIF(btrim(...)) come nella gemella (fix 2026-07-31: prov da character(10) congelava il riempimento a spazi). STABLE. piano-db-satelliti-fattura D-O, Fase 2.0-a.';

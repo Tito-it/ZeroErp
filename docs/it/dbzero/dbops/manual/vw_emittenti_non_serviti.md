@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `dbops.vw_emittenti_non_serviti`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > Approfondimento funzioni:
 >
 > * [script.fn_crea_utente_tecnico](/dbzero/script/funzioni/fn_crea_utente_tecnico) — come si crea l'utente che manca
+> * [script.fn_processo_ammette_utente_tecnico](/dbzero/script/funzioni/fn_processo_ammette_utente_tecnico) — quale processo può avere un utente tecnico
 >
 > Guide:
 >
@@ -61,6 +62,9 @@ la risposta giusta: dice **quali** aziende sono scoperte, non solo che manca qua
 | i processi di classe `DOMINIO` vivi: ritiro non raggiunto (`script.fn_e_obsoleto`) | i processi di manutenzione e di amministrazione, e quelli col ritiro raggiunto |
 | i canali `PGAGENT` e `COMMAND`, e `CODA_AUTOMATICA`: i lavori di coda che nessuna persona accoda | il canale `CODA`: quei lavori girano con l'identità dell'operatore che li accoda |
 | le aziende emittenti attive | le aziende disattivate: non vanno servite, e terrebbero la vista rossa per sempre |
+
+Le prime due righe sono la regola di `script.fn_processo_ammette_utente_tecnico`, la stessa con cui l'utente si crea e si
+riattiva: la vista non chiede mai un utente che il verbo rifiuterebbe.
 
 ⚠️ Un processo con una data di ritiro **nel futuro**, cioè un ritiro programmato, resta nella
 vista fino a quel giorno: finché la data non arriva continua a girare, e un'azienda scoperta resta

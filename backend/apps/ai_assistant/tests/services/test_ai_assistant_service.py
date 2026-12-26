@@ -21,6 +21,9 @@
 # 11. TestAuditLogReliability.test_reliable_failure_logs_error / _best_effort_failure_logs_warning
 # 12. TestSolaLetturaNelCiclo.test_il_tool_che_legge_gira_in_sola_lettura
 # 13. TestSolaLetturaNelCiclo.test_l_anteprima_si_e_l_esecuzione_confermata_no
+# 14. TestConfermaLegataAllaProposta.test_si_esegue_la_proposta_confermata_non_l_ultima
+# 15. TestConfermaLegataAllaProposta.test_senza_identificativo_non_si_esegue
+# 16. TestConfermaLegataAllaProposta.test_due_conferme_concorrenti_eseguono_una_volta
 
 import unittest
 from collections.abc import Iterator
@@ -433,7 +436,8 @@ class TestAIAssistantService(unittest.TestCase):
                 user=self.user, request=self.request, message="cambia stato pratica 1",
             )
         conv_id = r1["conversation_id"]
-        self.assertTrue(any(a.get("type") == "confirm" for a in r1["actions"]))
+        conferme = [a for a in r1["actions"] if a.get("type") == "confirm"]
+        self.assertEqual(len(conferme), 1)
         self.assertTrue(spy.previewed)
         self.assertFalse(spy.executed)
 
@@ -442,6 +446,7 @@ class TestAIAssistantService(unittest.TestCase):
             r2 = ai_assistant_service.query(
                 user=self.user, request=self.request, message="__confirm__",
                 conversation_id=conv_id,
+                confirmation_id=conferme[0]["confirmation_id"],
             )
         self.assertFalse(spy.executed)
         self.assertIn("permessi", r2["response"].lower())
@@ -542,8 +547,92 @@ class TestSolaLetturaNelCiclo(unittest.TestCase):
         ai_assistant_service.query(
             user=self.user, request=self.request, message="__confirm__",
             conversation_id=r1["conversation_id"],
+            confirmation_id=r1["actions"][0]["confirmation_id"],
         )
         self.assertIs(spy.execute_in_sola_lettura, False)
+
+
+# Scopo: S-8 di brief-be-fe-db-verifica-sicurezza-2026-12 — la conferma vale per
+#        la proposta che l'utente ha davanti, e una volta sola.
+class TestConfermaLegataAllaProposta(unittest.TestCase):
+
+    tearDown = TestAIAssistantService.tearDown
+
+    # Scopo: la cache isolata della classe madre, un tool in scrittura
+    #        consentito, e due proposte aperte nella stessa conversazione.
+    def setUp(self):
+        TestAIAssistantService.setUp(self)
+        for p in (
+            patch("apps.ai_assistant.services.ai_assistant_service._log_query"),
+            patch.object(tool_registry, "_get_disabled_tools", return_value=set()),
+            patch.object(PermissionResolver, "get_livello_area", return_value="TUTTO"),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+        self.tool = _SpyWriteTool(
+            name="crea_pratica", description="d", input_schema={},
+            endpoint=EndpointGemello(_PraticheView, "POST"),
+        )
+        tool_registry.register_tool(self.tool)
+        self.eseguiti: list[dict[str, Any]] = []
+        esegui = patch.object(
+            self.tool, "execute",
+            side_effect=lambda params, _r: self.eseguiti.append(params) or {"message": "fatto"},
+        )
+        esegui.start()
+        self.addCleanup(esegui.stop)
+        self.conv, self.prima = self._proponi({"n": 1}, None)
+        _, self.seconda = self._proponi({"n": 2}, self.conv)
+
+    def _proponi(self, params: dict[str, Any], conv: str | None) -> tuple[str, str]:
+        with patch(
+            "apps.ai_assistant.services.ai_assistant_service.get_ai_provider",
+            return_value=MockProvider(
+                tool_response=ToolCall(id="tc", name="crea_pratica", input=params),
+                default_response="Confermi?",
+            ),
+        ):
+            r = ai_assistant_service.query(
+                user=self.user, request=self.request, message="crea", conversation_id=conv,
+            )
+        return r["conversation_id"], r["actions"][0]["confirmation_id"]
+
+    def _rispondi(self, messaggio: str, confirmation_id: str | None) -> str:
+        return ai_assistant_service.query(
+            user=self.user, request=self.request, message=messaggio,
+            conversation_id=self.conv, confirmation_id=confirmation_id,
+        )["response"]
+
+    def test_si_esegue_la_proposta_confermata_non_l_ultima(self):
+        self._rispondi("__confirm__", self.prima)
+        self.assertEqual(self.eseguiti, [{"n": 1}])
+        # L'altra resta aperta, e si annulla per conto suo.
+        self.assertEqual(self._rispondi("__cancel__", self.seconda), "Operazione annullata.")
+        self._rispondi("__confirm__", self.seconda)
+        self.assertEqual(self.eseguiti, [{"n": 1}])
+
+    def test_senza_identificativo_non_si_esegue(self):
+        self.assertIn("Nessuna operazione", self._rispondi("__confirm__", None))
+        self.assertEqual(self.eseguiti, [])
+
+    # La seconda conferma arriva mentre la prima e' gia' passata dalla lettura:
+    # la `get` risponde a tutte e due, la `delete` a una sola.
+    def test_due_conferme_concorrenti_eseguono_una_volta(self):
+        cache = ai_assistant_service.cache
+        vera = cache.get
+        annidata: list[str] = []
+
+        def _get(chiave, *a, **k):
+            letto = vera(chiave, *a, **k)
+            if not annidata:
+                annidata.append("in corso")
+                annidata.append(self._rispondi("__confirm__", self.prima))
+            return letto
+
+        with patch.object(cache, "get", side_effect=_get):
+            esterna = self._rispondi("__confirm__", self.prima)
+        self.assertEqual(self.eseguiti, [{"n": 1}])
+        self.assertIn("Nessuna operazione", esterna)
 
 
 class TestAuditLogReliability(unittest.TestCase):

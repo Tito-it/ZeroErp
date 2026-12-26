@@ -69,6 +69,7 @@ def _testata_row(*, listino_id: int | None = 100) -> dict[str, Any]:
         "stato_descrizione": "Emessa",
         "revisione_numero": 1,
         "revisione_padre_id": None,
+        "data": "2026-05-26",
         "data_emissione": "2026-05-27",
         "data_accettazione": None,
         "data_rifiuto": None,
@@ -108,6 +109,9 @@ class BuildContextOffertaTests(SimpleTestCase):
              "residenza": None},
         )
         self.assertEqual(ctx["offerta"]["codice"], "OFC0000007")
+        # D-40: la data del documento accanto all'istante dell'emissione.
+        self.assertEqual(ctx["offerta"]["data"], "26-05-2026")
+        self.assertEqual(ctx["offerta"]["data_iso"], "2026-05-26")
         self.assertEqual(ctx["offerta"]["data_emissione"], "27-05-2026")
         self.assertEqual(ctx["offerta"]["data_emissione_iso"], "2026-05-27")
         self.assertEqual(ctx["offerta"]["validita_dal"], "01-05-2026")

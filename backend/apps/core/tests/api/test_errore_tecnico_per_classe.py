@@ -34,12 +34,15 @@
  7) test_un_codice_non_registrato_non_e_tecnico
  8) test_il_conflitto_ritentabile_non_mostra_il_testo_di_postgres — D-6
  9) test_il_conflitto_ritentabile_resta_un_409_da_warning — D-6, il verso opposto
+10) test_il_testo_di_un_vincolo_violato_resta_nel_log — B-10
+11) test_un_type_error_e_un_guasto_non_un_dato_errato — B-10
 """
 
 from __future__ import annotations
 
 import json
 
+from django.db import IntegrityError
 from django.test import SimpleTestCase, override_settings
 
 from apps.core.api.error_responses import exception_to_error_response
@@ -176,3 +179,31 @@ class ErroreTecnicoPerClasseTest(SimpleTestCase):
         self.assertEqual(response.status_code, 409)
         (record,) = log.records
         self.assertEqual(record.levelname, "WARNING")
+
+    # Scopo: Chi traduce una violazione di vincolo passa il testo di PostgreSQL
+    #        come `detail`: nomina tabelle e valori di altre righe. Al client
+    #        restano codice, frase e campo; il testo va nel log.
+    def test_il_testo_di_un_vincolo_violato_resta_nel_log(self) -> None:
+        testo = 'duplicate key value violates unique constraint "uq_x" DETAIL: Key (codice)=(ACME) already exists.'
+        causa = IntegrityError(testo)
+        exc = ServiceError(
+            code=_NON_TECNICO, message="Codice gia' usato.", detail=testo, context={"field": "codice"},
+        )
+        exc.__cause__ = causa
+        with self.assertLogs("api.exception", level="WARNING") as log:
+            errore = json.loads(exception_to_error_response(exc).content)["error"]
+        self.assertNotIn("detail", errore)
+        self.assertEqual((errore["message"], errore["fields"]), ("Codice gia' usato.", ["codice"]))
+        self.assertIn(testo, log.records[0].getMessage())
+        # Un `detail` scritto dal service resta, anche con la stessa causa.
+        exc.detail = _DETTAGLIO
+        self.assertEqual(ErrorTranslator.to_api_error(exc).detail, _DETTAGLIO)
+
+    # Scopo: Un `TypeError` e' un errore del codice: 500 senza il suo testo, non
+    #        un 400 che da' la colpa al client.
+    def test_un_type_error_e_un_guasto_non_un_dato_errato(self) -> None:
+        exc = TypeError("f() got an unexpected keyword argument 'x'")
+        response = exception_to_error_response(exc)
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(json.loads(response.content)["error"]["code"], "E_GENERICO")
+        self.assertNotIn("unexpected keyword", response.content.decode())

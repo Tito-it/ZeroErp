@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# AL COMMIT SI GIUDICANO GLI STESSI RUOLI DEL FORM
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.15.
+#
+# D-VS-13: se al cliente di un'azienda che chi agisce non vede manca un indirizzo, il cambio di
+# natura passa e non dice niente. Un processo, che non ha veste, giudica ogni ruolo.
+# Corpo dal 20261204-16, sicurezza e search_path dal 20261226-08: insieme sono il vivo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-47-update-trgfn-soggetti-guard-obbligatori-ruoli-visibili-mctit.yaml
+
+  - changeSet:
+      id: 20261226-47-update-trgfn-soggetti-guard-obbligatori-ruoli-visibili
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli giudica i soli ruoli che chi agisce vede.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  FOR v_ruolo_id IN
+                      SELECT sr.id
+                        FROM anagrafiche.soggetti_ruoli sr
+                       WHERE sr.soggetto_id = NEW.id
+                         AND script.fn_ruolo_visibile_a_chi_agisce(sr.id)
+                       ORDER BY sr.id
+                  LOOP
+                      PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(v_ruolo_id, NULL::uuid);
+                  END LOOP;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() IS
+                'Constraint trigger DEFERRABLE su anagrafiche.soggetti, AFTER UPDATE quando cambia la natura (tipo_soggetto_dettaglio_id): ogni ruolo del soggetto che chi agisce vede (script.fn_ruolo_visibile_a_chi_agisce; senza una veste in sessione, ogni ruolo) deve avere, a fine transazione, gli indirizzi obbligatori che il requisito chiede sulla natura nuova. Il requisito del ruolo dipende dalla natura (anagrafiche.fn_indirizzi_obbligatori_ruolo); il controllo e'' anagrafiche.fn_guard_indirizzi_obbligatori_ruolo, ruolo per ruolo in ordine di id (E_INDIRIZZO_OBBLIGATORIO_MANCANTE al primo mancante). Gli indirizzi che la natura nuova vieta li ferma prima anagrafiche.fn_check_cambio_natura_soggetto. Il cliente di un''azienda che chi agisce non vede non ferma il cambio: se un indirizzo gli manca, lo completa chi lo gestisce. Il form chiede gli stessi indirizzi (anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli). SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e senza una veste in sessione i ruoli cliente sembrerebbero senza indirizzi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE;
+              BEGIN
+                  FOR v_ruolo_id IN
+                      SELECT sr.id
+                        FROM anagrafiche.soggetti_ruoli sr
+                       WHERE sr.soggetto_id = NEW.id
+                       ORDER BY sr.id
+                  LOOP
+                      PERFORM anagrafiche.fn_guard_indirizzi_obbligatori_ruolo(v_ruolo_id, NULL::uuid);
+                  END LOOP;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli() IS
+                'Constraint trigger DEFERRABLE su anagrafiche.soggetti, AFTER UPDATE quando cambia la natura (tipo_soggetto_dettaglio_id): ogni ruolo del soggetto deve avere, a fine transazione, gli indirizzi obbligatori che il requisito chiede sulla natura nuova. Il requisito del ruolo dipende dalla natura (anagrafiche.fn_indirizzi_obbligatori_ruolo); il controllo e'' anagrafiche.fn_guard_indirizzi_obbligatori_ruolo, ruolo per ruolo in ordine di id (E_INDIRIZZO_OBBLIGATORIO_MANCANTE al primo mancante). Gli indirizzi che la natura nuova vieta li ferma prima anagrafiche.fn_check_cambio_natura_soggetto. SECURITY DEFINER: anagrafiche.indirizzi ha la row security, e il ruolo cliente di un''altra azienda sembrerebbe senza indirizzi.';

@@ -3,12 +3,12 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: il drawer di una SPECIALIZZAZIONE SEMPLICE di ruolo — vettore, PSP —
-//        in creazione e in modifica. Creazione: il soggetto esistente, il
-//        codice (se non lo genera il DB), la descrizione, contatto e indirizzo
-//        del ruolo inline; il tutto alla madre del DB in un colpo solo.
-//        Modifica: descrizione e attivo; contatti, indirizzi e conti del ruolo
-//        dai badge.
+// Scopo: il drawer di una SPECIALIZZAZIONE SEMPLICE di ruolo — vettore, PSP,
+//        reseller — in creazione e in modifica. Creazione: il soggetto
+//        esistente, il codice (se non lo genera il DB), la descrizione,
+//        contatto e indirizzo del ruolo inline; il tutto alla madre del DB in
+//        un colpo solo. Modifica: descrizione e attivo (con la data del ritiro
+//        per chi si ritira); contatti, indirizzi e conti del ruolo dai badge.
 // Note: ⭐ Regola del 2 (D-BE-T13-1 (a), ok Tid 2026-11-30): uno per tutte le
 //       specializzazioni semplici, configurato dalle prop (store, tipo ruolo,
 //       tabella del codice, prefisso i18n, icona). Le chiavi i18n sotto
@@ -16,6 +16,17 @@
 //       `col_descrizione`, `col_attivo`, `placeholder_codice`, `creato`,
 //       `salvato`; facoltativa `col_canali_attivi` (la mostra se il dettaglio
 //       porta `canali_attivi`).
+//       ⭐ Il RITIRO (brief-db-reseller §6.6.3, ok Tid 2026-12-20) si legge dal
+//       dettaglio, come `canali_attivi`: se porta `obsoleto_dal` lo switch
+//       diventa il BB `AttivoRitiroCampi` (ritiro programmabile: niente
+//       `non-futuro`) e la PATCH il suo delta (`deltaAttivoRitiro`). Chiavi
+//       `hint_attivo`, `col_obsoleto_dal`, `hint_ritiro`, `ritirato`.
+//       ⭐ L'AZIENDA della riga (il reseller: una riga per soggetto e
+//       azienda): in modifica la ragione sociale del dettaglio
+//       (`emittente_ragione_sociale`), in sola lettura; in creazione, con
+//       `perAzienda`, il BB `EmittenteFiscaleField` mostra l'azienda di
+//       lavoro e senza «Salva» resta spento (il DB rifiuterebbe con
+//       `E_EMITTENTE_NON_RISOLTO`). Chiave `col_emittente_fiscale`.
 //       ⛔ Nessuna regola qui: natura ammessa, doppione, descrizione assente,
 //       PSP con canali accesi li rifiuta il DB, e il messaggio arriva dal BE.
 import { computed, ref, watch } from 'vue'
@@ -25,8 +36,13 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useCodiceField } from '../../core/composables/useCodiceField'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
+import { useEmittenteFiscaleField } from '../../core/composables/useEmittenteFiscaleField'
 import { DRAWER_WIDTH } from '../../core/constants'
+import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
+import { parseIsoDate } from '../../core/utils/date'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
+import EmittenteFiscaleField from '../../core/components/EmittenteFiscaleField.vue'
 import { useNascitaRuolo } from '../composables/useNascitaRuolo'
 import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
 import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
@@ -46,6 +62,9 @@ const props = defineProps({
   tabellaCodice: { type: String, required: true },
   prefisso: { type: String, required: true },
   icona: { type: String, required: true },
+  // La specializzazione nasce per l'azienda di lavoro di chi la crea (il
+  // reseller): in creazione si mostra, e senza non si salva.
+  perAzienda: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:visible', 'saved', 'cancelled'])
@@ -60,8 +79,14 @@ const codiceField = useCodiceField('anagrafiche', props.tabellaCodice)
 const isEdit = computed(() => props.mode === 'edit')
 const k = (chiave) => `${props.prefisso}.${chiave}`
 
-const form = ref({ codice: null, descrizione: null, attivo: true })
+const form = ref({ codice: null, descrizione: null, attivo: true, obsoleto_dal: null })
 const detail = ref(null)
+
+// Il dettaglio dice se la specializzazione si ritira con una data.
+const conRitiro = computed(() => isEdit.value && !!detail.value && 'obsoleto_dal' in detail.value)
+// L'azienda di lavoro, per chi nasce per azienda.
+const { defaultEmittenteId } = useEmittenteFiscaleField()
+const senzaAzienda = computed(() => props.perAzienda && !isEdit.value && defaultEmittenteId.value == null)
 
 const formSalvato = computed(() => ({ ...form.value, ...nascita.fotografia() }))
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(
@@ -77,22 +102,34 @@ watch([() => props.visible, () => props.mode, () => props.itemId], async ([visib
   if (isEdit.value && props.itemId) {
     const d = await props.store.fetchDetail(props.itemId)
     detail.value = d
-    form.value = { codice: d.codice, descrizione: d.descrizione, attivo: d.attivo }
+    form.value = {
+      codice: d.codice,
+      descrizione: d.descrizione,
+      attivo: d.attivo,
+      obsoleto_dal: parseIsoDate(d.obsoleto_dal ?? null),
+    }
   } else {
     detail.value = null
-    form.value = { codice: null, descrizione: null, attivo: true }
+    form.value = { codice: null, descrizione: null, attivo: true, obsoleto_dal: null }
     nascita.avvia()
   }
   fissa()
 })
 
 // Scopo: in modifica, le sole chiavi cambiate: spegnere un PSP passa dal suo
-//        guard solo quando `attivo` cambia davvero.
+//        guard solo quando `attivo` cambia davvero. Con il ritiro, `attivo` e
+//        `obsoleto_dal` dal delta del BB (la data confrontata come giorno).
 function payloadModifica() {
   const d = detail.value
   const p = {}
   if ((form.value.descrizione ?? '') !== (d.descrizione ?? '')) p.descrizione = form.value.descrizione
-  if (form.value.attivo !== d.attivo) p.attivo = form.value.attivo
+  if (conRitiro.value) {
+    Object.assign(p, deltaAttivoRitiro(form.value, {
+      attivo: d.attivo, obsoleto_dal: d.obsoleto_dal ?? null,
+    }))
+  } else if (form.value.attivo !== d.attivo) {
+    p.attivo = form.value.attivo
+  }
   return p
 }
 
@@ -129,7 +166,8 @@ async function onSave() {
 //    il drawer si riapriva in modifica col pulsante grigio — sembrava che la
 //    creazione non fosse andata. Senza modifiche `onSave` chiude.
 const canSave = computed(() =>
-  isEdit.value || (!!nascita.soggetto.value && !nascita.motivoPermesso.value))
+  isEdit.value
+    || (!!nascita.soggetto.value && !nascita.motivoPermesso.value && !senzaAzienda.value))
 </script>
 
 <template>
@@ -170,7 +208,7 @@ const canSave = computed(() =>
               :invalid="campiErrati.includes('codice')"
             />
           </div>
-          <div v-if="isEdit" class="form-field">
+          <div v-if="isEdit && !conRitiro" class="form-field">
             <label>{{ t(k('col_attivo')) }}</label>
             <!-- Lo switch da solo, come negli altri drawer: dentro
                  `app-input-with-action` il primo figlio si allarga (flex: 1)
@@ -189,6 +227,27 @@ const canSave = computed(() =>
             v-model="form.descrizione"
             :invalid="campiErrati.includes('descrizione')"
           />
+        </div>
+        <AttivoRitiroCampi
+          v-if="conRitiro"
+          v-model:attivo="form.attivo"
+          v-model:obsoleto-dal="form.obsoleto_dal"
+          :ritirato="detail.ritirato"
+          :disabled="props.readonly"
+          :campi-errati="campiErrati"
+          :etichetta-attivo="t(k('col_attivo'))"
+          :hint-attivo="t(k('hint_attivo'))"
+          :etichetta-ritiro="t(k('col_obsoleto_dal'))"
+          :hint-ritiro="t(k('hint_ritiro'))"
+          :etichetta-ritirato="t(k('ritirato'))"
+        />
+        <div v-if="isEdit && detail.emittente_ragione_sociale !== undefined" class="form-field">
+          <label>{{ t(k('col_emittente_fiscale')) }}</label>
+          <InputText :model-value="detail.emittente_ragione_sociale" disabled />
+        </div>
+        <div v-else-if="props.perAzienda && !isEdit" class="form-field">
+          <label>{{ t(k('col_emittente_fiscale')) }}</label>
+          <EmittenteFiscaleField :model-value="defaultEmittenteId" />
         </div>
         <div v-if="isEdit && detail.canali_attivi !== undefined" class="form-field">
           <label>{{ t(k('col_canali_attivi')) }}</label>

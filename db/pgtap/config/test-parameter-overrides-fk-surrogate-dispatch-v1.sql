@@ -15,7 +15,7 @@
 --      (utility seed) -> ammesso.
 --   2) INSERT override su DEFAULT_UTILITY con valore inesistente -> raise
 --      E_PARAMETER_OVERRIDE_VALUE_INVALID (P0001).
---   3) INSERT override su parametro fuori registry (VENDITE_MAX_SCONTO_PCT)
+--   3) INSERT override su parametro fuori registry (LISTINI_SCADENZA_PREAVVISO_GIORNI)
 --      con valore arbitrario -> ammesso (dispatcher no-op via lookup runtime).
 --   4) INSERT override su DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL con
 --      codice_interno valido -> ammesso (pattern LIKE).
@@ -29,6 +29,9 @@
 --   login_max_tentativi_falliti, che e' diventato senza override
 --   (ammette_override = false): il guard 20261025-84 lo rifiuterebbe prima del
 --   dispatcher. Passa a VENDITE_MAX_SCONTO_PCT, fuori registry e con override.
+-- ⚠️ Rev 2026-12-25: VENDITE_MAX_SCONTO_PCT e' una soglia di autorizzazione, e
+--   il guard 20261224-85 la ferma prima del dispatcher per chi non amministra.
+--   Passa a LISTINI_SCADENZA_PREAVVISO_GIORNI, fuori registry e libero.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -57,7 +60,7 @@ CREATE TEMP TABLE tmp_ctx_param AS
 SELECT
     (SELECT id FROM config.parameters WHERE code = 'DEFAULT_UTILITY')                       AS pid_utility,
     (SELECT id FROM config.parameters WHERE code = 'DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL')    AS pid_tsd_cl,
-    (SELECT id FROM config.parameters WHERE code = 'VENDITE_MAX_SCONTO_PCT')                AS pid_fuori_registry,
+    (SELECT id FROM config.parameters WHERE code = 'LISTINI_SCADENZA_PREAVVISO_GIORNI')     AS pid_fuori_registry,
     (SELECT codice_interno FROM config.utilities ORDER BY id LIMIT 1)                       AS util_ok,
     (SELECT codice_interno FROM config.tipi_soggetto_dettaglio ORDER BY id LIMIT 1)         AS tsd_ok;
 

@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 22 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -208,9 +208,11 @@ Da un punto di vista tecnico:
 
 Il modello di errore si appoggia su tre funzioni nello schema `script`, ciascuna con un ruolo distinto. L'ordine in cui sono presentate riflette la catena di dipendenza: `fn_get_messaggio` e la piu semplice (solo lettura), `fn_log_error_only` gestisce il logging persistente, e `fn_log_and_raise_error` le combina entrambe per il flusso completo errore + eccezione.
 
+Chi registra un errore senza sollevarlo chiama `fn_log_error_only`.
+
 #### `script.fn_get_messaggio`
 
-Recupera un messaggio dal catalogo e lo formatta con i valori forniti. E una funzione di pura lettura, marcata `IMMUTABLE`.
+Recupera un messaggio dal catalogo e lo formatta con i valori forniti. E una funzione di pura lettura, marcata `STABLE`: legge una tabella, e il suo risultato cambia quando cambia il catalogo.
 
 La lingua viene risolta con una cascata: parametro esplicito → GUC `myapp.user_language` → fallback `it`. Se il codice non esiste nel catalogo, restituisce `[MESSAGGIO NON DEFINITO: <codice>]` invece di fallire.
 
@@ -307,11 +309,12 @@ coda — e quello e' silenzioso: lo presidia `db/pgtap/script/test-rubinetto-pri
 l'helper, stai usando l'attrezzo sbagliato: quel motivo lo conosci gia', e il
 `-> 0` non sceglie niente.
 
-⚠️ **E c'è un caso in cui l'helper NON si usa anche se hai i motivi**: quando
-la `fn_check_*` **non emette `valori`**. Lì la frase la compone il chiamante
-dai propri dati, e delegare la spezzerebbe — uscirebbero i `%s` grezzi a video.
-Sono **sei** siti, dichiarati come debito nel presidio
-(`test-rubinetto-primo-motivo-v1.sql`, test 4), a soglia che **può solo calare**.
+⚠️ **L'helper presuppone che la `fn_check_*` emetta i `valori`**: la frase la
+compone da lì, e senza uscirebbero i `%s` grezzi a video. Ogni check letta da un
+punto che solleva li emette, e il presidio (`test-rubinetto-primo-motivo-v1.sql`,
+test 4) vuole **zero** punti che sollevano il primo motivo a mano, dentro e fuori
+perimetro. Se la check che stai chiamando non emette `valori`, non si ricompone la
+frase nel chiamante: si insegnano i `valori` alla check.
 
 ⭐ **La domanda che viene PRIMA**, quando scrivi un guard nuovo, non e' quale
 funzione chiamare: e' **«questa regola deve anche accendere o spegnere un
@@ -353,13 +356,18 @@ Trigger / Funzione PL/pgSQL
 ## Cosa esce dall'eccezione, oltre al testo
 
 `RAISE` di PostgreSQL ha campi strutturati oltre al messaggio, e il progetto ne
-usa **due**. Non sono decorazioni: sono l'unico modo che il backend ha di sapere
+usa **tre**. Non sono decorazioni: sono l'unico modo che il backend ha di sapere
 cosa è successo **senza fare parsing del testo**.
 
 | Campo        | Porta                                                 |
 | ------------ | ----------------------------------------------------- |
 | `CONSTRAINT` | il **codice** di dominio                              |
 | `COLUMN`     | il **nome del campo** che l'operatore deve correggere |
+| `DATATYPE`   | il **bersaglio**: su quali righe è successo, nella forma `TIPO:id`, al più cinque, separati da virgola |
+
+Il bersaglio lo dichiara chi solleva, nel contesto, sotto la chiave `bersaglio`; la forma e le regole
+sono in [Linee guida SQL](/linee-guida-sql), §5, «Il bersaglio». Un bersaglio malformato non fa fallire
+l'errore: il canale resta vuoto e nel registro si scrive `W_BERSAGLIO_MALFORMATO`.
 
 Il `RAISE` che li popola è in [Area tecnica](#area-tecnica-esempi):
 

@@ -35,7 +35,7 @@ Brief di riferimento: `docs/it/dev/work-done/2026/brief-db-esito-gruppo-lotto.md
 |---|---|---|
 | `lotto_id` | path | obbligatorio |
 | `stato_esecuzione` | query | `PENDING` \| `RUNNING` \| `COMPLETED` \| `ERRORE` \| `ESCLUSO` (`STATI_ESECUZIONE_DOCUMENTO`: il vocabolario comune più `ESCLUSO`, documento tolto dal giro). Fuori vocabolario → `400 E_VENDITE_VALIDATION`. Assente = tutti, **compresi i mai tentati** (esito `NULL`) |
-| `order_by` | query | whitelist `LOTTO_GRUPPI_SORT_COLUMNS`: `riferimento`, `tipo_gruppo`, `stato_esecuzione`, `errore_codice`, `errore_quando`, `commessa_codice` |
+| `order_by` | query | whitelist `LOTTO_GRUPPI_SORT_COLUMNS`: `riferimento`, `tipo_gruppo`, `stato_esecuzione`, `errore_codice`, `errore_quando`, `commessa_codice`. `riferimento` ordina per tipo di gruppo, poi per anno, serie e progressivo del documento, poi per il testo; `commessa_codice` per anno e progressivo, poi per il codice. Chi non ha progressivo sta in fondo nei due versi |
 | `order_dir` | query | `asc` \| `desc`. ⚠️ Da mandare **solo insieme** a `order_by`: da solo annullerebbe il default |
 | `limit` / `offset` | query | `limit` default 25, max 200; `offset` default 0. Non interi, `limit` fuori da 1..200 o `offset` negativo → `400 E_VALIDATION_INPUT`. ⛔ `page`/`page_size` sono un `400 E_VALIDATION_INPUT` dal 2026-10-21 (prima erano il contratto di questa lista). L'export salta la paginazione |
 

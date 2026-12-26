@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.ddt`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -82,7 +82,7 @@ DRAFT → EMESSO → SPEDITO → CONSEGNATO → RESO   (+ ANNULLATO; RESO anche 
 * **Enforcement**: il trigger `vendite.trgfn_ddt_guard_transizione` (fase `_a10_`, `BEFORE UPDATE OF stato_doc_ddt_id`) valida la coppia `(vecchio, nuovo)` contro la matrice attiva (`E_STATO_DDT_TRANSIZIONE_NON_VALIDA`).
 * **Gate emissione**: alla transizione a **EMESSO**, `vendite.trgfn_ddt_guard_transizione_approvazione` blocca, se la causale vende, quando esistono componenti BoM CASO A attivi con il prezzo in attesa di approvazione o rifiutato (`E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO`, attraverso [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati)) o con prezzo NULL (`E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE`).
 * **Azioni UI data-driven**: il `meta.ui` di ogni transizione (etichetta, conferma, `outlined`) è esposto da `script.fn_available_actions_ddt` → il FE non hardcoda i pulsanti; icona e colore li sceglie dal `key` dell'azione.
-* **Numerazione a EMESSO**: il `numero` si assegna alla transizione a EMESSO (no buchi da bozze scartate) via [`vendite.trgfn_ddt_gen_numero_emesso`](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso); immutabile dopo l'assegnazione (`vendite.trgfn_v_ddt_protect_num`).
+* **Numerazione a EMESSO**: il `numero` si assegna alla transizione a EMESSO (no buchi da bozze scartate) via [`vendite.trgfn_ddt_gen_numero_emesso`](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso), che scrive insieme `progressivo`, il numero nudo del contatore. Nessuno dei due si cambia con un `UPDATE`, nemmeno in bozza: li ferma il lucchetto di colonna ([script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns)).
   Contatore **e** forma vengono dal **motore dei registri**, non da `config.sistema_codici`.
 * ⛔ **Si cancella solo la bozza vuota**: nello stato in cui nasce e senza righe attive
   (`vendite.trgfn_doc_guard_delete_solo_bozza`: `E_DELETE_DOC_NON_BOZZA`,
@@ -204,8 +204,8 @@ ordini/preventivi — come chiave di scope multi-emittente.
   (`E_DDT_MAGAZZINO_OBBLIGATORIO`). È lo stesso ordine del reso. Un trigger nuovo che
   legge l'emittente all'INSERT va in `_z10_`; lo presidia il test 1 di
   `vendite/test-ddt-da-ordine-emittente-prima-dei-lettori-v1`.
-* **RLS**: policy `rls_ddt_ef_whitelist` (`FOR ALL`, `script.fn_scope_ef_whitelist`, gate
-  `OPERATORE`). Stato a parita` con ordini/preventivi/fatture: **`ENABLE` senza `FORCE`** →
+* **RLS**: policy `rls_ddt_ef_whitelist` (`FOR ALL`, `script.fn_scope_ef_perimetro` sul perimetro
+  calcolato una volta per istruzione, gate `OPERATORE`). Stato a parita` con ordini/preventivi/fatture: **`ENABLE` senza `FORCE`** →
   l'owner-app la bypassa finche` non arriva il `FORCE` (ondata coordinata). Protezione **attiva**
   oggi = filtro applicativo BE su `vw_ddt_lista.emittente_fiscale_id`.
 

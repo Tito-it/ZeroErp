@@ -1,0 +1,340 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_sorgente_documento: la data del documento
+#   Brief: brief-db-email-documenti-stampati §7-ter (D-34, D-35).
+#
+#   documento_data in coda, dalla colonna che il catalogo dichiara (data_selector). Stessa
+#   regola dell'etichetta: non dichiarata, NULL; dichiarata e assente, o non date, cade tutta
+#   la riga, perche' un difetto di catalogo si veda.
+#   Le colonne di RETURNS TABLE cambiano: DROP + CREATE, coi permessi ridichiarati. Il ponte
+#   script.fn_sorgente_documento_da_chiave tiene la sua forma (serve le chiavi che sono
+#   testo per costruzione, e chi le ha non chiede la data) e i suoi permessi: si stacca, e si riattacca con lo
+#   stesso corpo BEGIN ATOMIC.
+#
+# id-senza-type: ammesso — l'id e' quello del documento di un tipo qualunque del catalogo:
+#   nessuna colonna sola di cui sia il riflesso.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261220-24-update-fn-sorgente-documento-data-mctit.yaml
+
+  - changeSet:
+      id: 20261220-24-update-fn-sorgente-documento-data
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_sorgente_documento rende anche documento_data. Brief: brief-db-email-documenti-stampati §7-ter (D-34, D-35).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il ponte ha il corpo ATOMIC, e tiene in vita la firma che si cambia. Per il tempo di questo
+              -- changeSet prende un corpo di testo, senza dipendenze: cosi' il ponte non si toglie, e restano
+              -- in piedi chi lo legge (vendite.fn_get_sorgente_documento_ref) e la vista sopra.
+              CREATE OR REPLACE FUNCTION script.fn_sorgente_documento_da_chiave(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_chiave           text)
+              RETURNS TABLE(documento_id bigint, documento_uid uuid, documento_numero text)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              AS $provvisorio$ SELECT NULL::bigint, NULL::uuid, NULL::text $provvisorio$;
+
+              DROP FUNCTION IF EXISTS script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_sorgente_documento(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_sorgente_id      bigint,
+                  p_sorgente_uid     uuid)
+              RETURNS TABLE(documento_id bigint, documento_uid uuid, documento_numero text,
+                            -- date NUDO: il giorno del documento di qualunque tipo, nessuna colonna di cui sia il riflesso.
+                            documento_data date)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              AS $function$
+              DECLARE
+                  v_schema    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella   pg_catalog.pg_class.relname%TYPE;
+                  v_ha_uid    boolean;
+                  v_label     config.sorgenti.label_selector%TYPE;
+                  v_ha_label  boolean;
+                  v_data      config.sorgenti.data_selector%TYPE;
+                  v_ha_data   boolean;
+                  -- Frammenti della SELECT: colonne costruite con %I, mai testo
+                  -- del chiamante dentro il format.
+                  v_uid_expr   text;
+                  v_label_expr text;
+                  v_data_expr  text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: da tipo + chiave (id o uid), l'id, l'uid, il numero
+                  --   leggibile e la data del documento di origine, in una lettura.
+                  -- Ritorna: UNA riga sempre; tutta NULL se la provenienza non
+                  --   si risolve (tipo assente, nessuna chiave, documento che
+                  --   non c'e' o non e' visibile, catalogo incoerente).
+                  -- ⚠️ Non solleva: e' la domanda di una lista. Chi scrive e il
+                  --   guard sollevano loro.
+                  -- =========================================================
+                  documento_id     := NULL;
+                  documento_uid    := NULL;
+                  documento_numero := NULL;
+                  documento_data   := NULL;
+
+                  IF p_sorgente_tipo_id IS NULL OR p_sorgente_tipo_id <= 0
+                     OR (p_sorgente_id IS NULL AND p_sorgente_uid IS NULL) THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  SELECT l.documento_schema, l.documento_tabella, l.documento_ha_uid,
+                         l.label_selector, l.documento_ha_label,
+                         l.data_selector, l.documento_ha_data
+                    INTO v_schema, v_tabella, v_ha_uid, v_label, v_ha_label, v_data, v_ha_data
+                    FROM config.fn_sorgente_livelli(p_sorgente_tipo_id) l;
+
+                  -- Tipo assente o senza tabella del documento.
+                  IF v_tabella IS NULL THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  -- L'etichetta o la data sono dichiarate ma la colonna non c'e' (o la
+                  -- data non e' un date): un difetto di CATALOGO. Cade tutto, id
+                  -- compreso, perche' si veda.
+                  IF (v_label IS NOT NULL AND NOT v_ha_label)
+                     OR (v_data IS NOT NULL AND NOT v_ha_data) THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  -- Una chiave che la tabella non ha non si risolve.
+                  IF p_sorgente_uid IS NOT NULL AND NOT v_ha_uid THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  v_uid_expr := CASE WHEN v_ha_uid THEN 't.uid' ELSE 'NULL::uuid' END;
+                  v_label_expr := CASE
+                      WHEN v_label IS NULL THEN 'NULL::text'
+                      ELSE format('t.%I::text', v_label)
+                  END;
+                  v_data_expr := CASE
+                      WHEN v_data IS NULL THEN 'NULL::date'
+                      ELSE format('t.%I', v_data)
+                  END;
+
+                  IF p_sorgente_id IS NOT NULL THEN
+                      -- Con tutte e due le chiavi, devono indicare lo stesso documento.
+                      EXECUTE format(
+                          'SELECT t.id::bigint, %s, %s, %s FROM %I.%I t WHERE t.id = $1%s',
+                          v_uid_expr, v_label_expr, v_data_expr, v_schema, v_tabella,
+                          CASE WHEN p_sorgente_uid IS NOT NULL THEN ' AND t.uid = $2' ELSE '' END)
+                        INTO documento_id, documento_uid, documento_numero, documento_data
+                        USING p_sorgente_id, p_sorgente_uid;
+                  ELSE
+                      EXECUTE format(
+                          'SELECT t.id::bigint, t.uid, %s, %s FROM %I.%I t WHERE t.uid = $1',
+                          v_label_expr, v_data_expr, v_schema, v_tabella)
+                        INTO documento_id, documento_uid, documento_numero, documento_data
+                        USING p_sorgente_uid;
+                  END IF;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid) IS
+                'Il BB che risolve la provenienza: da tipo (config.sorgenti) e chiave del documento, l''id, l''uid, il numero leggibile e la data del documento, in una lettura della sua tabella (config.fn_sorgente_livelli). Legge la chiave che riceve, sorgente_id o sorgente_uid, qualunque sia il key_selector del tipo; con tutte e due le vuole coerenti; una chiave che la tabella non ha (l''uid di una commessa) non si risolve. Il numero e la data vengono dalle colonne che il catalogo dichiara (label_selector, data_selector); NULL se non le dichiara. Se ne dichiara una e la colonna non esiste, o quella della data non e'' un date, cade tutta la riga, id compreso: un refuso di catalogo deve vedersi. Restituisce SEMPRE una riga, anche tutta NULL, e non solleva: una provenienza che non si risolve fa sparire l''azione, non rompe la lista. INVOKER: sotto la RLS dei documenti NULL vuol dire anche «non visibile a chi chiede». Per una chiave in forma di testo c''e'' script.fn_sorgente_documento_da_chiave.';
+
+              REVOKE EXECUTE ON FUNCTION script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_sorgente_documento_da_chiave(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_chiave           text)
+              RETURNS TABLE(documento_id bigint, documento_uid uuid, documento_numero text)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              BEGIN ATOMIC
+                  SELECT d.documento_id, d.documento_uid, d.documento_numero
+                    FROM script.fn_sorgente_documento(
+                             p_sorgente_tipo_id,
+                             script.fn_sorgente_chiave_id(p_chiave),
+                             script.fn_sorgente_chiave_uuid(p_chiave)) d;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_sorgente_documento_da_chiave(config.sorgenti.id%TYPE, text) IS
+                'Il ponte del BB che risolve la provenienza, per le chiavi che sono testo per costruzione: i nodi della lineage, la chiave del gruppo fatturabile (costruita con l''uid del documento), il riferimento al documento di origine di un gruppo. Riconosce la forma CANONICA con script.fn_sorgente_chiave_id / _uuid (id::text o uuid::text) e risolve con script.fn_sorgente_documento: stessi id, uid e numero, una riga sempre, mai un errore; la data del documento la da'' solo il BB. Una chiave che non e'' in forma canonica (zeri davanti, spazi, maiuscole) non si risolve. Le tabelle non lo usano: scrivono la chiave nelle colonne sorgente_id / sorgente_uid.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il ponte ha il corpo ATOMIC, e tiene in vita la firma che si cambia. Per il tempo di questo
+              -- changeSet prende un corpo di testo, senza dipendenze: cosi' il ponte non si toglie, e restano
+              -- in piedi chi lo legge (vendite.fn_get_sorgente_documento_ref) e la vista sopra.
+              CREATE OR REPLACE FUNCTION script.fn_sorgente_documento_da_chiave(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_chiave           text)
+              RETURNS TABLE(documento_id bigint, documento_uid uuid, documento_numero text)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              AS $provvisorio$ SELECT NULL::bigint, NULL::uuid, NULL::text $provvisorio$;
+
+              DROP FUNCTION IF EXISTS script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid);
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_sorgente_documento(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_sorgente_id      bigint,
+                  p_sorgente_uid     uuid)
+              RETURNS TABLE(documento_id bigint, documento_uid uuid, documento_numero text)
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              AS $function$
+              DECLARE
+                  v_schema    pg_catalog.pg_namespace.nspname%TYPE;
+                  v_tabella   pg_catalog.pg_class.relname%TYPE;
+                  v_ha_uid    boolean;
+                  v_label     config.sorgenti.label_selector%TYPE;
+                  v_ha_label  boolean;
+                  -- Frammenti della SELECT: colonne costruite con %I, mai testo
+                  -- del chiamante dentro il format.
+                  v_uid_expr   text;
+                  v_label_expr text;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: da tipo + chiave (id o uid), l'id, l'uid e il numero
+                  --   leggibile del documento di origine, in una lettura.
+                  -- Ritorna: UNA riga sempre; tutta NULL se la provenienza non
+                  --   si risolve (tipo assente, nessuna chiave, documento che
+                  --   non c'e' o non e' visibile, catalogo incoerente).
+                  -- ⚠️ Non solleva: e' la domanda di una lista. Chi scrive e il
+                  --   guard sollevano loro.
+                  -- =========================================================
+                  documento_id     := NULL;
+                  documento_uid    := NULL;
+                  documento_numero := NULL;
+
+                  IF p_sorgente_tipo_id IS NULL OR p_sorgente_tipo_id <= 0
+                     OR (p_sorgente_id IS NULL AND p_sorgente_uid IS NULL) THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  SELECT l.documento_schema, l.documento_tabella, l.documento_ha_uid,
+                         l.label_selector, l.documento_ha_label
+                    INTO v_schema, v_tabella, v_ha_uid, v_label, v_ha_label
+                    FROM config.fn_sorgente_livelli(p_sorgente_tipo_id) l;
+
+                  -- Tipo assente o senza tabella del documento.
+                  IF v_tabella IS NULL THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  -- L'etichetta e' dichiarata ma la colonna non c'e': un difetto
+                  -- di CATALOGO. Cade tutto, id compreso, perche' si veda.
+                  IF v_label IS NOT NULL AND NOT v_ha_label THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  -- Una chiave che la tabella non ha non si risolve.
+                  IF p_sorgente_uid IS NOT NULL AND NOT v_ha_uid THEN
+                      RETURN NEXT;
+                      RETURN;
+                  END IF;
+
+                  v_uid_expr := CASE WHEN v_ha_uid THEN 't.uid' ELSE 'NULL::uuid' END;
+                  v_label_expr := CASE
+                      WHEN v_label IS NULL THEN 'NULL::text'
+                      ELSE format('t.%I::text', v_label)
+                  END;
+
+                  IF p_sorgente_id IS NOT NULL THEN
+                      -- Con tutte e due le chiavi, devono indicare lo stesso documento.
+                      EXECUTE format(
+                          'SELECT t.id::bigint, %s, %s FROM %I.%I t WHERE t.id = $1%s',
+                          v_uid_expr, v_label_expr, v_schema, v_tabella,
+                          CASE WHEN p_sorgente_uid IS NOT NULL THEN ' AND t.uid = $2' ELSE '' END)
+                        INTO documento_id, documento_uid, documento_numero
+                        USING p_sorgente_id, p_sorgente_uid;
+                  ELSE
+                      EXECUTE format(
+                          'SELECT t.id::bigint, t.uid, %s FROM %I.%I t WHERE t.uid = $1',
+                          v_label_expr, v_schema, v_tabella)
+                        INTO documento_id, documento_uid, documento_numero
+                        USING p_sorgente_uid;
+                  END IF;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid) IS
+                'Il BB che risolve la provenienza: da tipo (config.sorgenti) e chiave del documento, l''id, l''uid e il numero leggibile del documento, in una lettura della sua tabella (config.fn_sorgente_livelli). Legge la chiave che riceve, sorgente_id o sorgente_uid, qualunque sia il key_selector del tipo; con tutte e due le vuole coerenti; una chiave che la tabella non ha (l''uid di una commessa) non si risolve. Il numero viene dalla colonna che il catalogo dichiara (label_selector); NULL se non la dichiara. Se la dichiara e la colonna non esiste cade tutta la riga, id compreso: un refuso di catalogo deve vedersi. Restituisce SEMPRE una riga, anche tutta NULL, e non solleva: una provenienza che non si risolve fa sparire l''azione, non rompe la lista. INVOKER: sotto la RLS dei documenti NULL vuol dire anche «non visibile a chi chiede». Per una chiave in forma di testo c''e'' script.fn_sorgente_documento_da_chiave.';
+
+              REVOKE EXECUTE ON FUNCTION script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION script.fn_sorgente_documento(config.sorgenti.id%TYPE, bigint, uuid) TO zeroerp_app;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_sorgente_documento_da_chiave(
+                  p_sorgente_tipo_id config.sorgenti.id%TYPE,
+                  p_chiave           text)
+              RETURNS TABLE(documento_id bigint, documento_uid uuid, documento_numero text)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              BEGIN ATOMIC
+                  SELECT d.documento_id, d.documento_uid, d.documento_numero
+                    FROM script.fn_sorgente_documento(
+                             p_sorgente_tipo_id,
+                             script.fn_sorgente_chiave_id(p_chiave),
+                             script.fn_sorgente_chiave_uuid(p_chiave)) d;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_sorgente_documento_da_chiave(config.sorgenti.id%TYPE, text) IS
+                'Il ponte del BB che risolve la provenienza, per le chiavi che sono testo per costruzione: i nodi della lineage, la chiave del gruppo fatturabile (costruita con l''uid del documento), il riferimento al documento di origine di un gruppo. Riconosce la forma CANONICA con script.fn_sorgente_chiave_id / _uuid (id::text o uuid::text) e risolve con script.fn_sorgente_documento: stesso risultato, una riga sempre, mai un errore. Una chiave che non e'' in forma canonica (zeri davanti, spazi, maiuscole) non si risolve. Le tabelle non lo usano: scrivono la chiave nelle colonne sorgente_id / sorgente_uid.';

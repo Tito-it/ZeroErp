@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -24,7 +24,7 @@
 > * [vendite.fn_ddt_riga_correggi_qta_evasa](/dbzero/vendite/funzioni/fn_ddt_riga_correggi_qta_evasa) / [vendite.trgfn_ddt_righe_guard_riga_evasa](/dbzero/vendite/funzioni/trgfn_ddt_righe_guard_riga_evasa) — la riga evasa: ferma, corretta solo dal verbo
 > * [vendite.fn_annulla_ddt](/dbzero/vendite/funzioni/fn_annulla_ddt) / [vendite.fn_documento_legami](/dbzero/vendite/funzioni/fn_documento_legami) — l'annullo di una bolla con righe legate a ordini o resi
 > * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — righe eleggibili al push a commessa
-> * [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso) / [vendite.trgfn_v_ddt_protect_num](/dbzero/vendite/funzioni/trgfn_v_ddt_protect_num) — numero assegnato a EMESSO e poi immutabile
+> * [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso) / [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — numero e progressivo assegnati a EMESSO, mai scritti a mano
 > * [vendite.trgfn_ddt_guard_indirizzi_obbligatori](/dbzero/vendite/funzioni/trgfn_ddt_guard_indirizzi_obbligatori) — indirizzo di consegna obbligatorio all'emissione
 > * [vendite.trgfn_ddt_normalize](/dbzero/vendite/funzioni/trgfn_ddt_normalize) — eredità dal contesto (BA/utility/valuta/emittente)
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) / [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — emittente fiscale di default (il building block unico, montato sui DDT con «lascia NULL» e «salta con sorgente») e coerenza col cliente
@@ -89,7 +89,8 @@ Caratteristiche di base:
 > **Il numero si assegna all'EMISSIONE, non alla nascita.** A differenza
 > dell'ordine (che nasce già numerato), il DDT resta **senza numero in bozza** e
 > lo riceve solo quando viene **emesso** (trigger `trgfn_ddt_gen_numero_emesso`).
-> Da quel momento il numero è **immutabile** (`trgfn_v_ddt_protect_num`). È
+> Il numero **non si scrive a mano**, nemmeno in bozza, e dopo l'emissione non
+> cambia: lo ferma il lucchetto di colonna (`script.trgfn_lock_columns`). È
 > coerente con la natura fiscale del documento di trasporto: un DDT numerato è un
 > documento "vero" che ha lasciato il magazzino.
 >
@@ -327,9 +328,11 @@ per ordini, preventivi e contratti.
 ### 4.4 La doppia difesa
 
 1. **In interfaccia**: `fn_available_actions_ddt` legge la matrice e restituisce
-   solo le azioni disponibili — i pulsanti senza senso non compaiono, e quelli
-   che chiedono un permesso che l'operatore non ha (*Emetti DDT*, `emetti_ddt`,
-   sull'emissione e sull'annullo di una bolla emessa) si nascondono.
+   i passaggi manuali che partono dallo stato della bolla. Quelli che chiedono un
+   permesso che l'operatore non ha (*Emetti DDT*, `emetti_ddt`, sull'emissione e
+   sull'annullo di una bolla emessa) si nascondono. Un passaggio permesso che oggi
+   non si può fare (l'emissione di una bolla che la check d'emissione rifiuta)
+   resta invece fra le azioni, spento, col suo motivo.
 2. **Nel database**: ogni cambio di stato passa dal verbo
    `vendite.fn_cambia_stato_ddt` (l'annullo da `vendite.fn_annulla_ddt`), che
    controlla il permesso del passaggio; una modifica diretta dello stato la
@@ -445,7 +448,9 @@ Il cliente di un DDT è un **billing account**, cioè una fornitura di un
 cliente. Destinatario e utility sono copie di ciò che il billing account già
 dice: se il cliente c'è, li scrive il database dal billing account, e un valore
 diverso viene rifiutato. Senza cliente il destinatario si sceglie liberamente:
-è il deposito o il terzista.
+è il deposito o il terzista. Non può però essere il **cliente di un'azienda** che
+l'operatore non vede: ne prenderebbe l'indirizzo sbagliato, e il database lo
+rifiuta (`E_PADRE_INESISTENTE`, sul destinatario).
 
 * **In bozza** cliente e destinatario si scelgono, si cambiano e si tolgono.
 * **All'emissione** il cliente è obbligatorio se la causale di trasporto manda
@@ -559,7 +564,8 @@ domini di vendita, ma con una specificità: l'indirizzo di **consegna** (tipo
 Come funziona:
 
 * alla creazione, il sistema **auto-assegna** l'indirizzo di consegna di default
-  del cliente (indirizzo di ruolo `CON`, con fallback `FATT`), best-effort;
+  del cliente (la consegna, `CON`; se manca, la fatturazione, `FATT`). Se il
+  cliente non ha né l'una né l'altra lo slot resta vuoto, senza errore;
 * l'operatore può cambiarlo dal pannello indirizzi: sceglierne uno
   dall'anagrafica del cliente ("usa questo") o inserire un **indirizzo libero**
   una-tantum;

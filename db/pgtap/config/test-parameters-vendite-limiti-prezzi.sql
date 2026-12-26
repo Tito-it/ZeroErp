@@ -90,6 +90,10 @@ SELECT is(
 -- valorizzate (NULL = wildcard). Unique uq_overrides_full_scope_v6 NULLS NOT
 -- DISTINCT su (parameter_id, emittente_fiscale_id, django_user_id,
 -- django_group_id, categoria_cliente_id, function_name).
+-- Le due soglie le scrive solo chi amministra (guard 20261224-85): da qui
+-- agisce un super admin.
+SELECT set_config('app.current_user_id', o.auth_user_id::text, false)
+  FROM dbops.fn_pgtap_crea_operatore_umano('pgTAP SA limiti prezzi', true) o;
 CREATE TEMP TABLE tmp_l2_test AS
 SELECT id AS user_id
 FROM django.auth_user

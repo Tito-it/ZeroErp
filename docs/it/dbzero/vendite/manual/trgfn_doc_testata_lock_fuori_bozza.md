@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_doc_testata_lock_fuori_bozza`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -86,7 +86,8 @@ Su preventivo, offerta e contratto la **utility** e l'**emittente** non si cambi
 bozza: in bozza si cambia il cliente, dentro la stessa utility. Dal 2026-12-06 non le ferma questo
 trigger ma il lucchetto di colonna (`LOCK_COLUMNS`, in `a03`, prima di lui), con codici propri, perché
 la frase «si sceglie solo in bozza» lì sarebbe falsa (brief-db-immutabilita-parla-per-prima §10,
-D-IM-2-bis):
+D-IM-2-bis). Vale dal 2026-12-25 anche per **anno, serie e registro dell'ordine**, che nasce numerato già in
+bozza:
 
 | Colonna | Codice |
 | --- | --- |

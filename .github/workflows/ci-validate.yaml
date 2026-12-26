@@ -180,11 +180,18 @@ jobs:
         #    (root), un errore del cancello e non una vulnerabilita'.
         #    ⚠️ Si audita anche il secondo se il primo e' rosso: un rosso non
         #    deve nascondere l'altro.
+        # ⏳ ESCLUSIONE TEMPORANEA (2026-12-22, ok Tid): CVE-2026-137940 su
+        #    `pillow` 13.0.0. Nessuna versione la chiude: la 13.0.0 e' l'ultima
+        #    su PyPI e tornare alla 12.x riaprirebbe le 39 vulnerabilita' chiuse
+        #    con la 13 (vedi `backend/requirements.in`). Si TOGLIE insieme al
+        #    rialzo del pin, appena esce la 13.0.x che la chiude (Dependabot
+        #    avvisa). Una sola CVE, per id: ogni altra vulnerabilita' ferma la PR.
         run: |
           rc=0
           for req in backend/requirements.txt requirements.txt; do
             echo "== pip-audit $req"
-            pip-audit --no-deps --disable-pip -r "$req" || rc=1
+            pip-audit --no-deps --disable-pip -r "$req" \
+              --ignore-vuln CVE-2026-137940 || rc=1
           done
           exit $rc
 

@@ -22,12 +22,15 @@ DECLARE
     v_utente     config.user_override_azioni.auth_user_id%TYPE;
     v_stato_da   vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
     v_tipo_lotto vendite.fatturazione_lotti.tipo_lotto%TYPE;
+    -- id di vendite.fatture: `colonna%TYPE[]` non esiste in PostgreSQL
+    v_sganciate  bigint[];
 BEGIN
     -- ==========================================================
     -- Scopo: lo stato fiscale del lotto allo step del giro della
     --   pipeline (passaggio di processo, scrittura comune).
-    -- rev 2026-10-27 (20261027-09, brief-modello-documento-
-    --   vendita §15): nasce, al posto dell'UPDATE del runner.
+    -- Quando il lotto lascia la bozza dopo un recupero dei numeri,
+    --   le testate che la rigenerazione non ha ritrovato escono dal
+    --   lotto (in fondo al corpo).
     -- ==========================================================
     v_utente := script.fn_utente_di_sessione('vendite.fn_lotto_proietta_stato_step');
 
@@ -46,7 +49,7 @@ BEGIN
       INTO v_stato_da, v_tipo_lotto
       FROM vendite.fatturazione_lotti l
      WHERE l.id = p_lotto_id
-       AND script.fn_scope_ef_whitelist_via_lotto(v_utente, l.id)
+       AND script.fn_scope_ef_via(v_utente, 'lotto', l.id)
        FOR UPDATE OF l;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -90,11 +93,39 @@ BEGIN
     -- transizione giudica la matrice e il fermo.
     PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
                                        p_lotto_id, p_stato_doc_fiscale_id);
+
+    -- ── Il lotto lascia la bozza dopo un recupero dei numeri ──────
+    -- Il recupero lascia nel lotto le testate, vuote: la
+    -- rigenerazione le ritrova per chiave e le riempie. Quella che
+    -- non ritrova (il documento non c'e' piu', o non e' piu' da
+    -- fatturare) resta senza righe, e una fattura senza righe non
+    -- si numera: fermerebbe il lotto intero. Esce dal lotto qui,
+    -- nel solo punto in cui il lotto lascia la bozza: prima i task
+    -- della bozza hanno gia' rigenerato, dopo viene la numerazione.
+    -- La testata non si cancella: puo' portare un PDF superato, e
+    -- resta una bozza vuota fuori da ogni lotto.
+    -- ⚠️ Solo i lotti che hanno una traccia di recupero: in un
+    --   lotto qualunque una testata vuota e' un difetto, e deve
+    --   fermare la numerazione.
+    IF EXISTS (SELECT 1 FROM config.stati_doc_fiscale s
+                WHERE s.id = v_stato_da AND s.iniziale IS TRUE)
+       AND EXISTS (SELECT 1 FROM vendite.recuperi_numeri_fatture rf
+                    WHERE rf.lotto_id = p_lotto_id) THEN
+        SELECT array_agg(lf.fattura_id)
+          INTO v_sganciate
+          FROM vendite.fatturazione_lotti_fatture lf
+         WHERE lf.lotto_id = p_lotto_id
+           AND NOT EXISTS (SELECT 1 FROM vendite.fatture_righe fr
+                            WHERE fr.fattura_id = lf.fattura_id);
+
+        -- Sgancio e giornale: la sede comune con l'annullo del lotto.
+        PERFORM vendite.fn_lotto_sgancia_fatture(p_lotto_id, v_sganciate);
+    END IF;
 END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_lotto_proietta_stato_step(p_lotto_id bigint, p_stato_doc_fiscale_id bigint)
-IS 'Verbo di PROCESSO dello stato fiscale del lotto: il giro della pipeline porta il lotto nello stato del suo step (il runner del backend lo chiama negli stessi punti in cui faceva l''UPDATE, F-4). Passaggio di processo: lo scrive la causa, con la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga del verbo; il permesso di «numera» si chiede quando l''operatore preme (P-2). Regola: lo stato che il lotto ha gia'' = no-op; altrimenti deve essere lo stato di uno step attivo di vendite.fatturazione_pipeline per il tipo del lotto, e non lo stato iniziale del vocabolario (il ritorno in bozza e'' vendite.fn_riporta_lotto_a_draft), o E_LOTTO_PARAMETRO_NON_COERENTE (parametro stato_step). Matrice e fermo li giudica il guard di transizione vendite.trgfn_fatturazione_lotti_guard_stato. SECURITY DEFINER con search_path bloccato: il lotto FOR UPDATE col predicato della policy (script.fn_scope_ef_whitelist_via_lotto; fuori perimetro E_LOTTO_NON_TROVATO). Le fatture del lotto le allinea vendite.fn_sync_lotto_fatture_stato. EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §15 (F-4, P-2, Tid 2026-10-27).';
+IS 'Verbo di PROCESSO dello stato fiscale del lotto: il giro della pipeline porta il lotto nello stato del suo step (lo chiama il runner del backend). Passaggio di processo: lo scrive la causa, con la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga del verbo; il permesso di «numera» si chiede quando l''operatore preme. Regola: lo stato che il lotto ha gia'' = no-op; altrimenti deve essere lo stato di uno step attivo di vendite.fatturazione_pipeline per il tipo del lotto, e non lo stato iniziale del vocabolario (il ritorno in bozza e'' vendite.fn_riporta_lotto_a_draft), o E_LOTTO_PARAMETRO_NON_COERENTE (parametro stato_step). Matrice e fermo li giudica il guard di transizione vendite.trgfn_fatturazione_lotti_guard_stato. Quando il lotto lascia lo stato iniziale e ha una traccia in vendite.recuperi_numeri_fatture, le sue fatture senza righe escono dal ponte vendite.fatturazione_lotti_fatture: sono le testate che il recupero dei numeri ha svuotato e che la rigenerazione non ha ritrovato, e una fattura senza righe fermerebbe la numerazione del lotto; la testata resta, bozza vuota fuori da ogni lotto, e l''atto va nel giornale con l''evento LOTTO_TESTATE_SGANCIATE (sgancio e giornale: vendite.fn_lotto_sgancia_fatture). SECURITY DEFINER con search_path bloccato: il lotto FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo lotto; fuori perimetro E_LOTTO_NON_TROVATO). Le fatture del lotto le allinea vendite.fn_sync_lotto_fatture_stato. EXECUTE solo all''applicazione.';
 ```
 
 </div>

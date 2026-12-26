@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -12,7 +12,7 @@
 > * [documenti.template_asset](/dbzero/documenti/tabelle/template_asset) — loghi e allegati di un'azienda
 > * [documenti.documenti_generati](/dbzero/documenti/tabelle/documenti_generati) — il registro dei PDF prodotti
 > * [documenti.documenti_generati_file](/dbzero/documenti/tabelle/documenti_generati_file) — i file dei PDF
-> * [documenti.documenti_generati_eventi](/dbzero/documenti/tabelle/documenti_generati_eventi) — la storia di ogni documento generato: emissione, download, allegati, ristampe
+> * [documenti.documenti_generati_eventi](/dbzero/documenti/tabelle/documenti_generati_eventi) — la storia di ogni documento generato: emissione, download, allegati, ristampe, invii per email
 > * [documenti.render_engine_documento](/dbzero/documenti/tabelle/render_engine_documento) — i motori di render
 > * [documenti.formati_pagina](/dbzero/documenti/tabelle/formati_pagina), [documenti.orientamenti_pagina](/dbzero/documenti/tabelle/orientamenti_pagina), [documenti.formati_template](/dbzero/documenti/tabelle/formati_template) — formato e orientamento della pagina, formato del contenuto di una versione
 > * [vendite.fatture_stampa_coda](/dbzero/vendite/tabelle/fatture_stampa_coda) — la coda della stampa massiva delle fatture
@@ -27,10 +27,14 @@
 > * [documenti.fn_pubblica_template_documento_versione](/dbzero/documenti/funzioni/fn_pubblica_template_documento_versione) — la pubblicazione di una versione
 > * [documenti.trgfn_template_documenti_versioni_protect_pubblicata](/dbzero/documenti/funzioni/trgfn_template_documenti_versioni_protect_pubblicata) — il guard dello stato: una versione esce dalla bozza solo pubblicandosi
 > * [vendite.fn_note_da_stampare](/dbzero/vendite/funzioni/fn_note_da_stampare) — le note che un documento di vendita stampa; dentro una posizione, nell'ordine della carta
+> * [documenti.vw_documenti_generati_azioni](/dbzero/documenti/views/vw_documenti_generati_azioni) · [script.fn_check_invia_email_documento](/dbzero/script/funzioni/fn_check_invia_email_documento) — se una stampa si può spedire per email, e perché no
+> * [documenti.fn_versione_sorgente](/dbzero/documenti/funzioni/fn_versione_sorgente) · [documenti.trgfn_documenti_generati_guard_versione_sorgente](/dbzero/documenti/funzioni/trgfn_documenti_generati_guard_versione_sorgente) — la versione del documento stampato, e il rifiuto di una stampa vecchia
+> * [documenti.fn_documento_generato_superato](/dbzero/documenti/funzioni/fn_documento_generato_superato) · [script.fn_motivo_stampa_non_spedibile](/dbzero/script/funzioni/fn_motivo_stampa_non_spedibile) — la stampa superata, e i motivi per cui una stampa non si spedisce
 >
 > **Vedi anche** — guide correlate:
 >
 > * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — gli indirizzi congelati sui documenti
+> * [Gestione Mail](/guide/gestione-mail) — come si spedisce un documento stampato, e chi vede la mail
 > * [Le righe del documento](/guide/righe-del-documento) — che cos'è una nota, dove sta e quando si stampa
 
 ---
@@ -250,6 +254,11 @@ preparato dal backend, e usa le variabili con la sintassi dei template (Jinja2).
 Il modello **non interroga mai il database**: riceve solo i dati già preparati. Niente logica
 nascosta nel layout, e la generazione è riproducibile.
 
+Il modello **legge i dati e non fa altro**: il motore lo esegue in un ambiente chiuso (sandbox).
+Un'espressione che prova a raggiungere il server, cioè gli oggetti interni del linguaggio, o a
+modificare i dati ricevuti, ferma la stampa con un errore di rendering. Restano disponibili
+variabili, condizioni, cicli, filtri e la lettura dei campi (`.get()` compreso).
+
 ⚠️ **Un campo vuoto non sempre tace in stampa.** Un blocco condizionale omette il campo vuoto; un
 valore di ripiego (`campo or "…"`) stampa invece un'**affermazione** al suo posto, come «Mezzo
 proprio» per un vettore non indicato. Prima di decidere che un documento generato «non eredita» un
@@ -298,6 +307,56 @@ ricontrolla che il modello sia adatto al documento: è la stessa regola del §3.
 
 La **ristampa fedele** di un documento già generato usa la versione registrata sul documento,
 anche se oggi non stamperebbe più: è la prova di com'era, non una stampa nuova.
+
+### 6.1 Spedire un documento generato
+
+Un documento generato si spedisce per email dalla sua riga, con l'azione «Invia per email». Le
+regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
+[Guida Gestione Mail](/guide/gestione-mail); qui c'è ciò che riguarda il documento.
+
+* **L'azione e il suo blocco.** `documenti.vw_documenti_generati_azioni` dice, per ogni
+  documento generato, se l'invio è bloccato e perché: non si sta lavorando dentro una sola
+  azienda, la stampa è superata, la stampa è di una fattura non ancora inviata allo SDI, oppure
+  il documento non ha un file. Chi non ha il permesso di spedire non vede l'azione. La lista delle stampe di un documento porta il motivo su ogni riga
+  (`invia_email_blocco_reason` / `_key`), e l'azione apre la bozza con
+  `POST /api/v1/core/email/bozze/da-documento/`.
+* **La mail cita il file, non lo copia.** L'allegato punta al file della stampa: ciò che parte è
+  il PDF registrato, con il suo hash.
+* **La mail è della controparte del documento.** Azienda e controparte della mail vengono dal
+  documento. A una mail non si allega il documento di un'altra azienda o di un'altra controparte.
+* **La storia lo ricorda.** Quando l'invio arriva a un esito finale, sul documento nasce un
+  evento `INVIATO_EMAIL`: riuscito, con avviso (mail solo simulata, in sviluppo) o fallito
+  (tentativi finiti). L'evento porta il riferimento alla mail.
+* **Una stampa può essere superata.** Quando il recupero dei numeri libera il numero di una
+  fattura, o quando si apre la correzione di una fattura numerata
+  ([Fatturazione](/guide/fatturazione)), il PDF che c'era non si cancella: prende un
+  evento `SUPERATO`, col numero che portava. La stampa resta nella storia del documento, si
+  apre e si scarica, ma **non si spedisce più**: quando la fattura torna definitiva si
+  stampa di nuovo, ed è la stampa nuova quella che parte. Nell'elenco delle stampe porta il segno
+  «Superata» accanto allo stato.
+* **Una stampa a metà non si salva.** Se la fattura viene corretta, o il suo numero recuperato, mentre il PDF si sta
+  disegnando, il salvataggio è rifiutato (`E_DOCUMENTI_SORGENTE_CAMBIATA`): il file porterebbe il contenuto di prima.
+  Chi stampa legge la **versione** del documento prima di leggerlo, e il database la ricontrolla al salvataggio. La
+  versione cambia anche quando la correzione si chiude: chi ha cominciato prima ha letto una fattura vuota. Con la
+  correzione ancora aperta il rifiuto è `E_CORREZIONE_GIA_APERTA`.
+* **La stampa di una fattura parte dopo lo SDI.** Finché la fattura non è inviata allo SDI il suo
+  numero si può ancora liberare, e il PDF che lo porta non esce dall'azienda. Dopo uno scarto la
+  stampa aspetta l'invio riuscito.
+* **La regola vale da ogni strada.** Una stampa entra in una mail dall'azione «Invia per email»,
+  come allegato aggiunto a una bozza, o perché era già in una bozza aperta prima. In tutti e tre
+  i casi il database risponde allo stesso modo: una bozza che cita una stampa non più spedibile
+  non si conferma, finché non si toglie quell'allegato.
+* **Vedere senza scaricare.** L'anteprima di una bozza, una stampa conservata, i suoi allegati e i
+  file scelti all'emissione si aprono a video (PDF, immagini, testo); «Scarica» resta accanto.
+  Vedere una stampa conservata registra l'evento `SCARICATO`, come scaricarla: il file esce
+  dall'archivio nello stesso modo.
+* **A video.** «Invia per email» sta nel menu di riga della lista delle stampe di un documento
+  (il dialog dei PDF, che ogni documento apre dal suo pulsante PDF o dalla voce PDF della
+  lista). La stessa azione è proposta subito dopo l'emissione. Apre il drawer di composizione: destinatari proposti, oggetto e testo dal modello
+  `INVIO_DOCUMENTO`, file della stampa già allegati, e altri file dal disco o dalle altre stampe
+  dello stesso documento. Lo stesso dialog ha una seconda scheda, **«Email»**: le mail partite
+  con una stampa di quel documento, col dettaglio di ognuna (testo e allegati). Le regole del
+  drawer stanno nella [Guida Gestione Mail](/guide/gestione-mail#a-video).
 
 ---
 
@@ -373,6 +432,8 @@ configura o genera.
 | Gli elenchi fissi del modulo non si cambiano dall'interfaccia | L'applicazione li legge soltanto: una voce nuova arriva con il codice che la usa |
 | Un modello, una versione o un'azienda che hanno stampato si possono spegnere | Le stampe sono storia: non tengono accesi i loro padri, e un'azienda che spegne i suoi modelli torna allo standard |
 | Un asset si usa solo se è utilizzabile oggi | La regola «acceso e valido oggi» ha una sede nel database |
+| Una mail allega solo documenti della sua azienda e della sua controparte | Il database lo verifica quando si allega, e di nuovo se la mail cambia azienda o controparte |
+| L'invio per email di un documento lascia traccia | A esito finale il database scrive l'evento `INVIATO_EMAIL` sulla storia del documento |
 
 ---
 
@@ -398,7 +459,8 @@ documenti/
 ├── vw_template_versioni_stampabili    — i modelli che possono stampare oggi
 ├── vw_template_risoluzione_emittente  — per ogni azienda e documento, con che cosa si stampa
 ├── vw_template_personalizzati_scarto  — lo scarto delle copie dal loro standard
-└── vw_template_asset_utilizzabili     — gli asset che si possono usare oggi
+├── vw_template_asset_utilizzabili     — gli asset che si possono usare oggi
+└── vw_documenti_generati_azioni       — per ogni documento generato, se l'invio per email è bloccato e perché
 ```
 
 I formati di file (tipo MIME ed estensione) sono il vocabolario `config.formati_file`. I parametri

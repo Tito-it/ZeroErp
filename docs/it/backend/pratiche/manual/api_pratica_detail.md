@@ -110,7 +110,7 @@ l'ordinamento è proprio su `risolto` e `terminale`. Un `ROOT` fuori perimetro
 perde contro un `COLLEGATO` visibile — che è corretto, non si sceglie un'àncora
 guardando dati che non si possono vedere, ma è un **cambio di comportamento**.
 ⚠️ Su dati coerenti non si vede nulla: pratica e documenti passano dallo stesso
-`fn_scope_ef_whitelist`. Ma il modello la divergenza **la ammette**
+perimetro degli emittenti (le policy `rls_*_ef_whitelist`). Ma il modello la divergenza **la ammette**
 (`pratiche_sorgenti` non ha nessun vincolo che leghi la sorgente all'emittente
 della pratica, e `sorgente_uid` è polimorfa senza FK).
 Presidio: `backend/scripts/tests/smoke-pratica-doc-sorgente-cross-emittente.py`,

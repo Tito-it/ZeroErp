@@ -21,8 +21,8 @@ Tutti sotto `/api/v1/auth/iscrizione/`, sul modello del reset della password
   porta accesa risponde `E_PORTA_NON_TROVATA` (404), anche sulle letture del modulo.
 - **Throttle per IP**, accanto al freno del DB ([api_throttling](../../core/manual/api_throttling.md)):
   `IscrizioneRateThrottle` (3/15m) sulla domanda, `ConfermaTokenRateThrottle` (10/15m) sulla
-  **conferma** del link (il POST), `VerificaLinkIscrizioneRateThrottle` (30/15m, dal 2026-12-10) sulla sua
-  **verifica** (il GET, con un contatore separato),
+  **conferma** del link, `VerificaLinkIscrizioneRateThrottle` (30/15m, dal 2026-12-10) sulla sua
+  **verifica** (con un contatore separato),
   `ModuloIscrizioneRateThrottle` (60/1m) sulle letture del modulo.
 - ⛔ **Nessuna lettura rivela chi esiste.** La domanda risponde sempre la stessa frase, salvo gli errori dei
   dati; la pagina pubblica non usa la validazione al volo del CF né il controllo dell'indirizzo duplicato
@@ -39,8 +39,8 @@ Il BE trasporta: porta, azienda, freno, utility aperte, dati del soggetto, scade
    e, mentre si scrive, comuni, CAP, vie                     GET  …/iscrizione/{comuni,codici-postali,stradario,stradario-generale}/
 2. Invia la domanda                                          POST …/iscrizione/
    → sempre { message }; parte l'email col link <url della porta>/iscrizione/<token>
-3. Il link apre /iscrizione/<token>: serve la password?      GET  …/iscrizione/<token>/
-4. Conferma                                                  POST …/iscrizione/<token>/
+3. Il link apre /iscrizione/<token>: serve la password?      POST …/iscrizione/link/
+4. Conferma                                                  POST …/iscrizione/conferma/
    → { esito: CONFERMATA | RICHIESTA | RIFIUTATA, message }
 ```
 
@@ -75,7 +75,7 @@ Ciò che la pagina propone, in una lettura sola (Q-BE-A-1 (a)).
 | Chiave | Da dove |
 |---|---|
 | `utilities` | `fn_utility_aperte_iscrizione` sull'azienda della porta. Vuoto = iscrizione chiusa; una sola = nessuna scelta |
-| `nature`, `default_tipo_soggetto_dettaglio_id` | Le nature che il ruolo cliente `CL` ammette oggi, dal BB del DB `anagrafiche.fn_nature_ammesse_per_ruolo` (la stessa regola che le giudica alla domanda e quando il ruolo nasce; R-A-2, 2026-12-09), nella forma delle righe del lookup `tipi-soggetto-dettaglio`; il default dal parametro `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL` con la cascata dell'azienda della porta. Vuoto = il ruolo è vincolato e oggi non ammette nessuna natura: la pagina dice «iscrizione chiusa», come per le utility (decisione di Tid, 2026-12-09). ⚠️ Fino al 2026-12-09 l'elenco lo calcolava una query del BE sulla matrice, che con le righe tutte spente proponeva ogni natura |
+| `nature`, `default_tipo_soggetto_dettaglio_id` | Le nature che il ruolo cliente `CL` ammette oggi, dal BB del DB `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo` (la matrice delle macro-tipologie e il privato; la stessa regola che le giudica alla domanda e quando il ruolo nasce; R-A-2, 2026-12-09, e D-R-32 di brief-db-reseller, 2026-12-20), nella forma delle righe del lookup `tipi-soggetto-dettaglio`; il default dal parametro `DEFAULT_TIPO_SOGGETTO_DETTAGLIO_CL` con la cascata dell'azienda della porta. Vuoto = il ruolo è vincolato e oggi non ammette nessuna natura: la pagina dice «iscrizione chiusa», come per le utility (decisione di Tid, 2026-12-09). ⚠️ Fino al 2026-12-09 l'elenco lo calcolava una query del BE sulla matrice, che con le righe tutte spente proponeva ogni natura |
 | `per_natura[<id>].tipi_indirizzo` | I tipi di indirizzo proponibili per la natura, col loro `obbligatorio` (come `lookup/tipi-soggetto-dettaglio/<id>/indirizzi/`) |
 | `per_natura[<id>].forme_giuridiche` | Le forme giuridiche ammesse per la natura (come `lookup/forme-giuridiche/?tipo_soggetto_dettaglio_id=`) |
 | `stati`, `province` | Come `stati/lookup/` e `province/lookup/` |
@@ -140,8 +140,14 @@ decide il DB (Q-RA1-1, 2026-12-09).
 ## 4. Il link
 
 ```http
-GET /api/v1/auth/iscrizione/<token>/
+POST /api/v1/auth/iscrizione/link/
 ```
+
+```json
+{ "token": "…" }
+```
+
+Il token sta nel corpo, mai nel percorso: il percorso finisce nei log (2026-12-25).
 
 ```json
 { "data": { "valid": true, "requires_password": true } }
@@ -153,11 +159,11 @@ Non consuma il token. Un token che non vale (inventato, scaduto, già usato) è 
 ## 5. La conferma
 
 ```http
-POST /api/v1/auth/iscrizione/<token>/
+POST /api/v1/auth/iscrizione/conferma/
 ```
 
 ```json
-{ "new_password": "…", "new_password_confirm": "…" }
+{ "token": "…", "new_password": "…", "new_password_confirm": "…" }
 ```
 
 La password serve solo se il link la chiede (l'email non ha ancora una credenziale) e si giudica **prima** del
@@ -180,7 +186,7 @@ verbo, con le regole di Django: una password rifiutata è un 400 e il link resta
 | `E_PORTA_NON_TROVATA` | 404 | L'indirizzo della richiesta non è una porta accesa |
 | `E_AUTH_CHIAMATA_NON_VALIDA` | 500 (`TECNICO`) | Il percorso della pagina (`X-Pagina-Percorso`) non comincia con `/`; sulla domanda, anche l'IP del client non ricavabile |
 | `E_ANAG_VALIDAZIONE` | 400 | Corpo non valido, chiave estranea, email o natura mancanti |
-| `E_VALIDATION_INPUT` | 400 | Parametro di query non valido (`comune_id`, `limit`) |
+| `E_VALIDATION_INPUT` | 400 | Parametro di query non valido (`comune_id`, `limit`), o `token` che non è testo |
 | `E_ISCRIZIONE_CHIUSA`, `E_ISCRIZIONE_UTILITY_NON_APERTA` | dal DB | L'azienda non tiene aperta nessuna utility, o non quella scelta |
 | `E_RUOLO_NATURA_NON_AMMESSA` | 400 (`DATO_ERRATO`) | La natura dichiarata non è fra quelle che il ruolo cliente ammette oggi, col campo `tipo_soggetto_dettaglio_id` (`error.fields`). La giudica il verbo anche se il soggetto c'è già: il rifiuto dipende solo da ciò che si è scritto (R-A-2) |
 | `E_ISCRIZIONE_PASSWORD_NON_VALIDA` | 400 | La password non va (vuota, diversa dalla conferma, rifiutata dalle regole), col campo `new_password` (`error.fields`, la chiave del corpo). La giudica il backend prima del verbo: il link resta buono (R-A-3, 2026-12-09) |

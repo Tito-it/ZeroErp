@@ -5,7 +5,7 @@
 -- La finestra di correzione dell'identificativo fiscale (codice fiscale, partita IVA, stato).
 --   anagrafiche.fn_aziende_dei_conti_del_soggetto          (20261205-16)
 --   anagrafiche.fn_check_verifica_soggetto, sul BB          (-17)
---   anagrafiche.fn_soggetto_ha_documento_fiscale           (-18)
+--   anagrafiche.fn_soggetto_documenti_fiscali_emittenti    (20261226-68)
 --   anagrafiche.fn_check_correzione_id_fiscale             (-19)
 --   anagrafiche.fn_id_fiscale_bloccato(soggetto, valore)   (-20, la vecchia ritirata da -23)
 --   anagrafiche.fn_soggetto_id_fiscale_bloccato            (-21)
@@ -29,11 +29,11 @@
 --   abortivo vale oggi per la fattura. Che la bozza senza istantanea e senza
 --   numero non chiuda la finestra lo prova il 5.
 --
--- Elenco test (plan 24):
+-- Elenco test (plan 25):
 --   La forma
---    1) le funzioni: i tre BB e la check STABLE DEFINER, la regola e il BB del livello STABLE INVOKER
+--    1) le funzioni: le aziende dei conti e la check STABLE DEFINER; i documenti fiscali, la regola e il livello STABLE INVOKER
 --    2) una sola regola: la firma col solo valore e' ritirata
---    3) ⭐ presidio: la sola famiglia fiscale e' FATTURA (una nuova va in fn_soggetto_ha_documento_fiscale)
+--    3) ⭐ presidio: la sola famiglia fiscale e' FATTURA (una nuova va in fn_soggetto_documenti_fiscali_emittenti)
 --   La finestra aperta
 --    4) ⛔ l'operatore di A senza il livello TUTTO: E_SOGGETTO_ID_FISCALE_IMMUTABILE
 --    5) col livello: la check e' vuota (la bozza senza istantanea non conta) e il form accende la partita IVA
@@ -41,8 +41,8 @@
 --    6-bis) ... e i due valori sono quelli nuovi
 --    7) ⛔ ... ma svuotare resta del SUPER_ADMIN (Q-FI-3): E_SOGGETTO_ID_FISCALE_IMMUTABILE
 --   Un'altra azienda (Q-FI-2)
---    8) la check per l'operatore di B: E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA, e il form spegne
---    9) ⛔ l'operatore di B corregge: E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA
+--    8) la check per l'operatore di B: E_MODIFICA_RISERVATA_AMMINISTRATORE (guide/architettura-permessi §6.5), e il form spegne
+--    9) ⛔ l'operatore di B corregge: E_MODIFICA_RISERVATA_AMMINISTRATORE
 --   10) l'azienda A come soggetto: la corregge chi la ha nel perimetro, non B
 --   La gerarchia di conti (Q-FI-4)
 --   11) la check di S: E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI
@@ -51,6 +51,7 @@
 --   La finestra chiusa dal documento (Q-FI-1); il suo motivo parla per primo
 --   14) la bozza prende l'istantanea: la check del cliente e quella dell'azienda dicono il documento fiscale
 --   15) ⛔ l'operatore di A corregge: E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE
+--   15-bis) ⭐ B, col documento e la gerarchia di A: un motivo generico solo, che non parla di niente
 --   16) il form dell'operatore di A spegne la partita IVA
 --   16-bis) ⛔ senza il livello TUTTO, a finestra chiusa: E_SOGGETTO_ID_FISCALE_IMMUTABILE, non il motivo
 --   16-ter) ⛔ senza utente di sessione, a finestra chiusa: E_SOGGETTO_ID_FISCALE_IMMUTABILE
@@ -72,7 +73,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- pgtap-contesto: escluso — il contesto lo apre il builder della fattura, e
 --   il test lo sposta fra gli operatori delle due aziende e il SUPER_ADMIN.
 
-SELECT plan(24);
+SELECT plan(25);
 
 -- ============================================================
 -- Fixture
@@ -112,7 +113,7 @@ SELECT is(
   (SELECT array_agg(p.proname::text || ':' || p.provolatile::text || ':' || p.prosecdef::text ORDER BY p.proname)
      FROM pg_proc p
     WHERE p.oid IN ('anagrafiche.fn_aziende_dei_conti_del_soggetto(uuid)'::regprocedure,
-                    'anagrafiche.fn_soggetto_ha_documento_fiscale(uuid)'::regprocedure,
+                    'anagrafiche.fn_soggetto_documenti_fiscali_emittenti(uuid)'::regprocedure,
                     'anagrafiche.fn_check_correzione_id_fiscale(uuid)'::regprocedure,
                     'anagrafiche.fn_id_fiscale_bloccato(uuid,text)'::regprocedure,
                     'anagrafiche.fn_ha_livello_correzione_id_fiscale(integer)'::regprocedure)),
@@ -120,8 +121,8 @@ SELECT is(
         'fn_check_correzione_id_fiscale:s:true',
         'fn_ha_livello_correzione_id_fiscale:s:false',
         'fn_id_fiscale_bloccato:s:false',
-        'fn_soggetto_ha_documento_fiscale:s:true'],
-  '1) i tre BB e la check STABLE DEFINER, la regola e il BB del livello STABLE INVOKER');
+        'fn_soggetto_documenti_fiscali_emittenti:s:false'],
+  '1) le aziende dei conti e la check STABLE DEFINER; i documenti fiscali, la regola e il livello STABLE INVOKER');
 
 SELECT is(
   (SELECT array_agg(pg_get_function_identity_arguments(p.oid))
@@ -137,7 +138,7 @@ SELECT is(
      FROM vendite.famiglie_documento fd
     WHERE fd.ammette_regole_fiscali),
   ARRAY['FATTURA'],
-  '3) la sola famiglia fiscale e'' FATTURA: una nuova va aggiunta a anagrafiche.fn_soggetto_ha_documento_fiscale');
+  '3) la sola famiglia fiscale e'' FATTURA: una nuova va aggiunta a anagrafiche.fn_soggetto_documenti_fiscali_emittenti');
 
 -- ============================================================
 -- La finestra aperta
@@ -188,14 +189,14 @@ SELECT is(
   jsonb_build_array(
     anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_s)) -> 0 ->> 'codice',
     anagrafiche.fn_soggetto_id_fiscale_bloccato((SELECT soggetto_id FROM t_s), 'partita_iva')),
-  '["E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA", true]'::jsonb,
-  '8) la check per l''operatore di B: il soggetto non e'' solo della sua azienda, e il form spegne');
+  '["E_MODIFICA_RISERVATA_AMMINISTRATORE", true]'::jsonb,
+  '8) la check per l''operatore di B: il motivo generico, e il form spegne');
 
 SELECT is(
   dbops.fn_pgtap_codice_errore(format(
     $$UPDATE anagrafiche.soggetti SET partita_iva = %L WHERE id = %L$$,
     dbops.fn_pgtap_piva_libera(), (SELECT soggetto_id FROM t_s))),
-  'E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA',
+  'E_MODIFICA_RISERVATA_AMMINISTRATORE',
   '9) l''operatore di B corregge: rifiutato col motivo');
 
 CREATE TEMP TABLE t_10 AS
@@ -207,7 +208,7 @@ SELECT is(
   jsonb_build_array(
     (SELECT per_b FROM t_10),
     anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_ea))),
-  '["E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA", []]'::jsonb,
+  '["E_MODIFICA_RISERVATA_AMMINISTRATORE", []]'::jsonb,
   '10) l''azienda A come soggetto: per B e'' di un''altra azienda, per A la finestra e'' aperta');
 
 -- ============================================================
@@ -256,9 +257,8 @@ SELECT is(
 -- La bozza prende l'istantanea come al passo DRAFT del lotto.
 SELECT vendite.fn_snapshot_intestazione_fattura((SELECT fattura_id FROM t_f));
 
--- ⭐ Dal 2026-12-14 fn_soggetto_ha_documento_fiscale e' riservata al proprietario
---   (90_end/20261214-47, brief-db-revisione-anagrafiche-fix §7.6, D9): il caso la
---   legge dalla check che la chiama, come app.
+-- ⭐ fn_soggetto_documenti_fiscali_emittenti gira coi permessi di chi la chiama: il
+--   caso la legge dalla check, che e' DEFINER e vede ogni azienda.
 SELECT is(
   jsonb_build_array(
     anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_s)) -> 0 ->> 'codice',
@@ -272,6 +272,16 @@ SELECT is(
     dbops.fn_pgtap_piva_libera(), (SELECT soggetto_id FROM t_s))),
   'E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE',
   '15) l''operatore di A corregge dopo l''istantanea: rifiutato col motivo');
+
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_b)); END $ctx$;
+
+SELECT is(
+  anagrafiche.fn_check_correzione_id_fiscale((SELECT soggetto_id FROM t_s)),
+  '[{"codice": "E_MODIFICA_RISERVATA_AMMINISTRATORE", "reason": "RISERVATA_AMMINISTRATORE",
+     "reason_key": "common.azione_reason.riservata_amministratore", "dettaglio": {}, "valori": []}]'::jsonb,
+  '15-bis) l''operatore di B: un motivo solo, che non dice del documento ne'' dei conti di A');
+
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_f)); END $ctx$;
 
 SELECT is(
   anagrafiche.fn_soggetto_id_fiscale_bloccato((SELECT soggetto_id FROM t_s), 'partita_iva'),

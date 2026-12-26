@@ -26,7 +26,7 @@
 --    8)   FO con il fornitore: dettaglio con la sua riga
 --    9)   ...e presente nella lista
 --   10) * VT senza la riga in vettori: dettaglio NULL
---   11)   ruolo senza entita_esistenza (RE): dettaglio con una riga (ramo ELSE)
+--   11)   ruolo senza entita_esistenza (VE): dettaglio con una riga (ramo ELSE)
 --   12)   ...e presente nella lista
 --   lo stato dell'entita' non conta (Q-3)
 --   13)   fornitore disattivato: il dettaglio lo mostra, attivo = false
@@ -158,7 +158,7 @@ CREATE TEMP TABLE _sr ON COMMIT DROP AS
 SELECT 'FO_NUDO'  AS caso, 'ZQRUVFONUDO'  AS termine, 'FO'::varchar AS ruolo UNION ALL
 SELECT 'FO_PIENO',          'ZQRUVFOPIENO',           'FO'          UNION ALL
 SELECT 'VT_NUDO',           'ZQRUVVTNUDO',            'VT'          UNION ALL
-SELECT 'RE',                'ZQRUVRESELL',            'RE';
+SELECT 'VE',                'ZQRUVVENDIT',            'VE';
 
 ALTER TABLE _sr ADD COLUMN soggetto_id uuid, ADD COLUMN sr_id bigint;
 
@@ -241,21 +241,23 @@ SELECT is(
     '10. * VT senza la riga in vettori: dettaglio NULL'
 );
 
--- 11-12) RE non ha entita_esistenza: il soggetto-ruolo si mostra se esiste.
+-- 11-12) VE non ha entita_esistenza: il soggetto-ruolo si mostra se esiste.
+--   (Fino al 2026-12-20 era RE: il reseller ha preso la sua tabella, §6.6.8 di
+--   brief-db-reseller; il venditore e' ricercabile e resta senza entita'.)
 SELECT is(
     jsonb_array_length(script.fn_get_search_detail(
-        (SELECT soggetto_id FROM _sr WHERE caso = 'RE'),
-        (SELECT id FROM _ruoli WHERE codice_interno = 'RE')) -> 'righe'),
+        (SELECT soggetto_id FROM _sr WHERE caso = 'VE'),
+        (SELECT id FROM _ruoli WHERE codice_interno = 'VE')) -> 'righe'),
     1,
-    '11. ruolo senza entita_esistenza (RE): dettaglio con una riga (ramo ELSE)'
+    '11. ruolo senza entita_esistenza (VE): dettaglio con una riga (ramo ELSE)'
 );
 
 SELECT is(
     (SELECT count(*) FROM script.fn_search_soggetti_universale(
-        (SELECT termine FROM _sr WHERE caso = 'RE'),
-        (SELECT id FROM _ruoli WHERE codice_interno = 'RE'))),
+        (SELECT termine FROM _sr WHERE caso = 'VE'),
+        (SELECT id FROM _ruoli WHERE codice_interno = 'VE'))),
     1::bigint,
-    '12. ruolo senza entita_esistenza (RE): presente nella lista'
+    '12. ruolo senza entita_esistenza (VE): presente nella lista'
 );
 
 -- ============================================================

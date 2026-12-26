@@ -17,12 +17,12 @@ Aggregata e brief:
 
 ---
 ### 🎯 Scopo Principale
-> **Ultimo aggiornamento**: 31 ottobre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 `vendite.vw_dash_fatturazione_documenti` è la fonte dati del **drill-down della
 Dashboard Fatturazione**: una riga per **documento × mese di competenza** su tutte
-e **6** le aree che portano alla fatturazione (`PREVENTIVI`, `ORDINI`, `OFFERTE`,
-`CONTRATTI`, `COMMESSE`, **`DDT`**), con valore/unità **totali** vs **transitati**
+e **6** le aree che portano alla fatturazione (`PREVENTIVO`, `ORDINE_VENDITA`,
+`OFFERTA_COMMERCIALE`, `CONTRATTO`, `COMMESSA`, `DDT_VENDITA`), con valore/unità **totali** vs **transitati**
 verso l'area successiva e il **motivo** per cui un documento è fermo.
 
 È una **proiezione read-only**: nessuno stato nuovo sui documenti — il transito è
@@ -48,7 +48,7 @@ l'aggregata mensile — mai i resolver singoli.
 
 | Campo | Significato |
 |-------|-------------|
-| `area` | `PREVENTIVI` / `ORDINI` / `OFFERTE` / `CONTRATTI` / `COMMESSE` / `DDT` |
+| `area` | Il codice della sorgente (`config.sorgenti.codice_interno`): `PREVENTIVO` / `ORDINE_VENDITA` / `OFFERTA_COMMERCIALE` / `CONTRATTO` / `COMMESSA` / `DDT_VENDITA` |
 | `competenza_mese` | 1° del mese; derivazione per area documentata nel resolver |
 | `documento_id` / `documento_uid` / `codice` | Identità del documento (`uid::text` dove esiste, altrimenti `id::text`) |
 | `emittente_fiscale_id` | Scope emittente (NULL per COMMESSE) |
@@ -60,6 +60,7 @@ l'aggregata mensile — mai i resolver singoli.
 | `motivo_fermo` | Vocabolario chiuso (sotto); NULL se transitato o abortito |
 | `stato_codice_interno` / `stato_codice` / `fase` | Stato nativo (alias fedeli §6c) + fase D1 (NULL per COMMESSE) |
 | `cliente_display` | Ragione sociale del cliente (nullable). Path **per-area** riusato dalle rispettive `vw_*_lista`: preventivi/offerte da `istanze_utilities → soggetti`; ordini da `soggetto_ruolo_id`; contratti/commesse da `billing_account → soggetto_ruolo → soggetti` |
+| `anno` / `serie` / `progressivo` | Per ordinare per numero: il progressivo nudo del registro, che la stringa di `codice` non sostituisce quando le cifre aumentano. Vuoti per preventivi, offerte e contratti, che non hanno un registro; `serie` solo su ordini e bolle |
 
 ---
 
@@ -85,7 +86,7 @@ l'aggregata mensile — mai i resolver singoli.
 -- Elementi fermi di maggio 2026 nell'area preventivi (drill-down).
 SELECT codice, valore_totale, valore_transitato, motivo_fermo, stato_codice
 FROM vendite.vw_dash_fatturazione_documenti
-WHERE area = 'PREVENTIVI'
+WHERE area = 'PREVENTIVO'
   AND competenza_mese = DATE '2026-05-01'
   AND NOT is_abortito
   AND NOT is_transitato

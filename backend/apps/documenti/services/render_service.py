@@ -223,12 +223,25 @@ def _regola_pagina(versione: dict[str, Any]) -> str:
 #    configuratore resta com'e'. Un blocco del context che fosse GIA' HTML
 #    (oggi nessuno) va marcato `markupsafe.Markup` dal builder, mai con
 #    `|safe` nel template.
+# ⛔ SANDBOX, e non l'`Environment` normale (2026-12-25, verifica di sicurezza
+#    BE/FE). L'escape protegge dai VALORI; il SORGENTE lo scrive un utente
+#    (azione `documenti_template_manage`), e nel motore normale un'espressione
+#    risale dagli oggetti del motore agli interni di Python
+#    (`cycler.__init__.__globals__.os`): comandi eseguiti con l'utente del
+#    backend, output nel PDF. La sandbox rifiuta gli attributi interni e le
+#    chiamate non sicure con una `SecurityError`, che e' una `TemplateError` e
+#    quindi esce di qui come `E_RENDER_FAILED`.
+#    La variante IMMUTABILE in piu' vieta al template di modificare liste e
+#    dizionari del context: un template legge, non scrive.
+# ⚠️ La sandbox NON mette tetti a tempo e memoria: un ciclo enorme scritto nel
+#    template resta un costo per il processo.
 def _render_html_with_jinja(html_template: str, context: dict[str, Any]) -> str:
     # Import locale: evita di pagare il costo di parsing Jinja a meno che
     # il render non sia effettivamente invocato.
-    from jinja2 import Environment, StrictUndefined
+    from jinja2 import StrictUndefined
     from jinja2 import TemplateError as _JinjaTemplateError
-    env = Environment(
+    from jinja2.sandbox import ImmutableSandboxedEnvironment
+    env = ImmutableSandboxedEnvironment(
         autoescape=True,
         undefined=StrictUndefined,
         keep_trailing_newline=True,

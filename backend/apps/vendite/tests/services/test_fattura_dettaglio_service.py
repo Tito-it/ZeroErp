@@ -79,6 +79,11 @@ class FatturaDettaglioServiceTests(TestCase):
         self.righe_repo = patcher.start().return_value
         self.addCleanup(patcher.stop)
         self.righe_repo.list_righe.return_value = list(_RIGHE)
+        patcher = patch(
+            "apps.vendite.services.vendite_service.CorrezioniFattureRepository", autospec=True)
+        self.correzioni_repo = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        self.correzioni_repo.situazione.return_value = {"aperta": None, "motivi": []}
 
     def _repo(self, mock_repo_cls, *, testata=_TESTATA):
         repo = mock_repo_cls.return_value
@@ -155,6 +160,8 @@ class FatturaDettaglioServiceTests(TestCase):
         # Il giornale e' una vista `security_invoker`: fuori scope risponderebbe
         # «nessun errore» — ma la domanda non va nemmeno fatta.
         repo.get_giornale_errore_vivo.assert_not_called()
+        repo.get_fattura_uscita_dal_lotto.assert_not_called()
+        self.correzioni_repo.situazione.assert_not_called()
 
     # Scopo: lo scope dell'utente arriva al cancello (difesa applicativa che si
     #        somma alla RLS), non si ferma nel service.
@@ -177,7 +184,8 @@ class FatturaDettaglioServiceTests(TestCase):
         self.assertEqual(
             set(result.keys()),
             {"fattura", "righe", "riepilogo_iva", "scadenze", "contatori",
-             "rettifiche", "errore_vivo", "origini"},
+             "rettifiche", "errore_vivo", "origini", "uscita_dal_lotto",
+             "correzione"},
         )
         # Le origini come le consegna il lettore, nel suo ordine (BE-1).
         self.assertEqual(result["origini"], _ORIGINI)

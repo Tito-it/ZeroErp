@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.resellers`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,6 +15,7 @@
 > Approfondimento viste:
 >
 > * [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato) — acceso, ritirato, utilizzabile
+> * [anagrafiche.vw_resellers_dettaglio](/dbzero/anagrafiche/views/vw_resellers_dettaglio) — la lista e il dettaglio dei reseller, col soggetto e l'azienda
 >
 > Approfondimento funzioni:
 >

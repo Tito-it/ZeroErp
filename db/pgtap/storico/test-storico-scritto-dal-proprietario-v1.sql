@@ -6,7 +6,8 @@
 --
 -- Brief: brief-db-storico-scrivibile-dall-app (D-S-6, D-S-7, D-S-8, R-4; giro 1)
 -- ChangeSet: 20_code 20261128-39 · -41 · -42 · -44 · 90_end 20261128-51 ·
---            90_end/ci_apply/20260205-41 (v_schemi_sola_lettura_app, v_fn_riservate) ·
+--            90_end/ci_apply/20260205-41 (v_schemi_sola_lettura_app; il trigger lo chiude la
+--            specie delle funzioni trigger DEFINER, 90_end/20261223-76) ·
 --            scripts/sql/provision_zeroerp.sql (fase post)
 --
 -- ⭐ UN ARCHIVIO CHE CHI LO PRODUCE PUO' RISCRIVERE NON PROVA NIENTE. Il trigger

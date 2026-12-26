@@ -1,76 +1,62 @@
 ## 📘 Documentazione Concettuale – Vista `script.vw_stati_doc_ddt_merce_partita`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [config.stati_doc_ddt](/dbzero/config/tabelle/stati_doc_ddt)
+> * [config.stati_doc_ddt](/dbzero/config/tabelle/stati_doc_ddt) — il vocabolario degli stati della bolla, da cui la regola si legge
 >
-**Chi la legge:**
+> Approfondimento viste:
 >
-• [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce)
-> • [vendite.fn_ordine_riga_spedita](/dbzero/vendite/funzioni/fn_ordine_riga_spedita)
-> • [dbops.vw_ddt_emessi_senza_scarico](/dbzero/dbops/views/vw_ddt_emessi_senza_scarico)
+> * [script.vw_stati_doc_reso_merce_rientrata](/dbzero/script/views/vw_stati_doc_reso_merce_rientrata) — la gemella del reso, con la stessa regola
+> * [dbops.vw_ddt_emessi_senza_scarico](/dbzero/dbops/views/vw_ddt_emessi_senza_scarico) — un presidio che la legge
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_partite_merce](/dbzero/vendite/funzioni/fn_partite_merce) — la merce partita per riga d'ordine
+> * [vendite.fn_ordine_riga_spedita](/dbzero/vendite/funzioni/fn_ordine_riga_spedita) — la riga d'ordine già spedita
+>
+> Guide:
+>
+> * [Gestione DDT](/guide/gestione-ddt) — il ciclo di vita della bolla
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 2026-11-14)
 
-Risponde a una sola domanda: **un DDT in questo stato ha fatto partire la
-merce?** Una riga per ogni stato del DDT, con il booleano `merce_partita`.
-
-La merce è partita quando il DDT è **uscito dalla bozza** e **non è
-abortito**:
-
-| Stato | `merce_partita` | Perché |
-| --- | --- | --- |
-| Bozza | no | il DDT non è ancora emesso |
-| Emesso, Spedito, Consegnato | sì | dall'emissione in poi la merce è uscita |
-| Reso | sì | la merce è tornata, ma il documento è vissuto: era partita |
-| Annullato | no | un documento annullato non ha fatto partire niente |
-
-La regola è letta dal vocabolario degli stati (la posizione `ordine` rispetto a
-quella dello stato di **emissione**, la colonna `emissione`, e il flag
-`is_abortito`), non da un elenco di codici: uno stato nuovo fra l'emissione e la
-consegna entra da solo. La gemella del reso è
-`script.vw_stati_doc_reso_merce_rientrata`, con la stessa forma.
-
-⛔ **Non risponde mai NULL.** Uno stato senza posizione (`ordine` vuoto), o un
-vocabolario senza stato di emissione, dice «non partita».
+Dice, per ogni stato della bolla, se in quello stato la merce è partita: una riga per stato del vocabolario, con il sì/no `merce_partita`.
 
 ---
 
-### Perché esiste
+### La regola: dall'emissione in poi, se non annullata
 
-Fino al 2026-10-12 la stessa regola stava in **quattro** punti, scritta in due
-forme diverse: due volte dentro `vendite.fn_partite_merce`, una in
-`vendite.fn_ordine_riga_spedita` (la data di consegna di una riga già spedita
-non si cambia più), e una nel presidio `dbops.vw_ddt_emessi_senza_scarico`,
-che la scriveva come elenco di codici. Oggi coincidono; al primo stato nuovo
-avrebbero risposto in modi diversi, senza che nessun test se ne accorgesse.
-Ora la regola sta qui, e i quattro punti la leggono (regola del 2, changeSet
-`20261012-30` … `-33`, brief `brief-db-date-consegna-righe-in-blocco` §4.1).
+La merce è partita quando la bolla è arrivata allo stato di emissione o oltre, nell'ordine del vocabolario, e lo stato non è quello d'annullo. Una bolla tornata indietro con un reso resta «partita»: la merce era uscita.
+
+La regola si legge dal vocabolario (la posizione `ordine` rispetto allo stato marcato `emissione`, e la colonna `is_abortito`), non da un elenco di codici: uno stato nuovo fra l'emissione e la consegna entra da solo.
+
+⛔ **Non risponde mai vuoto.** Uno stato senza posizione, o un vocabolario senza stato di emissione, dice «non partita».
 
 ---
 
-### Come si usa
+### ⭐ Sede unica della regola
 
-* **Per filtrare** (solo i DDT con merce partita):
-  `JOIN script.vw_stati_doc_ddt_merce_partita s ON s.id = d.stato_doc_ddt_id
-  WHERE s.merce_partita`.
-* **Per distinguere** (partito / non ancora): si proietta `s.merce_partita`.
+La leggono le funzioni che chiedono se la merce di un ordine è partita o se una sua riga è già spedita, la lista dei documenti di magazzino aperti e il presidio delle bolle emesse senza scarico. Chi filtra mette `merce_partita` nella condizione, chi distingue la proietta. È una vista e non una funzione perché si incorpora nella query di chi la legge senza chiamate per riga; gira coi diritti di chi legge.
 
-È una vista e non una funzione: si incorpora nella query di chi la legge, e
-non aggiunge chiamate per riga. `security_invoker`.
+La gemella del reso, `script.vw_stati_doc_reso_merce_rientrata`, applica la stessa regola («dall'emissione in poi, se non annullato») al vocabolario del reso, con un nome che dice l'altra domanda: la merce è rientrata.
 
 ---
 
-### Presidio
+### Test
 
-`db/pgtap/script/test-vw-stati-doc-ddt-merce-partita-v1.sql`: i casi della
-tabella sopra, il fail-closed su uno stato senza posizione, e che i tre
-consumatori leggano questa vista e non portino più una copia della regola.
+`db/pgtap/script/test-vw-stati-doc-ddt-merce-partita-v1.sql` — una riga per stato e mai vuoto, i casi che la regola distingue, lo stato senza posizione, e che i consumatori leggano questa vista invece di una copia della regola.
+
+---
+
+### Note di migrazione
+
+* 2026-10-12 — la regola, scritta in quattro punti e in due forme diverse (anche come elenco di codici), si raccoglie in questa vista, e i quattro punti la leggono.
 
 ---
 

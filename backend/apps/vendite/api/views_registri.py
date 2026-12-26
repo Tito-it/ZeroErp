@@ -98,6 +98,16 @@ class ApiRegistriList(DomainAPIView):
                     "spiegano un rifiuto in creazione."
                 ),
             ),
+            OpenApiParameter(
+                name="recuperabile", type=bool,
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "I registri per cui vale (o non vale) la procedura di recupero "
+                    "dei numeri: il verdetto di `script.fn_check_registro_recuperabile`, "
+                    "lo stesso di `can_recuperare_numeri` in riga. Non dice se c'è "
+                    "qualcosa da liberare."
+                ),
+            ),
             param_ricerca_full(),
             OpenApiParameter(name="limit", type=int, location=OpenApiParameter.QUERY,
                              required=False),
@@ -121,6 +131,7 @@ class ApiRegistriList(DomainAPIView):
             ),
             famiglia_documento=qp_str_upper(qp.get("famiglia_documento")),
             attivo=qp_bool_optional(qp.get("attivo"), "attivo"),
+            recuperabile=qp_bool_optional(qp.get("recuperabile"), "recuperabile"),
             search=p["search"],
             limit=p["limit"], offset=p["offset"],
             order_by=p["order_by"], order_dir=p["order_dir"],

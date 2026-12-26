@@ -55,8 +55,11 @@ Indice test eseguiti:
 33) RefreshVesteSpentaTests.test_veste_assente_401
 34) RefreshVesteSpentaTests.test_claim_identita_assente_401_senza_db
 35) RefreshVesteSpentaTests.test_guasto_lettura_veste_propaga
+35b) RefreshVesteSpentaTests.test_credenziale_bloccata_401_senza_rotazione (B-29)
+36) RefreshRiusatoTests.test_refresh_riusato_chiude_la_sessione_e_401 (S-3, D-VS-2)
 """
 
+from contextlib import nullcontext
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -95,6 +98,7 @@ from apps.core.services.auth_constants import (
 from apps.core.services.nome_tentato import digest_nome_tentato
 from apps.core.services.service_errors import ServiceError
 
+_VIEWS = "apps.core.api.auth_views"
 _SERVICE = "apps.core.api.auth_views.session_audit_service"
 _SET_GUCS = "apps.core.api.auth_views.set_jwt_gucs"
 _GET_IP = "apps.core.services.request_context.get_client_ip"
@@ -113,6 +117,8 @@ _BLOCCA = "apps.core.api.auth_views.blocca_token_sessioni"
 # `apri_sessione` col BB `emetti_refresh_veste`: e' lui che si finge.
 _EMETTI = "apps.core.api.auth_views.emetti_refresh_veste"
 _VESTE = {"id": 7, "soggetto_ruolo_id": 70, "ruolo_applicativo": "OPERATORE", "denominazione": "Alfa"}
+# L'impronta della password verificata, che il serializer consegna alla view.
+_IMPRONTA = "impronta-della-password-verificata"
 _ALTRA_VESTE = {"id": 8, "soggetto_ruolo_id": 80, "ruolo_applicativo": "OPERATORE", "denominazione": "Beta"}
 
 
@@ -136,11 +142,33 @@ def _senza_secondo_fattore(test: TestCase) -> MagicMock:
     return repo
 
 
+# Scopo: Spegne il lucchetto delle sessioni (una transazione sul DB), cio' che
+#        ci si rilegge sotto (blocco dell'amministratore, password) e la
+#        ricerca del riuso: i test qui non hanno un DB. Quelli veri li prova
+#        `test_sessione_fine_e_riuso_db`. Ritorna il mock del riuso.
+def _senza_lucchetto(test: TestCase) -> MagicMock:
+    lucchetto = patch(f"{_VIEWS}.lucchetto_sessioni", side_effect=lambda _u: nullcontext())
+    lucchetto.start()
+    test.addCleanup(lucchetto.stop)
+    for nome, valore in (
+        ("credenziale_bloccata", False),
+        ("richiedi_credenziale_non_bloccata", None),
+        ("password_invariata", True),
+    ):
+        p = patch(f"{_VIEWS}.{nome}", return_value=valore)
+        p.start()
+        test.addCleanup(p.stop)
+    riuso = patch(f"{_VIEWS}.refresh_riusato", return_value=False)
+    test.addCleanup(riuso.stop)
+    return riuso.start()
+
+
 # Scopo: Tiene utilizzabile la veste del refresh (`_veste_utilizzabile`, D-5):
 #        i test del rinnovo che non parlano di veste spenta non devono leggere
 #        il DB.
 #        Il controllo vero lo prova `RefreshVesteSpentaTests`.
 def _veste_utilizzabile(test: TestCase) -> MagicMock:
+    _senza_lucchetto(test)
     patcher = patch(_VESTE_UTILIZZABILE, return_value=True)
     mock = patcher.start()
     test.addCleanup(patcher.stop)
@@ -155,6 +183,14 @@ def _richiesta_refresh(refresh: str | None = "r.x.y", *, header: bool = True) ->
     request.headers = {ANTI_CSRF_HEADER: ANTI_CSRF_VALORE} if header else {}
     request._request = MagicMock()
     return request
+
+
+# Scopo: La credenziale che ha passato la password. L'impronta e' una stringa
+#        vera: finisce firmata nella sfida.
+def _utente_finto() -> MagicMock:
+    utente = MagicMock(id=42, username="tid")
+    utente.get_session_auth_hash.return_value = "impronta-della-password"
+    return utente
 
 
 class AuditAuthViewsTests(TestCase):
@@ -182,7 +218,7 @@ class AuditAuthViewsTests(TestCase):
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_repo.get_deve_cambiare_password.return_value = False
         mock_super_post.return_value = Response(
-            {"vesti": [_VESTE]},
+            {"vesti": [_VESTE], "impronta": _IMPRONTA},
             status=200,
         )
         request = MagicMock()
@@ -278,7 +314,7 @@ class AuditAuthViewsTests(TestCase):
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_repo.get_deve_cambiare_password.return_value = False
         mock_super_post.return_value = Response(
-            {"vesti": [_VESTE]},
+            {"vesti": [_VESTE], "impronta": _IMPRONTA},
             status=200,
         )
         request = MagicMock()
@@ -375,7 +411,7 @@ class AuditAuthViewsTests(TestCase):
     def test_veste_non_attiva_non_registra_tentativo(
         self, mock_super_post, mock_find_user, mock_repo
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.check_blocco_login.return_value = None
         mock_super_post.side_effect = VesteNonAttivaError()
         request = MagicMock()
@@ -421,7 +457,7 @@ class AuditAuthViewsTests(TestCase):
     def test_login_fallito_registra_con_la_provenienza(
         self, mock_super_post, mock_find_user, mock_repo
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.registra_tentativo_login.return_value = {
             "bloccato": False, "attesa_secondi": 0,
         }
@@ -451,10 +487,10 @@ class AuditAuthViewsTests(TestCase):
         self, _mock_set_gucs, mock_super_post, mock_repo,
         mock_find_user, _mock_extract, _mock_record_login,
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.get_deve_cambiare_password.return_value = True
         mock_super_post.return_value = Response(
-            {"vesti": [_VESTE]}, status=200,
+            {"vesti": [_VESTE], "impronta": _IMPRONTA}, status=200,
         )
         request = MagicMock()
         request._request = MagicMock()
@@ -537,7 +573,7 @@ class AuditAuthViewsTests(TestCase):
     def test_nome_con_spazi_trova_la_credenziale_come_authenticate(
         self, mock_super_post, mock_find_user, mock_repo
     ):
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_super_post.side_effect = AuthenticationFailed()
         request = MagicMock()
@@ -603,9 +639,9 @@ class AuditAuthViewsTests(TestCase):
     ):
         from apps.core.services.sfida_secondo_fattore import SPECIE_CODICE, leggi_sfida
 
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
+        mock_find_user.return_value = _utente_finto()
         mock_super_post.return_value = Response(
-            {"vesti": [_VESTE]}, status=200,
+            {"vesti": [_VESTE], "impronta": _IMPRONTA}, status=200,
         )
         with patch(_SECONDO_FATTORE) as device:
             device.get_device.return_value = {"stato": "ATTIVO"}
@@ -640,8 +676,8 @@ class AuditAuthViewsTests(TestCase):
     ):
         from apps.core.services.sfida_secondo_fattore import SPECIE_CODICE, leggi_sfida
 
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
-        mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE]}, status=200)
+        mock_find_user.return_value = _utente_finto()
+        mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE], "impronta": _IMPRONTA}, status=200)
         with patch(_SECONDO_FATTORE) as device:
             device.get_device.return_value = {"stato": "ATTIVO"}
             request = MagicMock()
@@ -673,8 +709,8 @@ class AuditAuthViewsTests(TestCase):
     ):
         from apps.core.services.sfida_secondo_fattore import SPECIE_SCELTA, leggi_sfida
 
-        mock_find_user.return_value = MagicMock(id=42, username="tid")
-        mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE]}, status=200)
+        mock_find_user.return_value = _utente_finto()
+        mock_super_post.return_value = Response({"vesti": [_VESTE, _ALTRA_VESTE], "impronta": _IMPRONTA}, status=200)
         request = MagicMock()
         request._request = MagicMock()
         request.data = {"username": "tid"}
@@ -880,7 +916,7 @@ class RefreshCookieTests(TestCase):
         mock_repo.registra_tentativo_login.return_value = {"bloccato": False}
         mock_repo.get_deve_cambiare_password.return_value = False
         mock_super_post.return_value = Response(
-            {"vesti": [_VESTE]}, status=200,
+            {"vesti": [_VESTE], "impronta": _IMPRONTA}, status=200,
         )
         request = MagicMock()
         request._request = MagicMock()
@@ -1014,6 +1050,9 @@ class RefreshVesteSpentaTests(TestCase):
         "user_id": "42", "identita_id": 7, "sid": "sid-x",
     }
 
+    def setUp(self):
+        _senza_lucchetto(self)
+
     # Scopo: Veste utilizzabile → si rinnova, e la veste si cerca sulla credenziale
     #        del token (id della veste + user_id, mai la sola veste).
     @patch(f"{_SERVICE}.record_refresh")
@@ -1054,6 +1093,24 @@ class RefreshVesteSpentaTests(TestCase):
         self.assertTrue(vale_sid("sid-x"))
         self.assertFalse(vale_sid("sid-altra"))
         self.assertFalse(vale_sid(""))
+
+    # Scopo: Blocco dell'amministratore arrivato mentre la sessione si apriva
+    #        (B-29) → 401, nessuna rotazione, la sessione in blacklist.
+    @patch(_BLOCCA)
+    @patch(_RINNOVA)
+    @patch(_AUTH_REPO)
+    @patch(_CLAIMS)
+    def test_credenziale_bloccata_401_senza_rotazione(
+        self, mock_claims, _mock_repo, mock_rinnova, mock_blocca,
+    ):
+        mock_claims.return_value = dict(self._CLAIMS_VESTE)
+        with patch(f"{_VIEWS}.credenziale_bloccata", return_value=True) as bloccata:
+            with self.assertRaises(InvalidToken):
+                AdminTokenRefreshView().post(_richiesta_refresh())
+        bloccata.assert_called_once_with(42)
+        mock_rinnova.assert_not_called()
+        self.assertTrue(mock_blocca.call_args.args[1]("sid-x"))
+        self.assertFalse(mock_blocca.call_args.args[1]("sid-altra"))
 
     # Scopo: Veste che non c'e' (o di un'altra credenziale: il repo filtra per
     #        user_id e non la trova) → stesso esito della veste spenta.
@@ -1100,3 +1157,29 @@ class RefreshVesteSpentaTests(TestCase):
             AdminTokenRefreshView().post(_richiesta_refresh())
         mock_rinnova.assert_not_called()
         mock_blocca.assert_not_called()
+
+
+class RefreshRiusatoTests(TestCase):
+    """D-VS-2 (Tid, 2026-12-25): un refresh gia' ruotato che torna indietro
+    chiude la sessione. Quando e' un riuso lo decide `refresh_riusato`
+    (`test_revoca_token`); qui, che cosa ne fa il rinnovo."""
+
+    @patch(f"{_VIEWS}.chiudi_sessione")
+    @patch(_RINNOVA)
+    @patch(_CLAIMS)
+    def test_refresh_riusato_chiude_la_sessione_e_401(self, mock_claims, mock_rinnova, mock_chiudi):
+        _veste_utilizzabile(self)
+        riuso = _senza_lucchetto(self)
+        riuso.return_value = True
+        mock_claims.return_value = {
+            "ruolo_applicativo": RUOLO_APPLICATIVO_OPERATORE,
+            "user_id": "42", "identita_id": 7, "sid": "sid-x", "jti": "jti-1",
+        }
+        request = _richiesta_refresh()
+        with self.assertRaises(InvalidToken):
+            AdminTokenRefreshView().post(request)
+        riuso.assert_called_once_with(42, "sid-x", "jti-1")
+        mock_chiudi.assert_called_once_with(
+            42, "sid-x", request=request, dettaglio={"motivo": "RIUSO_REFRESH"},
+        )
+        mock_rinnova.assert_not_called()

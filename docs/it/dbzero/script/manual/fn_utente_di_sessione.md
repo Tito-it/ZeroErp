@@ -1,11 +1,12 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_utente_di_sessione`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 24 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento funzioni:
 >
+> * [script.fn_ruolo_applicativo_di_sessione](/dbzero/script/funzioni/fn_ruolo_applicativo_di_sessione) · [script.fn_identita_di_sessione](/dbzero/script/funzioni/fn_identita_di_sessione) — le sedi sorelle: la veste e l'identità
 > * [script.fn_current_identita_context](/dbzero/script/funzioni/fn_current_identita_context) — gli altri tre valori di sessione dell'identità
 > * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — il rifiuto, a nome della funzione che legge
 >

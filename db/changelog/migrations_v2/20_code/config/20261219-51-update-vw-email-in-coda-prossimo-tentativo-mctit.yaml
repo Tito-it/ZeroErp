@@ -1,0 +1,105 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto G: che cosa e' in coda
+#   Brief: brief-db-email-documenti-stampati §2.7 (W2, W17), §3-bis (D-21), §5 lotto G.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   La conferma di una bozza scrive la riga di registro PENDING e chiude la sua
+#   transazione PRIMA che chi ha confermato spedisca. In quell'intervallo la riga e'
+#   di chi la sta spedendo: la conferma lo dice con prossimo_tentativo nel futuro, e
+#   la coda deve rispettarlo anche per le PENDING, che finora prendeva sempre. Scaduto
+#   il termine la riga torna al processo d'invio: e' anche il recupero di una conferma
+#   rimasta a meta'.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   · in coda: la riga non ha un esito finale (script.fn_email_esito_finale, la sede
+#     unica) e prossimo_tentativo e' NULL o passato. Per FAILED e RETRY e' la regola
+#     di prima; cambia la sola PENDING con prossimo_tentativo nel futuro;
+#   · dovuta_dal: prossimo_tentativo quando c'e', altrimenti la nascita, per ogni
+#     stato. dbops.vw_email_da_guardare misura da li' e non cambia;
+#   · colonne, ordine, security_invoker e GRANT: invariati.
+#
+# Rollback: la definizione di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261219-51-update-vw-email-in-coda-prossimo-tentativo-mctit.yaml
+
+  - changeSet:
+      id: 20261219-51-update-vw-email-in-coda-prossimo-tentativo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.vw_email_in_coda: una mail in attesa col prossimo tentativo nel futuro non e' in coda;
+        «esito finale» letto da script.fn_email_esito_finale.
+        Brief: brief-db-email-documenti-stampati, lotto G (W2, D-21).
+      preConditions:
+        - onFail: HALT
+        - viewExists:
+            schemaName: config
+            viewName: vw_email_in_coda
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+               WHERE p.oid = to_regprocedure('script.fn_email_esito_finale(character varying, integer, integer)');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW config.vw_email_in_coda
+              WITH (security_invoker = true) AS
+              SELECT l.id,
+                     l.destinatario,
+                     l.oggetto,
+                     l.stato,
+                     l.tentativi,
+                     l.max_tentativi,
+                     l.email_account_id,
+                     l.ambito,
+                     l.emittente_fiscale_id,
+                     l.prossimo_tentativo,
+                     l.data_insert,
+                     COALESCE(l.prossimo_tentativo, l.data_insert) AS dovuta_dal
+                FROM config.email_log l
+               WHERE script.fn_email_esito_finale(l.stato, l.tentativi, l.max_tentativi) IS FALSE
+                 AND (l.prossimo_tentativo IS NULL OR l.prossimo_tentativo <= now());
+
+              COMMENT ON VIEW config.vw_email_in_coda IS
+                  'Le mail che il processo d''invio deve prendere adesso: le righe del registro senza un esito finale (script.fn_email_esito_finale: in attesa, oppure fallite o da ritentare con tentativi residui) il cui prossimo_tentativo e'' NULL o passato. Una mail appena confermata da una bozza porta prossimo_tentativo nel futuro: fino ad allora e'' di chi l''ha confermata, e qui non compare. dovuta_dal: da quando la riga aspetta, cioe'' prossimo_tentativo quando c''e'', altrimenti la nascita. security_invoker: ognuno vede la coda delle mail che vede. La leggono il processo send_pending_emails e il presidio dbops.vw_email_da_guardare.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW config.vw_email_in_coda
+              WITH (security_invoker = true) AS
+              SELECT l.id,
+                     l.destinatario,
+                     l.oggetto,
+                     l.stato,
+                     l.tentativi,
+                     l.max_tentativi,
+                     l.email_account_id,
+                     l.ambito,
+                     l.emittente_fiscale_id,
+                     l.prossimo_tentativo,
+                     l.data_insert,
+                     CASE WHEN l.stato = 'PENDING' THEN l.data_insert
+                          ELSE COALESCE(l.prossimo_tentativo, l.data_insert)
+                     END AS dovuta_dal
+                FROM config.email_log l
+               WHERE l.stato = 'PENDING'
+                  OR (l.stato IN ('FAILED', 'RETRY')
+                      AND l.tentativi < l.max_tentativi
+                      AND (l.prossimo_tentativo IS NULL OR l.prossimo_tentativo <= now()));

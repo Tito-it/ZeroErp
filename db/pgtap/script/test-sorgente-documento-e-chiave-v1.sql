@@ -7,12 +7,12 @@
 --   (script.fn_sorgente_chiave), con le due funzioni che ora li usano:
 --   vendite.fn_get_sorgente_documento_ref e vendite.fn_link_commessa_sorgente.
 --   Brief: brief-db-sorgente-documento-e-riga §7.2 lotto 0. ChangeSet:
---   20261106-11, -12, -13, -14.
+--   20261106-11, -12, -13, -14; 20261220-24 (documento_data).
 --
 -- I casi si COSTRUISCONO: una bolla (tipo a chiave id, nata da un ordine) e un
 --   preventivo (tipo a chiave uid), in bozza, dai builder del dominio.
 --
--- Elenco test (plan 27):
+-- Elenco test (plan 32):
 --  il BB che risolve
 --   1) bolla per id -> id, uid, numero
 --   2) bolla per uid -> la stessa riga
@@ -45,6 +45,12 @@
 --  vendite.fn_link_commessa_sorgente, ora sul BB che scrive
 --  26) l'uid dell'ordine si stocca come id::text
 --  27) l'id del preventivo si stocca come uid::text (cambio dichiarato)
+--  la data del documento (brief-db-email-documenti-stampati §7-ter, D-34)
+--  28) la bolla, il preventivo e la commessa, ognuno dalla sua colonna
+--  29) il documento che non c'e' -> NULL
+--  30) un tipo che non dichiara la data: il documento si risolve, la data e' NULL
+--  31) una data dichiarata che e' un istante: cade tutta la riga
+--  32) una data dichiarata che non esiste: cade tutta la riga
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -53,7 +59,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(27);
+SELECT plan(32);
 
 -- Il mondo: una bolla in bozza nata da un ordine, un preventivo in bozza, una
 -- commessa sul cliente della bolla. Letti in istruzioni separate.
@@ -255,6 +261,46 @@ SELECT is(
     (SELECT cs.sorgente_uid FROM vendite.commesse_sorgenti cs WHERE cs.id = (SELECT link_id FROM _l27)),
     (SELECT preventivo_uid FROM _p),
     '27) fn_link: l''id del preventivo si stocca come uid, in sorgente_uid');
+
+-- ===== la data del documento =====
+SELECT results_eq(
+    $$SELECT (SELECT r.documento_data FROM script.fn_sorgente_documento((SELECT ddt FROM _t), (SELECT ddt_id FROM _d), NULL) r),
+             (SELECT r.documento_data FROM script.fn_sorgente_documento((SELECT prev FROM _t), NULL, (SELECT preventivo_uid FROM _p)) r),
+             (SELECT r.documento_data FROM script.fn_sorgente_documento((SELECT comm FROM _t), (SELECT commessa_id FROM _c), NULL) r)$$,
+    $$SELECT (SELECT data FROM vendite.ddt WHERE id = (SELECT ddt_id FROM _d)),
+             (SELECT data FROM vendite.preventivi WHERE id = (SELECT preventivo_id FROM _p)),
+             (SELECT data_apertura FROM vendite.commesse WHERE id = (SELECT commessa_id FROM _c))$$,
+    '28) la data della bolla, del preventivo e della commessa, ognuna dalla colonna del suo tipo');
+
+SELECT is(
+    (SELECT r.documento_data FROM script.fn_sorgente_documento((SELECT ddt FROM _t), -1, NULL) r),
+    NULL::date,
+    '29) un documento che non c''e'': nessuna data');
+
+-- Il catalogo si cambia dentro la transazione, sul tipo del preventivo: il documento e' lo stesso.
+UPDATE config.sorgenti SET data_selector = NULL WHERE id = (SELECT prev FROM _t);
+
+SELECT results_eq(
+    $$SELECT r.documento_id, r.documento_data
+        FROM script.fn_sorgente_documento((SELECT prev FROM _t), (SELECT preventivo_id FROM _p), NULL) r$$,
+    $$SELECT preventivo_id, NULL::date FROM _p$$,
+    '30) un tipo che non dichiara la data: il documento si risolve, la data e'' NULL');
+
+UPDATE config.sorgenti SET data_selector = 'data_insert' WHERE id = (SELECT prev FROM _t);
+
+SELECT results_eq(
+    $$SELECT r.documento_id, r.documento_uid, r.documento_numero, r.documento_data
+        FROM script.fn_sorgente_documento((SELECT prev FROM _t), (SELECT preventivo_id FROM _p), NULL) r$$,
+    $$VALUES (NULL::bigint, NULL::uuid, NULL::text, NULL::date)$$,
+    '31) la data dichiarata e'' un istante, non un giorno: difetto di catalogo, cade tutta la riga');
+
+UPDATE config.sorgenti SET data_selector = 'data_che_non_esiste' WHERE id = (SELECT prev FROM _t);
+
+SELECT results_eq(
+    $$SELECT r.documento_id, r.documento_uid, r.documento_numero, r.documento_data
+        FROM script.fn_sorgente_documento((SELECT prev FROM _t), (SELECT preventivo_id FROM _p), NULL) r$$,
+    $$VALUES (NULL::bigint, NULL::uuid, NULL::text, NULL::date)$$,
+    '32) la data dichiarata non esiste: difetto di catalogo, cade tutta la riga');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -14,7 +14,7 @@
 #           accodato da me, per le due code (BE9) — nessuna seconda logica di
 #           scope (I-1);
 #         - il salto a "tutti i job / job altrui" richiede SUPER_ADMIN o
-#           l'azione di processo `code_manage` (D-A; seed area core, brief §6);
+#           l'azione di processo `code_manage` (D-A; area `strumenti`);
 #         - l'enforcement delle azioni è SEMPRE a livello BE (I-3): il FE
 #           nasconde, qui si blinda (0 righe fuori scope = 404, no leak).
 #        La coda stampa è di area vendite: l'accesso al suo repository avviene
@@ -41,7 +41,7 @@ from apps.core.services.coda_lavori.repository import (
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.fan_out import run_fan_out
 from apps.core.services.list_helpers import validate_order_params, pagina_con_totale
-from apps.core.services.payload_helpers import translate_db_errors
+from apps.core.services.payload_helpers import PayloadValidator, translate_db_errors
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.processi import (
     PROCESSO_DRAINA_CODA_LAVORI,
@@ -50,8 +50,8 @@ from apps.core.services.processi import (
 from apps.core.services.service_errors import E_VALIDATION_INPUT, ServiceError
 
 # Azione di processo che sblocca la vista cross-utente e le azioni su job
-# altrui (D-A). Seed a carico del team DB (brief §6, area core); finché non è
-# seedata `check_azione` risponde False e resta il bypass SUPER_ADMIN.
+# altrui (D-A). Sta a catalogo sull'area `strumenti`; il SUPER_ADMIN la riceve dal
+# DB come ogni azione non ritirata di un'area accesa.
 AZIONE_CODE_MANAGE = "code_manage"
 
 # Jobname dei worker drainer in maintenance.job_run_log (owner: i rispettivi
@@ -109,11 +109,9 @@ def operatore_coda(user: Any) -> int | None:
     return None if user_id is None else int(user_id)
 
 
-# Scopo: Il chiamante può vedere/gestire i job di TUTTI gli scope? SUPER_ADMIN
-#        bypassa; altrimenti serve l'azione di processo `code_manage` (D-A).
+# Scopo: Il chiamante può vedere/gestire i job di TUTTI gli scope? Lo dice
+#        l'azione di processo `code_manage` (D-A), che al SUPER_ADMIN la dà il DB.
 def puo_gestire_tutte_le_code(user: Any) -> bool:
-    if PermissionResolver.is_super_admin(user):
-        return True
     return PermissionResolver.check_azione(user, AZIONE_CODE_MANAGE)
 
 
@@ -526,7 +524,7 @@ _ARCHIVIAZIONE_FALLBACK = (
 MAX_RIGHE_ARCHIVIAZIONE = 200
 
 
-# Scopo: il cancello dei due verbi — `code_manage` (SUPER_ADMIN bypassa),
+# Scopo: il cancello dei due verbi — `code_manage`,
 #        stessa funzione che apre le azioni sui job altrui. ⚠️ Si somma al
 #        livello di area, che la catena dei permessi verifica per conto suo:
 #        vedi la nota qui sopra sul perché non è un `post_permission`.
@@ -550,33 +548,15 @@ def _guard_archiviazione(user: Any) -> None:
 #    come una riga sola, ma il conteggio che torna a video direbbe un numero
 #    diverso da quello che l'operatore ha spuntato.
 def _valida_ids_archiviazione(ids: object, *, function_name: str) -> list[int]:
-    ErrorManager.require(
-        isinstance(ids, list) and len(ids) > 0,
-        code=E_VALIDATION_INPUT,
-        message="Selezionare almeno una riga.",
-        detail="`ids` deve essere una lista non vuota.",
-        context={"field": "ids"},
+    return PayloadValidator(validation_code=E_VALIDATION_INPUT).interi_positivi(
+        ids, campo="ids",
+        vuota="Selezionare almeno una riga.",
+        non_valida="Elenco di righe non valido.",
+        massimo=MAX_RIGHE_ARCHIVIAZIONE,
+        troppi=f"Troppe righe selezionate (massimo {MAX_RIGHE_ARCHIVIAZIONE}).",
+        senza_doppi=True,
         function_name=function_name,
     )
-    assert isinstance(ids, list)
-    ErrorManager.require(
-        all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids),
-        code=E_VALIDATION_INPUT,
-        message="Elenco di righe non valido.",
-        detail="Ogni elemento di `ids` deve essere un intero positivo.",
-        context={"field": "ids"},
-        function_name=function_name,
-    )
-    ErrorManager.require(
-        len(ids) <= MAX_RIGHE_ARCHIVIAZIONE,
-        code=E_VALIDATION_INPUT,
-        message=f"Troppe righe selezionate (massimo {MAX_RIGHE_ARCHIVIAZIONE}).",
-        detail=f"Ricevute {len(ids)} righe.",
-        context={"field": "ids"},
-        function_name=function_name,
-    )
-    # Dedup con ordine preservato: le chiavi di un dict tengono l'ordine.
-    return list(dict.fromkeys(ids))
 
 
 # Scopo: il giro di archiviazione su N righe, comune alle due code — l'unica

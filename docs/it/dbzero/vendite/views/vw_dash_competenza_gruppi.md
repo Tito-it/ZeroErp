@@ -29,6 +29,8 @@ WITH aggregato AS (
             a.commessa_stato_descrizione,
             a.billing_account_id,
             a.ba_fatturazione_id,
+            a.commessa_anno,
+            a.commessa_progressivo,
             count(*) AS n_attivita,
             COALESCE(sum(a.valore), (0)::numeric) AS valore,
             min(a.data_attivita) AS data_attivita_min,
@@ -40,7 +42,7 @@ WITH aggregato AS (
             bool_or(a.emissione_trattenuta) AS trattenuto,
             min(a.emissione_trattenuta_da_lotti[1]) AS lotto_blocco_id
            FROM vendite.vw_dash_competenza_attivita a
-          GROUP BY a.competenza_mese, a.gruppo_key, a.sorgente_tipo_id, a.sorgente_uid, a.commessa_id, a.commessa_codice, a.emittente_soggetto_ruolo_id, a.cliente_display, a.stadio, a.commessa_emittibile, a.commessa_stato_codice_interno, a.commessa_stato_descrizione, a.billing_account_id, a.ba_fatturazione_id
+          GROUP BY a.competenza_mese, a.gruppo_key, a.sorgente_tipo_id, a.sorgente_uid, a.commessa_id, a.commessa_codice, a.emittente_soggetto_ruolo_id, a.cliente_display, a.stadio, a.commessa_emittibile, a.commessa_stato_codice_interno, a.commessa_stato_descrizione, a.billing_account_id, a.ba_fatturazione_id, a.commessa_anno, a.commessa_progressivo
         )
  SELECT g.competenza_mese,
     g.gruppo_key,
@@ -98,10 +100,25 @@ WITH aggregato AS (
     esito.lotto_id AS ultimo_lotto_id,
     esito.lotto_stato AS ultimo_lotto_stato,
     esito.lotto_pre_fiscale AS ultimo_lotto_pre_fiscale,
-    sv.soggetto_id AS emissione_blocco_soggetto_id
-   FROM ((((((((((aggregato g
+    sv.soggetto_id AS emissione_blocco_soggetto_id,
+    g.commessa_anno,
+    g.commessa_progressivo,
+        CASE
+            WHEN (doc.documento_numero IS NOT NULL) THEN num.anno
+            ELSE g.commessa_anno
+        END AS riferimento_anno,
+        CASE
+            WHEN (doc.documento_numero IS NOT NULL) THEN (num.serie)::character varying(8)
+            ELSE NULL::character varying(8)
+        END AS riferimento_serie,
+        CASE
+            WHEN (doc.documento_numero IS NOT NULL) THEN num.progressivo
+            ELSE g.commessa_progressivo
+        END AS riferimento_progressivo
+   FROM (((((((((((aggregato g
      LEFT JOIN config.sorgenti s ON ((s.id = g.sorgente_tipo_id)))
      LEFT JOIN LATERAL vendite.fn_get_sorgente_documento_ref(g.sorgente_tipo_id, g.sorgente_uid) doc(documento_id, documento_numero) ON (s.apribile))
+     LEFT JOIN LATERAL vendite.fn_get_documento_progressivo(s.codice_interno, doc.documento_id) num(anno, serie, progressivo) ON (true))
      LEFT JOIN anagrafiche.billing_account ba_fatt ON ((ba_fatt.id = g.ba_fatturazione_id)))
      LEFT JOIN anagrafiche.soggetti_ruoli sr_fatt ON ((sr_fatt.id = ba_fatt.soggetto_ruolo_id)))
      LEFT JOIN anagrafiche.soggetti sog ON ((sog.id = sr_fatt.soggetto_id)))

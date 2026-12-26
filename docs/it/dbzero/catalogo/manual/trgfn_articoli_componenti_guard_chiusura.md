@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `catalogo.trgfn_articoli_componenti_guard_chiusura`
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,9 +72,9 @@ Un prezzo bundle sta dentro il periodo del suo legame (chiave esterna temporale 
 fine nuova lascia fuori dei prezzi del legame (`vendite.fn_prezzi_legame_oltre_la_fine`), la chiusura non passa in
 silenzio:
 
-* **prima ciò che vieta**, il primo motivo di `script.fn_check_legame_distinta_chiudibile`: prezzi in listini che
-  chi chiude non vede (`E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`), o prezzi di una versione non in bozza che cominciano
-  dopo la fine (`E_BOM_CHIUSURA_PRIMA_DEI_PREZZI`, con la prima fine ammessa);
+* **prima ciò che vieta**, il primo motivo di `script.fn_check_legame_distinta_chiudibile`: prezzi di una
+  versione non in bozza che cominciano dopo la fine (`E_BOM_CHIUSURA_PRIMA_DEI_PREZZI`, con la prima fine ammessa), poi
+  prezzi in listini che chi chiude non vede (un operatore legge `E_MODIFICA_RISERVATA_AMMINISTRATORE`);
 * **poi l'avviso** `E_BOM_CHIUSURA_CON_PREZZI`, coi numeri dei prezzi e delle versioni. La chiusura si conferma col
   verbo `catalogo.fn_chiudi_legame_distinta`, che chiude (o toglie) i prezzi prima di arrivare qui: a quel punto
   non ne resta nessuno, e il guard lascia passare.
@@ -96,8 +96,9 @@ stessa coppia non si sovrappongano lo garantisce il vincolo `uq_articoli_compone
 
 * `E_BOM_CHIUSURA_RETROATTIVA` — campo `valido_al`: la fine nuova è prima di ieri; il messaggio dice la prima data
   ammessa.
-* `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` — campo `valido_al`: i prezzi bundle che
-  vietano la chiusura.
+* `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` — campo `valido_al`: un prezzo bundle comincia dopo la fine.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — campo `valido_al`: prezzi in listini di aziende che chi chiude non vede; il motivo completo,
+  `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, lo leggono il SUPER_ADMIN che ha scelto un'azienda di lavoro e i processi.
 * `E_BOM_CHIUSURA_CON_PREZZI` — campo `valido_al`: l'avviso, coi numeri; bersaglio il kit.
 
 ---

@@ -41,7 +41,7 @@ class BillingAccountService:
     #    suo, e l'avevano risolto in due modi: la view coi soggetto_ruolo_id, il
     #    tool con le PK — numeri di due tabelle diverse, confrontati in silenzio.
     #    Quale id vuole la query e' un fatto della QUERY
-    #    (`script.fn_check_ba_visible_for_emittenti` confronta col soggetto-ruolo
+    #    (`script.fn_get_ba_emittente_sr_id` risponde col soggetto-ruolo
     #    dell'emittente): per questo si decide qui, accanto a lei, e il
     #    chiamante passa solo l'utente.
     # Perimetro: sola lettura. Ritorna lista arricchita + total_count per

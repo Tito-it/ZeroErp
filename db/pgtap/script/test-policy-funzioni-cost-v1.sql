@@ -95,7 +95,13 @@ SELECT ok(
 --   legge tabelle sotto RLS non e' economica.
 CREATE TEMP TABLE _economiche (sch text, nome text, misura text);
 INSERT INTO _economiche VALUES
-  ('script', 'fn_get_uo_id_for_user',           '~0,010 ms/chiamata, dbdev come app, 2026-10-10'),
+  -- ⭐ Pura: due elenchi di aziende, quello del ruolo cliente e il perimetro che la
+  --   policy le passa gia' calcolato (20261226-03). Non legge tabelle.
+  ('script', 'fn_scope_ruolo_perimetro',        '~0,0002 ms/chiamata, 20.000 in 3,6-4,6 ms (filtro vuoto 2,1 ms), clone dello scratch come superuser, 2026-12-26 (non legge tabelle)'),
+  -- ⭐ Dal 20261220-05 giudica la veste con fn_veste_utilizzabile: costa sette
+  --   volte di piu', e resta economica perche' le policy delle email la chiamano
+  --   in una sottoquery non correlata, una volta per istruzione, non per riga.
+  ('script', 'fn_get_uo_id_for_user',           '~0,036 ms/chiamata, 20.000 in 723 ms (filtro vuoto 1,5 ms; il corpo di prima 96 ms), scratch come owner, 2026-12-20'),
   ('script', 'fn_is_super_admin_account',       '~0,010 ms/chiamata, dbdev come app, 2026-10-10'),
   -- ⭐ L'involucro di fn_is_super_admin_account (la veste di sessione, poi l'account).
   --   Nominato dalle policy delle email (20261021-43) in una sottoquery non
@@ -117,13 +123,23 @@ INSERT INTO _economiche VALUES
   -- ⭐ Pura: la regola dell'ambito delle email, con chi guarda gia' calcolato
   --   dalla policy (20261021-41). Non legge tabelle.
   ('script', 'fn_scope_email_ambito_perimetro', '~0,0044 ms/chiamata, 20.000 righe in 92 ms (filtro vuoto 3 ms), scratch come owner, 2026-10-21 (non legge tabelle)'),
+  -- ⭐ Pure: la posta si guarda dentro un'azienda scelta, e la lettura di chi
+  --   consulta tutte le mail; l'azione e il perimetro arrivano gia' calcolati
+  --   dalla policy (20261219-42). Non leggono tabelle.
+  ('script', 'fn_scope_email_azienda_scelta',     '~0,0019 ms/chiamata, 20.000 righe in 40 ms (filtro vuoto 3 ms), scratch come owner, 2026-12-20 (non legge tabelle)'),
+  ('script', 'fn_scope_email_consulta_perimetro', '~0,0010 ms/chiamata, 20.000 righe in 23 ms (filtro vuoto 3 ms), scratch come owner, 2026-12-20 (non legge tabelle)'),
   -- ⭐ Pura e INCORPORATA: la regola della coda lavori, con chi guarda gia'
   --   calcolato dalla policy (20261107-52, giro 5 di brief-db-revisione-dbops).
   ('script', 'fn_scope_coda_lavori_perimetro',  'incorporata: 20.000 righe in 4,8-5,1 ms (filtro vuoto 3 ms), scratch come owner, 2026-11-07 (non legge tabelle)'),
   -- ⭐ L'utente di sessione (giro 8b di brief-db-revisione-ui, 20261123-28 ... -36):
   --   legge solo la GUC, e ogni policy la chiama in una sottoquery non
   --   correlata, una volta per istruzione.
-  ('script', 'fn_utente_di_sessione',           '~0,0013 ms/chiamata, 20.000 in 29,5 ms (filtro vuoto 2,9 ms, la conversione a mano di prima 7,9 ms), scratch come owner, 2026-11-23 (non legge tabelle)');
+  ('script', 'fn_utente_di_sessione',           '~0,0013 ms/chiamata, 20.000 in 29,5 ms (filtro vuoto 2,9 ms, la conversione a mano di prima 7,9 ms), scratch come owner, 2026-11-23 (non legge tabelle)'),
+  -- ⭐ La veste e l'identita' di sessione (20261224-22, -23; nelle policy dal
+  --   20261224-32 ... -42): leggono solo la GUC, e ogni policy le chiama in una
+  --   sottoquery non correlata, una volta per istruzione.
+  ('script', 'fn_ruolo_applicativo_di_sessione', '~0,0006 ms/chiamata, 20.000 in 11,7 ms (ciclo vuoto 0,9 ms, la GUC letta a mano 3,4 ms), scratch come owner, 2026-12-24 (non legge tabelle)'),
+  ('script', 'fn_identita_di_sessione',          '~0,0008 ms/chiamata, 20.000 in 15,7 ms (ciclo vuoto 0,9 ms, la conversione a mano di prima 3,7 ms), scratch come owner, 2026-12-24 (non legge tabelle)');
 
 SELECT is(
   (SELECT coalesce(string_agg(funzione || ' = ' || procost, ', ' ORDER BY funzione), '')

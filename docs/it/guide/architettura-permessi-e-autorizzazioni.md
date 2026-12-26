@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -14,7 +14,6 @@
 > * [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides) / [config.area_model_relations](/dbzero/config/tabelle/area_model_relations) — il catalogo degli oggetti e le relazioni padre/figlio fra loro
 > * [config.user_override_aree](/dbzero/config/tabelle/user_override_aree) / [config.user_override_oggetti](/dbzero/config/tabelle/user_override_oggetti) / [config.user_override_azioni](/dbzero/config/tabelle/user_override_azioni) — le eccezioni individuali
 > * [config.user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali) — il perimetro di emittenti dell'operatore
-> * [config.scope_policy](/dbzero/config/tabelle/scope_policy) / [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — le policy di scope e i loro legami
 > * [config.tabelle_gestibili](/dbzero/config/tabelle/tabelle_gestibili) — le tabelle del pannello di configurazione e delle tendine, ciascuna col suo oggetto
 >
 > **Vedi anche** — funzioni e trigger DB:
@@ -22,8 +21,12 @@
 > * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — il check di bypass
 > * [anagrafiche.fn_guard_gestione_veste](/dbzero/anagrafiche/funzioni/fn_guard_gestione_veste) — chi puo' gestire una veste: il tipo e l'azienda della veste
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili applicabili a un utente
+> * [script.fn_get_permessi_effettivi_aree](/dbzero/script/funzioni/fn_get_permessi_effettivi_aree) — la catena d'area, sede unica
+> * [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo) — il confronto fra un livello e il minimo chiesto, sede unica
 > * [script.fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) / [script.fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — la catena risolta lato DB
 > * [script.fn_get_permessi_effettivi_azioni](/dbzero/script/funzioni/fn_get_permessi_effettivi_azioni) / [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la catena col tetto d'area, sede unica di resolver, mappe di `/me/` e pannello permessi
+> * [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro) — il motivo di un rifiuto su un dato fuori dal perimetro: completo o generico (§6.5)
+> * [script.fn_ruolo_visibile_a_chi_agisce](/dbzero/script/funzioni/fn_ruolo_visibile_a_chi_agisce) — quali ruoli di un soggetto giudica una regola (§6.5)
 > * [script.fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope) — la regola di scope emittente, sede unica
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda su cui agisce chi lavora: la scelta in alto se valida, poi la sua riga; vuota in «tutti»
 > * [script.fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids) / [script.fn_get_emittenti_scope_sr_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_sr_ids) — gli emittenti nel perimetro dell'utente
@@ -120,17 +123,24 @@ un operatore potrebbe non poter eseguire azioni critiche.
 
 Esempi:
 
-| Azione                         | Area      | Descrizione                 |
-| ------------------------------ | --------- | --------------------------- |
-| `vendite.genera_fatture_lotti` | vendite   | Generazione massiva fatture |
-| `vendite.genera_fattura`       | vendite   | Generazione singola fattura |
-| `vendite.approva_fattura`      | vendite   | Approvazione fattura        |
-| `vendite.emetti_fattura`       | vendite   | Emissione fattura           |
-| `pagamenti.approva_rimessa`    | pagamenti | Approvazione rimessa        |
+| Azione                 | Area      | Descrizione                                  |
+| ---------------------- | --------- | -------------------------------------------- |
+| `genera_fatture_lotti` | vendite   | Generazione delle fatture da un lotto        |
+| `numera_fatture_lotti` | vendite   | Numerazione delle fatture di un lotto        |
+| `recupera_numeri_fatture` | vendite | Recupero dei numeri di fatture numerate e mai inviate. Nessun profilo la riceve alla nascita |
+| `correggi_fattura_numerata` | vendite | Correzione di una fattura numerata, tenendo numero e data. Nessun profilo la riceve alla nascita |
+| `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
+| `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
+| `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |
 
-Le azioni nascono nel codice Django (`Meta.permissions`) e vengono registrate
-automaticamente in `auth_permission`. La tabella `config.azioni_processo`
-le elenca per renderle visibili e gestibili nell'interfaccia admin.
+Le azioni sono righe di `config.azioni_processo`, la sola sede del catalogo:
+non hanno un legame con i permessi di Django (`auth_permission`). Ognuna ha un
+**codename** unico in tutto il catalogo, scritto senza il nome dell'area
+davanti, l'**area** a cui appartiene e il **livello minimo d'area** che chiede
+(il tetto, §3). Il backend chiede un'azione per codename: la dichiara la view
+per il metodo che la richiede, oppure la porta la riga del passaggio di stato
+di un documento (§7.4). Un'azione che non serve più non si cancella: si spegne
+(`attivo = false`), e il catalogo tiene la sua storia.
 
 ### 2.4 Ereditarieta' dal reparto
 
@@ -196,8 +206,17 @@ solo concessa o negata):
    livello dell'area dell'azione arriva al **livello minimo** che l'azione
    dichiara (`config.azioni_processo.livello_minimo_area`). Il minimo e'
    `TUTTO` per le azioni che scrivono, e puo' essere `LETTURA` per una di
-   sola consultazione; non puo' essere `BLOCCATO`. Con l'area `BLOCCATO`
-   nessuna azione dell'area e' concessa.
+   sola consultazione. Con l'area `BLOCCATO` nessuna di queste azioni e'
+   concessa.
+
+⭐ **Un'azione puo' non avere un tetto.** Alcune azioni stanno in un'area ma
+le usa chi lavora in altre: spedire una mail (`invia_email`) sta nell'area
+della configurazione, dove sta la posta, ma lo fa chi lavora sulle vendite,
+sugli acquisti, sul magazzino, e non ha un livello su quell'area. Per queste
+azioni il minimo dichiarato e' `BLOCCATO`, che si legge «nessun tetto»:
+l'azione vale per chi ce l'ha abilitata (override o profilo), qualunque sia
+il suo livello sull'area, anche chiusa. Non e' un'azione «per tutti»: resta
+negata a chi non ce l'ha. E non e' mai «limitata dall'area».
 
 Il tetto vale **da qualunque parte venga** il valore specifico: override
 individuale o profilo.
@@ -209,7 +228,13 @@ regola rifiuta, in scrittura, un override piu' permissivo della sua area: il
 livello dell'area puo' cambiare dopo. Il pannello permessi dell'operatore
 mostra queste voci con l'etichetta «limitata dall'area».
 
-ℹ️ Il **super admin** e' un bypass totale e precede il tetto. Restano prima
+ℹ️ Il **super admin** precede il tetto e passa su tutto cio' che il catalogo
+ha. Un'area che `config.aree_funzionali` non ha, un'azione che
+`config.azioni_processo` non ha, un'azione **ritirata** e un'area **spenta**
+(`attivo = false`) sono negate anche a lui: un nome sbagliato in un chiamante
+si vede con qualunque utente, e cio' che e' spento e' spento per tutti. Con
+l'area si chiudono le sue azioni, anche quelle senza tetto, e i suoi oggetti: anche un oggetto
+la cui area, quella che gli assegna `script.fn_area_di_oggetto`, il catalogo non ha. Restano prima
 di tutto anche il controllo di contesto (una sessione che non e' di veste
 operatore non ha livelli) e l'identita' operatore attiva.
 
@@ -221,6 +246,16 @@ per gli oggetti. Le leggono i resolver puntuali usati dal backend
 (`fn_check_azione_processo`, `fn_resolve_livello_oggetto`), le mappe che
 `/me/` consegna al frontend e il pannello permessi. Il frontend non ricalcola
 la catena: legge i livelli gia' risolti.
+
+Anche la catena d'area ha una sede sola,
+[script.fn_get_permessi_effettivi_aree](/dbzero/script/funzioni/fn_get_permessi_effettivi_aree):
+la leggono il livello su un'area (`fn_resolve_livello_area`), la mappa d'area
+di `/me/` (`fn_get_user_permissions_map`) e il riepilogo della lista operatori.
+Oltre al livello dice se sull'area c'e' una scelta di qualcuno (un override o
+un profilo) o solo il default. E il confronto «il livello arriva al minimo» e'
+scritto una volta,
+in [script.fn_livello_arriva_al_minimo](/dbzero/script/funzioni/fn_livello_arriva_al_minimo):
+lo leggono il tetto d'area sulle azioni e i guard dei verbi.
 
 Un livello cambiato mentre l'operatore lavora lo applica **subito** il backend,
 alla chiamata dopo. Lo schermo lo sa quando rilegge `/me/`, e lo rilegge in tre
@@ -253,6 +288,10 @@ reparto e negli override utente.
 con cui si risolvono i livelli: cambiarla stacca profili e override di
 un'area intera. Per questo la tabella sta nelle tendine ma non nel pannello
 (§7.5), come i profili di accesso.
+
+**Un'area spenta** (`attivo = false`) e' chiusa a tutti, super admin compreso
+(§3). Si spegne solo quando niente di attivo la usa piu', e si riaccende dallo
+stesso CSV: dall'applicazione nessuno puo' chiudersi fuori.
 
 ⛔ **E non si modifica dall'applicazione.** La possiede il CSV: il nome
 dell'area (`descrizione`) e l'ordine (`ordinamento`) si cambiano li', e il
@@ -333,7 +372,7 @@ mostrare il figlio accanto ai suoi padri nella matrice dei permessi.
 * Un figlio puo' avere piu' padri, tutti della **stessa area**. I livelli sono due:
   un figlio non e' mai padre.
 * Indirizzi, contatti e conti bancari stanno sotto il soggetto, il cliente, il
-  fornitore e il vettore. Il PSP e' un ruolo come gli altri, ma sta nell'area
+  fornitore, il reseller e il vettore. Il PSP e' un ruolo come gli altri, ma sta nell'area
   Pagamenti, quindi non e' un loro padre. Un ruolo nuovo che entra a catalogo in
   Anagrafiche porta con se' le sue relazioni.
 * La possiede il CSV, come il catalogo.
@@ -632,17 +671,21 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   rispettando la finestra temporale `valido_dal`/`valido_al`. Default
   sicuro: `BLOCCATO`.
 * **Risoluzione livello su oggetto (model).** L'override sul singolo
-  model (`user_override_oggetti`) prevale su quello sull'area: un
-  operatore puo' avere `TUTTO` sull'area Anagrafiche ma `LETTURA` solo
-  sul model `clienti`. Se non esiste override sul model, delega alla
-  risoluzione sull'area.
+  model (`user_override_oggetti`) vale al posto del livello dell'area, ma
+  sotto il suo tetto (§3): puo' solo **restringere**. Un operatore puo'
+  avere `TUTTO` sull'area Anagrafiche e `LETTURA` solo sul model
+  `clienti`; un override `TUTTO` sui `clienti` con l'area in `LETTURA`
+  vale `LETTURA`. Se non esiste override sul model, vale il livello
+  dell'area.
 * **Verifica azione di processo.** Prima gli override individuali
   sull'azione (`user_override_azioni`), poi la configurazione dal
   profilo (`profili_accesso_azioni`); in assenza di entrambi l'azione
-  e' negata.
-* **SUPER_ADMIN bypass.** Se l'identita dell'utente ha un binding al
-  profilo `SUPER_ADMIN` (id 9100), la risoluzione restituisce `TUTTO`
-  su ogni area e ogni azione senza consultare il resto della catena.
+  e' negata. Anche concessa, l'azione passa solo se l'area arriva al
+  livello minimo che l'azione dichiara (§3).
+* **SUPER_ADMIN bypass.** Se l'identita dell'utente ha un binding attivo a
+  un profilo di tipo `SUPER_ADMIN`, la risoluzione restituisce `TUTTO`
+  su ogni area a catalogo e accesa e sui suoi oggetti, e concede ogni azione
+  non ritirata di quelle aree, senza consultare il resto della catena.
   L'helper `script.fn_is_super_admin(auth_user_id)` espone il check in
   un'unica query STABLE. Il profilo e' di una **persona**: non si lega mai
   all'identita' tecnica di un processo (`E_SUPER_ADMIN_SU_VESTE_TECNICA`), e
@@ -682,6 +725,9 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
   svuota comunque la cache di tutti: un avviso partito mentre il processo era
   fermo (per esempio un migrate fatto col backend spento) è perso, perché il
   database non lo conserva.
+  ⚠️ Con `listen_permessi` fermo, ciò che avvisa il database (ultime due righe
+  della tabella) arriva solo alla scadenza della cache: una revoca può restare
+  servita fino a `PERMISSIONS_CACHE_TTL` secondi (300 di default).
   ⚠️ Una correzione a mano su una tabella **per utente** (per esempio
   l'identità digitale) non avvisa nessuno: dopo, si chiama
   `script.fn_notify_permessi_catalogo('manuale')`, che svuota la cache di
@@ -795,10 +841,10 @@ come fanno i tool dell'assistente) la view nega.
 ### 6.3 Ambito dati: whitelist EF per operatori, RLS per il cliente e il fornitore
 
 Il filtro "quali righe l'utente vede tra quelle dell'area" e' implementato
-in modo **diverso per veste**, ma tramite un meccanismo unificato (scope
-policy):
+in modo **diverso per veste**: una regola di perimetro per ogni veste, scritta
+nelle policy RLS del database.
 
-**Operatori interni.** Lo scope policy `EF_WHITELIST` lo applica il
+**Operatori interni.** Il perimetro degli emittenti lo applica il
 repository nella query: il building block `add_emittente_scope_condition` (`apps/core/db/emittente_scope_helpers.py`), che legge il perimetro da `script.fn_get_emittenti_scope_pk_ids` / `_sr_ids` (perimetro `user_emittenti_fiscali`
 intersecato con l'emittente attivo della sessione). Semantica del BB: perimetro
 `NULL` dal DB = nessuna restrizione (l'admin globale), lista vuota =
@@ -818,12 +864,8 @@ girano come l'applicazione, con un utente tecnico di quell'azienda, dentro il su
 perimetro. Su `billing_account` la policy di inserimento e'
 **gate-only**: verifica i permessi, senza decidere il contenuto della riga.
 
-**Un nome da non confondere.** `BA_OWNERSHIP` e `SELF_OWNERSHIP` sono la stessa
-regola: il cliente vede i suoi conti, e tenerle unite evita due definizioni
-divergenti dello stesso concetto.
-
 **Clienti.** Il perimetro della veste `CLIENTE` sono **i conti del suo soggetto
-con l'azienda della veste** (scope policy `BA_OWNERSHIP`). Ogni riga che il
+con l'azienda della veste**. Ogni riga che il
 cliente puo' vedere arriva a un conto (la fattura, l'ordine, le loro righe, le
 note), e la policy chiede che quel conto sia nel perimetro: una regola sola per
 tutte le tabelle del cliente, col cancello `app.ruolo_applicativo = 'CLIENTE'`. Il
@@ -835,14 +877,14 @@ Auth §6](/guide/architettura-multi-face-auth#6-row-level-security-la-difesa-al-
 per il dettaglio). Il backend non filtra a mano: la policy RLS lo fa per
 tutte le query.
 
-**Fornitori portale.** Scope policy `FORNITORE_OWNERSHIP`, stesso
-meccanismo RLS.
+**Fornitori portale.** Il perimetro e' il soggetto-ruolo del fornitore, con lo
+stesso meccanismo RLS.
 
 **Le vesti stesse sono nel perimetro dell'azienda.** La veste del cliente e' un
 dato dell'azienda a cui appartiene: l'operatore la vede, la scrive e la gestisce
 solo se quell'azienda e' nel suo perimetro, e la persona vede le proprie. Le vesti
 degli operatori e dei processi le vedono tutti. La stessa regola segue i legami
-della veste (il profilo personale e le regole di scope legate a una veste): si
+della veste (il profilo personale): si
 vedono e si scrivono se si vede la loro veste. Le regole che decidono su **tutte**
 le vesti di una credenziale (se l'account resta acceso, se una credenziale e' di
 una persona o di un sistema) girano coi diritti del proprietario: un operatore di
@@ -871,8 +913,8 @@ l'enforcement al livello piu' basso dello stack.
 | GUC                       | Popolato da                                      | Usato da                                      |
 | ------------------------- | ------------------------------------------------ | --------------------------------------------- |
 | `app.current_user_id`     | `auth_user.id` del JWT                           | Verbi, trigger di scope, viste e policy RLS, attraverso `script.fn_utente_di_sessione` |
-| `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS, scope policy                      |
-| `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`) |
+| `app.current_identita_id` | Claim JWT `identita_id`                          | Policy RLS del cliente e del fornitore, attraverso `script.fn_identita_di_sessione` |
+| `app.ruolo_applicativo`   | `identita_digitali.ruolo_applicativo` della riga | Gate policy RLS (`OPERATORE`, `CLIENTE`, `FORNITORE_PORTALE`), permessi e liste, attraverso `script.fn_ruolo_applicativo_di_sessione` |
 | `app.soggetto_ruolo_id`   | `identita_digitali.soggetto_ruolo_id` della riga | Helper scope (quando serve il SR dell'utente) |
 | `app.jwt_user`            | Username Django                                  | Audit log legacy                              |
 
@@ -881,9 +923,12 @@ l'enforcement al livello piu' basso dello stack.
 popolati insieme o **nessuno**. Il middleware fail-closed con 401 se la
 lettura da `identita_digitali` tramite `identita_id` del JWT fallisce.
 Le policy RLS assumono tripla coerente o fail-closed. L'helper
-`script.fn_current_identita_context()` esegue lettura fail-soft con
-`NULLIF(current_setting(..., true), '')::tipo`, campo per campo: un valore
-che manca e' `NULL`, e chi la usa controlla quelli che gli servono.
+`script.fn_current_identita_context()` legge campo per campo: un valore
+che manca e' `NULL`, e chi la usa controlla quelli che gli servono. Un valore
+che c'e' ma e' fuori dal suo dominio (una veste che non esiste, un id non
+numerico) e' un errore, `E_SCRIPT_CHIAMATA_NON_VALIDA`: lo sollevano le sedi
+della veste e dell'identita', da cui leggono anche le policy e i permessi
+([Contratto GUC §4.4](/guide/contratto-guc-app#44-una-sede-per-ogni-valore)).
 
 **Come funziona, in pratica:**
 
@@ -899,6 +944,42 @@ che manca e' `NULL`, e chi la usa controlla quelli che gli servono.
 * I trigger DB e le policy RLS leggono i GUC per risalire all'utente,
   alla sua veste e al suo SR. Il contratto dei GUC e' centralizzato in
   una scheda dedicata: [Contratto GUC app.*](/guide/contratto-guc-app).
+
+### 6.5 Una modifica che tocca un'altra azienda
+
+Alcuni dati sono comuni a tutte le aziende: il soggetto, l'articolo, la distinta. Chi li modifica dalla propria azienda
+puo' toccare anche il lavoro di un'altra, che non vede. La regola distingue tre casi:
+
+| La modifica… | Che cosa succede | Esempio |
+| --- | --- | --- |
+| renderebbe **sbagliato** un dato di un'azienda fuori dal perimetro | e' rifiutata, con un messaggio generico | la natura nuova vieta un indirizzo che il soggetto ha come cliente di un'altra azienda |
+| lascerebbe all'altra azienda solo qualcosa **da completare** | passa, e non dice niente | la natura nuova chiede un indirizzo che a quel cliente manca |
+| non tocca le altre aziende | passa | il telefono del proprio fornitore |
+
+Un dato condiviso non e' quindi bloccato perche' e' condiviso: conta l'effetto della modifica sull'altra azienda.
+
+**Che cosa legge chi e' fermato.** Che la modifica non e' possibile dal suo profilo e che deve rivolgersi a un
+amministratore. Il messaggio non dice che c'entra un'altra azienda, ne' quale, ne' quanti dati la fermano o di che tipo:
+gia' sapere che quel soggetto e' cliente di qualcun altro e' un'informazione che non gli spetta. Vale per tutto cio'
+che arriva al client: la frase, il codice dell'errore, i valori e il dettaglio.
+
+**Chi la fa.** Chi ha nel perimetro tutte le aziende coinvolte, oppure il `SUPER_ADMIN`. A loro il motivo arriva
+completo, perche' devono sapere che cosa correggere. Il rifiuto non sparisce: prima si sistema il dato, poi si fa la
+modifica.
+
+**Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.
+
+**Come si costruisce.** Una check compone il motivo completo e, quando il dato e' fuori dal perimetro di chi agisce, lo
+passa a [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): la funzione lo rende
+com'e' al `SUPER_ADMIN` e ai processi, e generico agli altri, col codice unico `E_MODIFICA_RISERVATA_AMMINISTRATORE`.
+Il codice e' lo stesso per ogni rifiuto di questo tipo. La usano il cambio di natura, la correzione dell'identificativo
+fiscale e lo spegnimento del soggetto, lo spegnimento del PSP, i conti e il punto di prelievo dell'istanza, la chiusura di un
+legame di distinta e quella di una conversione fra unita' di misura.
+
+Causa e soluzione di un messaggio arrivano al client come la frase: seguono la stessa regola.
+
+I rifiuti «e' ancora usato» (una riga che non si disattiva perche' altre la usano, un articolo che non cambia struttura)
+guardano tutte le aziende, ma non dicono di chi sono i dati, quanti sono o di che tipo: restano com'erano.
 
 ---
 
@@ -921,9 +1002,20 @@ risoluzione (§7.3). I **punti di applicazione** sono due.
 > Struttura completa: [fn_check_user_emittente_scope](/dbzero/script/funzioni/fn_check_user_emittente_scope)
 
 La funzione `script.fn_check_user_emittente_scope(p_auth_user_id, p_emittente_id)`
-verifica se un utente e' autorizzato a operare su un dato emittente fiscale. E' la
-**sede unica** della regola: la delegano sia il write-guard sia le policy RLS in
-lettura, quindi correggerla qui la propaga a entrambi i lati.
+verifica se un utente e' autorizzato a operare su un dato emittente fiscale. La
+usano il write-guard (§7.2) e i verbi che chiedono «questa riga e' nel perimetro?»
+su un documento preciso.
+
+La **sede delle regole** pero' non e' lei: e'
+[fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids),
+che calcola il perimetro dell'utente (super admin, veste di operatore, aziende
+assegnate, azienda scelta nella sessione). `fn_check_user_emittente_scope` lo
+compone con [fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro),
+il confronto dell'azienda col perimetro. Le **policy RLS** non la chiamano: fanno
+la stessa composizione da se', col perimetro calcolato una volta per istruzione.
+Una regola del perimetro si corregge quindi in `fn_get_emittenti_scope_pk_ids`, e
+arriva a tutti e due i lati; una correzione scritta solo in
+`fn_check_user_emittente_scope` arriverebbe al guard e ai verbi, non alle policy.
 
 I rami, nell'ordine:
 
@@ -1012,27 +1104,46 @@ scelto un'azienda non modifica ne' cancella l'override di un'altra. Senza un
 utente in sessione passa solo il proprietario della tabella quando lavora in
 prima persona, come sopra.
 
+Sulla stessa tabella un secondo guard,
+[trgfn_parameter_overrides_guard_soglia](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_soglia),
+protegge i parametri che sono **soglie di autorizzazione** (lo sconto massimo senza
+approvazione): i loro override, anche quello personale, li scrive solo un super admin.
+Nessuno si alza la soglia da solo
+([le soglie di autorizzazione](/guide/configurazione-e-gestione-parametri)).
+
 ### 7.3 Funzioni di risoluzione permessi lato DB
 
 Per scenari in cui il DB deve risolvere i permessi autonomamente (trigger guard,
 funzioni di validazione), esistono funzioni SQL che risolvono la catena (le
 stesse che chiama il backend: non sono una copia):
 
-> [fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — risolve il livello effettivo di un utente su un'area (override area -> profilo reparto -> BLOCCATO)
+* [fn_resolve_livello_area](/dbzero/script/funzioni/fn_resolve_livello_area) — il livello effettivo di un utente su un'area
+* [fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — il livello su un singolo model, sotto il tetto dell'area dell'oggetto
+* [fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — se un'azione di processo e' concessa, sotto il tetto dell'area dell'azione
 
-> [fn_resolve_livello_oggetto](/dbzero/script/funzioni/fn_resolve_livello_oggetto) — risolve il livello per un singolo model (override oggetto, sotto il tetto dell'area dell'oggetto)
+Si chiamano con l'utente e l'area, l'oggetto o il codename dell'azione. Le
+prime due restituiscono il livello (`TUTTO`, `LETTURA`, `BLOCCATO`), la terza
+un si' o un no. Tutte e tre applicano la catena del §3, nello stesso ordine:
 
-> [fn_check_azione_processo](/dbzero/script/funzioni/fn_check_azione_processo) — verifica se un'azione di processo e' abilitata per un utente (override -> profilo -> negata, sotto il tetto dell'area)
+1. il **controllo di contesto**: una sessione che non e' di veste operatore
+   non ha livelli;
+2. l'**identita' operatore attiva**: senza, il livello e' `BLOCCATO` e
+   l'azione e' negata;
+3. il **catalogo**: un'area che `config.aree_funzionali` non ha, o che e'
+   spenta, e' `BLOCCATO` per tutti, con le sue azioni e i suoi oggetti; lo
+   stesso un'azione che il catalogo non ha o che e' ritirata;
+4. il **super admin**, che ha tutto cio' che il catalogo ha acceso;
+5. l'**override individuale** valido alla data operativa;
+6. l'**ereditato** dal profilo della sola veste `OPERATORE` (ad hoc, di
+   reparto o di portale, in quest'ordine di priorita'), che danno
+   `script.fn_get_permessi_ereditati_aree` / `_azioni`;
+7. il **default sicuro**: `BLOCCATO`, o azione negata.
 
-**Esempio di uso:** le funzioni si invocano passando l'identificativo
-dell'utente e l'area o il codename dell'azione. La prima restituisce
-la stringa del livello effettivo (`TUTTO`, `LETTURA`, `BLOCCATO`),
-utile per stampe di audit o decisioni condizionali in altre
-funzioni/trigger; la seconda restituisce un booleano per verificare
-l'abilitazione di un'azione di processo. Entrambe applicano la stessa
-catena del backend (override individuale → profilo reparto → default
-sicuro), cosi' la regola resta unica indipendentemente dal livello
-che la consulta.
+Per l'area la catena la leggono da `fn_get_permessi_effettivi_aree`. Per
+l'oggetto e l'azione il risultato passa poi sotto il tetto dell'area. Le
+due catene col tetto le leggono da `fn_get_permessi_effettivi_oggetti` e
+`fn_get_permessi_effettivi_azioni` (§3); i guard dei verbi le usano tramite
+`fn_guard_livello`, `fn_guard_livello_area` e `fn_guard_azione` (§7.4).
 
 ### 7.4 Il permesso nel verbo di scrittura
 
@@ -1137,6 +1248,8 @@ della distinta, i suoi legami coi lotti e le sue righe, i canali d'incasso), per
 guard di perimetro le giudica come ogni scrittura.
 [`dbops.fn_pgtap_crea_riga_contabile`](/dbzero/dbops/funzioni/fn_pgtap_crea_riga_contabile)
 passa dalla prima per una riga contabile nello stato del caso.
+[`dbops.fn_pgtap_scrivi_registro`](/dbzero/dbops/funzioni/fn_pgtap_scrivi_registro) fa lo
+stesso per alcuni registri di `dbops`; quelli il cui testo il proprietario esegue ne restano fuori.
 [`dbops.fn_pgtap_apri_distinta`](/dbzero/dbops/funzioni/fn_pgtap_apri_distinta) apre la
 distinta di cui un test ha bisogno chiamando il building block della nascita, che
 l'applicazione non esegue: la nascita la giudicano comunque i trigger della tabella.
@@ -1156,6 +1269,11 @@ l'amministratore ragiona come sempre, per area, azione e oggetto.
   protegge. La postura si dichiara nel loop dei grant, non con un `REVOKE`
   sparso: l'elenco delle tabelle in sola lettura per l'app e' la lista
   `v_tabelle_sola_lettura_app` del loop;
+* lo schema **`dbops`** e' in sola lettura per intero, tranne le poche tabelle che
+  l'applicazione scrive (`v_dbops_scritte_dall_app` nel loop). I suoi registri dicono al
+  proprietario che cosa eseguire: indici, vincoli, lucchetti di colonna, storico. Chi li
+  scrivesse da applicazione passerebbe a proprietario al primo processo notturno. La
+  regola e' dello schema, quindi un registro nuovo nasce chiuso;
 * dove anche **leggere** e' una strada (i token monouso, `config.token_monouso`),
   l'applicazione non ha nessun privilegio: la lista e' `v_tabelle_nessun_accesso_app`.
   Quello che le serve sapere glielo dice un verbo;
@@ -1687,7 +1805,7 @@ erDiagram
 **Modello identita:**
 
 * **Bridge identita** → `anagrafiche.identita_digitali` (1 auth_user ↔ N vesti attive), con `ruolo_applicativo` per ogni identita e l'azienda sulla veste del cliente; le vesti del cliente sono sotto il perimetro dell'azienda
-* **Bypass SUPER_ADMIN** → binding AD_HOC al profilo `SUPER_ADMIN` (id 9100) + helper `script.fn_is_super_admin`; il resolver ritorna TUTTO su ogni area/azione
+* **Bypass SUPER_ADMIN** → binding AD_HOC al profilo `SUPER_ADMIN` (id 9100) + helper `script.fn_is_super_admin`; il resolver ritorna TUTTO su ogni area a catalogo e accesa, e concede ogni azione non ritirata di quelle aree
 * **Propagazione identita** → `JwtAuditAuthentication` + JWT claim `identita_id`; popola GUC `app.current_identita_id`, `app.ruolo_applicativo`, `app.soggetto_ruolo_id` (tripla tutto-o-niente)
 
 **Override individuali (invariati):**
@@ -1698,13 +1816,13 @@ erDiagram
 
 **Scope dati:**
 
-* **Ambito operatore** → `config.user_emittenti_fiscali` + scope policy `EF_WHITELIST`, **fail-closed**: senza righe non si vede nessun emittente
-* **Ambito cliente e fornitore** → `config.scope_policy` + policy `BA_OWNERSHIP` (i conti del soggetto con l'azienda della veste) / `FORNITORE_OWNERSHIP` (RLS nativa PostgreSQL, no filtro manuale lato BE)
+* **Ambito operatore** → `config.user_emittenti_fiscali` + le policy `rls_<tabella>_ef_whitelist`, **fail-closed**: senza righe non si vede nessun emittente
+* **Ambito cliente e fornitore** → le policy sul perimetro dei conti (i conti del soggetto con l'azienda della veste) e sul soggetto-ruolo del fornitore (RLS nativa PostgreSQL, no filtro manuale lato BE)
 
 **Enforcement:**
 
 * **Permission class API** → `ZeroERPPermission` (admin) / `PortaleBasePermission` (portale) / `ShopPermission` (shop), una per namespace
-* **Ambito dati operatore** → condizione di scope nei repository (`add_emittente_scope_condition`, applica EF_WHITELIST) + RLS sulle tabelle del perimetro
+* **Ambito dati operatore** → condizione di scope nei repository (`add_emittente_scope_condition`, il perimetro degli emittenti) + RLS sulle tabelle del perimetro
 * **Defense-in-depth** → trigger DB + RLS policy + scope functions `script.fn_scope_*`; fail-closed su tripla GUC incoerente
 * **Utenti del database** → quattro utenti tecnici fissi (§7.6), nessuno dei quali scavalca la RLS lavorando per conto di un'azienda
 * **Permesso nella scrittura** → verbi DB con `fn_guard_azione` / `fn_guard_livello` / `fn_guard_livello_area` / `fn_guard_super_admin` nella prima riga; tabelle protette in sola lettura per l'app (loop dei grant); il pannello di configurazione scrive col verbo generico `config.fn_pannello_scrivi`
@@ -1792,11 +1910,18 @@ override ha un motivo»): una voce tolta tiene il suo ultimo motivo nella storia
 Spiegano rifiuti altrimenti incomprensibili, e vale la pena conoscerle prima di
 diagnosticarli:
 
-* **Anti-lockout sull'ultimo `SUPER_ADMIN`.** Il trigger
-  `trgfn_profili_accesso_bindings_guard_ultimo_super_admin` impedisce di disattivare
-  o eliminare l'ultimo binding `SUPER_ADMIN` attivo — errore
-  `E_PROFILO_ULTIMO_SUPER_ADMIN`. Il sistema non resta senza amministratori
-  raggiungibili.
+* **Anti-lockout sull'ultimo `SUPER_ADMIN`.** Il sistema tiene sempre almeno
+  un amministratore **senza scadenza**: una veste `SUPER_ADMIN` utilizzabile
+  oggi, senza data di fine sulla veste e sul rapporto di lavoro, con la
+  credenziale non bloccata. Lo presidiano quattro guard, uno per ogni strada
+  da cui la garanzia si perde (il legame al profilo, la veste, il rapporto di
+  lavoro, il blocco della credenziale): una scrittura che lascerebbe il
+  sistema senza un amministratore così si rifiuta con
+  `E_PROFILO_ULTIMO_SUPER_ADMIN`. Le scritture che migliorano la garanzia
+  passano sempre. La regola per intero sta nella nota
+  [«Resta sempre almeno un SUPER_ADMIN che non scade»](/dbzero/anagrafiche/_ultimo-super-admin)
+  e nella guida [Risorse umane e accessi](/guide/risorse-umane-e-accessi),
+  §«L'ultimo amministratore non scade».
 * **Piu' vesti, un solo accesso.** Un `auth_user` puo' avere insieme un'identita'
   `OPERATORE` e una `CLIENTE` attive (es. un dipendente che e' anche cliente
   B2B della sua azienda), o due vesti `CLIENTE` su due aziende. Il login resta possibile finche' **almeno una** veste e'

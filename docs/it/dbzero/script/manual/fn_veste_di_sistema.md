@@ -1,36 +1,63 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_veste_di_sistema()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_veste_di_sistema`
 
-> **Ultimo aggiornamento**: 11 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) ·
-> [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali)
+> Approfondimento tabelle:
+>
+> * [anagrafiche.identita_digitali](/dbzero/anagrafiche/tabelle/identita_digitali) — il tipo della veste e il flag `tecnica`
+>
+> Approfondimento viste:
+>
+> * [dbops.vw_credenziali_da_sanare](/dbzero/dbops/views/vw_credenziali_da_sanare) — il presidio delle credenziali miste
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) — il tab dell'area «Accessi» di ogni credenziale
+> * [anagrafiche.trgfn_identita_digitali_guard_natura_credenziale](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_natura_credenziale) — persona e macchina non stanno sulla stessa credenziale
+>
+> Guide:
+>
+> * [Risorse umane e accessi](/guide/risorse-umane-e-accessi) — persona o macchina
 
-### 🎯 Scopo
+---
 
-(02-10-2026 — brief `brief-db-be-fe-area-accessi`, R-DB-A1)
+### 🎯 Scopo Principale
 
-**Una veste è di una macchina o di una persona?** `true` se la veste è `API_CLIENT` (un
-sistema terzo, per definizione del tipo) oppure porta il flag `tecnica` (l'utente tecnico
-di un processo automatico). Tutto il resto è una persona: il complemento, non una seconda
-lista.
+Dice se una veste è di una macchina: vero per una veste `API_CLIENT` (un sistema terzo) o col flag `tecnica`
+(l'utente tecnico di un processo automatico). Tutto il resto è una persona: il complemento, non una seconda lista.
 
-⭐ **Perché è una funzione per una riga.** La regola la leggono in tre, e tre copie
-divergerebbero alla prima veste di sistema nuova:
+---
 
-* [script.fn_categorie_accesso](/dbzero/script/funzioni/fn_categorie_accesso) — il tab
-  dell'area «Accessi» in cui sta ogni credenziale;
-* [trgfn_identita_digitali_guard_natura_credenziale](/dbzero/anagrafiche/funzioni/trgfn_identita_digitali_guard_natura_credenziale)
-  — persona e macchina non stanno sulla stessa credenziale;
-* [dbops.vw_credenziali_da_sanare](/dbzero/dbops/views/vw_credenziali_da_sanare) — il presidio.
+### ⭐ Una funzione per una riga, perché la leggono in tre
 
-### Forma
+Tre copie della regola divergerebbero alla prima veste di sistema nuova. La leggono:
 
-Pura sui **valori** (`ruolo_applicativo`, `tecnica`), `IMMUTABLE`, `BEGIN ATOMIC`: si usa
-dentro un trigger `BEFORE ROW` sui valori `NEW` e dentro un aggregato, senza rileggere la
-riga.
+* `script.fn_categorie_accesso` — il tab dell'area «Accessi» in cui sta ogni credenziale;
+* `anagrafiche.trgfn_identita_digitali_guard_natura_credenziale` — persona e macchina non stanno sulla stessa
+  credenziale;
+* `dbops.vw_credenziali_da_sanare` — il presidio.
+
+---
+
+### Lavora sui valori, non sulla riga
+
+Prende il tipo e il flag, non l'id della veste, ed è `IMMUTABLE`: si usa dentro un trigger sui valori nuovi della
+riga e dentro un aggregato, senza rileggere la tabella.
+
+---
 
 ### Test
 
-`db/pgtap/anagrafiche/test-area-accessi-v1.sql` (caso 1).
+* `db/pgtap/anagrafiche/test-area-accessi-v1.sql` — la natura di ogni tipo di veste (caso 1).
+
+---
+
+### Note di migrazione
+
+* 2026-10-02 — nasce come sede unica del predicato persona o macchina.
+
+---
+
+{% include-markdown "signature-core.md" %}

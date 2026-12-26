@@ -20,7 +20,7 @@ AS $function$
 -- Scopo: il riepilogo per area di un insieme di operatori (la pagina della lista):
 --   livello effettivo, override scritti, voci fermate dal tetto d'area
 --   (brief-db-riepilogo-permessi-lista-operatori §3.2). Legge le sedi uniche:
---   fn_resolve_livello_area, vw_override_operatore_area,
+--   fn_get_permessi_effettivi_aree, vw_override_operatore_area,
 --   fn_get_permessi_effettivi_azioni e fn_get_permessi_effettivi_oggetti.
 BEGIN
     RETURN QUERY
@@ -35,6 +35,12 @@ BEGIN
                af.ordinamento AS a_ordinamento, af.codice AS a_codice
           FROM config.aree_funzionali af
          WHERE af.attivo
+    ),
+    livelli AS (
+        -- Il livello effettivo: le righe della sede, una chiamata per operatore.
+        SELECT u.u_id AS v_user, e.area_id AS v_area, e.livello AS v_livello
+          FROM utenti u
+         CROSS JOIN LATERAL script.fn_get_permessi_effettivi_aree(u.u_id) e
     ),
     overrides AS (
         -- §3.1: gli override scritti, per (utente, area).
@@ -63,11 +69,13 @@ BEGIN
     )
     SELECT u.u_id,
            a.a_id,
-           script.fn_resolve_livello_area(u.u_id, a.a_schema),
+           lv.v_livello,
            COALESCE(o.o_n, 0)::integer,
            COALESCE(ln.l_n, 0)::integer
       FROM utenti u
      CROSS JOIN aree a
+      JOIN livelli lv
+        ON lv.v_user = u.u_id AND lv.v_area = a.a_id
       LEFT JOIN overrides o
         ON o.o_user = u.u_id AND o.o_area = a.a_id
       LEFT JOIN limitate_n ln
@@ -77,7 +85,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_permessi_riepilogo_aree(p_auth_user_ids integer[])
-IS 'Il riepilogo permessi per area di un insieme di operatori (gli id della pagina della lista operatori): una riga per (operatore, area attiva), anche a zero override. livello = script.fn_resolve_livello_area; override_count = override scritti (script.vw_override_operatore_area, D-2); voci_limitate = azioni con limitata_da_area (script.fn_get_permessi_effettivi_azioni; un''azione spenta non puo'' esserlo: override e profili ne bloccano la disattivazione) + oggetti con limitato_da_area (script.fn_get_permessi_effettivi_oggetti). Non ricalcola il tetto e non aggiunge rami: super admin, veste spenta e gate di contesto rispondono come le funzioni lette. Duplicati e NULL nell''array si ignorano; array vuoto o NULL -> zero righe. Ordine: operatore, area per ordinamento e codice. plpgsql, STABLE, INVOKER. Brief: brief-db-riepilogo-permessi-lista-operatori §3.2 (2026-10-06).';
+IS 'Il riepilogo permessi per area di un insieme di operatori (gli id della pagina della lista operatori): una riga per (operatore, area accesa), anche a zero override. livello = la colonna livello di script.fn_get_permessi_effettivi_aree, letta una volta per operatore; override_count = override scritti (script.vw_override_operatore_area); voci_limitate = azioni con limitata_da_area (script.fn_get_permessi_effettivi_azioni; un''azione spenta non puo'' esserlo: override e profili ne bloccano la disattivazione) + oggetti con limitato_da_area (script.fn_get_permessi_effettivi_oggetti). Non ricalcola il tetto e non aggiunge rami: super admin, veste spenta e gate di contesto rispondono come le funzioni lette. Duplicati e NULL nell''array si ignorano; array vuoto o NULL -> zero righe. Ordine: operatore, area per ordinamento e codice. plpgsql, STABLE, INVOKER.';
 ```
 
 </div>

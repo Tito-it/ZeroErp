@@ -27,7 +27,9 @@
 #                    una simmetria da sistemare con calma.
 #   3) RADICI      - radici di dominio in cima, che violano la convenzione
 #                    di docs/it/dev/frontend/frontend-standards.md (Multilingua)
-#   4) EMISSIONI DB - chiavi emesse dalle funzioni (label_key/reason_key)
+#   4) EMISSIONI DB - chiavi emesse dalle funzioni (label_key/reason_key/
+#                    avviso_key, e ogni letterale negli spazi di nomi
+#                    `*_reason.` e `*_avviso.`)
 #                    e assenti dai locales: e' la classe di difetto che ha
 #                    colpito offerte e ordini, invisibile dal solo frontend.
 #                    Tre sorgenti, non una: il corpo delle funzioni nella doc
@@ -126,7 +128,10 @@ RE_DINAMICA = re.compile(r"""(?<![\w$])\$?t[em]?\(\s*(?:(['"])[\w.]*\1\s*\+|`[^`
 # quello stato non c'e' nessuna azione da azionare. Senza di lei qui, quelle
 # quattro chiavi sarebbero rimaste invisibili al guard — la stessa classe di
 # difetto che il guard esiste per intercettare.
-_PROP_KEY = "label_key|reason_key|nessuna_azione_key"
+# `avviso_key` (2026-12-23, K-6 di brief-db-fattura-numerata-non-inviata) e' la
+# quarta: la emettono le funzioni degli avvisi, che informano senza fermare
+# (`script.fn_check_fatture_recupero_avvisi`).
+_PROP_KEY = "label_key|reason_key|nessuna_azione_key|avviso_key"
 
 # Chiavi emesse dal DB nelle doc auto-gen delle funzioni.
 # Il valore DEVE contenere un punto e stare sulla stessa riga: senza questi due
@@ -136,6 +141,17 @@ RE_DB_KEY = re.compile(
     rf"""['"](?:{_PROP_KEY})['"][^\S\n]*,[^\S\n]*'(\w+(?:\.\w+)+)'""")
 RE_DB_ASSIGN = re.compile(
     r"""_(?:reason|label|azione)_key\s*:?=\s*'(\w+(?:\.\w+)+)'""")
+# La chiave riconosciuta dal suo SPAZIO DI NOMI, e non dalla proprieta' che la
+# porta (2026-12-23, K-6): un letterale `<area>...<verbo>_reason.<motivo>` o
+# `..._avviso.<nome>`. Serve dove la chiave non sta accanto al nome della
+# proprieta': passata come argomento a un building block che compone il motivo
+# (`script.fn_motivo_fatture_legami_fermano(..., 'vendite.lotti.azione_reason.
+# legami_fermano')`) o tenuta in una costante. Alla nascita vedeva dodici chiavi
+# che le altre due espressioni non guardavano.
+# ⚠️ Il penultimo segmento deve FINIRE per `reason` o `avviso`: un nome di
+#    colonna qualificato (`vendite.fatture.id`) non lo fa.
+RE_DB_SPAZIO = re.compile(
+    r"""'(\w+(?:\.\w+)*\.\w*(?:reason|avviso)\.\w+)'""")
 # Seed CSV: JSON dentro CSV, quindi virgolette raddoppiate.
 RE_SEED_KEY = re.compile(rf'""(?:{_PROP_KEY})""\s*:\s*""(\w+(?:\.\w+)+)""')
 
@@ -277,6 +293,8 @@ def main():
             for m in RE_DB_KEY.finditer(testo):
                 db_keys.setdefault(m.group(1), set()).add(rel)
             for m in RE_DB_ASSIGN.finditer(testo):
+                db_keys.setdefault(m.group(1), set()).add(rel)
+            for m in RE_DB_SPAZIO.finditer(testo):
                 db_keys.setdefault(m.group(1), set()).add(rel)
 
     # Seconda sorgente: i seed. Le label_key delle TRANSIZIONI vivono nel `meta`

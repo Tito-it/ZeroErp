@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_valore_parametro_non_conforme.md" %}
 # ⚙️ Funzione `fn_valore_parametro_non_conforme`
 
 ```sql

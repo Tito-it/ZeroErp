@@ -3,7 +3,7 @@
 // Scaffolding (useSearchTable + ref lista + export + pageActions + onConfigLoaded)
 // centralizzato in useListaConfigurabilePage (estrazione regola del 2,
 // 2026-06-02): qui restano filtri, slot e azioni di riga specifici.
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useClientiStore } from '../stores/clienti'
@@ -30,6 +30,8 @@ import { useInjectBlocked } from '../../core/composables/useReadonlyMode'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 import FiltroToggle from '../../core/components/FiltroToggle.vue'
 import EstensioneDrawerHost from '../../core/components/EstensioneDrawerHost.vue'
+import EmailStoricoDrawer from '../../core/components/EmailStoricoDrawer.vue'
+import { NAV_ICONS } from '../../core/navigation'
 import { useAzioniEstese } from '../../core/composables/useAzioniEstese'
 import { PUNTI_ESTENSIONE } from '../../core/estensioni'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
@@ -48,6 +50,19 @@ const { t } = useI18n()
 // pagina, non un sotto-drawer, quindi non passa dal padre come le altre voci.
 const router = useRouter()
 const store = useClientiStore()
+
+// Le mail mandate al cliente (brief-db-email-documenti-stampati, giro FE): lo
+// storico del registro filtrato sulla controparte, il soggetto-ruolo della
+// riga. Sola lettura, aperta a ogni operatore: le righe le decide la RLS.
+const emailStorico = ref({ visibile: false, soggettoRuoloId: null, controparte: '' })
+
+function apriEmailStorico(riga) {
+  emailStorico.value = {
+    visibile: true,
+    soggettoRuoloId: riga.soggetto_ruolo_id,
+    controparte: riga.ragione_sociale_completa || '',
+  }
+}
 const isBlocked = useInjectBlocked()
 
 const { motivoNascita } = useFigliSoggetto()
@@ -115,6 +130,12 @@ function buildRowActions(data) {
         path: '/vendite/fatture',
         query: { ba: data.billing_account_id, eti: data.ragione_sociale_completa },
       }),
+    },
+    {
+      key: 'email-storico',
+      label: t('core.email_storico.azione'),
+      icon: NAV_ICONS.EMAIL,
+      command: () => apriEmailStorico(data),
     },
   ]
 }
@@ -240,6 +261,12 @@ onMounted(() => {
     </template>
 
     <EstensioneDrawerHost :stato="drawerEsteso" @update:visible="visibileEsteso" />
+
+    <EmailStoricoDrawer
+      v-model:visible="emailStorico.visibile"
+      :soggetto-ruolo-id="emailStorico.soggettoRuoloId"
+      :controparte="emailStorico.controparte"
+    />
 
     <ExportDialog
       v-model:visible="exportDialogVisible"

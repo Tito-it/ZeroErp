@@ -1,77 +1,67 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_utility_tipo_ruolo`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-[`config.utilities_tipi_ruolo`](/dbzero/config/manual/utilities_tipi_ruolo)
-> [`config.utilities`](/dbzero/config/tabelle/utilities)
-> [`config.tipi_ruoli`](/dbzero/config/tabelle/tipi_ruoli)
+> * [config.utilities_tipi_ruolo](/dbzero/config/tabelle/utilities_tipi_ruolo) — la matrice che dice quale tipo di ruolo tratta quale utility
+> * [config.utilities](/dbzero/config/tabelle/utilities) — le utility
+> * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — i tipi di ruolo
+>
+> Approfondimento funzioni:
+>
+> * [script.trgfn_guard_utility_tipo_ruolo_by_cols](/dbzero/script/funzioni/trgfn_guard_utility_tipo_ruolo_by_cols) — il trigger che la chiama sulle tabelle del registro
+> * [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — la tendina, che legge la matrice con la stessa regola
+>
+> Guide:
+>
+> * [Automazione DB](/guide/automazione-db) — il registro che monta il guard utility e tipo di ruolo
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 27-11-2026)
-`script.fn_guard_utility_tipo_ruolo` valida la coerenza tra `utility_id` e `tipo_ruolo_id`: passa solo
-se `config.utilities_tipi_ruolo` ha la coppia con una riga accesa e valida oggi. Un'utility **senza righe**
-non è ammessa per **nessun** tipo di ruolo: la matrice è chiusa, come nella tendina
-`anagrafiche.fn_lookup_utilities_per_ba`.
 
-In caso di mismatch solleva `E_UTILITY_RUOLO_NON_AMMESSO`.
+Rifiuta una coppia utility e tipo di ruolo che la matrice `config.utilities_tipi_ruolo` non ammette. Passa solo se la
+coppia ha una riga accesa e valida alla data operativa.
 
 ---
 
-### Firma
+### La matrice è chiusa
 
-```sql
-script.fn_guard_utility_tipo_ruolo(
-  p_utility_id integer,
-  p_tipo_ruolo_id integer,
-  p_context text default null
-)
-returns void
-```
+* La coppia passa se la matrice ha una riga per quell'utility e quel tipo di ruolo, accesa e valida alla data
+  operativa.
+* Un'utility **senza righe** non è ammessa per **nessun** tipo di ruolo: l'assenza non vuol dire «libero».
+* Una riga spenta o fuori validità non ammette niente.
 
----
+La tendina delle utility di un billing account legge la matrice con la stessa regola, così l'operatore non vede una
+scelta che il guard poi rifiuterebbe.
 
-### Input
-
-* `p_utility_id`: id utility da validare
-* `p_tipo_ruolo_id`: id tipo ruolo da validare
-* `p_context`: contesto chiamante (opzionale, utile nel logging)
-
-Validazione parametri:
-
-* `p_utility_id` deve essere non null e `> 0`
-* `p_tipo_ruolo_id` deve essere non null e `> 0`
+Il contesto passato dal chiamante (di solito tabella e operazione) entra solo nel log dell'errore.
 
 ---
 
-### Logica
+### Codici errore
 
-1. verifica che la coppia (`p_utility_id`, `p_tipo_ruolo_id`) abbia una riga accesa e valida alla data
-   operativa (`script.fn_data_operativa`);
-2. in assenza -> `E_UTILITY_RUOLO_NON_AMMESSO`, anche quando l'utility non ha nessuna riga.
-
----
-
-### Esempi
-
-```sql
--- Caso consentito (il ruolo ha la sua riga per l'utility)
-SELECT script.fn_guard_utility_tipo_ruolo(2, 1, 'billing_account_insert');
-
--- Caso bloccato (nessuna riga per la coppia, anche se l'utility non ne ha nessuna)
-SELECT script.fn_guard_utility_tipo_ruolo(2, 9, 'billing_account_insert');
-```
+* `E_UTILITY_RUOLO_NON_AMMESSO` — la matrice non ammette quel tipo di ruolo per l'utility, anche quando l'utility non
+  ha nessuna riga.
+* `E_ERRORE_PARAMETRI` — utility o tipo di ruolo mancanti o non positivi (tecnico).
 
 ---
 
-### Note di utilizzo
+### Test
 
-Funzione pensata per essere richiamata da trigger/servizi nei punti con entrambi i dati disponibili:
+* `db/pgtap/script/test-guard-utility-tipo-ruolo.sql` — l'utility senza matrice rifiutata, il ruolo ammesso, quello
+  non ammesso, la riga spenta e quella fuori validità.
+* `db/pgtap/dbops/test-automazione-guard-utility-tipo-ruolo.sql` — il guard montato dal registro.
 
-* `utility_id`
-* `soggetto_ruolo_id` (da cui ricavare `tipo_ruolo_id`)
+---
+
+### Note di migrazione
+
+* 2026-11-27 — la matrice diventa chiusa: un'utility senza righe, che prima passava per ogni tipo di ruolo, non passa
+  per nessuno.
 
 ---
 

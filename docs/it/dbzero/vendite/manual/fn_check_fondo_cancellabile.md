@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_check_fondo_cancellabile`
 
-> **Ultimo aggiornamento**: 25 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -142,7 +142,7 @@ toccasse una figlia congelata, il fondo resterebbe dov'è e il diario lo direbbe
 > `pagamenti.vendite_contabili` e `vendite_contabili_righe` hanno la row
 > security, quindi in teoria un chiamante che vede l'atto ma non la sua distinta
 > non vedrebbe `CONTABILE_CHIUSA`. Nel percorso reale non succede — la policy
-> delle righe ammette anche `fn_scope_ef_whitelist_via_fattura`, e la riga del
+> delle righe ammette anche l'emittente della fattura (risolutore, modo `fattura`), e la riga del
 > fondo porta la fattura sorgente — e comunque **la FK è la rete**: la
 > cancellazione fallirebbe forte su `fk_vendite_contabili_righe_fondo_source`
 > invece di riuscire in silenzio.

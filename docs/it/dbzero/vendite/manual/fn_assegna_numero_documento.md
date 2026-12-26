@@ -11,7 +11,7 @@
 
 ### 🎯 Scopo Principale
 
-(rev 2026-08-31, sera)
+(rev 2026-12-21)
 
 **I sei passi che ogni documento numerato su un registro deve fare, in una sede
 sola.** Restituisce registro, anno, progressivo, numero composto e serie risolta.
@@ -21,7 +21,25 @@ sola.** Restituisce registro, anno, progressivo, numero composto e serie risolta
 3. risolve la **serie** — quella del documento, poi quella del registro, poi vuota;
 4. chiede il **progressivo** al motore dei contatori, sotto lock;
 5. legge la **forma** dal registro: prefisso, suffisso, quante cifre;
-6. **compone** la stringa.
+6. **compone** la stringa, se il progressivo sta nelle cifre.
+
+---
+
+### ⛔ Il progressivo che non sta nelle cifre ferma
+
+La composizione completa il progressivo con gli zeri davanti, e una cifra in più la
+**taglia**: con sette cifre, dopo `9999999` uscirebbe `1000000`, un numero già
+consegnato a un altro documento. Per questo, prima di comporre, la funzione confronta
+le cifre del progressivo con `lunghezza_numero` del registro e, se non stanno, solleva
+`E_NUMERO_DOCUMENTO_CIFRE_ESAURITE` col codice del registro, il numero raggiunto e le
+cifre previste. È la stessa regola del generatore dei codici automatici.
+
+L'errore annulla l'operazione intera, e con lei il passo del contatore: il numero non
+si consuma. Un registro con zero cifre si ferma al primo numero.
+
+⭐ La via d'uscita è aumentare le cifre del registro, che è ammesso anche dopo il primo
+numero ([script.fn_check_registro_forma_modificabile](/dbzero/script/manual/fn_check_registro_forma_modificabile)):
+i numeri nuovi hanno una cifra in più e non uguagliano quelli già consegnati.
 
 ---
 
@@ -94,8 +112,7 @@ diversa. La lezione operativa sta nella guida, §9.
 
 * usa l'**involucro** che risolve il registro, non il lettore: qui si scrive, e un
   emittente senza registro deve **fermare**, non ripiegare;
-* è `SECURITY DEFINER` perché legge il registro e chi la chiama è un trigger che
-  gira sotto RLS.
+* è `SECURITY INVOKER`: legge il registro e i suoi contatori, che non hanno la RLS.
 
 ---
 

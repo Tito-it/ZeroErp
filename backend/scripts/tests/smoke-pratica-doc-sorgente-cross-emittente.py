@@ -65,8 +65,8 @@
 # ⛔ DAL 2026-09-10 LO SPECCHIO NON E' PIU' OSSERVABILE, ed e' un fatto del
 # modello, non dello smoke: il changeSet `20260910-02` (gemello DB §D2, «il
 # dominio documento e' protetto fino ai satelliti») ha messo la RLS su
-# `pratiche.pratiche_sorgenti` (`rls_pratiche_sorgenti_ef_whitelist`, via
-# `fn_scope_ef_whitelist_via_pratica`). Chi legge dall'emittente estraneo non
+# `pratiche.pratiche_sorgenti` (`rls_pratiche_sorgenti_ef_whitelist`, con
+# l'emittente della pratica). Chi legge dall'emittente estraneo non
 # vede i LINK della pratica, quindi la vista non ha piu' niente su cui
 # scegliere: risponde NULL. Il test 6 pretende ora quel NULL — la proprieta'
 # piu' forte: il perimetro si chiude sul link, non solo nel consumatore.

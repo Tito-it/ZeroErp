@@ -17,7 +17,7 @@ obsoleto»), e i casi del §1 si risolvono col ritiro del padre. Nessun changeSe
 **Da committare:** questo brief, archiviato; la guida dei conti bancari; il brief nuovo del ritiro del conto; il
 brief del reseller (D-R-4).
 
-> **Brief vicini verificati:** [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) D-R-4 (la stessa domanda per il legame
+> **Brief vicini verificati:** [brief-db-reseller](brief-db-reseller.md) D-R-4 (la stessa domanda per il legame
 > reseller–BA: si decide qui, e il reseller ne prende l'esito); [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md)
 > §25.7 D-T8c-9 (il vettore del DDT, risolto con un'eccezione: «la bolla è storia») e §25.10 D-T8a-12; in
 > `work-done/` [brief-db-revisione-catalogo](brief-db-revisione-catalogo.md) Q31 e Q35 (§4.1).
@@ -165,6 +165,6 @@ un padre che per il modello «non esiste più». La strada «per tutte le coppie
   ragione (la regola di `attivo`) e il rimedio (un legame vero si chiude e resta; si toglie solo se è un errore);
   fra «Che cosa il database non tiene» resta il limite vero, «un conto chiuso non si ritira».
 * **Il soggetto** con un conto storico: niente da costruire (un soggetto con dei ruoli non si spegne comunque).
-* **Il reseller:** D-R-4 di [brief-db-reseller](../../work-in-progress/brief-db-reseller.md) prende l'esito «sì, un legame
+* **Il reseller:** D-R-4 di [brief-db-reseller](brief-db-reseller.md) prende l'esito «sì, un legame
   chiuso ferma lo spegnimento»; il ritiro del reseller resta una domanda del suo brief.
 * Nessun changeSet e nessun pgTAP: la suite intera alla chiusura non serve.

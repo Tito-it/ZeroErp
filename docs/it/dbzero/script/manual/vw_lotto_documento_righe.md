@@ -1,96 +1,72 @@
 ## 📘 Documentazione Concettuale – Vista `script.vw_lotto_documento_righe`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Approfondimento tabelle:**
+> Approfondimento tabelle:
 >
-• [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture)
-> • [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili)
-> • [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita)
+> * [vendite.fatturazione_lotti_fatture](/dbzero/vendite/tabelle/fatturazione_lotti_fatture) — le fatture di un lotto, il perimetro della vista
+> * [vendite.fatture_righe](/dbzero/vendite/tabelle/fatture_righe) — le righe delle bozze
+> * [vendite.attivita_fatturabili](/dbzero/vendite/tabelle/attivita_fatturabili) — il legame fra una riga di fattura e la riga di commessa
+> * [vendite.commesse_attivita](/dbzero/vendite/tabelle/commesse_attivita) — la riga di commessa, che porta la sorgente del documento
 >
-**Approfondimento funzioni:**
+> Approfondimento funzioni:
 >
-• [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key)
-> • [script.fn_gruppi_trascinati_da_uscita](/dbzero/script/funzioni/fn_gruppi_trascinati_da_uscita)
-> • [vendite.fn_escludi_documento_da_giro](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro)
+> * [vendite.fn_gruppo_fatturabile_key_di_attivita](/dbzero/vendite/funzioni/fn_gruppo_fatturabile_key_di_attivita) — la chiave del documento, dalla riga di commessa
+> * [vendite.fn_escludi_documento_da_giro](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro) — la legge dal documento verso le bozze
+> * [script.fn_gruppi_trascinati_da_uscita](/dbzero/script/funzioni/fn_gruppi_trascinati_da_uscita) — la legge dalla bozza verso i documenti
 
 ---
 
 ### 🎯 Scopo Principale
-(latest review 2026-09-08)
 
-Dice **quale bozza di un lotto contiene righe di quale documento**: la terna
-*(lotto, fattura, documento)*, senza ripetizioni.
+Dice quale bozza di un lotto contiene righe di quale documento: la terna lotto, fattura, chiave del documento, senza
+ripetizioni.
 
-Serve a rispondere a una domanda che una fattura da sola non sa risolvere:
-*se tolgo questo documento dal giro, che cosa viene via insieme a lui?*
-
----
-
-### Perché è una vista e non due query
-
-La stessa relazione si legge nei **due versi**, e da due punti diversi:
-
-| Chi chiede | Che cosa vuole sapere |
-| --- | --- |
-| [`vendite.fn_escludi_documento_da_giro`](/dbzero/vendite/funzioni/fn_escludi_documento_da_giro) | *questo documento quali bozze tocca?* — per cancellarle |
-| [`script.fn_gruppi_trascinati_da_uscita`](/dbzero/script/funzioni/fn_gruppi_trascinati_da_uscita) | *questa bozza quali documenti contiene?* — per dire chi viene trascinato |
-
-Scritti separatamente sarebbero **due catene da tenere allineate a mano**. E
-questa catena è facile da sbagliare — vedi qui sotto.
+Risponde a una domanda che una fattura da sola non sa risolvere: se tolgo questo documento dal giro, che cosa viene via
+insieme a lui?
 
 ---
 
-### 🔴 La trappola: da dove si legge il documento
+### Una relazione, letta nei due versi
 
-La chiave del documento **non** si calcola su `vendite.attivita_fatturabili`.
+La stessa relazione serve da due punti diversi:
 
-Lì la sorgente è la **commessa** (l'attività nasce *dalla* commessa) e
-l'identificativo è un valore derivato: calcolando la chiave da quelle colonne si
-ottengono chiavi del tipo `COMMESSA:<valore derivato>` che **non corrispondono a
-nessun documento** del perimetro di un lotto.
+* `vendite.fn_escludi_documento_da_giro` chiede quali bozze tocca un documento, per cancellarle;
+* `script.fn_gruppi_trascinati_da_uscita` chiede quali documenti contiene una bozza, per dire chi viene trascinato.
 
-⭐ Il legame giusto è **diretto e già scritto**: `attivita_fatturabili` porta il
-riferimento alla riga di commessa da cui è nata, e *quella* riga porta la
-sorgente del **documento** (l'ordine, il preventivo, il DDT…). È da lì che si
-costruisce la chiave, con
-[`vendite.fn_build_gruppo_fatturabile_key`](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key).
+Scritte separatamente sarebbero due catene da tenere allineate a mano. La vista è la catena unica.
 
-> ⚠️ Misurato il 2026-09-08: calcolando la chiave dal posto sbagliato le
-> corrispondenze col perimetro di un lotto noto erano **zero su quattro**; dal
-> posto giusto, **quattro su quattro**.
+---
+
+### ⛔ Il documento si legge dalla riga di commessa
+
+La chiave del documento non si calcola dalla riga di `vendite.attivita_fatturabili`: lì la sorgente è la commessa, da
+cui l'attività nasce, e la chiave che ne verrebbe non corrisponde a nessun documento del lotto.
+
+Il legame giusto è diretto: l'attività porta la riga di commessa da cui è nata, e quella riga porta la sorgente del
+documento (l'ordine, il preventivo, il DDT…). La chiave la calcola `vendite.fn_gruppo_fatturabile_key_di_attivita` dal
+tipo, dalla chiave del push e dalla commessa della riga: è la stessa funzione che usano le viste di emissione e di
+competenza, così la chiave è uguale ovunque. Una riga di commessa senza documento (oneri, rettifiche) ha una chiave
+propria della commessa.
 
 ---
 
 ### Due cose sul perimetro
 
-* **Si guarda solo dentro un lotto.** Le fatture arrivano dal legame
-  lotto-fatture: una fattura di un **altro** lotto che contenesse lo stesso
-  documento non viene toccata dall'uscita, e nominarla prometterebbe un effetto
-  che non c'è.
-* **La vista rispetta i permessi di chi legge** (`security_invoker`): le righe di
-  commessa hanno il filtro di perimetro emittente, e il collegamento alla
-  commessa **è** il perimetro.
+* **Si guarda solo dentro un lotto.** Le fatture arrivano dal legame lotto-fatture: una fattura di un altro lotto che
+  contenesse lo stesso documento non viene toccata dall'uscita, e nominarla prometterebbe un effetto che non c'è.
+* **La vista rispetta i permessi di chi legge** (`security_invoker`): le righe di commessa hanno il filtro di perimetro
+  emittente, e il collegamento alla commessa è il perimetro.
 
 ---
 
-### Esempio d'uso
+### Note di migrazione
 
-```sql
--- Le bozze del lotto 11221 che contengono righe di questo documento
-SELECT DISTINCT fattura_id
-  FROM script.vw_lotto_documento_righe
- WHERE lotto_id   = 11221
-   AND gruppo_key = 'ORDINE_VENDITA:01a06ce4-b46a-7a49-a72f-c07c29de47bb';
-
--- Quanti documenti diversi copre ciascuna bozza del lotto
-SELECT fattura_id, count(*) AS documenti
-  FROM script.vw_lotto_documento_righe
- WHERE lotto_id = 11221
- GROUP BY fattura_id;
-```
-
-> Piano e decisioni: `docs/it/dev/work-done/2026/brief-db-uscita-documento-dal-giro.md`.
+* 2026-09-08 — nasce con l'uscita di un documento dal giro di fatturazione.
+* La chiave passa poi a `vendite.fn_gruppo_fatturabile_key_di_attivita`, l'ingresso unico della chiave di gruppo a
+  partire da una riga di commessa; prima la vista chiamava direttamente il costruttore della chiave.
 
 ---
 

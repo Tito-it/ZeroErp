@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_cambio_natura`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -54,9 +54,9 @@ insieme. Il guard non cambia la riga.
 
 ### ⚠️ Che cosa oggi non copre
 
-* **Il passaggio per la natura vuota.** Il guard scatta a ogni cambio, ma la regola non guarda né la
-  macro-tipologia né i documenti quando la natura di partenza è vuota: un soggetto portato prima a nessuna
-  natura e poi a una natura di un'altra famiglia passa i due controlli che dovrebbero essere definitivi.
+* **La prima natura di chi non ne ha mai avuta una.** La regola non guarda né la macro-tipologia né i documenti
+  quando la natura di partenza è vuota. Una natura scritta non si svuota, quindi non è una strada per cambiare
+  famiglia in due salvataggi.
 
 ---
 

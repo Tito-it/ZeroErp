@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL RIPIEGO SI DICHIARA SU OGNI SLOT, NON SOLO SU QUELLO DI DEFAULT
+#   config.tipi_indirizzi_allowed
+#   Brief: brief-db-revisione-script, Q-S-6 (D-IN-2, Tid 2026-12-25).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Per l'anagrafica di un cliente il domicilio fiscale vale quando manca la
+#   fatturazione (config.tipi_ruolo_tipi_indirizzo, il ripiego dell'obbligatorio);
+#   la fattura non poteva dirlo, perche' il CHECK ammetteva il ripiego solo sullo
+#   slot di default e la fattura non ne ha uno: ha piu' slot, e li risolve tutti.
+#   Un cliente accettato dall'anagrafica non si fatturava.
+#   Il ripiego e' una proprieta' dello slot; quale slot si riempia da solo e'
+#   un'altra cosa. Resta il CHECK che lo vuole diverso dal tipo dello slot.
+#   Seme: la riga FATTURA x FATT del CSV del mirror 20260711-18.
+#
+#   Rollback: toglie i ripieghi che il CHECK rifiuterebbe, e lo rimette.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261224-55-alter-tipi-indirizzi-allowed-ripiego-su-ogni-slot-mctit.yaml
+
+  - changeSet:
+      id: 20261224-55-alter-tipi-indirizzi-allowed-ripiego-su-ogni-slot
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.tipi_indirizzi_allowed: via il CHECK che ammette il ripiego solo sullo slot di default.
+        Brief: brief-db-revisione-script, Q-S-6 (D-IN-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE config.tipi_indirizzi_allowed
+                  DROP CONSTRAINT chk_tipi_indirizzi_allowed_ripiego_solo_slot;
+
+              COMMENT ON COLUMN config.tipi_indirizzi_allowed.ripiego_tipo_indirizzo_id IS
+                  'Tipo d''ANAGRAFICA da cui prendere lo slot se il cliente non ha quello dello slot (per la Consegna di un documento: la Fatturazione; per la Fatturazione della fattura: il Domicilio fiscale). Un livello solo, su qualunque slot, diverso dal tipo dello slot (chk_tipi_indirizzi_allowed_ripiego_diverso). Non e'' uno slot del documento: puo'' non essere ammesso nell''ambito. Lo legge script.fn_resolve_indirizzo_slot.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il CHECK rifiuterebbe i ripieghi scritti fuori dallo slot di default.
+              UPDATE config.tipi_indirizzi_allowed
+                 SET ripiego_tipo_indirizzo_id = NULL
+               WHERE NOT slot_default
+                 AND ripiego_tipo_indirizzo_id IS NOT NULL;
+
+              ALTER TABLE config.tipi_indirizzi_allowed
+                  ADD CONSTRAINT chk_tipi_indirizzi_allowed_ripiego_solo_slot
+                      CHECK (ripiego_tipo_indirizzo_id IS NULL OR slot_default);
+
+              COMMENT ON COLUMN config.tipi_indirizzi_allowed.ripiego_tipo_indirizzo_id IS
+                  'Tipo d''ANAGRAFICA da cui prendere lo slot di default se il cliente non ha quello dello slot (per la Consegna: la Fatturazione). Un livello solo, solo sullo slot di default, diverso dal tipo dello slot. Non e'' uno slot del documento: non deve essere ammesso nell''ambito. Brief: brief-db-indirizzi-documento-seguono-il-cliente (§7.2 a).';

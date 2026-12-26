@@ -28,7 +28,7 @@
 --  13) ⛔ SCRITTURA: A non puo' appendere un diario alla riga di commessa di B
 --  14) ⛔ SCRITTURA: ne' un consumo al billing account di B
 --  15) ⛔ senza veste applicativa: fail-closed su tutte e quattro
---  16) ⭐ l'adattatore `_via_commessa_attivita` dice il vero nei due versi
+--  16) ⭐ la risalita `commessa_attivita` del risolutore dice il vero nei due versi
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⛔ IL DIFETTO CHE QUESTO FILE CHIUDE, e qui il contenuto e' IL LAVORO.
@@ -404,13 +404,13 @@ BEGIN
         PERFORM set_config('pgtap.scr_cons', 'RIFIUTATA', true);
     END;
 
-    -- ⭐ L'adattatore nuovo nei due versi: e' l'unica prova che distingue
-    --   `_via_commessa_attivita` da `_via_commessa`, che ha la stessa firma.
+    -- ⭐ La risalita nei due versi, chiesta al risolutore: e' l'unica prova che
+    --   distingue `commessa_attivita` da `commessa`, che ha la stessa chiave bigint.
     PERFORM set_config('pgtap.adattatore',
-        CASE WHEN     script.fn_scope_ef_whitelist_via_commessa_attivita(
-                          v_a.auth_user_id, v_a.commessa_attivita_id)
-              AND NOT script.fn_scope_ef_whitelist_via_commessa_attivita(
-                          v_a.auth_user_id, v_b.commessa_attivita_id)
+        CASE WHEN     script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('commessa_attivita', v_a.commessa_attivita_id))
+              AND NOT script.fn_check_user_emittente_scope(v_a.auth_user_id,
+                  script.fn_resolve_emittente_fiscale_id('commessa_attivita', v_b.commessa_attivita_id))
              THEN 'CORRETTO' ELSE 'SBAGLIATO' END, true);
 
     -- ⛔ Nessuna veste: fail-closed su tutte e quattro.
@@ -465,7 +465,7 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '15. senza veste applicativa nessuna delle quattro risponde: fail-closed');
 
 SELECT is(current_setting('pgtap.adattatore', true), 'CORRETTO',
-          '16. l''adattatore _via_commessa_attivita dice il vero: la propria riga si'', quella di B no');
+          '16. la risalita dalla riga di commessa dice il vero: la propria riga si'', quella di B no');
 
 SELECT * FROM finish();
 

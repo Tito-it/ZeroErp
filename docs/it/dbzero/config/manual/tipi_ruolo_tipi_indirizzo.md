@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.tipi_ruolo_tipi_indirizzo`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -17,7 +17,7 @@
 **Funzioni / trigger collegati:**
 >
 [`anagrafiche.trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo`](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo)   
-> [`script.fn_get_indirizzo`](/dbzero/script/funzioni/fn_get_indirizzo)    
+> [`anagrafiche.fn_indirizzi_obbligatori_ruolo`](/dbzero/anagrafiche/funzioni/fn_indirizzi_obbligatori_ruolo)
 
 ---
 ### 🎯 Scopo Principale
@@ -36,7 +36,7 @@ In pratica, è il punto in cui dichiari:
 Questa tabella governa quindi:
 
 * la **validazione** degli indirizzi (`anagrafiche.indirizzi`) tramite trigger *guard*,
-* la **logica di fallback** utilizzata da funzioni di lookup come `script.fn_get_indirizzo`.
+* il **ripiego** degli obbligatori: con quale altro tipo si soddisfa una riga obbligatoria.
 
 ---
 
@@ -115,30 +115,17 @@ che blocca l’inserimento/update di indirizzi non coerenti con la matrice.
 
 ---
 
- **2️⃣ Fallback tra tipi indirizzo**
+ **2️⃣ Il ripiego di un obbligatorio**
 
-La colonna `fallback_tipo_indirizzo_id` permette di definire **una catena di fallback** per i casi in cui **manca l’indirizzo del tipo richiesto**.
+`fallback_tipo_indirizzo_id` dice con quale altro tipo si soddisfa una riga **obbligatoria**: chi ha un indirizzo del
+ripiego ha soddisfatto la riga quanto chi ha quello del tipo. Per il ruolo cliente la fatturazione è
+obbligatoria col ripiego del domicilio fiscale: un cliente col solo domicilio fiscale è completo.
 
-Esempio tipico per il ruolo **Gestore (GE)**:
+Il ripiego è uno solo e non si concatena. Lo leggono i guard degli indirizzi obbligatori e le funzioni che li scrivono.
 
-| tipo_ruolo | tipo_indirizzo | obbligatorio | fallback_tipo_indirizzo |
-| ---------- | -------------- | ------------ | ----------------------- |
-| GE         | SEDELEG        | TRUE         | NULL                    |
-| GE         | SEDEOP         | FALSE        | SEDELEG                 |
-| GE         | FATT           | TRUE         | NULL                    |
-| GE         | FORNITURA      | FALSE        | SEDEOP                  |
-
-Con questa configurazione:
-
-* se chiedi **SEDEOP** e non esiste un indirizzo SEDEOP,
-
-  * la funzione `script.fn_get_indirizzo` sa che può usare **SEDELEG** come sostituto;
-* se chiedi **FORNITURA** e non esiste,
-
-  * può provare prima **FORNITURA**, poi **SEDEOP**, che a sua volta può cadere su **SEDELEG**, in base alla logica implementata.
-
-> La logica di fallback **non** è nel trigger, ma nelle funzioni di lookup/servizio
-> (es. `script.fn_get_indirizzo`), che leggono la configurazione dalla matrice.
+⚠️ Il ripiego **non** dice quale indirizzo usare quando se ne cerca uno: quello lo sceglie `script.fn_trova_indirizzo`
+fra i tipi che chi chiama dichiara, e per i documenti il ripiego di ogni slot sta in `config.tipi_indirizzi_allowed`. Un
+ripiego scritto su una riga **non obbligatoria** non lo legge nessuno.
 
 ---
 

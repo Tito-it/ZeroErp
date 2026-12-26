@@ -1,0 +1,49 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Tre commenti che davano il recupero dei numeri come sola strada
+#   vendite.tipi_legami_fattura.chi_disfa, documenti.fn_documento_generato_superato
+#   e documenti.documenti_generati_eventi.evento_tipo.
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.1 e §7.10.
+#   La correzione di una fattura numerata toglie anche lei plafond e tentativo
+#   SDI da inviare, e segna superato il PDF. Il numero invece lo toglie ancora
+#   solo il recupero. Cambiano i soli COMMENT.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261226-41-comment-recupero-non-piu-sola-strada-mctit.yaml
+
+  - changeSet:
+      id: 20261226-41-comment-recupero-non-piu-sola-strada
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I COMMENT di tre oggetti nominano anche la correzione di una fattura numerata, accanto al
+        recupero dei numeri. Brief: brief-db-be-correzione-fattura-numerata, §7.1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN vendite.tipi_legami_fattura.chi_disfa IS
+                  'FATTURA: segue la fattura, va via con lei o lo rifa'' il passo che lo genera. PULIZIA: lo toglie la pulizia comune dei verbi d''uscita dal lotto. RECUPERO: non lo toglie la pulizia, lo toglie la procedura di recupero dei numeri; la correzione di una fattura numerata segue la stessa regola, ma il numero lo tiene. CONTROPARTE: lo disfa la fattura dall''altra parte del legame; se e'' nello stesso gruppo che si sta disfacendo va via con lei, se e'' fuori ferma. NESSUNO: non si disfa da qui, ha il suo verbo, e finche'' c''e'' ferma.';
+
+              COMMENT ON FUNCTION documenti.fn_documento_generato_superato(documenti.documenti_generati.id%TYPE) IS
+                  'Vero se il documento generato e'' superato: ha un evento SUPERATO in documenti.documenti_generati_eventi. Lo scrivono due procedure sulle stampe delle fatture: il recupero dei numeri (vendite.fn_recupera_numeri_fatture), perche'' il file porta un numero che la fattura non ha piu'', e l''apertura di una correzione (vendite.fn_apri_correzione_fattura), perche'' il numero e'' lo stesso ma il contenuto no. L''evento non si toglie: una stampa superata lo resta, e la fattura si stampa di nuovo. Una stampa superata non si spedisce per email (script.fn_motivo_stampa_non_spedibile). Id nullo o documento senza eventi: falso. STABLE, SECURITY INVOKER: vede gli eventi che la RLS di chi chiama mostra, e un guard che decide su questa risposta la chiede da proprietario.';
+
+              COMMENT ON COLUMN documenti.documenti_generati_eventi.evento_tipo IS
+                  'Il tipo di evento, dal vocabolario chiuso di chk_documenti_generati_eventi_evento_tipo: GENERATO (la stampa nasce), SCARICATO, ALLEGATO_AGGIUNTO (un file accessorio aggiunto dopo l''emissione), RISTAMPA_FEDELE (il PDF riprodotto dallo snapshot congelato: non e'' un''emissione, non crea una stampa), INVIATO_EMAIL (un invio per posta che porta un file della stampa e'' arrivato al suo esito: OK spedito, WARN simulato, KO fallito), SUPERATO (la stampa non rappresenta piu'' il suo documento: il recupero ha liberato il numero della fattura, o una correzione ne cambia il contenuto; nel detail il recupero o la correzione, la fattura e il numero che portava). Un file orfano nello storage non ha una stampa a cui appartenere: non e'' un evento, sta nel log.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: cambiano i soli commenti.
+              SELECT 1;

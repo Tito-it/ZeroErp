@@ -1,129 +1,90 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_stato_testata_documento`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> [vendite.trgfn_dlt_block_ordrig_ddtrig](/dbzero/vendite/funzioni/trgfn_dlt_block_ordrig_ddtrig) — il motivo per cui esiste (l'etichetta per i legami a valle)
-> [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — il building block delle righe, dal 2026-09-22 il consumatore principale (tre documenti)
-> [vendite.contratti](/dbzero/vendite/tabelle/contratti) — terzo tipo, `CONTRATTO` (rev 2026-09-22)
-> [vendite.trgfn_doc_guard_delete_solo_bozza](/dbzero/vendite/funzioni/trgfn_doc_guard_delete_solo_bozza) — il guard gemello, sulla testata: dal 2026-11-07 ne legge stato ed etichetta (ordine, DDT, reso, contratto, bozza email)
-> [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — il lettore gemello: dalla riga alla testata, per le tabelle nipoti (dal 2026-10-05)
-> [vendite.ddt](/dbzero/vendite/tabelle/ddt)
-> [vendite.ordini](/dbzero/vendite/tabelle/ordini)
+> Approfondimento tabelle:
+>
+> * [config.sorgenti](/dbzero/config/tabelle/sorgenti) — per ogni codice di documento la testata, la parola con cui si chiama e la colonna del numero
+>
+> Approfondimento funzioni:
+>
+> * [vendite.trgfn_doc_righe_lock_fuori_bozza](/dbzero/vendite/funzioni/trgfn_doc_righe_lock_fuori_bozza) — il blocco delle righe fuori bozza, il consumatore principale
+> * [vendite.trgfn_doc_guard_delete_solo_bozza](/dbzero/vendite/funzioni/trgfn_doc_guard_delete_solo_bozza) — il guard della cancellazione della testata, che ne legge stato ed etichetta
+> * [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — il lettore gemello: dalla riga alla testata, per le tabelle nipoti
+> * [script.fn_doc_stato_modello](/dbzero/script/funzioni/fn_doc_stato_modello) — la mappa del modello, da cui legge colonna di stato e vocabolario della testata
+> * [script.fn_doc_etichetta](/dbzero/script/funzioni/fn_doc_etichetta) — l'etichetta per un messaggio, anche quando la testata non c'è
+>
+> Guide:
+>
+> * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — fuori dalla bozza il documento è fermo
 
 ---
 
 ### 🎯 Scopo Principale
 
-**Rispondere a una domanda sola: la testata di questo documento esiste ancora, e
-in che stato è?**
+Risponde a una domanda sola, senza passare dalla RLS: la testata di questo documento esiste ancora, e in che stato è?
 
-Serve ai guard di documento — quello di cancellazione delle righe, e dal 22
-settembre il building block «le righe si toccano solo in bozza» — che su
-quella risposta decidono. Non scrive, non solleva sul caso normale, e legge due
-colonne.
+Restituisce lo stato (il codice interno), l'etichetta che l'operatore legge nei messaggi e se la testata è nata nella transazione corrente. Il documento si sceglie col codice della sorgente; c'è anche la bozza di una mail.
 
-```sql
--- il caso normale
-SELECT * FROM script.fn_get_stato_testata_documento('DDT', 4711);
---  stato  |     etichetta
--- --------+--------------------
---  DRAFT  | DDT 2026/00123
-
--- e il caso che conta: nessuna riga, non un NULL
-SELECT count(*) FROM script.fn_get_stato_testata_documento('DDT', 999999999);
---  0
-```
+Non ha un elenco suo di documenti: la testata, la parola e la colonna del numero le legge da `config.sorgenti`, la colonna di stato e il vocabolario dalla mappa del modello. Un documento che entra nei due cataloghi si legge da qui senza toccare la funzione.
 
 ---
 
-### Il contratto
+### Il contratto: zero righe vuol dire «non c'è»
 
-| Esito | Significato |
-| --- | --- |
-| **zero righe** | la testata **non esiste** |
-| **una riga** | `stato` = il `codice_interno` dello stato · `etichetta` = la frase che l'operatore legge |
+* **Zero righe**: la testata non esiste (cancellata, o mai esistita). Il chiamante lo tratta come una cancellazione a cascata.
+* **Una riga**: la testata c'è. Lo stato è obbligatorio su ogni testata e la chiave esterna garantisce la riga di stato, quindi se la testata c'è lo stato non è mai vuoto: l'assenza di riga è un segnale, non un'ambiguità.
 
-⚠️ **L'assenza di riga è un segnale, non un'ambiguità.** Lo stato è `NOT NULL` su
-entrambe le testate e la chiave esterna verso `config.stati_doc_*` garantisce la
-riga di stato: se la testata c'è, `stato` non è mai vuoto. Il chiamante può
-quindi leggere «zero righe» come **«la testata non c'è più»** senza dover
-distinguere un `NULL` da un vuoto.
-
-Tipi di documento ammessi: `DDT`, `ORDINE` e — dal 2026-09-22, per le righe di
-contratto — `CONTRATTO` (`vendite.contratti` → `config.stati_doc_contratti`,
-etichetta «Contratto <numero>»); poi `EMAIL_BOZZA`, `RESO` e — dal 2026-10-04,
-per le righe dell'offerta — `OFFERTA` (`vendite.offerte_commerciali` →
-`config.stati_doc_offerte`, etichetta «Offerta <codice>»). L'etichetta
-dell'offerta la usa anche il messaggio dell'aggiunta fuori listino, che nomina
-il documento. Dal 2026-10-08, per i componenti del preventivo, `PREVENTIVO`
-(`vendite.preventivi` → `config.stati_doc_preventivi`, etichetta «Preventivo
-<numero> rev. <rev>»: le revisioni hanno lo stesso numero, e senza la revisione
-la frase non dice quale documento è fermo). Dal 2026-10-12, per l'annullo con
-legami della commessa (brief-db-annullo-a-valle-riapre-a-monte), `COMMESSA`
-(`vendite.commesse` → `vendite.stati_commessa`, etichetta «Commessa <codice>»):
-senza, l'avviso e la conferma dicevano «COMMESSA #id». Qualunque altro valore non è un dato sbagliato,
-è un **chiamante rotto**: `E_DOC_TIPO_NON_GESTITO`, classe `TECNICO`.
+Un id vuoto o non positivo non trova e basta: zero righe è già la risposta giusta. Solleva solo su un codice che non è una sorgente, o la cui testata non sta nella mappa del modello, l'unico caso in cui il chiamante ha sbagliato a chiamare e non a cercare.
 
 ---
 
-### ⛔ Perché `SECURITY DEFINER`: «non c'è» e «non lo vedo» non devono coincidere
+### ⛔ Perché gira coi diritti del proprietario: «non c'è» e «non lo vedo» non coincidono
 
-Quando è nata (2026-08-26) le testate avevano la RLS e le righe no: un chiamante
-fuori perimetro raggiungeva la **riga** senza vedere la sua **testata**. Dal
-22-09 anche le righe hanno le policy (`ddt_righe`, `ordini_righe`,
-`contratti_righe`, letto dal catalogo), ma il perno non cambia: un guard di riga
-che leggesse la testata sotto policy, in qualunque caso in cui la riga è
-raggiungibile e la testata no, tornerebbe zero righe e leggerebbe «la testata
-non c'è più» — cioè **lascerebbe passare proprio chi sta fuori perimetro**.
+Le testate e le righe hanno la RLS. Un guard di riga che leggesse la testata sotto la policy, in un caso in cui la riga è raggiungibile e la testata no, leggerebbe «la testata non c'è più» e lascerebbe passare proprio chi sta fuori perimetro. Un guard che non distingue «non c'è» da «non lo vedo» non è più severo per chi sta fuori: è più permissivo.
 
-> Un guard che non distingue *«non c'è»* da *«non lo vedo»* non è più severo per
-> chi sta fuori: è più permissivo.
-
-⚠️ Il perimetro resta comunque stretto, ed è il motivo per cui la deroga è
-accettabile: legge **due colonne** di una testata, non scrive, e non restituisce
-niente che chi chiama non possa già dedurre dalla riga che ha in mano.
+Il perimetro resta stretto: legge poche colonne di una testata, non scrive, e non restituisce niente che chi chiama non possa già dedurre dalla riga che ha in mano. Il percorso di ricerca è fissato, con le tabelle temporanee ultime.
 
 ---
 
-### ⭐ L'etichetta, e perché non è un id
+### ⭐ L'etichetta è una frase, non un id
 
-Il secondo valore non è un identificativo tecnico: è la **frase** che finirà nel
-messaggio d'errore letto da una persona — `DDT 2026/00123`, oppure `DDT #4711`
-quando il documento non ha ancora un numero.
+È il testo che finisce nel messaggio letto da una persona: la parola del documento e il suo numero (o il codice, per offerta e commessa), tutti e due dichiarati in `config.sorgenti`. Senza numero, come in una bozza, ripiega sull'id. Il preventivo porta anche la revisione, perché le revisioni condividono il numero; la mail porta l'oggetto. Sono i due soli casi scritti nella funzione: la mail non ha un vocabolario di stati.
 
-⚠️ E il ripiego sull'id non è un caso di nicchia. `numero` è **nullable** su
-entrambe le testate, e un documento in bozza normalmente non ce l'ha: è
-esattamente la situazione in cui i guard di cancellazione lavorano. Un'etichetta
-che si affidasse al solo numero sarebbe vuota proprio nel caso più frequente.
+Chi deve nominare un documento anche quando la testata non c'è usa `script.fn_doc_etichetta`.
 
 ---
 
-### Note operative
+### Nata nella transazione
 
-* **`STABLE`**: legge e basta. La chiama un trigger `BEFORE DELETE`, una volta per
-  riga cancellata.
-* **`search_path` fissato** nella firma e tutti gli oggetti qualificati per
-  schema: su una `SECURITY DEFINER` è la differenza fra una lettura e una porta.
-  Il percorso è `pg_catalog, public, pg_temp`, con `pg_temp` **ultimo ed
-  esplicito**: se non è elencato PostgreSQL lo cerca per primo, e una tabella
-  temporanea del chiamante potrebbe prendere il posto di una relazione. `public`
-  resta perché il ramo d'errore chiama `script.fn_log_and_raise_error`, che gira
-  con il percorso di chi la chiama. Stessa forma del gemello
-  `script.fn_get_testata_id_di_riga`.
-* **Un guard sui parametri non serve, e non c'è**: un id nullo o `<= 0` non trova
-  e basta — la risposta «zero righe» è già quella corretta. Solleva **solo** sul
-  tipo documento non previsto, che è l'unico caso in cui il chiamante ha sbagliato
-  a chiamare e non a cercare.
+Vero se la testata è stata creata nella transazione corrente: lo dice la data d'inserimento, che il default scrive alla nascita e che nessuna modifica tocca. La legge il blocco delle righe per lasciar passare ciò che un trigger scrive alla nascita di un documento nato già fuori bozza.
 
-> 📎 changeSet `20260826-20`. Decisione di Tid del 2026-08-26 (la regola «solo
-> bozza» scende nel DB); presidio in `db/pgtap/vendite/test-delete-righe-documento-bozza-v1.sql`.
+---
 
-### 🔄 rev 2026-10-11 — la nascita del documento (brief-db-testata-dopo-emissione §11.6, D-13)
+### Codici errore
 
-Una terza colonna, `nata_in_transazione`: vero se la testata è stata creata nella transazione
-corrente. Lo dice `data_insert`, che il default scrive all'inserimento e che nessuna modifica
-tocca (un cambio di stato, invece, cambierebbe `xmin`). La legge il lock delle righe e dei
-satelliti per lasciar passare ciò che un trigger scrive alla nascita di un documento nato già
-fuori bozza.
+* `E_DOC_TIPO_NON_GESTITO` — il codice non è una sorgente, o la sua testata non sta nella mappa del modello (errore tecnico del chiamante).
+
+---
+
+### Test
+
+* `db/pgtap/script/test-stato-testata-dal-catalogo-v1.sql` — ogni sorgente della mappa si legge, la fattura compresa; il codice sconosciuto e la sorgente fuori mappa; stato, etichetta e revisione su documenti costruiti.
+* `db/pgtap/vendite/test-delete-righe-documento-bozza-v1.sql` — la testata assente contro quella non visibile, e il rifiuto fuori bozza.
+* `db/pgtap/dbops/test-security-definer-search-path-v1.sql` — il percorso di ricerca fissato.
+* `db/pgtap/vendite/test-testata-dopo-emissione-v1.sql` — la testata nata nella transazione.
+
+---
+
+### Note di migrazione
+
+* 2026-08-26 — nasce per il guard che deve distinguere «la testata non c'è più» da «non la vedo».
+* 2026-09-22 … 2026-10-12 — entrano contratto, bozza della mail, reso, offerta, preventivo e commessa; il 2026-10-11 la colonna «nata nella transazione».
+* 2026-10-19 — il documento si sceglie col codice della sorgente (`DDT_VENDITA` al posto di `DDT`).
+* 2026-12-23 — testata, stato ed etichetta si leggono dai cataloghi invece che da un ramo per documento: entrano la fattura e ogni documento che la mappa del modello conosce.
+
+---
+
+{% include-markdown "signature-core.md" %}

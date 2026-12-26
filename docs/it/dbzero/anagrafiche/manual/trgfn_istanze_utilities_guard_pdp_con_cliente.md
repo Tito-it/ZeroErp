@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,6 +37,7 @@ di prima e quello di dopo. Parla presto, subito dopo le colonne ferme dell'istan
 ### Codici errore
 
 * `E_ISTANZA_PDP_CON_CLIENTE` — dal guard.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando chi agisce non vede nessuno dei clienti dell'istanza.
 
 ---
 

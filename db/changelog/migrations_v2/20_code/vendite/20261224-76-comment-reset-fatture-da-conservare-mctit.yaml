@@ -1,0 +1,49 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I commenti del reset nominano le fatture da conservare
+#   Brief: brief-db-fattura-numerata-non-inviata, §13.8.
+#
+#   Tre COMMENT, nessun corpo: chi chiama lo svuotamento, e i motivi che le due check del
+#   lotto leggono dalla loro sede.
+#   Rollback: forward-only, i testi di prima sono in 20261223-92, 20261222-14 e -15.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-76-comment-reset-fatture-da-conservare-mctit.yaml
+
+  - changeSet:
+      id: 20261224-76-comment-reset-fatture-da-conservare
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT dello svuotamento e delle due check del lotto. Brief: brief-db-fattura-numerata-
+        non-inviata.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_svuota_fatture_by_ids(bigint[], uuid[], text) IS
+                  'Nucleo comune della pulizia e del ritorno in bozza delle fatture: svuota un gruppo di fatture e ripristina per intero cio'' che avevano consumato, senza cancellare la testata. Storna dall''ambito di compensazione l''arrotondamento, resetta i fondi (vendite.fn_reset_fondi_fattura), libera le attivita'' fatturabili e rimette in coda le attivita'' di commessa (vendite.fn_libera_attivita_fatturabili), poi cancella note, riepiloghi IVA, righe e diario. L''ordine e'' portante: il ripristino avviene prima di ogni cancellazione, perche'' la chiave delle attivita'' verso la riga e'' ON DELETE SET NULL e a valle il predicato non troverebbe piu'' niente. p_lock_batch_ids: i marchi dei giri da liberare per intero (vuoto nel reset di una fattura sola). p_regola sceglie il guard e che cosa resta. PULIZIA: fermano i legami di script.fn_check_fatture_legami_fermano_pulizia; la testata la cancella chi chiama, e i satelliti in cascata vanno via con lei. RECUPERO: fermano i motivi di script.fn_check_fatture_recuperabili; la testata resta, quindi si cancellano qui anche rate, indirizzi, atti, elenco delle rettifiche e coda di stampa, e gli importi della testata tornano vuoti; le fatture devono arrivare senza numero, senza tentativi SDI e in bozza, o E_VENDITE_CHIAMATA_NON_VALIDA. Il primo motivo si solleva col suo codice, invece del 23503 grezzo sulle chiavi senza azione. La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima del lavoro e si spegne prima di uscire. Ritorna righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_cleanup_fatture_by_ids (PULIZIA) e vendite.fn_riporta_fatture_in_bozza (RECUPERO), dentro verbi SECURITY DEFINER che rimettono perimetro e permesso.';
+
+              COMMENT ON FUNCTION script.fn_check_lotto_annullabile(vendite.fatturazione_lotti.id%TYPE) IS
+                  'Funzione pura (fn_check_*): i motivi che impediscono l''annullamento di un lotto. Ritorna [] se annullabile, altrimenti l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. Motivo 1: il lotto non e'' in DRAFT (E_LOTTO_NON_ANNULLABILE, dettaglio e valore lo stato): ANNULLATA e'' terminale e non si riapre, e da EMESSA la via d''uscita e'' vendite.fn_riporta_lotto_a_draft. Seguono i motivi sulle fatture del lotto, da script.fn_check_lotto_fatture_demolibili: oltre il pre-fiscale, numerate, righe rettificate, plafond consumato, altri legami che fermano (non quelli delle fatture di vendite.fn_fatture_da_conservare, che si svuotano e non si cancellano). Il tipo di lotto non e'' un motivo: vale per MASSIVO e GIORNALIERO. Lo stato del lotto si legge da vendite.vw_lotti_fase. La leggono vendite.fn_annulla_lotto_da_draft, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e script.fn_available_actions_lotto, che espone enabled e reasons. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO.';
+
+              COMMENT ON FUNCTION script.fn_check_lotto_riportabile_a_draft(vendite.fatturazione_lotti.id%TYPE) IS
+                  'Funzione pura (fn_check_*): i motivi che impediscono il ritorno in bozza di un lotto. Ritorna [] se riportabile, altrimenti l''array ordinato di {codice, reason, reason_key, dettaglio, valori}. Motivo 1: il lotto e'' oltre il pre-fiscale (E_LOTTO_NON_RIPORTABILE_A_DRAFT, dettaglio e valore lo stato): oltre EMESSA c''e'' la numerazione, il punto di non ritorno del documento fiscale. La soglia e'' il derivato pre_fiscale di vendite.vw_lotti_fase, falso su uno stato che non si risolve. Seguono i motivi sulle fatture del lotto, da script.fn_check_lotto_fatture_demolibili: oltre il pre-fiscale, numerate, righe rettificate, plafond consumato, altri legami che fermano (non quelli delle fatture di vendite.fn_fatture_da_conservare, che si svuotano e non si cancellano). La leggono vendite.fn_riporta_lotto_a_draft, che solleva il primo motivo con script.fn_raise_primo_motivo_se_presente, e script.fn_available_actions_lotto, che espone enabled e reasons. Errori: E_PARAMETRO_INVALIDO su un id assente o non positivo, E_LOTTO_NON_TROVATO.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;

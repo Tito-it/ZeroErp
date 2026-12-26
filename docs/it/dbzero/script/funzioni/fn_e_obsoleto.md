@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_e_obsoleto.md" %}
 # ⚙️ Funzione `fn_e_obsoleto`
 
 ```sql

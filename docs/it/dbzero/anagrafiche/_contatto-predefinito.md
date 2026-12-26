@@ -1,6 +1,6 @@
 ### ⭐ Il contatto predefinito: uno per riga di contesto, sempre
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 Ogni contatto ha un **contesto**, e lo dice la riga stessa: il soggetto, più il ruolo e l'istanza che la riga
 indica. Il cliente e il fornitore dello stesso soggetto sono due contesti; il ruolo cliente su un'istanza è un
@@ -52,5 +52,6 @@ diventa predefinito, e la cancellazione in cascata del soggetto.
 Il predefinito del soggetto è il contatto del contesto del soggetto (né ruolo né istanza) che porta il segno. Il
 soggetto non lo copia in una sua colonna: le viste di dettaglio (`anagrafiche.vw_soggetti_ruoli_dettaglio`,
 `anagrafiche.vw_risorse_umane_dettaglio`) e il profilo (`script.fn_get_soggetto_dati_by_ruolo`) lo espongono come
-`default_contatto_id`, letto da `anagrafiche.contatti`. Quando il predefinito si sposta su un ruolo, il soggetto
+`default_contatto_id`, e lo leggono tutti dalla stessa vista, `anagrafiche.vw_contatti_predefiniti_soggetto`,
+che dice una volta sola quale contatto è il predefinito del soggetto: al più una riga per soggetto. Quando il predefinito si sposta su un ruolo, il soggetto
 resta senza predefinito del suo contesto, e le viste lo dicono.

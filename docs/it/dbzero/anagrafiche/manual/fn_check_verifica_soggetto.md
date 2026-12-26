@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_verifica_soggetto`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -12,7 +12,7 @@
 >
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto) — il verbo che solleva il primo motivo
 > * [anagrafiche.fn_aziende_dei_conti_del_soggetto](/dbzero/anagrafiche/funzioni/fn_aziende_dei_conti_del_soggetto) — i billing account del soggetto con la loro azienda
-> * [script.fn_scope_ef_whitelist_via_sr](/dbzero/script/funzioni/fn_scope_ef_whitelist_via_sr) — l'azienda è nel perimetro di chi agisce?
+> * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) (modo `soggetto_ruolo`) — l'azienda è nel perimetro di chi agisce?
 > * [script.fn_is_super_admin](/dbzero/script/funzioni/fn_is_super_admin) — chi verifica il soggetto che nessuna azienda serve
 >
 > Guide:

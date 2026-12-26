@@ -1,6 +1,6 @@
 # Guida — Il risolutore IVA di riga
 
-> **Ultimo aggiornamento**: 2 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori backend/frontend, DBA.
 >
@@ -195,6 +195,15 @@ Il lavoro è diviso in due, e conviene tenerlo a mente:
 > in sola lettura. Il consumo è un atto contabile, e il registro dei movimenti è
 > **solo aggiunte**: una forzatura sbagliata si annulla con un contro-movimento,
 > non cancellando la riga.
+>
+> ⭐ **Due eccezioni.** La prima: la procedura di recupero dei numeri di fattura
+> ([Fatturazione](/guide/fatturazione)) cancella i movimenti delle fatture che
+> libera: una fattura mai partita per lo SDI non ha ancora consumato niente agli
+> occhi di nessuno, e rigenerata consuma di nuovo. I movimenti cancellati restano
+> copiati nella traccia del recupero. La seconda: chi corregge una fattura numerata,
+> tenendo numero e data, cancella il suo consumo, copiato nella traccia della
+> correzione, e la fattura rigenerata consuma di nuovo. Una forzatura non si
+> cancella in nessuno dei due casi.
 
 ### ⭐ Il plafond si consuma sul NETTO della fattura
 
@@ -248,6 +257,20 @@ plafond, prima della numerazione.
 > scrittura sul registro, anche una forzatura o un annullo, prende il titolo prima
 > di ricalcolarne la somma: due scritture contemporanee sullo stesso titolo si
 > mettono in fila, e nessuna delle due lascia una somma vecchia.
+
+### ⭐ Se il consumo cambia l'IVA, la fattura si ricalcola
+
+Il riepilogo IVA, i totali e le rate nascono quando il lotto passa in EMESSA, con
+la riga ancora al titolo. Il plafond si consuma dopo, prima della numerazione: se
+non basta, una parte dell'imponibile passa all'aliquota ordinaria e l'imposta sale.
+Lo stesso passo rifà quindi riepilogo, totali e rate della fattura.
+
+* Esempio: riga da 1000, plafond rimasto 400. La fattura esce con 400 non
+  imponibili e 600 al 22%: imposta 132, totale 1132, e le rate sommano 1132.
+* Si ricalcolano solo le fatture in cui una riga ha cambiato IVA. Le altre tengono
+  le rate che avevano.
+* Consumo e ricalcolo riescono o falliscono **insieme**: se le rate non si possono
+  rifare, il lotto si ferma e il plafond non risulta consumato.
 
 ### ⭐ Un kit si spezza come un'unità sola
 

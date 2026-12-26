@@ -20,8 +20,9 @@ DECLARE
   v_auth_user_id         anagrafiche.identita_digitali.auth_user_id%TYPE;
   v_emittente_fiscale_id anagrafiche.emittenti_fiscali.id%TYPE;
   v_col_value            bigint;
-  v_mode                 text := TG_ARGV[0];
-  v_col_name             text := TG_ARGV[1];
+  v_mode                 dbops.emittente_modi.modo%TYPE := TG_ARGV[0];
+  v_col_name             text := TG_ARGV[1];   -- nome di colonna: nessuna colonna da ancorare
+  v_new                  jsonb;
 BEGIN
   -- =========================================================
   -- Difesa in profondita': verifica che l'utente corrente abbia
@@ -39,6 +40,13 @@ BEGIN
   --   'magazzino'      = la colonna contiene magazzino_id (Lotto 2)
   --
   -- Se emittente non risolvibile -> skip (nessun padrone).
+  --
+  -- 0) Il montaggio: BEFORE ROW, INSERT o UPDATE, due argomenti
+  --    (modo, colonna), la colonna nella tabella; altrimenti
+  --    E_TRIGGER_ARGOMENTI_INVALIDI. Una colonna sbagliata darebbe
+  --    NULL a ogni riga, e il ramo «nessun padrone» lascerebbe
+  --    passare tutto in silenzio. Il modo lo controlla il
+  --    risolutore (un modo sconosciuto e' un suo errore).
   --
   -- ⭐ Rev 2026-08-22 (lotto 6, S3-4). La risoluzione era QUI, e
   --   il guard e' SECURITY INVOKER: nel modo 'fattura' leggeva
@@ -67,6 +75,27 @@ BEGIN
   --   ci si ferma. Una riga senza padrone (le email di sistema)
   --   passa come prima. Provato con fn_accoda_email_sistema.
   -- =========================================================
+
+  v_new := to_jsonb(NEW);
+
+  -- 0. Il montaggio, prima di ogni altra regola.
+  IF TG_WHEN <> 'BEFORE' OR TG_LEVEL <> 'ROW'
+     OR TG_OP NOT IN ('INSERT', 'UPDATE')
+     OR TG_NARGS <> 2
+     OR NOT jsonb_exists(v_new, v_col_name) THEN
+    PERFORM script.fn_log_and_raise_error(
+      TG_TABLE_SCHEMA::text,
+      'script.trgfn_guard_emittente_scope',
+      'E_TRIGGER_ARGOMENTI_INVALIDI',
+      jsonb_build_object(
+        'detail',    'atteso BEFORE ROW INSERT/UPDATE con (modo, colonna), colonna della tabella',
+        'tabella',   TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+        'trigger',   TG_NAME,
+        'tg_op',     TG_OP,
+        'argomenti', to_jsonb(TG_ARGV)),
+      NULL::uuid,
+      concat_ws(' ', TG_OP, coalesce(NULLIF(array_to_string(TG_ARGV, ', '), ''), '(nessun argomento)')));
+  END IF;
 
   -- 1. Leggi user_id dalla sessione PG
   v_auth_user_id := script.fn_utente_di_sessione('script.trgfn_guard_emittente_scope');
@@ -100,7 +129,7 @@ BEGIN
       -- Nessun padrone -> niente da proteggere, passa (email di
       -- sistema). Un padrone -> nessuno risponde di questa
       -- scrittura: si ferma qui sotto.
-      v_col_value := (to_jsonb(NEW) ->> v_col_name)::bigint;
+      v_col_value := (v_new ->> v_col_name)::bigint;
       IF v_col_value IS NULL THEN
         RETURN NEW;
       END IF;
@@ -136,7 +165,7 @@ BEGIN
   END IF;
 
   -- 2. Leggi valore colonna da NEW
-  v_col_value := (to_jsonb(NEW) ->> v_col_name)::bigint;
+  v_col_value := (v_new ->> v_col_name)::bigint;
 
   IF v_col_value IS NULL THEN
     RETURN NEW;
@@ -188,7 +217,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.trgfn_guard_emittente_scope()
-IS 'Guard di scrittura del perimetro emittente (BB, montato BEFORE INSERT OR UPDATE su 24+ tabelle con TG_ARGV = modo, colonna): risolve l''emittente della riga con script.fn_resolve_emittente_fiscale_id (DEFINER: legge fuori dalla row security) e chiede a script.fn_check_user_emittente_scope se l''utente in sessione (app.current_user_id) puo'' scriverci — E_SCOPE_EMITTENTE altrimenti. Nessun padrone: passa. Senza utente in sessione passa solo chi la RLS non filtrerebbe comunque (row_security_active: proprietario, superuser, BYPASSRLS), altrimenti E_SCOPE_SENZA_UTENTE (rev 04-09). ⛔ Rev 2026-09-18 (magazzino Lotto 2, C1): dentro una SECURITY DEFINER row_security_active risponde per il proprietario, non per chi chiama — se current_user e'' diverso dal ruolo di sessione (parametro role, o session_user se none: rev 2026-10-15, un utente personale che lavora come proprietario non e'' una DEFINER) e la riga HA un padrone, senza identita'' si ferma comunque; senza padrone (email di sistema) passa. Provato con fn_accoda_email_sistema. E'' il perimetro della primitiva DEFINER di magazzino, rimesso da una sede sola.';
+IS 'Guard di scrittura del perimetro emittente, montato BEFORE INSERT OR UPDATE FOR EACH ROW con TG_ARGV = (modo, colonna): un montaggio diverso, o una colonna che la tabella non ha, alza E_TRIGGER_ARGOMENTI_INVALIDI. Risolve l''emittente della riga con script.fn_resolve_emittente_fiscale_id (DEFINER: legge fuori dalla row security; un modo sconosciuto e'' un suo errore) e chiede a script.fn_check_user_emittente_scope se l''utente in sessione (script.fn_utente_di_sessione) puo'' scriverci: E_SCOPE_EMITTENTE altrimenti. Una riga senza padrone (colonna nulla o emittente non risolto) passa; su UPDATE passa se la colonna non cambia. Senza utente in sessione passa solo chi la RLS non filtrerebbe comunque (row_security_active: proprietario, superuser, BYPASSRLS), altrimenti E_SCOPE_SENZA_UTENTE. Dentro una SECURITY DEFINER row_security_active risponde per il proprietario e non per chi chiama: se current_user e'' diverso dal ruolo di sessione (il parametro role, o session_user se none) e la riga ha un padrone, senza identita'' si ferma; senza padrone (email di sistema) passa.';
 ```
 
 </div>

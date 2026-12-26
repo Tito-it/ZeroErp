@@ -381,10 +381,16 @@ SELECT is(
 SELECT pg_temp.dc_mk_ordine('e', 'CONFERMATO');
 SELECT pg_temp.dc_mk_ordine('f', 'DRAFT');
 
-INSERT INTO dbops.lock_columns_conditional (schema_name, table_name, column_name, condition_expr, descrizione, enabled)
-VALUES ('vendite', 'ordini_righe', 'data_consegna_confermata',
-        format('$1::bigint IN (%s, %s)', pg_temp.dc_fix('e_r1'), pg_temp.dc_fix('f_r1')),
-        'pgTAP: la data ferma sulla riga 1 degli ordini e ed f', true);
+-- (dalla fixture: l'app legge soltanto i registri di dbops, 90_end/20261225-13)
+DO $reg$ BEGIN PERFORM dbops.fn_pgtap_scrivi_registro(
+    'dbops.lock_columns_conditional',
+    jsonb_build_object('schema_name', 'vendite', 'table_name', 'ordini_righe',
+                       'column_name', 'data_consegna_confermata',
+                       'condition_expr', format('$1::bigint IN (%s, %s)',
+                                                pg_temp.dc_fix('e_r1'), pg_temp.dc_fix('f_r1')),
+                       'descrizione', 'pgTAP: la data ferma sulla riga 1 degli ordini e ed f',
+                       'enabled', true));
+END $reg$;
 
 SELECT is(
   (SELECT m ->> 'codice' || '|' || (m ->> 'reason') || '|' || (m ->> 'reason_key') || '|'

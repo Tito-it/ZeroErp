@@ -338,6 +338,8 @@ export function getFatturazioneRun(jobId) {
 
 // POST reset del lotto a bozza (DEMOLIZIONE pre-fiscale): cancella le fatture
 // non numerate; le attività tornano libere per un lotto nuovo. Azione forte.
+// Quelle già stampate prima di un recupero dei numeri escono dal lotto, vuote:
+// le conta `fatture_conservate`.
 export function resetLottoDraft(lottoId, config = {}) {
   return api.post(
     `${BASE}/${lottoId}/reset-draft/`,
@@ -350,7 +352,8 @@ export function resetLottoDraft(lottoId, config = {}) {
 // `resetLottoDraft` qui sopra, che invece CHIUDE il lotto: questo lo rimette in
 // lavorazione perché si possa correggere a monte e rifare il giro. Le fatture
 // si cancellano comunque — è un rollback, non una riapertura — ma il rilancio
-// le rigenera, e le righe di commessa tornano «da emettere».
+// le rigenera, e le righe di commessa tornano «da emettere». Qui le
+// `fatture_conservate` restano nel lotto, vuote.
 export function riportaLottoADraft(lottoId, config = {}) {
   return api.post(
     `${BASE}/${lottoId}/riporta-a-draft/`,
@@ -370,8 +373,11 @@ export function riportaLottoADraft(lottoId, config = {}) {
 // chiamata falliva. L'URL resta `reset-draft/` — e' un contratto verso il
 // client, non segue le rinomine della funzione DB.
 //
-// Ritorna 4 contatori: updated_attivita, deleted_fatture, deleted_righe,
-// riemesse_attivita (righe di commessa tornate «da emettere»).
+// Ritorna 5 contatori: updated_attivita, deleted_fatture, deleted_righe,
+// riemesse_attivita (righe di commessa tornate «da emettere») e
+// fatture_conservate. ⚠️ L'eccezione alla cancellazione: una fattura passata da
+// un recupero dei numeri e gia' stampata si svuota ed esce dal lotto. Allora
+// `fatture_conservate` e' 1 e `deleted_fatture` 0, su un'operazione riuscita.
 export function eliminaFatturaDaLotto(lottoId, fatturaId) {
   return api.post(
     `${BASE}/${lottoId}/fatture/${fatturaId}/reset-draft/`,

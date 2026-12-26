@@ -9,6 +9,7 @@ from apps.core.services.request_context import (
     get_idempotency_key,
     get_ordinamento_applicato,
     get_request_id,
+    senza_campi_bloccati,
 )
 
 # Helper condivisi API: envelope successo uniforme con metadati request.
@@ -35,6 +36,14 @@ def success_response(data: Mapping[str, Any] | list[Any] | None, *, status: int 
     ordinamento = get_ordinamento_applicato()
     if ordinamento:
         meta["ordinamento"] = ordinamento
+
+    # ⭐ Il permesso di colonna `BLOCCATO` (D-VS-4): le righe di una lista
+    #    configurabile escono senza i campi che l'utente non puo' vedere. Qui
+    #    passa ogni lista, nella forma `{count, results}` o nuda.
+    if isinstance(data, list):
+        data = senza_campi_bloccati(data)
+    elif isinstance(data, Mapping) and isinstance(data.get("results"), list):
+        data = {**data, "results": senza_campi_bloccati(data["results"])}
 
     payload: dict[str, Any] = {"data": data}
     if meta:

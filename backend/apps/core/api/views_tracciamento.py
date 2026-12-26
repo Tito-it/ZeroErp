@@ -14,7 +14,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serial
 from rest_framework import serializers
 from rest_framework.request import Request
 from apps.core.api.openapi_params import parametri_finestra, parametri_ordinamento
-from apps.core.api.base_views import DomainAPIView
+from apps.core.api.base_views import AdminAPIView, DomainAPIView
 
 from apps.core.api.endpoint_helpers import get_scope_user_id, handle_post_json
 from apps.core.api.payload_validators import (
@@ -56,12 +56,11 @@ _SEARCH_PARAM = OpenApiParameter(
 # Audit Log
 # ==================================================================
 
-class ApiAuditLog(DomainAPIView):
-    # Area core (allineamento 2026-07-21, ok Tid): prima le view tracciamento
-    # non dichiaravano l'area → fail-closed = di fatto SUPER_ADMIN-only. Il
-    # design del brief code-UI (P-1/P-2) vuole il layer leggibile da chi ha
-    # l'area core (>= LETTURA).
-    area_funzionale = "core"
+class ApiAuditLog(AdminAPIView):
+    # ⛔ Riservato al SUPER_ADMIN (D-VS-10, Tid, 2026-12-25, L-2 di
+    #    brief-be-fe-db-verifica-sicurezza-2026-12): `dbops.audit_log` non ha
+    #    un perimetro, e il `dettaglio` di una sovrapposizione porta valori di righe.
+    #    Rivede la scelta del 2026-07-21, che la apriva all'area `core`.
     is_search_endpoint = True
     # ⛔ QUI C'ERA `lista_codice = "storico.audit_log"`, ED E' STATO TOLTO IL
     #    2026-09-02: questo endpoint NON serve quella lista.
@@ -150,6 +149,7 @@ class ApiAuditLog(DomainAPIView):
 # ==================================================================
 
 class ApiDominiTask(DomainAPIView):
+    # Il registro dei task e' un catalogo: lo legge chi ha l'area core (>= LETTURA).
     area_funzionale = "core"
     is_search_endpoint = True
     throttle_classes = [SearchBurstRateThrottle]
@@ -291,8 +291,12 @@ class ApiTaskImplementations(DomainAPIView):
 # Job Run Log
 # ==================================================================
 
-class ApiJobRuns(DomainAPIView):
-    area_funzionale = "core"
+class ApiJobRuns(AdminAPIView):
+    # ⛔ Riservato al SUPER_ADMIN (D-VS-10, Tid, 2026-12-25, L-2 di
+    #    brief-be-fe-db-verifica-sicurezza-2026-12): `message` ed
+    #    `error_detail` di una corsa nominano ogni azienda, e la schermata dei
+    #    processi automatici e' gia' riservata per questo.
+    #    Rivede la scelta del 2026-07-21, che la apriva all'area `core`.
     is_search_endpoint = True
     throttle_classes = [SearchBurstRateThrottle]
 

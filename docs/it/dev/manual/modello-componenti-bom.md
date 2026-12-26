@@ -5,7 +5,7 @@
 > storico delle iterazioni e' in
 > [changelog-decisioni-componenti.md](changelog-decisioni-componenti.md).
 >
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 
 ---
 
@@ -374,12 +374,13 @@ iniziale (era `attivo = obbligatorio` fino al 2026-05-12). Conseguenze:
   (fino al 2026-10-01 un tag In fattura Sì/No; dal 2026-10-01 i tre
   modi, con le etichette dal vocabolario).
 
-### 9.4 Obbligatorio non disattivabile (safety net)
+### 9.4 Obbligatorio non disattivabile né cancellabile (safety net)
 
-Trigger BEFORE UPDATE su `<sorgente>_righe_componenti`
+Trigger BEFORE DELETE OR UPDATE OF attivo su `<sorgente>_righe_componenti`
 (`script.trgfn_componenti_guard_obbligatorio`): se `OLD.attivo = TRUE`
-e `NEW.attivo = FALSE` su un componente `obbligatorio = TRUE` → raise
-`E_DOC_COMPONENTE_OBBLIGATORIO`. Dato il modello "BoM contratto
+e `NEW.attivo = FALSE`, o il componente si cancella da solo, su un componente `obbligatorio = TRUE` → raise
+`E_DOC_COMPONENTE_OBBLIGATORIO`. La cancellazione della riga padre passa, coi
+suoi componenti. Dato il modello "BoM contratto
 immutabile" (§9.3) la UI non emette mai questa transizione: il trigger
 resta come safety net difensivo (es. UPDATE diretti via SQL, bug
 futuri).
@@ -419,7 +420,7 @@ Codici errore di dominio (registrati in `config.messaggi_errore`):
 | Codice                                      | Quando                                                                                    |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `E_DOC_COMPOSITO_BOM_VUOTA`                 | `_init` su composito senza BoM valida alla data                                           |
-| `E_DOC_COMPONENTE_OBBLIGATORIO`             | UPDATE `attivo=FALSE` su figlio obbligatorio                                              |
+| `E_DOC_COMPONENTE_OBBLIGATORIO`             | UPDATE `attivo=FALSE` o DELETE su figlio obbligatorio                                         |
 | `E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO` | Figlio obbligatorio con prezzo 0                                                          |
 | `E_BOM_IVA_DISCORDANTE`                     | INSERT BoM, riattivazione legame, o UPDATE `articoli.iva_id` con IVA padre-figlio diversa |
 | `E_LISTINO_RIGA_COMPOSITO_VIETATO`          | INSERT `listini_righe` per `is_composito=TRUE`                                            |

@@ -267,11 +267,15 @@ SELECT is(
 
 -- ⭐ L'INVARIANTE FRA LE DUE SEDI DEL VOCABOLARIO — il presidio che mancava.
 --
---     whitelist di fn_chiudi_email_sistema  =  valori di chk_email_log_stato
---                                              MENO  {PENDING}
+--     whitelist di fn_email_log_scrivi_esito  =  valori di chk_email_log_stato
+--                                                MENO  {PENDING}
 --
--- ⛔ NON e' l'uguaglianza: `PENDING` e' escluso di proposito, perche' questa
---   funzione chiude e non rimette in coda. Scritto come uguaglianza, questo
+-- ⭐ La lista sta nella scrittura COMUNE dell'esito, che le due porte chiamano
+--   (config.fn_chiudi_email_sistema per le mail di sistema,
+--   config.fn_email_chiudi_esito per quelle delle aziende): il presidio la legge
+--   dove sta, non nella porta.
+-- ⛔ NON e' l'uguaglianza: `PENDING` e' escluso di proposito, perche' quella
+--   scrittura chiude e non rimette in coda. Scritto come uguaglianza, questo
 --   test nascerebbe rosso e verrebbe spento.
 -- ⚠️ E' un presidio SUL TESTO del corpo, quindi il suo perimetro e' la forma
 --   `p_stato NOT IN (...)`: se qualcuno riscrivesse la guardia in un'altra forma
@@ -287,7 +291,7 @@ SELECT is(
             LATERAL unnest(string_to_array(
                 substring(p.prosrc from 'p_stato NOT IN \(([^)]*)\)'), ',')) AS x
       WHERE n.nspname = 'config'
-        AND p.proname = 'fn_chiudi_email_sistema'),
+        AND p.proname = 'fn_email_log_scrivi_esito'),
     (SELECT ARRAY(SELECT v FROM (
                 SELECT m[1] AS v
                   FROM pg_constraint k,
@@ -296,7 +300,7 @@ SELECT is(
                  WHERE k.conrelid = 'config.email_log'::regclass
                    AND k.conname  = 'chk_email_log_stato'
              ) AS c WHERE v <> 'PENDING' ORDER BY v)::text),
-    '9. la whitelist della funzione e'' il CHECK meno PENDING: le due sedi del vocabolario non divergono'
+    '9. la whitelist della scrittura comune dell''esito e'' il CHECK meno PENDING: le due sedi del vocabolario non divergono'
 );
 
 -- Il gemello una tabella piu' in la': in console mode `send_from_outbox` scrive
@@ -403,8 +407,11 @@ SELECT is(
 -- (brief-db-padre-inesistente-prima-della-fk).
 SELECT is(
     dbops.fn_pgtap_codice_errore(
+    -- ⚠️ Su una riga APPENA accodata: quella del rilancio e' gia' consegnata (test 13), e
+    --   di una riga con l'esito finale il registro rifiuta ogni altro esito prima ancora
+    --   di guardare l'account (config.trgfn_email_log_guard_registro, 2026-12-20).
     format($$SELECT config.fn_chiudi_email_sistema(%s, 'SENT', NULL, now(), 2147483647)$$,
-           current_setting('pgtap.email_rilancio'))),
+           config.fn_accoda_email_sistema('fk@example.invalid', 'pgTAP account inesistente', '<p/>'))),
     'E_PADRE_INESISTENTE',
     '14. un account inesistente lo ferma la FK del log (E_PADRE_INESISTENTE, prima della FK)');
 

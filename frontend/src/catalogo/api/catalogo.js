@@ -120,7 +120,7 @@ export function createArticoloComponente(articoloId, payload) {
 //        brief-db-revisione-catalogo, giro 3).
 // GET …/chiusura/?valido_al= -> { valido_al, prezzi, righe[] }: i prezzi che la
 //   chiusura tocca (listino_codice, codice_versione, stato_visibile, valido_dal,
-//   valido_al, prezzo, importo_per_kit, nel_perimetro, esito CHIUDE/TOGLIE/
+//   valido_al, prezzo, importo_per_kit, esito CHIUDE/TOGLIE/
 //   BLOCCA). `prezzi` e' il numero da dichiarare nella conferma.
 export function getChiusuraArticoloComponente(articoloId, compId, validoAl) {
   return api.get(`${BASE}/articoli/${articoloId}/componenti/${compId}/chiusura/`, {

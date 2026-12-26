@@ -229,8 +229,9 @@ applica la riga è **viva**, che è l'unica lettura che non inventa niente.
 
 - `model_permission = ("vendite", "fattura")`, come il dettaglio: chi non può
   vedere la fattura non ne vede nemmeno la storia.
-- `get_scope_user_id(request)` somma il filtro applicativo alla RLS — `None` per
-  il superuser, che vede tutto.
+- `get_scope_user_id(request)` somma il filtro applicativo alla RLS: dà l'id
+  dell'utente, e da quello il DB ricava gli emittenti (nessuna restrizione per il
+  `SUPER_ADMIN`).
 
 ## Dipendenze DB
 

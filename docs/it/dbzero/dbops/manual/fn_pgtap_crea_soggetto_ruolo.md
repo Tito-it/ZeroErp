@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_pgtap_crea_soggetto_ruolo`
 
-> **Ultimo aggiornamento**: 17 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,6 +49,15 @@ finestra dei vincoli differiti e la richiude prima di uscire.
 
 ---
 
+### Il ruolo cliente ha il suo conto
+
+Un ruolo cliente senza conti è di nessuna azienda: un operatore non ne vede e non ne scrive gli indirizzi. In produzione
+quello stato non nasce, perché il conto viene prima. Se la sessione che costruisce il ruolo non lo vedrebbe, la fixture
+gli dà quindi istanza e conto, sull'azienda di chi agisce. Il super admin e il proprietario lo vedono comunque, e per
+loro il ruolo resta senza conto: un test che ha bisogno di un ruolo cliente **nudo** lo costruisce da super admin.
+
+---
+
 ### ⛔ In un'istruzione separata dalla creazione del soggetto
 
 Le scritture nella stessa istruzione condividono la stessa fotografia del database: una
@@ -80,6 +89,7 @@ aziende, a partire da quelli sulla natura ammessa dei ruoli in `db/pgtap/anagraf
 * 2026-08-18 — nasce con la bonifica della baseline pgTAP di vendite (`brief-db-bonifica-baseline-pgtap-vendite`).
 * 2026-10-17 — gli indirizzi passano dal verbo di dominio (`brief-db-processi-accensione-per-ambiente`).
 * 2026-10-19 — l'indirizzo nella forma che lo stato pretende; prima aveva la forma estera anche per l'Italia.
+* 2026-12-26 — il ruolo cliente di un operatore riceve il suo conto (`brief-be-fe-db-verifica-sicurezza-2026-12` §6.13).
 
 ---
 

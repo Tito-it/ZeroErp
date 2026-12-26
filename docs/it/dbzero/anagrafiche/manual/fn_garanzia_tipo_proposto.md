@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_garanzia_tipo_proposto()`
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,7 +39,7 @@ nascita sono la stessa cosa. Un override «per funzione» con quel nome vale sol
 | Caso | Esito |
 | --- | --- |
 | parametro assente o vuoto | `E_CONFIG_MANCANTE`, da [script.fn_parametro_obbligatorio_di_sessione](/dbzero/script/manual/fn_parametro_obbligatorio_di_sessione) |
-| il codice non indica nessun tipo | `E_DEFAULT_ERRATO` |
+| il codice non indica nessun tipo | `E_DEFAULT_ERRATO`, dal giudizio comune `script.fn_parametro_riga_proposta_id` |
 
 Mai un ripiego su un codice scritto nel corpo. Il registro `config.parameter_fk_surrogate` controlla
 già, quando si scrive il parametro o un suo override, che il codice sia un tipo esistente
@@ -53,3 +53,6 @@ cliente, come per un tipo scritto a mano.
 
 Prende il posto del valore predefinito `'D'` scritto nella colonna (decisione D-1 b di Tid,
 1-12-2026).
+
+2026-12-23 — il rifiuto del codice senza tipo passa al giudizio comune delle funzioni del valore proposto
+(`script.fn_parametro_riga_proposta_id`), che cerca il tipo dove il registro dichiara.

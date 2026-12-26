@@ -95,10 +95,9 @@ BEGIN
     --   con la stessa risposta: fuori perimetro l'atto «non c'e'».
     --   Tutto il resto discende dall'atto.
     IF FOUND
-       AND NOT COALESCE(script.fn_check_user_emittente_scope(
+       AND NOT script.fn_scope_ef_via(
                v_utente,
-               script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id)),
-               false) THEN
+               'soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite', 'fn_applica_cancellazione_fondo_fattura',
             'E_FONDO_NON_TROVATO',

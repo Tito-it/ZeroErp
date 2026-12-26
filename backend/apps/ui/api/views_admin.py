@@ -30,12 +30,14 @@
 #        Permessi (defense-in-depth):
 #          - Lista definizioni e catalogo colonne (Fase 1): SUPER_ADMIN
 #            OR azione `ui_preset_manage` OR `ui_permesso_manage`.
-#          - CRUD preset: azione `ui_preset_manage`.
+#          - CRUD preset: azione `ui_preset_manage`; il preset di un'azienda
+#            solo a chi la vede (`_service_preset`). Preset di sistema e di
+#            ruolo, e permessi di colonna, sono globali (D-VS-7).
 #          - CRUD permessi: azione `ui_permesso_manage`.
 #          - CRUD definizioni (Fase 2): SUPER_ADMIN-only via
 #            `IsAdminZeroERP` (`AdminAPIView`).
-#          - SUPER_ADMIN bypass via PermissionResolver.is_super_admin
-#            (ZeroERPPermission catena standard).
+#          - il SUPER_ADMIN riceve le due azioni dal DB, come ogni altra
+#            (ZeroERPPermission catena standard, nessuna scorciatoia).
 #
 #        Schema `ui` non e' un'area funzionale -> tutte le view
 #        dichiarano `skip_area_check = True` (incluso da `AdminAPIView`).
@@ -118,22 +120,26 @@ _COLONNA_UPDATE_REQUEST = schema_da_contratto(
 )
 
 # Scopo: Verifica che l'utente abbia almeno una delle azioni passate
-#        (OR-azioni). SUPER_ADMIN bypass. Solleva PermissionDenied
+#        (OR-azioni; al SUPER_ADMIN le da' il DB). Solleva PermissionDenied
 #        altrimenti. Usato dalle view del Select "Lista corrente" che
 #        servono entrambi i tab Preset + Permessi.
 #        Usa la cache di `ZeroERPPermission` per evitare round-trip DB
-#        ridondanti su `is_super_admin` + `check_azione` (la cache e'
-#        gia' popolata in `has_permission` poco prima di entrare nel
-#        body della view).
+#        ridondanti su `check_azione`.
 def _require_any_action(request: Request, codenames: list[str]) -> None:
     user = request.user
     with cache_permessi_richiesta(request) as cache:
-        if PermissionResolver.is_super_admin(user, cache=cache):
-            return
         for codename in codenames:
             if PermissionResolver.check_azione(user, codename, cache=cache):
                 return
     raise PermissionDenied("Non hai i permessi per questa operazione.")
+
+
+# Scopo: Il service dei preset col perimetro d'azienda di chi chiama (B-17 di
+#        brief-be-fe-db-verifica-sicurezza-2026-12).
+def _service_preset(request: Request) -> ListaPresetAdminService:
+    return ListaPresetAdminService(
+        emittenti_visibili=PermissionResolver.get_emittenti_pk_ids(request.user),
+    )
 
 
 # =================================================================
@@ -203,7 +209,7 @@ class ApiAdminPresetListView(DomainAPIView):
     # Scopo: Restituisce la lista dei preset di una lista.
     def get(self, request: Request, lista_id: int) -> JsonResponse:
         return success_response(
-            ListaPresetAdminService().list_preset(lista_id)
+            _service_preset(request).list_preset(lista_id)
         )
 
     @extend_schema(
@@ -215,7 +221,7 @@ class ApiAdminPresetListView(DomainAPIView):
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             data = dict(payload)
             data["lista_id"] = lista_id
-            return ListaPresetAdminService().create_preset(
+            return _service_preset(request).create_preset(
                 data
             )
 
@@ -239,7 +245,7 @@ class ApiAdminPresetDetailView(DomainAPIView):
     @extend_schema(request=_PRESET_UPDATE_REQUEST, responses={200: _DATA_RESPONSE})
     # Scopo: Aggiorna campi mutabili di un preset.
     def patch(self, request: Request, preset_id: int) -> JsonResponse:
-        result = ListaPresetAdminService().update_preset(
+        result = _service_preset(request).update_preset(
             preset_id, corpo_oggetto(request),
         )
         return success_response(result)
@@ -247,7 +253,7 @@ class ApiAdminPresetDetailView(DomainAPIView):
     @extend_schema(responses={200: _DATA_RESPONSE})
     # Scopo: Cancella un preset (CASCADE su composizione, SET NULL su preferenze).
     def delete(self, request: Request, preset_id: int) -> JsonResponse:
-        result = ListaPresetAdminService().delete_preset(preset_id)
+        result = _service_preset(request).delete_preset(preset_id)
         return success_response(result)
 
 
@@ -265,7 +271,7 @@ class ApiAdminPresetColonneView(DomainAPIView):
     # Scopo: Restituisce la composizione attuale del preset.
     def get(self, request: Request, preset_id: int) -> JsonResponse:
         return success_response(
-            ListaPresetAdminService().list_preset_colonne(preset_id)
+            _service_preset(request).list_preset_colonne(preset_id)
         )
 
     @extend_schema(
@@ -281,7 +287,7 @@ class ApiAdminPresetColonneView(DomainAPIView):
     )
     # Scopo: Replace atomico della composizione del preset.
     def put(self, request: Request, preset_id: int) -> JsonResponse:
-        result = ListaPresetAdminService().replace_preset_colonne(
+        result = _service_preset(request).replace_preset_colonne(
             preset_id, corpo_oggetto(request)
         )
         return success_response(result)

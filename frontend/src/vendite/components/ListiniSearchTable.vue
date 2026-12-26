@@ -151,12 +151,11 @@ const extraPageActions = computed(() => [
     label: t('vendite.listini.test_prezzo'),
     icon: MANAGE_ICONS.TEST_PREZZO,
     severity: 'info',
-    // Strumento diagnostico: oltre al SUPER_ADMIN (bypass) lo apriamo a chi
-    // puo' fare override manuale del prezzo (azione `prezzo_override_manuale`).
+    // Strumento diagnostico: lo apriamo a chi puo' fare override manuale del prezzo (azione `prezzo_override_manuale`).
     // Razionale: chi puo' overridere il prezzo deve poter testare cosa propone
     // il listino prima di decidere — gli operatori "puri" senza override non
     // ne hanno bisogno e il pulsante resta nascosto.
-    visible: auth.isSuperAdmin || auth.isActionAllowed(PRICING_ACTIONS.OVERRIDE),
+    visible: auth.isActionAllowed(PRICING_ACTIONS.OVERRIDE),
     command: () => emit('test-resolver'),
   },
 ])

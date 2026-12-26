@@ -42,12 +42,6 @@ BEGIN
         NULL;
       END;
 
-      BEGIN
-        EXECUTE 'DROP TRIGGER IF EXISTS trg_attivita_fatturabili_lotti_a10_gen_codice_ins_upd ON vendite.attivita_fatturabili_lotti;';
-      EXCEPTION WHEN undefined_table THEN
-        NULL;
-      END;
-
       EXECUTE format('DROP FUNCTION IF EXISTS %I.%I();', v_schema_tabella, v_fn_name);
     END IF;
 
@@ -64,12 +58,6 @@ BEGIN
       IF OLD.schema_tabella IS NOT NULL AND OLD.nome_tabella IS NOT NULL THEN
         BEGIN
           EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I.%I;', v_trg_name, OLD.schema_tabella, OLD.nome_tabella);
-        EXCEPTION WHEN undefined_table THEN
-          NULL;
-        END;
-
-        BEGIN
-          EXECUTE 'DROP TRIGGER IF EXISTS trg_attivita_fatturabili_lotti_a10_gen_codice_ins_upd ON vendite.attivita_fatturabili_lotti;';
         EXCEPTION WHEN undefined_table THEN
           NULL;
         END;
@@ -92,12 +80,6 @@ BEGIN
     IF v_schema_tabella IS NOT NULL AND v_nome_tabella IS NOT NULL THEN
       BEGIN
         EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I.%I;', v_trg_name, v_schema_tabella, v_nome_tabella);
-      EXCEPTION WHEN undefined_table THEN
-        NULL;
-      END;
-
-      BEGIN
-        EXECUTE 'DROP TRIGGER IF EXISTS trg_attivita_fatturabili_lotti_a10_gen_codice_ins_upd ON vendite.attivita_fatturabili_lotti;';
       EXCEPTION WHEN undefined_table THEN
         NULL;
       END;
@@ -212,7 +194,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_config_sistema_codici_sync_gen_codice()
-IS 'Trigger AFTER INSERT, UPDATE o DELETE su config.sistema_codici: tiene allineata la generazione del codice sulla colonna che ogni riga indica (schema_tabella, nome_tabella, nome_colonna). Per una riga con usa_sequenza crea la sequenza <schema>.<tabella>_<colonna>_seq se manca, la funzione <schema>.trgfn_<tabella>_gen_codice() col suo COMMENT e il trigger trg_<tabella>_a10_gen_codice_ins_upd (BEFORE INSERT OR UPDATE OF <colonna>). Funzione e trigger li toglie quando la riga si cancella, cambia tabella o colonna, o spegne usa_sequenza; la sequenza resta. Una riga con usa_sequenza senza tabella o colonna solleva E_SEQUENZA_NON_CONFIGURATA, una colonna che non esiste E_QUERY_FAILED_SCHEMA_TABLE.';
+IS 'Trigger AFTER INSERT, UPDATE o DELETE su config.sistema_codici: tiene allineata la generazione del codice sulla colonna che ogni riga indica (schema_tabella, nome_tabella, nome_colonna). Per una riga con usa_sequenza crea la sequenza <schema>.<tabella>_<colonna>_seq se manca, la funzione <schema>.trgfn_<tabella>_gen_codice() col suo COMMENT e il trigger trg_<tabella>_a10_gen_codice_ins_upd (BEFORE INSERT OR UPDATE OF <colonna>). Funzione e trigger li toglie quando la riga si cancella, cambia tabella o colonna, o spegne usa_sequenza; la sequenza resta. Ogni riga tocca solo la propria tabella, e una tabella ha una riga sola (uq_sistema_codici_schema_tabella_nome_tabella): funzione e trigger portano il nome della tabella. Una riga con usa_sequenza senza tabella o colonna solleva E_SEQUENZA_NON_CONFIGURATA, una colonna che non esiste E_QUERY_FAILED_SCHEMA_TABLE.';
 ```
 
 </div>

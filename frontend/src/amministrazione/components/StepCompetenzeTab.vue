@@ -1,13 +1,15 @@
 <script setup>
 // Sotto-lista COMPETENZE di uno step (FE-3.3): unità organizzativa + risorsa
-// umana. La risorsa è scelta dall'elenco operatori (amm-software `operatori/`
-// espone risorsa_umana_id + cognome/nome). Scaffold nello shell.
-import { computed, reactive, watch } from 'vue'
+// umana. La risorsa si sceglie cercando l'operatore (`OperatoreLookup`): si salva
+// la `risorsa_umana_id` della sua riga. Scaffold nello shell.
+// ⛔ Fino al 2026-12-26 era una tendina coi primi 200 operatori: gli altri non si
+//    potevano scegliere, e niente lo diceva.
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ToggleSwitch from 'primevue/toggleswitch'
 import LookupSelect from '../../core/components/LookupSelect.vue'
+import OperatoreLookup from '../../core/components/OperatoreLookup.vue'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { listOperatori } from '../api/amministrazione'
 import { useStepFigliCollection } from '../composables/useStepFigliCollection'
 import { useStepCompetenzeListaStore } from '../stores/definizioneListeFiglie'
 import CollectionEditorPanel from './CollectionEditorPanel.vue'
@@ -40,46 +42,34 @@ const coll = useStepFigliCollection({
 // `useApiHandler`, e la prop restava vuota (useEditableCollection).
 const { campiErrati } = coll
 
-// Risorse umane dalla lista operatori: value = risorsa_umana_id, label =
-// "cognome nome". Filtra chi non ha una risorsa umana e deduplica per id.
-function risorseFetcher() {
-  return listOperatori({ limit: 200 })
-}
-function risorseTransform(res) {
-  const seen = new Set()
-  const out = []
-  for (const o of res.data.data.results) {
-    if (!o.risorsa_umana_id || seen.has(o.risorsa_umana_id)) continue
-    seen.add(o.risorsa_umana_id)
-    out.push({
-      id: o.risorsa_umana_id,
-      descrizione: `${o.soggetto_cognome || ''} ${o.soggetto_nome || ''}`.trim() || o.username,
-    })
-  }
-  return out
-}
-
-const form = reactive({ unita_organizzativa_id: null, risorsa_umana_id: null, attivo: true })
+const form = reactive({ unita_organizzativa_id: null, operatore: null, attivo: true })
+// Un nome scritto e non scelto: il Salva manderebbe la risorsa di prima.
+const operatoreInSospeso = ref(false)
 watch(
   [() => coll.formMode.value, () => coll.rigaInModifica.value?.id],
   () => {
+    operatoreInSospeso.value = false
     if (coll.formMode.value === 'create') {
       form.unita_organizzativa_id = null
-      form.risorsa_umana_id = null
+      form.operatore = null
       form.attivo = true
     } else if (coll.formMode.value === 'edit') {
       const r = coll.rigaInModifica.value
       form.unita_organizzativa_id = r?.unita_organizzativa_id ?? null
-      form.risorsa_umana_id = r?.risorsa_umana_id ?? null
+      // La riga porta la risorsa col suo nome, non l'operatore.
+      form.operatore = r?.risorsa_umana_id != null
+        ? { risorsa_umana_id: r.risorsa_umana_id, denominazione: r.risorsa_umana_display }
+        : null
       form.attivo = r?.attivo ?? true
     }
   },
 )
-const canSave = computed(() => !!form.unita_organizzativa_id && !!form.risorsa_umana_id)
+const canSave = computed(() =>
+  !!form.unita_organizzativa_id && !!form.operatore?.risorsa_umana_id && !operatoreInSospeso.value)
 function onSave() {
   coll.save({
     unita_organizzativa_id: form.unita_organizzativa_id,
-    risorsa_umana_id: form.risorsa_umana_id,
+    risorsa_umana_id: form.operatore.risorsa_umana_id,
     attivo: form.attivo,
   })
 }
@@ -107,7 +97,7 @@ function onSave() {
       </div>
       <div class="form-field">
         <label>{{ t('amministrazione.definizioni_workflow.ed_col_risorsa') }} *</label>
-        <LookupSelect v-model="form.risorsa_umana_id" :fetcher="risorseFetcher" lookup-key="amm.operatori.risorse" :transform="risorseTransform" :placeholder="t('amministrazione.definizioni_workflow.ed_ph_seleziona')" />
+        <OperatoreLookup v-model="form.operatore" v-model:in-sospeso="operatoreInSospeso" con-risorsa-umana />
       </div>
       <div class="form-field form-field--toggle">
         <label>{{ t('amministrazione.definizioni_workflow.ed_col_attivo') }}</label>

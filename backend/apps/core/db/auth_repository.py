@@ -79,6 +79,17 @@ class AuthRepository:
                 [auth_user_id, nome_digest, provenienza],
             )
 
+    # Scopo: Un AMMINISTRATORE ha bloccato la credenziale? (B-29,
+    #        `script.fn_credenziale_bloccata`). Freno e attesa non contano:
+    #        nascono dalle password sbagliate di chiunque, e al rinnovo
+    #        chiuderebbero la sessione del titolare.
+    # ⛔ Si legge sotto `lucchetto_sessioni`: chi apre o rinnova una sessione
+    #    passa da `revoca_token.credenziale_bloccata`.
+    def credenziale_bloccata(self, auth_user_id: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT script.fn_credenziale_bloccata(%s)", [auth_user_id])
+            return bool(fetchone_scalar(cursor))
+
     # Scopo: Registra l'esito di un tentativo di login per chiave + provenienza.
     # Successo → azzera la credenziale e la SOLA coppia da cui si e' entrati
     # (un successo senza credenziale e' una chiamata non valida).

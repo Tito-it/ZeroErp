@@ -1,0 +1,158 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I COMMENT CHE NOMINAVANO UN ADATTATORE RITIRATO: sei policy, una tabella, una colonna
+#   Brief: brief-db-revisione-script §5.3 (Q-S-1, passo 1).
+#
+#   20261223-85 toglie undici adattatori script.fn_scope_ef_whitelist_via_*. La sua
+#   preCondition guarda i corpi delle funzioni e le policy, non i COMMENT: otto
+#   resterebbero a indicare una funzione che non c'e'.
+#     - sei policy di vendite (commesse_attivita, fatture_indirizzi,
+#       fatture_riepiloghi_iva, fatture_righe, fatture_scadenze, fatture_stampa_coda):
+#       dicevano «scope delegato alla testata (…_via_fattura / _via_commessa)», ma
+#       l'espressione confronta il perimetro calcolato una volta per istruzione con
+#       l'emittente del risolutore. Il COMMENT dice che cosa fa la policy.
+#     - config.user_emittenti_fiscali: la catena finiva su fn_scope_ef_whitelist_via_*.
+#     - magazzino.magazzini.emittente_fiscale_id: nominava …_via_magazzino; cambia
+#       solo quel nome.
+#   Si riscrivono al presente (linee-guida-sql §5d): senza marche di revisione, date
+#   di cantiere e rimandi ai brief che i testi portavano. Nessuna espressione cambia.
+#   Nessuna fase tardiva riscrive questi COMMENT (cercato in migrations_v2,
+#   2026-12-23). Il COMMENT di script.fn_resolve_emittente_fiscale_id non e' qui:
+#   lo scrive il generatore dbops.fn_genera_risolutori_emittente, e «gli adattatori
+#   via_*» che nomina resta vero finche' c'e' via_sr.
+# comment-al-presente: ammesso — la rollback rimette i COMMENT trovati, con le loro marche.
+# La rollback rimette i COMMENT che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261223-86-comment-perimetro-dal-bb-mctit.yaml
+
+  - changeSet:
+      id: 20261223-86-comment-perimetro-dal-bb
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Otto COMMENT (sei policy di vendite, config.user_emittenti_fiscali,
+        magazzino.magazzini.emittente_fiscale_id) non nominano piu' gli adattatori via_* ritirati.
+        Nessun cambio di comportamento. Brief: brief-db-revisione-script §5.3, Q-S-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_commesse_attivita_ef_whitelist ON vendite.commesse_attivita IS
+                'RLS dell''operatore: vede e scrive solo le attivita'' delle commesse di un emittente del suo perimetro. Il perimetro e'' quello della commessa: l''emittente si risale da commessa_id (script.fn_resolve_emittente_fiscale_id, modo commessa) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_scope_ef_perimetro). Fuori dalla veste OPERATORE non passa nessuna riga. FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_indirizzi_ef_whitelist ON vendite.fatture_indirizzi IS
+                'RLS dell''operatore: vede e scrive solo gli indirizzi delle fatture di un emittente del suo perimetro. Il perimetro e'' quello della TESTATA: l''emittente si risale da fattura_id (script.fn_resolve_emittente_fiscale_id, modo fattura) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_scope_ef_perimetro). FOR ALL con WITH CHECK uguale a USING: la sola SELECT bloccherebbe le scritture del task di snapshot e dell''upsert degli indirizzi. INVARIANTE: il perimetro resta quello della testata, mai un criterio proprio. Qui non si sommano righe, ma fn_indirizzi_obbligatori_mancanti CONTA i tipi presenti per decidere se la fattura e'' emettibile: una policy che restituisse meno righe non darebbe errore, farebbe risultare mancante un indirizzo che c''e''.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_riepiloghi_iva_ef_whitelist ON vendite.fatture_riepiloghi_iva IS
+                'RLS dell''operatore: il perimetro e'' quello della TESTATA, identico a quello di vendite.fatture_righe: l''emittente si risale da fattura_id (script.fn_resolve_emittente_fiscale_id, modo fattura) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_scope_ef_perimetro). FOR ALL perche'' fn_ricalcola_riepilogo_iva_fattura RISCRIVE questa tabella sommando le righe: le due tabelle sono i due capi della stessa catena, e perimetri diversi permetterebbero di leggere righe parziali e riscrivere comunque il totale, un documento fiscale sbagliato che non da'' errore.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_righe_ef_whitelist ON vendite.fatture_righe IS
+                'RLS dell''operatore: vede e scrive solo le righe delle fatture di un emittente del suo perimetro. Il perimetro e'' quello della TESTATA: l''emittente si risale da fattura_id (script.fn_resolve_emittente_fiscale_id, modo fattura) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_scope_ef_perimetro). FOR ALL con WITH CHECK uguale a USING: la sola SELECT bloccherebbe le scritture del giro (fn_generate_fatture_righe, fn_cleanup_fatture_by_ids). INVARIANTE: il perimetro resta quello della testata, mai un criterio proprio: e'' cio'' che rende il filtro tutto-o-niente per fattura e tiene completi il count di fn_assign_numero_fattura e la SUM di fn_ricalcola_riepilogo_iva_fattura.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_scadenze_ef_whitelist ON vendite.fatture_scadenze IS
+                'RLS dell''operatore: vede e scrive solo le scadenze delle fatture di un emittente del suo perimetro. Il perimetro e'' quello della TESTATA: l''emittente si risale da fattura_id (script.fn_resolve_emittente_fiscale_id, modo fattura) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_scope_ef_perimetro). FOR ALL, WITH CHECK uguale a USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_stampa_coda_ef_whitelist ON vendite.fatture_stampa_coda IS
+                'RLS dell''operatore: vede e scrive solo i work-item delle fatture di un emittente del suo perimetro. Il perimetro e'' quello della TESTATA: l''emittente si risale da sorgente_id, che E'' l''id della fattura (script.fn_resolve_emittente_fiscale_id, modo fattura) e si confronta col perimetro dell''utente, calcolato una volta per istruzione (script.fn_scope_ef_perimetro). L''operatore ci scrive col verbo «Archivia». INVARIANTE: il perimetro resta quello della testata, mai un criterio proprio ne'' una colonna emittente denormalizzata: e'' cio'' che rende il filtro TUTTO-O-NIENTE per fattura, e impedisce che il monitoraggio della stampa mostri un insieme PARZIALE di work-item, che non darebbe nessun errore. FOR ALL con WITH CHECK uguale a USING: la sola SELECT bloccherebbe sia fn_accoda_stampe_lotto (SECURITY INVOKER, gira in contesto operatore quando il task di stampa parte dalla coda lavori) sia l''archiviazione. Fuori dalla veste OPERATORE non passa nessuna riga: la coda di stampa non e'' una superficie del portale, e di proposito non ha una policy ba_ownership. I canali di sistema non passano di qui: cambiano ruolo, non GUC.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE config.user_emittenti_fiscali IS
+                'Perimetro operativo: l''emittente fiscale su cui l''utente puo'' operare. Al massimo una riga per utente (UNIQUE su auth_user_id), quindi al massimo un emittente. Fail-closed: un operatore SENZA riga non vede NESSUN emittente; la riga mancante e'' un errore di configurazione, non un permesso. L''unico attore su piu'' emittenti e'' il super admin, che passa da script.fn_is_super_admin e non da questa tabella; per restringersi a un emittente usa la GUC app.current_emittente_id, che restringe soltanto e non allarga mai. Chi e'' senza riga si vede in dbops.vw_operatori_senza_emittente. Il perimetro lo calcola script.fn_get_emittenti_scope_pk_ids (in convenzione soggetto-ruolo script.fn_get_emittenti_scope_sr_ids): le policy lo confrontano con script.fn_scope_ef_perimetro, verbi e guard chiedono di una chiave con script.fn_scope_ef_via.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN magazzino.magazzini.emittente_fiscale_id IS
+                'L''emittente fiscale a cui il magazzino appartiene: l''ancora del perimetro di tutto il dominio. Le policy di movimenti, attesi, valore, inventari, rettifiche, trasferimenti, ubicazioni e note risalgono da qui con script.fn_resolve_emittente_fiscale_id; verbi e guard chiedono lo stesso perimetro con script.fn_scope_ef_via (modo magazzino). NOT NULL: se manca lo mette il default di sessione (script.trgfn_default_emittente_fiscale), e il guard di scrittura trgfn_guard_emittente_scope rifiuta un emittente fuori perimetro. Non cambia dopo la nascita (E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_commesse_attivita_ef_whitelist ON vendite.commesse_attivita IS
+                'RLS: operatore vede/scrive solo attivita di commesse con emittente in whitelist, scope delegato al padre (adapter fn_scope_ef_whitelist_via_commessa), gate OPERATORE fail-closed. Mirror satellite fatture_scadenze. rev 2026-07-20.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_indirizzi_ef_whitelist ON vendite.fatture_indirizzi IS
+                'RLS operatore: vede/scrive solo gli indirizzi di fatture con emittente in whitelist, scope delegato alla TESTATA (fn_scope_ef_whitelist_via_fattura). FOR ALL con WITH CHECK = USING: la sola SELECT bloccherebbe le scritture del task di snapshot e dell''upsert del BB indirizzi — lezione Ondata 2. INVARIANTE: la funzione di scope deve restare quella della testata. Qui non si sommano righe, ma fn_indirizzi_obbligatori_mancanti CONTA i tipi presenti per decidere se la fattura e'' emettibile: una RLS che restituisse meno righe non darebbe errore, farebbe risultare mancante un indirizzo che c''e''. piano-db-satelliti-fattura C-12, Fase 1.4.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_riepiloghi_iva_ef_whitelist ON vendite.fatture_riepiloghi_iva IS
+                'RLS operatore: scope emittente delegato alla TESTATA (fn_scope_ef_whitelist_via_fattura), identico a quello di vendite.fatture_righe. FOR ALL perche'' fn_ricalcola_riepilogo_iva_fattura RISCRIVE questa tabella sommando le righe: le due tabelle sono i due capi della stessa catena, e scope diversi permetterebbero di leggere righe parziali e riscrivere comunque il totale — un documento fiscale sbagliato che non da'' errore. rev 2026-07-29.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_righe_ef_whitelist ON vendite.fatture_righe IS
+                'RLS operatore: vede/scrive solo le righe di fatture con emittente in whitelist, scope delegato alla TESTATA (fn_scope_ef_whitelist_via_fattura). FOR ALL con WITH CHECK = USING: la sola SELECT bloccherebbe le scritture del giro (fn_generate_fatture_righe, fn_cleanup_fatture_by_ids) — lezione Ondata 2. INVARIANTE: la funzione di scope deve restare quella della testata, mai un criterio proprio: e'' cio'' che rende il filtro tutto-o-niente per fattura e tiene completi il count di fn_assign_numero_fattura e la SUM di fn_ricalcola_riepilogo_iva_fattura. rev 2026-07-29.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_scadenze_ef_whitelist ON vendite.fatture_scadenze IS
+                'RLS operatore: vede/scrive solo righe con emittente in whitelist (fn_scope_ef_whitelist_via_fattura). FOR ALL, WITH CHECK = USING.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON POLICY rls_fatture_stampa_coda_ef_whitelist ON vendite.fatture_stampa_coda IS
+                'RLS operatore: vede e scrive solo i work-item di fatture con emittente in whitelist, scope delegato alla TESTATA (script.fn_scope_ef_whitelist_via_fattura su sorgente_id, che E'' l''id della fattura). ⭐ Nasce col verbo «Archivia», che e'' la prima scrittura dell''operatore su questa tabella: fino a quel momento lo scope era solo applicativo, in lettura. ⛔ INVARIANTE: la funzione di scope deve restare quella della testata, mai un criterio proprio ne'' una colonna emittente denormalizzata — e'' cio'' che rende il filtro TUTTO-O-NIENTE per fattura, e quindi impedisce che il monitoraggio della stampa mostri un insieme PARZIALE di work-item, che non darebbe nessun errore. ⭐ FOR ALL con WITH CHECK = USING: la sola SELECT bloccherebbe sia fn_accoda_stampe_lotto (SECURITY INVOKER, gira in contesto operatore quando il task stampa parte dalla coda lavori) sia l''archiviazione — lezione Ondata 2. ⚠️ Il gate OPERATORE e'' fail-closed per le altre vesti: la coda stampa non e'' una superficie del portale, e non ha (di proposito) nessuna policy ba_ownership. I canali di sistema non passano di qui: cambiano ruolo, non GUC. rev 2026-09-04.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON TABLE config.user_emittenti_fiscali IS
+                'Scope operativo: l''emittente fiscale su cui l''utente puo'' operare. Modello 1-a-1, presidiato da UNIQUE(auth_user_id): al massimo una riga per utente, quindi al massimo un emittente. FAIL-CLOSED dal 2026-08-18 (P-2a): un operatore SENZA riga non vede NESSUN emittente. La riga mancante e'' un errore di configurazione, non un permesso — prima di questa data valeva il contrario (vedeva tutti gli emittenti ed era indistinguibile da un super admin), ed era il difetto che P-2a ha chiuso. L''unico attore legittimamente multi-emittente e'' il SUPER_ADMIN, che passa da fn_is_super_admin e non da questa tabella. Per restringersi a un singolo emittente il super admin usa la GUC app.current_emittente_id (solo restringente, mai allargante). Chi e'' senza riga si vede con dbops.vw_operatori_senza_emittente. Catena: script.fn_get_emittenti_scope_pk_ids (canonica) -> _sr_ids -> fn_scope_ef_whitelist_via_*. Brief perimetro-emittente §2.5.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN magazzino.magazzini.emittente_fiscale_id IS
+                'L''emittente fiscale a cui il magazzino appartiene: l''ancora del perimetro di tutto il dominio. Le policy di movimenti, attesi, valore, inventari, rettifiche, trasferimenti, ubicazioni e note risalgono da qui con script.fn_resolve_emittente_fiscale_id; verbi e guard chiedono lo stesso perimetro con script.fn_scope_ef_whitelist_via_magazzino. NOT NULL: se manca lo mette il default di sessione (script.trgfn_default_emittente_fiscale), e il guard di scrittura trgfn_guard_emittente_scope rifiuta un emittente fuori perimetro. Non cambia dopo la nascita (E_MAG_MAGAZZINO_EMITTENTE_IMMUTABILE).';

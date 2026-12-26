@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 4 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -138,9 +138,9 @@ Il disegno, in breve:
   senza lo schema le due storie si mescolano;
 * **da dove** si prende l'emittente lo dice una mappa, non il codice:
   [dbops.storico_scope_policy](/dbzero/dbops/tabelle/storico_scope_policy) — una
-  riga per tabella storicizzata, con sei modi (colonna in riga, soggetto-ruolo,
+  riga per tabella storicizzata, con sette modi (colonna in riga, soggetto-ruolo,
   billing account, coppia istanza-utility di un billing account, risalita al padre,
-  nessuno). La legge
+  riservato, nessuno). La legge
   [dbops.fn_storico_risolvi_scope](/dbzero/dbops/funzioni/fn_storico_risolvi_scope);
 * una sola regola di lettura, per l'operatore, sulla colonna congelata;
 * se il padre di un satellite **non è più vivo** — succede in ogni `DELETE` a
@@ -164,14 +164,17 @@ Tre righe della mappa mostrano come il modo segue il significato del dato:
   [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni), §6.3). Una veste senza
   azienda (l'operatore, il fornitore, un processo) congela un emittente vuoto.
 * **I legami della veste** (il profilo personale in
-  [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings), le regole di scope in
-  [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings)) **risalgono al padre**, la
+  [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings)) **risalgono al padre**, la
   veste: un legame è dell'azienda della sua veste. Un legame di reparto o di ruolo applicativo non ha una veste, e
   congela un emittente vuoto.
 * **Le porte dell'azienda**
   ([anagrafiche.emittenti_fiscali_porte](/dbzero/anagrafiche/tabelle/emittenti_fiscali_porte)) sono in classe `C`
   con modo **nessuno**: un indirizzo non è un dato del cliente, la madre non ha row level security, e la storia
   di una porta la legge chi legge le porte ([Gli Emittenti Fiscali](/guide/emittenti-fiscali)).
+
+**Quando la riga è di più aziende** il modo è **riservato**. Gli indirizzi e i conti di un ruolo cliente sono di ogni
+azienda con cui il cliente ha un billing account: congelarne una nasconderebbe la storia alle altre. La versione nasce
+quindi con l'emittente vuoto, e la legge solo chi vede tutte le aziende.
 
 ⚠️ La regola di lettura dello storico tratta l'emittente vuoto come «di nessuna azienda»: lo vede solo chi vede
 tutte le aziende. Per le vesti degli operatori e i legami senza veste lo storico è quindi più stretto della tabella
@@ -234,7 +237,7 @@ operatore, privilegi, proprietario delle shadow).
   riga di mappa senza più madre. Deve restare vuota.
 * **Non tutto ciò che sta in `storico` è una shadow.** `comune_trasformazioni` e
   `stradario_trasformazioni` sono i **registri delle fusioni** di comuni e vie
-  (scritti da `fn_admin_merge_*`, letti da `fn_get_vie_discendenti`): non hanno una
+  (scritti da `fn_admin_merge_*`; oggi nessuno li legge): non hanno una
   madre, non hanno il trigger e non entrano nella mappa. Una shadow orfana — una
   tabella di storico la cui madre non esiste più — non è ammessa: va cancellata, e
   con lei i suoi resti (trigger rimasti sul nome vecchio, righe di mappa,
@@ -496,14 +499,14 @@ Da un punto di vista tecnico:
 | `p_table`  | TEXT      | Nome della tabella (uguale in operativo e storico)     |
 | `p_id`     | TEXT      | PK del record originario (passato come TEXT)           |
 | `p_fk_col` | TEXT      | Nome della colonna FK in storico (es. `'soggetto_id'`) |
-| `p_as_of`  | TIMESTAMP | Data/ora di validita desiderata                        |
+| `p_as_of`  | TIMESTAMPTZ | Istante di validita desiderato                       |
 
 **Restituisce:** `JSONB` — lo snapshot del record, o NULL se non trovato.
 
 **Logica:**
 
 1. Verifica l'esistenza della tabella storica e rileva il tipo della colonna FK
-2. Cerca in `storico.<tabella>` lo snapshot valido: `valid_from <= p_as_of AND (valid_to > p_as_of OR valid_to IS NULL)`
+2. Cerca in `storico.<tabella>` lo snapshot valido **dello schema chiesto**: `origine_schema = p_schema AND valid_from <= p_as_of AND (valid_to > p_as_of OR valid_to IS NULL)`
 3. Se trovato: restituisce lo snapshot
 4. Se non trovato: serializza la riga corrente dalla tabella operativa (`to_jsonb(t)`)
 
@@ -511,6 +514,14 @@ Per una tabella in classe `E` il ripiego sulla riga corrente non vale: senza una
 la risposta è NULL. Una data prima dell'emissione, o nel tempo passato in bozza, chiede com'era un documento
 che a quella data non era un fatto, e la riga di oggi sarebbe una risposta falsa. Un documento emesso ha
 sempre una versione dall'emissione in poi, per la testata e per le righe.
+
+⭐ **Le madri omonime non si confondono.** Una tabella di storico può essere condivisa (`storico.ddt`,
+`storico.ordini` e le loro righe, che `acquisti` e `vendite` scrivono insieme, vedi
+[Di chi è una versione](#di-chi-e-una-versione-lo-scope-congelato)), e due documenti possono avere lo stesso
+id. Il filtro su `origine_schema`, lo stesso che usa il trigger quando chiude la versione aperta, dà la
+versione della madre chiesta. Vale anche per `fn_get_record_id_as_of` e per il confronto fra versioni del
+registro delle modifiche (`script.fn_audit_summary`). Oggi nessun lettore di produzione chiama le due funzioni
+di lettura a una data.
 
 **Esempio:** una riga sola, con lo snapshot risultante. Vedi
 [Area tecnica](#area-tecnica-esempi).
@@ -521,7 +532,7 @@ sempre una versione dall'emissione in poi, per la testata e per le righe.
 
 ### `fn_get_record_id_as_of` — ID record storico a una data
 
-Restituisce solo l'ID (come TEXT) del record di storico valido a un dato istante. A differenza di `fn_get_snapshot_as_of`, non ha fallback sulla tabella operativa: cerca esclusivamente nello storico.
+Restituisce solo l'ID (come TEXT) della versione valida a un dato istante: l'`id` della riga nella tabella di storico, non quello della riga originaria. A differenza di `fn_get_snapshot_as_of`, non ha fallback sulla tabella operativa: cerca esclusivamente nello storico, con lo stesso limite sulle madri omonime.
 
 Da un punto di vista tecnico:
 
@@ -531,7 +542,7 @@ Da un punto di vista tecnico:
 | `p_table`  | TEXT      | Nome della tabella               |
 | `p_id`     | TEXT      | PK del record originario         |
 | `p_fk_col` | TEXT      | Nome della colonna FK in storico |
-| `p_as_of`  | TIMESTAMP | Data/ora di validita desiderata  |
+| `p_as_of`  | TIMESTAMPTZ | Istante di validita desiderato |
 
 **Restituisce:** `TEXT` — l'ID del record storico, o NULL se nessuno snapshot valido.
 
@@ -680,7 +691,7 @@ flowchart TD
 
 * **Usare il provisioning automatico** — non creare tabelle di storico e trigger manualmente. Le regole `STORICO_PROVISION` e `STORICO` in `automation_rules_tbl` garantiscono struttura e naming coerenti
 * **Una tabella nuova di dati decisi entra nel registro** dal suo CSV, con la classe, e con la riga dello scope in `dbops.storico_scope_policy`
-* **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive
+* **Usare `fn_get_snapshot_as_of` per le query storiche** — non interrogare direttamente le tabelle di storico salvo per analisi massive. Sulle tabelle di storico condivise (DDT e ordini, d'acquisto e di vendita) la funzione filtra da sé la madre chiesta; una query scritta a mano deve filtrare `origine_schema`
 * **Valutare l'indice GIN** per tabelle con molti record storici e necessita di query su campi specifici dello snapshot (`snapshot->>'campo'`)
 * **Non creare FK tra storico e tabella operativa** — la scelta e deliberata e non deve essere aggirata
 * **Verificare con dry-run** prima di applicare il provisioning in produzione: `SELECT dbops.fn_run_automations_storico_provision('CI', NULL, true);`
@@ -761,7 +772,7 @@ Una riga sola: l'oggetto JSONB del soggetto 123 come era il 15 giugno 2025.
 
 ```sql
 SELECT script.fn_get_snapshot_as_of(
-  'anagrafiche', 'soggetti', '123', 'soggetto_id', '2025-06-15'::timestamp
+  'anagrafiche', 'soggetti', '123', 'soggetto_id', '2025-06-15 00:00+02'::timestamptz
 );
 ```
 

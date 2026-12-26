@@ -18,8 +18,8 @@ Le risposte seguono l'envelope standard `{"data": ..., "meta": {...}}` per il
 successo e `{"error": {"code": "...", "message": "..."}, "meta": {...}}` per gli errori.
 
 **Accesso riservato agli amministratori**: tutte le view ereditano da `AdminAPIView`
-(`apps.core.api.base_views`), che applica `IsAdminZeroERP` (superuser Django o
-binding `SUPER_ADMIN`, con bypass del resolver aree). Un utente non admin
+(`apps.core.api.base_views`), che applica `IsAdminZeroERP` (binding
+`SUPER_ADMIN`, controllo diretto: non passa dal livello d'area). Un utente non admin
 riceve `403 E_ACCESSO_RISERVATO_ADMIN`.
 
 ## Base URL
@@ -32,7 +32,7 @@ riceve `403 E_ACCESSO_RISERVATO_ADMIN`.
 
 | Header | Valore | Note |
 | --- | --- | --- |
-| `Authorization` | `Bearer <jwt>` | Token di accesso valido (superuser o utente `SUPER_ADMIN`) |
+| `Authorization` | `Bearer <jwt>` | Token di accesso valido (utente `SUPER_ADMIN`) |
 | `Content-Type` | `application/json` | Richiesto per POST/PATCH |
 | `Accept` | `application/json` | Opzionale, default JSON |
 
@@ -899,7 +899,7 @@ e senza la porta TCP.
 - Le rotte sono registrate in `apps/anagrafiche/api/urls.py`.
 - Le view ereditano da `AdminAPIView`: `skip_area_check = True`, nessun
   `area_funzionale` necessario; il check di autorizzazione si limita a
-  `IsAdminZeroERP` (binding `SUPER_ADMIN` o superuser Django).
+  `IsAdminZeroERP` (binding `SUPER_ADMIN`).
 - Helper di service `_verify_record_ownership` (modulo
   `emittenti_fiscali_service`) e' condiviso da `EmittentiFiscaliBillingAccountService`
   e `EmittentiFiscaliUtilitiesService` per evitare duplicazione del pattern

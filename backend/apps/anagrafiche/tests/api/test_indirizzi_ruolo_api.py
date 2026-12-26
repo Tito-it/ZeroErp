@@ -31,6 +31,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 from django.test import SimpleTestCase
 
+from apps.anagrafiche.tests.api._ruolo_visibile import ruolo_del_path
 from apps.core.tests._helpers.jwt_mock import ClientApi
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
@@ -46,6 +47,7 @@ class TestIndirizziRuoloCrudApi(JwtMockedApiTest):
 
     def setUp(self) -> None:
         super().setUp()
+        ruolo_del_path(self)
         self.client = ClientApi()
 
     # Il POST passa dal service dal 2026-10-19 (R-DB-16b): l'indirizzo arriva
@@ -209,6 +211,7 @@ class TestCopiaSuRuoloApi(JwtMockedApiTest):
 
     def setUp(self) -> None:
         super().setUp()
+        ruolo_del_path(self)
         self.client = ClientApi()
 
     # ⚠️ La transazione del service e' finta: qui non c'e' un database. Il

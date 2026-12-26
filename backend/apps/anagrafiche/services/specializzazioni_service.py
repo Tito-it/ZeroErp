@@ -5,12 +5,14 @@
 # Scopo: Service delle SPECIALIZZAZIONI DI RUOLO: come nasce una
 #        specializzazione (soggetto esistente, contatto e indirizzi del ruolo,
 #        la madre del DB, i vincoli tradotti), e la gestione delle
-#        specializzazioni semplici — vettore e PSP — con lista, dettaglio,
-#        creazione e PATCH di `descrizione` e `attivo`.
+#        specializzazioni semplici — vettore, PSP, reseller — con lista,
+#        dettaglio, creazione e PATCH di `descrizione` e `attivo`, piu'
+#        `obsoleto_dal` per chi si ritira (il reseller).
 # Note: ⭐ Regola del 2 (D-BE-T13-1 (a), ok Tid 2026-11-30), gemello di
 #       `anagrafiche.fn_crea_specializzazione_ruolo` (D-T13-5). Nessuna regola
 #       del dominio qui: natura ammessa, chiavi della madre, PSP con canali
-#       accesi, codice e ruolo bloccati li decide il DB; qui si leggono le
+#       accesi, reseller nominato, codice, ruolo e azienda bloccati, l'azienda
+#       di chi crea il reseller li decide il DB; qui si leggono le
 #       chiavi del payload e si traducono i vincoli.
 # ------------------------------------------------------------
 
@@ -23,8 +25,8 @@ from typing import Any
 from apps.anagrafiche.db.specializzazioni_repository import (
     SORGENTE_FORNITORE,
     SORGENTE_PSP,
+    SORGENTE_RESELLER,
     SORGENTE_VETTORE,
-    SPECIALIZZAZIONE_UPDATE_ALLOWED,
     SorgenteSpecializzazione,
     SpecializzazioniRepository,
 )
@@ -108,6 +110,20 @@ SPEC_PSP = Specializzazione(
     campi_testo=("codice", "descrizione"),
     ripiego_integrita="Esiste gia' un PSP con questi dati.",
 )
+# Il reseller e' una riga per soggetto e AZIENDA (D-R-25): l'azienda e' quella
+# di lavoro di chi lo crea, la risolve la madre (`E_EMITTENTE_NON_RISOLTO`).
+SPEC_RESELLER = Specializzazione(
+    sorgente=SORGENTE_RESELLER,
+    nome="Reseller",
+    vincoli={
+        "uq_resellers_ruolo_emittente": (
+            "Questo soggetto e' gia' un reseller dell'azienda su cui lavori."
+        ),
+        "uq_resellers_codice": ("Esiste gia' un reseller con questo codice.", "codice"),
+    },
+    campi_testo=("codice", "descrizione"),
+    ripiego_integrita="Esiste gia' un reseller con questi dati.",
+)
 
 
 # Scopo: ⭐ COME NASCE UNA SPECIALIZZAZIONE, lato backend, per tutte: il
@@ -172,13 +188,15 @@ class SpecializzazioniService:
             self.spec, payload, campi, repository=self._repo,
         )
 
-    # Scopo: la PATCH di `descrizione` e `attivo`. Chiavi fuori contratto e
-    #        PATCH vuota: 400. La descrizione vuota e' NULL, e la rifiuta il
-    #        NOT NULL (400 sul campo); lo spegnimento lo rifiuta il DB quando
-    #        non e' ammesso (il PSP con canali accesi).
+    # Scopo: la PATCH di `descrizione`, `attivo` e, per chi si ritira,
+    #        `obsoleto_dal` (`null` lo rimette in uso). Chiavi fuori contratto
+    #        della sorgente e PATCH vuota: 400. La descrizione vuota e' NULL, e
+    #        la rifiuta il NOT NULL (400 sul campo); lo spegnimento lo rifiuta
+    #        il DB quando non e' ammesso (il PSP con canali accesi, il reseller
+    #        nominato: `E_ATTIVO_BLOCK_SI_RITIRA`, sul campo della data).
     def aggiorna(self, specializzazione_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         _V.validate_allowed_keys(
-            payload, allowed=SPECIALIZZAZIONE_UPDATE_ALLOWED,
+            payload, allowed=self.spec.sorgente.colonne_scrivibili(),
             message=f"Payload {self.spec.nome.lower()} non valido.",
         )
         self.dettaglio(specializzazione_id)
@@ -191,6 +209,8 @@ class SpecializzazioniService:
             ErrorManager.require(attivo is not None, code=E_ANAG_VALIDAZIONE,
                                  message="attivo non puo' essere vuoto.")
             valori["attivo"] = attivo
+        if "obsoleto_dal" in payload:
+            valori["obsoleto_dal"] = _V.optional_date(payload, "obsoleto_dal")
         return update_with_dedup(
             lambda: self._repo.aggiorna(specializzazione_id, valori),
             duplicate_message=self.spec.ripiego_integrita or "Dati duplicati.",

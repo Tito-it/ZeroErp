@@ -32,10 +32,17 @@
 #        `fn_restituisci_plafond_nota_credito`, nello stesso giro e nello
 #        stesso ordine fiscale del consumo.
 #
+#        ⭐ CHI CAMBIA L'IVA RICALCOLA (K-19, dal 2026-12-25): riepilogo IVA,
+#        totali e rate nascono nello step EMESSA, quando la riga ha ancora
+#        l'IVA del titolo. Se il consumo la porta all'ordinaria si rifanno qui,
+#        nella stessa transazione: dopo c'e' la numerazione, che li confronta
+#        fra loro e non con le righe, e poi il ricalcolo e' vietato.
+#
 #        Brief: docs/it/dev/work-in-progress/
 #               brief-be-fe-iva-fase-3-consumatori-risolutore.md (`F3-b2`),
 #               brief-db-bom-flag-quantita-e-kit-in-fattura.md §11, §13,
-#               brief-db-titoli-iva-restituzione-plafond.md §6
+#               brief-db-titoli-iva-restituzione-plafond.md §6,
+#               brief-db-fattura-numerata-non-inviata.md §13.9
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -81,15 +88,41 @@ class PlafondFatturaService:
             detail="lotto_id obbligatorio e > 0",
             lotto_id=lotto_id,
         )
-        fattura_ids = self.repository.list_fatture_by_lotto_ordinate(lotto_id)
+        esito = self._consuma(self.repository.list_fatture_by_lotto_ordinate(lotto_id))
+        # Le righe scoperte interessano a chi chiude una correzione; il diario
+        # del task tiene i suoi cinque conteggi.
+        esito.pop("righe_scoperte")
+        return esito
+
+    # Scopo: il consumo per UNA fattura sola: la chiusura di una correzione
+    #        (brief-db-be-correzione-fattura-numerata §7.9, passo 5), che ha
+    #        tolto i movimenti all'apertura e rigenerato le righe.
+    # Risultato: i conteggi del giro, piu' `righe_scoperte`: quante righe il
+    #        plafond non ha coperto per intero (V-4: la parte scoperta va
+    #        all'ordinaria e non ferma, ma chi chiude lo deve sapere).
+    # ⚠️ Si conta sulla FRAZIONE data dalla madre, non sull'IVA cambiata: a
+    #    plafond gia' esaurito la riga nasce ordinaria, e l'IVA non cambia.
+    def consuma_fattura(self, fattura_id: int) -> dict[str, int]:
+        _richiedi(
+            isinstance(fattura_id, int) and fattura_id > 0,
+            message="Parametro fattura non valido.",
+            detail="fattura_id obbligatorio e > 0",
+            fattura_id=fattura_id,
+        )
+        return self._consuma([fattura_id])
+
+    # Scopo: il giro su un elenco di fatture, nell'ordine ricevuto.
+    def _consuma(self, fattura_ids: list[int]) -> dict[str, int]:
         if not fattura_ids:
-            return {"fatture": 0, "righe_spezzate": 0, "movimenti": 0,
-                    "restituzioni": 0}
+            return {"fatture": 0, "righe_spezzate": 0, "righe_scoperte": 0,
+                    "movimenti": 0, "restituzioni": 0, "ricalcolate": 0}
 
         ctx_map = self.repository.batch_get_fattura_iva_context(fattura_ids)
         spezzate = 0
+        scoperte = 0
         movimenti = 0
         restituzioni = 0
+        da_ricalcolare: list[int] = []
         # ⛔ UNA transazione per TUTTO il lotto, e non per fattura come fanno i
         #    task vicini (`_run_per_fattura_task` isola gli errori per
         #    documento). Qui l'isolamento sarebbe il difetto: un giro che si
@@ -110,13 +143,37 @@ class PlafondFatturaService:
                     restituzioni += self._restituisci_nota(fattura_id, ctx)
                 esito = self._consuma_fattura(fattura_id, ctx)
                 spezzate += esito["righe_spezzate"]
+                scoperte += esito["righe_scoperte"]
                 movimenti += esito["movimenti"]
+                if esito["righe_iva_cambiata"]:
+                    da_ricalcolare.append(fattura_id)
+            self._ricalcola(da_ricalcolare)
         return {
             "fatture": len(fattura_ids),
             "righe_spezzate": spezzate,
+            "righe_scoperte": scoperte,
             "movimenti": movimenti,
             "restituzioni": restituzioni,
+            "ricalcolate": len(da_ricalcolare),
         }
+
+    # Scopo: riepilogo IVA, totali e rate delle fatture a cui il consumo ha
+    #        cambiato l'IVA di almeno una riga (K-19).
+    #
+    # ⛔ DENTRO la transazione del consumo, e un rifiuto la annulla intera: una
+    #    rata gia' impegnata da un incasso (`E_SCADENZE_RATE_IMPEGNATE`) ferma
+    #    il lotto senza plafond consumato, invece di lasciare le righe nuove
+    #    coi totali vecchi — che la numerazione accetterebbe.
+    # ⭐ Solo le fatture cambiate: sulle altre i conti di EMESSA sono gia'
+    #    giusti, e rifarne le rate darebbe id nuovi e un rifiuto inutile se una
+    #    e' impegnata.
+    # ⚠️ Le rate DOPO i totali: si ripartisce `totale_a_pagare`. E in ordine di
+    #    id, non fiscale: e' l'ordine con cui il ricalcolo di lotto prende i
+    #    lucchetti sul saldo degli arrotondamenti.
+    def _ricalcola(self, fattura_ids: list[int]) -> None:
+        for fattura_id in sorted(fattura_ids):
+            self.repository.ricalcola_fattura(fattura_id)
+            self.repository.genera_scadenze_fattura(fattura_id)
 
     # Scopo: la restituzione del plafond di UNA nota di credito (P4).
     # Risultato: quanti movimenti di restituzione ha la nota, scritti ora o
@@ -176,6 +233,7 @@ class PlafondFatturaService:
 
         resolver = IvaResolverService()
         secchi: dict[int, list[_Gruppo]] = {}
+        iva_cambiata = 0
         for righe_gruppo in _gruppi_di_consumo(righe):
             parti = self._risolvi_gruppo(righe_gruppo, ctx, resolver=resolver)
             parte_titolo = parti[0] if parti[0].get("titolo_iva_id") else None
@@ -186,13 +244,14 @@ class PlafondFatturaService:
             if len(parti) == 1:
                 # ⭐ Titolo SENZA tetto: copre tutto e non ha un registro da
                 #    scrivere, quindi la madre non si chiama.
-                self._applica(righe_gruppo, parte_titolo)
+                iva_cambiata += self._applica(righe_gruppo, parte_titolo)
                 continue
             secchi.setdefault(int(parte_titolo["titolo_iva_id"]), []).append(
                 _Gruppo(righe_gruppo, parte_titolo, parti[1])
             )
 
         spezzate = 0
+        scoperte = 0
         movimenti = 0
         # ⚠️ In ordine di titolo: ogni chiamata prende il lock di riga del suo
         #    titolo fino alla fine della transazione del lotto, e un ordine
@@ -202,8 +261,11 @@ class PlafondFatturaService:
         for titolo_iva_id, gruppi in sorted(secchi.items()):
             esito = self._consuma_titolo(fattura_id, titolo_iva_id, gruppi, ctx)
             spezzate += esito["spezzate"]
+            scoperte += esito["scoperte"]
             movimenti += esito["movimenti"]
-        return {"righe_spezzate": spezzate, "movimenti": movimenti}
+            iva_cambiata += esito["iva_cambiata"]
+        return {"righe_spezzate": spezzate, "righe_scoperte": scoperte,
+                "movimenti": movimenti, "righe_iva_cambiata": iva_cambiata}
 
     # Scopo: la domanda di CONSUMO al risolutore per un gruppo.
     #
@@ -286,15 +348,19 @@ class PlafondFatturaService:
             fattura_id=fattura_id,
         )
         spezzate = 0
+        scoperte = 0
+        iva_cambiata = 0
         for gruppo in gruppi:
             frazione = _frazione_del_gruppo(fattura_id, gruppo, quote)
+            if frazione < 1:
+                scoperte += len(gruppo.righe)
             if frazione == 1:
-                self._applica(gruppo.righe, gruppo.parte_titolo)
+                iva_cambiata += self._applica(gruppo.righe, gruppo.parte_titolo)
             elif frazione == 0:
                 # ⚠️ L'ordinario si SCRIVE, non si lascia: la riga e' nata con
                 #    il trattamento dell'anteprima, che a plafond ancora
                 #    capiente era il titolo.
-                self._applica(gruppo.righe, gruppo.parte_ordinaria)
+                iva_cambiata += self._applica(gruppo.righe, gruppo.parte_ordinaria)
             else:
                 for riga in gruppo.righe:
                     self._spezza(
@@ -306,12 +372,18 @@ class PlafondFatturaService:
                         parte_ordinaria=gruppo.parte_ordinaria,
                     )
                 spezzate += len(gruppo.righe)
+                # Spezzare e' sempre cambiare: una parte dell'imponibile passa
+                # da un trattamento all'altro.
+                iva_cambiata += len(gruppo.righe)
         movimenti = sum(1 for e in esiti if e.get("movimento_id"))
-        return {"spezzate": spezzate, "movimenti": movimenti}
+        return {"spezzate": spezzate, "scoperte": scoperte, "movimenti": movimenti,
+                "iva_cambiata": iva_cambiata}
 
     # Scopo: un trattamento solo per tutte le righe di un gruppo: nessuna
     #        spezzatura, quantita' e `kit_qta` invariate.
-    def _applica(self, righe: list[dict[str, Any]], parte: dict[str, Any]) -> None:
+    # Risultato: quante righe hanno cambiato codice IVA (K-19): il riepilogo
+    #            raggruppa per quello, ed e' cio' che lo rende vecchio.
+    def _applica(self, righe: list[dict[str, Any]], parte: dict[str, Any]) -> int:
         for riga in righe:
             self.repository.aggiorna_capofila_plafond(
                 riga_id=int(riga["id"]),
@@ -320,6 +392,7 @@ class PlafondFatturaService:
                 kit_qta=_dec(riga.get("kit_qta")),
                 meta=_meta_parte(dict(riga.get("meta") or {}), parte),
             )
+        return sum(1 for riga in righe if riga.get("iva_id") != parte.get("iva_id"))
 
     # Scopo: scrive le due parti. La CAPOFILA resta la riga esistente e prende
     #        la quota coperta; la parte nuova prende il resto.

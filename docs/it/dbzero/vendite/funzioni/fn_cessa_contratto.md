@@ -64,7 +64,7 @@ BEGIN
     PERFORM 1
        FROM vendite.contratti c
       WHERE c.id = p_contratto_id
-        AND script.fn_scope_ef_whitelist_via_contratto(v_utente, c.id)
+        AND script.fn_scope_ef_via(v_utente, 'contratto', c.id)
         FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -143,7 +143,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_cessa_contratto(p_contratto_id bigint, p_valido_al date)
-IS 'VERBO della cessazione manuale di un contratto, con la sua data (brief-modello-documento-vendita §11, Y-2 e Y-3 di Tid 2026-10-26). Data mancante: E_CONTRATTO_CESSAZIONE_SENZA_DATA. Testata FOR UPDATE col predicato della policy (script.fn_scope_ef_whitelist_via_contratto; fuori perimetro E_CONTRATTO_NON_TROVATO). La destinazione e'' lo stato di cessazione del vocabolario (script.fn_stato_cessazione_id, dal 2026-10-31, §17; oggi CESSATO). Prima riga comune verso la cessazione (script.fn_guard_passaggio: emetti_contratto; lo stato che ha gia'': E_DOC_GIA_NELLO_STATO). La strada dalla matrice (script.fn_doc_passaggio): nessun passaggio dallo stato di oggi a CESSATO, E_CONTRATTO_STATO_TRANSIZIONE_INVALIDA (serve qui: la cessazione programmata non scrive lo stato). Data passata: E_CONTRATTO_VALIDO_AL_RETROATTIVO (era nel guard di transizione, col ramo della GUC app.cessazione_automatica, ritirata). Poi scrive valido_al; con la data di oggi scrive anche lo stato CESSATO dalla scrittura comune (script.fn_doc_scrivi_stato, il guard di transizione giudica matrice e data arrivata); con una data futura la cessazione e'' programmata, e lo stato lo scrive il job quando scade (vendite.fn_cessa_contratti_scaduti). Ritorna contratto_id, stato_precedente, stato_nuovo (codice_interno), programmata. Prende il posto della scelta programmata/immediata di contratti_service.cambia_stato (backend). EXECUTE solo all''applicazione.';
+IS 'VERBO della cessazione manuale di un contratto, con la sua data. Data mancante: E_CONTRATTO_CESSAZIONE_SENZA_DATA. Testata FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo contratto; fuori perimetro E_CONTRATTO_NON_TROVATO). La destinazione e'' lo stato di cessazione del vocabolario (script.fn_stato_cessazione_id; oggi CESSATO). Prima riga comune verso la cessazione (script.fn_guard_passaggio: emetti_contratto; lo stato che ha gia'': E_DOC_GIA_NELLO_STATO). La strada dalla matrice (script.fn_doc_passaggio): nessun passaggio dallo stato di oggi a CESSATO, E_CONTRATTO_STATO_TRANSIZIONE_INVALIDA (serve qui: la cessazione programmata non scrive lo stato). Data passata: E_CONTRATTO_VALIDO_AL_RETROATTIVO. Poi scrive valido_al; con la data di oggi scrive anche lo stato CESSATO dalla scrittura comune (script.fn_doc_scrivi_stato, il guard di transizione giudica matrice e data arrivata); con una data futura la cessazione e'' programmata, e lo stato lo scrive il job quando scade (vendite.fn_cessa_contratti_scaduti). Ritorna contratto_id, stato_precedente, stato_nuovo (codice_interno), programmata. EXECUTE solo all''applicazione.';
 ```
 
 </div>

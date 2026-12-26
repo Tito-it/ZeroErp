@@ -60,7 +60,7 @@ export function useConfirmAction() {
   //        dell'accept.
   // ⚠️ `onReject` scatta su «Annulla» E sulla chiusura senza scelta (ESC:
   //    `onHide`), perche' per chi aspetta una risposta sono lo stesso «no».
-  function richiedi({ header, message, acceptLabel, acceptIcon, acceptClass, onAccept, onReject }) {
+  function richiedi({ header, message, acceptLabel, acceptIcon, acceptClass, rejectLabel, onAccept, onReject }) {
     confirm.require({
       header,
       message,
@@ -72,7 +72,7 @@ export function useConfirmAction() {
       acceptClass,
       rejectClass: 'p-button-secondary',
       acceptLabel,
-      rejectLabel: t('common.cancel'),
+      rejectLabel: rejectLabel || t('common.cancel'),
       acceptIcon,
       rejectIcon: STANDARD_REJECT_ICON,
       accept: onAccept,
@@ -113,17 +113,19 @@ export function useConfirmAction() {
    * @param {string} options.message - messaggio del dialog
    * @param {string} [options.acceptLabel] - etichetta pulsante conferma (override)
    * @param {string} [options.acceptIcon] - icona pulsante conferma (override)
+   * @param {string} [options.rejectLabel] - etichetta del no, quando «Annulla» si leggerebbe come un altro gesto
    * @param {boolean} [options.danger] - true = pulsante rosso + default "Elimina" + cestino
    * @param {Function} options.onAccept - callback eseguita alla conferma
    * @param {Function} [options.onReject] - callback su «Annulla» o chiusura senza scelta
    */
-  function confirmAction({ header, message, acceptLabel, acceptIcon, danger = false, onAccept, onReject }) {
+  function confirmAction({ header, message, acceptLabel, acceptIcon, rejectLabel, danger = false, onAccept, onReject }) {
     richiedi({
       header,
       message,
       acceptLabel: acceptLabel || (danger ? t('common.delete') : t('common.confirm')),
       acceptIcon: acceptIcon || (danger ? MANAGE_ICONS.DELETE : STANDARD_ACCEPT_ICON),
       acceptClass: danger ? 'p-button-danger' : '',
+      rejectLabel,
       onAccept,
       onReject,
     })

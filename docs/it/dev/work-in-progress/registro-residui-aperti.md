@@ -12,6 +12,24 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-25 (dei residui dei presidi si chiude la postura in sola lettura di `dbops.presidi`: passa
+> all'archivio; resta D-4); 2026-12-24 (dei residui di `brief-db-revisione-magazzino` si chiude la voce dei COMMENT con la
+> marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*`: passa all'archivio; ne restano tre); il
+> 2026-12-22, notte, dopo (dei residui di `brief-db-email-documenti-stampati` si chiudono le pagine
+> `manual/` e le copie della fixture della stampa: passano all'archivio; ne restano quattro).
+>
+> Ultima revisione: 2026-12-22, notte (chiuso `brief-db-email-documenti-stampati`: i suoi sei residui dichiarati
+> passano qui).
+>
+> Ultima revisione: 2026-12-22 (chiuso `brief-db-contatori-non-arretrano`: due decisioni di Tid passano qui; la
+> fattura numerata e non inviata ha il suo brief).
+>
+> Ultima revisione: 2026-12-21, sera (verifica delle voci sul codice: chiusa la distinta del fondo fattura fuori
+> lotto, S-B8 della revisione di `pagamenti`; del prefisso accorciato restano tre tabelle su otto, le altre cinque
+> rinominate da `20261221-39`. Le due parti passano all'archivio).
+>
+> Ultima revisione: 2026-12-21 (chiusa la scala di `vendite_contabili_righe.importo`, già nel DB: la voce passa all'archivio).
+>
 > Ultima revisione: 2026-12-14 (i debiti di `brief-db-accessi-area-clienti` sono chiusi col loro brief: la voce
 > tiene D-M6 e il collaudo, il pezzo chiuso passa all'archivio).
 >
@@ -78,11 +96,7 @@
   - **il pulsante «Registra» acceso su un seriale che l'operatore non vede**: letta dall'applicazione,
     `script.fn_check_documento_interno_registrabile` sta sotto la sicurezza di riga, e un seriale dentro un magazzino
     di un'altra azienda non si vede; la registrazione, da proprietario, lo vede e rifiuta col codice della primitiva.
-    Lo dice la pagina `manual/` della funzione. Team DB;
-  - **i COMMENT con la marca «rev» di sei `script.fn_scope_ef_whitelist_via_*`** (`asset`, `evento_asset`,
-    `inventario`, `lotto`, `rettifica`, `trasferimento`): cominciano con «⭐ rev 2026-10-18 (20261018-…)», contro
-    linee-guida-sql §5d; lo schema `script` non è nell'elenco del presidio `dbops/test-comment-al-presente-v1` (§18).
-    Team DB.
+    Lo dice la pagina `manual/` della funzione. Team DB.
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`** (dalla chiusura, 2026-12-04, §11 e §32; i giri
   chiusi sono in `work-done/2026/brief-db-revisione-anagrafiche-storia.md`), nessuno bloccante:
   - **`anagrafiche` sul verbo, per tutte le specializzazioni insieme**: fornitori, vettori, PSP e le altre
@@ -185,9 +199,7 @@
   - **D-4**, le quattro misure larghe per costruzione (`vw_codici_errore_forme_condizione`,
     `vw_codici_errore_da_dichiarare`, `vw_punti_primo_motivo`, `vw_punti_canale_campo`): il pannello le mostra
     come un numero da guardare. O diventano `INVENTARIO`, o la natura del pannello si separa da quella del
-    cancello (§7, decisione del team DB e di Tid);
-  - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
-    dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
+    cancello (§7, decisione del team DB e di Tid).
 - **`HTML_MARKDOWN_BLOCKS` si sceglie ma non fa niente** (BE `documenti`, ereditato il 2026-10-04
   dalla chiusura di `work-done/2026/brief-db-vocabolari-versione-template.md` §5.6): il valore sta nel
   vocabolario `documenti.formati_template` (la Decisione 4, «markdown solo per blocchi controllati»),
@@ -321,31 +333,8 @@
   coda minore: `scripts/sql/check_db_role_access.sql` esclude `maintenance` per intero
   (§3.4, da verificare). L'altra, `maintenance.test_pgagent_log`, è chiusa: la tabella è
   ritirata dal `20261111-23`
-- **La distinta del fondo fattura fuori lotto** (DB, ereditata il 2026-09-17
-  dalla chiusura di `work-done/2026/brief-db-distinta-numerata-sul-registro.md`,
-  §4-bis.19): `fn_sync_contabili_fondo_fattura` passa `p_lotto_id = NULL` se la
-  fattura non è in nessun lotto, e la distinta del fondo cade al **livello 3**
-  di `fn_get_emittente_distinta` (l'emittente di chi agisce) invece che a
-  quello della fattura — per l'admin globale in «tutti» è un
-  `E_CONTABILE_EMITTENTE_OBBLIGATORIO` in mezzo alla pipeline. La strada è che
-  la madre dei fondi passi `p_emittente_fiscale_id` dall'emittente della
-  **fattura**. Da decidere con Tid, un changeSet
-- **La scala di `vendite_contabili_righe.importo`** (DB, **P-8**, ereditata il
-  2026-09-18 dalla chiusura di `work-done/2026/brief-db-distinta-ricerca-rate.md`,
-  §4-bis.10): la colonna è `numeric` **senza scala** (`20260213-10`), quindi una
-  riga con quattordici decimali — la sottrazione in virgola mobile di un client —
-  entra com'è, e il guard di capienza la rifiuta su un importo che *era* lo
-  spazio. Il FE arrotonda ai centesimi dal 17-09, ma la regola vale per
-  **qualunque** client. Raccomandazione scritta nel brief: un
-  `CHECK (importo = round(importo, 2))` che **rifiuta** (AGENTS.md: «non
-  normalizzare silenziosamente»), non un typmod `numeric(18,2)` che arrotonda
-  in silenzio; `fatture_scadenze.importo` resta `numeric(18,6)` come i totali di
-  documento. Un changeSet `00_schema` con `expectedResult: 0` sulle righe che
-  non passerebbero. ✅ **DECISA da Tid il 2026-09-18 sera: strada A, il
-  `CHECK` che rifiuta.** Da domanda a lavoro del team DB (`pagamenti`,
-  un changeSet); nessun impatto BE/FE — il FE arrotonda già ai centesimi
 - **Su quale documento si può registrare un incasso** (DB, **Q-4**, ereditata
-  il 2026-09-18 dallo stesso brief, registro del 18-09): Tid vuole nel picker
+  il 2026-09-18 da `work-done/2026/brief-db-distinta-ricerca-rate.md`, registro del 18-09): Tid vuole nel picker
   delle rate «solo le definitive, inviate a SDI — ma faremo poi». È un
   predicato di **dominio** e la sede è **una**, a DB, letta dalla lista **e**
   dal guard della riga: oggi `trgfn_vendite_contabili_righe_guard_rata` non
@@ -398,7 +387,9 @@
   grande di lei ha il totale del documento positivo e `totale_a_pagare`, con la sua rata, **negativo**. Va deciso che cosa
   si scrive in `DatiPagamento` (`ImportoPagamento`): il valore col segno, o nessun dato di pagamento. Mai il valore assoluto
 - **Persistenza esito SDI**: `vendite.fatture_sdi` riceve già la riga del tentativo da `fn_prepare_sdi_payload`
-  (dal 2026-08-04), ma nessuno ne scrive l'esito né il `nome_file`; `vendite.fatture_sdi_eventi` non ha scrittori
+  (dal 2026-08-04), ma nessuno ne scrive l'esito né il `nome_file`; `vendite.fatture_sdi_eventi` non ha scrittori.
+  ⚠️ Con lei nasce il gesto per dichiarare risolta una scartata che non si può correggere, o il blocco della numerazione
+  del cliente non cade più: `work-done/2026/brief-db-be-correzione-fattura-numerata.md` §7.19
 - **Pratica di approvazione prezzo su revisione superata** (BE,
   `work-done/2026/refactor-prezzi.md` §4.7, residuo differito dal 2026-06-01): dal
   2026-09-14 (`20260914-14`) riguarda anche i **preventivi** — la rev N+1
@@ -502,10 +493,10 @@
   chiusura, §12; verificati aperti lo stesso giorno sul catalogo di dbdev). Nessuno bloccante: ognuno si chiude
   quando un cantiere riapre gli oggetti, non con un giro suo. Il dettaglio dei giri d'origine è nell'archivio
   `work-done/2026/brief-db-immutabilita-parla-per-prima-storia.md`:
-  - **il prefisso accorciato su otto tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
-    `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `tfhe`, `listrighe_comp`,
+  - **il prefisso accorciato su tre tabelle** (§9.3, decisione di Tid del 2026-12-06): `tfhe`, `listrighe_comp`,
     `stiva_movimenti`. Il prefisso ordina dopo il nome intero, quindi non cambia chi parla sull'immutabilità.
-    Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`);
+    Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`;
+    le eccezioni d'offerta e i componenti dei quattro documenti dal `20261221-39`, archivio);
   - **D-IM-7, DELETE_BLOCK resta in `a10`** (§9.3): eccezione dichiarata alla norma della fase
     (`linee-guida-trigger`). Si sposta quando un cantiere riapre l'automazione;
   - **due commenti `--` con un nome di trigger vecchio** (§9.6): in `anagrafiche.trgfn_efba_guard_storia_emittente`
@@ -514,6 +505,30 @@
   - **il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente`** (§10.9) dice ancora «la coppia si cambia solo in
     bozza (lock di testata)»: vero per `istanza_utility_id`, mentre la utility non si cambia mai e la ferma il
     lucchetto. Si corregge al prossimo giro che ricrea la funzione.
+
+- **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
+  §3.4). La fattura numerata e non inviata non è qui: il recupero dei numeri è
+  chiuso (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`), e così la strada A
+  (`work-done/2026/brief-db-be-correzione-fattura-numerata.md`); i residui stanno in
+  `work-in-progress/brief-db-be-residui-fattura-numerata.md`. Restano due decisioni di Tid:
+  - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
+    abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
+    vanno presidiate, e come;
+  - **due registri della stessa azienda senza prefisso né suffisso**: il vincolo parziale sulla coppia
+    prefisso+suffisso li lascia convivere, e i loro numeri hanno la stessa forma. Un registro nuovo parte da 1, e il
+    suo seme non guarda gli altri registri. Da decidere se il vincolo li deve rifiutare.
+
+- **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`** [DB, uno FE] (ereditati il 2026-12-22 dalla chiusura; l'analisi madre,
+  `work-done/2026/analisi-email-documenti-stampati.md`, è chiusa lo stesso giorno senza residui suoi):
+  - **il contatore `tentativi` può scendere** su una riga del registro che non ha un esito finale (§5-bis.3, lotto E):
+    il guard giudica gli stati, non la monotonia. Non falsifica un invio concluso, allunga i tentativi;
+  - **il tempo riservato alla conferma non ha un tetto** (§5-bis.3, lotto G): `email_invio_attesa_minuti` deve stare
+    sotto l'ora dopo cui il presidio della coda dice «dovuta», e nessun vincolo lo chiede;
+  - **le prove come applicazione non fatte** (§5-bis.2, §7-bis): l'`EXPLAIN` delle policy nuove, dello storico per
+    controparte e di `documenti.vw_documenti_generati_azioni` (che chiama la check per riga); la mutazione dei test
+    del lotto G; il job vero (`send_pending_emails`) che chiude l'esito di una mail di reparto;
+  - **la mail proposta dopo l'emissione non ha un test suo in quattro drawer** [FE] (§7-septies): `EmailDopoEmissione`
+    è provato nel suo spec e nel drawer del preventivo; offerta, contratto, ordine e bolla no.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

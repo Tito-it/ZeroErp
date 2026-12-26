@@ -1,0 +1,121 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DELL'ANNULLO DEL PREVENTIVO SOLLEVA IL PRIMO MOTIVO DALL'HELPER
+#   vendite.trgfn_preventivi_guard_annullamento: il primo motivo di
+#   script.fn_check_preventivo_annullabile lo solleva
+#   script.fn_raise_primo_motivo_se_presente, coi valori della check.
+#   Brief: brief-db-revisione-script §4.2, giro 1a, C2-1 (con -08). Via di Tid,
+#   2026-12-20.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Da -08 la check porta 'valori' (il numero del preventivo): il guard che
+#   componeva lui i valori diventa una coda copiata, e il presidio
+#   script/test-rubinetto-primo-motivo-v1 (test 2: zero siti in perimetro che
+#   sollevano a mano) lo vede. Il guard di transizione dello stesso documento
+#   usa gia' l'helper. Il contesto resta: preventivo_id, numero, stato_a, e
+#   l'elenco dei motivi che l'helper aggiunge sempre. Il secondo valore di
+#   prima (il dettaglio) la frase non lo usava: un solo segnaposto.
+#
+# -- IL CORPO ------------------------------------------------------------------
+#   Dal vivo (pg_get_functiondef su dbdev, 2026-12-20), che e' il 20261204-02:
+#   cambia il blocco che solleva. Attributi dal vivo: VOLATILE, INVOKER,
+#   nessun SET. Il COMMENT resta: dice gia' «solleva il primo motivo».
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261220-09-update-trgfn-preventivi-guard-annullamento-helper-primo-motivo-mctit.yaml
+
+  - changeSet:
+      id: 20261220-09-update-trgfn-preventivi-guard-annullamento-helper-primo-motivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_preventivi_guard_annullamento: il primo motivo si solleva con
+        script.fn_raise_primo_motivo_se_presente, coi valori della check. Brief: brief-db-revisione-script §4.2 (C2-1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_preventivi_guard_annullamento()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              VOLATILE
+              SECURITY INVOKER
+              AS $function$
+              -- Scopo: impedire l'annullamento di un preventivo che ha gia'
+              --   prodotto qualcosa a valle (un ordine generato, o l'ingresso
+              --   in una commessa). La regola vive in
+              --   script.fn_check_preventivo_annullabile, la stessa letta da
+              --   fn_available_actions_preventivo per accendere il bottone:
+              --   qui si solleva soltanto, col codice del PRIMO motivo.
+              --   Brief: brief-db-vie-uscita-operatore §3.1.
+              --
+              -- rev 2026-11-14 (brief-db-stati-documento-dal-vocabolario, giro 6a):
+              --   l'annullo e' la destinazione che il vocabolario marca is_abortito,
+              --   non un codice. Il codice resta per il contesto dell'errore.
+              --
+              -- rev 2026-08-04 (bonifica riferimenti morti, F5): `NEW.codice` non e' una
+              --   colonna di vendite.preventivi. L'identificativo leggibile e' `numero`
+              --   (varchar); ci sono anche `uid` (uuid, la chiave usata dalle catene
+              --   documentali) e `rev`. Il refuso e' nato con la funzione, tre changeSet
+              --   fa, ed e' arrivato al controllo lo stesso giorno.
+              --
+              -- Il primo motivo lo solleva script.fn_raise_primo_motivo_se_presente,
+              --   coi `valori` che la check porta (il numero del preventivo): il
+              --   codice e la sua frase escono dallo stesso posto, come nel guard
+              --   di transizione.
+              DECLARE
+                  v_codice_a config.stati_doc_preventivi.codice_interno%TYPE;
+                  -- La destinazione e' lo stato di annullo? Dal vocabolario.
+                  v_abortito config.stati_doc_preventivi.is_abortito%TYPE;
+                  v_motivi   jsonb;
+              BEGIN
+                  -- No-op se lo stato non cambia davvero.
+                  IF NEW.stato_doc_preventivo_id IS NOT DISTINCT FROM OLD.stato_doc_preventivo_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT sdp.codice_interno, sdp.is_abortito
+                    INTO v_codice_a, v_abortito
+                    FROM config.stati_doc_preventivi sdp
+                   WHERE sdp.id = NEW.stato_doc_preventivo_id;
+
+                  -- Stato non trovato: v_abortito NULL, niente da giudicare (la FK lo
+                  -- esclude, come prima).
+                  IF v_abortito IS NOT TRUE THEN
+                      RETURN NEW;
+                  END IF;
+
+                  v_motivi := script.fn_check_preventivo_annullabile(NEW.id);
+
+                  -- L'helper tace su un array vuoto (la risposta «passa») e mette
+                  -- sempre nel contesto l'elenco completo dei motivi.
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'database', TG_NAME::text,
+                      v_motivi,
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object(
+                          'preventivo_id', NEW.id,
+                          'numero',        NEW.numero,
+                          'stato_a',       v_codice_a));
+
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' quello di 20261204-02.
+              SELECT 1;

@@ -100,7 +100,7 @@ _CHIAVE_INDIRIZZI = "indirizzi"
 _CHIAVE_INDIRIZZI_RUOLI = "indirizzi_ruoli"
 _CHIAVI_INDIRIZZI_NATURA: frozenset[str] = frozenset({_CHIAVE_INDIRIZZI, _CHIAVE_INDIRIZZI_RUOLI})
 _INDIRIZZI_RUOLO_VOCE_KEYS: frozenset[str] = frozenset({"soggetto_ruolo_id", "indirizzi"})
-_UPDATE_SOGGETTO_KEYS: frozenset[str] = (
+UPDATE_KEYS_SOGGETTO: frozenset[str] = (
     SOGGETTO_UPDATE_COLS | frozenset(SOGGETTO_UPDATE_ALIAS) | {_CHIAVE_DATI_SOCIETARI}
     | _CHIAVI_INDIRIZZI_NATURA
 )
@@ -108,7 +108,7 @@ _UPDATE_SOGGETTO_KEYS: frozenset[str] = (
 # soggetto, dal binding del repository (le porte di creazione hanno gli stessi).
 # ⚠️ Stato intero: una chiave ASSENTE vale NULL come una chiave a null — il
 # verbo non distingue «non toccare» da «svuota» (B-2, team DB).
-_DATI_SOCIETARI_KEYS: frozenset[str] = DATI_SOCIETARI_COLS
+DATI_SOCIETARI_KEYS: frozenset[str] = DATI_SOCIETARI_COLS
 _MSG_REA_DUPLICATA = "Iscrizione REA gia' presente per un altro soggetto."
 # Il ripiego delle due porte di creazione per un'unicita' che la mappa non
 # riconosce. ⚠️ Non dice «CF duplicato»: il doppione dell'identificativo NON
@@ -259,7 +259,7 @@ class SoggettiService:
     #        vuota. ⛔ Senza default: chi serve la scheda (la view, il tool
     #        dell'AI) deve dire per chi la legge, o i figli escono a tutti.
     def get_soggetto(
-        self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        self, soggetto_id: str, emittente_ids: list[int] | None,
         *, figli_bloccati: Collection[Oggetto],
     ) -> dict[str, Any]:
         soggetto = require_found(self._repo.get_soggetto(soggetto_id), "Soggetto non trovato.")
@@ -406,7 +406,7 @@ class SoggettiService:
         from django.db import transaction
 
         _V.validate_allowed_keys(
-            payload, allowed=_UPDATE_SOGGETTO_KEYS, message="Payload soggetto non valido.",
+            payload, allowed=UPDATE_KEYS_SOGGETTO, message="Payload soggetto non valido.",
         )
         dati = self._normalizza_flag_fiscali(payload)
         ds_raw = dati.pop(_CHIAVE_DATI_SOCIETARI, None)
@@ -636,7 +636,7 @@ class SoggettiService:
         )
         assert isinstance(raw, dict)
         _V.validate_allowed_keys(
-            raw, allowed=_DATI_SOCIETARI_KEYS, message="Dati societari non validi.",
+            raw, allowed=DATI_SOCIETARI_KEYS, message="Dati societari non validi.",
         )
         return {
             "forma_giuridica_id": _V.optional_positive_int(raw, "forma_giuridica_id"),
@@ -1009,9 +1009,21 @@ class SoggettiService:
     # Ruoli
     # =================================================================
 
+    # Scopo: Il cancello dei FIGLI di un ruolo (contatti, indirizzi, conti):
+    #        `E_ANAG_NOT_FOUND` se il ruolo non esiste o chi e' in sessione non
+    #        lo vede. Una risposta sola per i due casi: distinguerli direbbe che
+    #        il ruolo esiste altrove.
+    def richiedi_ruolo_in_perimetro(self, soggetto_ruolo_id: int) -> None:
+        ErrorManager.require(
+            self._repo.ruolo_in_perimetro(soggetto_ruolo_id),
+            code=E_ANAG_NOT_FOUND,
+            message="Ruolo non trovato.",
+            context={"soggetto_ruolo_id": soggetto_ruolo_id},
+        )
+
     # Scopo: Lista ruoli di un soggetto con filtro scope emittente su CL.
     def get_soggetto_ruoli(
-        self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        self, soggetto_id: str, emittente_ids: list[int] | None,
     ) -> list[dict[str, Any]]:
         self._require_soggetto_exists(soggetto_id)
         return self._repo.get_soggetto_ruoli(soggetto_id, emittente_ids)

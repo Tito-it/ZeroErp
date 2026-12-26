@@ -56,6 +56,8 @@ import json
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
+from rest_framework.test import APIRequestFactory
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import DatabaseError
 from django.test import override_settings
@@ -558,6 +560,11 @@ class AttivaTests(TestCase):
         self.assertIn("non valido", ctx.exception.message)
 
 
+# Scopo: la richiesta della verifica, col token nel corpo.
+def _richiesta_token(token: str):
+    return APIRequestFactory().post("/", {"token": token}, format="json")
+
+
 class ViewTests(TestCase):
 
     # Scopo: La verifica dice alla pagina se chiedere la password: la
@@ -570,7 +577,7 @@ class ViewTests(TestCase):
         mock_risolvi.return_value = (42, 600, "INVITO_SHOP")
         for richiede in (True, False):
             mock_richiede.return_value = richiede
-            body = json.loads(AttivazioneShopValidateView().get(MagicMock(), token="tk").content)["data"]
+            body = json.loads(AttivazioneShopValidateView.as_view()(_richiesta_token("tk")).content)["data"]
             self.assertTrue(body["valid"])
             self.assertEqual(body["token_type"], "INVITO_SHOP")
             self.assertIs(body["requires_password"], richiede)
@@ -580,7 +587,7 @@ class ViewTests(TestCase):
     def test_validate_token_non_valido(self, _risolvi):
         from apps.portale.api.views import AttivazionePortaleValidateView
 
-        body = json.loads(AttivazionePortaleValidateView().get(MagicMock(), token="x").content)["data"]
+        body = json.loads(AttivazionePortaleValidateView.as_view()(_richiesta_token("x")).content)["data"]
         self.assertFalse(body["valid"])
         self.assertNotIn("token_type", body)
 

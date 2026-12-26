@@ -40,7 +40,6 @@ search:
 - [forme_giuridiche](manual/forme_giuridiche.md)
 - [fornitori](manual/fornitori.md)
 - [identita_digitali](manual/identita_digitali.md)
-- [identita_scope_bindings](manual/identita_scope_bindings.md)
 - [indirizzi](manual/indirizzi.md)
 - [indirizzi_dettaglio](manual/indirizzi_dettaglio.md)
 - [indirizzi_soggetti](manual/indirizzi_soggetti.md)
@@ -81,7 +80,6 @@ search:
 - [rettifiche](manual/rettifiche.md)
 - [rettifiche_righe](manual/rettifiche_righe.md)
 - [risorse_umane](manual/risorse_umane.md)
-- [scope_policy](manual/scope_policy.md)
 - [sepa_mandati](manual/sepa_mandati.md)
 - [soggetti](manual/soggetti.md) — * **Versionamento dei soggetti**   Ogni modifica che cambia un soggetto (UPDATE) e ogni cancellazione (DELETE) su `anagrafiche.soggetti` generano un record in storico, con il tipo di operazione e i metadati di audit. L'inserimento non lascia versioni, e nemmeno un salvataggio che riscrive la riga identica.
 - [soggetti_conti_bancari](manual/soggetti_conti_bancari.md)

@@ -32,6 +32,7 @@ databaseChangeLog:
             columns:
               - column: { name: id, type: STRING }
               - column: { name: codice, type: STRING }
+              - column: { name: sorgente_tipo_id, type: NUMERIC }
               - column: { name: unita_organizzativa_id, type: NUMERIC }
               - column: { name: tipo_prestazione_id, type: NUMERIC }
               - column: { name: lingua, type: STRING }

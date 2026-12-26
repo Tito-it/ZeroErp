@@ -1,0 +1,181 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CHECK DEL RESELLER PORTA LA reason_key
+#   Brief: brief-db-reseller §6.6.2, punto 2 (la richiesta del BE, 2026-12-19).
+#
+# anagrafiche.fn_check_ba_reseller_modificabile emetteva codice, reason, dettaglio e
+#   valori, ma non la reason_key (linee-guida-sql §12.5.1): il FE mostrava nel tooltip del
+#   pulsante spento il motivo macchina. Il motivo prende
+#   anagrafiche.clienti.reseller_blocco.ba_con_storia, la chiave che il FE ha gia' nelle
+#   due lingue, coi segnaposto {codice} e {n_documenti} del dettaglio.
+#
+# Il resto non cambia: corpo, SECURITY DEFINER, STABLE, search_path presi dal vivo (doc
+#   auto-generata; attributi uguali su scratch e dbdev il 2026-12-20). CREATE OR REPLACE
+#   tiene proprietario e privilegi. La testata si ri-ancora (%TYPE nel parametro e nel
+#   COMMENT): la firma resta la stessa, (bigint). Tipi nudi, con la ragione: il risultato
+#   (l'array dei motivi), la frase e il conteggio.
+#
+# Rollback: il corpo e il COMMENT di prima, senza la reason_key.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261219-25-replace-fn-check-ba-reseller-modificabile-reason-key-mctit.yaml
+
+  - changeSet:
+      id: 20261219-25-replace-fn-check-ba-reseller-modificabile-reason-key
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_check_ba_reseller_modificabile: il motivo BA_CON_STORIA porta la
+        reason_key anagrafiche.clienti.reseller_blocco.ba_con_storia. brief-db-reseller §6.6.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE
+              )
+              RETURNS jsonb  -- l'array dei motivi (fn_check_*): nessuna colonna dietro
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  -- l'array dei motivi: nessuna colonna dietro
+                  v_motivi    jsonb := '[]'::jsonb;
+                  v_codice_ba anagrafiche.billing_account.codice%TYPE;
+                  -- l'elenco «famiglia: n» e il totale, per la frase
+                  v_elenco    text;    -- la frase composta: nessuna colonna
+                  v_totale    bigint;  -- un conteggio: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire se il reseller del billing account si puo' ancora
+                  --   cambiare: si', finche' il billing account non ha
+                  --   documenti. Risponde coi motivi (fn_check_*), vuoto se
+                  --   si puo'.
+                  --
+                  -- ⚠️ SECURITY DEFINER: i documenti hanno la row level
+                  --   security, e una storia fuori dal perimetro di chi
+                  --   chiede direbbe «nessun documento» proprio nel caso da
+                  --   fermare. Risponde i soli conteggi per famiglia.
+                  -- =========================================================
+                  IF p_billing_account_id IS NULL THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  IF NOT anagrafiche.fn_ba_ha_storia_emittente(p_billing_account_id) THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  SELECT ba.codice INTO v_codice_ba
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+
+                  SELECT string_agg(s.famiglia_descrizione || ': ' || s.n_documenti::text,
+                                    ', ' ORDER BY s.ord),
+                         sum(s.n_documenti)
+                    INTO v_elenco, v_totale
+                    FROM anagrafiche.fn_get_storia_emittente_ba(p_billing_account_id)
+                         WITH ORDINALITY AS s(famiglia_documento, famiglia_descrizione,
+                                              n_documenti, ord);
+
+                  v_motivi := v_motivi || jsonb_build_object(
+                      'codice',    'E_BA_RESELLER_CON_STORIA',
+                      'reason',    'BA_CON_STORIA',
+                      'reason_key', 'anagrafiche.clienti.reseller_blocco.ba_con_storia',
+                      'dettaglio', jsonb_build_object(
+                                       'billing_account_id', p_billing_account_id,
+                                       'codice',             v_codice_ba,
+                                       'n_documenti',        COALESCE(v_totale, 0)),
+                      'valori',    jsonb_build_array(
+                                       COALESCE(v_codice_ba::text, p_billing_account_id::text),
+                                       COALESCE(v_elenco, '')));
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(anagrafiche.billing_account.id%TYPE) IS
+                'Check: il reseller del billing account si puo'' ancora cambiare? Si'', finche'' il billing account non ha documenti (la stessa storia del cambio d''azienda, anagrafiche.fn_ba_ha_storia_emittente: ogni documento di vendita col billing account, in qualunque stato, anche in bozza). Risponde coi motivi: vuoto se si puo'', altrimenti E_BA_RESELLER_CON_STORIA (reason BA_CON_STORIA, reason_key anagrafiche.clienti.reseller_blocco.ba_con_storia): nel dettaglio il codice del billing account e il numero dei documenti, nei valori l''elenco dei documenti per famiglia (anagrafiche.fn_get_storia_emittente_ba). Non solleva. La chiama il guard anagrafiche.trgfn_billing_account_guard_reseller_storia; la capability del pulsante la legge uguale. SECURITY DEFINER, STABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE
+              )
+              RETURNS jsonb  -- l'array dei motivi (fn_check_*): nessuna colonna dietro
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  -- l'array dei motivi: nessuna colonna dietro
+                  v_motivi    jsonb := '[]'::jsonb;
+                  v_codice_ba anagrafiche.billing_account.codice%TYPE;
+                  -- l'elenco «famiglia: n» e il totale, per la frase
+                  v_elenco    text;    -- la frase composta: nessuna colonna
+                  v_totale    bigint;  -- un conteggio: nessuna colonna
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire se il reseller del billing account si puo' ancora
+                  --   cambiare: si', finche' il billing account non ha
+                  --   documenti. Risponde coi motivi (fn_check_*), vuoto se
+                  --   si puo'.
+                  --
+                  -- ⚠️ SECURITY DEFINER: i documenti hanno la row level
+                  --   security, e una storia fuori dal perimetro di chi
+                  --   chiede direbbe «nessun documento» proprio nel caso da
+                  --   fermare. Risponde i soli conteggi per famiglia.
+                  -- =========================================================
+                  IF p_billing_account_id IS NULL THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  IF NOT anagrafiche.fn_ba_ha_storia_emittente(p_billing_account_id) THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  SELECT ba.codice INTO v_codice_ba
+                    FROM anagrafiche.billing_account ba
+                   WHERE ba.id = p_billing_account_id;
+
+                  SELECT string_agg(s.famiglia_descrizione || ': ' || s.n_documenti::text,
+                                    ', ' ORDER BY s.ord),
+                         sum(s.n_documenti)
+                    INTO v_elenco, v_totale
+                    FROM anagrafiche.fn_get_storia_emittente_ba(p_billing_account_id)
+                         WITH ORDINALITY AS s(famiglia_documento, famiglia_descrizione,
+                                              n_documenti, ord);
+
+                  v_motivi := v_motivi || jsonb_build_object(
+                      'codice',    'E_BA_RESELLER_CON_STORIA',
+                      'reason',    'BA_CON_STORIA',
+                      'dettaglio', jsonb_build_object(
+                                       'billing_account_id', p_billing_account_id,
+                                       'codice',             v_codice_ba,
+                                       'n_documenti',        COALESCE(v_totale, 0)),
+                      'valori',    jsonb_build_array(
+                                       COALESCE(v_codice_ba::text, p_billing_account_id::text),
+                                       COALESCE(v_elenco, '')));
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_check_ba_reseller_modificabile(anagrafiche.billing_account.id%TYPE) IS
+                'Check: il reseller del billing account si puo'' ancora cambiare? Si'', finche'' il billing account non ha documenti (la stessa storia del cambio d''azienda, anagrafiche.fn_ba_ha_storia_emittente: ogni documento di vendita col billing account, in qualunque stato, anche in bozza). Risponde coi motivi: vuoto se si puo'', altrimenti E_BA_RESELLER_CON_STORIA (reason BA_CON_STORIA) col codice del billing account e l''elenco dei documenti per famiglia (anagrafiche.fn_get_storia_emittente_ba). Non solleva. La chiama il guard anagrafiche.trgfn_billing_account_guard_reseller_storia; la capability del pulsante la legge uguale. SECURITY DEFINER, STABLE.';

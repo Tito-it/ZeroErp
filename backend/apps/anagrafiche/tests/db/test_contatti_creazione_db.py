@@ -98,7 +98,9 @@ class ContattiCreazioneDbTests(unittest.TestCase):
         from apps.anagrafiche.services.soggetti_service import SoggettiService
 
         with connection.cursor() as cur:
-            cur.execute("SELECT script.fn_get_or_create_soggetto_ruolo(%s::uuid, 'CL')", [self.soggetto_id])
+            # Il ruolo cliente col suo conto: senza, un operatore non ne scrive i
+            # figli (S-5, le policy di `anagrafiche.contatti`).
+            cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s::uuid, 'CL')", [self.soggetto_id])
             ruolo_id = cur.fetchone()[0]
         payload = {"nominativo": "Del ruolo", "tipo_contatto_id": self.tipo_usato}
         creato = SoggettiService().create_contatto_ruolo(ruolo_id, payload)

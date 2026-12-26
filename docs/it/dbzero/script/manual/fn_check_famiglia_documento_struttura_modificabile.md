@@ -1,112 +1,117 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_famiglia_documento_struttura_modificabile`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **Consumatori:**
+> Approfondimento tabelle:
 >
-> • [vendite.trgfn_famiglie_documento_guard_struttura](/dbzero/vendite/manual/trgfn_famiglie_documento_guard_struttura) — il guard, che la **chiama** e solleva il primo motivo
-> • [vendite.vw_famiglie_documento_lista](/dbzero/vendite/manual/vw_famiglie_documento_lista) — la maschera, che tiene il gruppo di campi in sola lettura e dice **perché**
+> * [vendite.famiglie_documento](/dbzero/vendite/tabelle/famiglie_documento) — la riga di cui si vuole cambiare la struttura
+> * [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione) — i registri che, se esistono, la bloccano
 >
-> **Sorgente:**
+> Approfondimento viste:
 >
-> • [vendite.famiglie_documento](/dbzero/vendite/manual/famiglie_documento)
-> • [vendite.registri_fatturazione](/dbzero/vendite/tabelle/registri_fatturazione)
+> * [vendite.vw_famiglie_documento_lista](/dbzero/vendite/views/vw_famiglie_documento_lista) — la maschera, che tiene il gruppo di campi in sola lettura e dice perché
 >
-> **Gemelle:**
+> Approfondimento funzioni:
 >
-> • [script.fn_check_famiglia_documento_disattivabile](/dbzero/script/manual/fn_check_famiglia_documento_disattivabile) — l'altro divieto sulla stessa riga
-> • [script.fn_check_registro_forma_modificabile](/dbzero/script/manual/fn_check_registro_forma_modificabile) — lo stesso genere di divieto, un piano più sotto
+> * [vendite.trgfn_famiglie_documento_guard_struttura](/dbzero/vendite/funzioni/trgfn_famiglie_documento_guard_struttura) — il guard, che la chiama e solleva il primo motivo
+> * [script.fn_check_famiglia_documento_disattivabile](/dbzero/script/funzioni/fn_check_famiglia_documento_disattivabile) — l'altro divieto sulla stessa riga
+> * [script.fn_check_registro_forma_modificabile](/dbzero/script/funzioni/fn_check_registro_forma_modificabile) — lo stesso genere di divieto, un piano più sotto
+> * [script.fn_check_registro_serie_ammessa](/dbzero/script/funzioni/fn_check_registro_serie_ammessa) — legge la colonna della serie a ogni scrittura su un registro
+>
+> Guide:
+>
+> * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — famiglie, registri e contatori
 
 ---
 
 ### 🎯 Scopo Principale
 
-*(rev 2026-09-01 — funzione nata il 2026-09-01)*
+Dice perché non si possono più cambiare le colonne che spiegano come il documento di una famiglia porta numero, cliente
+e serie; se si può, risponde con un elenco vuoto.
 
-**Dice se si possono ancora cambiare le colonne che raccontano DOVE VIVE il
-documento di una famiglia.** Ritorna `[]` se sì, altrimenti l'array ordinato dei
-motivi — oggi uno solo.
+Le colonne protette sono tre: `colonna_numero`, `colonna_billing_account` e `colonna_serie`. La tabella del documento
+non è fra queste: la dichiara la sorgente della famiglia, che ne è l'identità e non si cambia.
 
-Le colonne protette sono **cinque**: `schema_tabella`, `nome_tabella`,
-`colonna_numero`, `colonna_billing_account`, `colonna_serie`.
+La stessa risposta serve alla **maschera della famiglia**, che tiene in sola lettura l'intero gruppo di campi e mostra il
+motivo, e al **guard** sulla tabella, che rifiuta il cambio col primo motivo.
 
 ---
 
-### ⛔ Perché non sono colonne descrittive
+### ⛔ Non sono colonne descrittive
 
-Non descrivono la famiglia: **la fanno funzionare**. Le legge in SQL dinamico il
-presidio sul cambio emittente del cliente, e le legge
-`script.fn_check_registro_serie_ammessa` a ogni scrittura su un registro.
+Non descrivono la famiglia: la fanno funzionare. La colonna del billing account la legge il presidio sul cambio
+emittente del cliente; la colonna della serie la legge `script.fn_check_registro_serie_ammessa` a ogni scrittura su un
+registro; la colonna del numero la legge la check sullo spegnimento della famiglia.
 
-⭐ **Il caso peggiore è `colonna_serie` portata a NULL** su una famiglia che ce
-l'aveva: da quel momento la serie risulta «non ammessa», e i registri che una
-serie ce l'hanno restano con un contenitore del contatore che il documento non sa
-più distinguere. Il contatore continua a contare, e **nessun vincolo se ne
-accorge**.
+⭐ Il caso peggiore è la colonna della serie portata a vuoto su una famiglia che ce l'aveva: da quel momento la serie
+risulta non ammessa, e i registri che una serie ce l'hanno restano con un contatore che il documento non sa più
+distinguere. Il contatore continua a contare, e nessun vincolo se ne accorge.
 
 ---
 
 ### ⭐ Il predicato: «esiste un registro», non «esiste un numero»
 
-È deliberatamente **più largo** di quello sulla forma del numero
-(`fn_check_registro_forma_modificabile`, che chiede *«ha già consegnato un
-numero?»*).
+È deliberatamente più largo di quello sulla forma del numero (`fn_check_registro_forma_modificabile`, che chiede se il
+registro ha già consegnato un numero): un registro appena nato ha già copiato dentro di sé i default della famiglia,
+quindi la divergenza comincia prima del primo documento.
 
-⇒ Un registro **appena nato** ha già copiato dentro di sé i default di questa
-famiglia — prefisso e cifre — quindi la divergenza comincia **prima** del primo
-documento.
-
-⚠️ **E i registri spenti contano**: uno spento si riaccende, e si riaccende con la
-forma che aveva.
+⚠️ E i registri spenti contano: uno spento si riaccende, e si riaccende con la forma che aveva.
 
 ---
 
-### ⛔ `codice_interno` non è fra le cinque, ed è voluto
+### ⛔ `codice_interno` non è fra le colonne protette, ed è voluto
 
-Lo presidia il **lock automatico** (`script.trgfn_lock_columns`, codice
-`E_CODICE_NON_MODIFICABILE`), provisionato dal runner per la sola presenza della
-colonna.
-
-⚠️ Due presidi sulla stessa colonna con due messaggi diversi sono la cosa da non
-fare: quale dei due parli dipenderebbe dall'ordine alfabetico dei trigger, cioè
-da un dettaglio che nessuno ha scelto — e chi legge il primo messaggio non sa
-dell'altro.
+Lo presidia il lock automatico delle colonne (`script.trgfn_lock_columns`, con `E_CODICE_NON_MODIFICABILE`). Due presidi
+sulla stessa colonna con due messaggi diversi sono la cosa da non fare: quale dei due parli dipenderebbe dall'ordine dei
+trigger, un dettaglio che nessuno ha scelto.
 
 ---
 
-### ⚠️ Il nome della colonna toccata NON sta nella frase
+### ⚠️ Il nome della colonna toccata non sta nella frase
 
-Il messaggio a catalogo ha **due** segnaposti: la famiglia e il numero di
-registri. Quale colonna sia stata toccata viaggia nel `context ->> 'campo'`, che è
-il canale con cui il frontend accende l'input giusto.
+La check non prende la colonna come parametro: la domanda a cui risponde è «si può toccare la struttura?», ed è quella
+che serve alla maschera per spegnere tutto il gruppo di campi. Il motivo porta nei **valori** la famiglia e quanti
+registri la portano, i due argomenti della frase. Quale colonna sia stata toccata lo sceglie il guard, che indica la
+prima davvero cambiata come campo da accendere nel modulo.
 
-⭐ È anche il motivo per cui questa verifica **non prende la colonna come
-parametro**: la domanda a cui risponde è *«si può toccare la struttura?»*, ed è
-quella che serve alla maschera per decidere se disabilitare l'intero gruppo di
-campi.
-
----
-
-### 📤 Cosa torna
-
-| Chiave | Contenuto |
-| --- | --- |
-| `codice` | `E_FAMIGLIA_DOCUMENTO_CHIAVE_IMMUTABILE` — a catalogo, classe `CONFLITTO_STATO`. ⭐ Il nome segue la famiglia già a catalogo (`E_COMMESSA_CHIAVE_IMMUTABILE`) |
-| `reason` | `HA_REGISTRI` |
-| `reason_key` | `amministrazione.famiglie_documento.struttura_blocco.ha_registri` |
-| `dettaglio` | `famiglia_id`, `codice_interno`, `registri` |
-| `valori` | i due argomenti del messaggio: la famiglia e quanti registri la portano |
+Il motivo è uno solo, `HA_REGISTRI`, col codice `E_FAMIGLIA_DOCUMENTO_CHIAVE_IMMUTABILE`; la reason_key sta sotto
+`amministrazione.famiglie_documento.struttura_blocco`, e il dettaglio porta la famiglia, il codice interno e il numero di
+registri.
 
 ---
 
-### ⚠️ Note operative
+### Gira coi privilegi di chi chiama, ed è motivato
 
-* **`SECURITY INVOKER`, ed è motivato**: legge solo `famiglie_documento` e
-  `registri_fatturazione`, e **nessuna delle due ha la RLS**. ⛔ Qui non vale la
-  ragione della gemella sulla disattivazione, che conta documenti in tabelle con
-  la RLS attiva e per questo è `DEFINER`.
-* **Famiglia inesistente**: si solleva `E_VENDITE_CHIAMATA_NON_VALIDA`, non `[]`.
+Legge solo le famiglie e i registri, e nessuna delle due tabelle ha la RLS. Non vale qui la ragione della gemella sullo
+spegnimento, che conta documenti in tabelle con la RLS ed è per questo `SECURITY DEFINER`: un privilegio si chiede
+quando serve, non per simmetria.
 
 ---
 
-*Piano: `brief-be-fe-crud-registri-di-numerazione`, sezione 11.5.*
+### Codici errore
+
+* `E_VENDITE_CHIAMATA_NON_VALIDA` — identificativo assente o non positivo, oppure famiglia inesistente: qui si solleva
+  invece di rispondere vuoto.
+* `E_FAMIGLIA_DOCUMENTO_CHIAVE_IMMUTABILE` — non lo solleva: è il codice che porta nel motivo.
+
+---
+
+### Test
+
+* `test-famiglie-documento-crud-v1.sql` — la struttura non si cambia su una famiglia con registri e si cambia senza;
+  quando cambiano più cose insieme parla questo guard e non quello dei riferimenti; una colonna del billing account
+  portata da vuota a un valore conta come cambio.
+
+---
+
+### Note di migrazione
+
+* 2026-09-01 — nasce col CRUD dei registri di numerazione.
+* 2026-10-20 — le colonne con schema e nome della tabella del documento sono ritirate: la tabella è quella della
+  sorgente, e le colonne protette scendono da cinque a tre.
+
+---
+
+{% include-markdown "signature-core.md" %}

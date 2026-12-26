@@ -32,29 +32,29 @@ export function corpoPassword({ newPassword, newPasswordConfirm } = {}) {
     : {}
 }
 
-// Scopo: Una porta di attivazione di una veste: verifica col token nel
-//        percorso, conferma col token nel corpo.
+// Scopo: Una porta di attivazione di una veste: verifica e conferma, tutte e
+//        due col token nel corpo (il percorso finirebbe nei log del server).
 function portaVeste({ validatePath, confermaPath, i18n }) {
   return Object.freeze({
     i18n,
-    valida: (token) => api.get(validatePath(token)),
+    valida: (token) => api.post(validatePath, { token }),
     conferma: (token, password) => api.post(confermaPath, { token, ...corpoPassword(password) }),
   })
 }
 
 export const PORTE_ATTIVAZIONE = Object.freeze({
   OPERATORE: portaVeste({
-    validatePath: (token) => `/auth/attivazione-validate/${token}/`,
+    validatePath: '/auth/attivazione-validate/',
     confermaPath: '/auth/attivazione/',
     i18n: 'auth'
   }),
   PORTALE: portaVeste({
-    validatePath: (token) => `/portale/attivazione/validate/${token}/`,
+    validatePath: '/portale/attivazione/validate/',
     confermaPath: '/portale/attivazione/conferma/',
     i18n: 'portale'
   }),
   SHOP: portaVeste({
-    validatePath: (token) => `/shop/attivazione/validate/${token}/`,
+    validatePath: '/shop/attivazione/validate/',
     confermaPath: '/shop/attivazione/conferma/',
     i18n: 'shop'
   })

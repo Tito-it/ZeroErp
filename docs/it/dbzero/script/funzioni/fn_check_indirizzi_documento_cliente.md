@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_indirizzi_documento_cliente.md" %}
 # ⚙️ Funzione `fn_check_indirizzi_documento_cliente`
 
 ```sql

@@ -1,0 +1,131 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA SOGLIA DI AUTORIZZAZIONE NON LA SCRIVE L'INTERESSATO
+#   config.trgfn_parameter_overrides_guard_soglia
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.1 (S-2, D-VS-1)
+#
+# ── LA REGOLA ────────────────────────────────────────────────────
+#   Un override su un parametro con soglia_autorizzazione = true lo inserisce,
+#   lo modifica e lo cancella solo chi amministra: script.fn_guard_super_admin,
+#   la stessa regola con cui la view riserva gli override per emittente e per
+#   categoria (IsAdminZeroERP). Nessun codice d'errore nuovo.
+#   ⭐ Vale per OGNI ambito, non per il solo personale: gruppo, categoria,
+#   emittente e funzione alzano la stessa soglia. La view li riserva gia' a chi
+#   amministra: qui la regola non dipende piu' dalla view.
+#   ⭐ Anche la cancellazione: togliere l'override restrittivo che
+#   l'amministratore ha messo a un operatore alza la soglia quanto scriverla.
+#   ⭐ UPDATE: si giudicano il parametro di prima e quello di dopo, altrimenti
+#   si sposta l'override da un parametro libero a una soglia, o via da una soglia.
+#   Niente UPDATE OF: riaccendere una riga (attivo) o cambiarne l'utente conta
+#   quanto cambiarne il valore.
+#
+# ── SENZA UTENTE IN SESSIONE ─────────────────────────────────────
+#   Passa il proprietario della tabella (migrate, manutenzione), con
+#   script.fn_is_proprietario_tabella; l'applicazione senza utente si ferma.
+#   Con un utente in sessione si giudica l'utente, anche dentro una DEFINER.
+#
+# ── LA FASE ──────────────────────────────────────────────────────
+#   a10, dopo «vale per tutti» e il perimetro dell'emittente, prima della forma
+#   e dell'esistenza del valore: a chi non puo' scrivere non si dice di
+#   correggere il valore. L'ordine lo da' il nome (guard_soglia).
+#
+# ── IL LIMITE ────────────────────────────────────────────────────
+#   L'app ha UPDATE su config.parameters, quindi puo' spegnere il flag come
+#   puo' cambiare il default: nessuna rotta lo fa. Il modello protegge da un
+#   backend che sbaglia, non da uno manomesso (guida dei permessi §7.4).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261224-85-create-trgfn-parameter-overrides-guard-soglia-mctit.yaml
+
+  - changeSet:
+      id: 20261224-85-create-trgfn-parameter-overrides-guard-soglia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Guard config.trgfn_parameter_overrides_guard_soglia su config.parameter_overrides (a10, BEFORE
+        INSERT OR UPDATE OR DELETE): gli override di un parametro con soglia_autorizzazione = true li
+        scrive solo un super admin (E_PERMESSO_NEGATO). Brief:
+        brief-be-fe-db-verifica-sicurezza-2026-12 §6.1.
+      preConditions:
+        - onFail: HALT
+        - columnExists:
+            schemaName: config
+            tableName: parameters
+            columnName: soglia_autorizzazione
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.trgfn_parameter_overrides_guard_soglia()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: gli override di una soglia di autorizzazione
+              --   (config.parameters.soglia_autorizzazione) li scrive solo
+              --   chi amministra: inserimento, modifica, cancellazione,
+              --   qualunque ambito, anche a riga spenta.
+              -- UPDATE: conta il parametro di prima e quello di dopo.
+              -- Parametro assente: lo giudica la FK, qui passa.
+              -- =========================================================
+              DECLARE
+                  v_prima         config.parameter_overrides.parameter_id%TYPE;
+                  v_dopo          config.parameter_overrides.parameter_id%TYPE;
+                  v_auth_user_id  config.parameter_overrides.django_user_id%TYPE;
+              BEGIN
+                  IF TG_OP IN ('UPDATE', 'DELETE') THEN
+                      v_prima := OLD.parameter_id;
+                  END IF;
+                  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+                      v_dopo := NEW.parameter_id;
+                  END IF;
+
+                  IF EXISTS (
+                      SELECT 1
+                        FROM config.parameters p
+                       WHERE p.id IN (v_prima, v_dopo)
+                         AND p.soglia_autorizzazione
+                  ) THEN
+                      v_auth_user_id := script.fn_utente_di_sessione(
+                          'config.trgfn_parameter_overrides_guard_soglia');
+
+                      -- Senza utente passa solo il proprietario (migrate, manutenzione).
+                      IF v_auth_user_id IS NOT NULL
+                         OR NOT script.fn_is_proprietario_tabella(TG_RELID) THEN
+                          PERFORM script.fn_guard_super_admin(v_auth_user_id);
+                      END IF;
+                  END IF;
+
+                  IF TG_OP = 'DELETE' THEN
+                      RETURN OLD;
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.trgfn_parameter_overrides_guard_soglia() IS
+                  'Guard di config.parameter_overrides (a10, BEFORE INSERT OR UPDATE OR DELETE): gli override di un parametro che è una soglia di autorizzazione (config.parameters.soglia_autorizzazione = true) li inserisce, modifica e cancella solo un super admin, secondo script.fn_guard_super_admin; altrimenti E_PERMESSO_NEGATO. Vale per ogni ambito (utente, gruppo, categoria cliente, emittente, funzione) e anche per una riga spenta. In UPDATE conta il parametro di prima e quello di dopo: un override non si sposta né verso una soglia né via da una soglia. La cancellazione è compresa perché togliere un override restrittivo alza la soglia. Senza utente in sessione passa solo il proprietario della tabella (script.fn_is_proprietario_tabella). Parametro assente: lo giudica la chiave esterna. INVOKER.';
+
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a10_guard_soglia_ins_upd_dlt
+                  ON config.parameter_overrides;
+              CREATE TRIGGER trg_parameter_overrides_a10_guard_soglia_ins_upd_dlt
+                  BEFORE INSERT OR UPDATE OR DELETE ON config.parameter_overrides
+                  FOR EACH ROW EXECUTE FUNCTION config.trgfn_parameter_overrides_guard_soglia();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_parameter_overrides_a10_guard_soglia_ins_upd_dlt ON config.parameter_overrides;
+              DROP FUNCTION IF EXISTS config.trgfn_parameter_overrides_guard_soglia();

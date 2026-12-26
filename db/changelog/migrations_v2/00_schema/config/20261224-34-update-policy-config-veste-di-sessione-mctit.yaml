@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# config: le policy RLS leggono la veste di sessione dalla sua sede.
+#   Brief: brief-db-revisione-script (§5.5, Q-S-2); D-VS-2 (a) e D-VS-3 di Tid, 2026-12-24.
+#
+# Il perche': ogni policy scriveva il cancello della veste con la GUC letta sul
+#   posto e confrontata come testo,
+#   (SELECT current_setting('app.ruolo_applicativo', true) = '<VESTE>').
+#   Una veste scritta male nella policy dava zero righe in silenzio, e cosi' un
+#   valore rotto nella GUC. Ora il cancello e'
+#   (SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<policy>')
+#   = '<VESTE>') (20261224-22): il confronto e' fra valori di
+#   config.ruolo_applicativo, quindi una veste che non esiste e' rifiutata alla
+#   creazione della policy; una GUC fuori dall'enum da'
+#   E_SCRIPT_CHIAMATA_NON_VALIDA, che nomina la policy; assente o vuota il
+#   cancello resta chiuso, come prima.
+#   Resta una sottoquery scalare non correlata: un valore calcolato una volta
+#   per istruzione, con la stessa stima (linee-guida-sql §10.3).
+# Le policy (4; 6 cancelli, 0 letture dell'identita'):
+#   email_log.rls_email_log_ambito, email_log.rls_email_log_consulta_tutte,
+#   email_outbox.rls_email_outbox_ambito,
+#   email_outbox.rls_email_outbox_consulta_tutte
+# ALTER POLICY ... USING / WITH CHECK: nome, comando, ruoli e PERMISSIVE
+#   invariati, cambiano solo le due letture. Espressioni dal vivo (dbdev,
+#   2026-12-24), lette con search_path = pg_catalog (ogni nome qualificato) e
+#   uguali sullo scratch. Le espressioni di prima tornano col blocco di ritorno.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261224-34-update-policy-config-veste-di-sessione-mctit.yaml
+
+  - changeSet:
+      id: 20261224-34-update-policy-config-veste-di-sessione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config: le 4 policy RLS leggono la veste di sessione da script.fn_ruolo_applicativo_di_sessione, in
+        una sottoquery calcolata una volta per istruzione. Brief: brief-db-revisione-script (§5.5, Q-S-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "6"
+            sql: >
+              SELECT (SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE n.nspname = 'script' AND p.proname IN ('fn_ruolo_applicativo_di_sessione', 'fn_identita_di_sessione'))
+                   + (SELECT count(*) FROM pg_catalog.pg_policies
+                       WHERE (schemaname, tablename, policyname) IN (('config', 'email_log', 'rls_email_log_ambito'), ('config', 'email_log', 'rls_email_log_consulta_tutte'), ('config', 'email_outbox', 'rls_email_outbox_ambito'), ('config', 'email_outbox', 'rls_email_outbox_consulta_tutte'))
+                         AND coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'current_setting\(''app\.(ruolo_applicativo|current_identita_id)''')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_email_log_ambito ON config.email_log
+                      USING ((( SELECT (script.fn_ruolo_applicativo_di_sessione('config.email_log.rls_email_log_ambito'::text) = 'OPERATORE'::config.ruolo_applicativo)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_uo_id_for_user), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text), 'send_pending_emails'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)))
+                      WITH CHECK ((( SELECT (script.fn_ruolo_applicativo_di_sessione('config.email_log.rls_email_log_ambito'::text) = 'OPERATORE'::config.ruolo_applicativo)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_uo_id_for_user), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text), 'send_pending_emails'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)));
+                  ALTER POLICY rls_email_log_consulta_tutte ON config.email_log
+                      USING ((( SELECT (script.fn_ruolo_applicativo_di_sessione('config.email_log.rls_email_log_consulta_tutte'::text) = 'OPERATORE'::config.ruolo_applicativo)) AND script.fn_scope_email_consulta_perimetro(( SELECT script.fn_scope_email_consulta_tutte(script.fn_utente_di_sessione('config.email_log.rls_email_log_consulta_tutte'::text)) AS fn_scope_email_consulta_tutte), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_consulta_tutte'::text)) AS fn_get_emittenti_scope_pk_ids), ambito, emittente_fiscale_id)));
+                  ALTER POLICY rls_email_outbox_ambito ON config.email_outbox
+                      USING ((( SELECT (script.fn_ruolo_applicativo_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text) = 'OPERATORE'::config.ruolo_applicativo)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_uo_id_for_user), false, ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)))
+                      WITH CHECK ((( SELECT (script.fn_ruolo_applicativo_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text) = 'OPERATORE'::config.ruolo_applicativo)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_uo_id_for_user), false, ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)));
+                  ALTER POLICY rls_email_outbox_consulta_tutte ON config.email_outbox
+                      USING ((( SELECT (script.fn_ruolo_applicativo_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'::text) = 'OPERATORE'::config.ruolo_applicativo)) AND script.fn_scope_email_consulta_perimetro(( SELECT script.fn_scope_email_consulta_tutte(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'::text)) AS fn_scope_email_consulta_tutte), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'::text)) AS fn_get_emittenti_scope_pk_ids), ambito, emittente_fiscale_id)));
+              END
+              $r$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              BEGIN
+                  ALTER POLICY rls_email_log_ambito ON config.email_log
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_uo_id_for_user), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text), 'send_pending_emails'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_uo_id_for_user), ( SELECT script.fn_scope_identita_processo(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text), 'send_pending_emails'::text) AS fn_scope_identita_processo), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_log.rls_email_log_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)));
+                  ALTER POLICY rls_email_log_consulta_tutte ON config.email_log
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_email_consulta_perimetro(( SELECT script.fn_scope_email_consulta_tutte(script.fn_utente_di_sessione('config.email_log.rls_email_log_consulta_tutte'::text)) AS fn_scope_email_consulta_tutte), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_log.rls_email_log_consulta_tutte'::text)) AS fn_get_emittenti_scope_pk_ids), ambito, emittente_fiscale_id)));
+                  ALTER POLICY rls_email_outbox_ambito ON config.email_outbox
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_uo_id_for_user), false, ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)))
+                      WITH CHECK ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_email_ambito_perimetro(( SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_is_super_admin), ( SELECT script.fn_get_uo_id_for_user(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_uo_id_for_user), false, ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text)) AS fn_get_emittenti_scope_pk_ids), ( SELECT script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_ambito'::text) AS fn_utente_di_sessione), ambito, emittente_fiscale_id, unita_organizzativa_id, creato_da_user_id)));
+                  ALTER POLICY rls_email_outbox_consulta_tutte ON config.email_outbox
+                      USING ((( SELECT (current_setting('app.ruolo_applicativo'::text, true) = 'OPERATORE'::text)) AND script.fn_scope_email_consulta_perimetro(( SELECT script.fn_scope_email_consulta_tutte(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'::text)) AS fn_scope_email_consulta_tutte), ( SELECT script.fn_get_emittenti_scope_pk_ids(script.fn_utente_di_sessione('config.email_outbox.rls_email_outbox_consulta_tutte'::text)) AS fn_get_emittenti_scope_pk_ids), ambito, emittente_fiscale_id)));
+              END
+              $r$;

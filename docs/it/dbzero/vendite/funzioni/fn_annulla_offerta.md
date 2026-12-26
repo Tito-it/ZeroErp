@@ -51,7 +51,7 @@ BEGIN
       INTO v_trovato
       FROM vendite.offerte_commerciali t
      WHERE t.id = p_offerta_id
-       AND script.fn_scope_ef_whitelist_via_offerta(v_utente, t.id)
+       AND script.fn_scope_ef_via(v_utente, 'offerta', t.id)
        FOR UPDATE;
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error(
@@ -84,7 +84,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_annulla_offerta(p_offerta_id bigint, p_motivazione text, p_legami_confermati integer)
-IS 'VERBO d''annullo dell''offerta (brief-modello-documento-vendita §13, O-3 e O-4 di Tid, 2026-10-26). Testata FOR UPDATE nel perimetro (script.fn_scope_ef_whitelist_via_offerta; fuori perimetro E_OFFERTA_NON_TROVATA). Dal BB vendite.fn_documento_ritira_legami: prima cio'' che vieta (script.fn_check_offerta_annullabile: un contratto o un ordine vivo nato dall''offerta, E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI), poi la conferma: chi annulla DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''OFFERTA_COMMERCIALE'', id): la revisione precedente, superata, che torna emessa); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato d''annullo (dal vocabolario) col verbo di stato vendite.fn_cambia_stato_offerta, con la motivazione (obbligatoria: E_OFFERTA_MOTIVAZIONE_OBBLIGATORIA) e l''azione del passaggio (emetti_offerta sull''annullo dell''accettata); la revisione precedente torna emessa dalla proiezione vendite.fn_offerta_proietta_stato_revisione. Poi la porta del ritiro si chiude. UNA transazione. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
+IS 'VERBO d''annullo dell''offerta. Testata FOR UPDATE nel perimetro (script.fn_scope_ef_via, modo offerta; fuori perimetro E_OFFERTA_NON_TROVATA). Dal BB vendite.fn_documento_ritira_legami: prima cio'' che vieta (script.fn_check_offerta_annullabile: un contratto o un ordine vivo nato dall''offerta, E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI), poi la conferma: chi annulla DICHIARA quanti legami ha visto (p_legami_confermati, le righe di vendite.fn_documento_legami(''OFFERTA_COMMERCIALE'', id): la revisione precedente, superata, che torna emessa); se non corrisponde, E_DOC_ANNULLO_CON_LEGAMI. Poi lo stato d''annullo (dal vocabolario) col verbo di stato vendite.fn_cambia_stato_offerta, con la motivazione (obbligatoria: E_OFFERTA_MOTIVAZIONE_OBBLIGATORIA) e l''azione del passaggio (emetti_offerta sull''annullo dell''accettata); la revisione precedente torna emessa dalla proiezione vendite.fn_offerta_proietta_stato_revisione. Poi la porta del ritiro si chiude. UNA transazione. Ritorna i legami confermati. SECURITY DEFINER con search_path bloccato; EXECUTE solo all''app.';
 ```
 
 </div>

@@ -32,6 +32,7 @@
 #   3. build_context_id_non_valido_raises_validation
 #   4. build_context_fattura_inesistente_raises_not_found
 #   5. registry_contiene_fattura_dopo_import_modulo
+#   6. build_context_correzione_aperta_durante_la_lettura (2026-12-26)
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -111,11 +112,29 @@ def _builder(righe: list[dict[str, Any]] | None = None):
         r.setdefault("competenza_al", "2026-06-30")
         r.setdefault("ha_periodo", False)
     righe_repo.list_righe.return_value = righe or []
-    return FatturaDocumentContextBuilder(repo=repo, righe_repo=righe_repo), repo, righe_repo
+    return FatturaDocumentContextBuilder(
+            repo=repo, righe_repo=righe_repo,
+            correzioni_repo=MagicMock(aperta=MagicMock(return_value=None)),
+        ), repo, righe_repo
 
 
 class BuildContextFatturaTests(SimpleTestCase):
     """Shape context + formattazione."""
+
+    # 6. La correzione si apre mentre si leggono le righe: niente PDF vuoto.
+    def test_build_context_correzione_aperta_durante_la_lettura(self) -> None:
+        builder, _, righe_repo = _builder()
+        aperta: list[dict[str, Any]] = []
+
+        def _righe_svuotate(_fattura_id: int) -> list[dict[str, Any]]:
+            aperta.append({"id": 3})
+            return []
+
+        righe_repo.list_righe.side_effect = _righe_svuotate
+        builder._correzioni_repo.aperta.side_effect = lambda _id: next(iter(aperta), None)
+        with self.assertRaises(ServiceError) as cm:
+            builder.build_context(42, auth_user_id=9)
+        self.assertEqual(cm.exception.code, "E_CORREZIONE_GIA_APERTA")
 
     # 0. Shape stabile + campi denormalizzati + date formattate IT/ISO.
     def test_build_context_shape_e_campi(self) -> None:

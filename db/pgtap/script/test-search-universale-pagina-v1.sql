@@ -38,7 +38,7 @@
 --    aggregati per la pagina), che non dipendono da quante sono le
 --    corrispondenze; il 9 distingue il corpo nuovo dal vecchio.
 --
--- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca: sette soggetti col ruolo RE
+-- ⛔ LA FIXTURE SI COSTRUISCE, non si cerca: sette soggetti col ruolo VE
 --   (nessuna entita_esistenza: si vedono se esistono) con un termine che nessun
 --   altro soggetto ha, e un cliente col termine suo, legato all'azienda di
 --   contesto.
@@ -66,13 +66,13 @@ CREATE TEMP TABLE _ruoli ON COMMIT DROP AS
 SELECT tr.codice_interno, tr.id FROM config.tipi_ruoli tr;
 
 -- ============================================================
--- Fixture: sette soggetti RE, in un ordine alfabetico noto
+-- Fixture: sette soggetti VE, in un ordine alfabetico noto
 -- ============================================================
 CREATE TEMP TABLE _re ON COMMIT DROP AS
 SELECT l AS lettera,
        dbops.fn_pgtap_crea_soggetto_ruolo(
            dbops.fn_pgtap_crea_soggetto_pg('ZQPAGRE ' || l || ' pgTAP pagina'),
-           'RE'::character varying) AS sr_id
+           'VE'::character varying) AS sr_id
   FROM unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G']) AS l;
 
 -- Le tre pagine (da 3) in ordine di ragione sociale: chiamate separate, come
@@ -82,7 +82,7 @@ SELECT pg.n AS pagina, r.*
   FROM generate_series(0, 2) AS pg(n)
   CROSS JOIN LATERAL script.fn_search_soggetti_universale(
            'ZQPAGRE',
-           (SELECT id FROM _ruoli WHERE codice_interno = 'RE'),
+           (SELECT id FROM _ruoli WHERE codice_interno = 'VE'),
            3, pg.n * 3, 'ragione_sociale_completa', 'ASC') r;
 
 -- Il cliente, col termine suo: utility BASE (nessun PDP).
@@ -111,7 +111,7 @@ SELECT is(
 SELECT is(
     (SELECT r.soggetto_ruolo_id
        FROM script.fn_search_soggetti_universale(
-                'ZQPAGRE', (SELECT id FROM _ruoli WHERE codice_interno = 'RE'),
+                'ZQPAGRE', (SELECT id FROM _ruoli WHERE codice_interno = 'VE'),
                 3, 0, 'ragione_sociale_completa', 'DESC') r
       LIMIT 1),
     (SELECT sr_id FROM _re WHERE lettera = 'G'),
@@ -127,7 +127,7 @@ SELECT is(
 SELECT is(
     (SELECT count(*)
        FROM script.fn_search_soggetti_universale(
-                'ZQPAGRE', (SELECT id FROM _ruoli WHERE codice_interno = 'RE'),
+                'ZQPAGRE', (SELECT id FROM _ruoli WHERE codice_interno = 'VE'),
                 3, 9, 'ragione_sociale_completa', 'ASC')),
     0::bigint,
     '5. oltre l''ultima pagina: zero righe'
@@ -161,7 +161,7 @@ SELECT is(
 SELECT is(
     (SELECT count(*) FROM _pagine WHERE utility_list IS NOT NULL),
     0::bigint,
-    '8. un ruolo senza clienti (RE): utility_list NULL su ogni riga'
+    '8. un ruolo senza clienti (VE): utility_list NULL su ogni riga'
 );
 
 -- ============================================================
@@ -171,7 +171,7 @@ SELECT is(
 SELECT is(
     dbops.fn_pgtap_codice_errore(format(
         $q$SELECT * FROM script.fn_search_soggetti_universale('ZQPAGRE', %s, 3, 0, 'utility_list', 'ASC')$q$,
-        (SELECT id FROM _ruoli WHERE codice_interno = 'RE'))),
+        (SELECT id FROM _ruoli WHERE codice_interno = 'VE'))),
     'E_PARAMETRO_INVALIDO',
     '9. * ordinare per utility_list -> E_PARAMETRO_INVALIDO (D-2: un aggregato non si ordina)'
 );

@@ -4,7 +4,7 @@
 # Doc: Python
 # Scopo: `limitata_da_area` delle azioni del profilo di reparto sul DB vero
 #        (2026-10-31, decisione Tid «sola regola DB»): la lettura del profilo
-#        chiama `script.fn_area_consente_azione` sul livello che la SUA area ha
+#        chiama `script.fn_livello_arriva_al_minimo` sul livello che la SUA area ha
 #        nello stesso profilo. I test dell'API mockano il repository e non
 #        vedono ne' la funzione ne' il LEFT JOIN sull'area.
 #

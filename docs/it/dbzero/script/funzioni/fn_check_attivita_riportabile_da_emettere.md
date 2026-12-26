@@ -112,6 +112,7 @@ BEGIN
                              'reason',                  'ATTIVITA_NON_TROVATA',
                              'reason_key',              'vendite.attivita.azione_reason.non_trovata',
                              'dettaglio',               count(*)::text,
+                             'valori',                  jsonb_build_array(count(*)::text),
                              'attivita_fatturabile_id', NULL::bigint,
                              'commessa_id',             NULL::bigint,
                              'fattura_id',              NULL::bigint))
@@ -134,6 +135,7 @@ BEGIN
                    'reason',                  'ATTIVITA_IN_FATTURA',
                    'reason_key',              'vendite.attivita.azione_reason.ancora_in_fattura',
                    'dettaglio',               v.etichetta,
+                   'valori',                  jsonb_build_array(v.etichetta),
                    'attivita_fatturabile_id', v.attivita_fatturabile_id,
                    'commessa_id',             v.commessa_id,
                    'fattura_id',              v.fattura_id)
@@ -158,6 +160,7 @@ BEGIN
                    'reason',                  'ATTIVITA_GIA_DISPONIBILE',
                    'reason_key',              'vendite.attivita.azione_reason.gia_da_emettere',
                    'dettaglio',               v.etichetta,
+                   'valori',                  jsonb_build_array(v.etichetta),
                    'attivita_fatturabile_id', v.attivita_fatturabile_id,
                    'commessa_id',             v.commessa_id,
                    'fattura_id',              NULL::bigint)
@@ -185,6 +188,7 @@ BEGIN
                    'reason',                  'ATTIVITA_EMESSA_IN_GIRO_VIVO',
                    'reason_key',              'vendite.attivita.azione_reason.in_lavorazione',
                    'dettaglio',               v.etichetta,
+                   'valori',                  jsonb_build_array(v.etichetta),
                    'attivita_fatturabile_id', v.attivita_fatturabile_id,
                    'commessa_id',             v.commessa_id,
                    'fattura_id',              NULL::bigint)
@@ -208,6 +212,7 @@ BEGIN
                    'reason',                  'ATTIVITA_IN_GIRO_VIVO',
                    'reason_key',              'vendite.attivita.azione_reason.in_lavorazione',
                    'dettaglio',               v.etichetta,
+                   'valori',                  jsonb_build_array(v.etichetta),
                    'attivita_fatturabile_id', v.attivita_fatturabile_id,
                    'commessa_id',             v.commessa_id,
                    'fattura_id',              NULL::bigint)

@@ -196,7 +196,7 @@ class ParameterServiceTests(TestCase):
         self.assertEqual(result, (mock_data, 1))
         self._mock_repo.list_for_user.assert_called_once_with(
             1, [2], 3, categoria_cliente_id=None,
-            search=None, order_by=None, order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by=None, order_dir=None, limit=25, offset=0,
         )
 
     # Scopo: Verifica che list_parameters_for_user propaghi categoria_cliente_id
@@ -209,7 +209,7 @@ class ParameterServiceTests(TestCase):
         )
         self._mock_repo.list_for_user.assert_called_once_with(
             1, [2], 3, categoria_cliente_id=12,
-            search=None, order_by=None, order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by=None, order_dir=None, limit=25, offset=0,
         )
 
     # Scopo: Verifica che upsert_user_override chiami il repository e restituisca l'ID.

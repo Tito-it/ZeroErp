@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_registra_iscrizione`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,7 +14,7 @@
 >
 > * [script.fn_porta_dell_indirizzo](/dbzero/script/funzioni/fn_porta_dell_indirizzo) — l'azienda dalla porta
 > * [anagrafiche.fn_utility_aperte_iscrizione](/dbzero/anagrafiche/funzioni/fn_utility_aperte_iscrizione) — le utility fra cui si sceglie
-> * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — la natura che il ruolo cliente ammette
+> * [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo) — la natura che il ruolo cliente ammette: la matrice e il privato
 > * [anagrafiche.fn_crea_soggetto_da_iscrizione](/dbzero/anagrafiche/funzioni/fn_crea_soggetto_da_iscrizione) — la prova della nascita
 > * [script.fn_login_freno_passo](/dbzero/script/funzioni/fn_login_freno_passo) — il passo del freno
 > * [script.fn_iscrizione_parametri](/dbzero/script/funzioni/fn_iscrizione_parametri) — i parametri del freno e del token
@@ -57,7 +57,8 @@ pulizia avrebbe dato soltanto la sua.
 * `E_PORTA_NON_TROVATA` — l'indirizzo non è una porta accesa.
 * `E_ISCRIZIONE_CHIUSA`, `E_ISCRIZIONE_UTILITY_NON_APERTA`, `E_ISCRIZIONE_UTILITY_DA_SCEGLIERE` — l'utility.
 * I codici dello stato dichiarato, di `script.fn_stato_id_dichiarato`.
-* `E_RUOLO_NATURA_NON_AMMESSA` — la natura dichiarata, sul campo `tipo_soggetto_dettaglio_id`.
+* `E_RUOLO_NATURA_NON_AMMESSA` — la natura dichiarata, sul campo `tipo_soggetto_dettaglio_id`; nella frase il ruolo e
+  la natura di dettaglio, come nel guard del ruolo.
 * I codici della creazione del soggetto e dei suoi indirizzi, col loro campo, dalla prova della nascita.
 
 ---
@@ -83,6 +84,8 @@ pulizia avrebbe dato soltanto la sua.
 
 ### Note di migrazione
 
+* 2026-12-20 — la natura dichiarata si giudica con `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la
+  funzione del guard del ruolo (`20261219-71`): oggi il cliente ammette il privato, e l'esito non cambia.
 * 2026-12-09 — la natura dichiarata si giudica per il ruolo cliente; la prova della nascita fa scattare i soli
   vincoli delle tabelle che scrive.
 * 2026-12-07 — nasce.

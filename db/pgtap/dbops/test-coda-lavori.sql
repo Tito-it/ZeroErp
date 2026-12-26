@@ -189,13 +189,19 @@ SELECT ok(
 --   ⇒ La fixture si fabbrica il proprio processo invece di appoggiarsi a uno
 --     del catalogo: MANUTENZIONE, cosi' il guard di classe non entra in gioco e
 --     questo file continua a collaudare cio' che collaudava.
-INSERT INTO dbops.processi (id, codice, descrizione, classe, canale, causa_fallimento)
-VALUES (9702, 'PGTAP_PROC_CODA_LAVORI', 'processo di prova per test-coda-lavori', 'MANUTENZIONE', 'CODA', 'PROGRAMMA');
-
-INSERT INTO dbops.coda_lavori_tipi
-  (codice, handler_code, run_as_default, attivo, processo_codice)
-VALUES ('PGTAP_CL_SISTEMA',  'pgtap_noop', 'SISTEMA',   TRUE,  'PGTAP_PROC_CODA_LAVORI'),
-       ('PGTAP_CL_INATTIVO', 'pgtap_noop', 'OPERATORE', FALSE, 'PGTAP_PROC_CODA_LAVORI');
+-- ⚠️ rev 2026-12-25 (D-VS-9): i due registri li scrive la fixture, l'app li legge
+--   soltanto (90_end/20261225-13). Il file resta come app: esamina la RLS della coda.
+DO $reg$ BEGIN
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.processi', jsonb_build_object(
+        'id', 9702, 'codice', 'PGTAP_PROC_CODA_LAVORI', 'descrizione', 'processo di prova per test-coda-lavori',
+        'classe', 'MANUTENZIONE', 'canale', 'CODA', 'causa_fallimento', 'PROGRAMMA'));
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.coda_lavori_tipi', jsonb_build_object(
+        'codice', 'PGTAP_CL_SISTEMA', 'handler_code', 'pgtap_noop',
+        'run_as_default', 'SISTEMA', 'attivo', true, 'processo_codice', 'PGTAP_PROC_CODA_LAVORI'));
+    PERFORM dbops.fn_pgtap_scrivi_registro('dbops.coda_lavori_tipi', jsonb_build_object(
+        'codice', 'PGTAP_CL_INATTIVO', 'handler_code', 'pgtap_noop',
+        'run_as_default', 'OPERATORE', 'attivo', false, 'processo_codice', 'PGTAP_PROC_CODA_LAVORI'));
+END $reg$;
 
 -- Side-effect: enqueue base (OPERATORE, scope obbligatorio) + 2a chiamata
 -- idempotente stessa chiave + enqueue SISTEMA. Id catturati in tmp_enq.

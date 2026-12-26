@@ -49,6 +49,9 @@ Indice test eseguiti:
 38) PlafondRestituzioneTests.test_la_nota_restituisce_nel_suo_posto_dell_ordine
 39) PlafondRestituzioneTests.test_si_contano_i_soli_movimenti
 40) PlafondRestituzioneTests.test_le_righe_dal_segno_della_nota_restano_al_consumo
+41) PlafondRicalcoloTests.test_solo_le_fatture_cambiate_e_le_rate_dopo_i_totali
+42) PlafondRicalcoloTests.test_ogni_cambio_di_iva_ricalcola
+43) PlafondRicalcoloTests.test_iva_invariata_non_ricalcola
 """
 
 from contextlib import nullcontext
@@ -134,6 +137,14 @@ class _RepoMock:
         self.consumi = []
         self.capofila_aggiornate = []
         self.parti_inserite = []
+        # Il ricalcolo dopo il consumo (K-19), nell'ordine delle chiamate.
+        self.ricalcoli = []
+
+    def ricalcola_fattura(self, fattura_id):
+        self.ricalcoli.append(("totali", fattura_id))
+
+    def genera_scadenze_fattura(self, fattura_id):
+        self.ricalcoli.append(("rate", fattura_id))
 
     def list_fatture_by_lotto_ordinate(self, lotto_id, *, limit=50000):
         return list(self._fatture)
@@ -243,7 +254,7 @@ class PlafondFatturaServiceTests(SimpleTestCase):
         repo = _RepoMock(fatture=[])
         esito, _ = _consuma(repo)
         self.assertEqual(esito, {"fatture": 0, "righe_spezzate": 0, "movimenti": 0,
-                                 "restituzioni": 0})
+                                 "restituzioni": 0, "ricalcolate": 0})
         self.assertEqual(repo.consumi, [])
 
     # Scopo: ⛔ `P3`. La funzione DB è `SECURITY INVOKER` e legge una tabella con
@@ -817,3 +828,57 @@ class PlafondRestituzioneTests(SimpleTestCase):
                          esiti={5: _quota("0", "0", None)})
         _consuma(repo)
         self.assertEqual(repo.eventi, [("restituzione", 501), ("consumo", 501)])
+
+
+class PlafondRicalcoloTests(SimpleTestCase):
+    """K-19 (brief-db-fattura-numerata-non-inviata §13.9): chi cambia l'IVA di
+    una riga rifa' riepilogo, totali e rate. Che i conti tornino lo prova
+    `tests/db/test_plafond_ricalcolo_db.py`; qui si prova CHI si ricalcola."""
+
+    # Scopo: una riga nata con l'IVA del titolo, come la lascia lo step DRAFT.
+    @staticmethod
+    def _riga_al_titolo(riga_id):
+        riga = _riga(riga_id=riga_id)
+        riga["iva_id"] = IVA_TITOLO
+        return riga
+
+    # Scopo: ⭐ si ricalcolano le sole fatture cambiate, in ordine di id e non
+    # fiscale, e per ciascuna le rate vengono dopo i totali da cui nascono.
+    def test_solo_le_fatture_cambiate_e_le_rate_dopo_i_totali(self):
+        repo = _RepoMock(
+            fatture=[502, 500, 501],
+            righe={502: [self._riga_al_titolo(1)], 500: [self._riga_al_titolo(2)],
+                   501: [self._riga_al_titolo(3)]},
+            esiti={1: _quota("60.00", "0.6"), 3: _quota("0", "0", None)},
+        )
+        esito, _ = _consuma(repo)
+        self.assertEqual(
+            repo.ricalcoli,
+            [("totali", 501), ("rate", 501), ("totali", 502), ("rate", 502)],
+        )
+        self.assertEqual(esito["ricalcolate"], 2)
+
+    # Scopo: vale in tutti e due i versi e su ogni ramo: la riga nata
+    # all'ordinaria che il titolo copre, col tetto e senza, ha un riepilogo
+    # vecchio quanto quella che ne esce.
+    def test_ogni_cambio_di_iva_ricalcola(self):
+        for nome, parti in (("a tetto", TETTO), ("senza tetto", SENZA_TETTO)):
+            with self.subTest(nome):
+                repo = _RepoMock()
+                _consuma(repo, parti)
+                self.assertEqual(repo.ricalcoli, [("totali", 500), ("rate", 500)])
+
+    # Scopo: ⛔ il gemello negativo. Se l'IVA resta quella, i conti di EMESSA
+    # sono giusti: rifare le rate si fermerebbe per niente su una gia' impegnata.
+    def test_iva_invariata_non_ricalcola(self):
+        casi = (
+            ("coperta per intero", TETTO, self._riga_al_titolo(1)),
+            ("senza tetto", SENZA_TETTO, self._riga_al_titolo(1)),
+            ("nessun titolo", NESSUN_TITOLO, _riga()),
+        )
+        for nome, parti, riga in casi:
+            with self.subTest(nome):
+                repo = _RepoMock(righe={500: [riga]})
+                esito, _ = _consuma(repo, parti)
+                self.assertEqual(repo.ricalcoli, [])
+                self.assertEqual(esito["ricalcolate"], 0)

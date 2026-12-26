@@ -59,13 +59,16 @@ WITH righe AS (
     sdo.codice AS stato_codice,
     sdo.fase,
     s.ragione_sociale_completa AS cliente_display,
-    o.data AS data_riferimento
+    o.data AS data_riferimento,
+    o.anno,
+    o.serie,
+    o.progressivo
    FROM ((((vendite.ordini o
      JOIN config.stati_doc_ordini sdo ON ((sdo.id = o.stato_doc_ordine_id)))
      LEFT JOIN righe r ON ((r.ordine_id = o.id)))
      LEFT JOIN anagrafiche.soggetti_ruoli sr ON ((sr.id = o.soggetto_ruolo_id)))
      LEFT JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
-  GROUP BY o.id, o.uid, o.numero, o.data, o.emittente_fiscale_id, o.fatturazione_trigger, sdo.codice_interno, sdo.codice, sdo.fase, sdo.esito, sdo.iniziale, s.ragione_sociale_completa;
+  GROUP BY o.id, o.uid, o.numero, o.data, o.emittente_fiscale_id, o.fatturazione_trigger, sdo.codice_interno, sdo.codice, sdo.fase, sdo.esito, sdo.iniziale, s.ragione_sociale_completa, o.anno, o.serie, o.progressivo;
 ```
 
 </div>

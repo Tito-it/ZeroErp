@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_billing_account`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -120,6 +120,8 @@ proprio nel caso da fermare.
 * `E_BA_COLLEGAMENTO_NON_SI_SPOSTA` — una riga cambia `billing_account_id`.
 * `E_BA_EMITTENTE_CON_STORIA`, `E_ALBERO_EMITTENTE_MISTO`, `E_ISTANZA_EMITTENTI_DIVERSI`,
   `E_CLIENTE_STESSA_CHIAVE` — dai quattro cancelli sul collegamento che nasce o cambia azienda (vedi sopra).
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — al posto di `E_ISTANZA_EMITTENTI_DIVERSI`, quando l'altro billing account dell'istanza è di
+  un'azienda che chi agisce non vede.
 * `E_VESTE_AZIENDA_SENZA_CONTO` — il collegamento cambia azienda e lascia sulla prima una veste `CLIENTE` accesa
   del cliente senza conti.
 

@@ -1,0 +1,51 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# documenti.vw_documenti_generati_azioni: il COMMENT elenca i motivi nuovi del gesto
+#   Brief: brief-db-fattura-numerata-non-inviata, §12 (passo 4).
+#
+#   Il corpo della vista non cambia: legge script.fn_check_invia_email_documento,
+#   che da 20261224-06 risponde anche SUPERATO e FATTURA_NON_INVIATA_SDI. Il
+#   COMMENT elencava i due motivi di prima.
+#   Rollback: il COMMENT di 20261219-59.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/documenti/20261224-11-update-comment-vw-documenti-generati-azioni-motivi-della-stampa-mctit.yaml
+
+  - changeSet:
+      id: 20261224-11-update-comment-vw-documenti-generati-azioni-motivi-della-stampa
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        COMMENT di documenti.vw_documenti_generati_azioni: i motivi di blocco del gesto «invia per
+        email» comprendono la stampa superata e la fattura non ancora inviata allo SDI.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid = to_regclass('documenti.vw_documenti_generati_azioni') AND c.relkind = 'v'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW documenti.vw_documenti_generati_azioni IS
+                  'Le azioni di riga sui documenti stampati: una riga per documento (documento_generato_id). invia_email_blocco_reason / invia_email_blocco_reason_key: il primo motivo di script.fn_check_invia_email_documento, la check che config.fn_email_bozza_da_documento solleva (AZIENDA_NON_SCELTA, SUPERATO, FATTURA_NON_INVIATA_SDI, SENZA_FILE, in quest''ordine). NULL = il gesto si puo'' proporre. E'' la superficie dell''azione INVIA_EMAIL_DOCUMENTO nel registro config.azioni_riga. security_invoker: ognuno vede i documenti del suo perimetro. Si filtra per documento_generato_id; le colonne del documento stanno in documenti.documenti_generati.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON VIEW documenti.vw_documenti_generati_azioni IS
+                  'Le azioni di riga sui documenti stampati: una riga per documento (documento_generato_id). invia_email_blocco_reason / invia_email_blocco_reason_key: il primo motivo di script.fn_check_invia_email_documento, la check che config.fn_email_bozza_da_documento solleva (AZIENDA_NON_SCELTA, SENZA_FILE). NULL = il gesto si puo'' proporre. E'' la superficie dell''azione INVIA_EMAIL_DOCUMENTO nel registro config.azioni_riga. security_invoker: ognuno vede i documenti del suo perimetro. Si filtra per documento_generato_id; le colonne del documento stanno in documenti.documenti_generati.';

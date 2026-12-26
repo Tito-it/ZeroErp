@@ -1,100 +1,112 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_rinuncia_reversibile`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-**Consumatore (madre, solleva il primo motivo):**
+> Approfondimento tabelle:
 >
-• [vendite.fn_riapri_riconsegna_reso](/dbzero/vendite/funzioni/fn_riapri_riconsegna_reso)
+> * [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce) — le rinunce che la riapertura cancella
+> * [vendite.resi_righe_accrediti](/dbzero/vendite/tabelle/resi_righe_accrediti) — le righe di ponte dell'accredito, che bloccano la riapertura
 >
-**Contesto:**
+> Approfondimento viste:
 >
-• [vendite.resi_righe_rinunce](/dbzero/vendite/tabelle/resi_righe_rinunce)
-> • [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare)
-> • pattern gemello: [script.fn_check_ddt_emittibile](/dbzero/script/funzioni/fn_check_ddt_emittibile)
+> * [vendite.vw_resi_da_accreditare](/dbzero/vendite/views/vw_resi_da_accreditare) — la coda degli accrediti, da cui la riga esce quando è accreditata
+>
+> Approfondimento funzioni:
+>
+> * [vendite.fn_riapri_riconsegna_reso](/dbzero/vendite/funzioni/fn_riapri_riconsegna_reso) — il verbo che la chiama e rifiuta col primo motivo
+> * [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso) — l'annullo dell'accredito, che riapre la strada
+> * [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile) — l'annullo del reso, bloccato dallo stesso fatto
+
+---
 
 ### 🎯 Scopo Principale
 
-(creata 2026-07-26 — brief-db-chiusura-riconsegna-reso-definitivo §5.1; rev 2026-12-12)
+Elenca i motivi che impediscono di riaprire una rinuncia di ri-consegna di una riga di reso; se la rinuncia si può
+riaprire, risponde con un elenco vuoto.
 
-**Single source dei motivi che impediscono di RIAPRIRE una rinuncia di ri-consegna**,
-cioè di annullare la dichiarazione «questa merce non tornerà al cliente».
-Ritorna `[]` se reversibile, altrimenti l'array ordinato dei motivi ostativi:
-`[{codice, reason, reason_key, dettaglio}, ...]`.
+Riaprire una rinuncia vuol dire annullare la dichiarazione «questa merce non tornerà al cliente». La chiama il verbo
+della riapertura, che rifiuta col primo motivo. La funzione non scrive e non solleva errori di dominio.
 
-### ⭐ Il gate SI È SVEGLIATO (2026-08-19)
+---
 
-> ⚠️ **Superata la sezione «è un gate dormiente»**, che è rimasta vera dal 2026-07-26
-> al 2026-08-19 e si legge qui sotto, sotto «Perché allora esiste»: è il ragionamento
-> che ha fatto esistere il punto di innesto, non lavoro da fare.
+### I motivi, in ordine
 
-Da `20260819-02` la funzione produce **due** motivi:
+| Ordine | `reason` | Codice | Quando |
+| --- | --- | --- | --- |
+| 1 | `RIGA_INESISTENTE` | `E_RESO_NOT_FOUND` | l'id passato non è una riga di reso |
+| 2 | `ACCREDITO_ESEGUITO` | `E_RESO_RINUNCIA_ACCREDITO_ESEGUITO` | sulla riga è già stato registrato un accredito |
 
-| reason | codice | quando |
-| --- | --- | --- |
-| `RIGA_INESISTENTE` | `E_RESO_NOT_FOUND` | l'id passato non è una riga di reso |
-| `ACCREDITO_ESEGUITO` | `E_RESO_RINUNCIA_ACCREDITO_ESEGUITO` | esiste almeno una riga in `vendite.resi_righe_accrediti` per quella riga |
+Ogni motivo porta i `valori` della frase: nessuno per il primo, il cui messaggio non ha segnaposti, e l'id della riga
+per il secondo. Il verbo solleva il primo motivo con l'helper comune.
 
-⚠️ **La condizione è «accreditata», non «nota di credito emessa».** Il piano di luglio
-immaginava il gate sul *documento*; la finestra pericolosa si apre invece **al verbo**:
-fra l'accredito e la fattura la quota è già impegnata e la riga è già uscita dalla coda,
-quindi aspettare l'emissione lascerebbe scoperta la parte più lunga del giro.
+La riga inesistente è un motivo e non un'eccezione, per restare nel contratto delle check; riusa il codice del reso non
+trovato invece di registrarne uno nuovo per un errore del chiamante. Quando c'è, la funzione risponde subito: è
+l'identità della riga, non una sua condizione, e dire «già accreditata» a chi ha passato un id inventato lo manderebbe a
+cercare un accredito che non esiste.
 
-Il ramo nuovo sta **dopo** «riga inesistente», che ritorna subito: quello è l'*identità*
-della riga, non una sua condizione. Dire «già accreditata» a chi ha passato un id
-inventato lo manderebbe a cercare un accredito che non esiste.
+---
 
-⭐ E la madre **non è stata toccata**: `fn_riapri_riconsegna_reso` solleva già il primo
-motivo prodotto. Era il pregio del disegno di luglio, ed è stato incassato.
+### ⚠️ La condizione è «accreditata», non «nota di credito emessa»
 
-### ⭐ Vincolo reciproco, su TRE posti (rev 2026-08-19)
+Basta che esista una riga di ponte dell'accredito: un accredito è fatto di più coppie, e una sola impegna già la quota.
+La finestra pericolosa si apre al verbo dell'accredito, non all'emissione della nota di credito: fra l'accredito e la
+fattura la quota è già impegnata e la riga è già uscita dalla coda degli accrediti. Aspettare l'emissione lascerebbe
+scoperta la parte più lunga del giro.
 
-Questo gate, [vendite.fn_annulla_accredito_riga_reso](/dbzero/vendite/funzioni/fn_annulla_accredito_riga_reso)
-e — dal 2026-08-19 — il controllo `E_RESO_ANNULLO_CON_ACCREDITO` dell'annullo del reso
-(dal 2026-12-12 il motivo 2 di [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile),
-da cui rifiuta [vendite.fn_annulla_reso](/dbzero/vendite/funzioni/fn_annulla_reso)) **si auto-riparano**
-tutti e tre per la stessa ragione: l'annullo dell'accredito **cancella** le righe di
-ponte, e non le marca. Annullato l'accredito, la rinuncia torna riapribile e il reso
-torna annullabile, senza che nessuno dei due sappia nulla di quella funzione.
+---
 
-⛔ È un pregio **fragile**: se un giorno l'annullo diventasse un *soft-delete*, questi
-rami continuerebbero a vedere la riga e vieterebbero **per sempre** una rinuncia ormai
-reversibile e un annullo ormai ammesso — **in silenzio**, perché nessuno dei lati sarebbe
-sbagliato da solo. I tre posti si cambiano **insieme**.
+### ⭐ Tre posti si riparano da soli, e si cambiano insieme
 
-### Perché esisteva già prima di servire *(storico — luglio 2026)*
+Questa check, `vendite.fn_annulla_accredito_riga_reso` e il motivo dell'accredito eseguito di
+`script.fn_check_reso_annullabile`, da cui rifiuta l'annullo del reso, guardano lo stesso fatto: l'esistenza delle righe
+di ponte. L'annullo dell'accredito le **cancella**, non le marca: annullato l'accredito, la rinuncia torna riapribile e
+il reso torna annullabile, senza che nessuno dei due sappia niente di quella funzione.
 
-Perché il **punto di innesto** deve esistere *prima* del bisogno. L'alternativa scartata
-era lasciare la conseguenza in un commento dentro la funzione madre: un commento non è un
-punto di innesto — la slice NC dovrebbe *cercare* dove intervenire, e nel frattempo una
-riapertura potrebbe sfalsare una NC già emessa senza che nulla lo segnali.
+⛔ È un pregio fragile: se un giorno l'annullo diventasse una marcatura invece di una cancellazione, questi controlli
+continuerebbero a vedere la riga e vieterebbero per sempre una riapertura ormai lecita e un annullo ormai ammesso, in
+silenzio, perché nessuno dei tre lati sarebbe sbagliato da solo. I tre posti si cambiano insieme.
 
-Così invece: **quando la slice NC arriverà, riempirà questa funzione** aggiungendo il
-motivo, e il divieto si attiverà da sé — `fn_riapri_riconsegna_reso` solleva già il primo
-motivo prodotto. Nessuna modifica alla madre, nessuna conseguenza da ricordare.
+---
 
-È lo stesso principio dei `fn_check_*` esistenti: il guard si **progetta** per
-l'espansione, non si rinvia.
+### ⭐ Il punto d'innesto esiste prima del bisogno
 
-### 🚫 Non rimuovere questa funzione
+La funzione è nata quando non vietava ancora niente: rispondeva sempre con l'elenco vuoto, e il verbo già sollevava il
+primo motivo. Quando è arrivato l'accredito, il divieto è entrato qui e il verbo non è stato toccato. Una check che oggi
+vieta poco non è codice morto: toglierla riporterebbe la regola a essere una nota in un commento che nessuno cerca.
 
-Era la trappola prevedibile finché il gate era dormiente: una funzione che non vieta nulla
-sembra codice morto. ⭐ **La previsione si è avverata al contrario** — il gate ha
-funzionato esattamente come progettato — ed è il motivo per cui questa sezione resta:
-rimuovere il punto di innesto riporta la conseguenza a essere una nota in un commento che
-nessuno cercherà.
+---
 
-### Regole chiave
+### Chi legge la `reason_key`
 
-- Funzione **pura** (`fn_check_*`): non solleva per condizioni di dominio, non scrive. È
-  la madre a decidere se sollevare. L'unico raise è il guard di parametro.
-- La riga inesistente è segnalata come **motivo** (riusando `E_RESO_NOT_FOUND`, già a
-  catalogo) e non come eccezione, per restare coerenti col contratto della famiglia.
-- `STABLE`, sola lettura.
-- Il `reason_key` è pensato per il frontend, ma ⚠️ **oggi nessuna superficie lo rende**:
-  la madre solleva con il *codice* e i motivi finiscono nel `context`, che si ferma in
-  `dbops.error_log`. L'operatore legge quindi il messaggio di catalogo, che è corretto e
-  completo. Le chiavi i18n ci sono e non costano nulla: il giro si chiuderà il giorno in
-  cui una **capability** del reso esporrà i motivi.
+Il verbo solleva il codice, e l'operatore legge il messaggio a catalogo, che è completo. Nessuna superficie oggi mostra
+i motivi prima del tentativo: le chiavi tradotte ci sono, e serviranno il giorno in cui un'azione del reso li esporrà.
 
-Verifica: `db/pgtap/vendite/test-rinuncia-gate-accredito-v1.sql` (8 asserzioni, incluso
-il round-trip dell'auto-riparazione).
+---
+
+### Codici errore
+
+* `E_PARAMETRO_INVALIDO` — riga di reso assente o non positiva.
+* `E_RESO_NOT_FOUND`, `E_RESO_RINUNCIA_ACCREDITO_ESEGUITO` — non li solleva: sono i codici che porta nei motivi.
+
+---
+
+### Test
+
+* `test-rinuncia-gate-accredito-v1.sql` — il divieto dopo l'accredito e il giro completo dell'auto-riparazione:
+  accredito, riapertura rifiutata, annullo dell'accredito, riapertura ammessa.
+
+---
+
+### Note di migrazione
+
+* 2026-07-26 — nasce con la chiusura definitiva della ri-consegna di un reso, senza ancora un divieto: il punto
+  d'innesto per la nota di credito.
+* 2026-08-19 — entra il motivo dell'accredito eseguito; il vincolo reciproco si estende all'annullo del reso.
+* 2026-09-09 — i motivi portano i `valori`.
+* 2026-12-12 — il controllo dell'annullo del reso passa nella sua check, `script.fn_check_reso_annullabile`.
+
+---
+
+{% include-markdown "signature-core.md" %}

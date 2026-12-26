@@ -1,25 +1,46 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_get_user_object_permissions_map()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_get_user_object_permissions_map`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> **La catena, scritta una volta:** [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti)
+> Approfondimento tabelle:
+>
+> * [config.area_model_overrides](/dbzero/config/tabelle/area_model_overrides) — il catalogo degli oggetti, una chiave ciascuno
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti) — la catena degli oggetti, scritta una volta
+> * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo di `/me/`, che porta questa mappa
+>
+> Guide:
+>
+> * [Architettura dei permessi e delle autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — la catena degli oggetti e il tetto d'area
 
 ---
 
 ### 🎯 Scopo Principale
-(riscritta il 04-10-2026, brief-db-permessi-tetto-area)
 
-Restituisce, in una sola chiamata, il livello **effettivo** di un utente su
-ogni oggetto del catalogo
-([area_model_overrides](/dbzero/config/tabelle/area_model_overrides)):
-`{"vendite.fattura": "LETTURA", …}`. Alimenta `/me/` → `permessi_oggetto` (via
-`fn_get_user_profile`).
+Restituisce in una sola chiamata il livello effettivo di un operatore su ogni oggetto del catalogo degli override. Alimenta i permessi per oggetto di `/me/`.
 
-⚠️ Fino al 04-10-2026 restituiva solo gli override scritti, e il frontend
-ricalcolava il livello da sé. Ora il valore è già quello col **tetto d'area**,
-letto da
-[fn_get_permessi_effettivi_oggetti](/dbzero/script/funzioni/fn_get_permessi_effettivi_oggetti):
-il frontend lo legge e basta. Per un oggetto fuori catalogo vale l'area del suo
-`app_label`. Utente mancante o ≤ 0 → `E_ADMIN_VALIDAZIONE`.
+---
+
+### ⭐ Il valore è già quello col tetto d'area
+
+Il livello di ogni oggetto viene da `fn_get_permessi_effettivi_oggetti`: è il più restrittivo fra l'override sull'oggetto e il livello della sua area. Il frontend lo legge e basta, senza ricalcolare la catena. La chiave è l'oggetto, applicazione e modello insieme.
+
+---
+
+### Codici errore
+
+`E_ADMIN_VALIDAZIONE` — l'utente manca o non è un id valido.
+
+---
+
+### Note di migrazione
+
+* 2026-10-04 — fino ad allora restituiva solo gli override scritti, e il frontend ricalcolava il livello da sé; da allora porta il livello effettivo.
+
+---
 
 {% include-markdown "signature-core.md" %}

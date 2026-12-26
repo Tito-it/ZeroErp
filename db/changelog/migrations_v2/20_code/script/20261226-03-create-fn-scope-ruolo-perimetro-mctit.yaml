@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FUNZIONE DI SCOPE DEI FIGLI DEL RUOLO: script.fn_scope_ruolo_perimetro
+#   Brief: brief-be-fe-db-verifica-sicurezza-2026-12 §6.13 (S-5, D-VS-3, D-VS-11, D-VS-12).
+#
+# Sorella di script.fn_scope_ef_perimetro (linee guida SQL §10.3) per una riga che ha PIU'
+# aziende: basta che una sia nel perimetro. Il perimetro lo calcola la policy, una volta per
+# istruzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261226-03-create-fn-scope-ruolo-perimetro-mctit.yaml
+
+  - changeSet:
+      id: 20261226-03-create-fn-scope-ruolo-perimetro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_scope_ruolo_perimetro: una delle aziende del ruolo sta nel perimetro dell'operatore?
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_scope_ruolo_perimetro(
+                  p_perimetro    bigint[],  -- da script.fn_get_emittenti_scope_sr_ids: %TYPE[] non e' sintassi in firma
+                  p_emittenti_sr bigint[])  -- da script.fn_get_ruolo_emittenti_sr_ids
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Una delle aziende del ruolo e' nel perimetro? Perimetro NULL = nessuna
+                  --   restrizione; nessuna azienda = false per chi ne ha una.
+                  SELECT p_perimetro IS NULL OR coalesce(p_emittenti_sr && p_perimetro, false)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_ruolo_perimetro(bigint[], bigint[]) IS
+                'Funzione di scope delle policy dei figli del ruolo cliente: almeno una delle aziende del ruolo sta nel perimetro dell''operatore? Il perimetro lo passa la policy, calcolato una volta per istruzione da script.fn_get_emittenti_scope_sr_ids in una sottoquery non correlata; le aziende le da'' script.fn_get_ruolo_emittenti_sr_ids. Perimetro NULL: nessuna restrizione, true anche per un ruolo senza conti. Perimetro vuoto o nessuna azienda in comune: false. Pura: non legge tabelle.';
+
+              GRANT EXECUTE ON FUNCTION script.fn_scope_ruolo_perimetro(bigint[], bigint[]) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION script.fn_scope_ruolo_perimetro(bigint[], bigint[]);

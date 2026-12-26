@@ -16,6 +16,11 @@ L'autenticazione avviene tramite token JWT. Le risposte seguono l'envelope
 standard `{"data": ..., "meta": {...}}`. Permesso: area `anagrafiche`,
 oggetto `("anagrafiche", "contatto")` (`model_permission`), lo stesso dei contatti del soggetto.
 
+⭐ **I figli seguono il ruolo** (dal 2026-12-25): su ogni metodo, un `soggetto_ruolo_id` che non
+esiste o è fuori dal perimetro di chi chiede dà `404 E_ANAG_NOT_FOUND`, la stessa risposta nei due
+casi. Il ruolo cliente si vede se è visibile un suo billing account; gli altri ruoli da ogni
+emittente (`FigliDelRuoloAPIView`).
+
 ## Base URL
 
 ```

@@ -1,8 +1,8 @@
 # Pricing Service (resolver prezzi v5)
 
-## Scopo
-
 > **Ultimo aggiornamento**: 16 dicembre 2026
+
+## Scopo
 
 Wrapper Python sul resolver dei prezzi del DB (3 stadi: promo → contratto →
 matrice categoria), che ha due porte:

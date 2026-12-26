@@ -1,6 +1,6 @@
 # Guida — Sicurezza di ZeroErp
 
-> **Ultimo aggiornamento**: 3 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > **Destinatari**: chiunque voglia capire come ZeroErp protegge i dati e il codice, senza
 > bisogno di essere uno sviluppatore. Chi deve configurare o usare gli strumenti legge il
@@ -51,22 +51,29 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    operatori, quella del portale clienti e fornitori, quella del negozio online. La persona è una
    sola, con una sola password, anche se ha più ruoli. Chi sulla stessa porta lavora per più
    soggetti (per esempio il referente di due clienti) sceglie al login per chi entrare.
-   * **Password robuste**: maiuscole, minuscole, cifre e simboli. Quando un amministratore lo
-     chiede, il cambio della password è obbligatorio al primo accesso utile. Chi viene invitato la
-     sceglie da sé: nessuno gli manda una password provvisoria.
+   * **Password robuste**: maiuscole, minuscole, cifre e simboli. La password la sceglie sempre la
+     persona, mai un altro per lei: chi viene invitato la sceglie dal link dell'invito, chi l'ha
+     dimenticata dal link che riceve per email. Nessuno manda una password provvisoria, e nemmeno
+     l'amministratore conosce o imposta quella di un utente.
    * **Secondo fattore**: oltre alla password, un codice generato da un'app sul telefono. È
      obbligatorio per gli amministratori del sistema, e lo si può rendere obbligatorio per una
      persona o per un profilo. Se si perde il telefono, ci sono codici di recupero da usare una volta
      sola.
    * **Chi prova le password a ripetizione** viene frenato: dopo alcuni errori dalla stessa
      macchina l'accesso da lì si sospende per qualche minuto, e oltre una soglia ogni nuovo tentativo
-     deve aspettare un po' di più. Il titolare, dalla sua macchina, può entrare lo stesso. Un nome
+     deve aspettare un po' di più. La sospensione vale solo per quella provenienza: il titolare,
+     dalla sua macchina, non ne è toccato. L'attesa crescente vale invece da ogni macchina,
+     fino a un tetto deciso in configurazione, tranne quelle da cui il titolare è già entrato di
+     recente: chi tenta da fuori non fa aspettare lui. Un nome
      utente che non esiste riceve le stesse risposte di uno che esiste: chi prova non scopre quali
      nomi sono veri. Il blocco vero e proprio di un account lo decide solo un amministratore, con un
      motivo.
-   * **La sessione** dura poco e si rinnova da sola finché si lavora; il «biglietto» che la rinnova
+   * **La sessione** si rinnova da sola finché si lavora, ma finisce comunque **12 ore dopo il
+     login**: poi si rientra con la password. Se un biglietto già usato torna indietro, vuol dire
+     che ne esiste una copia, e il programma chiude la sessione. Il «biglietto» che la rinnova
      sta in un cookie che il codice della pagina non può leggere. All'uscita il biglietto viene
-     annullato.
+     annullato. Se in quel momento il server non risponde, l'uscita non è avvenuta: il programma lo
+     dice e resta aperto, invece di mostrare il login come se la sessione fosse chiusa.
    * **Togliere l'accesso a qualcuno** ha effetto subito. Quando un amministratore spegne l'accesso
      di una persona a una porta, le sessioni aperte da quella porta si chiudono nello stesso
      momento, e gli inviti ancora in sospeso non valgono più. L'accesso tolto così **resta
@@ -101,8 +108,14 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
 6. **La traccia.** Il sistema registra chi ha fatto cosa, quando e da quale sessione. Gli accessi
    bloccati e i permessi negati finiscono in un registro dedicato alla sicurezza.
 
-E due attenzioni che stanno nella pagina, non nel server: il testo delle email che arriva da fuori
-viene ripulito prima di essere mostrato, e all'uscita i dati dell'utente vengono cancellati dalla
+**Quanto dura un accesso già aperto.** La pagina lavora con un gettone che vale dieci minuti e si
+rinnova da solo. Uscire, revocare una sessione o bloccare una credenziale ferma subito il rinnovo, ma il
+gettone già in mano vale fino alla sua scadenza: al massimo dieci minuti. Spegnere la **veste** di una
+persona, invece, la ferma alla richiesta successiva: è il gesto da fare quando non si può aspettare.
+
+E due attenzioni che stanno nella pagina, non nel server: il corpo di un'email si mostra come testo,
+mai come pagina, e l'anteprima di un modello di email viene ripulita prima di essere mostrata; e
+all'uscita i dati dell'utente vengono cancellati dalla
 memoria del browser, così chi entra dopo sullo stesso computer non li vede.
 
 ---

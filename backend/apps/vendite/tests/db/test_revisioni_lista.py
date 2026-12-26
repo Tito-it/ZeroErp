@@ -26,7 +26,7 @@ Indice test:
  5) test_preventivo_nessun_filtro_emittente
  6) test_offerta_legge_la_radice_per_uguaglianza_non_ricorsione
  7) test_offerta_default_revisione_numero_asc
- 8) test_offerta_data_emissione_senza_direzione_va_asc
+ 8) test_offerta_data_senza_direzione_va_asc_e_data_emissione_e_rifiutata
  9) test_offerta_codice_ordina_e_chiave_principale_rifiutata
 10) test_offerta_nessun_filtro_emittente
 11) test_whitelist_separate_da_quelle_principali
@@ -115,11 +115,14 @@ class OffertaRevisioniListaTests(unittest.TestCase):
         sql, _, _ = self._cattura(order_by=None, order_dir=None)
         self.assertIn("ORDER BY v.revisione_numero ASC NULLS FIRST, v.id ASC", sql)
 
-    # Scopo: `data_emissione` e' DATA: senza direzione va ASC come ogni colonna,
-    #        le bozze (NULL, il minimo) in testa.
-    def test_offerta_data_emissione_senza_direzione_va_asc(self):
-        sql, _, _ = self._cattura(order_by="data_emissione", order_dir=None)
-        self.assertIn("ORDER BY v.data_emissione ASC NULLS FIRST, v.id ASC", sql)
+    # Scopo: `data` e' la data del documento (D-40, 2026-12-21), gemella del
+    #        preventivo: senza direzione va ASC. `data_emissione`, che la colonna
+    #        leggeva prima, non e' piu' della lista: un 400.
+    def test_offerta_data_senza_direzione_va_asc_e_data_emissione_e_rifiutata(self):
+        sql, _, _ = self._cattura(order_by="data", order_dir=None)
+        self.assertIn("ORDER BY v.data ASC NULLS FIRST, v.id ASC", sql)
+        with self.assertRaisesRegex(ValueError, "order_by_invalid"):
+            self._cattura(order_by="data_emissione", order_dir=None)
 
     # Scopo: `codice` (la colonna «Numero») ordina dal 2026-09-28 (§9.1 del
     #        brief, colonna del nucleo resa `ordinabile = t`, gemella di

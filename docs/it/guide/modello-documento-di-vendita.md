@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -25,6 +25,9 @@
 > * [script.fn_stato_cessazione_id](/dbzero/script/funzioni/fn_stato_cessazione_id) — l'unico lettore dello stato di cessazione (il contratto)
 > * [script.fn_stato_accettazione_id](/dbzero/script/funzioni/fn_stato_accettazione_id) — l'unico lettore dello stato di accettazione (preventivo e offerta)
 > * [script.fn_stato_rifiuto_id](/dbzero/script/funzioni/fn_stato_rifiuto_id) — l'unico lettore dello stato di rifiuto (preventivo e offerta)
+> * [script.fn_stato_scadenza_id](/dbzero/script/funzioni/fn_stato_scadenza_id) — l'unico lettore dello stato di scadenza (il preventivo)
+> * [script.fn_stato_per_colonna_id](/dbzero/script/funzioni/fn_stato_per_colonna_id) — la logica comune dei lettori degli stati con un significato: la chiamano solo loro
+> * [script.trgfn_doc_terminale_senza_uscita_manuale](/dbzero/script/funzioni/trgfn_doc_terminale_senza_uscita_manuale) — da uno stato terminale non esce un passaggio a mano
 > * [script.fn_doc_stato_id](/dbzero/script/funzioni/fn_doc_stato_id) — dal codice di uno stato al suo id, per ogni documento
 > * [script.fn_doc_stato_codice](/dbzero/script/funzioni/fn_doc_stato_codice) — il gemello inverso: dall'id di uno stato al suo codice
 > * [script.fn_doc_azione_passaggio](/dbzero/script/funzioni/fn_doc_azione_passaggio) — la domanda del backend: che cosa chiede questo passaggio?
@@ -119,7 +122,8 @@ Ogni documento ha due tabelle di configurazione:
 
 * il **vocabolario degli stati** (`config.stati_doc_*`): quali stati esistono, e per ognuno se è
   quello iniziale, se è quello di emissione, se è terminale, se è un annullo e, dove il documento li
-  ha, se è quello di cessazione (il contratto), di accettazione o di rifiuto (preventivo e offerta);
+  ha, se è quello di cessazione (il contratto), di accettazione o di rifiuto (preventivo e offerta),
+  di scadenza (il preventivo);
 * la **matrice dei passaggi** (`config.transizioni_stati_*`): **una riga = un passaggio ammesso**,
   da uno stato a un altro.
 
@@ -136,13 +140,24 @@ matrice: prima o poi le due rispondono in modo diverso. I passaggi si aggiungono
 spengono **nella tabella**.
 
 Lo stesso vale per **gli stati che hanno un significato**: l'inizio, l'emissione, l'annullo, la
-cessazione, l'accettazione, il rifiuto. Il codice non scrive `'CESSATO'` o `'ACCETTATO'` per dire «lo stato di
+cessazione, l'accettazione, il rifiuto, la scadenza. Il codice non scrive `'CESSATO'` o `'ACCETTATO'` per dire «lo stato di
 cessazione» o «lo stato di accettazione»: lo dice una colonna del vocabolario (al più uno stato per
 documento, ed è attivo), e lo legge il suo lettore —
 [`script.fn_stato_cessazione_id`](/dbzero/script/funzioni/fn_stato_cessazione_id),
 [`script.fn_stato_accettazione_id`](/dbzero/script/funzioni/fn_stato_accettazione_id) e gli altri
 elencati in testa. Un documento che quello stato non lo ha (il preventivo non cessa) riceve un valore
 vuoto. Chi ha già in mano la riga del vocabolario legge la colonna direttamente.
+I lettori con il nome sono porte volute sopra una logica sola
+([`script.fn_stato_per_colonna_id`](/dbzero/script/funzioni/fn_stato_per_colonna_id)), che nessun
+consumatore chiama direttamente: il nome dice quale significato si cerca.
+
+**Da uno stato terminale non si esce a mano.** Dove il vocabolario ha la colonna `terminale`, la
+matrice non può avere un passaggio manuale attivo che parte da uno stato terminale: lo controlla un
+trigger differito
+([`script.trgfn_doc_terminale_senza_uscita_manuale`](/dbzero/script/funzioni/trgfn_doc_terminale_senza_uscita_manuale)),
+montato sia sul vocabolario sia sulla matrice, perché la colonna e la riga sono due metà della stessa
+regola, e rifiuta con `E_DOC_TERMINALE_CON_USCITA_MANUALE`. Un passaggio di processo può invece uscire
+da uno stato terminale, e una riga spenta non conta.
 
 ---
 
@@ -240,8 +255,8 @@ disfarlo. Gli altri passaggi (spedito, accettato, rifiutato…) chiedono solo il
 documento. Nessun documento fa eccezione. Separare un giorno l'annullo dall'emissione è un cambio di
 riga nella matrice, non un lavoro sul codice.
 
-**Le azioni per riga** (togliere un documento dal giro di un lotto, e domani quelle degli altri
-documenti) seguono la stessa regola in un'altra forma: un controllo del database dice perché il pulsante è
+**Le azioni per riga** (togliere un documento dal giro di un lotto, attivare o chiudere una versione
+di listino, copiare un indirizzo) seguono la stessa regola in un'altra forma: un controllo del database dice perché il pulsante è
 spento, la funzione che esegue l'azione rifiuta con lo stesso motivo, e una vista porta il motivo su ogni
 riga. Il registro [`config.azioni_riga`](/dbzero/config/tabelle/azioni_riga) lega i tre pezzi, e il
 frontend legge da lì quali colonne mostrare. La regola completa è nelle
@@ -276,13 +291,20 @@ lotto si numera, si riporta in bozza, si annulla mentre è in bozza; da lì part
 fattura resta solo la ristampa. Lotto e fattura condividono vocabolario e matrice
 ([`config.stati_doc_fiscale_transizioni`](/dbzero/config/tabelle/stati_doc_fiscale_transizioni), coi
 passaggi solo del lotto e solo della fattura). I passaggi manuali del lotto li scrive il suo verbo,
-[`vendite.fn_cambia_stato_lotto`](/dbzero/vendite/funzioni/fn_cambia_stato_lotto), chiamato da
-«riporta in bozza» e dall'annullo dopo la loro pulizia; l'avanzamento negli step lo scrive il giro della
+[`vendite.fn_cambia_stato_lotto`](/dbzero/vendite/funzioni/fn_cambia_stato_lotto), chiamato
+dall'annullo dopo la sua pulizia; l'avanzamento negli step lo scrive il giro della
 pipeline, [`vendite.fn_lotto_proietta_stato_step`](/dbzero/vendite/funzioni/fn_lotto_proietta_stato_step);
 la fattura cambia stato dal suo verbo,
-[`vendite.fn_fattura_proietta_stato`](/dbzero/vendite/funzioni/fn_fattura_proietta_stato), che oggi chiama
-solo la pipeline (tutti i passaggi della fattura sono di processo). Il permesso di «numera» si chiede quando
+[`vendite.fn_fattura_proietta_stato`](/dbzero/vendite/funzioni/fn_fattura_proietta_stato), che chiama
+solo la pipeline. Il permesso di «numera» si chiede quando
 l'operatore preme il pulsante; il lavoro accodato scrive come passaggio di processo.
+
+Il **ritorno in bozza** del lotto ha una sede sola,
+[`vendite.fn_lotto_riapri_in_bozza`](/dbzero/vendite/funzioni/fn_lotto_riapri_in_bozza): la chiamano «riporta
+in bozza» e il recupero dei numeri, ognuno dopo aver chiesto il suo permesso. Il recupero dei numeri
+e la correzione di una fattura numerata ([Fatturazione](/guide/fatturazione)) sono i soli casi in cui una **fattura**
+torna in bozza: nella matrice ci sono tre passaggi, manuali e senza pulsante, e la correzione ne usa due. Sono
+manuali perché il verbo di processo della fattura non li deve poter scrivere: li scrivono solo le due procedure.
 
 **Le origini della fattura.** Sulla fattura si citano i documenti a monte che il cliente riconosce — la
 bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito la fattura che corregge e
@@ -348,8 +370,8 @@ appartiene. Due lettori rispondono:
 
 * [`script.fn_get_testata_id_di_riga`](/dbzero/script/funzioni/fn_get_testata_id_di_riga): di quale testata è
   una riga. Serve alle tabelle **nipoti** (i componenti di una riga, i rientri di una riga di reso), che
-  puntano alla riga e non alla testata. Risponde da un elenco chiuso di tipi di documento; un tipo nuovo entra
-  col primo blocco che lo usa;
+  puntano alla riga e non alla testata. I tipi che gestisce li legge dal catalogo delle sorgenti: un tipo nuovo
+  entra dichiarando lì la tabella delle sue righe e la colonna della testata;
 * [`script.fn_get_stato_testata_documento`](/dbzero/script/funzioni/fn_get_stato_testata_documento): lo stato
   della testata, l'etichetta da mostrare all'operatore («DDT 123») e se la testata è nata nella transazione in
   corso. Nessuna riga in risposta vuol dire che la testata non c'è più.

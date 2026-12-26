@@ -109,50 +109,24 @@ _RICERCA_PROCESSI = RicercaFull("amm.processi", ("codice", "descrizione"))
 #    nuova, in silenzio. ⚠️ E le due gia' non coincidevano: cinque viste di
 #    natura ZERO non le guardava nessuno, e una LAVORAZIONE stava fra gli
 #    allarmi. Il lettore e' `apps.core.db.presidi_repository`.
-# ⚠️ MIRROR DICHIARATO, non una seconda definizione. «Un processo vuole un
-#    utente tecnico» e' una regola del DATABASE, scritta in TRE punti che
-#    restano autoritativi: `script.fn_crea_utente_tecnico` (che rifiuta gli
-#    altri), `dbops.vw_processi_dominio_senza_identita` e
-#    `dbops.vw_emittenti_non_serviti` (che li escludono).
-#    ⭐ Qui serve solo a rendere la colonna a video con TRE stati invece di due:
-#    «non ne vuole» non e' «gliene manca uno», e mostrare un processo di coda
-#    come carente insegnerebbe a ignorare l'avviso.
-# ⛔ Se un giorno la regola cambia, cambia LA'; questa riga la segue, non la
-#    decide. E' lo stesso patto di `_STATI_FLUSSO_TERMINALI` in `pratiche`.
-# ⛔ E IL FRONTEND NON NE TIENE UNA COPIA (dal 2026-09-15). Fino a quel giorno
-#    `ProcessoDrawer.vue` rifaceva il conto da se' con `['PGAGENT', 'COMMAND']`
-#    — la lista leggeva `vuole_identita` dal backend, il drawer no — e nessun
-#    test la guardava: sul drawer di `chiusura_scadenze_daily` diceva «non gli
-#    serve un utente tecnico» mentre ne usa uno per azienda, e nascondeva
-#    l'avviso delle aziende scoperte. ⇒ Il dettaglio proietta lo stesso
-#    `vuole_identita` della lista (`_SQL_VUOLE_IDENTITA`) e il client lo legge.
-_CLASSE_CON_IDENTITA = "DOMINIO"
-# ⚠️ `CODA_AUTOMATICA` e' entrato il 2026-09-05 con la decisione R-E, e NON e'
-#    un terzo caso: e' la correzione del modello. Un processo di coda accodato
-#    da una MACCHINA vuole l'identita' come gli altri — chi lo sveglia non ha un
-#    nome da prestargli. ⛔ `CODA` resta fuori, e li' la ragione regge: lo accoda
-#    una persona, e l'identita' e' la sua.
-#    ⭐ Letto dal verso autoritativo (`dbops.vw_processi_dominio_senza_identita`
-#    e `vw_emittenti_non_serviti`, che elencano gli stessi tre canali), non
-#    dedotto dal nome: fosse rimasto a due, `chiusura_scadenze_daily` sarebbe
-#    apparso a video come «non ne vuole» proprio mentre ne usa una.
-_CANALI_CON_IDENTITA = ("PGAGENT", "COMMAND", "CODA_AUTOMATICA")
 
 # ⭐ L'ESPRESSIONE «questo processo vuole un utente tecnico», scritta UNA volta
-#    per le due letture che la proiettano — la lista e il dettaglio. Alias `p`
-#    della tabella `dbops.processi`, valori del mirror come PARAMETRI (mai
-#    interpolati), nell'ordine che `_params_vuole_identita` restituisce.
-# ⚠️ Due query con la stessa espressione ricopiata sono il modo in cui lista e
-#    drawer arrivano a dire due cose diverse dello stesso processo: e' successo
-#    col client (vedi sopra), e una seconda sede qui lo rifarebbe lato server.
-_SQL_VUOLE_IDENTITA = "(p.classe = %s AND p.canale = ANY(%s))"
-
-
-
-# Scopo: i parametri di `_SQL_VUOLE_IDENTITA`, nell'ordine dei segnaposto.
-#        Lista NUOVA a ogni chiamata: chi la riceve la estende con i propri.
-def _params_vuole_identita() -> list[Any]:
-    return [_CLASSE_CON_IDENTITA, list(_CANALI_CON_IDENTITA)]
+#    per le due letture che la proiettano (lista e dettaglio). Alias `p` della
+#    tabella `dbops.processi`.
+#    ⛔ La regola si CHIEDE al DB e non si ricopia: la sede unica e'
+#    `script.fn_processo_ammette_utente_tecnico`, la stessa che leggono i verbi
+#    che creano e riaccendono il tesserino e le due viste di presidio. Fino al
+#    2026-12-21 qui c'era una copia dichiarata (classe e canali), con un test
+#    che la confrontava col testo della vista.
+#    ⚠️ Un processo RITIRATO risponde «no», come rispondono i verbi: la copia
+#    non guardava il ritiro. Il drawer lo dice con una frase sua, leggendo
+#    `vivo`.
+#    ⭐ A video la colonna ha TRE stati e non due: «non ne vuole» non e'
+#    «gliene manca uno». ⛔ Il client non rifa' il conto: legge `vuole_identita`
+#    (fino al 2026-09-15 il drawer lo rifaceva da se', ed era rimasto indietro).
+_SQL_VUOLE_IDENTITA = (
+    "script.fn_processo_ammette_utente_tecnico(p.classe, p.canale, p.obsoleto_dal)"
+)
 
 
 class ProcessiRepository:
@@ -291,10 +265,6 @@ class ProcessiRepository:
             default_clause="p.canale ASC, p.codice ASC",
             tiebreak="p.id",
         )
-        # ⚠️ I due parametri del mirror stanno in TESTA alla lista: compaiono
-        #    nella SELECT, cioe' PRIMA delle condizioni del WHERE. L'ordine dei
-        #    segnaposto e' posizionale, e sbagliarlo non da' errore di sintassi
-        #    — da' un filtro applicato al valore sbagliato.
         # ⭐ Le corse PER PROCESSO, una `LATERAL` per codice del catalogo
         #    (`cte_corse` con le chiavi da `dbops.processi`): una discesa
         #    nell'indice `ix_job_run_log_processo_codice_started_at` per
@@ -303,10 +273,11 @@ class ProcessiRepository:
         # ⚠️ L'ordine dei `%s` nel testo: le CTE delle corse (oggi senza
         #    condizioni, quindi nessun valore — ma si passano lo stesso, perche'
         #    una condizione aggiunta domani non resti senza il suo valore), poi
-        #    la SELECT, poi il WHERE.
+        #    il WHERE. L'ordine e' posizionale: sbagliarlo non da' errore, da' un
+        #    filtro applicato al valore sbagliato.
         corse_sql, corse_params = cte_corse("chiavi", chiave="processo_codice")
         where_params = params
-        params = [*corse_params, *_params_vuole_identita(), *params]
+        params = [*corse_params, *params]
         data_sql = f"""
             -- ⛔ Niente conteggio delle corse: `run_totali` (le corse di sempre)
             --    e' ritirato il 2026-11-22 (Tid: «i conteggi non usati si
@@ -347,7 +318,7 @@ class ProcessiRepository:
         """  # noqa: S608
         righe, totale = fetch_paged_with_total(
             data_sql, params + [limit, offset],
-            # Stesso FROM/WHERE della pagina, senza il mirror della SELECT.
+            # Stesso FROM/WHERE della pagina, senza le CTE delle corse.
             fallback_count_sql=(
                 f"SELECT COUNT(*) FROM dbops.processi p WHERE {' AND '.join(conditions)}"  # noqa: S608
             ),
@@ -429,7 +400,7 @@ class ProcessiRepository:
                   FROM dbops.processi p
                  WHERE p.codice = %s
                 """,  # noqa: S608 — frammento costante di modulo, valori in params
-                [*_params_vuole_identita(), codice],
+                [codice],
             )
             testa = row_to_dict(cursor)
         if testa is None:

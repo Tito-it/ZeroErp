@@ -28,7 +28,7 @@ Gli endpoint template/versioni hanno `area_funzionale = "documenti"`
 (id area=11, schema_db=`documenti`). Il livello area si applica con la
 catena standard TUTTO/LETTURA/BLOCCATO; lo scope dati e' applicato in
 repository tramite `PermissionResolver.get_emittenti_pk_ids` (whitelist
-`emittenti_fiscali.id`): admin globale e superuser vedono tutto, gli
+`emittenti_fiscali.id`): il `SUPER_ADMIN` vede tutto, gli
 operatori vedono i template dei propri emittenti **più i modelli standard**
 (condizione `t.standard OR t.emittente_fiscale_id = ANY(whitelist)`); con
 whitelist vuota si vedono i soli standard. Le mutazioni admin usano
@@ -132,7 +132,7 @@ stata verificata alla stampa. Brief:
         "sorgente_tipo_codice": "PREVENTIVO",
         "sorgente_tipo_descrizione": "Preventivo vendita",
         "context_builder_code": "PREVENTIVO",
-        "file_name_pattern": "preventivo-{numero}.pdf",
+        "file_name_pattern": "preventivo-{preventivo[numero]}.pdf",
         "standard": false,
         "emittente_fiscale_id": 5,
         "emittente_fiscale_codice": "EF-001",
@@ -348,7 +348,7 @@ personalizzata, l'id della versione standard da cui è partita; `null` altrove.
   - `codice_interno`* (string non vuota, max 120 char)
   - `descrizione`* (string non vuota, max 500 char)
   - `context_builder_code`* (string non vuota, max 160 char — la create non lo confronta col registry: vedi Regole)
-  - `file_name_pattern` (string nullable, max 200 char)
+  - `file_name_pattern` (string nullable, max 200 char; solo segnaposti semplici, vedi [Asset documentali](#asset-documentali-loghi-firme-immagini))
   - `is_default` (bool, default `false`)
   - `attivo` (bool, default `true`)
   - `meta` (jsonb object)
@@ -678,10 +678,10 @@ scritta a mano, con un flag «registrato» anch'esso a mano. Il registro e' di p
 
 - **Scope operatore**: tutti gli endpoint applicano lo scope emittente
   via `PermissionResolver.get_emittenti_pk_ids(user)`. Operatore con
-  emittenti assegnati vede solo i template dei propri emittenti; admin
-  globale/superuser vedono tutto. I modelli standard sono visibili a
-  tutti, anche con whitelist vuota (che mostra i soli standard). Utente non
-  autenticato (corner case: bypass auth): scope = `[]`, cioè i soli standard.
+  emittenti assegnati vede solo i template dei propri emittenti; il
+  `SUPER_ADMIN` vede tutto. I modelli standard sono visibili a
+  tutti, anche con whitelist vuota (che mostra i soli standard). Utente
+  assente o anonimo: `E_SCOPE_SENZA_UTENTE`, un rifiuto e non una lista vuota.
 - **Lookup vs scope**: il filtro query `emittente_fiscale_id` si applica
   *dentro* lo scope. Un operatore che chiede `?emittente_fiscale_id=999`
   fuori dal proprio scope ottiene comunque lista vuota (no
@@ -751,7 +751,7 @@ scritta a mano, con un flag «registrato» anch'esso a mano. Il registro e' di p
   cambiarla equivale a creare un template diverso.
 - **Scope emittente in create**: l'`emittente_fiscale_id` del payload
   deve appartenere alla whitelist `PermissionResolver.get_emittenti_pk_ids`
-  dell'utente. Admin globale + superuser bypassano (la FK DB blocca id
+  dell'utente. Il `SUPER_ADMIN` non ha restrizione (la FK DB blocca id
   inesistenti). Operatore fuori scope -> `400 E_DOCUMENTI_VALIDATION`
   (no `403`/`404`: l'utente conosce gia' il proprio scope dal `/me/`).
 - **JWT obbligatorio** su tutte le 13 rotte di `/api/v1/documenti/` (template,
@@ -820,7 +820,7 @@ Vedi Decisione 75 in `sviluppo-documenti.md` §10.
 | `E_DOCUMENTI_ASSET_FILE_IMMUTABILE` | 409 | modifica del file di un asset (storage, hash, dimensione, MIME, nome): trigger A4. Il PATCH non espone quei campi |
 | `E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE` | 409 | cambio d'azienda di un asset (lucchetto di colonna). Il PATCH non espone il campo |
 | `E_DOCUMENTI_ASSET_DELETE_BLOCKED` | 409 | cancellazione fisica di un asset: trigger A3. Nessuna rotta DELETE |
-| `E_DOCUMENTI_RENDER_FAILED` | 500 | render fallito: anche asset non risolto, schema di risorsa non ammesso, dato di pagina assente, miniatura illeggibile |
+| `E_DOCUMENTI_RENDER_FAILED` | 500 | render fallito: anche costrutto rifiutato dalla sandbox, segnaposto del nome del file non ammesso o senza valore, asset non risolto, schema di risorsa non ammesso, dato di pagina assente, miniatura illeggibile |
 | `E_DOCUMENTI_STORAGE_FAILED` | 500 | storage non disponibile, o file che non corrisponde allo `sha256` registrato |
 
 L'elenco completo dei codici `E_DOCUMENTI_*` (con classe e frase) è il catalogo
@@ -892,7 +892,7 @@ cambia, e le ristampe di ieri devono continuare a mostrare quello di ieri.
 | **Lista** | `GET /api/v1/documenti/asset/` — `search`, `attivo`, `asset_tipo_id`, `emittente_fiscale_id`, `utilizzabili`, `limit` (default 25, max 200), `offset`, `order_by` (whitelist `ASSET_ORDER_COLUMNS`, default `codice`; fuori whitelist `400`; ⛔ `valido_al` non ordina dal 2026-11-24, D-4 di brief-db-lista-colonna-vuoto-in-ordine: la lista di catalogo degli asset non ha la colonna, e `order_by=valido_al` è un `400`), `order_dir` (assente: `asc` su ogni colonna, date comprese: la regola «le date partono `desc`» è ritirata dal 2026-11-24). Ogni riga porta il tipo come `asset_tipo_codice`, `asset_tipo_descrizione` e, dal 2026-11-16, `asset_tipo_etichetta_key` (l'indirizzo i18n che la lista traduce). ⚠️ dal 2026-09-27 la paginazione è `limit`/`offset` (`page`/`page_size` non sono letti); lo schema OpenAPI dichiara `limit`/`offset` |
 | **Upload** | `POST /api/v1/documenti/asset/` — **multipart**: campo `file` piu' l'anagrafica (`codice`, `codice_interno`, `descrizione`, `asset_tipo_id`, `emittente_fiscale_id`, `valido_dal`, `valido_al`, `attivo`, `meta`). I metadati si possono passare come campi form singoli **oppure** come JSON nel campo `metadati`: la view accetta entrambe le forme. Il formato del file lo giudica il DB alla nascita della riga: un MIME che il tipo di asset non ammette (`documenti.tipi_asset_documento_formati`) è `400` `E_DOCUMENTI_FORMATO_NON_AMMESSO`, e il file non viene scritto. Dimensione massima dal parametro `documenti_asset_upload_max_mb` |
 | **Dettaglio / aggiorna** | `GET` `PATCH /api/v1/documenti/asset/{asset_id}/` — la `PATCH` tocca i soli **metadati** `descrizione`, `valido_dal`, `valido_al`, `attivo`, `meta`. Il file e l'azienda non cambiano: li proteggono il trigger A4 (`E_DOCUMENTI_ASSET_FILE_IMMUTABILE`) e il lucchetto di colonna (`E_DOCUMENTI_ASSET_EMITTENTE_IMMUTABILE`). Per un file nuovo si carica un asset nuovo |
-| **Download** | `GET /api/v1/documenti/asset/{asset_id}/file/` — il file originale, come `attachment` |
+| **Download** | `GET /api/v1/documenti/asset/{asset_id}/file/` — il file originale, come `attachment`; il nome in `Content-Disposition` ha le due forme di [api_documenti_per_sorgente](api_documenti_per_sorgente.md), §3.8 |
 | **Miniatura** | `GET /api/v1/documenti/asset/{asset_id}/miniatura/` — vedi sotto |
 
 Upload e PATCH chiedono l'azione `documenti_asset_manage`.
@@ -965,6 +965,22 @@ se stesso. Se il file sullo storage non corrisponde allo `sha256` registrato, il
 render si ferma con `E_DOCUMENTI_STORAGE_FAILED`.
 
 Decisioni e motivi: `work-done/2026/brief-be-documenti-risorse-esterne-render-pdf.md`.
+
+⛔ **Il sorgente del template gira in una sandbox** (Jinja2 `ImmutableSandboxedEnvironment`,
+2026-12-25): il template legge il contesto e usa filtri e costrutti di Jinja, ma non risale agli
+interni di Python (attributi con l'underscore, come `__class__` e `__globals__`) e non modifica le
+liste e i dizionari del contesto. Un tentativo ferma il render con `E_DOCUMENTI_RENDER_FAILED`.
+Vale per generazione, anteprima e ristampa. Non c'è un tetto a tempo e memoria.
+
+**Il nome del file** (`file_name_pattern`) ammette solo segnaposti di lettura: `{numero}` o
+`{fattura[numero]}`, che camminano sui dizionari del contesto fino a un valore semplice. Ogni altra
+graffa (attributi con il punto, formati come `{numero:05d}`) e ogni segnaposto che nel contesto non
+esiste danno `E_DOCUMENTI_RENDER_FAILED` alla generazione: il salvataggio del template non li controlla.
+Un segnaposto che esiste ma è **vuoto**, come il numero di una bozza in anteprima, cade coi separatori
+che lo precedono: `ddt-{ddt[numero]}.pdf` dà `ddt.pdf`; se non resta niente, il nome è il codice del
+template. I caratteri che un nome di file non ammette (barre, due punti, virgolette…) diventano `-`:
+la fattura `12/2026` si salva come `fattura-12-2026.pdf`. Vale anche per il codice del template, quando fa da
+nome. Se il pattern non finisce in `.pdf`, l'estensione si aggiunge.
 
 **La pagina la decidono le colonne della versione** (dal 2026-10-04, D-1 strada A e R-BE-V2a di
 `brief-db-vocabolari-versione-template`): formato (`page_format`), orientamento

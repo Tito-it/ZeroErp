@@ -65,6 +65,14 @@ una o due ore indietro rispetto alla lista a video, che il browser converte.
 Vale anche per il giorno preso da un datetime (le 23:30 UTC del 14 sono il
 15) e per il timestamp nel nome del file.
 
+⛔ **Il testo di una cella resta testo** (2026-12-25): un valore che il foglio di calcolo leggerebbe
+come formula (inizia per `=`, `+`, `-`, `@`, tab o a-capo) non si esegue all'apertura.
+
+* **XLSX**: la cella è di tipo stringa, col testo intatto.
+* **CSV**: davanti al testo va un apice (`'=…`), anche dopo un `;`, un tab o un a-capo interni
+  seguiti da `=` o `@`. Chi rilegge il CSV con un programma trova quell'apice. Un importo negativo e
+  un telefono (`+39 …`) restano com'erano.
+
 ## 3. Gli endpoint
 
 Ognuno dichiara il proprio `lista_codice`: e' la chiave con cui il BE risolve la

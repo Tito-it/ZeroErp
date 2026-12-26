@@ -86,8 +86,11 @@ const mostraMotivoIdFiscale = computed(() =>
 // nature proponibili (modifica, dal DB).
 const tipiSoggettoFiltrati = computed(() => {
   if (!props.tipiSoggetto.items?.value) return props.tipiSoggetto
-  // Filtro per ids ammessi dal config-resolver (creazione da resolver)
-  if (props.tipiAmmessiIds && props.tipiAmmessiIds.length) {
+  // Filtro per ids ammessi dal config-resolver (creazione da resolver).
+  // ⛔ `null` = nessun filtro; un elenco VUOTO filtra tutto (il ruolo oggi non
+  //    ammette nessuna natura). Fino al 2026-12-21 il vuoto valeva «nessun
+  //    filtro», e il form proponeva ogni natura.
+  if (props.tipiAmmessiIds) {
     return {
       ...props.tipiSoggetto,
       items: { value: props.tipiSoggetto.items.value.filter(t => props.tipiAmmessiIds.includes(t.id)) },

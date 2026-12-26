@@ -123,18 +123,18 @@ BEGIN
                            p_ubicazione_id  => v_pos.ubicazione_id,
                            p_ignora_blocchi => true) -> 0;
             IF v_primo IS NOT NULL THEN
-                v_motivi := v_motivi || jsonb_build_object(
-                    'codice',     'E_RESO_ANNULLO_MERCE_USCITA',
-                    'reason',     'RESO_MERCE_USCITA',
-                    'reason_key', 'vendite.reso.annulla_reason.merce_uscita',
-                    'dettaglio',  COALESCE(v_primo -> 'dettaglio', '{}'::jsonb)
-                                  || jsonb_build_object('reso_id', p_reso_id,
-                                                        'magazzino_id', v_pos.magazzino_id,
-                                                        'articolo_id', v_pos.articolo_id,
-                                                        'causa', v_primo ->> 'codice'),
-                    -- «Articolo %s, magazzino %s: ci sono %s pezzi, l'annullo ne
-                    --  toglierebbe %s.»: i quattro valori della disponibilita'.
-                    'valori',     COALESCE(v_primo -> 'valori', '[]'::jsonb));
+                -- Il codice e' dell'annullo, i valori della disponibilita':
+                -- «Articolo %s, magazzino %s: ci sono %s pezzi, l'annullo ne
+                --  toglierebbe %s.». Il codice della primitiva resta in causa.
+                v_motivi := v_motivi || script.fn_motivo_delegato(
+                    v_primo,
+                    jsonb_build_object('codice',     'E_RESO_ANNULLO_MERCE_USCITA',
+                                       'reason',     'RESO_MERCE_USCITA',
+                                       'reason_key', 'vendite.reso.annulla_reason.merce_uscita'),
+                    jsonb_build_object('reso_id', p_reso_id,
+                                       'magazzino_id', v_pos.magazzino_id,
+                                       'articolo_id', v_pos.articolo_id,
+                                       'causa', v_primo ->> 'codice'));
                 EXIT;   -- la prima posizione basta: la frase parla di una
             END IF;
         END LOOP;
@@ -145,7 +145,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_reso_annullabile(p_reso_id bigint)
-IS 'I motivi che impediscono di ANNULLARE un reso. Funzione PURA: torna [] se si puo'' annullare, altrimenti un array {codice, reason, reason_key, dettaglio, valori}, in quest''ordine: (1) una riga ha una ri-spedizione (E_RESO_ANNULLO_CON_RICONSEGNE, reason RESO_RISPEDITO); (2) una riga ha un accredito (E_RESO_ANNULLO_CON_ACCREDITO, reason RESO_CON_ACCREDITI); (3) la merce che il reso ha caricato non e'' piu'' tutta dove l''ha messa: i movimenti del reso sommati per posizione, contro il fisico che la posizione ha adesso, senza i blocchi, come per lo storno (E_RESO_ANNULLO_MERCE_USCITA, reason RESO_MERCE_USCITA, coi valori di script.fn_check_disponibilita_uscita; solo la prima posizione). Un reso senza carichi non ha motivi di merce, anche a magazzino ritirato. Chiavi i18n: vendite.reso.annulla_reason.{rispedito, con_accrediti, merce_uscita}. Lo stato e il permesso non sono qui: li dicono la matrice dei passaggi e il verbo. La leggono vendite.fn_annulla_reso, che solleva il primo motivo, e script.fn_available_actions_reso, che spegne «Annulla» col primo motivo e passa l''array in reasons. INVOKER e STABLE: un reso che non si legge solleva E_RESO_NOT_FOUND, mai [].';
+IS 'I motivi che impediscono di ANNULLARE un reso. Funzione PURA: torna [] se si puo'' annullare, altrimenti un array {codice, reason, reason_key, dettaglio, valori}, in quest''ordine: (1) una riga ha una ri-spedizione (E_RESO_ANNULLO_CON_RICONSEGNE, reason RESO_RISPEDITO); (2) una riga ha un accredito (E_RESO_ANNULLO_CON_ACCREDITO, reason RESO_CON_ACCREDITI); (3) la merce che il reso ha caricato non e'' piu'' tutta dove l''ha messa: i movimenti del reso sommati per posizione, contro il fisico che la posizione ha adesso, senza i blocchi, come per lo storno (E_RESO_ANNULLO_MERCE_USCITA, reason RESO_MERCE_USCITA, coi valori di script.fn_check_disponibilita_uscita; solo la prima posizione; nel dettaglio quello della primitiva, reso_id, magazzino_id, articolo_id, causa col codice della primitiva, riga_reason e riga_reason_key, da script.fn_motivo_delegato). Un reso senza carichi non ha motivi di merce, anche a magazzino ritirato. Chiavi i18n: vendite.reso.annulla_reason.{rispedito, con_accrediti, merce_uscita}. Lo stato e il permesso non sono qui: li dicono la matrice dei passaggi e il verbo. La leggono vendite.fn_annulla_reso, che solleva il primo motivo, e script.fn_available_actions_reso, che spegne «Annulla» col primo motivo e passa l''array in reasons. INVOKER e STABLE: un reso che non si legge solleva E_RESO_NOT_FOUND, mai [].';
 ```
 
 </div>

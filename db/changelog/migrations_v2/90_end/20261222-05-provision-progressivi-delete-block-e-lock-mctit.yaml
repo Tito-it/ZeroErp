@@ -1,0 +1,89 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO IL BLOCCO DEL DELETE E IL LUCCHETTO DELLA CHIAVE DEI CONTATORI
+#   vendite.registri_fatturazione_progressivi. Brief: brief-db-contatori-non-arretrano,
+#   Q-2 e Q-3. Via di Tid, 2026-12-22.
+#
+#   Due registri, due runner:
+#   - dbops.automation_delete_block, la riga della tabella (porta
+#     zeroerp.maintenance_progressivi): il runner monta il blocco BEFORE DELETE
+#     (E_DELETE_NOT_ALLOWED), che scatta anche sulla cascata dal registro;
+#   - dbops.automation_lock_columns, tre righe (registro_id, anno, serie): il
+#     runner monta il lucchetto a03 (E_CONTATORE_CHIAVE_IMMUTABILE).
+#
+# -- PERCHE' SUBITO -----------------------------------------------------------------
+#   Su dbdev il ci_apply non rigira le automazioni (i job sono serali): senza
+#   questo passo il contatore resterebbe cancellabile e spostabile fino alla
+#   sera, e il pgTAP del giro rosso. Da zero il ci_apply fa lo stesso lavoro; i
+#   runner convergono, e rigirarli non fa danni.
+#
+# -- LA FORMA -------------------------------------------------------------------------
+#   Si chiamano i RUNNER, non si scrive un CREATE TRIGGER a mano (stessa scelta
+#   di 20261117-28 e 20261213-01), sul solo schema vendite. Le precondizioni
+#   pretendono le righe dei registri e i codici con la frase: senza, i runner
+#   non farebbero niente e il changeSet sarebbe un verde a vuoto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261222-05-provision-progressivi-delete-block-e-lock-mctit.yaml
+
+  - changeSet:
+      id: 20261222-05-provision-progressivi-delete-block-e-lock
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Provisiona subito il blocco del DELETE e il lucchetto della chiave su
+        vendite.registri_fatturazione_progressivi, chiamando i runner DELETE_BLOCK e LOCK_COLUMNS sullo schema
+        vendite. brief-db-contatori-non-arretrano Q-2, Q-3.
+      preConditions:
+        - onFail: HALT
+        - and:
+            - sqlCheck:
+                expectedResult: 1
+                sql: |
+                  SELECT count(*) FROM dbops.automation_delete_block
+                   WHERE enabled IS TRUE
+                     AND guc_key = 'zeroerp.maintenance_progressivi'
+                     AND (schema_name, table_name) = ('vendite', 'registri_fatturazione_progressivi');
+            - sqlCheck:
+                expectedResult: 3
+                sql: |
+                  SELECT count(*) FROM dbops.automation_lock_columns
+                   WHERE enabled IS TRUE
+                     AND upper(btrim(exec_mode)) = 'AUTO'
+                     AND target_schema = 'vendite'
+                     AND target_table = 'registri_fatturazione_progressivi'
+                     AND column_name IN ('registro_id', 'anno', 'serie')
+                     AND error_code = 'E_CONTATORE_CHIAVE_IMMUTABILE';
+            - sqlCheck:
+                expectedResult: 1
+                sql: |
+                  SELECT count(*) FROM config.codici_errore c
+                   WHERE c.codice = 'E_CONTATORE_CHIAVE_IMMUTABILE'
+                     AND (c.obsoleto_dal IS NULL OR c.obsoleto_dal > CURRENT_DATE)
+                     AND EXISTS (SELECT 1 FROM config.messaggi_errore m
+                                  WHERE m.codice = c.codice AND m.lingua = 'it');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_delete_block('AUTO', ARRAY['vendite'], false);
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['vendite'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- I trigger li governano i registri: per tornare indietro si spengono
+              -- le righe di automation_delete_block e automation_lock_columns e si
+              -- rigirano i runner, che convergono. Qui non si tocca niente.
+              SELECT 1;

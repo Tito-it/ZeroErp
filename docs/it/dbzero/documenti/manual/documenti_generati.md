@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `documenti.documenti_generati`
 
-> **Ultimo aggiornamento**: 16 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -16,6 +16,7 @@
 >
 > * [documenti.trgfn_documenti_generati_check_coerenza](/dbzero/documenti/funzioni/trgfn_documenti_generati_check_coerenza) — il modello va bene per il documento
 > * [documenti.trgfn_documenti_generati_guard_versione_contesto](/dbzero/documenti/funzioni/trgfn_documenti_generati_guard_versione_contesto) — i dati hanno la forma che la versione legge
+> * [documenti.trgfn_documenti_generati_guard_versione_sorgente](/dbzero/documenti/funzioni/trgfn_documenti_generati_guard_versione_sorgente) — il documento non è cambiato mentre si stampava
 > * [documenti.trgfn_documenti_generati_protect_snapshot](/dbzero/documenti/funzioni/trgfn_documenti_generati_protect_snapshot) — la stampa non cambia dopo
 > * [documenti.trgfn_documenti_generati_guard_file_principale](/dbzero/documenti/funzioni/trgfn_documenti_generati_guard_file_principale) — la stampa nasce col suo PDF principale
 > * [script.trgfn_prevent_modification_generic](/dbzero/script/funzioni/trgfn_prevent_modification_generic) — la stampa non si cancella
@@ -54,6 +55,17 @@ il documento intero.
 * Le stampe dello stesso documento (o della stessa riga) si numerano con `progressivo_sorgente`, da 1, in una
   serie sola qualunque strada stampi: lo tiene `uq_documenti_generati_sorgente_progressivo`, con
   `NULLS NOT DISTINCT` perché la chiave che non si usa e la riga di una stampa intera sono vuote.
+
+---
+
+### La stampa porta il documento com'è adesso
+
+`versione_sorgente` è la versione del documento, letta da `documenti.fn_versione_sorgente` **prima** di leggere il
+documento. Per una fattura sale a ogni correzione aperta, a ogni correzione chiusa e a ogni recupero del numero.
+All'inserimento `documenti.trgfn_documenti_generati_guard_versione_sorgente` la confronta con quella del
+momento: se è cambiata nel mezzo, anche solo perché una correzione si è chiusa, la stampa si rifiuta
+(`E_DOCUMENTI_SORGENTE_CAMBIATA`), e con una correzione aperta pure (`E_CORREZIONE_GIA_APERTA`). Solo le fatture hanno
+versioni: per gli altri documenti vale 0, che è anche il default.
 
 ---
 

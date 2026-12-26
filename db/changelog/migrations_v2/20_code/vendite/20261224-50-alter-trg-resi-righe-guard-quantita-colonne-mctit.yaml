@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL RESO OLTRE IL CONSEGNATO VEDE OGNI INGRESSO DELLA QUANTITA'
+#   trg_resi_righe_a20_guard_quantita_ins_upd su vendite.resi_righe
+#   Brief: brief-db-revisione-script, Q-S-11 (D-2, Tid 2026-12-20).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   «UPDATE OF» guarda le colonne scritte dall'istruzione, non quelle che un
+#   altro trigger BEFORE ricalcola. La quantita' base la calcola
+#   script.trgfn_qta_from_operativa (fase a10) da quantita' operativa, unita',
+#   fattore e, dal 20261224-49, articolo: chi cambiava solo l'unita' (da pezzi a
+#   scatole) moltiplicava la quantita' resa senza passare dal guard. L'elenco
+#   prende tutti gli ingressi del calcolo.
+#
+#   Rollback: l'elenco di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-50-alter-trg-resi-righe-guard-quantita-colonne-mctit.yaml
+
+  - changeSet:
+      id: 20261224-50-alter-trg-resi-righe-guard-quantita-colonne
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        trg_resi_righe_a20_guard_quantita_ins_upd scatta su ogni ingresso della quantita' base: anche
+        unita', fattore e articolo. Brief: brief-db-revisione-script, Q-S-11 (D-2).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_resi_righe_a20_guard_quantita_ins_upd ON vendite.resi_righe;
+              CREATE TRIGGER trg_resi_righe_a20_guard_quantita_ins_upd
+                BEFORE INSERT OR UPDATE OF quantita, qta_operativa, uom_operativa_id, factor_to_base, articolo_id, ddt_riga_id
+                ON vendite.resi_righe
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_resi_righe_guard_quantita();
+
+              COMMENT ON TRIGGER trg_resi_righe_a20_guard_quantita_ins_upd ON vendite.resi_righe IS
+                'Il reso non supera il consegnato (vendite.trgfn_resi_righe_guard_quantita). L''elenco delle colonne prende tutti gli ingressi della quantita'' base, che script.trgfn_qta_from_operativa ricalcola prima: un elenco con la sola quantita'' non vedrebbe un cambio di unita'', fattore o articolo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_resi_righe_a20_guard_quantita_ins_upd ON vendite.resi_righe;
+              CREATE TRIGGER trg_resi_righe_a20_guard_quantita_ins_upd
+                BEFORE INSERT OR UPDATE OF quantita, qta_operativa, ddt_riga_id
+                ON vendite.resi_righe
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_resi_righe_guard_quantita();

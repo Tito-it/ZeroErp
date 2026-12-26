@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
 from rest_framework.request import Request
 
 # ⚠️ Il MODULO, non il nome: `soglia_ricerca` si legge a ogni chiamata da
@@ -157,5 +158,7 @@ def build_export_response(
         )
 
     response = HttpResponse(body, content_type=content_type)
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Content-Disposition"] = content_disposition_header(
+        as_attachment=True, filename=filename,
+    )
     return response

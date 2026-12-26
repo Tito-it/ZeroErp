@@ -16,6 +16,7 @@ import re
 import smtplib
 from datetime import datetime, timezone
 from email import encoders
+from email.errors import MessageError
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -25,7 +26,7 @@ from django.conf import settings
 
 from apps.core.db.email_repository import EmailRepository
 from apps.core.services import crypto_service
-from apps.core.services.email_allegati_storage import percorso_allegato
+from apps.core.services.email_allegati_storage import contenuto_allegato
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
 from apps.core.services.service_errors import ServiceError
@@ -187,6 +188,15 @@ def descrivi_errore_smtp(exc: BaseException, account: dict[str, Any]) -> str:
     return f"Errore SMTP: {exc}"
 
 
+# Scopo: L'oggetto come intestazione: una riga sola. Un a capo (nel template,
+#        nel valore di una variabile o scritto in una bozza) diventa uno spazio.
+# ⛔ Senza, `as_string` rifiuta il messaggio e la mail non parte. Si fa dove il
+#    messaggio si compone, che e' il passaggio di ogni mail, comprese quelle
+#    gia' nel registro (B-14 di brief-be-fe-db-verifica-sicurezza-2026-12).
+def oggetto_su_una_riga(oggetto: str) -> str:
+    return " ".join(r.strip() for r in oggetto.splitlines() if r.strip())
+
+
 class EmailDispatchService:
     """Servizio invio email con risoluzione account/template per reparto."""
 
@@ -269,6 +279,9 @@ class EmailDispatchService:
         unita_organizzativa_id: int | None = None,
         tipo_prestazione_id: int | None = None,
         lingua: str = "it",
+        # ⭐ La sorgente del documento (D-10): il testo di `INVIO_DOCUMENTO`
+        #    puo' avere un override per tipo di documento.
+        sorgente_tipo_id: int | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any], str, str, str | None]:
         # 1. Risolvi template con fallback
         template = self._repo.resolve_template(
@@ -276,6 +289,7 @@ class EmailDispatchService:
             unita_organizzativa_id=unita_organizzativa_id,
             tipo_prestazione_id=tipo_prestazione_id,
             lingua=lingua,
+            sorgente_tipo_id=sorgente_tipo_id,
         )
         ErrorManager.require(
             template is not None,
@@ -283,7 +297,8 @@ class EmailDispatchService:
             message=USER_MESSAGE_FALLBACK[E_EMAIL_TEMPLATE_NON_CONFIGURATO],
             detail=(
                 f"codice_template={codice_template!r} "
-                f"unita_organizzativa_id={unita_organizzativa_id} lingua={lingua!r}"
+                f"unita_organizzativa_id={unita_organizzativa_id} lingua={lingua!r} "
+                f"sorgente_tipo_id={sorgente_tipo_id}"
             ),
         )
         assert template is not None
@@ -385,13 +400,10 @@ class EmailDispatchService:
         contesto_json: dict[str, Any] | None = None,
         emittente_fiscale_id: int | None = None,
         creato_da_user_id: int | None = None,
-        # ⭐ Gli allegati da spedire (righe di `config.email_allegato`, con
-        #    `nome_file`, `mime_type`, `file_path`). Dalla bozza sono i suoi:
-        #    al momento dell'invio stanno ancora sull'outbox, e al log si
-        #    agganciano dopo (`copy_allegati_to_log`).
-        # ⛔ Fino al 2026-09-25 non esisteva: gli allegati si salvavano e si
-        #    agganciavano al log, ma la mail partiva senza.
-        allegati: list[dict[str, Any]] | None = None,
+        # ⛔ Niente allegati, dal 2026-12-20: `send_raw` spedisce le sole mail
+        #    di SISTEMA (invii diretti: inviti, reset, digest). La mail di una
+        #    bozza nasce dalla conferma (`config.fn_email_bozza_conferma`) e si
+        #    spedisce con `spedisci_riga_registro`, coi suoi allegati.
     ) -> tuple[int, bool]:
         # Crea record log con stato PENDING
         log_id = self._repo.insert_log(
@@ -420,7 +432,7 @@ class EmailDispatchService:
         if canale == CANALE_CONSOLE:
             self._send_console(
                 account, destinatario, destinatari_cc, oggetto, corpo_html,
-                corpo_testo, allegati,
+                corpo_testo,
             )
             # ⭐ `SIMULATA`, non `SENT` — il residuo dichiarato qui e' CHIUSO
             #    (team DB, 2026-09-11: `chk_email_log_stato` ammette il quinto
@@ -439,7 +451,7 @@ class EmailDispatchService:
 
         success = self._send_smtp(
             account, destinatario, destinatari_cc, oggetto, corpo_html,
-            corpo_testo, log_id, ambito, allegati,
+            corpo_testo, log_id, ambito,
         )
         return log_id, success
 
@@ -482,7 +494,7 @@ class EmailDispatchService:
             #    sotto): una mail che parte senza l'allegato promesso e'
             #    peggio di una che non parte e lo dice nel log.
             msg = self._componi_con_allegati(corpo, allegati) if allegati else corpo
-            msg["Subject"] = oggetto
+            msg["Subject"] = oggetto_su_una_riga(oggetto)
             msg["From"] = account["email_from"]
             msg["To"] = destinatario
             if destinatari_cc:
@@ -505,8 +517,10 @@ class EmailDispatchService:
 
         # ⚠️ `ServiceError` e' il path di un allegato fuori dalla radice
         #    (`percorso_allegato`): la mail non parte, e il log lo dice invece
-        #    di restare PENDING.
-        except (smtplib.SMTPException, OSError, ValueError, ServiceError) as exc:
+        #    di restare PENDING. `MessageError` e' un'intestazione che il modulo
+        #    `email` rifiuta di comporre (un a capo nel mittente o nel
+        #    destinatario): non e' un `ValueError`.
+        except (smtplib.SMTPException, MessageError, OSError, ValueError, ServiceError) as exc:
             errore = descrivi_errore_smtp(exc, account) if isinstance(exc, smtplib.SMTPException) else str(exc)
             self._repo.update_log_stato(
                 log_id, "FAILED", ambito=ambito, errore=errore[:500],
@@ -519,15 +533,15 @@ class EmailDispatchService:
                 _chiudi_sessione(server)
 
     # Scopo: Il messaggio `mixed` — il corpo alternativo seguito dai file
-    #        allegati, letti dallo storage col BB `percorso_allegato`.
+    #        allegati, letti col BB `contenuto_allegato` (il disco delle mail o,
+    #        per un allegato `DOCUMENTO`, lo storage dei documenti).
     def _componi_con_allegati(
         self, corpo: MIMEMultipart, allegati: list[dict[str, Any]],
     ) -> MIMEMultipart:
         msg = MIMEMultipart("mixed")
         msg.attach(corpo)
         for allegato in allegati:
-            with open(percorso_allegato(allegato["file_path"]), "rb") as f:
-                contenuto = f.read()
+            contenuto = contenuto_allegato(allegato)
             principale, _, secondario = (
                 allegato.get("mime_type") or "application/octet-stream"
             ).partition("/")
@@ -558,8 +572,9 @@ class EmailDispatchService:
     #    fonte, e l'ho scoperto fidandomene.*
     # ⚠️ IL LIMITE VERO sta a valle e NON e' di questo ramo: esaurito il terzo
     #    tentativo la riga e' terminale, e un rilancio a mano non esiste —
-    #    `retry_log_entry` ha un chiamante solo (quel command, che non la ripesca
-    #    piu') e su `config.email_log` non c'e' nessuna rotta di scrittura. Vale
+    #    `spedisci_riga_registro` la spedisce solo alla conferma e dal command,
+    #    che non la ripesca piu'. Sulle mail d'azienda la bozza torna `DRAFT` e
+    #    l'operatore la rimanda (D-28); su quelle di SISTEMA no. Vale
     #    per QUALUNQUE mail fallita, non per il solo placeholder: e' la politica
     #    di retry del giornale, che esisteva prima di questa modifica.
     #    ⇒ Il rimedio, se si vuole, e' un verbo «rilancia» sul giornale email —
@@ -603,16 +618,26 @@ class EmailDispatchService:
             separator,
         )
 
-    # Scopo: Ritenta l'invio di un'email gia' presente nel log (per management command).
-    #        Usa l'account specificato, aggiorna lo stato del log.
+    # Scopo: Spedisce una riga del registro (`config.email_log`) e ne chiude
+    #        l'esito: la sede unica dell'invio di una mail gia' registrata.
+    #        La chiamano la conferma della bozza (`EmailOutboxService.
+    #        confirm_and_send`, subito dopo `config.fn_email_bozza_conferma`) e
+    #        il job (`send_pending_emails`, per i tentativi successivi). Prima
+    #        del 2026-12-20 si chiamava `retry_log_entry` e la usava il solo job:
+    #        la conferma ne aveva una copia sua.
     # ⚠️ L'ambito si legge dal `log_detail` che il chiamante ha gia' in mano
     #    (`get_log` lo consegna): serve a scegliere la porta con cui si
     #    scrive l'esito, non a descrivere la riga.
-    # ⭐ Gli allegati si rileggono dal LOG: al primo tentativo fallito
-    #    `confirm_and_send` li ha gia' agganciati alla riga. Il processo li vede
-    #    perche' la policy degli allegati passa da quella del log, che gli da'
-    #    le mail del suo perimetro.
-    def retry_log_entry(self, log_id: int, account: dict[str, Any], log_detail: dict[str, Any]) -> bool:
+    # ⭐ Gli allegati si rileggono dal REGISTRO: le copie le ha fatte la conferma,
+    #    prima del primo tentativo (D-29). Il processo li vede perche' la policy
+    #    degli allegati passa da quella del log, che gli da' le mail del suo
+    #    perimetro. Un allegato `DOCUMENTO` si legge dallo storage dei documenti
+    #    (`contenuto_allegato`).
+    # ⭐ Sulle mail d'azienda l'esito lo chiude `config.fn_email_chiudi_esito`
+    #    (via `update_log_stato`): e' il DB a dire se `FAILED` e' finale o torna
+    #    in coda, e a esito finale porta con se' la bozza e l'evento sul
+    #    documento (D-28). Qui non si tocca la bozza.
+    def spedisci_riga_registro(self, log_id: int, account: dict[str, Any], log_detail: dict[str, Any]) -> bool:
         ambito = log_detail["ambito"]
         canale = self.canale_invio(account)
         if canale == CANALE_NON_CONFIGURATO:

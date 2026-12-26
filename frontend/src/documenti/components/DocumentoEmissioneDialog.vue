@@ -22,14 +22,18 @@
 //        AppDialog e' usato controllato: intercettiamo ogni richiesta di
 //        chiusura (Annulla / X / Esc / mask) per mostrare il warning di
 //        abbandono quando ci sono file in staging.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressSpinner from 'primevue/progressspinner'
 import AppDialog from '../../core/components/AppDialog.vue'
+import AnteprimaFile from '../../core/components/AnteprimaFile.vue'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
+import VediFileButton from '../../core/components/VediFileButton.vue'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
+import { messaggioErroreDownload } from '../../core/composables/useFileDownload'
 import { downloadBlob } from '../../core/utils/download'
 import { formatSize } from '../../core/utils/format'
 import { MANAGE_ICONS } from '../../core/constants'
@@ -62,14 +66,12 @@ const { confirmAction } = useConfirmAction()
 
 const stagedFiles = ref([])
 const fileInput = ref(null)
-const previewUrl = ref(null)
 const previewBlob = ref(null)
 const previewLoading = ref(false)
 const previewError = ref(null)
 // Token monotono per invalidare una `loadPreview` in volo se nel frattempo
 // e' partita una nuova (rapid open/close del dialog). Solo la fetch col
-// token piu' recente puo' aggiornare `previewBlob`/`previewUrl` ed evita
-// race + leak di blob non revocati.
+// token piu' recente puo' aggiornare `previewBlob`.
 let _loadToken = 0
 
 const dialogWidth = computed(() => (props.advancesState ? 'xl' : 'md'))
@@ -91,17 +93,13 @@ watch(
       stagedFiles.value = []
       if (props.advancesState) loadPreview()
     } else {
-      revokePreview()
+      azzeraPreview()
     }
   },
 )
 
-// Scopo: Rilascia l'object URL dell'anteprima (evita leak di memoria).
-function revokePreview() {
-  if (previewUrl.value) {
-    URL.revokeObjectURL(previewUrl.value)
-    previewUrl.value = null
-  }
+// L'object URL lo tiene e lo rilascia `AnteprimaFile`.
+function azzeraPreview() {
   previewBlob.value = null
   previewError.value = null
 }
@@ -111,22 +109,21 @@ function revokePreview() {
 //        risponde E_DOCUMENTI_NOT_FOUND).
 async function loadPreview() {
   if (!props.sorgenteId) return
-  revokePreview()
+  azzeraPreview()
   const myToken = ++_loadToken
   previewLoading.value = true
   try {
     docStore.setSorgente(props.sorgenteCode, props.sorgenteId)
     const { blob } = await docStore.anteprima({})
     // Una piu' recente loadPreview e' partita nel frattempo: scarta
-    // questo risultato (evita di mostrare blob obsoleto + leak URL).
+    // questo risultato.
     if (myToken !== _loadToken) return
     previewBlob.value = blob
-    previewUrl.value = URL.createObjectURL(blob)
   } catch (err) {
+    // La rotta e' `responseType: 'blob'`: anche il corpo dell'errore e' un Blob.
+    const messaggio = await messaggioErroreDownload(err)
     if (myToken !== _loadToken) return
-    previewError.value =
-      err?.response?.data?.error?.message
-      || t('documenti.emissione.anteprima_errore')
+    previewError.value = messaggio || t('documenti.emissione.anteprima_errore')
   } finally {
     if (myToken === _loadToken) previewLoading.value = false
   }
@@ -201,8 +198,11 @@ function confermaAbbandono(chiudi) {
   })
 }
 
-onBeforeUnmount(revokePreview)
-
+// L'allegato scelto da vedere prima di confermare: e' ancora del browser.
+const fileDaVedere = ref(null)
+function vediAllegato(f) {
+  fileDaVedere.value = { nome: f.name, carica: async () => f }
+}
 </script>
 
 <template>
@@ -267,6 +267,7 @@ onBeforeUnmount(revokePreview)
               <i :class="MANAGE_ICONS.ALLEGATI" />
               <span class="documento-emissione__file-name">{{ f.name }}</span>
               <span class="documento-emissione__file-size">{{ formatSize(f.size) }}</span>
+              <VediFileButton :nome="f.name" :mime="f.type" @click="vediAllegato(f)" />
               <Button
                 :icon="MANAGE_ICONS.TOGLI"
                 text
@@ -317,14 +318,16 @@ onBeforeUnmount(revokePreview)
         >
           {{ previewError }}
         </Message>
-        <iframe
-          v-else-if="previewUrl"
-          :src="previewUrl"
-          class="documento-emissione__iframe"
-          :title="t('documenti.emissione.anteprima_titolo')"
+        <AnteprimaFile
+          v-else-if="previewBlob"
+          :blob="previewBlob"
+          :nome="t('documenti.emissione.anteprima_filename')"
+          altezza="40vh"
         />
       </div>
     </div>
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
   </AppDialog>
 </template>
 
@@ -345,12 +348,6 @@ onBeforeUnmount(revokePreview)
 .documento-emissione__preview-title,
 .documento-emissione__allegati-title {
   font-weight: 600;
-}
-.documento-emissione__iframe {
-  width: 100%;
-  height: 40vh;
-  border: 1px solid var(--app-card-border);
-  border-radius: var(--app-border-radius);
 }
 .documento-emissione__preview-loading {
   display: flex;

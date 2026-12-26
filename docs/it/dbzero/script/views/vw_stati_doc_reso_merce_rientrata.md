@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/vw_stati_doc_reso_merce_rientrata.md" %}
 # 🔍 View `vw_stati_doc_reso_merce_rientrata`
 
 > 📝 **Descrizione**

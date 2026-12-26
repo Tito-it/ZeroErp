@@ -112,11 +112,17 @@ class PermissionResolver:
             dei permessi. Serviva solo ai test che saltano la auth class.
         Chi ha bisogno della veste di un ALTRO utente fa al DB la domanda
         precisa (`script.fn_has_identita_attiva`).
+
+        La GUC non si legge qui: la legge la sua sede nel DB,
+        `script.fn_ruolo_applicativo_di_sessione` (brief-db-revisione-script
+        §7, Q-S-2). Stesse risposte; un valore che non e' una veste e'
+        `E_SCRIPT_CHIAMATA_NON_VALIDA`, non piu' un testo qualunque.
         """
         def _query() -> str | None:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT NULLIF(current_setting('app.ruolo_applicativo', true), '')"
+                    "SELECT script.fn_ruolo_applicativo_di_sessione(%s)::text",
+                    ["core.PermissionsResolver.get_ruolo_applicativo"],
                 )
                 row = cursor.fetchone()
             return str(row[0]) if row and row[0] else None
@@ -375,11 +381,13 @@ class PermissionResolver:
           * False -> nessuno l'ha scelto: l'area e' BLOCCATO perche' e' il
             default di `fn_resolve_livello_area` (configurazione incompleta)
 
-        Sono i passi 3 e 4 di `fn_resolve_livello_area`: l'eccezione d'area
-        valida oggi, e l'ereditato di `fn_get_permessi_ereditati_aree`, che
-        conta i soli profili della veste OPERATORE (D-1,
-        brief-db-pgtap-permessi-ereditati). Qui si chiede solo se una riga
-        c'e': il livello lo decide il DB.
+        E' la colonna `scelto` di `script.fn_get_permessi_effettivi_aree`,
+        la sede unica della catena d'area: vera se c'e' un'eccezione d'area
+        valida alla data operativa o un profilo della veste OPERATORE che
+        copre l'area (D-1, brief-db-pgtap-permessi-ereditati). Qui la si
+        legge, non la si riscrive: fino al 2026-12-23 questa query rileggeva
+        le due tabelle per conto suo, una seconda scrittura della stessa
+        regola (brief-db-revisione-script §7).
 
         ⛔ Fino al 2026-12-11 guardava il solo profilo
         (`has_profilo_applicabile_per_area`): con l'area concessa da
@@ -390,23 +398,10 @@ class PermissionResolver:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    SELECT EXISTS(
-                        SELECT 1
-                          FROM config.user_override_aree uoa
-                          JOIN config.aree_funzionali af
-                            ON af.id = uoa.area_id
-                         WHERE uoa.auth_user_id = %s
-                           AND af.schema_db = %s
-                           AND uoa.validita @> (SELECT script.fn_data_operativa())
-                    ) OR EXISTS(
-                        SELECT 1
-                          FROM script.fn_get_permessi_ereditati_aree(%s) e
-                          JOIN config.aree_funzionali af
-                            ON af.id = e.area_id
-                         WHERE af.schema_db = %s
-                    )
+                    SELECT e.scelto
+                      FROM script.fn_get_permessi_effettivi_aree(%s, %s) e
                     """,
-                    [user.id, area_schema_db, user.id, area_schema_db],
+                    [user.id, area_schema_db],
                 )
                 row = cursor.fetchone()
             return bool(row[0]) if row else False

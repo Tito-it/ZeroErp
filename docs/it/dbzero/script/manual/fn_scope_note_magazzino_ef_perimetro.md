@@ -1,75 +1,88 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_note_magazzino_ef_perimetro`
 
+> **Ultimo aggiornamento**: 20 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-[Linee guida SQL — sezione 10 RLS](/linee-guida-sql#10-row-level-security-rls)
+> Approfondimento tabelle:
 >
-**Funzioni correlate:**
+> * [magazzino.note](/dbzero/magazzino/tabelle/note) — il padre partizionato delle note, a cui serve lo smistamento
 >
-[script.fn_scope_ef_perimetro](/dbzero/script/manual/fn_scope_ef_perimetro) (la funzione di scope col perimetro, a cui ogni ramo chiede)
-> [script.fn_resolve_emittente_fiscale_id](/dbzero/script/manual/fn_resolve_emittente_fiscale_id) (l'emittente della testata, per riga)
-> [script.fn_scope_note_ef_perimetro](/dbzero/script/funzioni/fn_scope_note_ef_perimetro) (lo stampo, per vendite)
+> Approfondimento funzioni:
 >
-**Tabelle correlate:**
+> * [script.fn_get_emittenti_scope_pk_ids](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids) — il perimetro dell'operatore, che la policy le passa
+> * [script.fn_scope_ef_perimetro](/dbzero/script/funzioni/fn_scope_ef_perimetro) — il confronto dell'azienda col perimetro, a cui ogni ramo chiede
+> * [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id) — l'azienda della testata a cui la nota è appesa
+> * [script.fn_scope_note_ef_perimetro](/dbzero/script/funzioni/fn_scope_note_ef_perimetro) — lo stesso smistamento per le note di vendita
 >
-[magazzino.note](/dbzero/magazzino/tabelle/note)
+> Guide:
 >
-Brief: `brief-db-perimetro-una-volta-famiglie-residue` §4 (P-1); origine
-`brief-db-magazzino-lotto-1-terreno-vuoto` (§4.10)
+> * [Gestione magazzino](/guide/gestione-magazzino)
+> * [Linee guida SQL — §10 RLS](/linee-guida-sql#10-row-level-security-rls)
 
 ---
+
 ### 🎯 Scopo Principale
 
-(rev 2026-10-21, `20261021-25`)
+Lo smistatore delle note di magazzino per l'operatore: l'azienda del documento a cui la nota è appesa sta nel
+perimetro di chi guarda?
 
-**Lo smistatore delle note di magazzino.** `magazzino.note` è partizionata per
-`target_tipo`, e le policy delle **partizioni non risalgono al padre** (provato il 09-09 in
-vendite): letto dal padre, senza una policy propria, ogni policy sulle partizioni sarebbe
-aggirabile. Questa funzione serve alla policy del padre: dalla famiglia della nota sceglie il
-modo con cui risolvere l'emittente della testata, lo stesso che usa la policy della partizione.
+`magazzino.note` è partizionata per tipo di documento, e le policy delle partizioni non valgono quando si legge dal
+padre: senza una policy sua, il padre aggirerebbe quelle delle partizioni. Questa funzione è la regola della policy
+del padre: dal tipo della nota sceglie il modo con cui trovare l'azienda della testata, lo stesso che usa la policy
+della partizione, e la confronta col perimetro.
 
-| `target_tipo` | Modo del risolutore |
-|---|---|
-| `ASSET` | `asset` |
-| `EVENTO_ASSET` | `evento_asset` |
-| `INVENTARIO`, `INVENTARIO_RIGA` | `inventario` |
-| `MOVIMENTO` | `movimento` |
-| `RETTIFICA`, `RETTIFICA_RIGA` | `rettifica` |
-| `TRASFERIMENTO`, `TRASFERIMENTO_RIGA` | `trasferimento` |
-| altro | `false` |
+---
 
-⭐ Nelle partizioni `_riga` il `target_id` è la **testata** (la riga sta in
-`target_riga_id`): lo scope passa dalla testata anche lì.
+### Un ramo per ogni partizione
+
+| Tipo della nota | L'azienda si cerca |
+| --- | --- |
+| `ASSET` | sull'asset |
+| `EVENTO_ASSET` | sull'evento dell'asset |
+| `INVENTARIO`, `INVENTARIO_RIGA` | sull'inventario |
+| `MOVIMENTO` | sul movimento |
+| `RETTIFICA`, `RETTIFICA_RIGA` | sulla rettifica |
+| `TRASFERIMENTO`, `TRASFERIMENTO_RIGA` | sul trasferimento |
+| qualunque altro | nessuno: la nota non si vede |
+
+⭐ Nelle partizioni delle righe il riferimento della nota è la **testata** (la riga sta in un'altra colonna): anche lì
+l'azienda si cerca sulla testata, con il suo modo.
+
+---
+
+### ⛔ L'`ELSE false` è la riga che conta
+
+Un tipo di nota senza ramo rende quelle note **invisibili** dal padre, non visibili a tutti, e nemmeno il super admin
+le vede. Quando nasce una partizione nuova si aggiunge il ramo: il test confronta i rami coi confini delle partizioni
+e lo ricorda.
+
+---
 
 ### Il perimetro arriva già calcolato
 
-Il perimetro dell'operatore (super admin, veste, whitelist, emittente attivo) non dipende dalla
-nota. La policy lo calcola **una volta per istruzione**, in una sottoquery su
-`script.fn_get_emittenti_scope_pk_ids`, e lo passa come primo argomento. Per ogni nota resta
-solo la risoluzione dell'emittente.
+Il perimetro dell'operatore non dipende dalla nota: la policy lo calcola una volta per istruzione con
+`script.fn_get_emittenti_scope_pk_ids`, in una sottoquery, e lo passa qui. Per ogni nota restano la ricerca
+dell'azienda della testata e il confronto. Qui, come per ogni operatore, `NULL` vuol dire tutte le aziende (il super
+admin) e un elenco vuoto nessuna.
 
-Fino al 2026-10-20 la policy chiamava `script.fn_scope_note_magazzino_ef_whitelist`, che
-smistava sugli adattatori `fn_scope_ef_whitelist_via_*`: ognuno ricalcolava il perimetro a ogni
-nota letta. Ritirata dal `20261021-27`. Gli adattatori restano per la domanda su un emittente
-(verbi, guard, backend).
+---
 
-### L'`ELSE false` è la riga che conta
+### Test
 
-Un `target_tipo` nuovo e non gestito rende quelle note **invisibili** dal padre, non visibili
-a tutti, nemmeno al super admin. Il pgTAP confronta i rami con i confini delle partizioni del padre: quando si
-aggiunge un tipo (una partizione), si aggiunge il ramo, e il test lo ricorda.
-(Ultima revisione: 2026-10-25 (brief-db-grammatica-unica-documenti, lotto 3): il CHECK `chk_note_target_tipo`, con cui si confrontava prima, è ritirato; al suo posto la FK
-verso `config.tipi_entita`.)
+* `db/pgtap/rls/test-rls-magazzino-perimetro-v1.sql` — la policy del padre e delle partizioni; ogni confine di
+  partizione ha il suo ramo.
+* `db/pgtap/script/test-scope-ef-perimetro-una-volta-per-istruzione-v1.sql` — la forma della policy: il perimetro in
+  una sottoquery, calcolato una volta per istruzione.
 
-| Parametro | Tipo | Descrizione |
-|-----------|------|-------------|
-| `p_perimetro` | `bigint[]` | Il perimetro dell'operatore, dalla policy: `NULL` = tutti, `'{}'` = nessuno. |
-| `p_target_tipo` | `magazzino.note.target_tipo%TYPE` | La famiglia della nota. |
-| `p_target_id` | `magazzino.note.target_id%TYPE` | La testata a cui la nota è appesa. |
+---
 
-Output: `boolean`. Stampo: `fn_scope_note_ef_perimetro` (vendite). Presidi:
-`db/pgtap/rls/test-rls-magazzino-perimetro-v1.sql` (test 5, 6 e 12) e
-`db/pgtap/script/test-scope-ef-perimetro-una-volta-per-istruzione-v1.sql` (forma e piano).
+### Note di migrazione
+
+* 2026-10-21 — prende il posto di `fn_scope_note_magazzino_ef_whitelist`, che smistava sugli adattatori dello scope e
+  ricalcolava il perimetro a ogni nota letta.
+* 2026-10-25 — il controllo dei tipi della nota passa dal vincolo sulla colonna alla chiave verso il catalogo dei tipi
+  di documento; il test confronta i rami coi confini delle partizioni.
 
 ---
 

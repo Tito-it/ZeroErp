@@ -73,9 +73,9 @@ Output JSONB `{tipo_ruolo, righe}` con struttura variabile per tipo ruolo. `tipo
 e' il `codice_interno` del tipo ruolo (`CL`, `FO`, ...). Tutti i tipi includono indirizzo e
 comune risolti con logica specifica:
 
-- **CL** (cliente): `indirizzo_normalizzato` da istanza, fallback `fn_get_indirizzo(sr.id, 'RES')`
-- **FO** (fornitore): `fn_get_indirizzo(sr.id, 'SEDEOP')` (sede operativa con catena fallback)
-- **Generico**: `fn_get_indirizzo(sr.id, 'RES')` (residenza con catena fallback)
+- **CL** (cliente): l'indirizzo dell'istanza; se manca, il primo fra residenza, sede legale e domicilio fiscale
+- **FO** (fornitore): il primo fra sede operativa, residenza, sede legale e domicilio fiscale
+- **Generico**: il primo fra residenza, sede legale e domicilio fiscale
 
 Campi di ogni riga per ramo:
 
@@ -235,7 +235,7 @@ Risposta: stessa forma, `{"data": {"results": [...]}}`.
 | `fn_search_soggetti_universale` | `script` | Funzione — ricerca livello 1 (6 parametri: p_search_term, p_tipo_ruolo_id, p_limit, p_offset, p_order_by, p_order_dir) |
 | `fn_get_search_detail` | `script` | Funzione — dettaglio livello 2 (3 parametri: soggetto_id, tipo_ruolo_id, utility_id opzionale). NULL = «non c'e'» |
 | `fn_predicato_soggetto_ruolo_visibile` | `script` | Funzione — la regola unica «il soggetto-ruolo si mostra a chi guarda», resa come predicato per lista e dettaglio; valida anche il tipo ruolo (dal 2026-10-10, al posto di `fn_check_soggetto_ruolo_visibile`) |
-| `fn_get_indirizzo` | `script` | Funzione — risoluzione indirizzo con catena fallback (usata nel livello 2) |
+| `fn_trova_indirizzo` | `script` | Funzione — quale indirizzo del soggetto-ruolo risponde a un elenco di tipi (usata nel livello 2) |
 | `tipi_ruoli` | `config` | Tabella — colonne `ricerca_visibile` e `entita_esistenza` |
 | `fn_get_ba_emittente_sr_id` | `script` | Funzione — «quale emittente fattura questo billing account»; alimenta la colonna `emittente_ragione_sociale` del livello 1 (dal 2026-08-18) |
 

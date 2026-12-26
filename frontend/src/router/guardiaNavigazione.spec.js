@@ -11,9 +11,12 @@
 // Indice test:
 //   1) dalla home → login col motivo, il profilo chiesto una volta sola
 //   2) da una pagina interna → anche la destinazione in `redirect`
+//   3) sessione morta al ricaricamento → login, e le schede salvate di chi
+//      c'era prima non le ripristina chi entra dopo (B-24)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
 const apiGet = vi.fn()
@@ -29,6 +32,11 @@ vi.mock('../core/api', async () => {
 
 const { creaRouter } = await import('./index')
 const { azzeraAccess, MOTIVO_USCITA } = await import('../core/sessione')
+
+const { rinnovaAccess } = await import('../core/api')
+const { autoResetPlugin } = await import('../core/pinia-plugins/auto-reset')
+const { session, STORAGE_KEYS } = await import('../core/storage')
+const { useTabsStore } = await import('../stores/tabs')
 
 const profiliChiesti = () => apiGet.mock.calls.filter(([url]) => url === '/core/me/').length
 
@@ -54,5 +62,28 @@ describe('guard: sessione viva, profilo non letto', () => {
       reason: MOTIVO_USCITA.PROFILO_NON_LETTO, redirect: '/change-password',
     })
     expect(profiliChiesti()).toBe(1)
+  })
+})
+
+describe('guard: sessione morta', () => {
+  it('3) le schede di chi c\'era prima non restano a chi entra dopo', async () => {
+    // Il plugin vero, come in `main.js`: `use` ha effetto solo su un'app.
+    const pinia = createPinia()
+    pinia.use(autoResetPlugin)
+    createApp({}).use(pinia)
+    setActivePinia(pinia)
+    azzeraAccess()
+    rinnovaAccess.mockRejectedValueOnce(new Error('401')).mockRejectedValueOnce(new Error('401'))
+    // Come dopo un ricaricamento: lo store non e' ancora nato, la fila c'e'.
+    session.set(STORAGE_KEYS.OPEN_TABS, JSON.stringify({
+      tabs: [{ path: '/anagrafiche/clienti', label: 'Clienti' }], activeIndex: 0,
+    }))
+    const router = creaRouter('/')
+    await router.push('/change-password')
+    expect(router.currentRoute.value.query).toEqual({
+      reason: MOTIVO_USCITA.SESSIONE_SCADUTA, redirect: '/change-password',
+    })
+    expect(session.get(STORAGE_KEYS.OPEN_TABS)).toBeNull()
+    expect(useTabsStore().tabs).toEqual([])
   })
 })

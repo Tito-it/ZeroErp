@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_offerta`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -23,7 +23,10 @@
 >
 > Guide:
 >
+> * [Gestione offerte commerciali](/guide/gestione-offerte-commerciali) — il ciclo di vita dell'offerta
+> * [Modello del documento di vendita](/guide/modello-documento-di-vendita#6-chi-puo-il-permesso-sul-passaggio) — chi può: il permesso sul passaggio
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — come il contratto e l'ordine dichiarano di nascere dall'offerta
+> * [Linee guida SQL](/linee-guida-sql) — §12: la capability e le sue regole
 
 ---
 
@@ -45,8 +48,9 @@ porta l'elenco dei motivi, e il primo è quello che si mostra.
 
 * **Verso l'emissione**: il listino che si congelerebbe (`script.fn_check_listino_congelabile`), i
   prezzi non autorizzati (`script.fn_check_prezzi_autorizzati`), gli indirizzi che non sono del
-  cliente (`script.fn_check_indirizzi_documento_cliente`) e, per ultime, le righe che la regola
-  intera non ammette (`script.fn_check_righe_documento`, solo dallo stato iniziale).
+  cliente (`script.fn_check_indirizzi_documento_cliente`) e, per ultimi, solo dallo stato iniziale,
+  le righe che la regola intera non ammette (`script.fn_check_righe_documento`) e i kit senza
+  componenti (`script.fn_check_offerta_kit_con_componenti`).
 * **Verso l'accettazione**: i prezzi non autorizzati.
 * **Verso l'annullo**: un contratto o un ordine vivo nato dall'offerta
   (`script.fn_check_offerta_annullabile`).
@@ -113,8 +117,8 @@ vivi, e negli indici unici che ammettono al più un contratto vivo e un ordine v
   scrivono i passaggi di stato: uid, numero della revisione, stato, date di emissione,
   accettazione, rifiuto e annullo), poi quelle del lucchetto di colonna (il codice, il padre della
   revisione, la utility, l'emittente), poi quelle che il lock di testata blocca nello stato, tutte
-  lette con `script.fn_doc_testata_in_stato`. Dal 2026-12-06 codice e padre della revisione non
-  sono più fra le «sempre» della capability: li dice il lucchetto. La testata è modificabile se nello stato almeno
+  lette con `script.fn_doc_testata_in_stato`, insieme alle colonne di una regola condizionale che
+  vale per questa offerta. La testata è modificabile se nello stato almeno
   una colonna si cambia: fuori bozza restano aperte, per esempio, le note di un documento vivo e la
   motivazione del rifiuto.
 * **Fornitura e indirizzi**: dal lock montato sui satelliti, con `script.fn_doc_riga_modificabile`.
@@ -131,12 +135,29 @@ stato è la frase che spiega lo stato in cui si trova il documento: viene dal da
 c'è **sempre** quando lo stato la dichiara, anche accanto a un'azione ancora accesa. Il campo è
 sempre presente, col valore vuoto quando non si applica: va guardato il valore, non la presenza.
 
+---
+
 ### Lo stato corrente: `stato_codice` e `stato_terminale`
 
 `stato_codice` è il codice interno dello stato corrente. `stato_terminale` è la colonna `terminale`
 del vocabolario per quello stato: vero quando il documento non ha più passaggi a mano in uscita.
 Chi mostra l'offerta (il banner del drawer, per esempio) legge questo campo invece di tenere un
 suo elenco degli stati terminali.
+
+`can_change_state` è vero se l'elenco delle azioni non è vuoto, comprese quelle spente e le tre
+azioni applicative, che non cambiano stato.
+
+---
+
+### ⚠️ Che cosa oggi non copre
+
+* `can_change_state` conta anche le azioni spente, come la regola delle capability chiede, ma qui
+  conta anche le azioni applicative, che non cambiano stato; commessa e lotto contano solo i
+  passaggi accesi e il preventivo non emette la chiave: la stessa chiave ha significati diversi
+  fra i documenti.
+* La precedenza fra i motivi cambia da documento a documento (qui emissione, accettazione e
+  annullo; altrove l'annullo per primo), quindi il primo motivo mostrato non segue una regola
+  comune.
 
 ---
 
@@ -168,17 +189,11 @@ suo elenco degli stati terminali.
   (`sorgente_tipo_id` con la chiave del documento); le colonne `documento_origine_*` dell'ordine e il
   loro indice unico sono ritirati (`brief-db-sorgente-documento-e-riga`).
 * 2026-11-13 — «in bozza» dallo stato iniziale del vocabolario, non dal codice; nasce
-  `stato_terminale` (`brief-db-stati-documento-dal-vocabolario`, giro 2).
-
-
-## Rev 2026-12-06 — le regole condizionali del documento
-
-La capability passa a [`script.fn_doc_testata_in_stato`](/dbzero/script/funzioni/fn_doc_testata_in_stato)
-l'id del documento. Il lucchetto di colonna lo legge
-[`dbops.fn_lucchetto_colonne`](/dbzero/dbops/funzioni/fn_lucchetto_colonne), la stessa sede del form:
-oltre alle colonne ferme sempre, entrano in `non_editable_fields` quelle di una regola condizionale di
-`dbops.lock_columns_conditional` che vale per **questo** documento. Brief
-`brief-db-immutabilita-parla-per-prima` §10.12.
+  `stato_terminale` (`brief-db-stati-documento-dal-vocabolario`).
+* 2026-12-06 — `non_editable_fields` comprende le colonne del lucchetto di colonna e quelle di una
+  regola condizionale che vale per il documento, lette da `dbops.fn_lucchetto_colonne`; codice e
+  padre della revisione escono dalle colonne «sempre» della capability
+  (`brief-db-immutabilita-parla-per-prima`).
 
 ---
 

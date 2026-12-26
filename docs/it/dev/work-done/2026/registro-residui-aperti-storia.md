@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-14.** Archivio del
+> **Ultima revisione: 2026-12-25.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,108 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+- **2026-12-25, la postura di `dbops.presidi`** (dai residui del brief dei testi per chi agisce; la voce resta aperta per
+  D-4). Decisa da Tid con D-VS-9 e scritta nei changeSet `20261225-11 … -13`: tutto `dbops` è in sola lettura per
+  l'app, tranne le tabelle che scrive (`work-done/2026/brief-be-fe-db-verifica-sicurezza-2026-12.md` §6.12). Il testo
+  com'era:
+  - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
+    dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.
+
+### I COMMENT con la marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*` — uscita il 2026-12-24
+
+Chiusa dalla sessione DB il 2026-12-24, col passo 3 di Q-S-1 di `work-in-progress/brief-db-revisione-script.md`
+(§5.4). Dei sei adattatori della voce, cinque erano ritirati dal 2026-12-21 (`20261221-30`) e `lotto` dal passo 1
+(`20261223-85`); dell'intera famiglia resta `script.fn_scope_ef_whitelist_via_efba`, e il suo COMMENT è riscritto al
+presente da `20261224-17`. Era un residuo di `work-done/2026/brief-db-revisione-magazzino.md`. Il testo com'era:
+
+  - **i COMMENT con la marca «rev» di sei `script.fn_scope_ef_whitelist_via_*`** (`asset`, `evento_asset`,
+    `inventario`, `lotto`, `rettifica`, `trasferimento`): cominciano con «⭐ rev 2026-10-18 (20261018-…)», contro
+    linee-guida-sql §5d; lo schema `script` non è nell'elenco del presidio `dbops/test-comment-al-presente-v1` (§18).
+    Dal 2026-12-21 cinque sono ritirati (`20261221-30`) e resta `lotto`; la voce è entrata in
+    `work-in-progress/brief-db-revisione-script.md` e si toglie alla sua chiusura.
+    Team DB.
+
+### Le pagine `manual/` e le copie della fixture della stampa, residui della mail del documento stampato — uscite il 2026-12-22
+
+Chiuse dalla sessione DB il 2026-12-22, su richiesta di Tid, lo stesso giorno in cui la voce era nata dalla chiusura
+di `work-done/2026/brief-db-email-documenti-stampati.md`. Le pagine: ventisette pagine `manual/` nuove, una per ogni
+funzione e vista nata nel giro che non l'aveva (diciassette in `config`, otto in `script`, una in `documenti` e una in
+`dbops`), scritte dai COMMENT e dai pgTAP. Le copie: a guardarle, le copie vere erano **quattro** e non cinque, cioè i
+file in cui la stampa è la premessa e non l'oggetto del test: `documenti/test-documenti-generati-file`,
+`documenti/test-documenti-generati-eventi`, la coda di `documenti/test-documenti-vocabolari-forma-v1` e
+`rls/test-rls-documenti-satelliti`, portati su `dbops.fn_pgtap_crea_stampa` (esiti uguali prima e dopo sullo
+scratch). Restano a mano, perché la stampa è ciò che provano, `test-documenti-generati`,
+`test-documenti-stampa-e-storia-v1`, `test-sorgente-documenti-generati-v1`, `test-documenti-template-standard-v1` e
+`test-documenti-risoluzione-scarto-asset-v1`.
+
+- **le pagine `manual/` delle funzioni minori del giro** (§5-bis.1, «Debito dichiarato»): i verbi minori della bozza,
+    i guard del lotto E, le funzioni di visibilità del lotto D, `script.fn_get_sorgente_altre_parti`,
+    `script.fn_sorgente_colonna_parte`. Oggi le descrive il loro COMMENT. Quelle di `script` le copre anche la
+    revisione dello schema `script`;
+- **le copie a mano della fixture della stampa** (§5-bis.3): `dbops.fn_pgtap_crea_stampa` è nata nel giro, e cinque
+    pgTAP esistenti costruiscono ancora la stampa da sé. Regola del 2: vanno portati sulla fixture;
+
+### La distinta del fondo fattura fuori lotto — uscita il 2026-12-21
+
+Chiusa dalla revisione di `pagamenti` (`work-done/2026/brief-db-revisione-pagamenti-storia.md`, S-B8, giro 2) con
+`20261213-13`, applicato su dbdev il 2026-12-14: `vendite.fn_sync_contabili_fondo_fattura` diventa DEFINER, prende
+l'emittente dalla fattura figlia (`script.fn_resolve_emittente_fiscale_id('fattura', …)`) e lo passa alla distinta
+come `p_emittente_fiscale_id`; la distinta del fondo non cade più sull'azienda di chi ricalcola. Il brief diceva «la
+si chiude, se Tid lo conferma»; la voce era rimasta nel registro. Trovata chiusa verificando le voci sulla doc
+auto-generata.
+
+- **La distinta del fondo fattura fuori lotto** (DB, ereditata il 2026-09-17
+  dalla chiusura di `work-done/2026/brief-db-distinta-numerata-sul-registro.md`,
+  §4-bis.19): `fn_sync_contabili_fondo_fattura` passa `p_lotto_id = NULL` se la
+  fattura non è in nessun lotto, e la distinta del fondo cade al **livello 3**
+  di `fn_get_emittente_distinta` (l'emittente di chi agisce) invece che a
+  quello della fattura — per l'admin globale in «tutti» è un
+  `E_CONTABILE_EMITTENTE_OBBLIGATORIO` in mezzo alla pipeline. La strada è che
+  la madre dei fondi passi `p_emittente_fiscale_id` dall'emittente della
+  **fattura**. Da decidere con Tid, un changeSet
+
+### Il prefisso accorciato, cinque tabelle su otto — uscite il 2026-12-21
+
+Dai residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`. `20261221-39` (revisione dello schema
+`script`, D-7, `work-in-progress/brief-db-revisione-script.md` §4.4, committato in `d97340618`) rinomina col nome
+intero della tabella i trigger di `offerte_eccezioni`, `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp` e
+`contrighe_comp`. Nel registro restano `tfhe`, `listrighe_comp` e `stiva_movimenti`.
+
+- **il prefisso accorciato su otto tabelle** (§9.3, decisione di Tid del 2026-12-06): `offerte_eccezioni`,
+  `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp`, `contrighe_comp`, `tfhe`, `listrighe_comp`,
+  `stiva_movimenti`. Il prefisso ordina dopo il nome intero, quindi non cambia chi parla sull'immutabilità.
+  Prendono il nome intero quando un cantiere riapre i loro trigger (`uom_conversioni` chiuso dal `20261207-47`);
+
+### `SGT-0000121` con `cliente_pa = 'S'` — uscita il 2026-12-18
+
+Tolta dal registro con `418f08b8e` (il drawer del soggetto mostra i flag fiscali anche quando il valore d'apertura è
+«S», così l'operatore lo riporta a «N»), senza passare dall'archivio; la sua riga nell'indice di PROJECT_CONTEXT è
+rimasta fino al 2026-12-21. Il testo com'era:
+
+- **`SGT-0000121` con `cliente_pa = 'S'`** (§8.1): un privato, il caso della segnalazione. Il guard lo rifiuterà
+  alla prossima modifica dei flag o della natura. Da riportare a `N` a mano (Tid).
+
+### La scala di `vendite_contabili_righe.importo` — uscita il 2026-12-21
+
+Chiusa dalla revisione di `pagamenti` (`work-done/2026/brief-db-revisione-pagamenti-storia.md` §15.3, S-C8) con
+`20261214-71`, applicato su dbdev il 2026-12-15: il `CHECK` `chk_vendite_contabili_righe_importo_centesimi` rifiuta un
+importo con più di due decimali. La voce era rimasta nel registro.
+
+- **La scala di `vendite_contabili_righe.importo`** (DB, **P-8**, ereditata il
+  2026-09-18 dalla chiusura di `work-done/2026/brief-db-distinta-ricerca-rate.md`,
+  §4-bis.10): la colonna è `numeric` **senza scala** (`20260213-10`), quindi una
+  riga con quattordici decimali — la sottrazione in virgola mobile di un client —
+  entra com'è, e il guard di capienza la rifiuta su un importo che *era* lo
+  spazio. Il FE arrotonda ai centesimi dal 17-09, ma la regola vale per
+  **qualunque** client. Raccomandazione scritta nel brief: un
+  `CHECK (importo = round(importo, 2))` che **rifiuta** (AGENTS.md: «non
+  normalizzare silenziosamente»), non un typmod `numeric(18,2)` che arrotonda
+  in silenzio; `fatture_scadenze.importo` resta `numeric(18,6)` come i totali di
+  documento. Un changeSet `00_schema` con `expectedResult: 0` sulle righe che
+  non passerebbero. ✅ **DECISA da Tid il 2026-09-18 sera: strada A, il
+  `CHECK` che rifiuta.** Da domanda a lavoro del team DB (`pagamenti`,
+  un changeSet); nessun impatto BE/FE — il FE arrotonda già ai centesimi
 
 ### I debiti di `brief-db-accessi-area-clienti`, col loro brief — chiusi il 2026-12-14
 

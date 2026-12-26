@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Vista di lavoro e SEDE UNICA dell'invariante lotto &lt;-&gt; fatture: una riga per fattura il cui stato fiscale diverge da quello del lotto che la contiene. Eccezione: la fattura in errore (critical) rimasta indietro; ⛔ non quella gia' congelata e non abortita davanti a un lotto non congelato (R-1 di Tid, 2026-10-24: un documento definitivo non convive con uno in errore nello stesso lotto). La legge il guard vendite.fn_guard_lotto_fatture_stato_coerente. security_invoker: vede cio' che vede chi interroga. rev 2026-10-24 (20261024-34): predicato R-1 e colonna fattura_critical in coda.
+> Sede unica dell'invariante fra lotto e fatture: una riga per fattura il cui stato fiscale diverge da quello del lotto che la contiene. Due eccezioni. La fattura in errore (critical) rimasta indietro, ma non quella gia' congelata e non abortita davanti a un lotto non congelato: un documento definitivo non convive con uno in errore nello stesso lotto. La fattura con una correzione aperta (vendite.correzioni_fatture), che sta in bozza col suo numero finche' la correzione non si chiude. La legge il guard vendite.fn_guard_lotto_fatture_stato_coerente. security_invoker: vede cio' che vede chi interroga.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=on` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -36,7 +36,9 @@ SELECT l.id AS lotto_id,
      JOIN vendite.fatture f ON ((f.id = lf.fattura_id)))
      LEFT JOIN config.stati_doc_fiscale sl ON ((sl.id = l.stato_doc_fiscale_id)))
      LEFT JOIN config.stati_doc_fiscale sf ON ((sf.id = f.stato_doc_fiscale_id)))
-  WHERE ((f.stato_doc_fiscale_id IS DISTINCT FROM l.stato_doc_fiscale_id) AND ((COALESCE(f.critical, false) IS FALSE) OR ((COALESCE(sf.congela_fiscale, false) IS TRUE) AND (COALESCE(sf.is_abortito, false) IS FALSE) AND (COALESCE(sl.congela_fiscale, false) IS FALSE))));
+  WHERE ((f.stato_doc_fiscale_id IS DISTINCT FROM l.stato_doc_fiscale_id) AND ((COALESCE(f.critical, false) IS FALSE) OR ((COALESCE(sf.congela_fiscale, false) IS TRUE) AND (COALESCE(sf.is_abortito, false) IS FALSE) AND (COALESCE(sl.congela_fiscale, false) IS FALSE))) AND (NOT (EXISTS ( SELECT 1
+           FROM vendite.correzioni_fatture c
+          WHERE ((c.fattura_id = f.id) AND (c.chiusa_il IS NULL))))));
 ```
 
 </div>

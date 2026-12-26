@@ -1,0 +1,71 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA SOLA LETTURA DEI FORMATI AMMESSI DALLA MAIL
+#   config.email_formati_ammessi: a zeroerp_app SELECT soltanto
+#
+# -- PERCHE' --------------------------------------------------------------
+#   La lista la possiede il CSV, come il vocabolario dei formati e gli
+#   abbinamenti delle stampe: un formato ammesso e' cio' che il codice sa
+#   controllare sui byte, e una riga scritta dall'applicazione sarebbe un
+#   formato che nessun controllo onora.
+#
+# -- 🔴 TRE SEDI (linee-guida §11.8) --------------------------------------
+#   · QUESTO changeSet (subito su dev);
+#   · v_tabelle_sola_lettura_app del loop 90_end/ci_apply/20260205-41;
+#   · il blocco «POSTURA DICHIARATA» di scripts/sql/provision_zeroerp.sql.
+#   Le tiene allineate db/pgtap/config/test-email-formati-ammessi-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261219-33-revoke-app-scrittura-email-formati-ammessi-mctit.yaml
+
+  - changeSet:
+      id: 20261219-33-revoke-app-scrittura-email-formati-ammessi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La porta dei formati ammessi dalla mail: a zeroerp_app SELECT soltanto (li scrive il
+        mirror del CSV). Postura resa stabile dal loop 20260205-41 e dal provisioning.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: email_formati_ammessi
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: skip porta dei formati ammessi dalla mail.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE config.email_formati_ammessi TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE config.email_formati_ammessi FROM zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- ⚠️ Senza togliere la voce dal loop 20260205-41 e dal provisioning la
+              --   prossima passata richiude la porta.
+              DO $porta$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      GRANT INSERT, UPDATE, DELETE ON TABLE config.email_formati_ammessi TO zeroerp_app;
+                  END IF;
+              END
+              $porta$;

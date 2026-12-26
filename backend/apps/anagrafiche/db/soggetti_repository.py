@@ -77,8 +77,13 @@ _RICERCA_SOGGETTI = RicercaFull(
 #        cui BA e' visibile per i suoi emittenti. Richiede alias `sr`
 #        (soggetti_ruoli) e `tr` (tipi_ruoli) nel contesto chiamante.
 #        2 parametri posizionali: emittente_ids, emittente_ids (NULL = bypass).
-# ⛔ «BA visibile» lo decide `script.fn_check_ba_visible_for_emittenti`, come
-#    gia' `billing_account_repository` e `istanze_utility_repository`. Fino
+# ⛔ «BA visibile» lo decide la composizione della policy dei BA —
+#    `script.fn_scope_ef_perimetro` sopra `script.fn_get_ba_emittente_sr_id` —
+#    come `billing_account_repository` e `istanze_utility_repository` (dal
+#    2026-12-24; prima `script.fn_check_ba_visible_for_emittenti`, B-12).
+# ⚠️ Il ramo `IS NULL` davanti NON e' il «tutti» del perimetro riscritto a
+#    mano: dice che chi non ha restrizioni vede anche il ruolo CL SENZA
+#    cliente, che la EXISTS da sola escluderebbe. Fino
 #    al 2026-09-13 la regola stava qui INLINE — «mapping specifico, altrimenti
 #    default se il BA non ha mapping» — in TRE copie (questa e una ricopiata
 #    dentro la jsonb_agg di list_soggetti): dal changeSet `20260913-01` (D13)
@@ -97,7 +102,27 @@ _RUOLO_CL_SCOPE_SQL = """(
                        JOIN anagrafiche.billing_account ba
                          ON ba.id = cl.billing_account_id
                       WHERE cl.soggetto_ruolo_id = sr.id
-                        AND script.fn_check_ba_visible_for_emittenti(ba.id, %s::bigint[])
+                        AND script.fn_scope_ef_perimetro(
+                              %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
+                 )
+               )"""
+
+# Scopo: il soggetto non e' quello di un processo automatico (regola del 2:
+#        lista e dettaglio dei soggetti). Senza natura, si mostra per
+#        completarlo; ma il soggetto di un processo non ha natura per scelta
+#        (il suo ruolo ha `config.tipi_ruoli.natura_richiesta = false`), non e'
+#        un'anagrafica e non ha niente da completare (D-R-36/D-R-37 di
+#        brief-db-reseller §6.6.11). Richiede l'alias `s` (soggetti).
+# ⚠️ Chi una natura ce l'ha si vede sempre, qualunque ruolo abbia.
+# ⛔ Mai il codice del ruolo: quale ruolo non chiede la natura lo dice il flag.
+_SOGGETTO_NON_DI_PROCESSO_SQL = """(
+                 s.tipo_soggetto_dettaglio_id IS NOT NULL
+                 OR NOT EXISTS (
+                     SELECT 1
+                       FROM anagrafiche.soggetti_ruoli sr_np
+                       JOIN config.tipi_ruoli tr_np ON tr_np.id = sr_np.tipo_ruolo_id
+                      WHERE sr_np.soggetto_id = s.id
+                        AND NOT tr_np.natura_richiesta
                  )
                )"""
 
@@ -249,11 +274,14 @@ class SoggettiRepository:
 
     # Scopo: Lista paginata soggetti con la ricerca libera del catalogo
     #        (`_RICERCA_SOGGETTI`) e filtro per tipo_soggetto_dettaglio_id.
+    #        Il soggetto senza natura c'e', con le tre colonne della natura a
+    #        NULL: va visto per completarlo (fino al 2026-12-21 la JOIN lo
+    #        nascondeva). Fuori resta quello di un processo automatico.
     def list_soggetti(
         self, *, search: str | None = None,
         tipo_soggetto_dettaglio_id: int | None = None,
         da_verificare: bool | None = None,
-        emittente_ids: list[int] | None = None,
+        emittente_ids: list[int] | None,
         limit: int = DEFAULT_LIMIT, offset: int = 0,
         order_by: str = "ragione_sociale_completa", order_dir: str = "asc",
     ) -> tuple[list[dict[str, Any]], int]:
@@ -269,6 +297,7 @@ class SoggettiRepository:
         conditions: list[str] = [
             "(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)",
             "(%s::boolean IS NULL OR s.da_verificare = %s)",
+            _SOGGETTO_NON_DI_PROCESSO_SQL,
         ]
         params.extend([
             tipo_soggetto_dettaglio_id, tipo_soggetto_dettaglio_id,
@@ -297,8 +326,8 @@ class SoggettiRepository:
                    ) AS ruoli,
                    COUNT(*) OVER () AS total_count
               FROM anagrafiche.soggetti s
-              JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
-              JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
+              LEFT JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
+              LEFT JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
              WHERE {" AND ".join(conditions)}
              ORDER BY {ordinamento}
              LIMIT %s OFFSET %s
@@ -403,14 +432,16 @@ class SoggettiRepository:
             row = cursor.fetchone()
             return str(row[0]) if row and row[0] else None
 
-    # Scopo: Dettaglio completo soggetto con tipo, natura, comune nascita.
+    # Scopo: Dettaglio completo soggetto con tipo, natura, comune nascita. Lo
+    #        stesso perimetro della lista: il soggetto senza natura si apre (tipo
+    #        e natura a NULL), quello di un processo automatico no.
     # ⛔ Le nature proponibili in modifica NON sono qui: le legge
     #    `nature_proponibili` dalla regola del DB (2026-11-15, K-3 di
     #    brief-db-cambio-natura-soggetto). Fino a quel giorno questa SELECT
     #    portava `tipi_modificabili_ids` («stessa macro-tipologia»), una
     #    seconda sede di una regola che il guard del cambio giudica da se'.
     def get_soggetto(self, soggetto_id: str) -> dict[str, Any] | None:
-        sql = """
+        sql = f"""
             SELECT s.id, s.ragione_sociale_completa, s.codice_fiscale,
                    s.partita_iva, s.cognome, s.nome, s.ragione_sociale,
                    -- Regime fiscale della controparte (I0/D8, 2026-08-29): saliti
@@ -435,13 +466,14 @@ class SoggettiRepository:
                    -- spegne solo `fn_verifica_soggetto`.
                    s.da_verificare
               FROM anagrafiche.soggetti s
-              JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
-              JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
+              LEFT JOIN config.tipi_soggetto_dettaglio tsd ON tsd.id = s.tipo_soggetto_dettaglio_id
+              LEFT JOIN config.tipi_soggetto ts ON ts.id = tsd.tipo_soggetto_id
               JOIN config.stati st ON st.id = s.stato_id
               LEFT JOIN config.comuni c ON c.id = s.comune_id
               LEFT JOIN config.province p ON p.id = c.provincia_id
              WHERE s.id = %s::uuid
-        """
+               AND {_SOGGETTO_NON_DI_PROCESSO_SQL}
+        """  # noqa: S608
         with connection.cursor() as cursor:
             cursor.execute(sql, [soggetto_id])
             return row_to_dict(cursor)
@@ -1105,7 +1137,7 @@ class SoggettiRepository:
     # Scopo: Lista ruoli assegnati a un soggetto, con filtro scope emittente
     #        sul ruolo CL (stessa logica a 3 livelli di list_soggetti).
     def get_soggetto_ruoli(
-        self, soggetto_id: str, emittente_ids: list[int] | None = None,
+        self, soggetto_id: str, emittente_ids: list[int] | None,
     ) -> list[dict[str, Any]]:
         sql = f"""
             SELECT sr.id, sr.tipo_ruolo_id,
@@ -1120,6 +1152,27 @@ class SoggettiRepository:
         with connection.cursor() as cursor:
             cursor.execute(sql, [soggetto_id, emittente_ids, emittente_ids])
             return rows_to_list(cursor)
+
+    # Scopo: Il ruolo esiste, e chi e' in sessione puo' vederne i figli
+    #        (contatti, indirizzi, conti)? La regola e' del DB, la stessa delle
+    #        policy (`script.fn_ruolo_in_perimetro`): il ruolo cliente si vede se
+    #        lo e' un suo BILLING ACCOUNT, anche prima che nasca il cliente; gli
+    #        altri ruoli da ogni azienda.
+    # ⛔ Non `_RUOLO_CL_SCOPE_SQL`, che chiede la riga `clienti`: nella fase del
+    #    preventivo non c'e' ancora, e chi scrive il preventivo legge gli
+    #    indirizzi del ruolo.
+    # ⚠️ L'esistenza si chiede qui: su un ruolo che non c'e' la funzione risponde
+    #    «si'», perche' non ha niente da nascondere.
+    def ruolo_in_perimetro(self, soggetto_ruolo_id: int) -> bool:
+        sql = """
+            SELECT script.fn_ruolo_in_perimetro(sr.id)
+              FROM anagrafiche.soggetti_ruoli sr
+             WHERE sr.id = %s
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [soggetto_ruolo_id])
+            row = cursor.fetchone()
+        return bool(row and row[0])
 
     # Scopo: Lookup ricco per la selezione contesto pratica — una riga per
     #        soggetto_ruolo + una riga "senza ruolo" per i soggetti privi di
@@ -1391,39 +1444,46 @@ class SoggettiRepository:
               FROM config.tipi_ruoli tr
              WHERE tr.codice_interno = %s
         """
-        # 2. Le macro-tipologie che il ruolo ammette oggi, dal BB del DB
-        #    `anagrafiche.fn_nature_ammesse_per_ruolo`, la sede unica della
-        #    matrice `config.tipi_ruoli_nature_ammesse` (R-A-2 di
-        #    brief-db-accessi-area-clienti, Q-A2-a, 2026-12-09): la stessa
-        #    lettura del guard e della domanda d'iscrizione. Un ruolo libero
-        #    le ammette tutte; un ruolo vincolato (almeno una riga, anche
-        #    spenta o scaduta) con le righe tutte spente non ne ammette
-        #    nessuna, e l'elenco e' vuoto.
-        # ⛔ Fino al 2026-12-09 qui c'era una query sulla matrice che leggeva
+        # 2. Le nature di dettaglio che il ruolo ammette oggi, dal BB del DB
+        #    `anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la sede unica
+        #    della regola «natura ↔ ruolo»: la matrice delle macro-tipologie
+        #    (`config.tipi_ruoli_nature_ammesse`) E il privato
+        #    (`config.tipi_ruoli.privato_ammesso`, D-R-32 di brief-db-reseller
+        #    §6.6.8, 2026-12-20). E' la stessa lettura del guard della nascita
+        #    del ruolo, della check del cambio di natura e della domanda
+        #    d'iscrizione. Un ruolo libero le ammette tutte; un ruolo vincolato
+        #    con le righe della matrice tutte spente non ne ammette nessuna, e
+        #    l'elenco e' vuoto.
+        # ⛔ Fino al 2026-12-20 qui si leggeva la sola matrice
+        #    (`fn_nature_ammesse_per_ruolo`) e le nature di dettaglio si
+        #    filtravano per macro-tipologia: per il reseller, che ammette la
+        #    persona fisica ma non il privato, il form proponeva il privato e
+        #    il DB lo rifiutava al salvataggio. Nel BE la matrice non la legge
+        #    piu' nessuno: la chiede il BB.
+        # ⛔ Fino al 2026-12-09 c'era una query sulla matrice che leggeva
         #    «nessuna riga ATTIVA» come «ruolo libero»: con le righe tutte
         #    spente il form proponeva ogni natura, e il DB la rifiutava.
-        # ⭐ L'ordine e' quello dell'enum `natura_soggetto` (il dominio), poi
-        #    il codice della macro-tipologia.
-        sql_nature = """
-            SELECT ts.id AS tipo_soggetto_id,
-                   ts.descrizione AS tipo_soggetto_descrizione,
-                   ts.natura_soggetto
-              FROM anagrafiche.fn_nature_ammesse_per_ruolo(%s, script.fn_data_operativa()) n
-              JOIN config.tipi_soggetto ts ON ts.id = n.tipo_soggetto_id
-             WHERE n.ammessa
-             ORDER BY ts.natura_soggetto, ts.id
-        """
-        # 3. Tipi soggetto dettaglio filtrati per nature ammesse
-        # ⛔ `varchar[]`, non `bigint[]`: `config.tipi_soggetto.id` e' un codice
-        #    (`PF`, `PG`, `ENC`). Col cast a `bigint[]` la query falliva su OGNI
-        #    ruolo con la matrice delle nature valorizzata — cioe' tutti quelli
-        #    del seed — e i test unitari, con la connessione mockata, non lo
-        #    vedevano. Trovato il 2026-09-26 dal primo test sul DB vero
-        #    (`test_ricerca_full_db`, brief-db-be-fe-ricerca-soglia-per-lista §6 b).
         sql_dettaglio = f"""
             {SQL_TIPI_SOGGETTO_DETTAGLIO}
-             WHERE ts.id = ANY(%s::varchar[])
+              JOIN anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                       %s, script.fn_data_operativa()) n
+                ON n.tipo_soggetto_dettaglio_id = tsd.id
+             WHERE n.ammessa
              ORDER BY tsd.codice_interno
+        """
+        # 3. Le nature (l'enum) che hanno almeno una natura di dettaglio
+        #    ammessa, nell'ordine dell'enum (il dominio). ⚠️ E' un riassunto
+        #    per chi mostra, NON la regola: «persona fisica ammessa» non dice
+        #    che il privato lo sia. Chi giudica un soggetto confronta la sua
+        #    natura di dettaglio con `tipi_soggetto_dettaglio`.
+        sql_nature = """
+            SELECT ts.natura_soggetto
+              FROM anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo(
+                       %s, script.fn_data_operativa()) n
+              JOIN config.tipi_soggetto ts ON ts.id = n.tipo_soggetto_id
+             WHERE n.ammessa
+             GROUP BY ts.natura_soggetto
+             ORDER BY ts.natura_soggetto
         """
         with connection.cursor() as cursor:
             cursor.execute(sql_ruolo, [tipo_ruolo_codice])
@@ -1431,20 +1491,13 @@ class SoggettiRepository:
             if not ruolo:
                 return None
 
-            cursor.execute(sql_nature, [ruolo["id"]])
-            nature = rows_to_list(cursor)
-
             # ⛔ Un elenco vuoto vuol dire «nessuna natura ammessa», non
             #    «nessun filtro»: il ruolo libero il BB lo rende gia' intero.
-            nature_ids = [n["tipo_soggetto_id"] for n in nature]
+            cursor.execute(sql_nature, [ruolo["id"]])
+            nature_ammesse = [n["natura_soggetto"] for n in rows_to_list(cursor)]
 
-            cursor.execute(sql_dettaglio, [nature_ids])
+            cursor.execute(sql_dettaglio, [ruolo["id"]])
             dettagli = rows_to_list(cursor)
-
-            # Le nature (l'enum) delle macro-tipologie ammesse, una volta
-            # ciascuna. «Tutte» non si legge piu' dall'enum: le rende il BB,
-            # e una natura senza macro-tipologia non ha un soggetto possibile.
-            nature_ammesse = list(dict.fromkeys(n["natura_soggetto"] for n in nature))
 
         # 4. Default tipo_soggetto_dettaglio per ruolo (codice_interno via
         # config.parameters, override gratuito per emittente). Usiamo

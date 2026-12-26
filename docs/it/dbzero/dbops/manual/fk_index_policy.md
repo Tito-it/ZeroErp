@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.fk_index_policy`
 
-> **Ultimo aggiornamento**: 9 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -76,9 +76,14 @@ permanente: un indice ricreato a mano fuori dalle migrazioni viene ritolto.
 
 La procedura esegue `dll_command` alla lettera quando deve creare l'indice. Il **nome**
 dell'indice, che serve per toglierlo, sta in `indice_nome`: una colonna generata dal comando, con la
-stessa grammatica del vincolo `chk_fk_index_policy_dll_command_forma`. Il vincolo pretende la forma
-esatta: creazione dell'indice «se non esiste», col nome scritto senza virgolette e seguito dalla
-clausola sulla tabella. Una riga sbagliata non entra nemmeno, e il nome c'è sempre.
+stessa grammatica del vincolo `chk_fk_index_policy_dll_command_forma`. Il vincolo descrive il testo
+**intero**: creazione dell'indice «se non esiste», col nome scritto senza virgolette; la tabella col
+suo schema; una o più colonne; al più il predicato «colonna non nulla»; il punto e virgola in fondo.
+Una riga sbagliata non entra nemmeno, e il nome c'è sempre.
+
+Il comando gira coi diritti del proprietario, dal migrate e dal job settimanale. Per questo ne passa
+**uno solo**: un secondo comando in coda, o un'espressione al posto della colonna, sono rifiutati. Per
+la stessa ragione l'applicazione la tabella la legge soltanto.
 
 Il nome si legge in un posto solo: la procedura e `dbops.vw_indici_ridondanti_prefisso` confrontano
 `indice_nome` per uguaglianza, e non lo ricavano ciascuna a modo suo dal testo del comando.
@@ -166,6 +171,9 @@ artigianale no.
   Lo stesso giorno si ritirano `fn_seed_fk_index_policy` e la sua vista
   `vw_fk_con_indice_missing_policy`, che scrivevano una decisione da un'automazione e che nessuno
   eseguiva.
+* 2026-12-25 — il vincolo di forma guardava solo l'inizio del comando, e un secondo comando in coda lo
+  superava: ora descrive il testo intero (`20261225-11`). L'applicazione perde la scrittura
+  (`20261225-13`; `brief-be-fe-db-verifica-sicurezza-2026-12` §6.11).
 
 ---
 

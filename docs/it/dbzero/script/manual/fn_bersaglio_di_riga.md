@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_bersaglio_di_riga`
 
-> **Ultimo aggiornamento**: 10 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,8 +11,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/manual/trgfn_child_requires_active_parent) — la chiama sul rifiuto «padre non attivo»
-> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/manual/trgfn_child_requires_non_obsolete_parent) — la chiama sul rifiuto «voce ritirata»
+> * [dbops.trgfn_child_requires_active_parent](/dbzero/dbops/funzioni/trgfn_child_requires_active_parent) — la chiama sul rifiuto «padre non attivo»
+> * [dbops.trgfn_child_requires_non_obsolete_parent](/dbzero/dbops/funzioni/trgfn_child_requires_non_obsolete_parent) — la chiama sul rifiuto «voce ritirata»
 > * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — porta il bersaglio nel canale dell'eccezione
 >
 > Guide:
@@ -48,6 +48,16 @@ deve essere vuoto, e il tipo non deve essere ritirato.
 Se nessun tipo risponde, o ne risponde più di uno, non c'è bersaglio: un bersaglio incerto porta
 l'operatore nel posto sbagliato, ed è peggio di nessun bersaglio. Un catalogo come `config.iva` non
 ha un tipo, e il suo errore regge con la sola frase e il campo evidenziato.
+
+---
+
+### La chiamano i guard che rifiutano una riga
+
+La usa ogni trigger che rifiuta una scrittura per colpa di un'altra riga e vuole indicarla all'operatore: i guard
+generici della regola ATTIVO (padre non attivo, voce ritirata, anche attraverso una tabella ponte) e i guard di dominio
+che fermano una riga per lo stato di un'altra (un soggetto senza contatti, un emittente ritirato, il gestore di un
+emittente). Un guard nuovo che rifiuta per colpa di una riga la chiama allo stesso modo, invece di comporre il
+bersaglio da sé.
 
 ---
 

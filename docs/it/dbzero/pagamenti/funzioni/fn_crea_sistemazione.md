@@ -66,10 +66,9 @@ BEGIN
       FROM script.fn_get_fattura_intestazione(p_fattura_origine_id) i;
 
     IF v_emittente IS NULL
-       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+       OR NOT script.fn_scope_ef_via(
               v_utente,
-              script.fn_resolve_emittente_fiscale_id('fattura', p_fattura_origine_id)),
-              false) THEN
+              'fattura', p_fattura_origine_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_crea_sistemazione',
             'E_FATTURA_NON_TROVATA',

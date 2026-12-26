@@ -15,6 +15,7 @@ from apps.ai_assistant.tools.base import AITool, EndpointGemello
 from apps.anagrafiche.api.views_soggetti import SoggettiDetailView, SoggettiView
 from apps.core.db._helpers import RICERCA_MIN_CARATTERI
 from apps.core.services.list_helpers import pagina_con_totale
+from apps.core.services.permissions_resolver import PermissionResolver
 
 
 class CercaSoggettiTool(AITool):
@@ -67,6 +68,10 @@ class CercaSoggettiTool(AITool):
 
         items, total = svc.list_soggetti(
             search=self.termine_ricerca(params),
+            # Il perimetro della rotta gemella: il ruolo CL si nomina solo a
+            # chi vede quel cliente (B-16 di
+            # brief-be-fe-db-verifica-sicurezza-2026-12).
+            emittente_ids=PermissionResolver.get_emittenti_sr_ids(request.user, cache={}),
             limit=self.safe_limit(params),
             offset=0,
             order_by="ragione_sociale_completa",
@@ -123,7 +128,11 @@ class DettaglioSoggettoTool(AITool):
         with cache_permessi_richiesta(request) as cache:
             bloccati = oggetti_bloccati(request.user, FIGLI_DEL_SOGGETTO, cache=cache)
         svc = SoggettiService()
-        soggetto = svc.get_soggetto(params["soggetto_id"], figli_bloccati=bloccati)
+        soggetto = svc.get_soggetto(
+            params["soggetto_id"],
+            PermissionResolver.get_emittenti_sr_ids(request.user, cache={}),
+            figli_bloccati=bloccati,
+        )
 
         return {
             "id": soggetto.get("id"),

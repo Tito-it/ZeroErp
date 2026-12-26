@@ -60,10 +60,9 @@ BEGIN
 
     -- 2) IL PERIMETRO, sulla distinta di partenza.
     IF NOT EXISTS (SELECT 1 FROM pagamenti.vendite_contabili c WHERE c.id = p_contabile_id)
-       OR NOT COALESCE(script.fn_check_user_emittente_scope(
+       OR NOT script.fn_scope_ef_via(
               v_utente,
-              script.fn_resolve_emittente_fiscale_id('contabile', p_contabile_id)),
-              false) THEN
+              'contabile', p_contabile_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'database', 'pagamenti.fn_get_ripensamento_fuori_capienza',
             'E_CONTABILE_NON_TROVATA',
@@ -117,9 +116,9 @@ BEGIN
            AND jsonb_typeof(d.v -> 'importo') = 'number'
            -- Una rata di un'altra fattura si salta, non diventa «senza rata».
            AND (d.v ->> 'scadenza_id' IS NULL OR s.id IS NOT NULL)
-           AND COALESCE(script.fn_check_user_emittente_scope(
+           AND script.fn_scope_ef_via(
                    v_utente,
-                   script.fn_resolve_emittente_fiscale_id('fattura', f.id)), false)
+                   'fattura', f.id)
          ORDER BY e.ord, d.ord
     LOOP
         v_importo := v_dest.importo;

@@ -659,7 +659,9 @@ class CicloOperatoreDbTests(_ViewVere):
         return r.json()["data"]["credenziale"]
 
     def _richiede_password(self, token: str) -> bool:
-        dati = APIClient().get(f"/api/v1/auth/attivazione-validate/{token}/").json()["data"]
+        dati = APIClient().post(
+            "/api/v1/auth/attivazione-validate/", {"token": token}, format="json",
+        ).json()["data"]
         self.assertTrue(dati["valid"])
         return dati["requires_password"]
 

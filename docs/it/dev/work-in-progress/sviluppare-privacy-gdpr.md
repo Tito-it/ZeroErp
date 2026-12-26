@@ -1,7 +1,7 @@
 # ZeroERP — Gestione privacy (GDPR)
 
 > Documento di sviluppo generale — **bozza da approfondire sul DB reale**
-> Stato: da progettare · Creato: 05-12-2026 · Rivisto: 19-12-2026 (P-14: i ruoli per emittente)
+> Stato: da progettare · Creato: 05-12-2026 · Rivisto: 21-12-2026 (P-14: i ruoli per emittente)
 > I nomi di tabelle, schemi e funzioni sono **proposte**: vanno verificati e adattati allo schema effettivo (vedi §8, piano di analisi per Codex).
 
 ---
@@ -131,7 +131,7 @@ CREATE TABLE privacy.regola_conservazione (
 
 **Contesto ZeroERP.** L'anagrafica del soggetto (dati principali, P.IVA, codice fiscale di persona o ditta) è **comune** a tutte le società emittenti. I **ruoli** (cliente, fornitore e gli altri ruoli di sistema) sono invece **per emittente** e separati tramite RLS. Ogni emittente è un titolare distinto, con tempi di conservazione propri: per l'emittente A i termini possono essere scaduti, per B no.
 
-> ⚠️ (2026-12-19) Oggi i ruoli **non** sono per emittente: un ruolo per tipo vale per tutte le aziende, e solo il cliente ha un'azienda, attraverso il billing account. Lo diventano i tipi di ruolo che lo dichiarano, col collegamento ruolo–azienda deciso da Tid il 2026-12-19 ([brief-db-reseller](brief-db-reseller.md) §7): si parte dal reseller.
+> ⚠️ (2026-12-21) Oggi i ruoli **non** sono tutti per emittente. Il ruolo sul soggetto è uno per tipo e vale per tutte le aziende; hanno un'azienda il cliente, attraverso il billing account, e il reseller, che ha una riga per azienda ([brief-db-reseller](../work-done/2026/brief-db-reseller.md) §7.6). Fornitore, venditore e distributore lo diventeranno ([brief-db-fornitore-venditore-distributore-per-azienda](brief-db-fornitore-venditore-distributore-per-azienda.md), non iniziato); vettore, PSP e istituto di credito no.
 
 **Principio.** Il soggetto non si cancella finché almeno un emittente ha una base giuridica per trattarlo. Per l'emittente i cui termini sono scaduti si **chiude il trattamento**: perde la relazione, non il soggetto.
 

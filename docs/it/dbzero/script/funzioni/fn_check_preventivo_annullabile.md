@@ -24,7 +24,7 @@ AS $function$
 --   script.fn_available_actions_preventivo.
 --   Brief: brief-db-vie-uscita-operatore §3.1 e §7.3.
 -- Ritorna: [] se annullabile; altrimenti array ordinato di
---   {codice, reason, reason_key, dettaglio}. L'ordine e' quello
+--   {codice, reason, reason_key, dettaglio, valori}. L'ordine e' quello
 --   di gravita': chi consuma solleva il PRIMO.
 -- rev 2026-08-04 (§7.3): assorbito il criterio che viveva dentro
 --   la porta (righe gia' EMESSA in commessa) -> MOTIVO 2. Da qui
@@ -40,9 +40,13 @@ AS $function$
 --   sempre. Decisione di Tid 2026-08-10: qualunque altro stato
 --   blocca, bozza compresa (la via d'uscita e' abbandonare
 --   prima la bozza dell'ordine).
+-- `valori` = [numero del preventivo]: il segnaposto delle due frasi
+--   a catalogo («Preventivo %s: ...»). Chi solleva il primo motivo con
+--   script.fn_raise_primo_motivo_se_presente passa solo quelli.
 DECLARE
   v_motivi  jsonb := '[]'::jsonb;
   v_uid     vendite.preventivi.uid%TYPE;
+  v_numero  vendite.preventivi.numero%TYPE;
   v_ordini  integer := 0;
   v_emesse  integer := 0;
 BEGIN
@@ -53,7 +57,7 @@ BEGIN
       NULL::uuid, 'preventivo_id obbligatorio (>0)');
   END IF;
 
-  SELECT p.uid INTO v_uid
+  SELECT p.uid, p.numero INTO v_uid, v_numero
     FROM vendite.preventivi p
    WHERE p.id = p_preventivo_id;
 
@@ -81,7 +85,8 @@ BEGIN
       'codice',     'E_PREV_ORDINE_GIA_GENERATO',
       'reason',     'ORDINE_GIA_GENERATO',
       'reason_key', 'vendite.preventivi.azione_reason.ordine_gia_generato',
-      'dettaglio',  v_ordini);
+      'dettaglio',  v_ordini,
+      'valori',     jsonb_build_array(v_numero));
   END IF;
 
   -- MOTIVO 2 — righe gia' EMESSE in commessa: a valle esiste un
@@ -118,7 +123,8 @@ BEGIN
       'codice',     'E_PREV_ANNULLA_COMMESSA_EMESSA',
       'reason',     'COMMESSA_GIA_EMESSA',
       'reason_key', 'vendite.preventivi.azione_reason.commessa_gia_emessa',
-      'dettaglio',  v_emesse);
+      'dettaglio',  v_emesse,
+      'valori',     jsonb_build_array(v_numero));
   END IF;
 
   -- MOTIVO 3 — il preventivo e' gia' entrato in una commessa,

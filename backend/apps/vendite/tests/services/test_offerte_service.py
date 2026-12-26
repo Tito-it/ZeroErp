@@ -1076,11 +1076,11 @@ class OfferteServiceTests(ModelloDocumentoMockatoMixin, TestCase):
         ], 2)
         righe, totale = OfferteService().list_revisioni(
             1, limit=25, offset=0,
-            order_by="data_emissione", order_dir="desc",
+            order_by="data", order_dir="desc",
         )
         repo.list_revisioni.assert_called_once_with(
             1, limit=25, offset=0,
-            order_by="data_emissione", order_dir="desc",
+            order_by="data", order_dir="desc",
         )
         self.assertEqual(totale, 2)
         self.assertEqual(righe[1]["revisione_numero"], 2)

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_user_emittenti_scope`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -30,25 +30,19 @@ questa risposta.
 
 ---
 
-### Firma
+### Che cosa risponde
 
-```sql
-script.fn_get_user_emittenti_scope(
-    p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE
-) RETURNS TABLE (...)
-```
+| Colonna | Che cosa dice |
+| --- | --- |
+| `auth_user_id` | l'utente chiesto |
+| `scope_mode` | `SINGLE` o `GLOBAL` (vedi sotto) |
+| `emittente_id` | l'azienda della riga, vuota senza riga |
+| `emittente_descrizione` | la ragione sociale del soggetto dell'azienda |
+| `allowed_scope_modes` | le modalità che il drawer può offrire |
+| `can_change_scope` | se l'assegnazione si può cambiare |
+| `change_scope_reason` | perché no, in chiaro; vuota se si può |
 
-| Colonna | Tipo | Che cosa dice |
-| --- | --- | --- |
-| `auth_user_id` | `config.user_emittenti_fiscali.auth_user_id%TYPE` | l'utente chiesto |
-| `scope_mode` | `text` | `SINGLE` o `GLOBAL` (vedi sotto) |
-| `emittente_id` | `config.user_emittenti_fiscali.emittente_fiscale_id%TYPE` | l'azienda della riga, `NULL` senza riga |
-| `emittente_descrizione` | `anagrafiche.soggetti.ragione_sociale_completa%TYPE` | la ragione sociale del soggetto dell'azienda |
-| `allowed_scope_modes` | `text[]` | le modalità che il drawer può offrire |
-| `can_change_scope` | `boolean` | se l'assegnazione si può cambiare |
-| `change_scope_reason` | `text` | perché no, in chiaro; `NULL` se si può |
-
-Le quattro colonne `text`/`boolean` non sono il riflesso di una colonna: sono la forma della risposta.
+Le colonne della modalità e del cambio non sono il riflesso di una colonna di tabella: sono la forma della risposta.
 
 ---
 
@@ -70,38 +64,41 @@ La domanda «è SUPER_ADMIN?» è [script.fn_is_super_admin_account](/dbzero/scr
 sull'utente chiesto, la stessa della primitiva: non dipende dalla veste di chi guarda.
 
 La `UNIQUE (auth_user_id)` della tabella tiene al massimo una riga: un operatore su più aziende non esiste, e
-`allowed_scope_modes` resta un array perché la firma non lo vincola.
+`allowed_scope_modes` resta un elenco perché la firma non lo vincola.
 
 ---
 
 ### `can_change_scope`
 
-`NOT script.fn_check_ultimo_super_admin_attivo(p_auth_user_id)`: l'ultimo SUPER_ADMIN attivo non si sposta, perché
-assegnarlo a un'azienda gli toglierebbe la vista sulle altre. `change_scope_reason` lo dice in chiaro.
+È falso per l'ultimo SUPER_ADMIN attivo (`script.fn_check_ultimo_super_admin_attivo`): l'ultimo SUPER_ADMIN attivo
+non si sposta. `change_scope_reason` lo dice in chiaro.
 
 ---
 
-### Caratteristiche
+### Sola lettura, una riga sempre
 
-* `LANGUAGE sql STABLE`, `SECURITY INVOKER`: sola lettura.
-* La base `(VALUES (p_auth_user_id))` e i `LEFT JOIN` danno la riga anche senza assegnazione.
-* Nessun filtro sulla veste `OPERATORE`: il drawer chiede solo operatori, e un utente tecnico chiesto per diagnostica
-  riceve comunque la sua riga.
-
-Test: `db/pgtap/script/test-fn-get-user-emittenti-scope.sql`.
+È una lettura, coi diritti di chi la chiama. Parte dall'utente chiesto e aggancia la riga dell'assegnazione se c'è,
+così la riga di risposta esiste anche senza assegnazione. Non filtra sulla veste `OPERATORE`: il drawer chiede solo
+operatori, e un utente tecnico chiesto per diagnostica riceve comunque la sua riga.
 
 ---
 
-### Esempio
+### ⚠️ Che cosa oggi non copre
 
-```sql
--- Operatore appena creato, senza azienda
-SELECT scope_mode, emittente_id, allowed_scope_modes
-  FROM script.fn_get_user_emittenti_scope(42);
--- 'SINGLE', NULL, {SINGLE}
+* **Un SUPER_ADMIN con un'azienda assegnata risulta `SINGLE`, ma vede tutte le aziende.** Il perimetro
+  (`fn_get_emittenti_scope_pk_ids`) chiede il super admin prima di leggere la riga e gli dà tutte le aziende: la riga
+  di un SUPER_ADMIN fa solo da azienda di lavoro. Il drawer mostra una restrizione che il database non applica.
+* **Chiunque la può eseguire, per qualunque utente.** L'esecuzione è aperta a tutti i ruoli e la funzione non ha un
+  guard; la tabella delle assegnazioni non ha row security. Una sessione dell'applicazione può quindi leggere a quale
+  azienda è assegnato un altro operatore, mentre il verbo che cambia l'assegnazione chiede il SUPER_ADMIN.
 
--- SUPER_ADMIN senza azienda
-SELECT scope_mode, allowed_scope_modes
-  FROM script.fn_get_user_emittenti_scope(7);
--- 'GLOBAL', {GLOBAL,SINGLE}
-```
+---
+
+### Test
+
+* `db/pgtap/script/test-fn-get-user-emittenti-scope.sql` — la modalità, le scelte offerte e il blocco dell'ultimo
+  SUPER_ADMIN.
+
+---
+
+{% include-markdown "signature-core.md" %}

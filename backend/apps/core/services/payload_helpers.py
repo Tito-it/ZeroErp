@@ -1520,6 +1520,68 @@ class PayloadValidator:
             lette.append(leggi(voce, indice))
         return lette
 
+    # Scopo: un ELENCO DI ID dal corpo: una lista NON VUOTA di interi positivi
+    #        (le righe spuntate, le fatture da confermare). Rende una lista
+    #        nuova, nell'ordine ricevuto.
+    #        `campo` sta nel `context` (`field`) e nelle frasi di ripiego;
+    #        `vuota`, `non_valida` e `troppi` sono le frasi del dominio.
+    #        `massimo`: il tetto di elementi, se il gesto ne ha uno.
+    #        `senza_doppi`: toglie i doppi tenendo l'ordine, per chi conta le
+    #        righe a video. ⛔ Non e' il default: dove l'elenco e' la prova di
+    #        cio' che l'operatore ha visto, deve arrivare com'e'.
+    # ⛔ Vuota o `None` e' un 400, mai «tutti» e mai «zero righe, riuscito».
+    #    Dove assente vuol dire «tutte» lo decide il chiamante, che non chiama
+    #    il BB se il campo e' None.
+    # ⛔ Gli elementi sono interi JSON: stringhe e booleani si rifiutano, col
+    #    tetto di bigint (la regola di `guard_positive_int`).
+    # ⭐ Regola del 2 (ok Tid 2026-12-25): era scritta in cinque punti (riporto
+    #    delle attivita', archiviazione delle code, recupero dei numeri, righe
+    #    di commessa, smistamento del preventivo). L'ultimo faceva `int(r)`:
+    #    un elemento non numerico era un 500, e `true` diventava l'id 1.
+    def interi_positivi(
+        self,
+        valori: Any,
+        *,
+        campo: str,
+        vuota: str | None = None,
+        non_valida: str | None = None,
+        massimo: int | None = None,
+        troppi: str | None = None,
+        senza_doppi: bool = False,
+        log_to_db: bool | None = None,
+        function_name: str | None = None,
+    ) -> list[int]:
+        em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
+        ErrorManager.require(
+            isinstance(valori, list) and len(valori) > 0,
+            code=self._code,
+            message=vuota or f"'{campo}' deve essere una lista non vuota.",
+            detail=f"{campo} deve essere una lista non vuota.",
+            context={"field": campo},
+            **em,
+        )
+        assert isinstance(valori, list)
+        ErrorManager.require(
+            all(
+                isinstance(v, int) and not isinstance(v, bool) and 0 < v <= BIGINT_MAX
+                for v in valori
+            ),
+            code=self._code,
+            message=non_valida or f"'{campo}' deve contenere solo interi positivi.",
+            detail=f"Ogni elemento di {campo} deve essere un intero positivo.",
+            context={"field": campo},
+            **em,
+        )
+        ErrorManager.require(
+            massimo is None or len(valori) <= massimo,
+            code=self._code,
+            message=troppi or f"'{campo}' ha troppi elementi (massimo {massimo}).",
+            detail=f"{campo}: ricevuti {len(valori)} elementi, massimo {massimo}.",
+            context={"field": campo},
+            **em,
+        )
+        return list(dict.fromkeys(valori)) if senza_doppi else list(valori)
+
 
 # =================================================================
 # Mapping IntegrityError -> codici errore parlanti

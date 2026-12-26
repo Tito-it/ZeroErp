@@ -178,23 +178,6 @@ SELECT is(
     'Assegnato esattamente 1 ruolo cliente via script.fn_get_or_create_soggetto_ruolo'
 );
 
--- Indirizzo obbligatorio del RUOLO cliente.
--- ⚠️ Serve ANCHE questo, oltre a quelli di soggetto: sono due guard distinti
---   su due matrici distinte. config.tipi_ruolo_tipi_indirizzo pretende FATT
---   per il ruolo CLIENTE, e trgfn_soggetti_ruoli_guard_indirizzi_required lo
---   cerca in anagrafiche.indirizzi — il layer RUOLO. Il suo fallback porta a
---   un altro TIPO (DOMFISC), non all'altro LAYER: un indirizzo di soggetto,
---   per quanto presente, non lo soddisfa.
-INSERT INTO anagrafiche.indirizzi (
-    soggetto_ruolo_id, tipo_indirizzo_id, istanza_utility_id,
-    indirizzo_libero, stato_id, comune_id, codice_postale_id, locality, postal_code
-)
-SELECT sr.id, ti.id, NULL,
-       'Via pgTAP create-cliente 2', r.stato_id, f.comune_id, f.codice_postale_id, f.locality, f.postal_code
-  FROM tmp_soggetto_ruolo sr, tmp_rif_cc r, config.tipi_indirizzi ti,
-       dbops.fn_pgtap_indirizzo_libero_forma(r.stato_id) f
- WHERE ti.codice_interno = 'FATT';
-
 -- ---------------------------------------------------------
 -- 5) Istanza utility (fittizia: nessun indirizzo di dettaglio)
 -- ---------------------------------------------------------
@@ -236,6 +219,25 @@ SELECT is(
     1,
     'Inserito esattamente 1 billing_account per l''istanza di test'
 );
+
+-- Indirizzo obbligatorio del RUOLO cliente.
+-- ⚠️ Serve ANCHE questo, oltre a quelli di soggetto: sono due guard distinti
+--   su due matrici distinte. config.tipi_ruolo_tipi_indirizzo pretende FATT
+--   per il ruolo CLIENTE, e trgfn_soggetti_ruoli_guard_indirizzi_required lo
+--   cerca in anagrafiche.indirizzi — il layer RUOLO. Il suo fallback porta a
+--   un altro TIPO (DOMFISC), non all'altro LAYER: un indirizzo di soggetto,
+--   per quanto presente, non lo soddisfa.
+-- Rev 2026-12-26 (20261226-17): dopo il conto, come anagrafiche.fn_crea_cliente. Prima il
+--   ruolo e' di nessuna azienda, e la policy degli indirizzi rifiuta l'operatore.
+INSERT INTO anagrafiche.indirizzi (
+    soggetto_ruolo_id, tipo_indirizzo_id, istanza_utility_id,
+    indirizzo_libero, stato_id, comune_id, codice_postale_id, locality, postal_code
+)
+SELECT sr.id, ti.id, NULL,
+       'Via pgTAP create-cliente 2', r.stato_id, f.comune_id, f.codice_postale_id, f.locality, f.postal_code
+  FROM tmp_soggetto_ruolo sr, tmp_rif_cc r, config.tipi_indirizzi ti,
+       dbops.fn_pgtap_indirizzo_libero_forma(r.stato_id) f
+ WHERE ti.codice_interno = 'FATT';
 
 -- ---------------------------------------------------------
 -- 7) Cliente

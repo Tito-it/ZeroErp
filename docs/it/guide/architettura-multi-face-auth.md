@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -11,7 +11,6 @@
 > * [anagrafiche.iscrizioni](/dbzero/anagrafiche/tabelle/iscrizioni) · [anagrafiche.vw_iscrizioni_lista](/dbzero/anagrafiche/views/vw_iscrizioni_lista) — le domande d'iscrizione, e la lista da cui l'operatore le decide
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
-> * [config.scope_policy](/dbzero/config/tabelle/scope_policy) · [config.identita_scope_bindings](/dbzero/config/tabelle/identita_scope_bindings) — il registro delle regole di scope
 > * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — inviti, attivazioni, reset, conferma di una domanda d'iscrizione
 >
 > **Vedi anche** — funzioni DB:
@@ -200,14 +199,15 @@ corso. Una veste scaduta non entra e non vede più i suoi dati.
 ### 3.2 La credenziale: tentativi, freno, blocco
 
 Lo stato della credenziale sta in `config.credenziali` (1:1 con `auth_user`; la riga nasce alla prima
-scrittura: assente = nessuno stato) e `config.credenziali_provenienze`. L'applicazione non le scrive:
+scrittura: assente = nessuno stato), `config.credenziali_provenienze` (gli errori per macchina) e
+`config.credenziali_provenienze_note` (le macchine da cui è già entrata). L'applicazione non le scrive:
 passa dalle funzioni del DB. Al login valgono **tre regole**, nell'ordine, prima di guardare la password:
 
 | Regola | Chi la fa scattare | Cosa colpisce | Codice |
 | --- | --- | --- | --- |
 | **Blocco** | un SUPER_ADMIN, con un verbo e un motivo | la credenziale su tutte le porte; non scade, e il reset password non lo toglie | `E_CREDENZIALE_BLOCCATA` |
 | **Freno sulla provenienza** | automatico, dopo N password sbagliate di fila dalla stessa provenienza | la coppia credenziale + provenienza, per qualche minuto: chi attacca da una macchina non chiude fuori il titolare, che entra dalla sua | `E_UTENTE_BLOCCATO` |
-| **Attesa crescente** | automatico, oltre un tetto di password sbagliate di fila da qualunque provenienza | la credenziale, che **rallenta** (secondi, con un massimo) ma non si chiude | `E_LOGIN_ATTESA` |
+| **Attesa crescente** | automatico, oltre un tetto di password sbagliate di fila da qualunque provenienza | la credenziale, che **rallenta** (secondi, con un massimo) ma non si chiude; non vale da una provenienza **nota** | `E_LOGIN_ATTESA` |
 
 Tutti e tre sono `403`, non `429`: il `429` è il throttle per IP, e il login del frontend lo intercetta
 prima di leggere il codice.
@@ -218,6 +218,9 @@ prima di leggere il codice.
 * Un **accesso riuscito** azzera la credenziale e toglie il freno della sola provenienza da cui si è
   entrati; un **reset password riuscito** azzera tutti i freni (chi possiede l'email ha superato la
   prova che il freno protegge), ma non il blocco.
+* Una provenienza è **nota** se la credenziale ci è già entrata, secondo fattore compreso, negli ultimi
+  30 giorni: lì l'attesa non si applica, e resta il freno. Così chi prova da tante macchine non fa
+  aspettare il titolare. Un reset password non dimentica le provenienze note.
 * Password giusta sulla porta sbagliata (`E_VESTE_NON_ATTIVA`) non conta come tentativo fallito.
 * ⭐ **Un nome che non esiste si comporta come uno che esiste.** Freno e attesa valgono anche per un nome
   che non trova nessuna credenziale, con gli stessi numeri e le stesse risposte: la chiave è il **nome
@@ -234,7 +237,10 @@ prima di leggere il codice.
 * Il **cambio password obbligatorio** è della credenziale: lo accende solo il verbo dedicato
   (`script.fn_imposta_deve_cambiare_password`), lo spegne qualunque nuova password (cambio, reset,
   attivazione). ⛔ L'invito **non** lo accende e non tocca la password: la credenziale può essere di una
-  persona che ha già un'altra veste, e la sua password vale anche lì.
+  persona che ha già un'altra veste, e la sua password vale anche lì. Nessun gesto dell'applicazione lo
+  accende: l'obbligo serve quando la password di una persona la sceglie qualcun altro, e qui la sceglie
+  sempre la persona (dall'invito, dal reset, dall'iscrizione). Il perché, caso per caso, è in
+  [Risorse umane e accessi](/guide/risorse-umane-e-accessi#cambio-password-obbligatorio).
 * Il **secondo fattore** è anch'esso della credenziale (`config.credenziali.totp_obbligatorio`); un
   profilo può pretenderlo (`config.profili_accesso.richiede_secondo_fattore`), e lo pretende sempre il soggetto
   della veste quando non è un privato: chi entra per un'azienda, cliente o fornitore, ha l'obbligo. Lo dice
@@ -343,17 +349,14 @@ Il perimetro si calcola in una sottoquery non correlata, valutata una volta per 
 SQL §10.3). ⚠️ I perimetri hanno il `NULL` opposto: per l'operatore `NULL` vuol dire «tutti», per il
 cliente e il fornitore «nessuno».
 
-**Il registro delle regole.** `config.scope_policy` elenca le regole di scope con la funzione che risponde
-alla domanda su una riga: `EF_WHITELIST` (`script.fn_scope_ef_whitelist`), `BA_OWNERSHIP`
-(`script.fn_scope_ba_ownership`), `FORNITORE_OWNERSHIP` (`script.fn_scope_fornitore_ownership`).
-`config.identita_scope_bindings` lega un'identità a una o più regole, con i loro `parametri`. Le policy RLS
-**non passano dal registro**: usano direttamente i building block qui sopra. Le funzioni del registro
-compongono gli stessi building block per chi chiede di una riga sola.
+**Fuori da una policy.** Chi chiede di una riga sola (un verbo, un guard, il backend) compone gli stessi
+building block: per l'operatore la composizione è scritta una volta, `script.fn_scope_ef_via`. Le regole
+non stanno in un registro a parte: sono le policy, e le funzioni della tabella qui sopra.
 
 ### 5.3 La whitelist degli emittenti
 
 `config.user_emittenti_fiscali` è la tabella che assegna gli emittenti a un operatore. È la sorgente del
-perimetro operatore e della regola `EF_WHITELIST`.
+perimetro operatore.
 
 ---
 
@@ -379,8 +382,8 @@ sistemazioni) e su `shop.ricevute`. Ogni tabella ha una policy per veste:
 **Anche le vesti sono sotto la RLS.** Una veste `CLIENTE` è un dato dell'azienda che ha concesso
 l'accesso, come il conto: la vede l'operatore che ha quell'azienda nel suo perimetro (il SUPER_ADMIN tutte,
 o quelle dell'azienda su cui sta lavorando) e la credenziale stessa. Le vesti degli operatori, dell'API e
-dei fornitori le vedono tutti. I legami di una veste a un profilo e a una regola di scope
-(`config.profili_accesso_bindings`, `config.identita_scope_bindings`) **seguono la veste**: si vedono e si
+dei fornitori le vedono tutti. I legami di una veste a un profilo
+(`config.profili_accesso_bindings`) **seguono la veste**: si vedono e si
 scrivono se si vede la veste; un legame di reparto o di tipo di veste non appartiene a una veste e resta
 per tutti.
 
@@ -415,8 +418,10 @@ l'applicazione, con l'utente tecnico di quell'azienda, e sono filtrati come gli 
 li legge, cosa succede quando mancano) è nel [Contratto GUC `app.*`](/guide/contratto-guc-app).
 
 Le tre dell'identità (`current_identita_id`, `ruolo_applicativo`, `soggetto_ruolo_id`) vanno **tutte o
-nessuna**: le policy sono fail-closed quando ne manca una. `script.fn_current_identita_context()`
-legge la tripla campo per campo: un valore che manca è `NULL`.
+nessuna**: le policy sono fail-closed quando ne manca una. Le policy le leggono direttamente, una per
+una; `script.fn_current_identita_context()` legge la tripla campo per campo (un valore che manca è
+`NULL`) per chi ne vuole più di una, come il profilo dell'utente
+([Contratto GUC §6](/guide/contratto-guc-app)).
 
 ### 6.3 Defense-in-depth, non sostituzione
 
@@ -443,7 +448,7 @@ nasce `PORTALE`.
 Le figlie (righe, scadenze, indirizzi) non la ripetono: la leggono dal padre. Gli acquisti non hanno
 canale, perché nascono tutti all'interno.
 
-**Il canale non cambia.** Un trigger per tabella (`…_a10_canale_origine_immutable_upd`)
+**Il canale non cambia.** Un trigger per tabella (`…_a03_canale_origine_immutable_upd`)
 rifiuta la modifica: la colonna racconta l'origine, non l'ultimo che ha toccato la riga. Un ordine
 `PORTALE` modificato da un operatore resta `PORTALE`; l'ultimo editor è in `user_update` e nel giornale
 pratiche.
@@ -561,6 +566,16 @@ il logout è comune (`/api/v1/auth/logout/`).
 * **Il logout** revoca la sessione del refresh presentato nel cookie (tutti i token col suo `sid`, via
   `token_blacklist` di SimpleJWT) e cancella il cookie. Le altre vesti dello stesso `auth_user` restano
   collegate nelle loro sessioni.
+* **L'access già emesso vale fino alla sua scadenza** (10 minuti, `ACCESS_TOKEN_LIFETIME`): logout, revoca
+  di una sessione e blocco dell'amministratore fermano il rinnovo, non l'access in mano. La veste invece si
+  rilegge a ogni richiesta, quindi spegnerla ha effetto subito.
+* **Un login a metà non scavalca un blocco.** Blocco dell'amministratore e password si rileggono nell'istante
+  in cui la sessione si apre: se uno dei due è cambiato dopo la verifica, la sessione non nasce. Il blocco si
+  rilegge anche a ogni rinnovo.
+* **La sfida del login** (secondo fattore, scelta della veste) è legata alla password con cui è nata: se la
+  password cambia nel frattempo, la sfida non vale più e si rifà il login.
+* **Il cambio di emittente attivo** vuole il refresh della stessa sessione e della stessa veste, e lo ruota:
+  quello di prima non vale più.
 
 ---
 
@@ -618,7 +633,7 @@ gestisce il cancello degli obblighi (`apps/core/api/cancello_obblighi.py`).
 
 Un cliente può chiedere l'accesso da solo, dalla porta di un'azienda. Nel database la strada è costruita.
 Le API della domanda, del link e della conferma ci sono (`POST /api/v1/auth/iscrizione/`,
-`GET`/`POST /api/v1/auth/iscrizione/<token>/`, anonime come il reset), e c'è il modulo della porta
+`…/link/` e `…/conferma/`, anonime come il reset, col token nel corpo), e c'è il modulo della porta
 (`GET /api/v1/auth/iscrizione/modulo/`: utility aperte, nature del ruolo cliente, stati, province, tipi di
 indirizzo e forme giuridiche per natura; più le ricerche di comuni, CAP e vie, sempre da una porta accesa).
 Il manuale è [api_iscrizione](../backend/anagrafiche/manual/api_iscrizione.md); la coda dell'operatore
@@ -699,7 +714,7 @@ stessa porta e dalla stessa veste `CLIENTE`.
 
 Il flusso di reset ([Risorse umane §Reset password dimenticata](/guide/risorse-umane-e-accessi#reset-password-dimenticata))
 è uno per tutte le vesti, perché la credenziale è una sola
-(`/api/v1/auth/password-reset-request/`, `…-validate/<token>/`, `…-confirm/`). Nel database sono tre verbi:
+(`/api/v1/auth/password-reset-request/`, `…-validate/`, `…-confirm/`). Nel database sono tre verbi:
 `anagrafiche.fn_emetti_reset_password`, `anagrafiche.fn_reset_del_token` e
 `anagrafiche.fn_conferma_reset_password`. Una credenziale spenta non riceve il link, e un link spedito prima
 dello spegnimento risponde `E_TOKEN`.
@@ -839,32 +854,6 @@ erDiagram
     aree_funzionali ||--o{ profili_accesso_aree : "classifica"
     profili_accesso ||--o{ profili_accesso_bindings : "assegnato a"
 ```
-
-### 10.3 Registro dello scope
-
-```mermaid
-erDiagram
-    scope_policy {
-        int id PK
-        varchar codice
-        varchar funzione_db
-    }
-    identita_scope_bindings {
-        bigint id PK
-        bigint identita_digitale_id FK
-        int scope_policy_id FK
-        jsonb parametri
-    }
-    identita_digitali {
-        bigint id PK
-        int auth_user_id FK
-    }
-
-    identita_digitali ||--o{ identita_scope_bindings : "vincolata da"
-    scope_policy ||--o{ identita_scope_bindings : "regola applicata"
-```
-
----
 
 ## 11. Perché questo disegno è coerente con ZeroErp
 

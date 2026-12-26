@@ -87,7 +87,8 @@ class LottoResetService:
     #        vivono in `script.fn_check_fattura_eliminabile_da_lotto`, unica
     #        sede, e non si ricopiano qui.
     #        Non e' un'«estrazione»: togliere la fattura vuol dire CANCELLARLA,
-    #        righe e satelliti compresi (RD-7). Il «DRAFT» che questo commento
+    #        righe e satelliti compresi (RD-7), salvo la fattura recuperata e
+    #        gia' stampata, che esce vuota (`fatture_conservate`). Il «DRAFT» che questo commento
     #        portava fino al 2026-08-04 era il perimetro vecchio del lotto.
     def elimina_fattura_da_lotto(
         self,

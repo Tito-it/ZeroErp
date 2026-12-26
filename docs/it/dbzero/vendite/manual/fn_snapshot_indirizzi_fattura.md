@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_snapshot_indirizzi_fattura`
 
+> **Ultimo aggiornamento**: 25 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > **Tabelle:**
@@ -9,14 +11,12 @@
 >
 > **Funzioni:**
 >
-> • [script.fn_resolve_indirizzo_documento](/dbzero/script/funzioni/fn_resolve_indirizzo_documento) — la catena che invoca
+> • [script.fn_resolve_indirizzo_slot](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) — risolve ogni slot, col suo ripiego
 > • [vendite.fn_snapshot_fattura_lotto](/dbzero/vendite/funzioni/fn_snapshot_fattura_lotto) — il wrapper di lotto
 > • [vendite.fn_snapshot_intestazione_fattura](/dbzero/vendite/funzioni/fn_snapshot_intestazione_fattura) — la **sorella**, per l'identità fiscale
 
 ---
 ### 🎯 Scopo Principale
-(latest review 02-08-2026)
-
 `vendite.fn_snapshot_indirizzi_fattura(p_fattura_id)` **congela** sulla fattura
 gli indirizzi del cliente, così che il documento resti stampabile identico anche
 se l'anagrafica cambia dopo.
@@ -37,7 +37,7 @@ colonne di testata, scritte dalla funzione sorella.
 
 ---
 
-### 👨‍👦 Risolve dal billing account di TESTATA (D-P)
+### 👨‍👦 Risolve dal billing account di TESTATA
 
 La fattura si emette sul BA **padre**, quindi gli indirizzi sono i suoi. La
 funzione legge il BA di testata, che in gerarchia **è già il padre**: nessun caso
@@ -50,19 +50,26 @@ impedisce la unique): va nel corpo del documento.
 
 ### Quali tipi, e chi lo decide
 
-I tipi ammessi in ambito `FATTURE` arrivano dalla **matrice**
-`config.tipi_ruolo_tipi_indirizzo`, non da un elenco nel codice: oggi sono quattro,
-di cui `FATT` **obbligatorio**.
+Gli slot della fattura arrivano da `config.tipi_indirizzi_allowed`, ambito
+`FATTURA`, non da un elenco nel codice: sono quattro, di cui `FATT`
+**obbligatorio**.
 
 Data-driven per scelta: aggiungere un tipo obbligatorio è una riga di seed, non
 una migration di funzione.
 
 ---
 
-### Assenza di `FATT` = errore
+### Senza `FATT` vale il domicilio fiscale
 
-È l'unico caso in cui questa funzione solleva. Gli altri tipi mancanti sono
-legittimi e non producono riga.
+Se il cliente non ha un indirizzo di fatturazione su fornitura, ruolo o soggetto,
+lo slot si riempie dal **domicilio fiscale**, il ripiego dichiarato sulla stessa
+riga di `config.tipi_indirizzi_allowed`. L'anagrafica del cliente accetta il
+domicilio fiscale al posto della fatturazione, e la fattura fa lo stesso. La riga
+resta quella dello slot `FATT`; l'origine punta all'indirizzo usato.
+
+Se mancano tutti e due la funzione solleva `E_INDIRIZZO_FATTURA_MANCANTE`: il
+documento è fiscale, e nel giro notturno non c'è un operatore che scelga. Gli
+altri slot mancanti sono legittimi e non producono riga.
 
 ---
 

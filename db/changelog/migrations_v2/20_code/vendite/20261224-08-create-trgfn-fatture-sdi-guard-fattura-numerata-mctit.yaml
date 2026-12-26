@@ -1,0 +1,176 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN TENTATIVO SDI PARTE SOLO DA UNA FATTURA NUMERATA
+#   vendite.trgfn_fatture_sdi_guard_fattura_numerata + trigger su vendite.fatture_sdi
+#   Brief: brief-db-fattura-numerata-non-inviata, D-13 (Tid, 2026-12-22), §12 (passo 4).
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Il recupero libera il numero di una fattura che non e' partita, e «partita»
+#   si legge dai tentativi (vendite.fn_fattura_partita_sdi). Il verbo blocca
+#   fatture e tentativi e rilegge sotto i lucchetti; resta un verso scoperto: un
+#   tentativo che nasce, o passa, in uno stato diverso da «da inviare» su una
+#   fattura che il numero non lo ha (piu'). Sarebbe un file in viaggio verso lo
+#   SDI con un numero che il registro ha gia' ridato.
+#
+# -- LA REGOLA ------------------------------------------------------------
+#   Stato nuovo diverso da DA_INVIARE (o illeggibile) => la fattura ha il numero.
+#   Altrimenti E_SDI_TENTATIVO_FATTURA_SENZA_NUMERO (CONFLITTO_STATO).
+#
+# -- ⚠️ IL LUCCHETTO, E PERCHE' SOLO IN INSERT -----------------------------
+#   INSERT: la lettura del numero chiede FOR KEY SHARE sulla fattura. Senza, un
+#   tentativo inserito gia' «in invio» mentre il recupero e' in corso troverebbe
+#   il numero ancora scritto, passerebbe, e aspetterebbe solo dopo, sulla chiave
+#   esterna: il recupero chiude e resta un tentativo partito su una fattura
+#   senza numero. Con FOR KEY SHARE il guard aspetta il recupero (che tiene la
+#   fattura FOR UPDATE) e rilegge. Ordine: fattura, poi tentativo; lo stesso del
+#   verbo.
+#   UPDATE: NIENTE lucchetto sulla fattura. La riga del tentativo e' gia'
+#   bloccata da chi la modifica quando il trigger gira, e il recupero blocca i
+#   tentativi DOPO le fatture: chiedere qui la fattura sarebbe l'ordine inverso,
+#   cioe' uno stallo. Non serve: la gara la decide la riga del tentativo. O
+#   l'UPDATE arriva prima, e il recupero rilegge sotto i lucchetti un tentativo
+#   partito e si ferma; o arriva dopo, e il tentativo non c'e' piu' (zero righe,
+#   il trigger non gira).
+#   ⛔ La gara non si prova in un pgTAP, che ha una sessione sola: e' un presidio
+#   dichiarato. Il pgTAP asserisce la forma (FOR KEY SHARE nel corpo).
+#
+# -- SECURITY DEFINER -----------------------------------------------------
+#   Il guard decide su una riga correlata (la fattura) che chi scrive potrebbe
+#   non vedere sotto RLS: la legge il proprietario, con search_path fissato, e
+#   ne esce solo «ha il numero». Non eseguibile da nessuno fuori dal trigger.
+#
+#   Rollback: DROP del trigger e della funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261224-08-create-trgfn-fatture-sdi-guard-fattura-numerata-mctit.yaml
+
+  - changeSet:
+      id: 20261224-08-create-trgfn-fatture-sdi-guard-fattura-numerata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_fatture_sdi_guard_fattura_numerata e trigger
+        trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd: un tentativo SDI in uno stato diverso da
+        «da inviare» chiede una fattura numerata. Brief: brief-db-fattura-numerata-non-inviata, D-13.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_trigger t
+               WHERE t.tgrelid = 'vendite.fatture_sdi'::regclass
+                 AND t.tgname = 'trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_fatture_sdi_guard_fattura_numerata()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              -- Scopo: un tentativo SDI in uno stato diverso da «da inviare»
+              --   esiste solo su una fattura che ha il numero.
+              DECLARE
+                  v_stato       config.stati_sdi.codice_interno%TYPE;
+                  v_descrizione config.stati_sdi.descrizione%TYPE;
+                  v_numero      vendite.fatture.numero%TYPE;
+              BEGIN
+                  -- In modifica giudica solo quando cambia lo stato o la fattura.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.stato_sdi_id IS NOT DISTINCT FROM OLD.stato_sdi_id
+                     AND NEW.fattura_id   IS NOT DISTINCT FROM OLD.fattura_id THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT s.codice_interno, s.descrizione
+                    INTO v_stato, v_descrizione
+                    FROM config.stati_sdi s
+                   WHERE s.id = NEW.stato_sdi_id;
+
+                  -- ⛔ IS NOT DISTINCT FROM: uno stato che non si risolve NON e'
+                  --   «da inviare», e chiede il numero. E' la stessa lettura di
+                  --   vendite.fn_fattura_partita_sdi: cio' che la' conta come
+                  --   partito, qui chiede la fattura numerata.
+                  IF v_stato IS NOT DISTINCT FROM 'DA_INVIARE' THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF TG_OP = 'INSERT' THEN
+                      -- ⭐ FOR KEY SHARE: aspetta chi sta togliendo il numero (il
+                      --   recupero tiene la fattura FOR UPDATE) e rilegge. Ordine dei
+                      --   lucchetti: fattura, poi tentativo, come il verbo.
+                      SELECT f.numero INTO v_numero
+                        FROM vendite.fatture f
+                       WHERE f.id = NEW.fattura_id
+                         FOR KEY SHARE;
+                  ELSE
+                      -- ⛔ Nessun lucchetto sulla fattura: la riga del tentativo e'
+                      --   gia' bloccata da chi la modifica, e il recupero blocca i
+                      --   tentativi DOPO le fatture. Chiederla qui e' lo stallo.
+                      --   La gara la decide la riga del tentativo.
+                      SELECT f.numero INTO v_numero
+                        FROM vendite.fatture f
+                       WHERE f.id = NEW.fattura_id;
+                  END IF;
+
+                  -- La fattura non c'e': lo dice la chiave esterna, non questo guard.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF v_numero IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          TG_NAME::text,
+                          'E_SDI_TENTATIVO_FATTURA_SENZA_NUMERO',
+                          jsonb_build_object(
+                              'fattura_sdi_id', NEW.id,
+                              'fattura_id',     NEW.fattura_id,
+                              'tentativo_num',  NEW.tentativo_num,
+                              'stato_sdi_id',   NEW.stato_sdi_id,
+                              'stato',          v_stato,
+                              'campo',          'stato_sdi_id',
+                              -- ⭐ Il bersaglio: la fattura. Di lei esce solo l'id,
+                              --    che chi scrive ha gia' nella riga.
+                              'bersaglio', jsonb_build_array(
+                                  jsonb_build_object('tipo', 'FATTURA',
+                                                     'id',   NEW.fattura_id::text))),
+                          NULL::uuid,
+                          COALESCE(v_descrizione, v_stato, NEW.stato_sdi_id::text));
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              REVOKE EXECUTE ON FUNCTION vendite.trgfn_fatture_sdi_guard_fattura_numerata() FROM PUBLIC;
+
+              COMMENT ON FUNCTION vendite.trgfn_fatture_sdi_guard_fattura_numerata() IS
+                'Guard: un tentativo SDI in uno stato diverso da DA_INVIARE esiste solo su una fattura che ha il numero; altrimenti E_SDI_TENTATIVO_FATTURA_SENZA_NUMERO (CONFLITTO_STATO). E'' il verso che la procedura di recupero dei numeri non copre da sola: vendite.fn_recupera_numeri_fatture blocca fatture e tentativi e libera il numero di una fattura mai partita, e questo guard impedisce che un tentativo parta su una fattura che il numero non lo ha piu''. Uno stato che non si risolve chiede il numero: e'' la stessa lettura di vendite.fn_fattura_partita_sdi. In INSERT la lettura del numero chiede FOR KEY SHARE sulla fattura: aspetta il recupero, che la tiene FOR UPDATE, e rilegge; l''ordine dei lucchetti e'' fattura e poi tentativo, come il verbo. In UPDATE giudica solo quando cambia lo stato o la fattura, e legge il numero senza lucchetto: la riga del tentativo e'' gia'' bloccata da chi la modifica, il recupero blocca i tentativi dopo le fatture, e chiedere qui la fattura sarebbe l''ordine inverso; la gara la decide la riga del tentativo (se arriva prima il recupero, il tentativo non c''e'' piu''). La fattura che non esiste la rifiuta la chiave esterna. SECURITY DEFINER (search_path pg_catalog, pg_temp): la fattura la legge il proprietario, come una chiave esterna, perche'' chi scrive il tentativo puo'' non vederla; ne esce solo se ha il numero. Trigger trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd, BEFORE INSERT OR UPDATE. Contesto: fattura_sdi_id, fattura_id, tentativo_num, stato_sdi_id, stato, campo, bersaglio. Valore: la descrizione dello stato.';
+
+              CREATE TRIGGER trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd
+                BEFORE INSERT OR UPDATE ON vendite.fatture_sdi
+                FOR EACH ROW EXECUTE FUNCTION vendite.trgfn_fatture_sdi_guard_fattura_numerata();
+
+              COMMENT ON TRIGGER trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd ON vendite.fatture_sdi IS
+                'Un tentativo SDI in uno stato diverso da DA_INVIARE chiede una fattura numerata: vendite.trgfn_fatture_sdi_guard_fattura_numerata.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_fatture_sdi_a10_guard_fattura_numerata_ins_upd ON vendite.fatture_sdi;
+              DROP FUNCTION IF EXISTS vendite.trgfn_fatture_sdi_guard_fattura_numerata();

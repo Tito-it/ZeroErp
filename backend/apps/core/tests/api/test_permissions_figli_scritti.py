@@ -16,7 +16,7 @@ Indice test (1..9):
  1. test_padre_e_figli_in_scrittura_passa
  2. test_un_figlio_non_scrivibile_nega_col_codice_del_guard
  3. test_senza_il_padre_il_diniego_e_del_padre
- 4. test_super_admin_passa_senza_leggere_i_figli
+ 4. test_super_admin_chiede_i_livelli_come_tutti
  5. test_i_figli_valgono_solo_sul_metodo_dichiarato
  6. test_la_decisione_sulla_classe_guarda_i_figli
  7. test_oggetto_concede_per_livello
@@ -101,10 +101,17 @@ class FigliScrittiTests(SimpleTestCase):
         self.assertNotEqual(perm.code, "E_PERMESSO_NEGATO")
 
     # 4.
-    def test_super_admin_passa_senza_leggere_i_figli(self):
-        resolver = self._con_livelli({}, super_admin=True)
+    # Il DB gli risponde TUTTO, salvo su un'area spenta: li' e' chiuso anche a
+    # lui, e la catena non deve deciderlo prima di chiedere (Q-S-23).
+    def test_super_admin_chiede_i_livelli_come_tutti(self):
+        self._con_livelli(
+            {_PADRE: "TUTTO", _FIGLIO_A: "TUTTO", _FIGLIO_B: "TUTTO"}, super_admin=True,
+        )
         self.assertTrue(self._permesso("POST")[0])
-        resolver.get_livello_oggetto.assert_not_called()
+        self._con_livelli(
+            {_PADRE: "TUTTO", _FIGLIO_A: "TUTTO", _FIGLIO_B: "BLOCCATO"}, super_admin=True,
+        )
+        self.assertFalse(self._permesso("POST")[0])
 
     # 5.
     def test_i_figli_valgono_solo_sul_metodo_dichiarato(self):

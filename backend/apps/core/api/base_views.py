@@ -24,6 +24,7 @@ from apps.core.api.permissions import (
 from apps.core.services import perimetro_emittente
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
 from apps.core.services.ordinamento_di_partenza import (
+    applica_campi_bloccati,
     applica_misura_di_partenza,
     applica_ordinamento_di_partenza,
     applica_vuoti_come_massimo,
@@ -92,6 +93,10 @@ class _ApiViewBase(APIView):
             # Prima il cancello della porta (solo `DomainAPIView` ne ha uno),
             # poi la partenza: una lista che non si puo' leggere non si ordina.
             self._cancello_di_lista(request, lista_codice=self.lista_codice)
+            # I campi che le righe non devono portare a questo utente, e su cui
+            # non puo' ordinare (permesso di colonna `BLOCCATO`, D-VS-4).
+            # Prima della partenza: guarda l'`order_by` del client.
+            applica_campi_bloccati(request, lista_codice=self.lista_codice)
             # ⭐ L'ordinamento di partenza della lista, quando la richiesta non
             #    ne porta uno (BE25 (2) di brief-db-revisione-ui). Il perche'
             #    della sede sta nel BB.
@@ -322,7 +327,7 @@ class PortaleAPIView(_ApiViewBase):
     Le view portale NON dichiarano `area_funzionale`: il set di
     endpoint portale e' deliberatamente ristretto (lettura propri
     dati) e non passa per la catena livello area. Lo scope dati e'
-    applicato a livello DB (scope_policy + RLS).
+    applicato a livello DB (RLS).
 
     Ref: WIP sviluppo-multi-face-auth.md §13.4.13-14.
     """

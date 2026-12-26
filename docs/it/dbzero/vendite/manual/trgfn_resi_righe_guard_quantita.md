@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `vendite.trgfn_resi_righe_guard_quantita`
 
-> **Ultimo aggiornamento**: 14 novembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 
 > 👀 [vendite.resi_righe](/dbzero/vendite/tabelle/resi_righe) · [vendite.ddt_righe](/dbzero/vendite/tabelle/ddt_righe) ·
 > [vendite.trgfn_ordini_ful_guard_consistenza](/dbzero/vendite/funzioni/trgfn_ordini_ful_guard_consistenza) (mirror)
@@ -20,3 +20,8 @@ superare la quantità consegnata di quella riga DDT
 
 Lock `FOR UPDATE` serializzante (riga DDT + gruppo resi sulla stessa riga) per bloccare l'over-return
 concorrente — mirror di `trgfn_ordini_ful_guard_consistenza`.
+
+In modifica scatta su **ogni ingresso della quantità base**: quantità, quantità operativa, unità, fattore,
+articolo, riga di bolla. L'elenco è esplicito perché la quantità base la ricalcola un altro trigger
+([script.trgfn_qta_from_operativa](/dbzero/script/funzioni/trgfn_qta_from_operativa)): un elenco con la sola quantità
+non vedrebbe chi passa da pezzi a cartoni.

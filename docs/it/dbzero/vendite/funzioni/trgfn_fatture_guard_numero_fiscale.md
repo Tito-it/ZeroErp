@@ -21,12 +21,16 @@ AS $function$
 --   torna indietro: una numerata che sparisce, o che cambia
 --   numero, lascia un buco nella sequenza.
 -- Uso:   BEFORE UPDATE OR DELETE FOR EACH ROW
---        WHEN (OLD.numero IS NOT NULL), fascia _a05_.
+--        WHEN (OLD.numero IS NOT NULL), fascia _a03_.
 -- Il discriminante e' OLD.numero, non lo stato: la fattura e'
 --   numerata mentre e' ancora EMESSA, e una soglia per stato
 --   lascerebbe una finestra (come i due fratelli: data numerata,
---   numerata non annullabile). Nessuna GUC di bypass.
+--   numerata non annullabile).
+-- La sola porta: la procedura di recupero dei numeri
+--   (vendite.fn_porta_recupero_numeri_aperta) puo' riportare il
+--   numero a vuoto, e nient'altro.
 DECLARE
+    -- nomi di colonna, non valori
     v_cambiate text[];
 BEGIN
     IF TG_OP = 'DELETE' THEN
@@ -66,6 +70,15 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- La porta del recupero: il solo numero, e solo verso il vuoto.
+    -- ⚠️ La forma del cambio si giudica PRIMA della porta: un
+    --   cambio diverso non la interroga nemmeno.
+    IF v_cambiate = ARRAY['numero']
+       AND NEW.numero IS NULL
+       AND vendite.fn_porta_recupero_numeri_aperta(TG_RELID) THEN
+        RETURN NEW;
+    END IF;
+
     PERFORM script.fn_log_and_raise_error(
         'vendite',
         TG_NAME::text,
@@ -88,7 +101,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_fatture_guard_numero_fiscale()
-IS 'Guard: una fattura che ha un numero fiscale non si cancella (E_FATTURA_NUMERATA_NON_CANCELLABILE) e non cambia registro_id, anno, serie o numero (E_FATTURA_NUMERO_NON_MODIFICABILE), entrambi CONFLITTO_STATO. La numerazione consuma un progressivo del registro che non torna indietro: una numerata che sparisce, o che cambia numero, lascia un buco nella sequenza fiscale. Il discriminante e'' OLD.numero, non lo stato (la fattura e'' numerata mentre e'' ancora EMESSA), come in trgfn_fatture_guard_data_numerata e trgfn_fatture_numerata_non_annulabile. La numerazione (fn_assign_numero_fattura, da numero NULL) resta fuori per il WHEN del trigger; un UPDATE che non tocca l''identita'' fiscale passa. Nessuna GUC di bypass: e'' un invariante fiscale. E'' la rete sotto le tre check dei percorsi che cancellano (E_LOTTO_FATTURE_NUMERATE, E_FATTURA_GIA_NUMERATA): chiude la corsa fra il loro controllo, che gira prima del lock, e la DELETE di fn_cleanup_fatture_by_ids, e il retro per cui un UPDATE poteva togliere il numero prima della DELETE. Trigger trg_fatture_a03_guard_numero_fiscale_upd_dlt, BEFORE UPDATE OR DELETE, WHEN (OLD.numero IS NOT NULL). Contesto: fattura_id, registro_id, anno, serie, numero, colonne (solo UPDATE), bersaglio. Nasce il 2026-10-04, decisione di Tid.';
+IS 'Guard: una fattura che ha un numero fiscale non si cancella (E_FATTURA_NUMERATA_NON_CANCELLABILE) e non cambia registro_id, anno, serie o numero (E_FATTURA_NUMERO_NON_MODIFICABILE), entrambi CONFLITTO_STATO. La numerazione consuma un progressivo del registro: una numerata che sparisce, o che cambia numero, lascia un buco nella sequenza fiscale. Il discriminante e'' OLD.numero, non lo stato (la fattura e'' numerata mentre e'' ancora EMESSA), come in trgfn_fatture_guard_data_numerata e trgfn_fatture_numerata_non_annulabile. La numerazione (fn_assign_numero_fattura, da numero NULL) resta fuori per il WHEN del trigger; un UPDATE che non tocca l''identita'' fiscale passa. Una sola porta: la procedura di recupero dei numeri (vendite.fn_porta_recupero_numeri_aperta, GUC accesa dal verbo vendite.fn_recupera_numeri_fatture e proprietario della tabella) puo'' riportare il numero a vuoto, con registro, anno e serie fermi; la DELETE e ogni altro cambio restano vietati anche a porta aperta. E'' la rete sotto le check dei percorsi che cancellano (E_LOTTO_FATTURE_NUMERATE, E_FATTURA_GIA_NUMERATA). Trigger trg_fatture_a03_guard_numero_fiscale_upd_dlt, BEFORE UPDATE OR DELETE, WHEN (OLD.numero IS NOT NULL). Contesto: fattura_id, registro_id, anno, serie, numero, colonne (solo UPDATE), bersaglio.';
 ```
 
 </div>

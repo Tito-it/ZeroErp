@@ -11,6 +11,7 @@
 import { h } from 'vue'
 import { displayDate, displayTimestamp } from '../utils/date'
 import { formatCurrency, formatNumber } from '../utils/format'
+import AllegatiSpia from './AllegatiSpia.vue'
 import NaturaDocTag from './NaturaDocTag.vue'
 import PredefinitoSegno from './PredefinitoSegno.vue'
 import SiNoTag from './SiNoTag.vue'
@@ -47,9 +48,15 @@ const CAMPO_GEMELLO_NATURA_DOC = 'natura_doc_codice_interno'
 //    predefinita (magazzino, modello di documento, billing account
 //    dell'emittente) e' il BB `PredefinitoSegno`, la puntina sulla sola riga
 //    scelta. Non e' `yesno`: quello scrive «No» su ogni altra riga.
+// ⭐ `allegati` (2026-12-21, ok Tid): un conteggio di allegati e' il BB
+//    `AllegatiSpia`, la graffetta col numero; a zero niente. Oggi la colonna
+//    «Allegati» della lista delle mail (`allegati_count`).
 function formatValue(value, formato, tipoDato, data = null) {
   if (formato === 'predefinito') {
     return h(PredefinitoSegno, { value })
+  }
+  if (formato === 'allegati') {
+    return h(AllegatiSpia, { numero: value })
   }
   if (formato === 'yesno' || (!formato && tipoDato === 'boolean')) {
     return h(SiNoTag, { value })
@@ -97,7 +104,7 @@ export function testoCella(col, data, cellSlot = null) {
   if (cellSlot) return null
   if (col.formato === 'yesno' || (!col.formato && col.tipo_dato === 'boolean')) return null
   // Un Tag o un segno, non testo: come `yesno`.
-  if (col.formato === 'natura_doc' || col.formato === 'predefinito') return null
+  if (col.formato === 'natura_doc' || col.formato === 'predefinito' || col.formato === 'allegati') return null
   const value = data?.[col.campo_sorgente]
   if (value == null) return null
   const testo = formatValue(value, col.formato, col.tipo_dato)

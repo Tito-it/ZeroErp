@@ -35,17 +35,19 @@ _LOOKUP_WHERE = """
               AND (ba.valido_al IS NULL OR ba.valido_al >= %s::date)
             )
           )
-      AND (
-            %s::bigint[] IS NULL
-         OR script.fn_check_ba_visible_for_emittenti(ba.id, %s::bigint[])
-          )
+      AND script.fn_scope_ef_perimetro(
+            %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
 """
-# Scope emittente (ultimo AND sopra): delega alla fn canonica (mapping
-# specifico, oppure gestore default SOLO se il BA non ha alcun mapping).
-# La vecchia subquery inline era piu' lasca (`... OR efba.is_default = true`
-# senza il guard "BA non mappato"): col gestore default in scope mostrava
-# anche BA mappati ad altri emittenti (fix 2026-07-13; la RLS, che usa la
-# stessa fn, gia' filtrava correttamente — qui e' defense-in-depth).
+# Scope emittente (ultimo AND sopra): la STESSA composizione della policy dei
+# billing account — il perimetro confrontato con l'emittente del BA
+# (`script.fn_get_ba_emittente_sr_id`, la regola del conto) da
+# `script.fn_scope_ef_perimetro`, che porta la convenzione del perimetro:
+# NULL = tutti, vuoto = nessuno, BA senza emittente = false. UN parametro.
+# ⛔ Fino al 2026-12-24 passava da `script.fn_check_ba_visible_for_emittenti`,
+#    dove NULL vuol dire «nessuno»: il ramo «tutti» andava riscritto a mano
+#    davanti a ogni chiamata (B-2/B-12 di brief-db-revisione-script).
+# ⚠️ Il filtro RESTA sopra la RLS della tabella: e' la regola di api.md
+#    §Enforcement RLS per le liste di testata di `anagrafiche`.
 
 # Scopo: JOIN comuni a count e data del lookup BA.
 _LOOKUP_FROM = """
@@ -132,7 +134,7 @@ class BillingAccountRepository:
             search_pattern, search_pattern, search_pattern, search_pattern,
             utility_id, utility_id,
             effective_valid_at, effective_valid_at, effective_valid_at,
-            scope_array, scope_array,
+            scope_array,
         ]
 
         count_sql = f"""

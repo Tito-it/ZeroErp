@@ -45,18 +45,23 @@ Permessi (defense-in-depth):
 | CRUD preset (`/admin/liste/{id}/preset/`, `/admin/preset/{id}/`, `/admin/preset/{id}/colonne/`) | azione `ui_preset_manage` |
 | CRUD permessi colonna (`/admin/liste/{id}/permessi/`, `/admin/permessi/`, `/admin/permessi/{id}/`) | azione `ui_permesso_manage` |
 
+**Perimetro d'azienda** (dal 2026-12-25). Il preset di ambito `emittente_fiscale` lo legge e lo scrive
+solo chi vede quell'azienda (`PermissionResolver.get_emittenti_pk_ids`): per gli altri non esce
+dall'elenco né dal conteggio, l'id risponde `404 E_UI_PRESET_NON_TROVATO`, e crearne uno è
+`400 E_UI_PRESET_VALIDAZIONE` sul campo `emittente_fiscale_id`. I preset di sistema e di ruolo, e i
+permessi di colonna, sono globali: li governa la sola azione.
+
 Le 2 azioni di processo (`ui_preset_manage`, `ui_permesso_manage`) sono
 seedate in `config.azioni_processo` con area `config` (id `9`). Decisione
 operativa 2B (2026-05-07): nessun profilo riceve di default le 2 azioni —
-SUPER_ADMIN bypassa via `script.fn_is_super_admin`, il super-admin
+il SUPER_ADMIN le ha dal DB (`script.fn_check_azione_processo`), e
 abilita manualmente le azioni sui profili `REPARTO_*` da Amm. Software.
 
 Il check OR-azioni del Select header (`_require_any_action` in
 `views_admin.py`) riusa la cache permessi della richiesta via
 `cache_permessi_richiesta(request)` (il context manager che legge quella di
 `ZeroERPPermission`), per evitare round-trip DB ridondanti
-(`is_super_admin` + 2 `check_azione`). Il superuser Django
-(`user.is_superuser`) salta il controllo prima ancora di aprire la cache.
+(2 `check_azione`). Nessuna scorciatoia per il SUPER_ADMIN.
 
 ---
 

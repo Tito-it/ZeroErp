@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_rettifica_riga_listino(p_listino_riga_id, p_prezzo, p_motivo)`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 23 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -41,7 +41,7 @@ il verbo, resta rifiutata: il motivo e la traccia non si saltano.
 ### Sicurezza
 
 `SECURITY DEFINER` con `search_path` bloccato; il perimetro lo dice
-`script.fn_scope_ef_whitelist_via_listino_versione`. Il permesso d'area resta al backend. EXECUTE
+`script.fn_scope_ef_via` (modo `listino_versione`). Il permesso d'area resta al backend. EXECUTE
 solo all'applicazione.
 
 ---

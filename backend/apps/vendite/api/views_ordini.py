@@ -30,6 +30,7 @@ from apps.core.api.payload_validators import (
 )
 from apps.core.api.success_responses import success_response
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.payload_helpers import PayloadValidator
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
 from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
 from apps.vendite.api._list_filters_helpers import extract_doc_list_filters
@@ -127,6 +128,9 @@ _ORDINE_LISTA_RESPONSE = inline_serializer(
     fields={"data": serializers.ListField(child=serializers.DictField())},
 )
 
+_V_EVASIONE = PayloadValidator(validation_code="E_DDT_VALIDAZIONE")
+
+
 # Scopo: normalizza le `righe` da evadere dal body di genera-ddt. Assente/null =
 #        tutto il residuo dell'ordine (None). Lista vuota = errore esplicito: NON
 #        deve degradare silenziosamente a "tutto" (un client che intende "nessuna
@@ -160,7 +164,7 @@ def _parse_righe_evasione(
         )
         assert isinstance(r, dict)
         out.append({
-            "ordine_riga_id": int(r["ordine_riga_id"]),
+            "ordine_riga_id": _V_EVASIONE.require_positive_int(r, "ordine_riga_id"),
             "qta_da_evadere": r.get("qta_da_evadere"),
         })
     return out

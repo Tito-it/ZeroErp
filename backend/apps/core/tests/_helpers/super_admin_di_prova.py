@@ -3,9 +3,9 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Il SUPER_ADMIN per la catena dei permessi in un test senza DB: il
-#        patch di `PermissionResolver.is_super_admin` a `True` e di
-#        `PermissionResolver.get_livello_oggetto` a `TUTTO`, da usare come
-#        decoratore (di metodo o di classe) o come context manager. Va con
+#        patch di `PermissionResolver` con le risposte che il DB da' a lui
+#        (privilegio, veste OPERATORE, `TUTTO` su aree e oggetti, ogni azione),
+#        da usare come decoratore (di metodo o di classe) o come context manager. Va con
 #        l'utente di `operatore_di_prova`.
 # Note: ⭐ Regola del 2, ok Tid 2026-11-24 (D-J di
 #       brief-db-porte-aperte-dalla-sola-guc §4.7). Il superuser Django non
@@ -13,10 +13,11 @@
 #       catena con un `Mock()` nudo, il cui `is_superuser` e' vero: super
 #       admin senza dirlo. Ora il test lo DICHIARA, nel solo modo che la catena
 #       conosce.
-#       ⭐ Il livello sull'oggetto (regola del 2, ok Tid 2026-12-11): i controlli
-#       nel corpo (`oggetto_concede`, `richiedi_livello_oggetto`) non passano dal
-#       bypass della catena, chiedono il livello al DB, e li' il SUPER_ADMIN ha
-#       `TUTTO` (`script.fn_resolve_livello_oggetto`). Il finto risponde uguale.
+#       ⭐ La catena non ha una scorciatoia per il SUPER_ADMIN (ritirata il
+#       2026-12-21): chiede livelli e azioni al DB come per tutti, e li' lui ha
+#       `TUTTO` e ogni azione accesa. Il finto risponde uguale. ⚠️ Un'area spenta
+#       o fuori catalogo il DB la nega anche a lui: quel caso si prova sul DB
+#       vero, non con questo finto.
 #       ⚠️ Patch con `new`, non con `return_value`: il decoratore non aggiunge
 #       un argomento al test, e la firma dei metodi resta quella di prima.
 #       ⚠️ Una funzione che rende un patch NUOVO a ogni uso: un `_patch`
@@ -34,7 +35,7 @@ from unittest.mock import _patch, patch
 from apps.core.services.permissions_resolver import PermissionResolver
 
 
-def _sempre_super_admin(*_args: Any, **_kwargs: Any) -> bool:
+def _sempre_si(*_args: Any, **_kwargs: Any) -> bool:
     return True
 
 
@@ -42,11 +43,18 @@ def _sempre_tutto(*_args: Any, **_kwargs: Any) -> str:
     return "TUTTO"
 
 
+def _sempre_operatore(*_args: Any, **_kwargs: Any) -> str:
+    return "OPERATORE"
+
+
 # Scopo: il patch che fa rispondere SUPER_ADMIN a ogni utente del test, con
-#        `TUTTO` su ogni oggetto.
+#        `TUTTO` su aree e oggetti e ogni azione concessa.
 def super_admin_di_prova() -> _patch[Any]:
     return patch.multiple(
         PermissionResolver,
-        is_super_admin=_sempre_super_admin,
+        is_super_admin=_sempre_si,
+        get_ruolo_applicativo=_sempre_operatore,
+        get_livello_area=_sempre_tutto,
         get_livello_oggetto=_sempre_tutto,
+        check_azione=_sempre_si,
     )

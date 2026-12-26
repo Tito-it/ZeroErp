@@ -13,6 +13,7 @@ Indice test eseguiti:
 4) TestApiTaskRegistry.test_task_registry_200 — lista task
 5) TestApiTaskImplementations.test_task_implementations_200 — lista implementazioni
 6) TestApiJobRuns.test_job_runs_200 — lista esecuzioni
+7) TestGiornaliRiservati.test_i_giornali_sono_del_super_admin — L-2, D-VS-10
 6-bis) TestApiJobRuns.test_job_runs_passa_la_corsia — processo e jobname al service
 """
 
@@ -161,3 +162,17 @@ class TestApiJobRuns(TestCase):
         kwargs = mock_fn.call_args.kwargs
         self.assertEqual(kwargs["processo_codice"], "draina_coda_lavori")
         self.assertEqual(kwargs["jobname"], "draina_coda_lavori")
+
+
+class TestGiornaliRiservati(TestCase):
+
+    # Scopo: L-2 — i due giornali nominano ogni azienda: li legge solo chi
+    #        amministra. Il catalogo dei task resta dell'area `core`.
+    def test_i_giornali_sono_del_super_admin(self):
+        from apps.core.api.permissions import IsAdminZeroERP, ZeroERPPermission
+        from apps.core.api.views_tracciamento import ApiAuditLog, ApiJobRuns, ApiTaskRegistry
+
+        for vista in (ApiAuditLog, ApiJobRuns):
+            with self.subTest(vista=vista.__name__):
+                self.assertEqual(vista.permission_classes, [IsAdminZeroERP])
+        self.assertIn(ZeroERPPermission, ApiTaskRegistry.permission_classes)

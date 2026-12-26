@@ -22,6 +22,9 @@ DECLARE
     v_uso  anagrafiche.soggetti_ruoli_conti_bancari.uso%TYPE
            := UPPER(TRIM(COALESCE(p_uso, 'GENERICO')));
 BEGIN
+    -- Un ruolo nascosto non e' un ruolo senza conti: niente ripiego.
+    PERFORM script.fn_guard_ruolo_in_perimetro(p_soggetto_ruolo_id, 'script.fn_get_conto_bancario_predefinito');
+
     -- FASE A: uso richiesto
 
     -- 1) Ruolo + istanza specifica + uso richiesto
@@ -96,7 +99,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_conto_bancario_predefinito(p_soggetto_ruolo_id bigint, p_uso character varying, p_istanza_utility_id bigint)
-IS 'Selezione conto bancario con cascata 7 livelli (istanza_utility_id): ruolo+istanza+uso, ruolo+generico+uso, soggetto+uso, poi fallback GENERICO.';
+IS 'Selezione conto bancario con cascata 7 livelli (istanza_utility_id): ruolo+istanza+uso, ruolo+generico+uso, soggetto+uso, poi fallback GENERICO. Un ruolo che chi chiama non vede: E_SOGGETTO_RUOLO_NON_TROVATO (script.fn_guard_ruolo_in_perimetro), mai il ripiego sul soggetto.';
 ```
 
 </div>

@@ -17,6 +17,8 @@ import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { useEmittenteFiscaleField } from '../../core/composables/useEmittenteFiscaleField'
 import { DRAWER_WIDTH, MANAGE_ICONS, DATE_FORMAT } from '../../core/constants'
 import { parseIsoDate, toDateString } from '../../core/utils/date'
+import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
+import { tipoAnteprima } from '../../core/utils/anteprimaFile'
 import { downloadBlob } from '../../core/utils/download'
 import { useParameterDefaults } from '../../core/composables/useParameterDefaults'
 import { paramInt } from '../../core/utils/parameterCast'
@@ -191,6 +193,15 @@ function formatFileSize(bytes) {
   if (value < 1024) return `${value} B`
   if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`
   return `${(value / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// Il file da vedere (`AnteprimaFileDialog`); `null` = dialog chiuso.
+const fileDaVedere = ref(null)
+function vediAsset() {
+  fileDaVedere.value = {
+    nome: form.value.file_name,
+    carica: () => store.download(props.recordId),
+  }
 }
 
 async function handleDownloadAsset() {
@@ -388,6 +399,16 @@ async function handleSave() {
               </small>
             </div>
             <Button
+              v-if="tipoAnteprima(form.file_name, form.mime_type)"
+              :icon="MANAGE_ICONS.INSPECT"
+              :label="t('core.anteprima_file.vedi')"
+              size="small"
+              severity="secondary"
+              outlined
+              class="app-escape"
+              @click="vediAsset"
+            />
+            <Button
               :icon="MANAGE_ICONS.DOWNLOAD"
               :label="t('config.modelli_documenti.asset.download_file')"
               size="small"
@@ -409,6 +430,8 @@ async function handleSave() {
         {{ t('config.modelli_documenti.asset.edit_metadati_only_hint') }}
       </Message>
     </div>
+
+    <AnteprimaFileDialog v-model:file="fileDaVedere" />
   </AppDrawer>
 </template>
 

@@ -29,6 +29,7 @@ Indice test (1..8):
 import json
 from unittest.mock import Mock, patch
 
+from apps.anagrafiche.tests.api._ruolo_visibile import ruolo_del_path
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
 _AUTH = "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate"
@@ -47,6 +48,7 @@ class PermessiFigliApiTests(JwtMockedApiTest):
 
     def setUp(self) -> None:
         super().setUp()
+        ruolo_del_path(self)
         # Un operatore con TUTTO ovunque; ogni test abbassa i figli che prova.
         self.livelli: dict[tuple[str, str], str] = {}
         utente = Mock(id=7, pk=7, is_authenticated=True, is_superuser=False)

@@ -45,7 +45,7 @@ BEGIN
     -- Il magazzino, nel perimetro di chi agisce (DEFINER: il predicato della policy).
     IF NOT EXISTS (SELECT 1 FROM magazzino.magazzini m
                     WHERE m.id = p_magazzino_id AND m.attivo
-                      AND script.fn_scope_ef_whitelist_via_magazzino(v_utente, m.id)) THEN
+                      AND script.fn_scope_ef_via(v_utente, 'magazzino', m.id)) THEN
         PERFORM script.fn_log_and_raise_error('magazzino', 'magazzino.fn_apri_blocco',
             'E_MAG_MAGAZZINO_NON_VALIDO',
             jsonb_build_object('detail', 'magazzino inesistente, spento o fuori perimetro',

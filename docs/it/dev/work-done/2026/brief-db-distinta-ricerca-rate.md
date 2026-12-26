@@ -23,7 +23,7 @@
 > i numeri dalla **base unica dei saldi**, e si guarda il **residuo**.
 >
 > **Sede.** Piano DB qui (§4). Per BE e FE **solo l'elenco** (§5, §6): il piano
-> è in [piano-be-fe-distinta-ricerca-rate.md](../../work-in-progress/piano-be-fe-distinta-ricerca-rate.md).
+> è in [piano-be-fe-distinta-ricerca-rate.md](piano-be-fe-distinta-ricerca-rate.md).
 >
 > **Stato:** ✅ **CHIUSO il 2026-09-18** — riquadro «CHIUSO» qui sotto: DB
 > applicato, committato e mergiato con CI verde (suite pgTAP compresa), BE/FE
@@ -49,7 +49,7 @@
 > **Lato BE/FE**: A, B, C, D, P-6, P-7, la chiave `ha_distinte` e i quattro
 > rilievi in-app del 18-09 sono mergiati (PR #1606, #1607, #1608 — CI verde su
 > #1607, #1608 in corsa al momento della chiusura). Il consuntivo per pezzo è nel
-> [piano gemello §0-bis](../../work-in-progress/piano-be-fe-distinta-ricerca-rate.md).
+> [piano gemello §0-bis](piano-be-fe-distinta-ricerca-rate.md).
 >
 > ✅ **Chiuso nello stesso giro**: la riga in `lista_preset_colonna` per la 767
 > che la 766 aveva e lei no — `52,767,18,t,f`, accanto alla sorella (15) e
@@ -66,7 +66,7 @@
 > | 🔵 **Q-4** — «nel picker solo le definitive, inviate a SDI» (Tid, 18-09, «faremo poi»). È un predicato di dominio — *su quale documento si può registrare un incasso?* — e la sede è **una**, a DB, letta dalla lista **e** dal guard della riga: oggi `trgfn_vendite_contabili_righe_guard_rata` non chiede lo stato del documento, la rata di una bozza si abbina, e `solo_numerate` sul BE è presentazione, non cancello (registro §9, 18-09) | `.codex/PROJECT_CONTEXT.md` §«Aperto — Media priorità»; si apre con la persistenza dell'esito SDI, che è ciò che «inviata» significa |
 > | Il copione §7 (14 righe) **non provato per intero a video**: il picker singolo Tid l'ha esercitato il 18-09 (quattro rilievi, tutti chiusi); la NC nel picker (5) e le righe da rate in modalità multipla (6 → 13, col secondo tempo per riga) sono da confermare | [collaudo-in-app-incassi-distinte-e-sistemazioni.md](../../work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md) §2-bis, righe scritte oggi |
 > | Lo **scadenzario** (brief madre §3.4): ha ora le due cose che gli mancavano — la rotta `GET /pagamenti/rate/` e i seed — più `vw_saldi_rate` (porta 2) e il filtro «solo aperte» sul perimetro. Resta una **pagina** da montare, non un pezzo di DB | [brief madre](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md) §3.4, cantiere suo |
-> | Il piano gemello `piano-be-fe-distinta-ricerca-rate.md` resta in `work-in-progress/`: lo stato in testa dice ancora «A, C, D e l'eredità del 18/09 non committati» mentre sono mergiati. Si chiude **dal suo lato** (`dev/backend-tid`), per non incrociare due rami sullo stesso file (la lezione del 17-09 sulla distinta numerata, `424d3ce89`) | BE/FE |
+> | ✅ Archiviato il 2026-12-21 (Tid), qui accanto. Allora: il piano gemello `piano-be-fe-distinta-ricerca-rate.md` resta in `work-in-progress/`: lo stato in testa dice ancora «A, C, D e l'eredità del 18/09 non committati» mentre sono mergiati. Si chiude **dal suo lato** (`dev/backend-tid`), per non incrociare due rami sullo stesso file (la lezione del 17-09 sulla distinta numerata, `424d3ce89`) | BE/FE |
 > | La voce nel changelog della mappa (fermo al 14-09): tema «incassi — la distinta cerca le rate», con i link ai due brief, insieme ai cantieri chiusi il 17-09 (distinta numerata, BB emittente, magazzino Lotto 1) | `docs/it/dev/mappa-concentrica-changelog.md`, al prossimo giro della mappa |
 
 ---

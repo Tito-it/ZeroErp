@@ -1,0 +1,154 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL DEL DOCUMENTO STAMPATO — lotto G: a chi si propone di scrivere
+#   Brief: brief-db-email-documenti-stampati §3 (D-11), §3-bis (D-25), §5 lotto G.
+#
+# ── ⭐ PERCHE' ───────────────────────────────────────────────────────
+#   Davanti a una stampa da spedire l'operatore deve vedere a chi puo' scriverla: i
+#   contatti di posta della controparte del documento, e quelli delle altre parti che
+#   il documento nomina (il vettore di una bolla, l'agente di un ordine). Chi siano le
+#   parti lo dice il catalogo delle sorgenti; quali contatti valgano lo dice la
+#   cascata dei contatti. Qui si mettono insieme, in una lettura.
+#
+# ── ⚠️ CONTRATTO ────────────────────────────────────────────────────
+#   config.fn_email_destinatari_proposti(documento) rende una riga per contatto con un
+#   indirizzo di posta ordinaria:
+#   · parte: CONTROPARTE, oppure il nome della colonna che il catalogo dichiara fra le
+#     altre parti;
+#   · i contatti sono quelli di script.fn_get_contatti per la parte (il migliore per
+#     ogni tipo di contatto), con l'istanza del conto per la controparte e il reparto
+#     di chi chiama;
+#   · predefinito: il contatto di script.fn_get_contatto_default per quella parte;
+#   · la PEC non si propone;
+#   · il documento che chi chiama non vede: nessuna riga.
+#   INVOKER: i contatti e le parti sono quelli che chi chiama vede.
+#
+# Rollback: la funzione si toglie.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261219-57-create-fn-email-destinatari-proposti-mctit.yaml
+
+  - changeSet:
+      id: 20261219-57-create-fn-email-destinatari-proposti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Nuova config.fn_email_destinatari_proposti: i contatti di posta della controparte e delle
+        altre parti di un documento stampato, col predefinito marcato.
+        Brief: brief-db-email-documenti-stampati, lotto G (D-25).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'config' AND p.proname = 'fn_email_destinatari_proposti';
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname IN ('fn_get_sorgente_controparte_sr_id', 'fn_get_sorgente_altre_parti');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION config.fn_email_destinatari_proposti(
+                  p_documento_generato_id documenti.documenti_generati.id%TYPE)
+              RETURNS TABLE (
+                  parte             text,   -- NUDO: CONTROPARTE o il nome di una colonna dichiarata nel catalogo
+                  soggetto_ruolo_id anagrafiche.soggetti_ruoli.id%TYPE,
+                  contatto_id       anagrafiche.contatti.id%TYPE,
+                  nominativo        anagrafiche.contatti.nominativo%TYPE,
+                  email             anagrafiche.contatti.email%TYPE,
+                  predefinito       boolean -- NUDO: una risposta, nessuna colonna
+              )
+              LANGUAGE plpgsql
+              VOLATILE
+              ROWS 5
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: a chi si propone di scrivere la mail di un documento stampato.
+              -- ⚠️ VOLATILE perche' lo e' la cascata dei contatti che legge: non scrive niente.
+              DECLARE
+                  v_chi   text := 'config.fn_email_destinatari_proposti';  -- un nome: nessuna colonna
+                  v_tipo  documenti.documenti_generati.sorgente_tipo_id%TYPE;
+                  v_id    documenti.documenti_generati.sorgente_id%TYPE;
+                  v_uid   documenti.documenti_generati.sorgente_uid%TYPE;
+                  v_uo    config.unita_organizzative.id%TYPE;
+              BEGIN
+                  SELECT d.sorgente_tipo_id, d.sorgente_id, d.sorgente_uid
+                    INTO v_tipo, v_id, v_uid
+                    FROM documenti.documenti_generati d
+                   WHERE d.id = p_documento_generato_id;
+
+                  IF NOT FOUND THEN
+                      RETURN;   -- il documento non c'e' o non si vede: nessuna proposta
+                  END IF;
+
+                  v_uo := script.fn_get_uo_id_for_user(script.fn_utente_di_sessione(v_chi));
+
+                  RETURN QUERY
+                  WITH parti AS (
+                      -- La controparte, col suo conto quando il documento lo ha: l'istanza
+                      -- dei contatti sta sul conto.
+                      SELECT 'CONTROPARTE'::text AS parte, 0 AS ordine,
+                             c.soggetto_ruolo_id, c.billing_account_id
+                        FROM script.fn_get_sorgente_controparte_sr_id(v_tipo, v_id, v_uid) c
+                       WHERE c.soggetto_ruolo_id IS NOT NULL
+                      UNION ALL
+                      -- Le altre parti che il catalogo dichiara per quel tipo di documento.
+                      SELECT a.colonna::text, 1,
+                             a.soggetto_ruolo_id, NULL::bigint
+                        FROM script.fn_get_sorgente_altre_parti(v_tipo, v_id, v_uid) a
+                       WHERE a.soggetto_ruolo_id IS NOT NULL
+                  ),
+                  risolte AS (
+                      SELECT p.parte, p.ordine, p.soggetto_ruolo_id, sr.soggetto_id, ba.istanza_utility_id
+                        FROM parti p
+                        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = p.soggetto_ruolo_id
+                        LEFT JOIN anagrafiche.billing_account ba ON ba.id = p.billing_account_id
+                  )
+                  SELECT r.parte,
+                         r.soggetto_ruolo_id,
+                         k.id,
+                         k.nominativo,
+                         k.email,
+                         COALESCE(k.id = pd.id, false)
+                    FROM risolte r
+                   CROSS JOIN LATERAL script.fn_get_contatti(
+                                  r.soggetto_id, r.soggetto_ruolo_id, r.istanza_utility_id, NULL, v_uo) k
+                    LEFT JOIN LATERAL (
+                                  SELECT x.id
+                                    FROM script.fn_get_contatto_default(
+                                             r.soggetto_id, r.soggetto_ruolo_id, r.istanza_utility_id, NULL, v_uo) x
+                              ) pd ON true
+                   WHERE NULLIF(btrim(k.email), '') IS NOT NULL
+                   ORDER BY r.ordine, r.parte, COALESCE(k.id = pd.id, false) DESC, k.id;
+              END
+              $function$;
+
+              REVOKE ALL ON FUNCTION config.fn_email_destinatari_proposti(documenti.documenti_generati.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION config.fn_email_destinatari_proposti(documenti.documenti_generati.id%TYPE) TO zeroerp_app;
+
+              COMMENT ON FUNCTION config.fn_email_destinatari_proposti(documenti.documenti_generati.id%TYPE) IS
+                  'Lettura: a chi si propone di scrivere la mail di un documento stampato. Una riga per contatto con un indirizzo di posta ordinaria: parte (CONTROPARTE, oppure il nome della colonna che config.sorgenti dichiara fra le altre parti del documento, come il vettore di una bolla), soggetto_ruolo_id della parte, contatto_id, nominativo, email, predefinito. La controparte e il suo conto vengono da script.fn_get_sorgente_controparte_sr_id, le altre parti da script.fn_get_sorgente_altre_parti: nessun elenco di documenti scritto qui. I contatti sono quelli di script.fn_get_contatti per la parte (il migliore per ogni tipo di contatto), con l''istanza del conto per la controparte e il reparto di chi chiama; predefinito e'' vero sul contatto di script.fn_get_contatto_default. La PEC non si propone. Prima la controparte, col predefinito in testa. Il documento che non esiste o che chi chiama non vede: nessuna riga; un documento senza controparte ne'' altre parti: nessuna riga. INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_email_destinatari_proposti(documenti.documenti_generati.id%TYPE);

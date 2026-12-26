@@ -1,0 +1,2742 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PERIMETRO DAL BUILDING BLOCK: VENDITE, IL LOTTO E LA FATTURA
+#   Brief: brief-db-revisione-script §5.3 (Q-S-1, passo 1; D-PE-1 … D-PE-5, Tid 2026-12-23).
+#
+#   «L'utente vede l'emittente di questa chiave?» ha un nome solo,
+#   script.fn_scope_ef_via(utente, modo, valore), nato in 20261223-77. Qui passano al BB
+#   10 chiamate a un adattatore script.fn_scope_ef_whitelist_via_* e 1 composizioni scritte sul posto
+#   (fn_check_user_emittente_scope sopra fn_resolve_emittente_fiscale_id).
+#   Con loro escono 8 involucri COALESCE(…, false): il BB non risponde mai
+#   NULL, e lo prova il suo pgTAP (script/test-fn-scope-ef-via-v1).
+#   Nessuna regola cambia: stessi modi, stessi rifiuti, stessi codici. Dove il COMMENT
+#   nominava l'adattatore, nomina il BB e il modo.
+#
+#   Corpo: il vivo di dbdev, cambiato nei soli punti detti. Testata: l'ultimo changeSet
+#   che la dichiara, con i suoi %TYPE e le sue clausole (SECURITY, SET, COST, ROWS).
+#     vendite.fn_cambia_stato_lotto  (testata: 20261216-07; COMMENT)
+#     vendite.fn_lotto_proietta_stato_step  (testata: 20261123-24; COMMENT)
+#     vendite.fn_fattura_proietta_stato  (testata: 20261123-24; COMMENT)
+#     vendite.fn_riporta_lotto_a_draft  (testata: 20261222-20)
+#     vendite.fn_annulla_lotto_da_draft  (testata: 20261222-19)
+#     vendite.fn_elimina_fattura_da_lotto  (testata: 20261222-21)
+#     vendite.fn_escludi_documento_da_giro  (testata: 20261125-18)
+#     vendite.fn_applica_cancellazione_fondo_fattura  (testata: 20261215-05)
+# La rollback rimette corpo e COMMENT che il changeSet ha trovato (vivo di dbdev).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261223-83-update-perimetro-dal-bb-lotto-e-fattura-mctit.yaml
+
+  - changeSet:
+      id: 20261223-83-update-perimetro-dal-bb-lotto-e-fattura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il perimetro dell'operatore su una chiave si chiede a script.fn_scope_ef_via: 8 funzioni di
+        vendite lasciano gli adattatori via_* e la composizione scritta sul posto. Comportamento invariato.
+        Brief: brief-db-revisione-script §5.3, Q-S-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_lotto(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE,
+                  p_stato    config.stati_doc_fiscale.codice_interno%TYPE)
+               RETURNS TABLE(lotto_id vendite.fatturazione_lotti.id%TYPE,
+                             stato_da config.stati_doc_fiscale.codice_interno%TYPE,
+                             stato_a  config.stati_doc_fiscale.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_stato_da_id vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_stato_a_id  config.stati_doc_fiscale.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo dei passaggi manuali dello stato fiscale
+                  --   di un lotto (modello del documento: prima riga comune,
+                  --   scrittura comune). La matrice la giudica il guard di
+                  --   transizione, all'UPDATE.
+                  -- Ritorna: lotto_id, stato_da, stato_a (codice_interno).
+                  -- rev 2026-10-27 (20261027-08, brief-modello-documento-
+                  --   vendita §15): nasce.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_lotto');
+
+                  -- 1. Parametri.
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_lotto_id', p_lotto_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_lotto',
+                          'p_lotto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. Il lotto FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.fatturazione_lotti l
+                    WHERE l.id = p_lotto_id
+                      AND script.fn_scope_ef_via(v_utente, 'lotto', l.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_LOTTO_NON_TROVATO', jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  SELECT l.stato_doc_fiscale_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.fatturazione_lotti l
+                    JOIN config.stati_doc_fiscale s ON s.id = l.stato_doc_fiscale_id
+                   WHERE l.id = p_lotto_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.fatturazione_lotti'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('p_nuovo_stato', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.fatturazione_lotti'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica la matrice; la coerenza lotto <-> fatture le
+                  --    fatture.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
+                                                     p_lotto_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_lotto_id, v_stato_da, p_stato;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_cambia_stato_lotto(bigint, character varying) IS
+                'VERBO dei passaggi manuali dello stato fiscale di un lotto di fatturazione (modello del documento): riporta in bozza (EMESSA -> DRAFT) e annullo della bozza (DRAFT -> ANNULLATA), chiamato in fondo dalle madri vendite.fn_riporta_lotto_a_draft e vendite.fn_annulla_lotto_da_draft, che fanno la pulizia. Numera (EMESSA -> DEFINITIVA) e'' una riga manuale (il pulsante e il permesso), ma lo stato lo scrive il giro della pipeline con vendite.fn_lotto_proietta_stato_step. Permesso: dalla riga del passaggio (config.stati_doc_fiscale_transizioni.azione_processo_codename: numera_fatture_lotti su numera e riporta in bozza; nessuna azione sull''annullo della bozza) con script.fn_guard_passaggio, prima di ogni scrittura (lo stato che il lotto ha gia'': E_DOC_GIA_NELLO_STATO; un passaggio di processo chiesto a mano: E_DOC_PASSAGGIO_DI_PROCESSO). SECURITY DEFINER con search_path bloccato: il lotto si prende FOR UPDATE col perimetro dell''operatore nella WHERE (script.fn_scope_ef_via, modo lotto; fuori perimetro E_LOTTO_NON_TROVATO, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo); il guard di transizione (vendite.trgfn_fatturazione_lotti_guard_stato) giudica la matrice e il fermo, la coerenza lotto <-> fatture (vendite.trgfn_lotto_fatture_guard_stato_coerente) le fatture: chiamato senza la pulizia della madre, un passaggio con le fatture avanti e'' rifiutato. Ritorna lotto_id, stato_da, stato_a (codice_interno). EXECUTE solo all''applicazione.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_lotto_proietta_stato_step(
+                  p_lotto_id             vendite.fatturazione_lotti.id%TYPE,
+                  p_stato_doc_fiscale_id config.stati_doc_fiscale.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente     config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da   vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_tipo_lotto vendite.fatturazione_lotti.tipo_lotto%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: lo stato fiscale del lotto allo step del giro della
+                  --   pipeline (passaggio di processo, scrittura comune).
+                  -- rev 2026-10-27 (20261027-09, brief-modello-documento-
+                  --   vendita §15): nasce, al posto dell'UPDATE del runner.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_lotto_proietta_stato_step');
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 OR p_stato_doc_fiscale_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_lotto_proietta_stato_step',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_lotto_id', p_lotto_id,
+                                             'p_stato_doc_fiscale_id', p_stato_doc_fiscale_id),
+                          NULL::uuid, 'vendite.fn_lotto_proietta_stato_step',
+                          'p_lotto_id (maggiore di zero) e p_stato_doc_fiscale_id obbligatori');
+                  END IF;
+
+                  -- Il lotto FOR UPDATE, nel perimetro (predicato della policy).
+                  SELECT l.stato_doc_fiscale_id, l.tipo_lotto
+                    INTO v_stato_da, v_tipo_lotto
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = p_lotto_id
+                     AND script.fn_scope_ef_via(v_utente, 'lotto', l.id)
+                     FOR UPDATE OF l;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_lotto_proietta_stato_step',
+                          'E_LOTTO_NON_TROVATO', jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- Lo stato che ha gia': niente da scrivere.
+                  IF v_stato_da IS NOT DISTINCT FROM p_stato_doc_fiscale_id THEN
+                      RETURN;
+                  END IF;
+
+                  -- Lo stato di uno step della pipeline del suo tipo, e non
+                  -- l'iniziale (il ritorno in bozza e' un verbo).
+                  IF NOT EXISTS (
+                         SELECT 1 FROM vendite.fatturazione_pipeline p
+                          WHERE p.attivo IS TRUE
+                            AND p.stato_doc_fiscale_id = p_stato_doc_fiscale_id
+                            AND p.tipo_lotto = v_tipo_lotto)
+                     OR EXISTS (
+                         SELECT 1 FROM config.stati_doc_fiscale s
+                          WHERE s.id = p_stato_doc_fiscale_id
+                            AND s.iniziale IS TRUE) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_lotto_proietta_stato_step',
+                          'E_LOTTO_PARAMETRO_NON_COERENTE',
+                          jsonb_build_object('parametro', 'stato_step',
+                                             'lotto_id', p_lotto_id,
+                                             'tipo_lotto', v_tipo_lotto,
+                                             'stato_da_id', v_stato_da,
+                                             'stato_a_id', p_stato_doc_fiscale_id),
+                          NULL::uuid,
+                          concat('lo stato ', p_stato_doc_fiscale_id,
+                                 ' non e'' uno step della pipeline ', v_tipo_lotto,
+                                 ' (o e'' lo stato iniziale)'),
+                          p_lotto_id::text);
+                  END IF;
+
+                  -- La scrittura comune, attraverso la porta: il guard di
+                  -- transizione giudica la matrice e il fermo.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
+                                                     p_lotto_id, p_stato_doc_fiscale_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_lotto_proietta_stato_step(bigint, bigint) IS
+                'Verbo di PROCESSO dello stato fiscale del lotto: il giro della pipeline porta il lotto nello stato del suo step (lo chiama il runner del backend). Passaggio di processo: lo scrive la causa, con la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga del verbo; il permesso di «numera» si chiede quando l''operatore preme. Regola: lo stato che il lotto ha gia'' = no-op; altrimenti deve essere lo stato di uno step attivo di vendite.fatturazione_pipeline per il tipo del lotto, e non lo stato iniziale del vocabolario (il ritorno in bozza e'' vendite.fn_riporta_lotto_a_draft), o E_LOTTO_PARAMETRO_NON_COERENTE (parametro stato_step). Matrice e fermo li giudica il guard di transizione vendite.trgfn_fatturazione_lotti_guard_stato. SECURITY DEFINER con search_path bloccato: il lotto FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo lotto; fuori perimetro E_LOTTO_NON_TROVATO). Le fatture del lotto le allinea vendite.fn_sync_lotto_fatture_stato. EXECUTE solo all''applicazione.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fattura_proietta_stato(
+                  p_fattura_id           vendite.fatture.id%TYPE,
+                  p_stato_doc_fiscale_id config.stati_doc_fiscale.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente   config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da vendite.fatture.stato_doc_fiscale_id%TYPE;
+                  v_manuale  boolean;  -- la riga del passaggio e' manuale (script.fn_doc_passaggio)
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: lo stato fiscale di una fattura, scritto dalla
+                  --   pipeline che ne e' la causa (passaggio di processo,
+                  --   scrittura comune).
+                  -- rev 2026-10-27 (20261027-10, brief-modello-documento-
+                  --   vendita §15): nasce, al posto degli UPDATE della pipeline.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_fattura_proietta_stato');
+
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 OR p_stato_doc_fiscale_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_fattura_proietta_stato',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_fattura_id', p_fattura_id,
+                                             'p_stato_doc_fiscale_id', p_stato_doc_fiscale_id),
+                          NULL::uuid, 'vendite.fn_fattura_proietta_stato',
+                          'p_fattura_id (maggiore di zero) e p_stato_doc_fiscale_id obbligatori');
+                  END IF;
+
+                  -- La fattura FOR UPDATE, nel perimetro (predicato della policy).
+                  SELECT f.stato_doc_fiscale_id
+                    INTO v_stato_da
+                    FROM vendite.fatture f
+                   WHERE f.id = p_fattura_id
+                     AND script.fn_scope_ef_via(v_utente, 'fattura', f.id)
+                     FOR UPDATE OF f;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_fattura_proietta_stato',
+                          'E_FATTURA_NON_TROVATA', jsonb_build_object('fattura_id', p_fattura_id),
+                          NULL::uuid, p_fattura_id::text);
+                  END IF;
+
+                  -- Lo stato che ha gia': niente da scrivere.
+                  IF v_stato_da IS NOT DISTINCT FROM p_stato_doc_fiscale_id THEN
+                      RETURN;
+                  END IF;
+
+                  -- Un passaggio manuale non e' di processo: non si scrive da qui.
+                  SELECT p.manuale INTO v_manuale
+                    FROM script.fn_doc_passaggio('vendite.fatture'::regclass,
+                                                 v_stato_da, p_stato_doc_fiscale_id) p;
+                  IF v_manuale IS TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_fattura_proietta_stato',
+                          'E_LOTTO_PARAMETRO_NON_COERENTE',
+                          jsonb_build_object('parametro', 'passaggio_manuale',
+                                             'fattura_id', p_fattura_id,
+                                             'stato_da_id', v_stato_da,
+                                             'stato_a_id', p_stato_doc_fiscale_id),
+                          NULL::uuid,
+                          concat('il passaggio ', v_stato_da, ' -> ', p_stato_doc_fiscale_id,
+                                 ' della fattura e'' manuale: non lo scrive la pipeline'),
+                          p_fattura_id::text);
+                  END IF;
+
+                  -- La scrittura comune, attraverso la porta: il guard di
+                  -- transizione della fattura giudica la matrice.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatture'::regclass,
+                                                     p_fattura_id, p_stato_doc_fiscale_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_fattura_proietta_stato(bigint, bigint) IS
+                'Il verbo della FATTURA: lo stato fiscale di una fattura, scritto dalla pipeline che ne e'' la causa. Oggi le righe della fattura in config.stati_doc_fiscale_transizioni (solo_fattura) sono tutte di processo, quindi il verbo e'' di processo: la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga. Regola: lo stato che la fattura ha gia'' = no-op; un passaggio la cui riga e'' manuale (script.fn_doc_passaggio) non si scrive da qui (E_LOTTO_PARAMETRO_NON_COERENTE, parametro passaggio_manuale): e'' di un verbo con la prima riga, che arrivera'' con l''esito SDI; il resto lo giudica il guard di transizione vendite.trgfn_fatture_guard_stato. Chiamanti: vendite.fn_sync_lotto_fatture_stato (la fattura segue il lotto), vendite.fn_numera_fattura_opz_emessa, vendite.fn_close_giornaliero_lotto. SECURITY DEFINER con search_path bloccato: la fattura FOR UPDATE col perimetro dell''operatore (script.fn_scope_ef_via, modo fattura; fuori perimetro E_FATTURA_NON_TROVATA). EXECUTE solo all''applicazione.';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_riporta_lotto_a_draft(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(updated_lotti integer, updated_attivita integer, deleted_fatture integer, deleted_righe integer, riemesse_attivita integer, annullati_task_run integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-10-27 (20261027-14, brief-modello-documento-vendita §15): lo
+              --   stato fiscale lo scrive il verbo del lotto, vendite.fn_cambia_stato_lotto,
+              --   DOPO la pulizia (la porta non lascia passare l'UPDATE): il permesso del
+              --   passaggio dalla sua riga (numera_fatture_lotti, Q-F1). Su un lotto gia'
+              --   nello stato iniziale non c'e' passaggio: si fa la pulizia e basta. Lo
+              --   stato iniziale dal vocabolario (iniziale), non dal letterale 'DRAFT'.
+              -- Scopo: rollback di un lotto PRE-FISCALE verso DRAFT — delega la
+              --        pulizia alla primitiva, azzera lo STATO DI ESECUZIONE del
+              --        lotto (task_run ad ANNULLATO), lo marca come riaperto e
+              --        REGISTRA L'ATTO NEL GIORNALE.
+              --        Il lotto resta vivo e ripartira' dallo step DRAFT.
+              -- Perimetro (RD-1): si torna indietro per QUALSIASI motivo.
+              --        MASSIVO **e** GIORNALIERO, su lotti DRAFT o EMESSA.
+              -- RD-4:  il ripristino delle TABELLE non si scrive qui, e' della
+              --        primitiva. Qui vive lo stato del LOTTO — stato fiscale,
+              --        stato operativo, riaperto_il e stato di esecuzione.
+              -- RD-6:  🔴 i task_run si chiudono ad ANNULLATO, altrimenti
+              --        fn_resolve_lotto_task_execution_mode li vede COMPLETATO e
+              --        risponde SKIP: il lotto riaperto rilancia A VUOTO.
+              -- RD-7 (rev 2026-08-31): 🔴 l'atto entra in vendite.event_log.
+              --        Prima si leggeva solo DI RIMBALZO dai task_run ANNULLATO.
+              -- rev 2026-08-04: le precondizioni NON si scrivono piu' qui.
+              --        Arrivano da script.fn_check_lotto_riportabile_a_draft, la
+              --        stessa che alimenta enabled/reasons di
+              --        script.fn_available_actions_lotto.
+              DECLARE
+                  v_utente               config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da_id          vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_lock_batch_id        vendite.fatturazione_lotti.lock_batch_id%TYPE;
+                  v_draft_id             config.stati_doc_fiscale.id%TYPE;
+                  v_draft_codice         config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_stato_precedente     config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_motivi               jsonb;
+                  v_fatture_ids          BIGINT[];
+                  v_updated_lotti        INTEGER := 0;
+                  v_updated_attivita     INTEGER := 0;
+                  v_deleted_fatture      INTEGER := 0;
+                  v_deleted_righe        INTEGER := 0;
+                  v_riemesse_attivita    INTEGER := 0;
+                  v_annullati_task_run   INTEGER := 0;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   L'ordine e' utente, parametri, lotto nel perimetro, permesso,
+                  --   motivi. Il permesso dipende dallo stato del lotto (la riga del
+                  --   passaggio verso lo stato iniziale), quindi prima si legge il lotto: e'
+                  --   lo stesso ordine di vendite.fn_cambia_stato_lotto.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_riporta_lotto_a_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_riporta_lotto_a_draft', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id), NULL::uuid, 'p_lotto_id obbligatorio e > 0');
+                  END IF;
+
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT script.fn_scope_ef_via(v_utente, 'lotto', p_lotto_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_riporta_lotto_a_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- ⭐ E sulle sue fatture (D-Y a): il modello non lega la fattura
+                  -- all'azienda del lotto (nessun vincolo su fatturazione_lotti_fatture),
+                  -- e la pulizia le cancella tutte. Una sola fuori perimetro e il lotto
+                  -- «non c'e'»: fail-closed, senza dire che cosa contiene.
+                  IF EXISTS (SELECT 1
+                               FROM vendite.fatturazione_lotti_fatture lf
+                              WHERE lf.lotto_id = p_lotto_id
+                                AND NOT script.fn_scope_ef_via(v_utente, 'fattura', lf.fattura_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_riporta_lotto_a_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto con fatture fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- Il lotto, col lucchetto, e il suo stato: da qui il permesso.
+                  SELECT l.stato_doc_fiscale_id INTO v_stato_da_id
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = p_lotto_id
+                     FOR UPDATE;
+
+                  -- Il permesso che l'endpoint controlla (D-X a): l'azione della riga del
+                  -- passaggio, o il livello TUTTO sull'area vendite.
+                  PERFORM vendite.fn_guard_passaggio_lotto(v_utente, v_stato_da_id, script.fn_doc_stato_iniziale_id('vendite.fatturazione_lotti'::regclass));
+
+                  -- PRECONDIZIONI — sede unica. Il check verifica anche
+                  -- l'esistenza del lotto (E_LOTTO_NON_TROVATO) e solleva il
+                  -- codice del PRIMO motivo; il context porta l'elenco completo.
+                  -- ⚠️ Fra i motivi c'e' il guard sul NUMERO della fattura, che
+                  -- e' ridondante rispetto allo stato e va tenuto lo stesso: il
+                  -- danno sarebbe irreversibile, quindi si guarda il fatto e non
+                  -- lo stato che dovrebbe implicarlo.
+                  v_motivi := script.fn_check_lotto_riportabile_a_draft(p_lotto_id);
+                  -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+                  --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_riporta_lotto_a_draft', v_motivi,
+                      p_context_extra => jsonb_build_object('lotto_id', p_lotto_id));
+
+                  -- ⭐ RD-7: si legge anche DA DOVE il lotto sta tornando, ed e'
+                  -- l'unico fatto che dopo l'UPDATE non sarebbe piu' ricostruibile
+                  -- (riaperto_il dice QUANDO, non DA QUALE stato).
+                  -- ⚠️ LEFT JOIN e non INNER: fatturazione_lotti.stato_doc_fiscale_id
+                  -- e' NULLABLE, e un INNER qui non tornerebbe righe azzerando
+                  -- anche v_lock_batch_id.
+                  SELECT fl.lock_batch_id, sdf.codice_interno
+                    INTO v_lock_batch_id, v_stato_precedente
+                    FROM vendite.fatturazione_lotti fl
+                    LEFT JOIN config.stati_doc_fiscale sdf ON sdf.id = fl.stato_doc_fiscale_id
+                   WHERE fl.id = p_lotto_id;
+
+                  -- Lo stato iniziale dal vocabolario (rev 2026-10-27).
+                  SELECT s.id, s.codice_interno INTO v_draft_id, v_draft_codice
+                    FROM config.stati_doc_fiscale s
+                   WHERE s.iniziale IS TRUE AND s.attivo IS TRUE
+                   ORDER BY s.id LIMIT 1;
+                  IF v_draft_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_riporta_lotto_a_draft', 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('stati_doc_fiscale', 'iniziale'), NULL::uuid, 'stato iniziale del vocabolario fiscale non configurato');
+                  END IF;
+
+                  SELECT array_agg(lf.fattura_id) INTO v_fatture_ids
+                    FROM vendite.fatturazione_lotti_fatture lf WHERE lf.lotto_id = p_lotto_id;
+                  IF v_fatture_ids IS NULL THEN v_fatture_ids := ARRAY[]::BIGINT[]; END IF;
+
+                  -- Concorrenza (punto E): dopo TUTTE le guard, com'e' convenzione —
+                  -- una chiamata invalida non deve serializzare gli altri. Forma a
+                  -- DUE argomenti, entrambi int4 (unico overload a due esistente):
+                  -- la chiave passa da hashtext e non da un cast, che esploderebbe
+                  -- oltre i 2 miliardi.
+                  PERFORM pg_advisory_xact_lock(
+                      hashtext('vendite.fn_riporta_lotto_a_draft'),
+                      hashtext(p_lotto_id::text)
+                  );
+
+                  -- Pulizia: tutta della primitiva (RD-4). Il lock_batch_id SI passa,
+                  -- perche' e' un reset GLOBALE del lotto — e' il per-fattura che deve
+                  -- passare NULL (C-22).
+                  SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita
+                    INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(v_fatture_ids, v_lock_batch_id) AS c;
+
+                  -- 🔴 RD-6 — lo stato di esecuzione del lotto.
+                  -- fn_resolve_lotto_task_execution_mode legge l'ULTIMO task_run per
+                  -- (lotto, task, stato_doc): COMPLETATO -> SKIP, ANNULLATO -> RUN.
+                  -- Senza questo passo il lotto riaperto rilancia e i task vengono
+                  -- saltati tutti, in silenzio: nessun errore, nessun task_run nuovo,
+                  -- e il giro sembra riuscito.
+                  -- ⚠️ NON basta `attivo = false`: quella SELECT non filtra su
+                  -- `attivo`. La leva e' l'ESITO, e la funzione per scriverlo esiste
+                  -- gia' — non si inventa un meccanismo nuovo.
+                  -- ⚠️ Si annullano le corse di TUTTI gli step, non solo di DRAFT: il
+                  -- lotto risalira' l'intera catena, e la pulizia ha cancellato tutto
+                  -- cio' che quelle corse avevano prodotto — nessuna deve piu' avere
+                  -- voce sul giro successivo.
+                  WITH da_annullare AS (
+                    SELECT r.id
+                      FROM vendite.fatturazione_lotti_task_runs r
+                     WHERE r.lotto_id = p_lotto_id
+                       AND r.attivo IS TRUE
+                       AND r.task_stato IS DISTINCT FROM 'ANNULLATO'
+                  ), annullati AS (
+                    SELECT vendite.fn_cancel_lotto_task_run(
+                             d.id,
+                             jsonb_build_object('motivo', 'ritorno_a_draft', 'lotto_id', p_lotto_id)
+                           )
+                      FROM da_annullare d
+                  )
+                  SELECT count(*)::INTEGER INTO v_annullati_task_run FROM annullati;
+
+                  -- stato_operativo torna APERTO: il lotto ha di nuovo lavoro da
+                  -- fare. stato_lotto NON si tocca — ha una macchina a stati cablata
+                  -- in Python e da COMPLETATO come da ERRORE l'unica transizione
+                  -- ammessa e' verso IN_ESECUZIONE, che e' quello che fara' il giro
+                  -- successivo.
+                  -- rev 2026-10-27: lo stato fiscale dal verbo del lotto (la porta), il
+                  -- resto con l'UPDATE di sempre.
+                  IF v_stato_precedente IS DISTINCT FROM v_draft_codice THEN
+                      PERFORM 1 FROM vendite.fn_cambia_stato_lotto(p_lotto_id, v_draft_codice);
+                  END IF;
+
+                  UPDATE vendite.fatturazione_lotti
+                     SET stato_operativo      = 'APERTO',
+                         riaperto_il          = now(),
+                         data_update          = now(),
+                         user_update          = current_user
+                   WHERE id = p_lotto_id;
+                  GET DIAGNOSTICS v_updated_lotti = ROW_COUNT;
+
+                  -- 🔴 RD-7 — l'atto entra nel GIORNALE, e ci entra QUI: dopo
+                  -- l'UPDATE, perche' solo adesso i contatori sono definitivi.
+                  -- ⭐ Il payload porta i numeri, e sono la ragione della riga:
+                  -- «riaperto» da solo e' deducibile dai task_run ANNULLATO,
+                  -- «riaperto, e ha cancellato N fatture e M righe» no.
+                  -- ⚠️ severity WARN, non INFO: vw_giornale_entita mappa gia'
+                  -- TASK_RUN ANNULLATO -> WARN, e la causa non puo' stare piu' in
+                  -- basso del proprio effetto, o chi filtra per gravita' vede il
+                  -- sintomo senza il motivo.
+                  -- ⚠️ Non introduce un ramo di fallimento: il trigger di scope
+                  -- deriva l'emittente da fatturazione_lotti, dove la colonna e'
+                  -- NOT NULL, e l'esistenza del lotto e' gia' garantita sopra.
+                  -- ⚠️ correlation_id resta NULL: la riapertura e' un atto
+                  -- dell'operatore, non un passo di un giro di pipeline — non c'e'
+                  -- un run a cui correlarla.
+                  -- ⛔ E il registro e' event_log anche per un motivo di
+                  -- COMPORTAMENTO, non solo di leggibilita': le segnalazioni si
+                  -- compongono da fatture_log UNION fatturazione_lotti_log, e da
+                  -- event_log si legge solo l'ancora PIPELINE_STARTED. Scrivere
+                  -- qui NON aggiunge una segnalazione, quindi non entra nel
+                  -- conteggio su cui il runner decide l'avanzamento: un atto
+                  -- registrato non deve diventare un atto che blocca.
+                  PERFORM vendite.fn_log_event(
+                      p_entity_type    => 'LOTTO',
+                      p_entity_id      => p_lotto_id,
+                      p_event_code     => 'LOTTO_RIAPERTO',
+                      p_severity       => 'WARN',
+                      p_correlation_id => NULL::uuid,
+                      p_payload        => jsonb_build_object(
+                          'stato_precedente',   v_stato_precedente,
+                          'deleted_fatture',    v_deleted_fatture,
+                          'deleted_righe',      v_deleted_righe,
+                          'updated_attivita',   v_updated_attivita,
+                          'riemesse_attivita',  v_riemesse_attivita,
+                          'annullati_task_run', v_annullati_task_run
+                      )
+                  );
+
+                  RETURN QUERY SELECT v_updated_lotti, v_updated_attivita, v_deleted_fatture,
+                                      v_deleted_righe, v_riemesse_attivita, v_annullati_task_run;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_lotto_da_draft(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(updated_lotti integer, updated_attivita integer, deleted_fatture integer, deleted_righe integer, annullati_task_run integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-10-27 (20261027-27): solo commenti; la regola del job e' la matrice
+              --   config.transizioni_stati_lotto_job (vedi «stato_lotto NON SI TOCCA»).
+              -- rev 2026-10-27 (20261027-15, brief-modello-documento-vendita §15): lo
+              --   stato fiscale lo scrive il verbo del lotto, vendite.fn_cambia_stato_lotto,
+              --   dopo la pulizia (la porta non lascia passare l'UPDATE); il passaggio
+              --   non chiede un'azione (Q-F2: basta il permesso sui lotti). Lo stato
+              --   d'annullo dal vocabolario (script.fn_stato_abortito_id), non dal
+              --   letterale 'ANNULLATA'.
+              -- Scopo: rollback tecnico di un lotto in DRAFT — cancella le
+              --        fatture PRE-FISCALI (DRAFT/EMESSA), ripristina le
+              --        attivita' e CHIUDE il lotto portandolo ad ANNULLATA.
+              -- Perimetro (D-L pt.2 + D-T): vale per MASSIVO **e** GIORNALIERO.
+              --        Il vincolo al solo MASSIVO e' caduto quando D-T ha reso
+              --        lecita la transizione DRAFT->ANNULLATA per entrambi.
+              -- rev 2026-09-23 (brief-db-annullamento-chiude-la-vita §9.4):
+              --        l'annullo CHIUDE anche gli ESITI — un lotto annullato e'
+              --        VUOTO. Ogni esito non ancora ESCLUSO passa a ESCLUSO con
+              --        il motivo dell'annullo; il timbro lo mette il trigger.
+              --        ⚠️ Qui la sorella fn_riporta_lotto_a_draft NON va
+              --        imitata, ed e' voluto: lei tiene il lotto vivo e il giro
+              --        dopo riscrive gli esiti; l'annullo non ha un giro dopo.
+              -- rev 2026-09-04 (brief-residuo-fatturabili-e-bandiere-esito-parziale,
+              --        D4): l'annullo CHIUDE anche i task run del lotto, con
+              --        l'esito ANNULLATO. Prima non li nominava affatto, e un
+              --        lotto annullato continuava a comparire fra gli «errori
+              --        vivi» del cruscotto: la CTE task_err di
+              --        vw_dash_competenza_errori prende i run in ERRORE ancora
+              --        attivi e NON guarda lo stato del lotto.
+              --        ⭐ SIMMETRIA con la sorella fn_riporta_lotto_a_draft, che
+              --        fa gia' esattamente questo — stessa primitiva
+              --        (fn_cancel_lotto_task_run), stesso esito, stesso contatore
+              --        di ritorno. Due sorelle non possono comportarsi
+              --        diversamente sulla stessa cosa.
+              --        ⛔ E NON con `attivo = false`, che sembra la strada ovvia:
+              --        la SELECT di fn_resolve_lotto_task_execution_mode non
+              --        filtra su `attivo`, quindi non basterebbe — e' la sorella
+              --        stessa a dirlo nel proprio corpo. Inoltre `attivo` risponde
+              --        gia' a «questo e' il tentativo valido»: caricarlo anche di
+              --        «il lotto non e' piu' in lavorazione» sono due domande su
+              --        un flag solo, e il giorno che dissentono non c'e' scritto
+              --        da nessuna parte quale vince.
+              --        ⚠️ La vista non si tocca: i run cadono da soli, PER ESITO.
+              -- rev 2026-08-04: le precondizioni NON si scrivono piu' qui.
+              --        Arrivano da script.fn_check_lotto_annullabile, la stessa
+              --        che alimenta enabled/reasons di
+              --        script.fn_available_actions_lotto. Il pulsante e la
+              --        funzione non possono piu' divergere.
+              DECLARE
+                  v_utente               config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da_id          vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_lock_batch_id        vendite.fatturazione_lotti.lock_batch_id%TYPE;
+                  v_lotto_codice         vendite.fatturazione_lotti.codice%TYPE;
+                  v_annullata_id         config.stati_doc_fiscale.id%TYPE;
+                  v_annullata_codice     config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_uscita_motivo        vendite.fatturazione_lotti_esiti.uscita_motivo%TYPE;
+                  v_motivi               jsonb;
+                  v_fatture_ids          BIGINT[];
+                  v_updated_lotti        INTEGER := 0;
+                  v_updated_attivita     INTEGER := 0;
+                  v_deleted_fatture      INTEGER := 0;
+                  v_deleted_righe        INTEGER := 0;
+                  v_annullati_task_run   INTEGER := 0;
+                  v_esiti_chiusi         INTEGER := 0;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   L'ordine e' utente, parametri, lotto nel perimetro, permesso,
+                  --   motivi. Il permesso dipende dallo stato del lotto (la riga del
+                  --   passaggio verso lo stato d'annullo), quindi prima si legge il lotto: e'
+                  --   lo stesso ordine di vendite.fn_cambia_stato_lotto.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_lotto_da_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_annulla_lotto_da_draft', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id), NULL::uuid, 'p_lotto_id obbligatorio e > 0');
+                  END IF;
+
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT script.fn_scope_ef_via(v_utente, 'lotto', p_lotto_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_annulla_lotto_da_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- ⭐ E sulle sue fatture (D-Y a): il modello non lega la fattura
+                  -- all'azienda del lotto (nessun vincolo su fatturazione_lotti_fatture),
+                  -- e la pulizia le cancella tutte. Una sola fuori perimetro e il lotto
+                  -- «non c'e'»: fail-closed, senza dire che cosa contiene.
+                  IF EXISTS (SELECT 1
+                               FROM vendite.fatturazione_lotti_fatture lf
+                              WHERE lf.lotto_id = p_lotto_id
+                                AND NOT script.fn_scope_ef_via(v_utente, 'fattura', lf.fattura_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_annulla_lotto_da_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto con fatture fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- Il lotto, col lucchetto, e il suo stato: da qui il permesso.
+                  SELECT l.stato_doc_fiscale_id INTO v_stato_da_id
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = p_lotto_id
+                     FOR UPDATE;
+
+                  -- Il permesso che l'endpoint controlla (D-X a): l'azione della riga del
+                  -- passaggio, o il livello TUTTO sull'area vendite.
+                  PERFORM vendite.fn_guard_passaggio_lotto(v_utente, v_stato_da_id, script.fn_stato_abortito_id('vendite.fatturazione_lotti'::regclass));
+
+                  -- PRECONDIZIONI — sede unica. Il check verifica anche
+                  -- l'esistenza del lotto (E_LOTTO_NON_TROVATO) e solleva
+                  -- il codice del PRIMO motivo; il context porta l'elenco
+                  -- completo, cosi' il BE puo' mostrarli tutti.
+                  v_motivi := script.fn_check_lotto_annullabile(p_lotto_id);
+                  -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+                  --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_annulla_lotto_da_draft', v_motivi,
+                      p_context_extra => jsonb_build_object('lotto_id', p_lotto_id));
+
+                  -- rev 2026-09-23: anche il codice, per il motivo d'uscita degli esiti.
+                  SELECT fl.lock_batch_id, fl.codice
+                    INTO v_lock_batch_id, v_lotto_codice
+                    FROM vendite.fatturazione_lotti fl WHERE fl.id = p_lotto_id;
+
+                  -- Lo stato d'annullo dal vocabolario (rev 2026-10-27, guida del modello §8).
+                  SELECT s.id, s.codice_interno INTO v_annullata_id, v_annullata_codice
+                    FROM config.stati_doc_fiscale s
+                   WHERE s.id = script.fn_stato_abortito_id('vendite.fatturazione_lotti'::regclass);
+                  IF v_annullata_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_annulla_lotto_da_draft', 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('stati_doc_fiscale', 'is_abortito'), NULL::uuid, 'stato d''annullo del vocabolario fiscale non configurato');
+                  END IF;
+
+                  SELECT array_agg(lf.fattura_id) INTO v_fatture_ids
+                    FROM vendite.fatturazione_lotti_fatture lf WHERE lf.lotto_id = p_lotto_id;
+                  IF v_fatture_ids IS NULL THEN v_fatture_ids := ARRAY[]::BIGINT[]; END IF;
+
+                  -- ⚠️ Qui il lock_batch_id SI passa, ed e' corretto: il reset
+                  -- globale deve liberare anche le attivita' agganciate al lotto
+                  -- che non sono mai diventate riga. E' il per-fattura che deve
+                  -- passare NULL (C-22).
+                  SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(v_fatture_ids, v_lock_batch_id) AS c;
+
+                  -- 🔴 D4 — la bandiera si abbassa QUI, e per ESITO.
+                  -- Stessa forma della sorella fn_riporta_lotto_a_draft: si
+                  -- chiudono le corse di TUTTI gli step, non solo di quello
+                  -- fallito. La pulizia qui sopra ha cancellato tutto cio' che
+                  -- quelle corse avevano prodotto — nessuna deve piu' avere voce
+                  -- sul cruscotto, e nemmeno sul giro successivo.
+                  -- ⚠️ `task_stato IS DISTINCT FROM 'ANNULLATO'` tiene fuori le
+                  --    corse gia' chiuse cosi': la funzione resta idempotente, e
+                  --    il contatore dice quante ne ha chiuse DAVVERO questa
+                  --    chiamata, non quante ce n'erano.
+                  WITH da_annullare AS (
+                    SELECT r.id
+                      FROM vendite.fatturazione_lotti_task_runs r
+                     WHERE r.lotto_id = p_lotto_id
+                       AND r.attivo IS TRUE
+                       AND r.task_stato IS DISTINCT FROM 'ANNULLATO'
+                  ), annullati AS (
+                    SELECT vendite.fn_cancel_lotto_task_run(
+                             d.id,
+                             jsonb_build_object('motivo', 'annullo_lotto', 'lotto_id', p_lotto_id)
+                           )
+                      FROM da_annullare d
+                  )
+                  SELECT count(*)::INTEGER INTO v_annullati_task_run FROM annullati;
+
+                  -- ⭐ rev 2026-09-23 — GLI ESITI ESCONO TUTTI. Un lotto annullato
+                  --   e' vuoto: la pulizia qui sopra ha cancellato ogni fattura del
+                  --   giro, quindi nessun esito puo' piu' dire com'e' andato un
+                  --   documento in QUESTO lotto — nemmeno COMPLETED, che direbbe
+                  --   «e' andato bene» su un documento senza fattura.
+                  -- ⭐ ESCLUSO, lo stato che dice gia' «uscito dal giro», con il
+                  --   motivo obbligatorio per CHECK. uscita_quando/uscita_da li
+                  --   scrive trgfn_fatturazione_lotti_esiti_uscita: non qui.
+                  -- ⚠️ `<> 'ESCLUSO'`: chi era gia' uscito tiene il SUO motivo e il
+                  --    suo timbro (e il trigger non li toccherebbe comunque), e la
+                  --    funzione resta idempotente.
+                  v_uscita_motivo := format('Annullo del lotto %s', v_lotto_codice);
+
+                  UPDATE vendite.fatturazione_lotti_esiti e
+                     SET stato_esecuzione = 'ESCLUSO',
+                         uscita_motivo    = v_uscita_motivo
+                   WHERE e.lotto_id = p_lotto_id
+                     AND e.stato_esecuzione <> 'ESCLUSO';
+                  GET DIAGNOSTICS v_esiti_chiusi = ROW_COUNT;
+
+                  -- ⛔ `stato_lotto` NON SI TOCCA (rev 2026-09-07). Fino a oggi questa riga
+                  --   ci scriveva 'COMPLETATO', e sono TRE regole infrante in una:
+                  --     1. la macchina a stati la vietava — allora fn_set_fatturazione_lotto_stato
+                  --        rifiutava ERRORE -> COMPLETATO («da ERRORE solo IN_ESECUZIONE») —
+                  --        e questo UPDATE diretto le passava dietro, quindi il guardiano
+                  --        non vedeva nemmeno la transizione. Dal 2026-10-27 la regola sta
+                  --        nella matrice config.transizioni_stati_lotto_job, applicata a ogni
+                  --        scrittura da trgfn_fatturazione_lotti_guard_stato_job (la funzione
+                  --        e' ritirata, 20261027-07): ERRORE -> COMPLETATO resta vietato;
+                  --     2. la sorella fn_riporta_lotto_a_draft dichiara nel proprio corpo
+                  --        «stato_lotto NON si tocca — ha una macchina a stati cablata», e
+                  --        l'intestazione qui sopra invoca la SIMMETRIA con lei come
+                  --        principio: «due sorelle non possono comportarsi diversamente
+                  --        sulla stessa cosa»;
+                  --     3. e' la stessa cosa che l'intestazione rifiuta due paragrafi sopra
+                  --        per `attivo`: DUE DOMANDE SU UN FLAG SOLO. `stato_lotto` risponde
+                  --        a «com'e' andata l'elaborazione»; che il lotto non sia piu' in
+                  --        lavorazione lo dicono gia' `stato_operativo` e
+                  --        `stato_doc_fiscale_id`, che questa riga scrive.
+                  -- ⭐ E non serviva a niente: il problema degli «errori vivi» lo risolve la
+                  --   chiusura dei task run PER ESITO (rev 2026-09-04), e
+                  --   vw_dash_competenza_errori `stato_lotto` lo PROIETTA soltanto, non ci
+                  --   filtra. Verificato: nessun cancello pretende COMPLETATO su un annullato.
+                  -- ⚠️ E falsificava in ENTRAMBI i casi, non solo sul lotto fallito: uno
+                  --   annullato mentre era IN_ESECUZIONE veniva marcato COMPLETATO, cioe'
+                  --   «la corsa e' finita bene» di un giro interrotto. Effetto misurato il
+                  --   2026-09-07: LTF-0009900, annullato dopo un fallimento,
+                  --   risultava COMPLETATO con una segnalazione critica viva, e accendeva
+                  --   vw_lotti_chiusi_con_gruppi_in_errore — un presidio che dichiara di
+                  --   dover poter restare vuoto.
+                  -- Brief: brief-db-esito-gruppo-lotto §22-§24.
+                  -- rev 2026-10-27: lo stato fiscale dal verbo del lotto (la porta), lo
+                  -- stato operativo con l'UPDATE di sempre.
+                  PERFORM 1 FROM vendite.fn_cambia_stato_lotto(p_lotto_id, v_annullata_codice);
+                  UPDATE vendite.fatturazione_lotti SET stato_operativo = 'CHIUSO', data_update = now(), user_update = current_user WHERE id = p_lotto_id;
+                  GET DIAGNOSTICS v_updated_lotti = ROW_COUNT;
+
+                  -- ⭐ rev 2026-09-23 — L'USCITA SI RACCONTA NEL GIORNALE, come fa
+                  --   fn_escludi_documento_da_giro per il singolo documento. Dopo
+                  --   l'UPDATE: la riga porta lo stato del lotto chiuso. `I`: e' un
+                  --   fatto, non un allarme. Il motivo nel MESSAGGIO, non solo in
+                  --   meta: chi legge il giornale legge il messaggio.
+                  IF v_esiti_chiusi > 0 THEN
+                      PERFORM vendite.fn_log_pipeline_fase(
+                          p_lotto_id,
+                          v_annullata_id,
+                          'ANNULLO_LOTTO',
+                          'I'::char,
+                          format('%s: %s documenti usciti dal giro', v_uscita_motivo, v_esiti_chiusi),
+                          jsonb_build_object('esiti_chiusi',  v_esiti_chiusi,
+                                             'uscita_motivo', v_uscita_motivo));
+                  END IF;
+
+                  RETURN QUERY SELECT v_updated_lotti, v_updated_attivita, v_deleted_fatture, v_deleted_righe, v_annullati_task_run;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_elimina_fattura_da_lotto(
+                  p_lotto_id   vendite.fatturazione_lotti.id%TYPE,
+                  p_fattura_id vendite.fatture.id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(updated_attivita integer, deleted_fatture integer, deleted_righe integer, riemesse_attivita integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: toglie UNA fattura da un lotto PRE-FISCALE, cancellandola,
+              --        senza toccare il lotto ne' le altre fatture.
+              -- RD-7 (2026-08-04): togliere = CANCELLARE. Il modello «reperto»
+              --        (fattura staccata e portata ad ANNULLATA) e' caduto: era
+              --        incoerente che riportare in bozza un lotto INTERO
+              --        cancellasse le sue fatture EMESSA mentre la stessa
+              --        operazione su UNA riga lasciasse un documento vuoto.
+              -- Perimetro: lotto PRE-FISCALE (DRAFT o EMESSA) e fattura
+              --        PRE-FISCALE. Prima si pretendeva il lotto in DRAFT: era
+              --        il perimetro sbagliato, e il caso che conta e' proprio la
+              --        fattura critica dentro un lotto EMESSA.
+              -- Regole: C-22 — alla primitiva si passa `NULL` come
+              --         `p_lock_batch_id`. Passando quello del lotto si
+              --         libererebbero anche le attivita' delle ALTRE fatture.
+              DECLARE
+                  v_utente            config.user_override_azioni.auth_user_id%TYPE;
+                  v_motivi            jsonb;
+                  v_updated_attivita  INTEGER := 0;
+                  v_deleted_fatture   INTEGER := 0;
+                  v_deleted_righe     INTEGER := 0;
+                  v_riemesse_attivita INTEGER := 0;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   Il permesso in prima riga e' l'azione che l'endpoint controlla
+                  --   (reset_lotto_fattura_draft, risposta 3d §4.5); il perimetro lo
+                  --   rimette il verbo su lotto e fattura, prima dei motivi.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_elimina_fattura_da_lotto');
+                  PERFORM script.fn_guard_azione(v_utente, 'reset_lotto_fattura_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_elimina_fattura_da_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id), NULL::uuid, 'p_lotto_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_elimina_fattura_da_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_id', 'valore', p_fattura_id), NULL::uuid, 'p_fattura_id obbligatorio e > 0');
+                  END IF;
+
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT script.fn_scope_ef_via(v_utente, 'lotto', p_lotto_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_elimina_fattura_da_lotto', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- E la fattura: fuori perimetro «non c'e'», con la risposta del criterio
+                  -- per la fattura che non esiste.
+                  IF NOT script.fn_scope_ef_via(v_utente, 'fattura', p_fattura_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_elimina_fattura_da_lotto', 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('detail', 'fattura inesistente o fuori perimetro', 'fattura_id', p_fattura_id),
+                          NULL::uuid, p_fattura_id::text);
+                  END IF;
+
+                  -- PRECONDIZIONI — sede unica. Il check verifica anche
+                  -- l'esistenza di lotto e fattura e solleva il codice del
+                  -- PRIMO motivo; il context porta l'elenco completo, cosi'
+                  -- il BE puo' mostrarli tutti.
+                  v_motivi := script.fn_check_fattura_eliminabile_da_lotto(p_lotto_id, p_fattura_id);
+                  -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+                  --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_elimina_fattura_da_lotto', v_motivi,
+                      p_context_extra => jsonb_build_object('lotto_id', p_lotto_id, 'fattura_id', p_fattura_id));
+
+                  -- C-22: NULL, non il lock_batch_id del lotto.
+                  SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita
+                    INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(ARRAY[p_fattura_id], NULL::uuid) AS c;
+
+                  RETURN QUERY SELECT v_updated_attivita, v_deleted_fatture,
+                                      v_deleted_righe, v_riemesse_attivita;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_escludi_documento_da_giro(
+                  p_lotto_id   vendite.fatturazione_lotti.id%TYPE,
+                  p_gruppo_key vendite.fatturazione_lotti_esiti.gruppo_key%TYPE,
+                  p_motivo     vendite.fatturazione_lotti_esiti.uscita_motivo%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: togliere UN documento dal giro di fatturazione, cosi' che
+              --        il lotto possa ripartire con quelli che restano.
+              -- Ritorna: un consuntivo di cio' che e' stato fatto, perche' il
+              --        chiamante deve poterlo raccontare all'operatore.
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_motivi      jsonb;
+                  v_trascinati  jsonb;
+                  v_fatture     bigint[];
+                  v_fattura_id  vendite.fatture.id%TYPE;
+                  v_cancellate  integer := 0;
+                  v_riemesse    integer := 0;
+                  v_riaperti    integer := 0;
+                  v_esito_riga  RECORD;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   Il permesso in prima riga e' l'azione che l'endpoint controlla
+                  --   (reset_lotto_fattura_draft, risposta 3d §4.5); il perimetro lo
+                  --   rimette il verbo sul lotto. Le fatture del documento le toglie il
+                  --   verbo pubblico vendite.fn_elimina_fattura_da_lotto, con la stessa
+                  --   azione e il perimetro su ogni fattura.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_escludi_documento_da_giro');
+                  PERFORM script.fn_guard_azione(v_utente, 'reset_lotto_fattura_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  -- ── Guard di parametro ────────────────────────────────
+                  -- ⚠️ Il motivo vuoto NON e' una condizione di dominio: il
+                  --    frontend lo rende obbligatorio, quindi se arriva vuoto e'
+                  --    un chiamante rotto. Il CHECK di tabella lo rifiuterebbe
+                  --    comunque, ma con un messaggio che non parla all'operatore.
+                  IF COALESCE(btrim(p_motivo), '') = '' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_escludi_documento_da_giro', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_motivo'),
+                          NULL::uuid, 'p_motivo obbligatorio: un documento che esce senza motivo non e'' spiegabile');
+                  END IF;
+
+                  -- ── Le precondizioni: sede unica, non riscritte qui ───
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT script.fn_scope_ef_via(v_utente, 'lotto', p_lotto_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_escludi_documento_da_giro', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  v_motivi := script.fn_check_documento_escludibile_da_giro(p_lotto_id, p_gruppo_key);
+                  -- ⭐ La coda del primo motivo sta in un posto solo: l'helper legge il
+                  --   codice da `v_motivi -> 0`, ne prende i `valori` per la frase, fonde il
+                  --   `dettaglio` nel contesto e ci mette sempre l'elenco COMPLETO dei motivi
+                  --   (il backend puo' mostrarli tutti anche se la frase ne nomina uno).
+                  -- ⚠️ L'IF e' sparito e NON e' fail-open: l'helper tace su un array vuoto,
+                  --   che e' esattamente la risposta «passa». Su un non-array resta rumoroso.
+                  -- 🔴 Rimessa qui dal 20260909-68: il -22, riscrivendo questa funzione per
+                  --   la riga di giornale, aveva ripristinato la coda a mano — e con essa il
+                  --   difetto che il -11 aveva chiuso (p_gruppo_key al posto dello stato del
+                  --   lotto nella frase di E_LOTTO_NON_PRE_FISCALE).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_escludi_documento_da_giro',
+                      v_motivi,
+                      NULL,          -- nessun campo da accendere: non e' un errore di form
+                      NULL::uuid,
+                      jsonb_build_object('lotto_id',   p_lotto_id,
+                                         'gruppo_key', p_gruppo_key,
+                                         'bersaglio',  jsonb_build_array(
+                                             jsonb_build_object('tipo', 'LOTTO',
+                                                                'id', p_lotto_id::text))));
+
+                  -- ── Chi viene via insieme, PRIMA di cancellare ────────
+                  -- ⚠️ Dopo la cancellazione il legame non c'e' piu': letto qui
+                  --    dopo, direbbe «non trascina nessuno» su un lotto che ha
+                  --    appena riaperto tre documenti.
+                  v_trascinati := script.fn_gruppi_trascinati_da_uscita(p_lotto_id, p_gruppo_key);
+
+                  SELECT COALESCE(array_agg(DISTINCT r.fattura_id), ARRAY[]::bigint[])
+                    INTO v_fatture
+                    FROM script.vw_lotto_documento_righe r
+                   WHERE r.lotto_id = p_lotto_id
+                     AND r.gruppo_key = p_gruppo_key;
+
+                  -- ── Le bozze: si compone la primitiva, non se ne scrive una seconda
+                  -- ⭐ fn_elimina_fattura_da_lotto ha la sua check e la sua
+                  --    semantica gia' decise (RD-7: togliere = cancellare, le
+                  --    attivita' tornano NON_EMESSA). Qui non si duplica niente.
+                  -- ⚠️ Puo' essere piu' di una: le righe di un documento possono
+                  --    finire in bozze diverse.
+                  FOREACH v_fattura_id IN ARRAY v_fatture LOOP
+                      SELECT c.deleted_fatture, c.riemesse_attivita
+                        INTO STRICT v_esito_riga
+                        FROM vendite.fn_elimina_fattura_da_lotto(p_lotto_id, v_fattura_id) AS c;
+                      v_cancellate := v_cancellate + COALESCE(v_esito_riga.deleted_fatture, 0);
+                      v_riemesse   := v_riemesse   + COALESCE(v_esito_riga.riemesse_attivita, 0);
+                  END LOOP;
+
+                  -- ── Il documento esce ────────────────────────────────
+                  -- ⚠️ `uscita_quando` e `uscita_da` NON si scrivono qui: le
+                  --    deriva il trigger dalla GUC. Scriverle sarebbe una seconda
+                  --    sede della stessa regola.
+                  UPDATE vendite.fatturazione_lotti_esiti
+                     SET stato_esecuzione = 'ESCLUSO',
+                         uscita_motivo    = btrim(p_motivo)
+                   WHERE lotto_id = p_lotto_id
+                     AND gruppo_key = p_gruppo_key;
+
+                  -- ── ⭐ L'USCITA SI RACCONTA NEL GIORNALE ──────────────
+                  -- ⛔ Fino al 2026-09-09 l'uscita non lasciava NESSUNA riga di giornale: il
+                  --   timbro stava solo sulla riga dell'esito (uscita_motivo, uscita_quando,
+                  --   uscita_da). Chi guardava la storia del lotto non vedeva che un
+                  --   documento era uscito, ne' perche' — e l'esclusione e' una cosa che si
+                  --   fa apposta, con una motivazione che il CHECK di tabella rende
+                  --   obbligatoria. Un fatto voluto e motivato che il giornale non registra
+                  --   e' esattamente cio' che un giornale non deve fare.
+                  -- ⭐ Status `I`: e' un fatto, non un allarme. E la scelta non e' estetica —
+                  --   dal 2026-09-09 fn_log_pipeline_fase RIFIUTA `W` e `C` su un documento
+                  --   uscito, e accetta le `I` proprio perche' questa riga possa esistere.
+                  -- ⚠️ La `gruppo_key` c'e': senza, la riga sarebbe «del giro» e nessuno
+                  --   potrebbe piu' toglierla ne' capire di chi parla.
+                  -- ⚠️ Il motivo va NEL MESSAGGIO e non solo in meta: chi legge il giornale
+                  --   legge il messaggio, e un motivo che sta solo nel carico e' un motivo
+                  --   che nessuno vede.
+                  PERFORM vendite.fn_log_pipeline_fase(
+                      p_lotto_id,
+                      (SELECT l.stato_doc_fiscale_id FROM vendite.fatturazione_lotti l
+                        WHERE l.id = p_lotto_id),
+                      'USCITA_DAL_GIRO',
+                      'I'::char,
+                      format('Documento %s tolto dal giro: %s', p_gruppo_key, btrim(p_motivo)),
+                      jsonb_build_object('uscita_motivo', btrim(p_motivo)),
+                      NULL,
+                      p_gruppo_key);
+
+                  -- ── I trascinati tornano in coda ─────────────────────
+                  -- ⛔ `PENDING`, non `ESCLUSO`: non sono usciti da niente, e non
+                  --    `COMPLETED`, che direbbe «e' andato bene» su un documento
+                  --    che non ha piu' nessuna fattura.
+                  IF jsonb_array_length(v_trascinati) > 0 THEN
+                      UPDATE vendite.fatturazione_lotti_esiti e
+                         SET stato_esecuzione = 'PENDING',
+                             errore_codice    = NULL,
+                             errore_messaggio = NULL,
+                             errore_quando    = NULL
+                       WHERE e.lotto_id = p_lotto_id
+                         AND e.gruppo_key IN (
+                             SELECT jsonb_array_elements_text(v_trascinati))
+                         -- ⚠️ Un trascinato che fosse gia' uscito per conto suo
+                         --    NON si riapre: dal suo stato terminale non si torna
+                         --    indietro, e il guard rifiuterebbe la scrittura.
+                         AND e.stato_esecuzione <> 'ESCLUSO';
+                      GET DIAGNOSTICS v_riaperti = ROW_COUNT;
+                  END IF;
+
+                  RETURN jsonb_build_object(
+                      'lotto_id',            p_lotto_id,
+                      'gruppo_escluso',      p_gruppo_key,
+                      'fatture_cancellate',  v_cancellate,
+                      'attivita_riemesse',   v_riemesse,
+                      'gruppi_riaperti',     v_trascinati,
+                      'n_gruppi_riaperti',   v_riaperti);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_applica_cancellazione_fondo_fattura(p_source_id vendite.fatture_fondi_fattura_source.id%TYPE)
+               RETURNS TABLE(deleted_righe integer, deleted_fondi integer, deleted_source integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente    config.user_override_azioni.auth_user_id%TYPE;
+                  v_atto      vendite.fatture_fondi_fattura_source%ROWTYPE;
+                  v_motivo    text;
+                  v_numero_sorgente text;
+                  v_numero_figlia   text;
+                  v_stato_figlia    config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_sistemazione_id pagamenti.sistemazioni.id%TYPE;
+                  v_causa     text;
+                  v_righe     integer := 0;
+                  v_fondi     integer := 0;
+                  v_source    integer := 0;
+              BEGIN
+                  -- =========================================================
+                  -- La PRIMITIVA del gesto «cancella il fondo» (brief
+                  -- brief-db-porte-aperte-dalla-sola-guc §13, giro 8): i tre DELETE
+                  -- e il criterio, senza guard del permesso. Il permesso lo chiede
+                  -- chi la chiama, ognuno il suo: vendite.fn_cancella_fondo_fattura
+                  -- (governa_fondo_fattura), pagamenti.fn_annulla_sistemazione (il
+                  -- livello sull'area pagamenti), vendite.fn_reset_fondi_fattura
+                  -- dentro i verbi del reset del lotto. Riservata al proprietario
+                  -- (20261125-22): l'app ci arriva solo da quei verbi.
+                  -- ⭐ SECURITY DEFINER, quindi la row security non c'e' piu': il
+                  --   perimetro lo rimette lei, UNA volta, sull'atto (passo 1-bis).
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_applica_cancellazione_fondo_fattura');
+
+                  -- =========================================================
+                  -- Scopo:
+                  --   Cancellare un atto di fondo fattura che non e' ancora
+                  --   diventato un fatto — oppure rifiutare, DICENDO perche'.
+                  --   ⭐ Un atto che non e' mai diventato un fatto non lascia
+                  --   una riga di registro: lascia il posto vuoto che aveva
+                  --   prima (G-1, e changeSet 20260821-54 sul reset).
+                  --
+                  -- ⚠️ La tabella NON e' storicizzata: il DELETE e' definitivo.
+                  --   Per il riporto la traccia resta su pagamenti.sistemazioni,
+                  --   che va ad ANNULLATA con il motivo — ed e' la ragione per
+                  --   cui il motivo li' e' obbligatorio.
+                  --
+                  -- ⚠️ Cancellare RIAPRE la rigenerazione automatica: l'«atto
+                  --   unico» di fn_fondo_fattura_proponibile guarda se un atto
+                  --   esiste in qualunque stato, quindi il giro successivo ne
+                  --   rifa' uno leggendo il residuo di adesso. E' il
+                  --   comportamento cercato, ma va detto.
+                  -- =========================================================
+
+                  IF p_source_id IS NULL OR p_source_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_source_id',
+                                             'valore',    p_source_id),
+                          NULL::uuid,
+                          'vendite.fn_applica_cancellazione_fondo_fattura',
+                          'l''identificativo dell''atto di fondo, che deve essere valorizzato e maggiore di zero');
+                  END IF;
+
+                  -- ── 1. L'atto, e il lucchetto ──────────────────────────
+                  -- ⚠️ FOR UPDATE: due gesti in parallelo sullo stesso atto
+                  --   arriverebbero entrambi ai DELETE, e il secondo
+                  --   cancellerebbe zero righe dicendo di aver fatto qualcosa.
+                  -- ℹ️ Se non trova niente si prosegue: a dirlo e' il predicato,
+                  --   che risponde ATTO_NON_TROVATO. Non si duplica qui il
+                  --   criterio.
+                  SELECT * INTO v_atto
+                    FROM vendite.fatture_fondi_fattura_source
+                   WHERE id = p_source_id
+                     FOR UPDATE;
+
+                  -- ── 1-bis. Il perimetro, sull'atto ──────────────────────
+                  -- ⭐ La stessa regola che la policy di
+                  --   fatture_fondi_fattura_source applicava quando il gesto girava
+                  --   come l'app (l'emittente del suo emittente_soggetto_ruolo_id),
+                  --   con la stessa risposta: fuori perimetro l'atto «non c'e'».
+                  --   Tutto il resto discende dall'atto.
+                  IF FOUND
+                     AND NOT script.fn_scope_ef_via(
+                             v_utente,
+                             'soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                          'E_FONDO_NON_TROVATO',
+                          jsonb_build_object(
+                              'detail',          'atto di fondo inesistente o fuori perimetro',
+                              'fondo_source_id', p_source_id,
+                              'fuori_perimetro', true),
+                          NULL::uuid,
+                          p_source_id::text);
+                  END IF;
+
+                  -- ── 2. Il predicato, letto UNA VOLTA SOLA ─────────────
+                  -- ⚠️ E' il difetto gia' pagato in Fase C: chiamare il
+                  --   criterio due volte sulla stessa riga vuol dire accettarne
+                  --   meta' e rifiutarne l'altra.
+                  v_motivo := vendite.fn_check_fondo_cancellabile(p_source_id);
+
+                  IF v_motivo IS NOT NULL THEN
+                      IF v_motivo = 'ATTO_NON_TROVATO' THEN
+                          -- ⚠️ «Non esiste» e «non e' tuo» danno lo stesso
+                          --   messaggio di proposito: distinguerli direbbe a chi
+                          --   e' fuori perimetro che quell'atto c'e'. Stessa
+                          --   scelta di E_FATTURA_NON_TROVATA.
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                              'E_FONDO_NON_TROVATO',
+                              jsonb_build_object(
+                                  'detail',          'atto di fondo inesistente o fuori perimetro',
+                                  'fondo_source_id', p_source_id),
+                              NULL::uuid,
+                              p_source_id::text);
+                      END IF;
+
+                      SELECT COALESCE(f.numero::text, 'in bozza')
+                        INTO v_numero_sorgente
+                        FROM vendite.fatture f
+                       WHERE f.id = v_atto.fattura_sorgente_id;
+
+                      IF v_motivo = 'FIGLIA_CONGELATA' THEN
+                          -- ⚠️ Lo stato puo' restare NULL: la figlia potrebbe non
+                          --   risolversi (cancellata, o invisibile sotto la row
+                          --   security). La frase non lo afferma — dice che il
+                          --   documento non e' piu' modificabile, che e' vero in
+                          --   entrambi i casi — e il contesto porta lo stato per
+                          --   chi legge dbops.error_log.
+                          SELECT COALESCE(f.numero::text, 'in bozza'), s.codice_interno
+                            INTO v_numero_figlia, v_stato_figlia
+                            FROM vendite.fatture f
+                            LEFT JOIN config.stati_doc_fiscale s ON s.id = f.stato_doc_fiscale_id
+                           WHERE f.id = v_atto.fattura_figlia_id;
+
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                              'E_FONDO_FIGLIA_CONGELATA',
+                              jsonb_build_object(
+                                  'detail',            'la fattura che ha ricevuto il fondo e'' oltre la soglia di congelamento',
+                                  'fondo_source_id',   p_source_id,
+                                  'fattura_figlia_id', v_atto.fattura_figlia_id,
+                                  'stato_figlia',      v_stato_figlia,
+                                  'soglia',            'congela_fiscale',
+                                  -- Il documento su cui l'errore e' successo, in testa.
+                                  'bersaglio', jsonb_build_array(
+                                      jsonb_build_object('tipo', 'FATTURA',
+                                                         'id',   v_atto.fattura_figlia_id::text))),
+                              NULL::uuid,
+                              COALESCE(v_numero_figlia, 'indicata dall''atto'));
+                      END IF;
+
+                      IF v_motivo = 'SISTEMAZIONE_ATTIVA' THEN
+                          SELECT si.id INTO v_sistemazione_id
+                            FROM pagamenti.sistemazioni si
+                           WHERE si.fondo_source_id = p_source_id;
+
+                          -- ⭐ Il rifiuto NOMINA L'ALTERNATIVA invece dello
+                          --   stato: e' la stessa autocritica scritta nel
+                          --   COMMENT del guard delle sistemazioni.
+                          -- ⛔ Nessun bersaglio: config.tipi_entita non ha un
+                          --   codice per le sistemazioni, e un tipo non
+                          --   dichiarato fa fallire la CI (e in runtime si
+                          --   perderebbe in silenzio).
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                              'E_FONDO_TRATTENUTO_DA_SISTEMAZIONE',
+                              jsonb_build_object(
+                                  'detail',          'l''atto nasce da una sistemazione: si disfa da li''',
+                                  'fondo_source_id', p_source_id,
+                                  'sistemazione_id', v_sistemazione_id),
+                              NULL::uuid,
+                              COALESCE(v_sistemazione_id::text, 'collegata'));
+                      END IF;
+
+                      -- I tre motivi che parlano di DENARO. La `cause` va nel
+                      -- contesto (e' il vocabolario della macchina) e la frase
+                      -- che una persona legge la compone il ramo qui sotto.
+                      v_causa := CASE v_motivo
+                          WHEN 'ATTO_ESEGUITO'    THEN 'il trasferimento e'' gia'' stato registrato in contabilita'''
+                          WHEN 'RIGA_REGISTRATA'  THEN 'una sua riga contabile risulta gia'' registrata'
+                          WHEN 'CONTABILE_CHIUSA' THEN 'la distinta contabile che lo contiene e'' gia'' chiusa'
+                          -- ⛔ Nessun ELSE muto: un motivo nuovo del predicato
+                          --   deve arrivare qui come frase, non come stringa
+                          --   vuota dentro il messaggio dell'operatore.
+                          ELSE v_motivo
+                      END;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                          'E_FONDO_NON_CANCELLABILE',
+                          jsonb_build_object(
+                              'detail',              'atto non cancellabile',
+                              'cause',               v_motivo,
+                              'fondo_source_id',     p_source_id,
+                              'fattura_sorgente_id', v_atto.fattura_sorgente_id,
+                              'bersaglio', jsonb_build_array(
+                                  jsonb_build_object('tipo', 'FATTURA',
+                                                     'id',   v_atto.fattura_sorgente_id::text))),
+                          NULL::uuid,
+                          COALESCE(v_numero_sorgente, 'di origine'), v_causa);
+                  END IF;
+
+                  -- ── 3. I TRE DELETE, nell'ordine che la FK impone ─────
+                  -- ⚠️ Prima le righe contabili: fk_vendite_contabili_righe_fondo_source
+                  --   e' NO ACTION di proposito — cancellare un atto pretende di
+                  --   aver prima cancellato le sue righe, e una FK differita
+                  --   nasconderebbe l'ordine invece di dirlo.
+                  -- ⭐ Rev 2026-09-14 (D17, brief riga-manuale-nasce-abbinata): dal
+                  --   changeSet 20260914-05 il DELETE di una riga contabile passa da
+                  --   pagamenti.trgfn_vendite_contabili_righe_guard_contenuto, che
+                  --   chiede a script.fn_check_riga_contabile_eliminabile — e sotto
+                  --   una GENERATA la risposta e' DISTINTA_NON_MANUALE, perche' quel
+                  --   predicato e' il cestino dell'OPERATORE. Qui non c'e' un
+                  --   operatore: c'e' il giro che ha prodotto quelle righe e che ha
+                  --   gia' letto il SUO criterio (punto 2). Si dichiara «sono io» con
+                  --   la GUC transazionale, e la si RICHIUDE subito dopo: lasciata
+                  --   aperta renderebbe verdi per sottrazione tutti i DELETE
+                  --   successivi della transazione. Stesso contratto di
+                  --   script.fn_change_user_emittenti_scope su
+                  --   zeroerp.allow_user_emittente_delete_override.
+                  -- ⭐ La porta e' SULLA RIGA (giro 8): la GUC vale l'id dell'atto, e il
+                  --   guard apre solo le righe di quell'atto, e solo al proprietario.
+                  -- ⚠️ Una GUC locale segue la transazione (e il savepoint): se il
+                  --   DELETE fallisce, rientra da sola.
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', p_source_id::text, true);
+
+                  WITH del_cr AS (
+                      DELETE FROM pagamenti.vendite_contabili_righe cr
+                       WHERE cr.fondo_source_id = p_source_id
+                       RETURNING cr.id
+                  )
+                  SELECT COUNT(*)::INTEGER INTO v_righe FROM del_cr;
+
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  -- Il fondo APPLICATO alla figlia: quello di QUESTO atto, dalla sua
+                  -- colonna. Fra gli stessi due documenti possono esserci piu' atti.
+                  WITH del_ff AS (
+                      DELETE FROM vendite.fatture_fondi_fattura ff
+                       WHERE ff.fondo_source_id = p_source_id
+                       RETURNING ff.id
+                  )
+                  SELECT COUNT(*)::INTEGER INTO v_fondi FROM del_ff;
+
+                  WITH del_src AS (
+                      DELETE FROM vendite.fatture_fondi_fattura_source s
+                       WHERE s.id = p_source_id
+                       RETURNING s.id
+                  )
+                  SELECT COUNT(*)::INTEGER INTO v_source FROM del_src;
+
+                  RETURN QUERY SELECT COALESCE(v_righe, 0),
+                                      COALESCE(v_fondi, 0),
+                                      COALESCE(v_source, 0);
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_cambia_stato_lotto(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE,
+                  p_stato    config.stati_doc_fiscale.codice_interno%TYPE)
+               RETURNS TABLE(lotto_id vendite.fatturazione_lotti.id%TYPE,
+                             stato_da config.stati_doc_fiscale.codice_interno%TYPE,
+                             stato_a  config.stati_doc_fiscale.codice_interno%TYPE)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da    config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_stato_da_id vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_stato_a_id  config.stati_doc_fiscale.id%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: il verbo dei passaggi manuali dello stato fiscale
+                  --   di un lotto (modello del documento: prima riga comune,
+                  --   scrittura comune). La matrice la giudica il guard di
+                  --   transizione, all'UPDATE.
+                  -- Ritorna: lotto_id, stato_da, stato_a (codice_interno).
+                  -- rev 2026-10-27 (20261027-08, brief-modello-documento-
+                  --   vendita §15): nasce.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_cambia_stato_lotto');
+
+                  -- 1. Parametri.
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_lotto_id', p_lotto_id),
+                          NULL::uuid, 'vendite.fn_cambia_stato_lotto',
+                          'p_lotto_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  -- 2. Il lotto FOR UPDATE, nel perimetro (predicato della
+                  --    policy: DEFINER). Fuori perimetro come inesistente.
+                  -- La riga si blocca da sola, poi si legge lo stato: in una frase sola, dopo
+                  -- un'attesa, il join cercherebbe ancora lo stato di prima e non troverebbe
+                  -- piu' la riga («non esiste» al posto del motivo vero).
+                  PERFORM 1
+                     FROM vendite.fatturazione_lotti l
+                    WHERE l.id = p_lotto_id
+                      AND script.fn_scope_ef_whitelist_via_lotto(v_utente, l.id)
+                      FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_LOTTO_NON_TROVATO', jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  SELECT l.stato_doc_fiscale_id, s.codice_interno
+                    INTO v_stato_da_id, v_stato_da
+                    FROM vendite.fatturazione_lotti l
+                    JOIN config.stati_doc_fiscale s ON s.id = l.stato_doc_fiscale_id
+                   WHERE l.id = p_lotto_id;
+
+                  -- 3. Lo stato chiesto: il codice di uno stato attivo.
+                  v_stato_a_id := script.fn_doc_stato_id('vendite.fatturazione_lotti'::regclass, p_stato);
+                  IF v_stato_a_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_cambia_stato_lotto',
+                          'E_STATO_WORKFLOW_NON_TROVATO',
+                          jsonb_build_object('p_nuovo_stato', p_stato),
+                          NULL::uuid,
+                          COALESCE(p_stato, 'NULL'));
+                  END IF;
+
+                  -- 4. Prima riga comune: lo stato che ha gia', passaggio di
+                  --    processo, azione.
+                  PERFORM script.fn_guard_passaggio(v_utente, 'vendite.fatturazione_lotti'::regclass,
+                                                    v_stato_da_id, v_stato_a_id);
+
+                  -- 5. Lo stato, attraverso la porta. Il guard di transizione
+                  --    giudica la matrice; la coerenza lotto <-> fatture le
+                  --    fatture.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
+                                                     p_lotto_id, v_stato_a_id);
+
+                  RETURN QUERY SELECT p_lotto_id, v_stato_da, p_stato;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_cambia_stato_lotto(bigint, character varying) IS
+                'VERBO dei passaggi manuali dello stato fiscale di un lotto di fatturazione (modello del documento, brief-modello-documento-vendita §15): riporta in bozza (EMESSA -> DRAFT) e annullo della bozza (DRAFT -> ANNULLATA), chiamato in fondo dalle madri vendite.fn_riporta_lotto_a_draft e vendite.fn_annulla_lotto_da_draft, che fanno la pulizia. Numera (EMESSA -> DEFINITIVA) e'' una riga manuale (il pulsante e il permesso), ma lo stato lo scrive il giro della pipeline con vendite.fn_lotto_proietta_stato_step (P-2). Permesso: dalla riga del passaggio (config.stati_doc_fiscale_transizioni.azione_processo_codename: numera_fatture_lotti su numera e riporta in bozza; nessuna azione sull''annullo della bozza) con script.fn_guard_passaggio, prima di ogni scrittura (lo stato che il lotto ha gia'': E_DOC_GIA_NELLO_STATO; un passaggio di processo chiesto a mano: E_DOC_PASSAGGIO_DI_PROCESSO). SECURITY DEFINER con search_path bloccato: il lotto si prende FOR UPDATE col predicato della policy nella WHERE (script.fn_scope_ef_whitelist_via_lotto; fuori perimetro E_LOTTO_NON_TROVATO, no-leak). Lo stato chiesto per codice_interno (script.fn_doc_stato_id; nessuno stato attivo: E_STATO_WORKFLOW_NON_TROVATO). Lo stato lo scrive script.fn_doc_scrivi_stato attraverso la porta (script.trgfn_doc_stato_solo_dal_verbo); il guard di transizione (vendite.trgfn_fatturazione_lotti_guard_stato) giudica la matrice e il fermo, la coerenza lotto <-> fatture (vendite.trgfn_lotto_fatture_guard_stato_coerente) le fatture: chiamato senza la pulizia della madre, un passaggio con le fatture avanti e'' rifiutato. Ritorna lotto_id, stato_da, stato_a (codice_interno). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §15 (M-1, M-3, F-2, Q-F1, Q-F2, Tid 2026-10-24/27).';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_lotto_proietta_stato_step(
+                  p_lotto_id             vendite.fatturazione_lotti.id%TYPE,
+                  p_stato_doc_fiscale_id config.stati_doc_fiscale.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente     config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da   vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_tipo_lotto vendite.fatturazione_lotti.tipo_lotto%TYPE;
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: lo stato fiscale del lotto allo step del giro della
+                  --   pipeline (passaggio di processo, scrittura comune).
+                  -- rev 2026-10-27 (20261027-09, brief-modello-documento-
+                  --   vendita §15): nasce, al posto dell'UPDATE del runner.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_lotto_proietta_stato_step');
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 OR p_stato_doc_fiscale_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_lotto_proietta_stato_step',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_lotto_id', p_lotto_id,
+                                             'p_stato_doc_fiscale_id', p_stato_doc_fiscale_id),
+                          NULL::uuid, 'vendite.fn_lotto_proietta_stato_step',
+                          'p_lotto_id (maggiore di zero) e p_stato_doc_fiscale_id obbligatori');
+                  END IF;
+
+                  -- Il lotto FOR UPDATE, nel perimetro (predicato della policy).
+                  SELECT l.stato_doc_fiscale_id, l.tipo_lotto
+                    INTO v_stato_da, v_tipo_lotto
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = p_lotto_id
+                     AND script.fn_scope_ef_whitelist_via_lotto(v_utente, l.id)
+                     FOR UPDATE OF l;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_lotto_proietta_stato_step',
+                          'E_LOTTO_NON_TROVATO', jsonb_build_object('lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- Lo stato che ha gia': niente da scrivere.
+                  IF v_stato_da IS NOT DISTINCT FROM p_stato_doc_fiscale_id THEN
+                      RETURN;
+                  END IF;
+
+                  -- Lo stato di uno step della pipeline del suo tipo, e non
+                  -- l'iniziale (il ritorno in bozza e' un verbo).
+                  IF NOT EXISTS (
+                         SELECT 1 FROM vendite.fatturazione_pipeline p
+                          WHERE p.attivo IS TRUE
+                            AND p.stato_doc_fiscale_id = p_stato_doc_fiscale_id
+                            AND p.tipo_lotto = v_tipo_lotto)
+                     OR EXISTS (
+                         SELECT 1 FROM config.stati_doc_fiscale s
+                          WHERE s.id = p_stato_doc_fiscale_id
+                            AND s.iniziale IS TRUE) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_lotto_proietta_stato_step',
+                          'E_LOTTO_PARAMETRO_NON_COERENTE',
+                          jsonb_build_object('parametro', 'stato_step',
+                                             'lotto_id', p_lotto_id,
+                                             'tipo_lotto', v_tipo_lotto,
+                                             'stato_da_id', v_stato_da,
+                                             'stato_a_id', p_stato_doc_fiscale_id),
+                          NULL::uuid,
+                          concat('lo stato ', p_stato_doc_fiscale_id,
+                                 ' non e'' uno step della pipeline ', v_tipo_lotto,
+                                 ' (o e'' lo stato iniziale)'),
+                          p_lotto_id::text);
+                  END IF;
+
+                  -- La scrittura comune, attraverso la porta: il guard di
+                  -- transizione giudica la matrice e il fermo.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatturazione_lotti'::regclass,
+                                                     p_lotto_id, p_stato_doc_fiscale_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_lotto_proietta_stato_step(bigint, bigint) IS
+                'Verbo di PROCESSO dello stato fiscale del lotto: il giro della pipeline porta il lotto nello stato del suo step (il runner del backend lo chiama negli stessi punti in cui faceva l''UPDATE, F-4). Passaggio di processo: lo scrive la causa, con la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga del verbo; il permesso di «numera» si chiede quando l''operatore preme (P-2). Regola: lo stato che il lotto ha gia'' = no-op; altrimenti deve essere lo stato di uno step attivo di vendite.fatturazione_pipeline per il tipo del lotto, e non lo stato iniziale del vocabolario (il ritorno in bozza e'' vendite.fn_riporta_lotto_a_draft), o E_LOTTO_PARAMETRO_NON_COERENTE (parametro stato_step). Matrice e fermo li giudica il guard di transizione vendite.trgfn_fatturazione_lotti_guard_stato. SECURITY DEFINER con search_path bloccato: il lotto FOR UPDATE col predicato della policy (script.fn_scope_ef_whitelist_via_lotto; fuori perimetro E_LOTTO_NON_TROVATO). Le fatture del lotto le allinea vendite.fn_sync_lotto_fatture_stato. EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §15 (F-4, P-2, Tid 2026-10-27).';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_fattura_proietta_stato(
+                  p_fattura_id           vendite.fatture.id%TYPE,
+                  p_stato_doc_fiscale_id config.stati_doc_fiscale.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente   config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da vendite.fatture.stato_doc_fiscale_id%TYPE;
+                  v_manuale  boolean;  -- la riga del passaggio e' manuale (script.fn_doc_passaggio)
+              BEGIN
+                  -- ==========================================================
+                  -- Scopo: lo stato fiscale di una fattura, scritto dalla
+                  --   pipeline che ne e' la causa (passaggio di processo,
+                  --   scrittura comune).
+                  -- rev 2026-10-27 (20261027-10, brief-modello-documento-
+                  --   vendita §15): nasce, al posto degli UPDATE della pipeline.
+                  -- ==========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_fattura_proietta_stato');
+
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 OR p_stato_doc_fiscale_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_fattura_proietta_stato',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_fattura_id', p_fattura_id,
+                                             'p_stato_doc_fiscale_id', p_stato_doc_fiscale_id),
+                          NULL::uuid, 'vendite.fn_fattura_proietta_stato',
+                          'p_fattura_id (maggiore di zero) e p_stato_doc_fiscale_id obbligatori');
+                  END IF;
+
+                  -- La fattura FOR UPDATE, nel perimetro (predicato della policy).
+                  SELECT f.stato_doc_fiscale_id
+                    INTO v_stato_da
+                    FROM vendite.fatture f
+                   WHERE f.id = p_fattura_id
+                     AND script.fn_scope_ef_whitelist_via_fattura(v_utente, f.id)
+                     FOR UPDATE OF f;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_fattura_proietta_stato',
+                          'E_FATTURA_NON_TROVATA', jsonb_build_object('fattura_id', p_fattura_id),
+                          NULL::uuid, p_fattura_id::text);
+                  END IF;
+
+                  -- Lo stato che ha gia': niente da scrivere.
+                  IF v_stato_da IS NOT DISTINCT FROM p_stato_doc_fiscale_id THEN
+                      RETURN;
+                  END IF;
+
+                  -- Un passaggio manuale non e' di processo: non si scrive da qui.
+                  SELECT p.manuale INTO v_manuale
+                    FROM script.fn_doc_passaggio('vendite.fatture'::regclass,
+                                                 v_stato_da, p_stato_doc_fiscale_id) p;
+                  IF v_manuale IS TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'vendite.fn_fattura_proietta_stato',
+                          'E_LOTTO_PARAMETRO_NON_COERENTE',
+                          jsonb_build_object('parametro', 'passaggio_manuale',
+                                             'fattura_id', p_fattura_id,
+                                             'stato_da_id', v_stato_da,
+                                             'stato_a_id', p_stato_doc_fiscale_id),
+                          NULL::uuid,
+                          concat('il passaggio ', v_stato_da, ' -> ', p_stato_doc_fiscale_id,
+                                 ' della fattura e'' manuale: non lo scrive la pipeline'),
+                          p_fattura_id::text);
+                  END IF;
+
+                  -- La scrittura comune, attraverso la porta: il guard di
+                  -- transizione della fattura giudica la matrice.
+                  PERFORM script.fn_doc_scrivi_stato('vendite.fatture'::regclass,
+                                                     p_fattura_id, p_stato_doc_fiscale_id);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION vendite.fn_fattura_proietta_stato(bigint, bigint) IS
+                'Il verbo della FATTURA (F-1, Q-F3): lo stato fiscale di una fattura, scritto dalla pipeline che ne e'' la causa. Oggi le righe della fattura in config.stati_doc_fiscale_transizioni (solo_fattura) sono tutte di processo, quindi il verbo e'' di processo: la sola scrittura comune (script.fn_doc_scrivi_stato, attraverso la porta), senza la prima riga. Regola: lo stato che la fattura ha gia'' = no-op; un passaggio la cui riga e'' manuale (script.fn_doc_passaggio) non si scrive da qui (E_LOTTO_PARAMETRO_NON_COERENTE, parametro passaggio_manuale): e'' di un verbo con la prima riga, che arrivera'' con l''esito SDI; il resto lo giudica il guard di transizione vendite.trgfn_fatture_guard_stato. Chiamanti: vendite.fn_sync_lotto_fatture_stato (la fattura segue il lotto), vendite.fn_numera_fattura_opz_emessa, vendite.fn_close_giornaliero_lotto. SECURITY DEFINER con search_path bloccato: la fattura FOR UPDATE col predicato della policy (script.fn_scope_ef_whitelist_via_fattura; fuori perimetro E_FATTURA_NON_TROVATA). EXECUTE solo all''applicazione. Brief: brief-modello-documento-vendita §15 (F-1, Q-F3, Tid 2026-10-27).';
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_riporta_lotto_a_draft(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(updated_lotti integer, updated_attivita integer, deleted_fatture integer, deleted_righe integer, riemesse_attivita integer, annullati_task_run integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-10-27 (20261027-14, brief-modello-documento-vendita §15): lo
+              --   stato fiscale lo scrive il verbo del lotto, vendite.fn_cambia_stato_lotto,
+              --   DOPO la pulizia (la porta non lascia passare l'UPDATE): il permesso del
+              --   passaggio dalla sua riga (numera_fatture_lotti, Q-F1). Su un lotto gia'
+              --   nello stato iniziale non c'e' passaggio: si fa la pulizia e basta. Lo
+              --   stato iniziale dal vocabolario (iniziale), non dal letterale 'DRAFT'.
+              -- Scopo: rollback di un lotto PRE-FISCALE verso DRAFT — delega la
+              --        pulizia alla primitiva, azzera lo STATO DI ESECUZIONE del
+              --        lotto (task_run ad ANNULLATO), lo marca come riaperto e
+              --        REGISTRA L'ATTO NEL GIORNALE.
+              --        Il lotto resta vivo e ripartira' dallo step DRAFT.
+              -- Perimetro (RD-1): si torna indietro per QUALSIASI motivo.
+              --        MASSIVO **e** GIORNALIERO, su lotti DRAFT o EMESSA.
+              -- RD-4:  il ripristino delle TABELLE non si scrive qui, e' della
+              --        primitiva. Qui vive lo stato del LOTTO — stato fiscale,
+              --        stato operativo, riaperto_il e stato di esecuzione.
+              -- RD-6:  🔴 i task_run si chiudono ad ANNULLATO, altrimenti
+              --        fn_resolve_lotto_task_execution_mode li vede COMPLETATO e
+              --        risponde SKIP: il lotto riaperto rilancia A VUOTO.
+              -- RD-7 (rev 2026-08-31): 🔴 l'atto entra in vendite.event_log.
+              --        Prima si leggeva solo DI RIMBALZO dai task_run ANNULLATO.
+              -- rev 2026-08-04: le precondizioni NON si scrivono piu' qui.
+              --        Arrivano da script.fn_check_lotto_riportabile_a_draft, la
+              --        stessa che alimenta enabled/reasons di
+              --        script.fn_available_actions_lotto.
+              DECLARE
+                  v_utente               config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da_id          vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_lock_batch_id        vendite.fatturazione_lotti.lock_batch_id%TYPE;
+                  v_draft_id             config.stati_doc_fiscale.id%TYPE;
+                  v_draft_codice         config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_stato_precedente     config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_motivi               jsonb;
+                  v_fatture_ids          BIGINT[];
+                  v_updated_lotti        INTEGER := 0;
+                  v_updated_attivita     INTEGER := 0;
+                  v_deleted_fatture      INTEGER := 0;
+                  v_deleted_righe        INTEGER := 0;
+                  v_riemesse_attivita    INTEGER := 0;
+                  v_annullati_task_run   INTEGER := 0;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   L'ordine e' utente, parametri, lotto nel perimetro, permesso,
+                  --   motivi. Il permesso dipende dallo stato del lotto (la riga del
+                  --   passaggio verso lo stato iniziale), quindi prima si legge il lotto: e'
+                  --   lo stesso ordine di vendite.fn_cambia_stato_lotto.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_riporta_lotto_a_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_riporta_lotto_a_draft', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id), NULL::uuid, 'p_lotto_id obbligatorio e > 0');
+                  END IF;
+
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT COALESCE(script.fn_scope_ef_whitelist_via_lotto(v_utente, p_lotto_id), false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_riporta_lotto_a_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- ⭐ E sulle sue fatture (D-Y a): il modello non lega la fattura
+                  -- all'azienda del lotto (nessun vincolo su fatturazione_lotti_fatture),
+                  -- e la pulizia le cancella tutte. Una sola fuori perimetro e il lotto
+                  -- «non c'e'»: fail-closed, senza dire che cosa contiene.
+                  IF EXISTS (SELECT 1
+                               FROM vendite.fatturazione_lotti_fatture lf
+                              WHERE lf.lotto_id = p_lotto_id
+                                AND NOT COALESCE(script.fn_scope_ef_whitelist_via_fattura(v_utente, lf.fattura_id), false)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_riporta_lotto_a_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto con fatture fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- Il lotto, col lucchetto, e il suo stato: da qui il permesso.
+                  SELECT l.stato_doc_fiscale_id INTO v_stato_da_id
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = p_lotto_id
+                     FOR UPDATE;
+
+                  -- Il permesso che l'endpoint controlla (D-X a): l'azione della riga del
+                  -- passaggio, o il livello TUTTO sull'area vendite.
+                  PERFORM vendite.fn_guard_passaggio_lotto(v_utente, v_stato_da_id, script.fn_doc_stato_iniziale_id('vendite.fatturazione_lotti'::regclass));
+
+                  -- PRECONDIZIONI — sede unica. Il check verifica anche
+                  -- l'esistenza del lotto (E_LOTTO_NON_TROVATO) e solleva il
+                  -- codice del PRIMO motivo; il context porta l'elenco completo.
+                  -- ⚠️ Fra i motivi c'e' il guard sul NUMERO della fattura, che
+                  -- e' ridondante rispetto allo stato e va tenuto lo stesso: il
+                  -- danno sarebbe irreversibile, quindi si guarda il fatto e non
+                  -- lo stato che dovrebbe implicarlo.
+                  v_motivi := script.fn_check_lotto_riportabile_a_draft(p_lotto_id);
+                  -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+                  --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_riporta_lotto_a_draft', v_motivi,
+                      p_context_extra => jsonb_build_object('lotto_id', p_lotto_id));
+
+                  -- ⭐ RD-7: si legge anche DA DOVE il lotto sta tornando, ed e'
+                  -- l'unico fatto che dopo l'UPDATE non sarebbe piu' ricostruibile
+                  -- (riaperto_il dice QUANDO, non DA QUALE stato).
+                  -- ⚠️ LEFT JOIN e non INNER: fatturazione_lotti.stato_doc_fiscale_id
+                  -- e' NULLABLE, e un INNER qui non tornerebbe righe azzerando
+                  -- anche v_lock_batch_id.
+                  SELECT fl.lock_batch_id, sdf.codice_interno
+                    INTO v_lock_batch_id, v_stato_precedente
+                    FROM vendite.fatturazione_lotti fl
+                    LEFT JOIN config.stati_doc_fiscale sdf ON sdf.id = fl.stato_doc_fiscale_id
+                   WHERE fl.id = p_lotto_id;
+
+                  -- Lo stato iniziale dal vocabolario (rev 2026-10-27).
+                  SELECT s.id, s.codice_interno INTO v_draft_id, v_draft_codice
+                    FROM config.stati_doc_fiscale s
+                   WHERE s.iniziale IS TRUE AND s.attivo IS TRUE
+                   ORDER BY s.id LIMIT 1;
+                  IF v_draft_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_riporta_lotto_a_draft', 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('stati_doc_fiscale', 'iniziale'), NULL::uuid, 'stato iniziale del vocabolario fiscale non configurato');
+                  END IF;
+
+                  SELECT array_agg(lf.fattura_id) INTO v_fatture_ids
+                    FROM vendite.fatturazione_lotti_fatture lf WHERE lf.lotto_id = p_lotto_id;
+                  IF v_fatture_ids IS NULL THEN v_fatture_ids := ARRAY[]::BIGINT[]; END IF;
+
+                  -- Concorrenza (punto E): dopo TUTTE le guard, com'e' convenzione —
+                  -- una chiamata invalida non deve serializzare gli altri. Forma a
+                  -- DUE argomenti, entrambi int4 (unico overload a due esistente):
+                  -- la chiave passa da hashtext e non da un cast, che esploderebbe
+                  -- oltre i 2 miliardi.
+                  PERFORM pg_advisory_xact_lock(
+                      hashtext('vendite.fn_riporta_lotto_a_draft'),
+                      hashtext(p_lotto_id::text)
+                  );
+
+                  -- Pulizia: tutta della primitiva (RD-4). Il lock_batch_id SI passa,
+                  -- perche' e' un reset GLOBALE del lotto — e' il per-fattura che deve
+                  -- passare NULL (C-22).
+                  SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita
+                    INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(v_fatture_ids, v_lock_batch_id) AS c;
+
+                  -- 🔴 RD-6 — lo stato di esecuzione del lotto.
+                  -- fn_resolve_lotto_task_execution_mode legge l'ULTIMO task_run per
+                  -- (lotto, task, stato_doc): COMPLETATO -> SKIP, ANNULLATO -> RUN.
+                  -- Senza questo passo il lotto riaperto rilancia e i task vengono
+                  -- saltati tutti, in silenzio: nessun errore, nessun task_run nuovo,
+                  -- e il giro sembra riuscito.
+                  -- ⚠️ NON basta `attivo = false`: quella SELECT non filtra su
+                  -- `attivo`. La leva e' l'ESITO, e la funzione per scriverlo esiste
+                  -- gia' — non si inventa un meccanismo nuovo.
+                  -- ⚠️ Si annullano le corse di TUTTI gli step, non solo di DRAFT: il
+                  -- lotto risalira' l'intera catena, e la pulizia ha cancellato tutto
+                  -- cio' che quelle corse avevano prodotto — nessuna deve piu' avere
+                  -- voce sul giro successivo.
+                  WITH da_annullare AS (
+                    SELECT r.id
+                      FROM vendite.fatturazione_lotti_task_runs r
+                     WHERE r.lotto_id = p_lotto_id
+                       AND r.attivo IS TRUE
+                       AND r.task_stato IS DISTINCT FROM 'ANNULLATO'
+                  ), annullati AS (
+                    SELECT vendite.fn_cancel_lotto_task_run(
+                             d.id,
+                             jsonb_build_object('motivo', 'ritorno_a_draft', 'lotto_id', p_lotto_id)
+                           )
+                      FROM da_annullare d
+                  )
+                  SELECT count(*)::INTEGER INTO v_annullati_task_run FROM annullati;
+
+                  -- stato_operativo torna APERTO: il lotto ha di nuovo lavoro da
+                  -- fare. stato_lotto NON si tocca — ha una macchina a stati cablata
+                  -- in Python e da COMPLETATO come da ERRORE l'unica transizione
+                  -- ammessa e' verso IN_ESECUZIONE, che e' quello che fara' il giro
+                  -- successivo.
+                  -- rev 2026-10-27: lo stato fiscale dal verbo del lotto (la porta), il
+                  -- resto con l'UPDATE di sempre.
+                  IF v_stato_precedente IS DISTINCT FROM v_draft_codice THEN
+                      PERFORM 1 FROM vendite.fn_cambia_stato_lotto(p_lotto_id, v_draft_codice);
+                  END IF;
+
+                  UPDATE vendite.fatturazione_lotti
+                     SET stato_operativo      = 'APERTO',
+                         riaperto_il          = now(),
+                         data_update          = now(),
+                         user_update          = current_user
+                   WHERE id = p_lotto_id;
+                  GET DIAGNOSTICS v_updated_lotti = ROW_COUNT;
+
+                  -- 🔴 RD-7 — l'atto entra nel GIORNALE, e ci entra QUI: dopo
+                  -- l'UPDATE, perche' solo adesso i contatori sono definitivi.
+                  -- ⭐ Il payload porta i numeri, e sono la ragione della riga:
+                  -- «riaperto» da solo e' deducibile dai task_run ANNULLATO,
+                  -- «riaperto, e ha cancellato N fatture e M righe» no.
+                  -- ⚠️ severity WARN, non INFO: vw_giornale_entita mappa gia'
+                  -- TASK_RUN ANNULLATO -> WARN, e la causa non puo' stare piu' in
+                  -- basso del proprio effetto, o chi filtra per gravita' vede il
+                  -- sintomo senza il motivo.
+                  -- ⚠️ Non introduce un ramo di fallimento: il trigger di scope
+                  -- deriva l'emittente da fatturazione_lotti, dove la colonna e'
+                  -- NOT NULL, e l'esistenza del lotto e' gia' garantita sopra.
+                  -- ⚠️ correlation_id resta NULL: la riapertura e' un atto
+                  -- dell'operatore, non un passo di un giro di pipeline — non c'e'
+                  -- un run a cui correlarla.
+                  -- ⛔ E il registro e' event_log anche per un motivo di
+                  -- COMPORTAMENTO, non solo di leggibilita': le segnalazioni si
+                  -- compongono da fatture_log UNION fatturazione_lotti_log, e da
+                  -- event_log si legge solo l'ancora PIPELINE_STARTED. Scrivere
+                  -- qui NON aggiunge una segnalazione, quindi non entra nel
+                  -- conteggio su cui il runner decide l'avanzamento: un atto
+                  -- registrato non deve diventare un atto che blocca.
+                  PERFORM vendite.fn_log_event(
+                      p_entity_type    => 'LOTTO',
+                      p_entity_id      => p_lotto_id,
+                      p_event_code     => 'LOTTO_RIAPERTO',
+                      p_severity       => 'WARN',
+                      p_correlation_id => NULL::uuid,
+                      p_payload        => jsonb_build_object(
+                          'stato_precedente',   v_stato_precedente,
+                          'deleted_fatture',    v_deleted_fatture,
+                          'deleted_righe',      v_deleted_righe,
+                          'updated_attivita',   v_updated_attivita,
+                          'riemesse_attivita',  v_riemesse_attivita,
+                          'annullati_task_run', v_annullati_task_run
+                      )
+                  );
+
+                  RETURN QUERY SELECT v_updated_lotti, v_updated_attivita, v_deleted_fatture,
+                                      v_deleted_righe, v_riemesse_attivita, v_annullati_task_run;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_annulla_lotto_da_draft(
+                  p_lotto_id vendite.fatturazione_lotti.id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(updated_lotti integer, updated_attivita integer, deleted_fatture integer, deleted_righe integer, annullati_task_run integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- rev 2026-10-27 (20261027-27): solo commenti; la regola del job e' la matrice
+              --   config.transizioni_stati_lotto_job (vedi «stato_lotto NON SI TOCCA»).
+              -- rev 2026-10-27 (20261027-15, brief-modello-documento-vendita §15): lo
+              --   stato fiscale lo scrive il verbo del lotto, vendite.fn_cambia_stato_lotto,
+              --   dopo la pulizia (la porta non lascia passare l'UPDATE); il passaggio
+              --   non chiede un'azione (Q-F2: basta il permesso sui lotti). Lo stato
+              --   d'annullo dal vocabolario (script.fn_stato_abortito_id), non dal
+              --   letterale 'ANNULLATA'.
+              -- Scopo: rollback tecnico di un lotto in DRAFT — cancella le
+              --        fatture PRE-FISCALI (DRAFT/EMESSA), ripristina le
+              --        attivita' e CHIUDE il lotto portandolo ad ANNULLATA.
+              -- Perimetro (D-L pt.2 + D-T): vale per MASSIVO **e** GIORNALIERO.
+              --        Il vincolo al solo MASSIVO e' caduto quando D-T ha reso
+              --        lecita la transizione DRAFT->ANNULLATA per entrambi.
+              -- rev 2026-09-23 (brief-db-annullamento-chiude-la-vita §9.4):
+              --        l'annullo CHIUDE anche gli ESITI — un lotto annullato e'
+              --        VUOTO. Ogni esito non ancora ESCLUSO passa a ESCLUSO con
+              --        il motivo dell'annullo; il timbro lo mette il trigger.
+              --        ⚠️ Qui la sorella fn_riporta_lotto_a_draft NON va
+              --        imitata, ed e' voluto: lei tiene il lotto vivo e il giro
+              --        dopo riscrive gli esiti; l'annullo non ha un giro dopo.
+              -- rev 2026-09-04 (brief-residuo-fatturabili-e-bandiere-esito-parziale,
+              --        D4): l'annullo CHIUDE anche i task run del lotto, con
+              --        l'esito ANNULLATO. Prima non li nominava affatto, e un
+              --        lotto annullato continuava a comparire fra gli «errori
+              --        vivi» del cruscotto: la CTE task_err di
+              --        vw_dash_competenza_errori prende i run in ERRORE ancora
+              --        attivi e NON guarda lo stato del lotto.
+              --        ⭐ SIMMETRIA con la sorella fn_riporta_lotto_a_draft, che
+              --        fa gia' esattamente questo — stessa primitiva
+              --        (fn_cancel_lotto_task_run), stesso esito, stesso contatore
+              --        di ritorno. Due sorelle non possono comportarsi
+              --        diversamente sulla stessa cosa.
+              --        ⛔ E NON con `attivo = false`, che sembra la strada ovvia:
+              --        la SELECT di fn_resolve_lotto_task_execution_mode non
+              --        filtra su `attivo`, quindi non basterebbe — e' la sorella
+              --        stessa a dirlo nel proprio corpo. Inoltre `attivo` risponde
+              --        gia' a «questo e' il tentativo valido»: caricarlo anche di
+              --        «il lotto non e' piu' in lavorazione» sono due domande su
+              --        un flag solo, e il giorno che dissentono non c'e' scritto
+              --        da nessuna parte quale vince.
+              --        ⚠️ La vista non si tocca: i run cadono da soli, PER ESITO.
+              -- rev 2026-08-04: le precondizioni NON si scrivono piu' qui.
+              --        Arrivano da script.fn_check_lotto_annullabile, la stessa
+              --        che alimenta enabled/reasons di
+              --        script.fn_available_actions_lotto. Il pulsante e la
+              --        funzione non possono piu' divergere.
+              DECLARE
+                  v_utente               config.user_override_azioni.auth_user_id%TYPE;
+                  v_stato_da_id          vendite.fatturazione_lotti.stato_doc_fiscale_id%TYPE;
+                  v_lock_batch_id        vendite.fatturazione_lotti.lock_batch_id%TYPE;
+                  v_lotto_codice         vendite.fatturazione_lotti.codice%TYPE;
+                  v_annullata_id         config.stati_doc_fiscale.id%TYPE;
+                  v_annullata_codice     config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_uscita_motivo        vendite.fatturazione_lotti_esiti.uscita_motivo%TYPE;
+                  v_motivi               jsonb;
+                  v_fatture_ids          BIGINT[];
+                  v_updated_lotti        INTEGER := 0;
+                  v_updated_attivita     INTEGER := 0;
+                  v_deleted_fatture      INTEGER := 0;
+                  v_deleted_righe        INTEGER := 0;
+                  v_annullati_task_run   INTEGER := 0;
+                  v_esiti_chiusi         INTEGER := 0;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   L'ordine e' utente, parametri, lotto nel perimetro, permesso,
+                  --   motivi. Il permesso dipende dallo stato del lotto (la riga del
+                  --   passaggio verso lo stato d'annullo), quindi prima si legge il lotto: e'
+                  --   lo stesso ordine di vendite.fn_cambia_stato_lotto.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_annulla_lotto_da_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_annulla_lotto_da_draft', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id), NULL::uuid, 'p_lotto_id obbligatorio e > 0');
+                  END IF;
+
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT COALESCE(script.fn_scope_ef_whitelist_via_lotto(v_utente, p_lotto_id), false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_annulla_lotto_da_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- ⭐ E sulle sue fatture (D-Y a): il modello non lega la fattura
+                  -- all'azienda del lotto (nessun vincolo su fatturazione_lotti_fatture),
+                  -- e la pulizia le cancella tutte. Una sola fuori perimetro e il lotto
+                  -- «non c'e'»: fail-closed, senza dire che cosa contiene.
+                  IF EXISTS (SELECT 1
+                               FROM vendite.fatturazione_lotti_fatture lf
+                              WHERE lf.lotto_id = p_lotto_id
+                                AND NOT COALESCE(script.fn_scope_ef_whitelist_via_fattura(v_utente, lf.fattura_id), false)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_annulla_lotto_da_draft', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto con fatture fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- Il lotto, col lucchetto, e il suo stato: da qui il permesso.
+                  SELECT l.stato_doc_fiscale_id INTO v_stato_da_id
+                    FROM vendite.fatturazione_lotti l
+                   WHERE l.id = p_lotto_id
+                     FOR UPDATE;
+
+                  -- Il permesso che l'endpoint controlla (D-X a): l'azione della riga del
+                  -- passaggio, o il livello TUTTO sull'area vendite.
+                  PERFORM vendite.fn_guard_passaggio_lotto(v_utente, v_stato_da_id, script.fn_stato_abortito_id('vendite.fatturazione_lotti'::regclass));
+
+                  -- PRECONDIZIONI — sede unica. Il check verifica anche
+                  -- l'esistenza del lotto (E_LOTTO_NON_TROVATO) e solleva
+                  -- il codice del PRIMO motivo; il context porta l'elenco
+                  -- completo, cosi' il BE puo' mostrarli tutti.
+                  v_motivi := script.fn_check_lotto_annullabile(p_lotto_id);
+                  -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+                  --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_annulla_lotto_da_draft', v_motivi,
+                      p_context_extra => jsonb_build_object('lotto_id', p_lotto_id));
+
+                  -- rev 2026-09-23: anche il codice, per il motivo d'uscita degli esiti.
+                  SELECT fl.lock_batch_id, fl.codice
+                    INTO v_lock_batch_id, v_lotto_codice
+                    FROM vendite.fatturazione_lotti fl WHERE fl.id = p_lotto_id;
+
+                  -- Lo stato d'annullo dal vocabolario (rev 2026-10-27, guida del modello §8).
+                  SELECT s.id, s.codice_interno INTO v_annullata_id, v_annullata_codice
+                    FROM config.stati_doc_fiscale s
+                   WHERE s.id = script.fn_stato_abortito_id('vendite.fatturazione_lotti'::regclass);
+                  IF v_annullata_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_annulla_lotto_da_draft', 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('stati_doc_fiscale', 'is_abortito'), NULL::uuid, 'stato d''annullo del vocabolario fiscale non configurato');
+                  END IF;
+
+                  SELECT array_agg(lf.fattura_id) INTO v_fatture_ids
+                    FROM vendite.fatturazione_lotti_fatture lf WHERE lf.lotto_id = p_lotto_id;
+                  IF v_fatture_ids IS NULL THEN v_fatture_ids := ARRAY[]::BIGINT[]; END IF;
+
+                  -- ⚠️ Qui il lock_batch_id SI passa, ed e' corretto: il reset
+                  -- globale deve liberare anche le attivita' agganciate al lotto
+                  -- che non sono mai diventate riga. E' il per-fattura che deve
+                  -- passare NULL (C-22).
+                  SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(v_fatture_ids, v_lock_batch_id) AS c;
+
+                  -- 🔴 D4 — la bandiera si abbassa QUI, e per ESITO.
+                  -- Stessa forma della sorella fn_riporta_lotto_a_draft: si
+                  -- chiudono le corse di TUTTI gli step, non solo di quello
+                  -- fallito. La pulizia qui sopra ha cancellato tutto cio' che
+                  -- quelle corse avevano prodotto — nessuna deve piu' avere voce
+                  -- sul cruscotto, e nemmeno sul giro successivo.
+                  -- ⚠️ `task_stato IS DISTINCT FROM 'ANNULLATO'` tiene fuori le
+                  --    corse gia' chiuse cosi': la funzione resta idempotente, e
+                  --    il contatore dice quante ne ha chiuse DAVVERO questa
+                  --    chiamata, non quante ce n'erano.
+                  WITH da_annullare AS (
+                    SELECT r.id
+                      FROM vendite.fatturazione_lotti_task_runs r
+                     WHERE r.lotto_id = p_lotto_id
+                       AND r.attivo IS TRUE
+                       AND r.task_stato IS DISTINCT FROM 'ANNULLATO'
+                  ), annullati AS (
+                    SELECT vendite.fn_cancel_lotto_task_run(
+                             d.id,
+                             jsonb_build_object('motivo', 'annullo_lotto', 'lotto_id', p_lotto_id)
+                           )
+                      FROM da_annullare d
+                  )
+                  SELECT count(*)::INTEGER INTO v_annullati_task_run FROM annullati;
+
+                  -- ⭐ rev 2026-09-23 — GLI ESITI ESCONO TUTTI. Un lotto annullato
+                  --   e' vuoto: la pulizia qui sopra ha cancellato ogni fattura del
+                  --   giro, quindi nessun esito puo' piu' dire com'e' andato un
+                  --   documento in QUESTO lotto — nemmeno COMPLETED, che direbbe
+                  --   «e' andato bene» su un documento senza fattura.
+                  -- ⭐ ESCLUSO, lo stato che dice gia' «uscito dal giro», con il
+                  --   motivo obbligatorio per CHECK. uscita_quando/uscita_da li
+                  --   scrive trgfn_fatturazione_lotti_esiti_uscita: non qui.
+                  -- ⚠️ `<> 'ESCLUSO'`: chi era gia' uscito tiene il SUO motivo e il
+                  --    suo timbro (e il trigger non li toccherebbe comunque), e la
+                  --    funzione resta idempotente.
+                  v_uscita_motivo := format('Annullo del lotto %s', v_lotto_codice);
+
+                  UPDATE vendite.fatturazione_lotti_esiti e
+                     SET stato_esecuzione = 'ESCLUSO',
+                         uscita_motivo    = v_uscita_motivo
+                   WHERE e.lotto_id = p_lotto_id
+                     AND e.stato_esecuzione <> 'ESCLUSO';
+                  GET DIAGNOSTICS v_esiti_chiusi = ROW_COUNT;
+
+                  -- ⛔ `stato_lotto` NON SI TOCCA (rev 2026-09-07). Fino a oggi questa riga
+                  --   ci scriveva 'COMPLETATO', e sono TRE regole infrante in una:
+                  --     1. la macchina a stati la vietava — allora fn_set_fatturazione_lotto_stato
+                  --        rifiutava ERRORE -> COMPLETATO («da ERRORE solo IN_ESECUZIONE») —
+                  --        e questo UPDATE diretto le passava dietro, quindi il guardiano
+                  --        non vedeva nemmeno la transizione. Dal 2026-10-27 la regola sta
+                  --        nella matrice config.transizioni_stati_lotto_job, applicata a ogni
+                  --        scrittura da trgfn_fatturazione_lotti_guard_stato_job (la funzione
+                  --        e' ritirata, 20261027-07): ERRORE -> COMPLETATO resta vietato;
+                  --     2. la sorella fn_riporta_lotto_a_draft dichiara nel proprio corpo
+                  --        «stato_lotto NON si tocca — ha una macchina a stati cablata», e
+                  --        l'intestazione qui sopra invoca la SIMMETRIA con lei come
+                  --        principio: «due sorelle non possono comportarsi diversamente
+                  --        sulla stessa cosa»;
+                  --     3. e' la stessa cosa che l'intestazione rifiuta due paragrafi sopra
+                  --        per `attivo`: DUE DOMANDE SU UN FLAG SOLO. `stato_lotto` risponde
+                  --        a «com'e' andata l'elaborazione»; che il lotto non sia piu' in
+                  --        lavorazione lo dicono gia' `stato_operativo` e
+                  --        `stato_doc_fiscale_id`, che questa riga scrive.
+                  -- ⭐ E non serviva a niente: il problema degli «errori vivi» lo risolve la
+                  --   chiusura dei task run PER ESITO (rev 2026-09-04), e
+                  --   vw_dash_competenza_errori `stato_lotto` lo PROIETTA soltanto, non ci
+                  --   filtra. Verificato: nessun cancello pretende COMPLETATO su un annullato.
+                  -- ⚠️ E falsificava in ENTRAMBI i casi, non solo sul lotto fallito: uno
+                  --   annullato mentre era IN_ESECUZIONE veniva marcato COMPLETATO, cioe'
+                  --   «la corsa e' finita bene» di un giro interrotto. Effetto misurato il
+                  --   2026-09-07: LTF-0009900, annullato dopo un fallimento,
+                  --   risultava COMPLETATO con una segnalazione critica viva, e accendeva
+                  --   vw_lotti_chiusi_con_gruppi_in_errore — un presidio che dichiara di
+                  --   dover poter restare vuoto.
+                  -- Brief: brief-db-esito-gruppo-lotto §22-§24.
+                  -- rev 2026-10-27: lo stato fiscale dal verbo del lotto (la porta), lo
+                  -- stato operativo con l'UPDATE di sempre.
+                  PERFORM 1 FROM vendite.fn_cambia_stato_lotto(p_lotto_id, v_annullata_codice);
+                  UPDATE vendite.fatturazione_lotti SET stato_operativo = 'CHIUSO', data_update = now(), user_update = current_user WHERE id = p_lotto_id;
+                  GET DIAGNOSTICS v_updated_lotti = ROW_COUNT;
+
+                  -- ⭐ rev 2026-09-23 — L'USCITA SI RACCONTA NEL GIORNALE, come fa
+                  --   fn_escludi_documento_da_giro per il singolo documento. Dopo
+                  --   l'UPDATE: la riga porta lo stato del lotto chiuso. `I`: e' un
+                  --   fatto, non un allarme. Il motivo nel MESSAGGIO, non solo in
+                  --   meta: chi legge il giornale legge il messaggio.
+                  IF v_esiti_chiusi > 0 THEN
+                      PERFORM vendite.fn_log_pipeline_fase(
+                          p_lotto_id,
+                          v_annullata_id,
+                          'ANNULLO_LOTTO',
+                          'I'::char,
+                          format('%s: %s documenti usciti dal giro', v_uscita_motivo, v_esiti_chiusi),
+                          jsonb_build_object('esiti_chiusi',  v_esiti_chiusi,
+                                             'uscita_motivo', v_uscita_motivo));
+                  END IF;
+
+                  RETURN QUERY SELECT v_updated_lotti, v_updated_attivita, v_deleted_fatture, v_deleted_righe, v_annullati_task_run;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_elimina_fattura_da_lotto(
+                  p_lotto_id   vendite.fatturazione_lotti.id%TYPE,
+                  p_fattura_id vendite.fatture.id%TYPE)
+               -- contatori calcolati: nessuna colonna dietro
+               RETURNS TABLE(updated_attivita integer, deleted_fatture integer, deleted_righe integer, riemesse_attivita integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: toglie UNA fattura da un lotto PRE-FISCALE, cancellandola,
+              --        senza toccare il lotto ne' le altre fatture.
+              -- RD-7 (2026-08-04): togliere = CANCELLARE. Il modello «reperto»
+              --        (fattura staccata e portata ad ANNULLATA) e' caduto: era
+              --        incoerente che riportare in bozza un lotto INTERO
+              --        cancellasse le sue fatture EMESSA mentre la stessa
+              --        operazione su UNA riga lasciasse un documento vuoto.
+              -- Perimetro: lotto PRE-FISCALE (DRAFT o EMESSA) e fattura
+              --        PRE-FISCALE. Prima si pretendeva il lotto in DRAFT: era
+              --        il perimetro sbagliato, e il caso che conta e' proprio la
+              --        fattura critica dentro un lotto EMESSA.
+              -- Regole: C-22 — alla primitiva si passa `NULL` come
+              --         `p_lock_batch_id`. Passando quello del lotto si
+              --         libererebbero anche le attivita' delle ALTRE fatture.
+              DECLARE
+                  v_utente            config.user_override_azioni.auth_user_id%TYPE;
+                  v_motivi            jsonb;
+                  v_updated_attivita  INTEGER := 0;
+                  v_deleted_fatture   INTEGER := 0;
+                  v_deleted_righe     INTEGER := 0;
+                  v_riemesse_attivita INTEGER := 0;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   Il permesso in prima riga e' l'azione che l'endpoint controlla
+                  --   (reset_lotto_fattura_draft, risposta 3d §4.5); il perimetro lo
+                  --   rimette il verbo su lotto e fattura, prima dei motivi.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_elimina_fattura_da_lotto');
+                  PERFORM script.fn_guard_azione(v_utente, 'reset_lotto_fattura_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  IF p_lotto_id IS NULL OR p_lotto_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_elimina_fattura_da_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_lotto_id', 'valore', p_lotto_id), NULL::uuid, 'p_lotto_id obbligatorio e > 0');
+                  END IF;
+
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error('vendite', 'fn_elimina_fattura_da_lotto', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_fattura_id', 'valore', p_fattura_id), NULL::uuid, 'p_fattura_id obbligatorio e > 0');
+                  END IF;
+
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT COALESCE(script.fn_scope_ef_whitelist_via_lotto(v_utente, p_lotto_id), false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_elimina_fattura_da_lotto', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  -- E la fattura: fuori perimetro «non c'e'», con la risposta del criterio
+                  -- per la fattura che non esiste.
+                  IF NOT COALESCE(script.fn_scope_ef_whitelist_via_fattura(v_utente, p_fattura_id), false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_elimina_fattura_da_lotto', 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('detail', 'fattura inesistente o fuori perimetro', 'fattura_id', p_fattura_id),
+                          NULL::uuid, p_fattura_id::text);
+                  END IF;
+
+                  -- PRECONDIZIONI — sede unica. Il check verifica anche
+                  -- l'esistenza di lotto e fattura e solleva il codice del
+                  -- PRIMO motivo; il context porta l'elenco completo, cosi'
+                  -- il BE puo' mostrarli tutti.
+                  v_motivi := script.fn_check_fattura_eliminabile_da_lotto(p_lotto_id, p_fattura_id);
+                  -- ⭐ Il primo motivo lo solleva l'helper, con i suoi `valori`: il
+                  --   contesto resta quello di sempre (le chiavi qui sotto, poi `motivi`).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_elimina_fattura_da_lotto', v_motivi,
+                      p_context_extra => jsonb_build_object('lotto_id', p_lotto_id, 'fattura_id', p_fattura_id));
+
+                  -- C-22: NULL, non il lock_batch_id del lotto.
+                  SELECT c.deleted_fatture, c.deleted_righe, c.updated_attivita, c.riemesse_attivita
+                    INTO v_deleted_fatture, v_deleted_righe, v_updated_attivita, v_riemesse_attivita
+                    FROM vendite.fn_cleanup_fatture_by_ids(ARRAY[p_fattura_id], NULL::uuid) AS c;
+
+                  RETURN QUERY SELECT v_updated_attivita, v_deleted_fatture,
+                                      v_deleted_righe, v_riemesse_attivita;
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_escludi_documento_da_giro(
+                  p_lotto_id   vendite.fatturazione_lotti.id%TYPE,
+                  p_gruppo_key vendite.fatturazione_lotti_esiti.gruppo_key%TYPE,
+                  p_motivo     vendite.fatturazione_lotti_esiti.uscita_motivo%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: togliere UN documento dal giro di fatturazione, cosi' che
+              --        il lotto possa ripartire con quelli che restano.
+              -- Ritorna: un consuntivo di cio' che e' stato fatto, perche' il
+              --        chiamante deve poterlo raccontare all'operatore.
+              DECLARE
+                  v_utente      config.user_override_azioni.auth_user_id%TYPE;
+                  v_motivi      jsonb;
+                  v_trascinati  jsonb;
+                  v_fatture     bigint[];
+                  v_fattura_id  vendite.fatture.id%TYPE;
+                  v_cancellate  integer := 0;
+                  v_riemesse    integer := 0;
+                  v_riaperti    integer := 0;
+                  v_esito_riga  RECORD;
+              BEGIN
+                  -- ⭐ rev 2026-11-25 (brief-db-porte-aperte-dalla-sola-guc, giro 1-7): SECURITY DEFINER.
+                  --   Il permesso in prima riga e' l'azione che l'endpoint controlla
+                  --   (reset_lotto_fattura_draft, risposta 3d §4.5); il perimetro lo
+                  --   rimette il verbo sul lotto. Le fatture del documento le toglie il
+                  --   verbo pubblico vendite.fn_elimina_fattura_da_lotto, con la stessa
+                  --   azione e il perimetro su ogni fattura.
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_escludi_documento_da_giro');
+                  PERFORM script.fn_guard_azione(v_utente, 'reset_lotto_fattura_draft');
+
+                  -- Le GUC che dentro un verbo DEFINER aprirebbero una porta si
+                  -- spengono all'ingresso: quella del reset del lotto (la riaccende
+                  -- solo la pulizia, e solo mentre lavora) e quella delle righe
+                  -- contabili del fondo.
+                  PERFORM set_config('zeroerp.maintenance_reset_lotto_draft', '', true);
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  -- ── Guard di parametro ────────────────────────────────
+                  -- ⚠️ Il motivo vuoto NON e' una condizione di dominio: il
+                  --    frontend lo rende obbligatorio, quindi se arriva vuoto e'
+                  --    un chiamante rotto. Il CHECK di tabella lo rifiuterebbe
+                  --    comunque, ma con un messaggio che non parla all'operatore.
+                  IF COALESCE(btrim(p_motivo), '') = '' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_escludi_documento_da_giro', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_motivo'),
+                          NULL::uuid, 'p_motivo obbligatorio: un documento che esce senza motivo non e'' spiegabile');
+                  END IF;
+
+                  -- ── Le precondizioni: sede unica, non riscritte qui ───
+                  -- Il perimetro, una volta, all'ingresso, sul lotto: la regola della
+                  -- policy di vendite.fatturazione_lotti, rimessa qui perche' il verbo
+                  -- legge da proprietario. Fuori perimetro il lotto «non c'e'», come un
+                  -- lotto che non esiste, e prima di dire qualunque cosa sul suo stato.
+                  IF NOT COALESCE(script.fn_scope_ef_whitelist_via_lotto(v_utente, p_lotto_id), false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_escludi_documento_da_giro', 'E_LOTTO_NON_TROVATO',
+                          jsonb_build_object('detail', 'lotto inesistente o fuori perimetro', 'lotto_id', p_lotto_id),
+                          NULL::uuid, p_lotto_id::text);
+                  END IF;
+
+                  v_motivi := script.fn_check_documento_escludibile_da_giro(p_lotto_id, p_gruppo_key);
+                  -- ⭐ La coda del primo motivo sta in un posto solo: l'helper legge il
+                  --   codice da `v_motivi -> 0`, ne prende i `valori` per la frase, fonde il
+                  --   `dettaglio` nel contesto e ci mette sempre l'elenco COMPLETO dei motivi
+                  --   (il backend puo' mostrarli tutti anche se la frase ne nomina uno).
+                  -- ⚠️ L'IF e' sparito e NON e' fail-open: l'helper tace su un array vuoto,
+                  --   che e' esattamente la risposta «passa». Su un non-array resta rumoroso.
+                  -- 🔴 Rimessa qui dal 20260909-68: il -22, riscrivendo questa funzione per
+                  --   la riga di giornale, aveva ripristinato la coda a mano — e con essa il
+                  --   difetto che il -11 aveva chiuso (p_gruppo_key al posto dello stato del
+                  --   lotto nella frase di E_LOTTO_NON_PRE_FISCALE).
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'vendite', 'fn_escludi_documento_da_giro',
+                      v_motivi,
+                      NULL,          -- nessun campo da accendere: non e' un errore di form
+                      NULL::uuid,
+                      jsonb_build_object('lotto_id',   p_lotto_id,
+                                         'gruppo_key', p_gruppo_key,
+                                         'bersaglio',  jsonb_build_array(
+                                             jsonb_build_object('tipo', 'LOTTO',
+                                                                'id', p_lotto_id::text))));
+
+                  -- ── Chi viene via insieme, PRIMA di cancellare ────────
+                  -- ⚠️ Dopo la cancellazione il legame non c'e' piu': letto qui
+                  --    dopo, direbbe «non trascina nessuno» su un lotto che ha
+                  --    appena riaperto tre documenti.
+                  v_trascinati := script.fn_gruppi_trascinati_da_uscita(p_lotto_id, p_gruppo_key);
+
+                  SELECT COALESCE(array_agg(DISTINCT r.fattura_id), ARRAY[]::bigint[])
+                    INTO v_fatture
+                    FROM script.vw_lotto_documento_righe r
+                   WHERE r.lotto_id = p_lotto_id
+                     AND r.gruppo_key = p_gruppo_key;
+
+                  -- ── Le bozze: si compone la primitiva, non se ne scrive una seconda
+                  -- ⭐ fn_elimina_fattura_da_lotto ha la sua check e la sua
+                  --    semantica gia' decise (RD-7: togliere = cancellare, le
+                  --    attivita' tornano NON_EMESSA). Qui non si duplica niente.
+                  -- ⚠️ Puo' essere piu' di una: le righe di un documento possono
+                  --    finire in bozze diverse.
+                  FOREACH v_fattura_id IN ARRAY v_fatture LOOP
+                      SELECT c.deleted_fatture, c.riemesse_attivita
+                        INTO STRICT v_esito_riga
+                        FROM vendite.fn_elimina_fattura_da_lotto(p_lotto_id, v_fattura_id) AS c;
+                      v_cancellate := v_cancellate + COALESCE(v_esito_riga.deleted_fatture, 0);
+                      v_riemesse   := v_riemesse   + COALESCE(v_esito_riga.riemesse_attivita, 0);
+                  END LOOP;
+
+                  -- ── Il documento esce ────────────────────────────────
+                  -- ⚠️ `uscita_quando` e `uscita_da` NON si scrivono qui: le
+                  --    deriva il trigger dalla GUC. Scriverle sarebbe una seconda
+                  --    sede della stessa regola.
+                  UPDATE vendite.fatturazione_lotti_esiti
+                     SET stato_esecuzione = 'ESCLUSO',
+                         uscita_motivo    = btrim(p_motivo)
+                   WHERE lotto_id = p_lotto_id
+                     AND gruppo_key = p_gruppo_key;
+
+                  -- ── ⭐ L'USCITA SI RACCONTA NEL GIORNALE ──────────────
+                  -- ⛔ Fino al 2026-09-09 l'uscita non lasciava NESSUNA riga di giornale: il
+                  --   timbro stava solo sulla riga dell'esito (uscita_motivo, uscita_quando,
+                  --   uscita_da). Chi guardava la storia del lotto non vedeva che un
+                  --   documento era uscito, ne' perche' — e l'esclusione e' una cosa che si
+                  --   fa apposta, con una motivazione che il CHECK di tabella rende
+                  --   obbligatoria. Un fatto voluto e motivato che il giornale non registra
+                  --   e' esattamente cio' che un giornale non deve fare.
+                  -- ⭐ Status `I`: e' un fatto, non un allarme. E la scelta non e' estetica —
+                  --   dal 2026-09-09 fn_log_pipeline_fase RIFIUTA `W` e `C` su un documento
+                  --   uscito, e accetta le `I` proprio perche' questa riga possa esistere.
+                  -- ⚠️ La `gruppo_key` c'e': senza, la riga sarebbe «del giro» e nessuno
+                  --   potrebbe piu' toglierla ne' capire di chi parla.
+                  -- ⚠️ Il motivo va NEL MESSAGGIO e non solo in meta: chi legge il giornale
+                  --   legge il messaggio, e un motivo che sta solo nel carico e' un motivo
+                  --   che nessuno vede.
+                  PERFORM vendite.fn_log_pipeline_fase(
+                      p_lotto_id,
+                      (SELECT l.stato_doc_fiscale_id FROM vendite.fatturazione_lotti l
+                        WHERE l.id = p_lotto_id),
+                      'USCITA_DAL_GIRO',
+                      'I'::char,
+                      format('Documento %s tolto dal giro: %s', p_gruppo_key, btrim(p_motivo)),
+                      jsonb_build_object('uscita_motivo', btrim(p_motivo)),
+                      NULL,
+                      p_gruppo_key);
+
+                  -- ── I trascinati tornano in coda ─────────────────────
+                  -- ⛔ `PENDING`, non `ESCLUSO`: non sono usciti da niente, e non
+                  --    `COMPLETED`, che direbbe «e' andato bene» su un documento
+                  --    che non ha piu' nessuna fattura.
+                  IF jsonb_array_length(v_trascinati) > 0 THEN
+                      UPDATE vendite.fatturazione_lotti_esiti e
+                         SET stato_esecuzione = 'PENDING',
+                             errore_codice    = NULL,
+                             errore_messaggio = NULL,
+                             errore_quando    = NULL
+                       WHERE e.lotto_id = p_lotto_id
+                         AND e.gruppo_key IN (
+                             SELECT jsonb_array_elements_text(v_trascinati))
+                         -- ⚠️ Un trascinato che fosse gia' uscito per conto suo
+                         --    NON si riapre: dal suo stato terminale non si torna
+                         --    indietro, e il guard rifiuterebbe la scrittura.
+                         AND e.stato_esecuzione <> 'ESCLUSO';
+                      GET DIAGNOSTICS v_riaperti = ROW_COUNT;
+                  END IF;
+
+                  RETURN jsonb_build_object(
+                      'lotto_id',            p_lotto_id,
+                      'gruppo_escluso',      p_gruppo_key,
+                      'fatture_cancellate',  v_cancellate,
+                      'attivita_riemesse',   v_riemesse,
+                      'gruppi_riaperti',     v_trascinati,
+                      'n_gruppi_riaperti',   v_riaperti);
+              END;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_applica_cancellazione_fondo_fattura(p_source_id vendite.fatture_fondi_fattura_source.id%TYPE)
+               RETURNS TABLE(deleted_righe integer, deleted_fondi integer, deleted_source integer)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente    config.user_override_azioni.auth_user_id%TYPE;
+                  v_atto      vendite.fatture_fondi_fattura_source%ROWTYPE;
+                  v_motivo    text;
+                  v_numero_sorgente text;
+                  v_numero_figlia   text;
+                  v_stato_figlia    config.stati_doc_fiscale.codice_interno%TYPE;
+                  v_sistemazione_id pagamenti.sistemazioni.id%TYPE;
+                  v_causa     text;
+                  v_righe     integer := 0;
+                  v_fondi     integer := 0;
+                  v_source    integer := 0;
+              BEGIN
+                  -- =========================================================
+                  -- La PRIMITIVA del gesto «cancella il fondo» (brief
+                  -- brief-db-porte-aperte-dalla-sola-guc §13, giro 8): i tre DELETE
+                  -- e il criterio, senza guard del permesso. Il permesso lo chiede
+                  -- chi la chiama, ognuno il suo: vendite.fn_cancella_fondo_fattura
+                  -- (governa_fondo_fattura), pagamenti.fn_annulla_sistemazione (il
+                  -- livello sull'area pagamenti), vendite.fn_reset_fondi_fattura
+                  -- dentro i verbi del reset del lotto. Riservata al proprietario
+                  -- (20261125-22): l'app ci arriva solo da quei verbi.
+                  -- ⭐ SECURITY DEFINER, quindi la row security non c'e' piu': il
+                  --   perimetro lo rimette lei, UNA volta, sull'atto (passo 1-bis).
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione('vendite.fn_applica_cancellazione_fondo_fattura');
+
+                  -- =========================================================
+                  -- Scopo:
+                  --   Cancellare un atto di fondo fattura che non e' ancora
+                  --   diventato un fatto — oppure rifiutare, DICENDO perche'.
+                  --   ⭐ Un atto che non e' mai diventato un fatto non lascia
+                  --   una riga di registro: lascia il posto vuoto che aveva
+                  --   prima (G-1, e changeSet 20260821-54 sul reset).
+                  --
+                  -- ⚠️ La tabella NON e' storicizzata: il DELETE e' definitivo.
+                  --   Per il riporto la traccia resta su pagamenti.sistemazioni,
+                  --   che va ad ANNULLATA con il motivo — ed e' la ragione per
+                  --   cui il motivo li' e' obbligatorio.
+                  --
+                  -- ⚠️ Cancellare RIAPRE la rigenerazione automatica: l'«atto
+                  --   unico» di fn_fondo_fattura_proponibile guarda se un atto
+                  --   esiste in qualunque stato, quindi il giro successivo ne
+                  --   rifa' uno leggendo il residuo di adesso. E' il
+                  --   comportamento cercato, ma va detto.
+                  -- =========================================================
+
+                  IF p_source_id IS NULL OR p_source_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('parametro', 'p_source_id',
+                                             'valore',    p_source_id),
+                          NULL::uuid,
+                          'vendite.fn_applica_cancellazione_fondo_fattura',
+                          'l''identificativo dell''atto di fondo, che deve essere valorizzato e maggiore di zero');
+                  END IF;
+
+                  -- ── 1. L'atto, e il lucchetto ──────────────────────────
+                  -- ⚠️ FOR UPDATE: due gesti in parallelo sullo stesso atto
+                  --   arriverebbero entrambi ai DELETE, e il secondo
+                  --   cancellerebbe zero righe dicendo di aver fatto qualcosa.
+                  -- ℹ️ Se non trova niente si prosegue: a dirlo e' il predicato,
+                  --   che risponde ATTO_NON_TROVATO. Non si duplica qui il
+                  --   criterio.
+                  SELECT * INTO v_atto
+                    FROM vendite.fatture_fondi_fattura_source
+                   WHERE id = p_source_id
+                     FOR UPDATE;
+
+                  -- ── 1-bis. Il perimetro, sull'atto ──────────────────────
+                  -- ⭐ La stessa regola che la policy di
+                  --   fatture_fondi_fattura_source applicava quando il gesto girava
+                  --   come l'app (l'emittente del suo emittente_soggetto_ruolo_id),
+                  --   con la stessa risposta: fuori perimetro l'atto «non c'e'».
+                  --   Tutto il resto discende dall'atto.
+                  IF FOUND
+                     AND NOT COALESCE(script.fn_check_user_emittente_scope(
+                             v_utente,
+                             script.fn_resolve_emittente_fiscale_id('soggetto_ruolo', v_atto.emittente_soggetto_ruolo_id)),
+                             false) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                          'E_FONDO_NON_TROVATO',
+                          jsonb_build_object(
+                              'detail',          'atto di fondo inesistente o fuori perimetro',
+                              'fondo_source_id', p_source_id,
+                              'fuori_perimetro', true),
+                          NULL::uuid,
+                          p_source_id::text);
+                  END IF;
+
+                  -- ── 2. Il predicato, letto UNA VOLTA SOLA ─────────────
+                  -- ⚠️ E' il difetto gia' pagato in Fase C: chiamare il
+                  --   criterio due volte sulla stessa riga vuol dire accettarne
+                  --   meta' e rifiutarne l'altra.
+                  v_motivo := vendite.fn_check_fondo_cancellabile(p_source_id);
+
+                  IF v_motivo IS NOT NULL THEN
+                      IF v_motivo = 'ATTO_NON_TROVATO' THEN
+                          -- ⚠️ «Non esiste» e «non e' tuo» danno lo stesso
+                          --   messaggio di proposito: distinguerli direbbe a chi
+                          --   e' fuori perimetro che quell'atto c'e'. Stessa
+                          --   scelta di E_FATTURA_NON_TROVATA.
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                              'E_FONDO_NON_TROVATO',
+                              jsonb_build_object(
+                                  'detail',          'atto di fondo inesistente o fuori perimetro',
+                                  'fondo_source_id', p_source_id),
+                              NULL::uuid,
+                              p_source_id::text);
+                      END IF;
+
+                      SELECT COALESCE(f.numero::text, 'in bozza')
+                        INTO v_numero_sorgente
+                        FROM vendite.fatture f
+                       WHERE f.id = v_atto.fattura_sorgente_id;
+
+                      IF v_motivo = 'FIGLIA_CONGELATA' THEN
+                          -- ⚠️ Lo stato puo' restare NULL: la figlia potrebbe non
+                          --   risolversi (cancellata, o invisibile sotto la row
+                          --   security). La frase non lo afferma — dice che il
+                          --   documento non e' piu' modificabile, che e' vero in
+                          --   entrambi i casi — e il contesto porta lo stato per
+                          --   chi legge dbops.error_log.
+                          SELECT COALESCE(f.numero::text, 'in bozza'), s.codice_interno
+                            INTO v_numero_figlia, v_stato_figlia
+                            FROM vendite.fatture f
+                            LEFT JOIN config.stati_doc_fiscale s ON s.id = f.stato_doc_fiscale_id
+                           WHERE f.id = v_atto.fattura_figlia_id;
+
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                              'E_FONDO_FIGLIA_CONGELATA',
+                              jsonb_build_object(
+                                  'detail',            'la fattura che ha ricevuto il fondo e'' oltre la soglia di congelamento',
+                                  'fondo_source_id',   p_source_id,
+                                  'fattura_figlia_id', v_atto.fattura_figlia_id,
+                                  'stato_figlia',      v_stato_figlia,
+                                  'soglia',            'congela_fiscale',
+                                  -- Il documento su cui l'errore e' successo, in testa.
+                                  'bersaglio', jsonb_build_array(
+                                      jsonb_build_object('tipo', 'FATTURA',
+                                                         'id',   v_atto.fattura_figlia_id::text))),
+                              NULL::uuid,
+                              COALESCE(v_numero_figlia, 'indicata dall''atto'));
+                      END IF;
+
+                      IF v_motivo = 'SISTEMAZIONE_ATTIVA' THEN
+                          SELECT si.id INTO v_sistemazione_id
+                            FROM pagamenti.sistemazioni si
+                           WHERE si.fondo_source_id = p_source_id;
+
+                          -- ⭐ Il rifiuto NOMINA L'ALTERNATIVA invece dello
+                          --   stato: e' la stessa autocritica scritta nel
+                          --   COMMENT del guard delle sistemazioni.
+                          -- ⛔ Nessun bersaglio: config.tipi_entita non ha un
+                          --   codice per le sistemazioni, e un tipo non
+                          --   dichiarato fa fallire la CI (e in runtime si
+                          --   perderebbe in silenzio).
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                              'E_FONDO_TRATTENUTO_DA_SISTEMAZIONE',
+                              jsonb_build_object(
+                                  'detail',          'l''atto nasce da una sistemazione: si disfa da li''',
+                                  'fondo_source_id', p_source_id,
+                                  'sistemazione_id', v_sistemazione_id),
+                              NULL::uuid,
+                              COALESCE(v_sistemazione_id::text, 'collegata'));
+                      END IF;
+
+                      -- I tre motivi che parlano di DENARO. La `cause` va nel
+                      -- contesto (e' il vocabolario della macchina) e la frase
+                      -- che una persona legge la compone il ramo qui sotto.
+                      v_causa := CASE v_motivo
+                          WHEN 'ATTO_ESEGUITO'    THEN 'il trasferimento e'' gia'' stato registrato in contabilita'''
+                          WHEN 'RIGA_REGISTRATA'  THEN 'una sua riga contabile risulta gia'' registrata'
+                          WHEN 'CONTABILE_CHIUSA' THEN 'la distinta contabile che lo contiene e'' gia'' chiusa'
+                          -- ⛔ Nessun ELSE muto: un motivo nuovo del predicato
+                          --   deve arrivare qui come frase, non come stringa
+                          --   vuota dentro il messaggio dell'operatore.
+                          ELSE v_motivo
+                      END;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite', 'fn_applica_cancellazione_fondo_fattura',
+                          'E_FONDO_NON_CANCELLABILE',
+                          jsonb_build_object(
+                              'detail',              'atto non cancellabile',
+                              'cause',               v_motivo,
+                              'fondo_source_id',     p_source_id,
+                              'fattura_sorgente_id', v_atto.fattura_sorgente_id,
+                              'bersaglio', jsonb_build_array(
+                                  jsonb_build_object('tipo', 'FATTURA',
+                                                     'id',   v_atto.fattura_sorgente_id::text))),
+                          NULL::uuid,
+                          COALESCE(v_numero_sorgente, 'di origine'), v_causa);
+                  END IF;
+
+                  -- ── 3. I TRE DELETE, nell'ordine che la FK impone ─────
+                  -- ⚠️ Prima le righe contabili: fk_vendite_contabili_righe_fondo_source
+                  --   e' NO ACTION di proposito — cancellare un atto pretende di
+                  --   aver prima cancellato le sue righe, e una FK differita
+                  --   nasconderebbe l'ordine invece di dirlo.
+                  -- ⭐ Rev 2026-09-14 (D17, brief riga-manuale-nasce-abbinata): dal
+                  --   changeSet 20260914-05 il DELETE di una riga contabile passa da
+                  --   pagamenti.trgfn_vendite_contabili_righe_guard_contenuto, che
+                  --   chiede a script.fn_check_riga_contabile_eliminabile — e sotto
+                  --   una GENERATA la risposta e' DISTINTA_NON_MANUALE, perche' quel
+                  --   predicato e' il cestino dell'OPERATORE. Qui non c'e' un
+                  --   operatore: c'e' il giro che ha prodotto quelle righe e che ha
+                  --   gia' letto il SUO criterio (punto 2). Si dichiara «sono io» con
+                  --   la GUC transazionale, e la si RICHIUDE subito dopo: lasciata
+                  --   aperta renderebbe verdi per sottrazione tutti i DELETE
+                  --   successivi della transazione. Stesso contratto di
+                  --   script.fn_change_user_emittenti_scope su
+                  --   zeroerp.allow_user_emittente_delete_override.
+                  -- ⭐ La porta e' SULLA RIGA (giro 8): la GUC vale l'id dell'atto, e il
+                  --   guard apre solo le righe di quell'atto, e solo al proprietario.
+                  -- ⚠️ Una GUC locale segue la transazione (e il savepoint): se il
+                  --   DELETE fallisce, rientra da sola.
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', p_source_id::text, true);
+
+                  WITH del_cr AS (
+                      DELETE FROM pagamenti.vendite_contabili_righe cr
+                       WHERE cr.fondo_source_id = p_source_id
+                       RETURNING cr.id
+                  )
+                  SELECT COUNT(*)::INTEGER INTO v_righe FROM del_cr;
+
+                  PERFORM set_config('zeroerp.allow_contabile_riga_delete_override', '', true);
+
+                  -- Il fondo APPLICATO alla figlia: quello di QUESTO atto, dalla sua
+                  -- colonna. Fra gli stessi due documenti possono esserci piu' atti.
+                  WITH del_ff AS (
+                      DELETE FROM vendite.fatture_fondi_fattura ff
+                       WHERE ff.fondo_source_id = p_source_id
+                       RETURNING ff.id
+                  )
+                  SELECT COUNT(*)::INTEGER INTO v_fondi FROM del_ff;
+
+                  WITH del_src AS (
+                      DELETE FROM vendite.fatture_fondi_fattura_source s
+                       WHERE s.id = p_source_id
+                       RETURNING s.id
+                  )
+                  SELECT COUNT(*)::INTEGER INTO v_source FROM del_src;
+
+                  RETURN QUERY SELECT COALESCE(v_righe, 0),
+                                      COALESCE(v_fondi, 0),
+                                      COALESCE(v_source, 0);
+              END;
+              $function$;

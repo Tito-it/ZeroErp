@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_ordine_annullabile`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -15,7 +15,9 @@
 > * [script.fn_check_sorgente_chiudibile](/dbzero/script/funzioni/fn_check_sorgente_chiudibile) — la primitiva a cui delega il motivo delle righe emesse
 > * [script.fn_check_preventivo_annullabile](/dbzero/script/funzioni/fn_check_preventivo_annullabile) — la gemella, sul preventivo
 > * [vendite.trgfn_ordini_guard_transizione](/dbzero/vendite/funzioni/trgfn_ordini_guard_transizione) — il guard che ne solleva il primo motivo
-> * [vendite.fn_documento_ritira_legami](/dbzero/vendite/funzioni/fn_documento_ritira_legami) — il verbo che all'annullo ritira le righe non emesse
+> * [script.fn_available_actions_ordine](/dbzero/script/funzioni/fn_available_actions_ordine) — la capability che spegne «Annulla» e mostra i motivi
+> * [vendite.fn_documento_ritira_legami](/dbzero/vendite/funzioni/fn_documento_ritira_legami) — nel verbo d'annullo solleva il primo motivo, poi ritira le righe non emesse
+> * [vendite.fn_annulla_ordine](/dbzero/vendite/funzioni/fn_annulla_ordine) — il verbo d'annullo dell'ordine
 > * [vendite.fn_riporta_attivita_da_emettere](/dbzero/vendite/funzioni/fn_riporta_attivita_da_emettere) — la via d'uscita per le righe emesse
 >
 > Guide:
@@ -26,14 +28,18 @@
 
 ### 🎯 Scopo Principale
 
-Elenca i motivi che impediscono di **annullare** un ordine: merce già uscita con una bolla figlia viva,
-oppure righe di commessa già `EMESSA`. Un elenco vuoto vuol dire che l'annullamento è lecito.
+Elenca i motivi che impediscono di annullare un ordine: merce già uscita con una bolla figlia viva, oppure righe di
+commessa già emesse. Un elenco vuoto vuol dire che l'annullamento è lecito.
+
+La leggono tre consumatori: il guard di transizione, il passo che nel verbo d'annullo precede il ritiro dei legami, e la
+capability dell'ordine. Il pulsante spento e il rifiuto del database leggono lo stesso verdetto.
 
 ---
 
 ### I due motivi
 
-1. **Una bolla figlia viva** (`E_ORD_ANNULLA_CON_DDT`): la merce è già uscita.
+1. **Una bolla figlia viva** (`E_ORD_ANNULLA_CON_DDT`): la merce è già uscita. Il motivo porta nei `valori` il
+   numero dell'ordine, per la frase del messaggio, e nel dettaglio quante bolle sono.
 2. **Righe di commessa già `EMESSA`** (`E_SORGENTE_CON_RIGHE_EMESSE`): sono in volo verso una fattura.
    Il conteggio non si scrive qui: si delega a `script.fn_check_sorgente_chiudibile`, la stessa che il
    guard generico della chiusura usa. *Una implementazione, due superfici*: questa accende il
@@ -72,26 +78,17 @@ bloccare, ed è giusto: la merce è tornata, ma il documento è vissuto.
 
 ⭐ Annullare una bolla è un fatto ordinario dell'esercizio (destinatario sbagliato, merce sbagliata,
 un duplicato): un ordine il cui unico figlio fosse stato annullato, contato fra i bloccanti,
-resterebbe fermo per sempre. La domanda da farsi davanti a una misura che dice «non succede» è
-*«può succedere?»*, non *«è successo?»*.
+resterebbe fermo per sempre.
 
 ---
 
-### Il pattern `fn_check_*`
+### Elenca, non rifiuta
 
-**Funzione pura**: `STABLE`, nessuna scrittura, nessun errore di dominio. Ritorna l'elenco dei motivi
-in ordine di gravità; chi solleva prende il primo.
+La funzione non scrive e non solleva errori di dominio: ritorna i motivi in ordine di gravità, e chi rifiuta prende il
+primo. Un id vuoto o non positivo è un errore di programmazione e solleva.
 
-⭐ **Sorgente unica** per il guard di transizione (che solleva) e per `script.fn_available_actions_ordine`
-(che espone il pulsante spento e i motivi): il pulsante dell'interfaccia e il rifiuto del database
-non possono divergere, perché leggono lo stesso verdetto.
-
-⚠️ Unica eccezione alla purezza: un id vuoto o non positivo solleva `E_PARAMETRO_INVALIDO`, errore di
-programmazione e non condizione di dominio.
-
-⚠️ **Ordine inesistente vuol dire nessun ostacolo.** La funzione non distingue «annullabile» da «non
-esiste»: decide il chiamante. Nel percorso reale il guard gira sull'aggiornamento di una riga che
-esiste, quindi il caso non si presenta; chi la chiama da fuori quel percorso deve saperlo.
+⚠️ **Ordine inesistente vuol dire nessun ostacolo.** La funzione non distingue «annullabile» da «non esiste»: decide il
+chiamante.
 
 ---
 
@@ -125,11 +122,13 @@ esiste, quindi il caso non si presenta; chi la chiama da fuori quel percorso dev
   dal 2026-08-10.
 * 2026-08-26 — `E_ORD_ANNULLA_IN_COMMESSA` si ritira: vietava di annullare un ordine che aveva spinto
   in commessa perché il push non si poteva disfare, e ora alla chiusura il documento ritira le righe
-  non emesse. Il motivo delle righe emesse passa alla primitiva `script.fn_check_sorgente_chiudibile`
-  (`brief-db-lavoro-che-non-torna-indietro`).
+  non emesse. Il motivo delle righe emesse passa alla primitiva `script.fn_check_sorgente_chiudibile`.
+* 2026-10-12 — il ritiro dei legami chiede prima questa check, così chi annulla non conferma un ritiro che il cambio di
+  stato rifiuterebbe comunque.
 * 2026-11-06 e 2026-11-07 — la bolla figlia e le righe di commessa si cercano nella provenienza del
   modello, con l'id e l'uid dell'ordine; prima la bolla portava l'uid dell'ordine e la riga di commessa
-  la chiave in testo (`brief-db-sorgente-documento-e-riga`).
+  la chiave in testo.
 
 ---
+
 {% include-markdown "signature-core.md" %}

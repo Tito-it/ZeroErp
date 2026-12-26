@@ -31,7 +31,7 @@
 //    ✅ Il difetto che qui era annotato come aperto — un'area BLOCCATA che
 //    non bloccava le sue azioni di processo (analisi-ui-permessi-operatore.md
 //    §3) — e' CHIUSO dal 2026-10-04 (brief-db-permessi-tetto-area: il tetto
-//    d'area, `script.fn_area_consente_azione`). Riga corretta il 2026-10-31:
+//    d'area, `script.fn_livello_arriva_al_minimo`). Riga corretta il 2026-10-31:
 //    era rimasta indietro e faceva ripetere il difetto come ancora aperto.
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

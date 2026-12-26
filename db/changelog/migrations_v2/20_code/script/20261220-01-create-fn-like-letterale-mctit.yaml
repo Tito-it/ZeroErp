@@ -1,0 +1,66 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL TERMINE DIGITATO E' UN LETTERALE NEL LIKE
+#   script.fn_like_letterale: un building block nuovo.
+#   Brief: brief-db-revisione-script §4.2, giro 1a, F-1 e §8.1 (i jolly
+#   della ricerca). Via di Tid, 2026-12-20.
+#
+# -- PERCHE' -------------------------------------------------------------------
+#   Le ricerche mettono il termine dell'operatore fra due '%' e lo passano a un
+#   ILIKE. Un '%' o un '_' scritto dall'operatore diventa un jolly: «10_A» trova
+#   anche «10XA», «100%» trova tutto cio' che comincia con 100. La regola «il
+#   termine si cerca com'e'» vale per ogni ricerca, e le ricerche sono tre
+#   (stradario, stradario generale, soggetti): una sede sola (regola del 2), che
+#   le tre chiamano in questo stesso giro (-02, -03, -04).
+#
+# -- LA FORMA ------------------------------------------------------------------
+#   Escape col carattere di default di LIKE, la barra rovescia: prima la barra
+#   stessa, poi '%' e '_'. Chi chiama scrive il pattern con il suo '%' attorno
+#   e non dichiara ESCAPE. Corpo SQL standard (RETURN): la funzione si espande
+#   nella query che la chiama, e nessuna tabella da tenere in pg_depend.
+#   IMMUTABLE e PARALLEL SAFE: replace() lo e'.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261220-01-create-fn-like-letterale-mctit.yaml
+
+  - changeSet:
+      id: 20261220-01-create-fn-like-letterale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_like_letterale: il termine digitato diventa un letterale in un pattern LIKE o
+        ILIKE (barra rovescia, '%' e '_' con l'escape di default). Sede unica per le ricerche.
+        Brief: brief-db-revisione-script §4.2 (giro 1a, F-1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_like_letterale(
+                  p_testo text)   -- un termine digitato: nessuna colonna di cui sia il riflesso
+              RETURNS text        -- un pezzo di pattern LIKE: nessuna colonna
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              SECURITY INVOKER
+              RETURN replace(replace(replace(p_testo, '\', '\\'), '%', '\%'), '_', '\_');
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_like_letterale(text)
+              IS 'Il testo come letterale dentro un pattern LIKE o ILIKE: la barra rovescia, il segno di percentuale e il trattino basso ricevono la barra rovescia davanti, che e'' il carattere di escape di default. Chi chiama scrive i propri jolly attorno al risultato (''%'' || script.fn_like_letterale(termine) || ''%'') e non dichiara ESCAPE. NULL resta NULL. Sede unica della regola «il termine digitato si cerca com''e''»: la chiamano script.fn_search_stradario, script.fn_search_stradario_generale e script.fn_search_soggetti_universale.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            sql: DROP FUNCTION IF EXISTS script.fn_like_letterale(text);

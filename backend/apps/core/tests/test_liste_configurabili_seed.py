@@ -277,7 +277,8 @@ def _whitelist_di_classe(attributo: str):
 #        modulo con nome proprio (la maggioranza). Evita nove funzioni identiche
 #        a meno del nome — le uniche scritte a mano sopra sono quelle con una
 #        forma diversa (attributo di classe, `_ORDER_COLS` senza suffisso).
-# Scopo: la whitelist di una specializzazione semplice (vettore, PSP), dalla sua
+# Scopo: la whitelist di una specializzazione semplice (vettore, PSP, reseller),
+#        dalla sua
 #        sorgente nel BB `specializzazioni_repository` (D-BE-T13-1, 2026-11-30).
 def _da_specializzazione(sorgente: str):
     def risolvi() -> set[str]:
@@ -476,6 +477,8 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # T13 (2026-11-30): le due specializzazioni semplici, dal BB.
     ("anagrafiche.vettori", _da_specializzazione("SORGENTE_VETTORE")),
     ("pagamenti.psp", _da_specializzazione("SORGENTE_PSP")),
+    # Il reseller (brief-db-reseller §6.5 punto 4): col ritiro e l'azienda.
+    ("anagrafiche.resellers", _da_specializzazione("SORGENTE_RESELLER")),
     ("anagrafiche.soggetti", _da_costante("apps.anagrafiche.db.soggetti_repository", "_SOGGETTI_ORDER_COLS")),
     # La coda delle domande d'iscrizione (R-B6-1, 2026-12-08).
     ("anagrafiche.iscrizioni",
@@ -595,6 +598,10 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # test 6 e quindi fuori da tutti i presidi di questo modulo.
     ("vendite.registri_numerazione",
      _da_costante("apps.vendite.db.registri_repository", "_ORDER_COLS")),
+    # I recuperi di numeri fatti (2026-12-25, K-20 di
+    # brief-db-fattura-numerata-non-inviata): la traccia in sola lettura.
+    ("vendite.recuperi_numeri",
+     _da_costante("apps.vendite.db.recupero_numeri_repository", "RECUPERI_ORDER_COLS")),
     # Famiglie di documento (2026-09-02): il CRUD della REGOLA che il registro
     # applica. ⭐ E' la prima lista del gruppo con `vista_sql` VALORIZZATA — il
     # trigger DB le valida i `campo_sorgente` contro la vista — ma la whitelist

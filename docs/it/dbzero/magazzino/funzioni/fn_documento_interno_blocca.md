@@ -49,7 +49,7 @@ BEGIN
     IF p_documento_id IS NOT NULL THEN
         EXECUTE format('SELECT t.%I FROM magazzino.%I t
                          WHERE t.id = $1
-                           AND script.fn_scope_ef_whitelist_via_magazzino($2, t.%I)
+                           AND script.fn_scope_ef_via($2, ''magazzino'', t.%I)
                            FOR UPDATE',
                        v_fam.colonna_stato, v_fam.tabella, v_fam.colonna_magazzino)
            INTO v_stato
@@ -70,7 +70,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION magazzino.fn_documento_interno_blocca(p_famiglia text, p_documento_id bigint, p_auth_user_id integer, p_porta text)
-IS 'Guard: la testata del documento interno p_documento_id della famiglia p_famiglia (INVENTARIO, RETTIFICA, TRASFERIMENTO), presa FOR UPDATE col predicato della policy sul suo magazzino (script.fn_scope_ef_whitelist_via_magazzino; per il trasferimento quello di partenza). Inesistente o fuori perimetro: E_MAG_DOCUMENTO_NON_TROVATO, senza dire quale dei due. Una famiglia che il registro non conosce: E_MAG_CHIAMATA_NON_VALIDA. Ritorna la riga del registro magazzino.fn_documento_interno_famiglia e lo stato della testata, letto sotto il lock. p_porta e'' la funzione che rifiuta: il log e'' suo. La usano i verbi delle righe e i verbi comuni dei documenti interni, dentro i quali la RLS non filtra. Spegne la GUC della registrazione della famiglia (dal registro): dentro un verbo SECURITY DEFINER chi scrive e'' il proprietario, e una GUC accesa dall''applicazione aprirebbe ai trigger la porta POSTED e le righe fuori da DRAFT; la registrazione la accende da se''. Non controlla il permesso e non guarda lo stato: lo stato lo fanno rispettare i guard della tabella. INVOKER.';
+IS 'Guard: la testata del documento interno p_documento_id della famiglia p_famiglia (INVENTARIO, RETTIFICA, TRASFERIMENTO), presa FOR UPDATE col perimetro dell''operatore sul suo magazzino (script.fn_scope_ef_via, modo magazzino; per il trasferimento quello di partenza). Inesistente o fuori perimetro: E_MAG_DOCUMENTO_NON_TROVATO, senza dire quale dei due. Una famiglia che il registro non conosce: E_MAG_CHIAMATA_NON_VALIDA. Ritorna la riga del registro magazzino.fn_documento_interno_famiglia e lo stato della testata, letto sotto il lock. p_porta e'' la funzione che rifiuta: il log e'' suo. La usano i verbi delle righe e i verbi comuni dei documenti interni, dentro i quali la RLS non filtra. Spegne la GUC della registrazione della famiglia (dal registro): dentro un verbo SECURITY DEFINER chi scrive e'' il proprietario, e una GUC accesa dall''applicazione aprirebbe ai trigger la porta POSTED e le righe fuori da DRAFT; la registrazione la accende da se''. Non controlla il permesso e non guarda lo stato: lo stato lo fanno rispettare i guard della tabella. INVOKER.';
 ```
 
 </div>

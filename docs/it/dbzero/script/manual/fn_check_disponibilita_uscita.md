@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_disponibilita_uscita`
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,6 +18,9 @@
 >
 > * [magazzino.fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) — chi la chiama per rifiutare
 > * [magazzino.fn_apri_blocco](/dbzero/magazzino/funzioni/fn_apri_blocco) — il blocco che conta qui
+> * [script.fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce) — la check della bolla
+> * [script.fn_check_documento_interno_registrabile](/dbzero/script/funzioni/fn_check_documento_interno_registrabile) — la check del documento interno
+> * [script.fn_check_reso_annullabile](/dbzero/script/funzioni/fn_check_reso_annullabile) — la check dell'annullo di un reso
 >
 > Guide:
 >
@@ -34,11 +37,12 @@ non è ammessa: vuoto se è ammessa.
 Non scrive e non solleva, salvo la guardia sui parametri: è una funzione *pura*, come tutte le
 `fn_check_*`.
 
-⭐ **La chiamano in due, e il numero è uno.** La primitiva
+⭐ **Il numero è uno, chiunque lo chieda.** La primitiva
 [fn_scrivi_movimento](/dbzero/magazzino/funzioni/fn_scrivi_movimento) la chiama dentro i lucchetti per
-rifiutare col primo motivo; la check della bolla
-([fn_check_ddt_merce](/dbzero/script/funzioni/fn_check_ddt_merce)) la chiama per spegnere «Emetti» e
-dire perché. Non possono divergere, perché la regola è scritta in un posto solo.
+rifiutare col primo motivo. Le check dei documenti che muovono merce la chiamano per spegnere il
+pulsante e dire perché: la bolla prima di «Emetti», il documento interno prima della registrazione,
+il reso prima dell'annullo (lì sul solo fisico, perché lo storno ignora i blocchi). Non possono
+divergere, perché la regola è scritta in un posto solo.
 
 ---
 

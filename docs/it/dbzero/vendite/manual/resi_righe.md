@@ -28,7 +28,8 @@ DDT sorgente ed è tipizzata come *a credito* o *per ri-consegna*.
   motore (nessun `IF` hardcoded).
 - **Guard quantità** `trgfn_resi_righe_guard_quantita` (`a20`, dopo il calcolo base, lock
   `FOR UPDATE`): Σ quantità resa non-ANNULLATA sulla stessa `ddt_riga` ≤ quantità consegnata
-  (`E_RESO_QTA_SUPERA_CONSEGNATO`). «Non si rende più di quanto consegnato».
+  (`E_RESO_QTA_SUPERA_CONSEGNATO`). «Non si rende più di quanto consegnato». In modifica scatta su ogni
+  ingresso della quantità base: anche unità, fattore e articolo.
 - **Aggancio ri-consegna**: NON è una colonna qui, ma la tabella-ponte `resi_righe_riconsegne`
   (ri-spedizione parziale/multipla; stato ri-consegna **derivato** dalla copertura).
 - **Righe solo in bozza** (dal 2026-09-29): si aggiungono, modificano e tolgono finché il reso è

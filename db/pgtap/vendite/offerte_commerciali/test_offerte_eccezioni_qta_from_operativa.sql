@@ -40,14 +40,14 @@ SELECT plan(13);
 -- 1) trigger qta_from_operativa presente
 -- ============================================================
 SELECT has_trigger('vendite','offerte_commerciali_eccezioni',
-    'trg_offerte_eccezioni_a10_qta_from_operativa_ins_upd',
+    'trg_offerte_commerciali_eccezioni_a10_qta_from_operativa_iu',
     '1) trigger qta_from_operativa presente su offerte (20260531-11)');
 
 -- ============================================================
 -- 2) trigger default_fonte presente
 -- ============================================================
 SELECT has_trigger('vendite','offerte_commerciali_eccezioni',
-    'trg_offerte_eccezioni_a10_default_fonte_qta_ins_upd',
+    'trg_offerte_commerciali_eccezioni_a10_default_fonte_qta_ins_upd',
     '2) trigger default_fonte presente su offerte (20260531-10)');
 
 -- ============================================================

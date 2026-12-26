@@ -1,42 +1,49 @@
-## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_trasferimento()`
+## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_trasferimento`
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
-> • [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — **dove sta la regola**: le chiavi del blob, da dove vengono le azioni e la terna di «Registra»
-> • [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — il documento
-> • le gemelle: [script.fn_available_actions_inventario](/dbzero/script/funzioni/fn_available_actions_inventario), [script.fn_available_actions_rettifica](/dbzero/script/funzioni/fn_available_actions_rettifica)
+> Approfondimento tabelle:
+>
+> * [magazzino.trasferimenti](/dbzero/magazzino/tabelle/trasferimenti) — il documento
+>
+> Approfondimento funzioni:
+>
+> * [script.fn_available_actions_documento_interno](/dbzero/script/funzioni/fn_available_actions_documento_interno) — dove sta la regola: le chiavi della risposta, da dove vengono le azioni, «Registra»
+> * [script.fn_available_actions_inventario](/dbzero/script/funzioni/fn_available_actions_inventario), [script.fn_available_actions_rettifica](/dbzero/script/funzioni/fn_available_actions_rettifica) — gli involucri delle altre due famiglie
+>
+> Guide:
+>
+> * [Gestione magazzino](/guide/gestione-magazzino) — le tre famiglie di documenti interni e la loro matrice
 
 ---
 
 ### 🎯 Scopo Principale
 
-La capability di un trasferimento interno di magazzino per il dettaglio API: quali azioni
-proporre, quali spegnere e perché, che cosa si può ancora modificare.
+La capability di un trasferimento interno di magazzino per il dettaglio dell'API: quali azioni proporre, quali spegnere e perché, che cosa si può ancora modificare.
 
-**È un involucro**, e non ha una regola propria: chiama
-`script.fn_available_actions_documento_interno('TRASFERIMENTO', id)`, dove la regola sta una
-volta sola per le tre famiglie di documenti interni. Esiste perché il backend chiama per
-**entità**, come negli altri domini, e perché il giorno in cui il trasferimento avesse una
-chiave in più si sdoppia l'involucro, non la regola.
+---
 
-`NULL` se il documento non si legge: il 404 lo dà il backend sulla testata. `STABLE` e
-`SECURITY INVOKER`, eseguibile dall'applicazione come le gemelle.
+### ⭐ Un involucro, non una regola
+
+Non ha una regola propria: chiama `script.fn_available_actions_documento_interno` con la famiglia `TRASFERIMENTO`. La regola sta lì, una sola per le tre famiglie di documenti interni (inventario, rettifica, trasferimento).
+
+L'involucro esiste perché il backend chiama la capability per **entità**, come per i documenti di vendita, e perché il giorno in cui il trasferimento avesse una chiave in più si sdoppia l'involucro, non la regola.
+
+Restituisce `NULL` se il documento non si legge: il «non trovato» lo dà il backend sulla testata.
 
 ---
 
 ### Test
 
-`db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql` (test 5): «Registra» spento
-col motivo della merce, letto da questo involucro.
+`db/pgtap/magazzino/test-documenti-interni-merce-e-identita-v1.sql` — «Registra» spento col motivo della merce, letto da questo involucro.
 
 ---
 
 ### Note di migrazione
 
-* 2026-12-12 — nasce con `brief-db-revisione-magazzino` (Q8 (a)): il corpo accettava il
-  trasferimento dal 2026-09-28, l'involucro mancava.
+* 2026-12-12 — nasce: il corpo comune accettava il trasferimento dal 2026-09-28, l'involucro mancava.
 
 ---
 

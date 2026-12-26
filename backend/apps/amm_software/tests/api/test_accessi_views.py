@@ -63,6 +63,7 @@ class _Base(JwtMockedApiTest):
         self.addCleanup(repo.stop)
         self.repo.get_credenziale.side_effect = lambda _uid: dict(_CRED)
         for nome, attr in (("blocca_token_sessioni", "revoca"), ("invalidate_user", "invalida"),
+                           ("lucchetto_sessioni", "lucchetto"),
                            ("transaction", "tx")):
             p = patch(f"{_SERVIZIO}.{nome}")
             setattr(self, attr, p.start())
@@ -157,6 +158,7 @@ class CredenzialeTests(_Base):
         resp = self._post("/api/v1/amm-software/credenziali/7/blocca/", {"motivo": "  abuso  "})
         self.assertEqual(resp.status_code, 200, resp.content)
         self.repo.blocca_credenziale.assert_called_once_with(7, "abuso")
+        self.lucchetto.assert_called_once_with(7)
         self.revoca.assert_called_once_with(7)
         self.assertIs(resp.json()["data"]["bloccata"], True)
 

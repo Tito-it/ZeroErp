@@ -36,7 +36,11 @@ Serve a due cose diverse:
 
 ### Che cosa considera incoerente
 
-Una fattura il cui stato è **diverso** da quello del lotto, con una sola eccezione.
+Una fattura il cui stato è **diverso** da quello del lotto, con due eccezioni.
+
+⭐ **La fattura con una correzione aperta** ([vendite.correzioni_fatture](/dbzero/vendite/tabelle/correzioni_fatture)) sta in
+bozza col suo numero dentro un lotto definitivo, finché la correzione non si chiude: è il suo stato di lavoro, non
+un'incoerenza.
 
 ⭐ **La fattura `critical` rimasta indietro è esclusa di proposito.** Una fattura marcata
 critica è un'anomalia *già nota e già segnalata*: il suo stato può legittimamente restare

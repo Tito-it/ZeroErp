@@ -20,7 +20,7 @@
 --   8) ⭐ nessuna riga visibile il cui RESO non lo e' (il satellite non e' piu'
 --         permissivo della propria testata)
 --   9) ⭐⭐ nessuna riga visibile la cui DDT_RIGA non lo e' — l'ALTRO genitore
---  10) ⚠️ l'adattatore a DUE livelli (riga -> reso) risale davvero
+--  10) ⚠️ il risolutore a DUE livelli (riga -> reso) risale davvero
 --  11) ⭐ le NOTE del reso (partizione note_resi): A vede quelle del suo, di
 --        testata e di riga, non quelle di B, dalla partizione e dal padre
 --
@@ -54,8 +54,8 @@
 --
 -- ⛔ NIENTE riga di `resi_righe_accrediti` nella fixture: pretende una riga di
 --   fattura rettificata e una commessa/attivita', cioe' una catena che non
---   appartiene a questa slice. Il suo perimetro passa dallo stesso adattatore
---   `_via_reso_riga` che il test 10 interroga direttamente. *Non serve una riga
+--   appartiene a questa slice. Il suo perimetro passa dallo stesso risolutore
+--   (`reso_riga`) che il test 10 interroga direttamente. *Non serve una riga
 --   per chiedere a una funzione se dice il vero.*
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito, giro D-4): le due bolle CONSEGNATE dal builder dbops.fn_pgtap_crea_ddt_senza_ordine, ciascuna sotto il contesto del suo mondo; della bolla non resta niente a mano.
 -- rev 2026-10-25 (brief-db-pgtap-reso-costruito): i due resi con la loro riga dal builder dbops.fn_pgtap_crea_reso, in bozza; restano scritte a mano la rinuncia e la riga d'intrusione del test 6, che sono il caso.
@@ -229,13 +229,13 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM vendite.ddt_righe dr WHERE dr.id = r.ddt_riga_id);
     PERFORM set_config('pgtap.orfane_ddt', v_n::text, true);
 
-    -- La risalita a due livelli, chiesta all'adattatore.
+    -- La risalita a due livelli, chiesta al risolutore.
     PERFORM set_config('pgtap.riga2',
-        script.fn_scope_ef_whitelist_via_reso_riga(
-            v_a.auth_user_id, (SELECT resi_riga_id FROM _resi_righe WHERE lato = 'A'))::text
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('reso_riga', (SELECT resi_riga_id FROM _resi_righe WHERE lato = 'A')))::text
         || '/' ||
-        script.fn_scope_ef_whitelist_via_reso_riga(
-            v_a.auth_user_id, (SELECT resi_riga_id FROM _resi_righe WHERE lato = 'B'))::text,
+        script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('reso_riga', (SELECT resi_riga_id FROM _resi_righe WHERE lato = 'B')))::text,
         true);
 
     -- ⛔ La scrittura sul reso altrui.
@@ -293,7 +293,7 @@ SELECT is(current_setting('pgtap.orfane_ddt', true), '0',
           '9. nessuna riga visibile la cui DDT_RIGA non lo e'': i due genitori concordano sull''emittente');
 
 SELECT is(current_setting('pgtap.riga2', true), 'true/false',
-          '10. l''adattatore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
+          '10. il risolutore a due livelli risale davvero: vero sulla riga di A, falso su quella di B');
 
 SELECT is(current_setting('pgtap.note', true), '2/0 2/0',
           '11. le note del reso: A vede le due del suo (testata e riga), nessuna di B, dalla partizione e dal padre');

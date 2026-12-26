@@ -1,0 +1,61 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Seed di catalogo di vendite.tipi_legami_fattura (00_schema/20261223-31): i tipi
+#   di legame della fattura, con la sede, il passo che li crea e come si
+#   disfano. Il CSV comanda (linee-guida-sql §11.7): un tipo nasce o cambia nel
+#   file. Chiave codice_interno.
+#   Le celle senza valore (tramite, nasce_nel_passo) portano la parola NULL.
+#   Brief: brief-db-fattura-numerata-non-inviata, D-12.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261223-32-seed-tipi-legami-fattura-mctit.yaml
+
+  - changeSet:
+      id: 20261223-32-seed-tipi-legami-fattura
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed di catalogo di vendite.tipi_legami_fattura: i pezzi della fattura, gli atti dei
+        passi della pipeline e i legami con altro. Mirror loadUpdateData, chiave codice_interno.
+        Brief: brief-db-fattura-numerata-non-inviata, D-12.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: vendite
+            tableName: tipi_legami_fattura
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/vendite/tipi_legami_fattura.csv
+            tableName: tipi_legami_fattura
+            schemaName: vendite
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "codice_interno"
+            columns:
+              - column: { name: codice_interno, type: STRING }
+              - column: { name: descrizione, type: STRING }
+              - column: { name: famiglia, type: STRING }
+              - column: { name: tabella, type: STRING }
+              - column: { name: colonna, type: STRING }
+              - column: { name: tramite, type: STRING }
+              - column: { name: nasce_nel_passo, type: STRING }
+              - column: { name: chi_disfa, type: STRING }
+              - column: { name: come_si_disfa, type: STRING }
+              - column: { name: ordine, type: NUMERIC }
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DELETE FROM vendite.tipi_legami_fattura;

@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -363,6 +363,8 @@ Il suffisso finale è un hash corto della FK, aggiunto di norma solo quando il n
 | `catalogo.unita_misura_conversioni.uom_from_id` e `.uom_to_id` | la conversione generale è storia allo stesso modo: un'unità che ha avuto una conversione non si spegnerebbe mai |
 | `vendite.ddt.vettore_soggetto_ruolo_id` | la bolla è **storia**: nomina il vettore che ha portato la merce. Senza `attivo` sulla bolla il block conterebbe ogni bolla, e un vettore che ne ha portata una non si spegnerebbe mai. Che il vettore sia acceso quando la bolla lo sceglie lo dice un guard del documento |
 | `vendite.event_log.emittente_soggetto_ruolo_id` | il registro degli eventi è **storia**, append-only: nomina l'azienda in cui l'evento è successo. Col block un'azienda che ha registrato un evento non si spegnerebbe più; col require l'evento di una correzione su un'azienda spenta non si scriverebbe |
+| `vendite.recuperi_numeri.emittente_soggetto_ruolo_id` e `.registro_id`, `vendite.recuperi_numeri_fatture.registro_id` | la traccia dei recuperi di numeri è **storia**, in sola aggiunta e senza scadenza: nomina l'azienda e il registro su cui un recupero è avvenuto. Col block un'azienda o un registro che hanno avuto un recupero non si spegnerebbero più; col require il recupero su un registro spento nel frattempo non lascerebbe la sua traccia |
+| `vendite.correzioni_fatture.emittente_soggetto_ruolo_id` | la traccia delle correzioni di fattura è **storia**: nomina l'azienda della fattura corretta. Col block un'azienda che ha corretto una fattura non si spegnerebbe più; col require la chiusura su un'azienda spenta nel frattempo non passerebbe |
 | `anagrafiche.contatti`, `.dati_societari`, `.indirizzi_soggetti`, `.soggetti_conti_bancari` · `soggetto_id` | sono **parti** del soggetto, non entità che dipendono da lui, come le righe di composizione di `ui`: senza `attivo` il block conterebbe ogni riga, e un soggetto che ha sempre un contatto e gli indirizzi della sua natura non si spegnerebbe mai. Il soggetto spento le tiene, e restano modificabili |
 | `anagrafiche.soggetti_ruoli.soggetto_id` · **solo blocco** | il ruolo non ha `attivo`, e un ruolo nominato da un documento non si cancella: col block il soggetto non si spegnerebbe mai. Lo spegnimento lo ferma il ruolo **acceso**, con un guard del soggetto che legge `anagrafiche.vw_soggetti_ruoli_stato`; il require resta, perché un ruolo nasce solo su un soggetto acceso |
 | `magazzino.note_asset.target_id`, `magazzino.note_evento_asset.target_id` · **solo blocco** | una nota **annota**, non usa: senza `attivo` sulla nota il block conterebbe ogni nota, e un asset o un evento annotato non si spegnerebbe più. Il require resta: una nota nuova nasce solo su un asset o un evento acceso |
@@ -801,8 +803,10 @@ carica prima del vincolo sui tipi di regola, che la rifiuterebbe: la riga la scr
 ### Le porte di manutenzione
 
 Le porte di manutenzione dei trigger del framework (`zeroerp.allow_lock_columns_override` del
-lucchetto, la GUC di DELETE_BLOCK, quella del seed di primo impianto) e quelle di due guard di
-`vendite` (`zeroerp.maintenance_allow_delete_logs`, `zeroerp.maintenance_allow_attivita_bypass`)
+lucchetto, la GUC di DELETE_BLOCK, quella del seed di primo impianto) e quelle di tre guard di
+`vendite` (`zeroerp.maintenance_allow_delete_logs`, `zeroerp.maintenance_allow_attivita_bypass`, e
+`zeroerp.maintenance_progressivi` del guard per cui un contatore dei registri va solo avanti, la
+stessa GUC del blocco del DELETE su quella tabella: una porta sola per correggere un contatore)
 si aprono solo se la GUC è accesa (`on`, `true` o `1`) **e** la sessione è del migratore. Per
 l'applicazione restano chiuse anche con la GUC accesa. Ogni riga che una porta lascia passare
 ne lascia una in `dbops.porte_manutenzione_passaggi`. Le porte che una funzione apre per sé
@@ -971,6 +975,10 @@ Il trigger viene applicato alla tabella target come `BEFORE INSERT OR UPDATE OF 
 * Campi alfanumerici: `NULL` o stringa vuota
 
 Il nome della sequenza è **sempre derivato** come `<schema>.<tabella>_<colonna>_seq`.
+
+⛔ **Quando le cifre finiscono, il generatore si ferma.** Un numero che non sta in `lunghezza_numero` solleva `E_CODICE_CIFRE_ESAURITE`: tagliarlo ripeterebbe un codice già dato. Si alza `lunghezza_numero` nella configurazione, e la generazione riprende.
+
+⛔ **Una tabella ha un generatore solo.** Funzione e trigger generati portano il nome della tabella, e due righe di configurazione sulla stessa tabella si sovrascriverebbero: la coppia `schema_tabella`, `nome_tabella` è unica.
 
 ### 7.3 Naming oggetti generati
 

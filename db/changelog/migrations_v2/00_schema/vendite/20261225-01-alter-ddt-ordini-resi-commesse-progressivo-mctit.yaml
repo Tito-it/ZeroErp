@@ -1,0 +1,86 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PROGRESSIVO DEL DOCUMENTO E' UN NUMERO, IN UNA COLONNA SUA
+#   vendite.ddt, ordini, resi, commesse: colonna `progressivo`.
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9 F1 (D-PN-1, Tid 2026-12-24).
+#
+#   Le cifre di un registro possono aumentare: la stringa del numero non segue
+#   piu' la progressione («1000» viene prima di «999»). Il numero consegnato dal
+#   contatore resta quindi un fatto del documento, accanto alla stringa.
+#
+#   bigint come vendite.registri_fatturazione_progressivi.last_numero.
+#   Il CHECK va in un verso solo: un progressivo pretende numero, registro e
+#   anno. Il contrario non vale: ci sono numeri nati prima dei registri e
+#   commesse col registro assegnato dopo (20260902-07).
+#   Nessun vincolo unico nuovo: la forma del registro cambia solo nelle cifre e
+#   il contatore non arretra, quindi l'unicita' della stringa basta.
+#   I valori dei documenti gia' numerati li scrive il 20261225-08.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261225-01-alter-ddt-ordini-resi-commesse-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-01-alter-ddt-ordini-resi-commesse-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La colonna progressivo (bigint) su vendite.ddt, ordini, resi e commesse, col CHECK che la lega a numero,
+        registro e anno.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.ddt
+                  ADD COLUMN progressivo bigint,
+                  ADD CONSTRAINT chk_ddt_progressivo_dal_registro CHECK (
+                      progressivo IS NULL
+                      OR (progressivo > 0 AND numero IS NOT NULL AND registro_id IS NOT NULL AND anno IS NOT NULL));
+
+              ALTER TABLE vendite.ordini
+                  ADD COLUMN progressivo bigint,
+                  ADD CONSTRAINT chk_ordini_progressivo_dal_registro CHECK (
+                      progressivo IS NULL
+                      OR (progressivo > 0 AND numero IS NOT NULL AND registro_id IS NOT NULL AND anno IS NOT NULL));
+
+              ALTER TABLE vendite.resi
+                  ADD COLUMN progressivo bigint,
+                  ADD CONSTRAINT chk_resi_progressivo_dal_registro CHECK (
+                      progressivo IS NULL
+                      OR (progressivo > 0 AND numero IS NOT NULL AND registro_id IS NOT NULL AND anno IS NOT NULL));
+
+              ALTER TABLE vendite.commesse
+                  ADD COLUMN progressivo bigint,
+                  ADD CONSTRAINT chk_commesse_progressivo_dal_registro CHECK (
+                      progressivo IS NULL
+                      OR (progressivo > 0 AND codice IS NOT NULL AND registro_id IS NOT NULL AND anno IS NOT NULL));
+
+              COMMENT ON COLUMN vendite.ddt.progressivo IS
+                  'Il numero che il contatore del registro ha consegnato alla bolla, senza prefisso, anno né cifre di riempimento: dà l''ordine dentro registro, anno e serie. Si scrive all''emissione, insieme a numero, anno, serie e registro; in bozza è vuoto. Vuoto se il numero non viene dal registro: scritto da chi crea il documento, o nato prima dei registri. Non si modifica.';
+
+              COMMENT ON COLUMN vendite.ordini.progressivo IS
+                  'Il numero che il contatore del registro ha consegnato all''ordine, senza prefisso, anno né cifre di riempimento: dà l''ordine dentro registro, anno e serie. Si scrive alla creazione, insieme a numero, anno, serie e registro. Vuoto se il numero non viene dal registro: scritto da chi crea il documento, o nato prima dei registri. Non si modifica.';
+
+              COMMENT ON COLUMN vendite.resi.progressivo IS
+                  'Il numero che il contatore del registro ha consegnato al reso, senza prefisso, anno né cifre di riempimento: dà l''ordine dentro registro, anno e serie. Si scrive alla conferma, insieme a numero, anno e registro; in bozza è vuoto. Vuoto se il numero non viene dal registro: scritto da chi crea il documento, o nato prima dei registri. Non si modifica.';
+
+              COMMENT ON COLUMN vendite.commesse.progressivo IS
+                  'Il numero che il contatore del registro ha consegnato alla commessa, senza prefisso, anno né cifre di riempimento: dà l''ordine dentro registro, anno e serie. Si scrive alla creazione, insieme a codice, anno e registro. Vuoto se il numero non viene dal registro: scritto da chi crea il documento, o nato prima dei registri. Registro e anno valorizzati non bastano a dire che il codice viene dal registro: lo dice questa colonna. Non si modifica.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE vendite.ddt DROP CONSTRAINT IF EXISTS chk_ddt_progressivo_dal_registro, DROP COLUMN IF EXISTS progressivo;
+              ALTER TABLE vendite.ordini DROP CONSTRAINT IF EXISTS chk_ordini_progressivo_dal_registro, DROP COLUMN IF EXISTS progressivo;
+              ALTER TABLE vendite.resi DROP CONSTRAINT IF EXISTS chk_resi_progressivo_dal_registro, DROP COLUMN IF EXISTS progressivo;
+              ALTER TABLE vendite.commesse DROP CONSTRAINT IF EXISTS chk_commesse_progressivo_dal_registro, DROP COLUMN IF EXISTS progressivo;

@@ -1,0 +1,44 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL PROGRESSIVO DELLA DISTINTA CONTABILE, IN UNA COLONNA SUA
+#   pagamenti.vendite_contabili: colonna `progressivo`, uguale per nome, tipo e
+#   CHECK a quella dei documenti di vendita (20261225-01, dove sta il perche').
+#   Brief: brief-db-progressivo-numerico-sui-documenti §9 F1 (D-PN-1, D-PN-3).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pagamenti/20261225-02-alter-vendite-contabili-progressivo-mctit.yaml
+
+  - changeSet:
+      id: 20261225-02-alter-vendite-contabili-progressivo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La colonna progressivo (bigint) su pagamenti.vendite_contabili, col CHECK che la lega a codice, registro e anno.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili
+                  ADD COLUMN progressivo bigint,
+                  ADD CONSTRAINT chk_vendite_contabili_progressivo_dal_registro CHECK (
+                      progressivo IS NULL
+                      OR (progressivo > 0 AND codice IS NOT NULL AND registro_id IS NOT NULL AND anno IS NOT NULL));
+
+              COMMENT ON COLUMN pagamenti.vendite_contabili.progressivo IS
+                  'Il numero che il contatore del registro ha consegnato alla distinta, senza prefisso, anno né cifre di riempimento: dà l''ordine dentro registro, anno e serie. Si scrive alla nascita, insieme a codice, anno e registro. Vuoto se il codice non viene dal registro: dato da chi crea la distinta, o nato prima dei registri. Non si modifica.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE pagamenti.vendite_contabili DROP CONSTRAINT IF EXISTS chk_vendite_contabili_progressivo_dal_registro, DROP COLUMN IF EXISTS progressivo;

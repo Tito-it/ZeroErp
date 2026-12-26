@@ -238,10 +238,10 @@ BEGIN
             v_azioni := array_append(v_azioni, 'CREATE_POLICY ' || v_pol_sel);
             IF NOT p_dry_run THEN
                 v_sql := format($p$CREATE POLICY %I ON %s FOR SELECT
-                    -- La veste in una sottoquery, come il perimetro: un valore che il
-                    -- pianificatore calcola una volta e non stima come un filtro per
-                    -- riga (linee-guida-sql §10.3).
-                    USING ((SELECT current_setting('app.ruolo_applicativo', true) = 'OPERATORE')
+                    -- La veste dalla sua sede, in una sottoquery come il perimetro: un
+                    -- valore che il pianificatore calcola una volta e non stima come
+                    -- un filtro per riga (linee-guida-sql §10.3).
+                    USING ((SELECT script.fn_ruolo_applicativo_di_sessione(%L) = 'OPERATORE')
                            -- Il perimetro dell'operatore in UNA sottoquery non correlata,
                            -- valutata una volta per istruzione; per riga resta
                            -- fn_scope_ef_perimetro(perimetro, scope).
@@ -249,8 +249,9 @@ BEGIN
                                    (SELECT script.fn_get_emittenti_scope_pk_ids(
                                        script.fn_utente_di_sessione(%L))),
                                    scope_emittente_fiscale_id))$p$,
-                    -- p_chi del BB: tabella e policy, come nelle policy delle madri.
-                    v_pol_sel, v_full_sto, v_full_sto || '.' || v_pol_sel);
+                    -- p_chi dei due BB: tabella e policy, come nelle policy delle madri.
+                    v_pol_sel, v_full_sto,
+                    v_full_sto || '.' || v_pol_sel, v_full_sto || '.' || v_pol_sel);
                 EXECUTE v_sql;
             END IF;
         END IF;

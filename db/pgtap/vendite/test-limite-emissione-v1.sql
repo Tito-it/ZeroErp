@@ -403,19 +403,8 @@ SELECT throws_ok(
 -- Cleanup
 -- ============================================================
 
-DELETE FROM vendite.registri_fatturazione_progressivi
- WHERE registro_id IN (SELECT reg_oggi FROM tmp_le_reg
-                       UNION ALL SELECT reg_over FROM tmp_le_reg
-                       UNION ALL SELECT reg_diff FROM tmp_le_reg
-                       UNION ALL SELECT reg_gate FROM tmp_le_reg
-              UNION ALL SELECT reg_bordo FROM tmp_le_reg);
-
-DELETE FROM vendite.registri_fatturazione
- WHERE id IN (SELECT reg_oggi FROM tmp_le_reg
-              UNION ALL SELECT reg_over FROM tmp_le_reg
-              UNION ALL SELECT reg_diff FROM tmp_le_reg
-              UNION ALL SELECT reg_gate FROM tmp_le_reg
-              UNION ALL SELECT reg_bordo FROM tmp_le_reg);
+-- ⛔ Il contatore e il registro non si cancellano piu' (DELETE_BLOCK sui
+--   contatori, brief-db-contatori-non-arretrano Q-2): li toglie il ROLLBACK.
 
 SELECT ok(true, '19) Cleanup completato');
 

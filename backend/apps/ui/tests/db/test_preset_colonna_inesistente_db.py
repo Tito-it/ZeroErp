@@ -46,7 +46,7 @@ class PresetColonnaInesistenteDbTests(unittest.TestCase):
         with self.assertRaises(Annulla):
             with transaction.atomic():
                 with self.assertRaises(ServiceError) as ctx, transaction.atomic():
-                    ListaPresetAdminService().replace_preset_colonne(
+                    ListaPresetAdminService(emittenti_visibili=None).replace_preset_colonne(
                         preset_id, {"colonne": [{"colonna_id": inesistente, "ordine": 1}]},
                     )
                 errore = ErrorTranslator.to_api_error(ctx.exception)

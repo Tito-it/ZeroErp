@@ -25,6 +25,8 @@ search:
 - [contratti_righe](tabelle/contratti_righe.md) — > **Ultimo aggiornamento**: 6 dicembre 2026
 - [contratti_righe_componenti](tabelle/contratti_righe_componenti.md) — `vendite.contratti_righe_componenti` modella il **prezzo negoziabile per singolo componente** di un articolo composito CASO A nell'ambito di un contratto. Stesso pattern delle altre 3 tabelle (preventivi, ordini, ddt).
 - [contratti_utilities](tabelle/contratti_utilities.md) — (latest review 20/01/26) `vendite.contratti_utilities` conserva lo **snapshot** dei dati pre‑contrattuali al **momento della creazione del contratto**.   L’obiettivo e` rendere il contratto **autonomo e stabile**: i dati tecnici/commerciali che lo qualificano non vengono piu` aggiornati dopo la creazione.
+- [correzioni_fatture](tabelle/correzioni_fatture.md)
+- [correzioni_fatture_attivita](tabelle/correzioni_fatture_attivita.md)
 - [ddt](tabelle/ddt.md) — La tabella **`vendite.ddt`** rappresenta la **testata** dei Documenti di Trasporto. È il fulcro del ciclo logistico tra **Ordini** (evasione/spedizione) e **Fatture** (conto vendita / accompagnatoria).
 - [ddt_indirizzi](tabelle/ddt_indirizzi.md) — vendite.ddt_indirizzi gestisce gli indirizzi associati alla testata DDT tramite snapshot JSON al momento dell’emissione (o conferma logistica). Per ogni DDT è ammesso al più un indirizzo per tipo — nella pratica la **consegna (`CON`)** — garantito dall’univocità (ddt_id, tipo_indirizzo_id).
 - [ddt_righe](tabelle/ddt_righe.md) — `vendite.ddt_righe` rappresenta le **righe dei Documenti di Trasporto di vendita**. Ogni record corrisponde a una **voce di spedizione** associata a una testata DDT (`vendite.ddt`), identificando articolo, quantità, unità di misura e dettagli di tracciabilità (lotto, seriale).
@@ -51,7 +53,7 @@ search:
 - [fatture_riepiloghi_iva](tabelle/fatture_riepiloghi_iva.md) — `vendite.fatture_riepiloghi_iva` è lo **specchietto fiscale** della fattura: aggrega le righe per **combinazione fiscale** e ne memorizza i totali. Serve per:
 - [fatture_righe](tabelle/fatture_righe.md) — `vendite.fatture_righe` contiene le **righe economiche** di una fattura: descrizione, articolo (opzionale), UoM, quantità, prezzo, sconti, IVA e **imponibile congelato** (*snapshot*) al momento della generazione. Ogni riga è ordinata tramite `riga_nr` ed è collegata a una testata `vendite.fatture` (FK `fattura_id`). Supporta la **destinazione a BA diverso** dalla testata.
 - [fatture_scadenze](tabelle/fatture_scadenze.md) — `vendite.fatture_scadenze` contiene il **piano rate** di una fattura: una riga per rata, con la sua data e il suo importo. È una fotografia, non un calcolo vivo: una volta scritto non si ricalcola da solo se il catalogo dei termini cambia.
-- [fatture_sdi](tabelle/fatture_sdi.md) — (latest review 16-02-2026)   `vendite.fatture_sdi` rappresenta la **testata dei tentativi di invio SDI** per fattura.
+- [fatture_sdi](tabelle/fatture_sdi.md) — I **tentativi di invio allo SDI** di una fattura: uno per ogni volta che il file si prepara per uscire.
 - [fatture_sdi_eventi](tabelle/fatture_sdi_eventi.md) — (latest review 16-02-2026)   `vendite.fatture_sdi_eventi` mantiene lo **storico cronologico eventi SDI** per ciascun tentativo (`fattura_sdi_id`).
 - [fatture_stampa_coda](tabelle/fatture_stampa_coda.md) — `vendite.fatture_stampa_coda` è la **coda (outbox) della stampa massiva delle fatture**. Il task di pipeline `stampa_documenti_lotto` vi **accoda** un work-item per fattura al momento della numerazione (step DEFINITIVA), poi lo step chiude subito la transazione; un **worker** esterno drena la coda, garantisce la numerazione (backstop idempotente) e delega il render al processo di stampa generico. Così il rendering dei PDF **non** avviene dentro la transazione di numerazione e **non** tiene il lock del registro fiscale.
 - [listini](tabelle/listini.md) — La tabella `vendite.listini` rappresenta la testata anagrafica dei listini prezzo del dominio vendite.
@@ -69,7 +71,7 @@ search:
 - [note_preventivo](tabelle/note_preventivo.md) — `vendite.note_preventivo` gestisce **note testuali**.  Vedi documento principale [vendite.note](/dbzero/vendite/tabelle/note)
 - [note_resi](tabelle/note_resi.md)
 - [offerte_commerciali](tabelle/offerte_commerciali.md) — (rev 2026-05-24; ultima revisione 2026-10-26)
-- [offerte_commerciali_eccezioni](tabelle/offerte_commerciali_eccezioni.md) — > **Ultimo aggiornamento**: 31 ottobre 2026
+- [offerte_commerciali_eccezioni](tabelle/offerte_commerciali_eccezioni.md) — > **Ultimo aggiornamento**: 21 dicembre 2026
 - [offerte_commerciali_eccezioni_componenti](tabelle/offerte_commerciali_eccezioni_componenti.md) — (rev 2026-05-26)
 - [offerte_commerciali_indirizzi](tabelle/offerte_commerciali_indirizzi.md) — Snapshot degli indirizzi collegati alla testata di un'**offerta commerciale**, uno per tipo (univocità `offerta_id, tipo_indirizzo_id`). Struttura **identica** alle altre tabelle `*_indirizzi` documento (snapshot JSONB congelato + `origine_indirizzo_id` / `origine_soggetto_ruolo_id` soft FK `SET NULL`, `tx_id`).
 - [offerte_commerciali_utilities](tabelle/offerte_commerciali_utilities.md) — (rev 2026-05-24)
@@ -84,8 +86,10 @@ search:
 - [preventivi_righe](tabelle/preventivi_righe.md) — `vendite.preventivi_righe` contiene il dettaglio economico-tecnico del preventivo: articolo, quantita`, prezzo, sconto, IVA e snapshot UoM operativa.
 - [preventivi_righe_componenti](tabelle/preventivi_righe_componenti.md) — `vendite.preventivi_righe_componenti` modella il **prezzo negoziabile per singolo componente** di un articolo composito CASO A: una riga per ogni componente attivo e valido della distinta (modello unificato del 2026-05-13). L'esposizione del componente in fattura (`catalogo.articoli_componenti.esposizione_in_fattura`) è una regola di presentazione della fattura, non un filtro su queste righe.
 - [promo_articoli](tabelle/promo_articoli.md) — (latest review 2026-10-14: l'articolo ammesso, D-6)
+- [recuperi_numeri](tabelle/recuperi_numeri.md) — È il registro dei recuperi di numeri di fattura. Ogni riga è un **atto**: una volta in cui la procedura di recupero ha liberato la coda di uno o più contatori, riportando in bozza i lotti che li avevano numerati.
+- [recuperi_numeri_fatture](tabelle/recuperi_numeri_fatture.md) — Dice quali fatture ha liberato un atto di recupero: una riga per fattura, col registro, l'anno, la serie, il numero e la data che la fattura portava, e il cliente a cui era intestata.
 - [registri_fatturazione](tabelle/registri_fatturazione.md) — (latest review 26-01-2026) `vendite.registri_fatturazione` definisce i **sezionali di numerazione**: serie, regole di reset, politica della data e collegamento all'emittente fiscale. Ogni documento numerato si aggancia a un registro, che ne governa numerazione e perimetro.
-- [registri_fatturazione_progressivi](tabelle/registri_fatturazione_progressivi.md) — (latest review 26-01-2026) `vendite.registri_fatturazione_progressivi` memorizza i **progressivi di numerazione** per ciascun registro, anno e serie. E` la base per l’assegnazione del numero documento in fase di emissione.
+- [registri_fatturazione_progressivi](tabelle/registri_fatturazione_progressivi.md) — (latest review 22-12-2026) `vendite.registri_fatturazione_progressivi` memorizza i **progressivi di numerazione** per ciascun registro, anno e serie. E` la base per l’assegnazione del numero documento in fase di emissione.
 - [resi](tabelle/resi.md) — La testata del **reso di vendita**: il documento che registra il rientro di merce da una bolla consegnata. Il reso è un **ibrido** — le sue righe possono essere *a credito* (verso una nota di credito) o *per ri-consegna* (merce da rifare e rispedire, con una bolla di riconsegna che nasce dal reso).
 - [resi_righe](tabelle/resi_righe.md) — (rev 2026-07-13)
 - [resi_righe_accrediti](tabelle/resi_righe_accrediti.md)
@@ -95,6 +99,7 @@ search:
 - [stati_commessa](tabelle/stati_commessa.md) — (latest review 26-10-2026)   `vendite.stati_commessa` e` la lookup centrale degli stati lifecycle della commessa.
 - [tipi_doc_fiscale_registri](tabelle/tipi_doc_fiscale_registri.md) — (latest review 15-12-2026) La tabella **`vendite.tipi_doc_fiscale_registri`** definisce il mapping **tipo documento fiscale → registro di fatturazione**, necessario per la numerazione e la contabilizzazione dei documenti.
 - [tipi_fondi_fattura](tabelle/tipi_fondi_fattura.md) — (latest review 10-02-2026)   `vendite.tipi_fondi_fattura` definisce il **catalogo delle tipologie di fondo fattura** (addebiti/accrediti fatture precedenti, canone RAI, ecc.). Serve a normalizzare i motivi di addebito/accredito extra rispetto alle righe standard.
+- [tipi_legami_fattura](tabelle/tipi_legami_fattura.md) — È l'elenco dei tipi di cosa che può stare attaccata a una fattura: per ogni tipo dice dove sta, quale passo lo crea, chi lo disfa e come.
 - [transizioni_stati_commessa](tabelle/transizioni_stati_commessa.md) — (rev 2026-06-07; ultima revisione 2026-10-26) `vendite.transizioni_stati_commessa` definisce la **matrice delle transizioni ammesse** tra gli stati della commessa. Pattern identico a `config.transizioni_stati_ordini` / `config.transizioni_stati_preventivi`, ma collocato in schema `vendite` perché lì vive la tabella stati di riferimento `vendite.stati_commessa` (a differenza di preventivi/ordini, i cui stati sono in `config.stati_doc_*`).
 
 ## ⚙️ Funzioni
@@ -114,15 +119,17 @@ search:
 - [fn_annulla_preventivo](funzioni/fn_annulla_preventivo.md)
 - [fn_annulla_reso](funzioni/fn_annulla_reso.md) — (rev 2026-07-13)
 - [fn_applica_cancellazione_fondo_fattura](funzioni/fn_applica_cancellazione_fondo_fattura.md) — La **primitiva** del gesto «cancella il fondo»: cancella un atto di fondo fattura **che non è ancora diventato un fatto**, oppure **rifiuta, dicendo perché**. Non chiede permessi: lo fa chi la chiama.
-- [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 15-12-2026)
+- [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 26-12-2026)
 - [fn_applica_fondi_lotto](funzioni/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
 - [fn_approva_commessa_attivita](funzioni/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
+- [fn_apri_correzione_fattura](funzioni/fn_apri_correzione_fattura.md)
 - [fn_articolo_erogazioni](funzioni/fn_articolo_erogazioni.md)
 - [fn_articolo_quota_fissa_a_canone](funzioni/fn_articolo_quota_fissa_a_canone.md)
-- [fn_assegna_numero_documento](funzioni/fn_assegna_numero_documento.md) — (rev 2026-08-31, sera)
-- [fn_assign_numero_fattura](funzioni/fn_assign_numero_fattura.md) — (latest review 09-02-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
+- [fn_assegna_numero_documento](funzioni/fn_assegna_numero_documento.md) — (rev 2026-12-21)
+- [fn_assign_numero_fattura](funzioni/fn_assign_numero_fattura.md) — (latest review 26-12-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
 - [fn_attiva_versione_listino](funzioni/fn_attiva_versione_listino.md)
 - [fn_batch_upsert_commessa_attivita](funzioni/fn_batch_upsert_commessa_attivita.md) — Batch wrapper su [`vendite.fn_upsert_commessa_attivita`](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita): accetta un **array jsonb** di righe e per ciascuna chiama il single-upsert, riducendo N round-trip Python→DB a **1**. Gli errori sono raccolti in modalità collect-all (non bloccano le righe successive) e contatori `inserted`/`updated` sono distinti tramite il flag `is_new` restituito dal single-upsert.
+- [fn_blocca_sequenza_progressivo](funzioni/fn_blocca_sequenza_progressivo.md)
 - [fn_build_fattura_key](funzioni/fn_build_fattura_key.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_build_fattura_key()`** costruisce la **chiave logica** di aggregazione documento a partire da una riga di `attivita_fatturabili`.
 - [fn_build_gruppo_fatturabile_key](funzioni/fn_build_gruppo_fatturabile_key.md) — Costruire la chiave del **gruppo fatturabile** di una riga di commessa. È l'**unica fonte di verità** della chiave: la usano sia l'elenco che l'operatore legge, sia i filtri che l'emissione applica. Se la forma cambiasse qui, cambierebbe ovunque insieme.
 - [fn_calcola_data_documento](funzioni/fn_calcola_data_documento.md) — **Che data porta un documento emesso su questo registro?**
@@ -147,19 +154,21 @@ search:
 - [fn_check_rollback_step_automatico](funzioni/fn_check_rollback_step_automatico.md)
 - [fn_chiave_lucchetto_coppia_registro](funzioni/fn_chiave_lucchetto_coppia_registro.md) — `vendite.fn_chiave_lucchetto_coppia_registro` calcola il numero del lucchetto di transazione dei registri di un'azienda. Un'azienda numera ogni coppia (tipo documento, natura) su un registro solo, e chi cambia quali coppie coprono i suoi registri si mette in fila con questo lucchetto.
 - [fn_chiudi_contratto_per_successione](funzioni/fn_chiudi_contratto_per_successione.md) — `vendite.fn_chiudi_contratto_per_successione(...)` è la **seconda metà** del meccanismo di successione: dopo che [`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) ha individuato un contratto in conflitto, questa funzione lo **accorcia** per fare spazio al nuovo, impostando:
+- [fn_chiudi_correzione_fattura](funzioni/fn_chiudi_correzione_fattura.md)
 - [fn_chiudi_preventivi_scaduti](funzioni/fn_chiudi_preventivi_scaduti.md)
 - [fn_chiudi_riconsegna_reso](funzioni/fn_chiudi_riconsegna_reso.md) — (rev 2026-07-26)
 - [fn_classe_emittibilita_per_giro](funzioni/fn_classe_emittibilita_per_giro.md) — (latest review 12-09-2026)
 - [fn_cleanup_fatture_by_ids](funzioni/fn_cleanup_fatture_by_ids.md) — La funzione **`vendite.fn_cleanup_fatture_by_ids()`** è il **proprietario unico** del ripristino: cancella le fatture indicate e riporta indietro **tutto** ciò che avevano consumato.
+- [fn_cleanup_fatture_conservando](funzioni/fn_cleanup_fatture_conservando.md) — È la pulizia di un gruppo di fatture in cui qualcuna si conserva. È il lavoro in comune delle tre porte del reset.
 - [fn_clona_versione_listino](funzioni/fn_clona_versione_listino.md)
 - [fn_close_commessa_push_run](funzioni/fn_close_commessa_push_run.md) — `vendite.fn_close_commessa_push_run` **chiude** il giro aperto in testa alla corsa: gli scrive sopra l'esito, il risultato per handler e la durata.
-- [fn_close_giornaliero_lotto](funzioni/fn_close_giornaliero_lotto.md) — (latest review 03-02-2026) La funzione **`vendite.fn_close_giornaliero_lotto()`** chiude operativamente un lotto di tipo **GIORNALIERO** e allinea lo stato documentale delle fatture collegate al valore passato (tipicamente stato `INVIATA`).
+- [fn_close_giornaliero_lotto](funzioni/fn_close_giornaliero_lotto.md) — La funzione **`vendite.fn_close_giornaliero_lotto()`** chiude operativamente un lotto di tipo **GIORNALIERO** e allinea lo stato documentale delle fatture collegate al valore passato (tipicamente stato `INVIATA`).
 - [fn_codice_registro_provisionato](funzioni/fn_codice_registro_provisionato.md)
 - [fn_commessa_proietta_stato_emittibile](funzioni/fn_commessa_proietta_stato_emittibile.md)
 - [fn_commessa_viva_di_sorgente](funzioni/fn_commessa_viva_di_sorgente.md) — Risponde a una domanda sola: **in quale commessa aperta sta questo documento?** Restituisce l'id della commessa, o `NULL`.
 - [fn_complete_lotto_task_run](funzioni/fn_complete_lotto_task_run.md) — Chiude un task run impostando `task_stato = COMPLETATO` e `ended_at`.
 - [fn_componente_override](funzioni/fn_componente_override.md)
-- [fn_componi_numero_documento](funzioni/fn_componi_numero_documento.md) — (rev 2026-08-31, sera)
+- [fn_componi_numero_documento](funzioni/fn_componi_numero_documento.md) — (rev 2026-12-21)
 - [fn_conferma_reso](funzioni/fn_conferma_reso.md) — (rev 2026-07-13)
 - [fn_contratti_addebiti_maturati](funzioni/fn_contratti_addebiti_maturati.md) — Gli **addebiti maturati** dei contratti ATTIVO e CESSATO a questo giro e non ancora in commessa, **con gli scartati** e il motivo (`scarto`). È la **sede unica** della regola del push dei contratti (dal 2026-10-31, `20261031-02`), letta da due posti:
 - [fn_contratti_addebiti_maturati_con_provenienza](funzioni/fn_contratti_addebiti_maturati_con_provenienza.md)
@@ -171,6 +180,7 @@ search:
 - [fn_contratto_righe_preview](funzioni/fn_contratto_righe_preview.md)
 - [fn_contratto_sovrapposto](funzioni/fn_contratto_sovrapposto.md) — `vendite.fn_contratto_sovrapposto(...)` risponde a una sola domanda, **senza modificare nulla**: *«per questo cliente/utility e in questo periodo esiste già un contratto attivo?»*. È il **rilevamento** del meccanismo generico di successione contratti (il "chiudi il vecchio e apri il nuovo").
 - [fn_coppie_fattura_scoperte](funzioni/fn_coppie_fattura_scoperte.md) — (18-10-2026 — R-BE-14, decisioni D-14a … D-14d di Tid, `brief-db-processi-accensione-per-ambiente` §6.14)
+- [fn_correzione_riprendi_attivita](funzioni/fn_correzione_riprendi_attivita.md)
 - [fn_crea_famiglia_documento](funzioni/fn_crea_famiglia_documento.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_crea_revisione_offerta](funzioni/fn_crea_revisione_offerta.md) — (rev 2026-05-25; ultima revisione 2026-12-01)
 - [fn_crea_revisione_preventivo](funzioni/fn_crea_revisione_preventivo.md) — (latest review 14-09-2026) `vendite.fn_crea_revisione_preventivo(p_preventivo_id)` crea una **nuova revisione** di un preventivo vendita: copia testata, righe attive, componenti BoM e indirizzi. L'attivazione della revisione non e' piu' gestita qui: il flag `is_revision_attiva` e' stato rimosso dalla tabella e sostituito dalla colonna derivata `is_attiva` in `vendite.vw_preventivi`.
@@ -191,7 +201,7 @@ search:
 - [fn_diagnostica_gruppi_fatturabili](funzioni/fn_diagnostica_gruppi_fatturabili.md) — `vendite.fn_diagnostica_gruppi_fatturabili` è la fotografia di uno o più gruppi fatturabili: quante righe hanno, in che classe di emittibilità sono, in che stato è la testata della commessa che le contiene, in quale corsia ricade il lavoro ancora pronto e quale lotto trattiene quello che non lo è.
 - [fn_doc_fornitura_da_anagrafica](funzioni/fn_doc_fornitura_da_anagrafica.md)
 - [fn_doc_fornitura_sede](funzioni/fn_doc_fornitura_sede.md)
-- [fn_doc_indirizzo_default](funzioni/fn_doc_indirizzo_default.md)
+- [fn_doc_indirizzo_default](funzioni/fn_doc_indirizzo_default.md) — Riempie da sé lo slot d'indirizzo principale di un documento di vendita dall'anagrafica del suo cliente, **solo se è vuoto**. Una copia dal documento padre e una scelta dell'operatore vincono sempre.
 - [fn_doc_porta_ritiro_ammette](funzioni/fn_doc_porta_ritiro_ammette.md)
 - [fn_documento_legami](funzioni/fn_documento_legami.md) — `vendite.fn_documento_legami` risponde a una domanda sola: **«se annullo questo documento, che cosa torna disponibile, e dove?»**. Una riga per legame.
 - [fn_documento_lineage](funzioni/fn_documento_lineage.md) — `vendite.fn_documento_lineage` percorre la genealogia di un documento per il pannello «Passaggi» del dettaglio: ritorna la catena degli archi attraversati dal nodo di partenza, con lo stato di ogni tappa e il livello e l'ordine per renderla a timeline o ad albero.
@@ -214,8 +224,15 @@ search:
 - [fn_esito_gruppi_giro](funzioni/fn_esito_gruppi_giro.md) — (latest review 15-08-2026)
 - [fn_espandi_listino_versione](funzioni/fn_espandi_listino_versione.md)
 - [fn_fail_lotto_task_run](funzioni/fn_fail_lotto_task_run.md) — Chiude un task run in errore impostando `task_stato = ERRORE`, codice e messaggio.
+- [fn_fattura_incoerenze](funzioni/fn_fattura_incoerenze.md)
+- [fn_fattura_inviata_sdi](funzioni/fn_fattura_inviata_sdi.md) — Dice se una fattura è stata **inviata** al Sistema di Interscambio. È la sede unica di questa regola.
 - [fn_fattura_origini](funzioni/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
+- [fn_fattura_partita_sdi](funzioni/fn_fattura_partita_sdi.md) — Dice se una fattura è partita verso il Sistema di Interscambio. È la sede unica di questa regola: chi deve sapere se una fattura è ancora «solo nostra» lo chiede qui.
+- [fn_fattura_precede](funzioni/fn_fattura_precede.md)
 - [fn_fattura_proietta_stato](funzioni/fn_fattura_proietta_stato.md)
+- [fn_fatture_cliente_da_risolvere](funzioni/fn_fatture_cliente_da_risolvere.md)
+- [fn_fatture_da_conservare](funzioni/fn_fatture_da_conservare.md) — Fra le fatture che si stanno per disfare, dice quali vanno **svuotate e conservate** invece che cancellate. Risponde con gli id, o con un elenco vuoto.
+- [fn_fatture_legami](funzioni/fn_fatture_legami.md) — Dato un gruppo di fatture, elenca tutto ciò che ci sta attaccato: una riga per ogni legame, col suo tipo, dove sta, in che stato è, chi lo disfa e se ferma.
 - [fn_fondo_fattura_proponibile](funzioni/fn_fondo_fattura_proponibile.md) — **Che cosa farebbe l'automatismo, adesso.**
 - [fn_genera_ddt_da_ordine](funzioni/fn_genera_ddt_da_ordine.md) — **`vendite.fn_genera_ddt_da_ordine`** è la **funzione madre** dell'evasione: da un ordine di vendita crea un **DDT** (testata `DRAFT` + righe + componenti) e il **fulfillment** riga↔riga. È DB-first e **atomica** (una `SELECT`, `SECURITY INVOKER`), sullo stile di `fn_push_preventivo_a_ordine`.
 - [fn_genera_ddt_riconsegna](funzioni/fn_genera_ddt_riconsegna.md) — **Funzione madre atomica** (`SECURITY DEFINER`) che genera il **DDT di ri-spedizione** per un reso emesso (confermato) e chiude l'aggancio duro con la coda di ri-consegna.
@@ -230,11 +247,13 @@ search:
 - [fn_get_commessa_stato](funzioni/fn_get_commessa_stato.md) — (latest review 26-02-2026)   Restituisce in una singola query lo stato operativo di una commessa:
 - [fn_get_contratto_attivo](funzioni/fn_get_contratto_attivo.md) — (latest review 30-08-2026)
 - [fn_get_data_minima_numerabile_lotto](funzioni/fn_get_data_minima_numerabile_lotto.md) — **Da quale data in poi TUTTE le fatture non ancora numerate di questo lotto possono prendere un numero.**
+- [fn_get_documento_progressivo](funzioni/fn_get_documento_progressivo.md) — Di un documento d'origine dice **ciò che ne dà l'ordine**: anno, serie e progressivo del registro. Serve alle liste che nominano documenti di tipo diverso nella stessa colonna: il numero scritto si legge, ma ordinato come testo mette «1000» prima di «999» quando le cifre del registro aumentano.
 - [fn_get_fornitura_da_anagrafica](funzioni/fn_get_fornitura_da_anagrafica.md)
+- [fn_get_gruppo_fatturabile_riferimento](funzioni/fn_get_gruppo_fatturabile_riferimento.md) — Data la chiave di un gruppo fatturabile dice **come si chiama per una persona** e **ciò che ne dà l'ordine**: riferimento, tipo, anno, serie e progressivo. È la sede della scala di ripiego del riferimento.
 - [fn_get_limite_emissione_default](funzioni/fn_get_limite_emissione_default.md) — **Il valore di un limite di emissione dal catalogo dei parametri, come numero.**
 - [fn_get_lotto_segnalazioni_summary](funzioni/fn_get_lotto_segnalazioni_summary.md) — (latest review 19-09-2026)   La funzione **`vendite.fn_get_lotto_segnalazioni_summary()`** restituisce un riepilogo aggregato delle segnalazioni attive (`C`/`W`/`I`) di un lotto, unificando:
 - [fn_get_lotto_task_last_run](funzioni/fn_get_lotto_task_last_run.md) — Restituisce l'ultimo task run disponibile per lotto/step/task.
-- [fn_get_next_progressivo](funzioni/fn_get_next_progressivo.md) — (latest review 26-01-2026) La funzione **`vendite.fn_get_next_progressivo`** restituisce il prossimo numero di registro, con **lock della riga** progressivi per evitare doppioni.
+- [fn_get_next_progressivo](funzioni/fn_get_next_progressivo.md) — (latest review 22-12-2026) La funzione **`vendite.fn_get_next_progressivo`** restituisce il prossimo numero di registro, con **lock della riga** progressivi per evitare doppioni.
 - [fn_get_or_create_commessa](funzioni/fn_get_or_create_commessa.md) — (latest review 26-02-2026)   Recupera una commessa riusabile, coerente con il contesto BA/utility e parametri funzionali, oppure ne crea una nuova in modo sicuro anche con chiamate concorrenti.
 - [fn_get_or_create_fattura_header](funzioni/fn_get_or_create_fattura_header.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_get_or_create_fattura_header()`** recupera o crea una **testata fattura in bozza** a partire da una riga di `attivita_fatturabili`, usando la chiave documento (`vendite.fn_build_fattura_key`) e collegandola al lotto.
 - [fn_get_or_create_lotto](funzioni/fn_get_or_create_lotto.md) — (latest review 22-02-2026) La funzione **`vendite.fn_get_or_create_lotto()`** recupera un lotto esistente (o lo crea se assente) garantendo la coerenza dei parametri di richiesta.
@@ -290,6 +309,8 @@ search:
 - [fn_lotto_da_emit_batch](funzioni/fn_lotto_da_emit_batch.md) — (latest review 12-09-2026)
 - [fn_lotto_natura_dal_segno](funzioni/fn_lotto_natura_dal_segno.md)
 - [fn_lotto_proietta_stato_step](funzioni/fn_lotto_proietta_stato_step.md)
+- [fn_lotto_riapri_in_bozza](funzioni/fn_lotto_riapri_in_bozza.md) — Riapre un lotto in bozza: è l'ultimo pezzo di ogni ritorno indietro, uguale per tutti.
+- [fn_lotto_sgancia_fatture](funzioni/fn_lotto_sgancia_fatture.md) — Toglie delle fatture da un lotto e lo scrive nel giornale del lotto, con l'evento `LOTTO_TESTATE_SGANCIATE`: quali fatture e quante. La fattura non si cancella: resta una bozza vuota fuori da ogni lotto, coi suoi PDF superati.
 - [fn_note_da_stampare](funzioni/fn_note_da_stampare.md)
 - [fn_numera_fattura_opz_emessa](funzioni/fn_numera_fattura_opz_emessa.md) — (latest review 09-02-2026) La funzione **`vendite.fn_numera_fattura_opz_emessa()`** assegna il numero fattura in modo **idempotente** e, opzionalmente, imposta lo stato documento **EMESSA** usando `codice_interno`.
 - [fn_numero_documento_fattura](funzioni/fn_numero_documento_fattura.md) — **È la sede unica che dice come si scrive il numero di una fattura.**
@@ -311,16 +332,19 @@ search:
 - [fn_parametri_importo_riga](funzioni/fn_parametri_importo_riga.md)
 - [fn_partite_merce](funzioni/fn_partite_merce.md) — `vendite.fn_partite_merce` è **il conto della merce** — lo stesso di [`vw_partite_merce`](/dbzero/vendite/views/vw_partite_merce), che ne è la proiezione senza filtro — calcolato **per i documenti che si chiedono**, non per tutti.
 - [fn_popola_fatture_rettifiche](funzioni/fn_popola_fatture_rettifiche.md) — (rev 2026-08-18)
+- [fn_porta_correzione_fattura_aperta](funzioni/fn_porta_correzione_fattura_aperta.md)
+- [fn_porta_recupero_numeri_aperta](funzioni/fn_porta_recupero_numeri_aperta.md)
 - [fn_porta_reset_lotto_aperta](funzioni/fn_porta_reset_lotto_aperta.md) — Risponde a una domanda sola: **la porta del reset del lotto è aperta per chi sta scrivendo su questa tabella?** La leggono le sette funzioni di trigger che la pulizia di un lotto attraversa.
 - [fn_posta_ddt](funzioni/fn_posta_ddt.md)
 - [fn_posta_reso](funzioni/fn_posta_reso.md)
-- [fn_prepare_sdi_payload](funzioni/fn_prepare_sdi_payload.md) — (latest review 16-02-2026)   Preparare il payload SDI di un lotto:
+- [fn_prepare_sdi_payload](funzioni/fn_prepare_sdi_payload.md) — Apre in `vendite.fatture_sdi` i tentativi di invio delle fatture di un lotto, e restituisce i dati delle fatture per cui ne ha aperto uno.
 - [fn_preventivo_ha_residuo_commessa](funzioni/fn_preventivo_ha_residuo_commessa.md) — `TRUE` se il **push commessa avrebbe effetto** sul preventivo: esistono righe eleggibili (vista predicato unico). E' la meta' "servizi" della coppia simmetrica di capability del modello split-per-natura.
 - [fn_preventivo_ha_residuo_ordine](funzioni/fn_preventivo_ha_residuo_ordine.md) — `TRUE` se il preventivo ha righe natura **ORDINE** (merce) non ancora allocate a un ordine: il push ordine avrebbe effetto. E' la meta' "merce" della coppia simmetrica di capability del modello split-per-natura (brief-preventivi-ordini.md D6/D8).
 - [fn_preventivo_in_smistamento](funzioni/fn_preventivo_in_smistamento.md) — **Il preventivo, in questo stato, è uno che si smista?**
 - [fn_preventivo_proietta_stato_smistamento](funzioni/fn_preventivo_proietta_stato_smistamento.md) — Lo stato di un preventivo accettato dice **se è stato smistato**. Ogni riga va da una parte sola: la merce nell'ordine, i servizi in commessa.
 - [fn_preventivo_riga_componenti_init](funzioni/fn_preventivo_riga_componenti_init.md)
 - [fn_preventivo_riga_componenti_preview](funzioni/fn_preventivo_riga_componenti_preview.md)
+- [fn_prezzi_legame_fuori_perimetro_conta](funzioni/fn_prezzi_legame_fuori_perimetro_conta.md) — Quanti prezzi bundle di un legame di distinta vanno oltre una data di fine **in listini che chi agisce non vede**. È il complemento di `vendite.fn_prezzi_legame_oltre_la_fine`, che rende i prezzi nel perimetro.
 - [fn_prezzi_legame_oltre_la_fine](funzioni/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
 - [fn_prezzo_listino_a_periodicita](funzioni/fn_prezzo_listino_a_periodicita.md)
 - [fn_prezzo_resolver_contesto](funzioni/fn_prezzo_resolver_contesto.md)
@@ -333,6 +357,10 @@ search:
 - [fn_provision_registri_famiglia](funzioni/fn_provision_registri_famiglia.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_push_offerta_a_contratto](funzioni/fn_push_offerta_a_contratto.md) — `vendite.fn_push_offerta_a_contratto` genera un **contratto in bozza** (DRAFT) da un'offerta commerciale **accettata**, copiando eccezioni, componenti e utility, e scrive sul contratto e sulle sue righe la provenienza dall'offerta.
 - [fn_push_preventivo_a_ordine](funzioni/fn_push_preventivo_a_ordine.md) — (latest review 08-07-2026)
+- [fn_recupera_numeri_fatture](funzioni/fn_recupera_numeri_fatture.md) — Libera i numeri di una **coda** di fatture numerate e mai partite per lo SDI. Le fatture tornano in bozza, vuote, nel loro lotto; i contatori scendono; i lotti si riaprono in bozza, pronti per essere rigenerati e numerati di nuovo.
+- [fn_recupero_fatture_contatore](funzioni/fn_recupero_fatture_contatore.md) — Legge un contatore di fatture (registro, anno, serie) e ne dice la fascia liberabile: l'ultimo numero consegnato e il seme. È il primo passo della domanda di recupero, e l'unico posto in cui si decide se un contatore si può interrogare.
+- [fn_recupero_fatture_insieme](funzioni/fn_recupero_fatture_insieme.md) — Risponde alla domanda «se riparto da questo numero, che cosa libero, e posso farlo?». Dato un contatore (registro, anno, serie) e un numero, restituisce l'insieme completo delle fatture che tornerebbero in bozza, i contatori che scenderebbero e, se qualcosa lo impedisce, i motivi.
+- [fn_recupero_fatture_punti_di_partenza](funzioni/fn_recupero_fatture_punti_di_partenza.md) — Risponde alla domanda «su questo contatore, da dove posso ripartire?». Restituisce i punti di partenza possibili, dall'ultimo numero consegnato all'indietro, ognuno con tutto ciò che libererebbe.
 - [fn_regime_fiscale_fattura](funzioni/fn_regime_fiscale_fattura.md)
 - [fn_registro_che_copre_coppia](funzioni/fn_registro_che_copre_coppia.md)
 - [fn_rendi_commessa_emittibile](funzioni/fn_rendi_commessa_emittibile.md) — (2026-10-12, brief-db-annullo-a-valle-riapre-a-monte, D-10; ultima revisione 2026-10-26)
@@ -367,24 +395,28 @@ search:
 - [fn_riga_documento_dell_attivita](funzioni/fn_riga_documento_dell_attivita.md)
 - [fn_riga_documento_emittente](funzioni/fn_riga_documento_emittente.md)
 - [fn_riporta_attivita_da_emettere](funzioni/fn_riporta_attivita_da_emettere.md) — (latest review 26-08-2026)
+- [fn_riporta_fatture_in_bozza](funzioni/fn_riporta_fatture_in_bozza.md) — Riporta un gruppo di fatture a **bozze vuote**, tenendo la testata e il suo posto nel lotto:
 - [fn_riporta_lotto_a_draft](funzioni/fn_riporta_lotto_a_draft.md) — La funzione **`vendite.fn_riporta_lotto_a_draft()`** riporta **in bozza** un lotto già lavorato, perché l'operatore possa correggere qualcosa a monte e **rifare il giro**. È il pezzo mancante del disegno *«EMESSA = documento non modificabile; per correggere si riporta a DRAFT e si ricalcola»*: fino al 03-08-2026 la matrice degli stati ammetteva il ritorno, ma **nessuna funzione lo eseguiva**.
 - [fn_ritira_commessa_attivita_da_sorgente](funzioni/fn_ritira_commessa_attivita_da_sorgente.md) — **Il ritiro: il documento riprende ciò che aveva spinto.** Porta ad `ANNULLATA` le sole righe di commessa in **`NON_EMESSA`** della sorgente indicata, e lascia una riga di registro **per ciascuna**. Restituisce **quante** ne ha ritirate.
 - [fn_saldo_sorgente_fondo](funzioni/fn_saldo_sorgente_fondo.md) — Risponde a una domanda sola: **«quanto regge ancora questa fattura sorgente, tolto ciò che questo fondo le ha già dato?»**
 - [fn_segna_esito_gruppo_lotto](funzioni/fn_segna_esito_gruppo_lotto.md) — (latest review 2026-09-08)
 - [fn_select_attivita_fatturabili](funzioni/fn_select_attivita_fatturabili.md) — La funzione **`vendite.fn_select_attivita_fatturabili()`** seleziona le righe **eleggibili** per la fatturazione e, se richiesto, le **locka** in modo atomico.
+- [fn_seme_secchio_progressivo](funzioni/fn_seme_secchio_progressivo.md)
 - [fn_set_arrotondamento_scope](funzioni/fn_set_arrotondamento_scope.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert) il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
 - [fn_set_runtime_task_run_esito](funzioni/fn_set_runtime_task_run_esito.md) — Helper condiviso per applicare l'esito runtime di un task-run nei domini `LOTTO` e `ATTIVITA_FATTURABILI`.
 - [fn_situazione_merce_ordine](funzioni/fn_situazione_merce_ordine.md) — (latest review 2026-11-03)
-- [fn_snapshot_fattura_lotto](funzioni/fn_snapshot_fattura_lotto.md) — (latest review 02-08-2026)
-- [fn_snapshot_indirizzi_fattura](funzioni/fn_snapshot_indirizzi_fattura.md) — (latest review 02-08-2026)
+- [fn_snapshot_fattura_lotto](funzioni/fn_snapshot_fattura_lotto.md) — (latest review 26-12-2026)
+- [fn_snapshot_indirizzi_fattura](funzioni/fn_snapshot_indirizzi_fattura.md) — `vendite.fn_snapshot_indirizzi_fattura(p_fattura_id)` **congela** sulla fattura gli indirizzi del cliente, così che il documento resti stampabile identico anche se l'anagrafica cambia dopo.
 - [fn_snapshot_intestazione_fattura](funzioni/fn_snapshot_intestazione_fattura.md) — (latest review 02-08-2026)
 - [fn_split_gruppo_fatturabile_key](funzioni/fn_split_gruppo_fatturabile_key.md) — Il **verso inverso** di `vendite.fn_build_gruppo_fatturabile_key`: da una chiave di gruppo fatturabile torna ciò da cui è stata costruita.
 - [fn_start_commessa_push_run](funzioni/fn_start_commessa_push_run.md) — `vendite.fn_start_commessa_push_run` **apre** un giro dell'orchestratore push: scrive la riga in `commesse_push_log` all'inizio della corsa, in stato `IN_ESECUZIONE`, e ne restituisce l'identificativo. Quell'identificativo è ciò che il chiamante conserva per chiudere il giro quando ha finito.
 - [fn_start_lotto_task_run](funzioni/fn_start_lotto_task_run.md) — Apre un nuovo record runtime task su lotto in stato `IN_ESECUZIONE`.
+- [fn_svuota_fatture_by_ids](funzioni/fn_svuota_fatture_by_ids.md) — Svuota un gruppo di fatture e riporta indietro tutto ciò che avevano consumato: storno dell'arrotondamento, fondi, attività fatturate (che tornano libere), note, riepiloghi, righe, diario. **Non cancella la testata**, e non tocca il legame col lotto: questo lo decide chi chiama.
 - [fn_sync_contabili_fondo_fattura](funzioni/fn_sync_contabili_fondo_fattura.md) — Porta i fondi fattura assegnati a una fattura figlia nella distinta contabile dei fondi: una riga per fondo, pronta da registrare. Non scrive movimenti: i movimenti nascono quando la distinta si registra.
 - [fn_sync_fattura_critical](funzioni/fn_sync_fattura_critical.md) — (latest review 29-01-2026)   La funzione **`vendite.fn_sync_fattura_critical()`** aggiorna il flag `fatture.critical` in base ai log attivi della fattura.
 - [fn_sync_fatture_log_critical_lotto](funzioni/fn_sync_fatture_log_critical_lotto.md) — (latest review 20-02-2026)   La funzione **`vendite.fn_sync_fatture_log_critical_lotto()`** sincronizza in modo set-based:
 - [fn_sync_lotto_fatture_stato](funzioni/fn_sync_lotto_fatture_stato.md) — (latest review 30-01-2026)   La funzione **`vendite.fn_sync_lotto_fatture_stato()`** allinea lo stato documentale delle fatture collegate a un lotto.
+- [fn_tipo_eccezione_porta_prezzo](funzioni/fn_tipo_eccezione_porta_prezzo.md) — Dice se una riga di contratto o di offerta, dato il suo tipo di eccezione, porta un prezzo scritto sulla riga.
 - [fn_upsert_commessa_attivita](funzioni/fn_upsert_commessa_attivita.md) — Scrive, o riscrive, una riga di `vendite.commesse_attivita` sulla chiave `(commessa_id, segment_key)`: è la porta da cui il lavoro entra in commessa, dal push di un documento, dalla porta degli oneri o da una rettifica. Restituisce l'id della riga e se è nata ora o è stata aggiornata.
 - [fn_varia_prezzi_versione_listino](funzioni/fn_varia_prezzi_versione_listino.md)
 - [fn_versioni_listino_da_chiudere](funzioni/fn_versioni_listino_da_chiudere.md)
@@ -406,6 +438,7 @@ search:
 - [trgfn_commesse_guard_chiave_immutabile](funzioni/trgfn_commesse_guard_chiave_immutabile.md) — Impedisce di modificare le **condizioni di pagamento** di una commessa (`termine_pagamento_id`, `modalita_pagamento_id`) quando la commessa **ha già attività collegate**.
 - [trgfn_commesse_guard_transizione](funzioni/trgfn_commesse_guard_transizione.md) — (rev 2026-06-07)
 - [trgfn_commesse_sorgenti_guard_emittente](funzioni/trgfn_commesse_sorgenti_guard_emittente.md) — (latest review 26-08-26)
+- [trgfn_componenti_guard_riga_con_prezzo](funzioni/trgfn_componenti_guard_riga_con_prezzo.md) — Rifiuta un componente di kit sotto una riga che non porta un prezzo proprio: un'adesione o un'esclusione.
 - [trgfn_contratti_default_valuta](funzioni/trgfn_contratti_default_valuta.md) — (rev 2026-08-21)
 - [trgfn_contratti_freeze_listino_versione](funzioni/trgfn_contratti_freeze_listino_versione.md) — Un contratto segue il suo listino, e la versione di ogni prezzo si sceglie all'inizio del periodo addebitato. Sulla testata non serve. Fa eccezione il contratto a **prezzi bloccati**, che per tutta la durata legge una versione sola: qui la si fissa. Vedi la [guida dei contratti §4.2](/guide/gestione-contratti#42-il-contratto-segue-il-listino-salvo-i-prezzi-bloccati).
 - [trgfn_contratti_gen_codice](funzioni/trgfn_contratti_gen_codice.md) — La trigger function `vendite.trgfn_contratti_gen_codice()` genera automaticamente `numero` contratto quando il valore non viene fornito.
@@ -421,6 +454,7 @@ search:
 - [trgfn_ddt_gen_numero_emesso](funzioni/trgfn_ddt_gen_numero_emesso.md) — (rev 2026-08-31, sera)
 - [trgfn_ddt_guard_causale_emissione](funzioni/trgfn_ddt_guard_causale_emissione.md) — (rev 2026-08-28)
 - [trgfn_ddt_guard_cliente_sorgente](funzioni/trgfn_ddt_guard_cliente_sorgente.md) — **Una bolla ha il cliente del documento da cui nasce.**
+- [trgfn_ddt_guard_destinatario](funzioni/trgfn_ddt_guard_destinatario.md) — Una bolla **senza cliente** ha il destinatario libero: il deposito, il terzista. Questo guard impedisce che sia il cliente di un'azienda che chi scrive non vede.
 - [trgfn_ddt_guard_indirizzi_obbligatori](funzioni/trgfn_ddt_guard_indirizzi_obbligatori.md) — (rev 2026-07-11)
 - [trgfn_ddt_guard_magazzino](funzioni/trgfn_ddt_guard_magazzino.md)
 - [trgfn_ddt_guard_transizione](funzioni/trgfn_ddt_guard_transizione.md) — (rev 2026-07-09)
@@ -428,7 +462,6 @@ search:
 - [trgfn_ddt_guard_vettore_attivo](funzioni/trgfn_ddt_guard_vettore_attivo.md) — La bolla che sceglie un vettore lo vuole acceso: quando nasce con un vettore, o quando il vettore cambia.
 - [trgfn_ddt_normalize](funzioni/trgfn_ddt_normalize.md) — Normalizza la testata della bolla di vendita, `BEFORE INSERT` e `BEFORE UPDATE` (`trg_ddt_normalize_ins_upd`): completa anno e data, eredita cliente, valuta ed emittente dall'ordine da cui la bolla nasce, e tiene destinatario e utility allineati al cliente.
 - [trgfn_ddt_riga_legame_guard](funzioni/trgfn_ddt_riga_legame_guard.md)
-- [trgfn_ddt_righe_componenti_guard_pending](funzioni/trgfn_ddt_righe_componenti_guard_pending.md) — - **Decisione L3 sul componente esatto** — quando un componente di una riga DDT ha un prezzo out-of-policy in attesa di approvazione, l'approvatore L3 deve decidere sulla riga esatta proposta. - **Pattern denylist difensivo** — elenco esplicito dei campi struttura. Se `ddt_righe_componenti` viene estesa con nuove colonne struttura, il trigger va aggiornato.
 - [trgfn_ddt_righe_guard_riga_evasa](funzioni/trgfn_ddt_righe_guard_riga_evasa.md)
 - [trgfn_ddt_righe_prelievi_guard](funzioni/trgfn_ddt_righe_prelievi_guard.md) — Un prelievo di bolla rispetta la **regola del kit**: si muove ciò che il magazzino gestisce, al livello più alto, mai entrambi.
 - [trgfn_dlt_block_ordrig_ddtrig](funzioni/trgfn_dlt_block_ordrig_ddtrig.md) — **Traduce in una frase il rifiuto di togliere una riga di documento — di un DDT o di un ordine — che ha legami a valle.**
@@ -468,6 +501,8 @@ search:
 - [trgfn_fatture_righe_guard_normalize](funzioni/trgfn_fatture_righe_guard_normalize.md) — Normalizza i dati di riga fattura su inserimento/aggiornamento: * eredita `dest_billing_account_id` dalla testata se assente; * allinea lo snapshot `iva_natura` in base a `config.iva`; * ⭐ **congela `aliquota_iva`** (dal 2026-08-29); * ⭐ **riempie `esigibilita` e `split_payment`** (dal 2026-08-30); dal   2026-10-01 le **riscrive sempre**, chiedendole alla regola unica, che guarda   anche il **regime dell'emittente** (IVA per cassa).
 - [trgfn_fatture_righe_guard_riga_capofila](funzioni/trgfn_fatture_righe_guard_riga_capofila.md)
 - [trgfn_fatture_righe_importo](funzioni/trgfn_fatture_righe_importo.md) — Garantire che **l'importo di una riga di fattura esista sempre e sia coerente** con quantità, prezzo e sconto della riga stessa.
+- [trgfn_fatture_sdi_guard_fattura_numerata](funzioni/trgfn_fatture_sdi_guard_fattura_numerata.md) — Un tentativo di invio allo SDI **parte solo da una fattura numerata**. Un tentativo che nasce, o passa, in uno stato diverso da «da inviare» su una fattura senza numero è rifiutato.
+- [trgfn_fatture_sdi_guard_partito_non_torna](funzioni/trgfn_fatture_sdi_guard_partito_non_torna.md) — Un tentativo di invio allo SDI **partito non torna indietro**: non si cancella, e non torna «da inviare».
 - [trgfn_fondi_source_guard_importo](funzioni/trgfn_fondi_source_guard_importo.md) — (latest review 15-08-2026)
 - [trgfn_fondi_source_guard_motivo](funzioni/trgfn_fondi_source_guard_motivo.md)
 - [trgfn_fondi_source_guard_transizione](funzioni/trgfn_fondi_source_guard_transizione.md) — (latest review 22-08-2026)
@@ -494,7 +529,6 @@ search:
 - [trgfn_ordini_gen_numero](funzioni/trgfn_ordini_gen_numero.md) — (rev 2026-08-31, sera)
 - [trgfn_ordini_guard_transizione](funzioni/trgfn_ordini_guard_transizione.md) — La trigger function **`vendite.trgfn_ordini_guard_transizione()`** giudica ogni cambio di stato dell'ordine di vendita. La monta il trigger `trg_ordini_a10_guard_transizione_upd` (`BEFORE UPDATE OF stato_doc_ordine_id`), dopo la porta (`trg_ordini_a05_stato_solo_dal_verbo_upd`): lo stato lo scrivono solo i verbi dell'ordine, e qui si decide se il passaggio si può fare.
 - [trgfn_ordini_normalize](funzioni/trgfn_ordini_normalize.md) — La trigger function `vendite.trgfn_ordini_normalize()` normalizza i campi minimi dell’ordine **in fase di creazione**: completa anno/data quando il `numero` è presente ed eredita il `fatturazione_trigger` dal billing account.
-- [trgfn_ordini_righe_componenti_guard_pending](funzioni/trgfn_ordini_righe_componenti_guard_pending.md) — - **Decisione L3 sul componente esatto** — quando un componente di una riga ordine ha un prezzo out-of-policy in attesa di approvazione, l'approvatore L3 deve decidere sulla riga esatta proposta. Cambi strutturali durante la fase di approvazione renderebbero la decisione ambigua. - **Pattern denylist difensivo** — elenco esplicito dei campi struttura. Se `ordini_righe_componenti` viene estesa con nuove colonne struttura, il trigger va aggiornato.
 - [trgfn_ordini_righe_guard_data_consegna_spedita](funzioni/trgfn_ordini_righe_guard_data_consegna_spedita.md)
 - [trgfn_ordini_righe_guard_onere_senza_data_consegna](funzioni/trgfn_ordini_righe_guard_onere_senza_data_consegna.md)
 - [trgfn_ordini_righe_ricalcola_totali](funzioni/trgfn_ordini_righe_ricalcola_totali.md) — (latest review 05-06-2026)
@@ -504,13 +538,13 @@ search:
 - [trgfn_preventivi_guard_transizione](funzioni/trgfn_preventivi_guard_transizione.md) — **Enforcement DB-first del grafo transizioni del preventivo.** Una transizione `OLD.stato → NEW.stato` è ammessa solo se presente e **attiva** in `config.transizioni_stati_preventivi`.
 - [trgfn_preventivi_guard_utility_istanza_coerenza](funzioni/trgfn_preventivi_guard_utility_istanza_coerenza.md)
 - [trgfn_preventivi_normalize](funzioni/trgfn_preventivi_normalize.md) — La trigger function `vendite.trgfn_preventivi_normalize()` completa i dati minimi di data documento in insert quando il numero preventivo e` gia` presente.
-- [trgfn_preventivi_righe_componenti_guard_pending](funzioni/trgfn_preventivi_righe_componenti_guard_pending.md) — - **Decisione L3 sul componente esatto** — quando un componente ha un prezzo out-of-policy in attesa di approvazione, l'approvatore L3 deve decidere sulla riga esatta che è stata proposta. Cambi a prezzo, quantita' o articolo durante la fase di approvazione renderebbero la decisione ambigua. - **Coerenza con il controllo di testata** — [`script.fn_check_prezzi_autorizzati`](/dbzero/script/funzioni/fn_check_prezzi_autorizzati), chiesto dal guard di transizione del preventivo, blocca le transizioni verso EMESSO e ACCETTATO se un componente attivo è PENDING o REJECTED (dal 2026-09-24; prima lo faceva il trigger ritirato `trgfn_preventivi_guard_transizione_approvazione`, solo verso ACCETTATO e solo sul PENDING). Insieme garantiscono che nessuna decisione commerciale avvenga con prezzi incerti sui componenti BoM CASO A. - **Pattern denylist difensivo** — elenco esplicito dei campi struttura: se `preventivi_righe_componenti` viene estesa con nuove colonne struttura, il trigger va aggiornato.
 - [trgfn_preventivi_righe_ricalcola_totali](funzioni/trgfn_preventivi_righe_ricalcola_totali.md) — (latest review 03-04-2026) `vendite.trgfn_preventivi_righe_ricalcola_totali()` e' la trigger function **STATEMENT-level** che mantiene i totali testata preventivo sempre coerenti con le righe. Invoca `vendite.fn_ricalcola_totali_preventivo()` **una sola volta per ogni preventivo_id coinvolto**, anche in caso di operazioni bulk (es. copia righe in revisione).
 - [trgfn_promo_articoli_guard_campi_fermi](funzioni/trgfn_promo_articoli_guard_campi_fermi.md) — Dice che cosa di una promo articolo **non si cambia più**, secondo lo stato che le sue date dicono contro il giorno operativo:
 - [trgfn_promo_articoli_guard_data_driven](funzioni/trgfn_promo_articoli_guard_data_driven.md) — (latest review 27-04-2026)
 - [trgfn_registri_fatturazione_guard_coppia_unica](funzioni/trgfn_registri_fatturazione_guard_coppia_unica.md)
 - [trgfn_registri_fatturazione_guard_forma_numero](funzioni/trgfn_registri_fatturazione_guard_forma_numero.md)
 - [trgfn_registri_fatturazione_guard_serie_ammessa](funzioni/trgfn_registri_fatturazione_guard_serie_ammessa.md)
+- [trgfn_registri_fatturazione_progressivi_guard_non_arretra](funzioni/trgfn_registri_fatturazione_progressivi_guard_non_arretra.md)
 - [trgfn_registri_fatturazione_set_anno_nel_numero](funzioni/trgfn_registri_fatturazione_set_anno_nel_numero.md)
 - [trgfn_resi_accrediti_guard](funzioni/trgfn_resi_accrediti_guard.md) — (rev 2026-08-18)
 - [trgfn_resi_default_magazzino](funzioni/trgfn_resi_default_magazzino.md)
@@ -529,8 +563,6 @@ search:
 - [trgfn_riga_documento_provenienza_prezzo](funzioni/trgfn_riga_documento_provenienza_prezzo.md)
 - [trgfn_tipi_doc_fiscale_registri_guard_coppia_unica](funzioni/trgfn_tipi_doc_fiscale_registri_guard_coppia_unica.md)
 - [trgfn_tipi_indirizzi_only_allowed](funzioni/trgfn_tipi_indirizzi_only_allowed.md) — (rev 2026-07-11)
-- [trgfn_v_ddt_protect_num](funzioni/trgfn_v_ddt_protect_num.md) — (rev 2026-07-09)
-- [trgfn_v_resi_protect_num](funzioni/trgfn_v_resi_protect_num.md) — (rev 2026-07-13)
 
 ## 🔍 Views
 - [vw_af_merce_per_riga](views/vw_af_merce_per_riga.md) — (latest review 2026-09-21)
@@ -538,20 +570,20 @@ search:
 - [vw_contratti_lista](views/vw_contratti_lista.md) — Vista **flat** dei contratti per la lista UI configurabile `vendite.contratti`: in una riga cliente e sua ragione sociale, emittente fiscale (codice **e** ragione sociale), utility, stato con la sua `fase`, listino e versione, variazione globale, categoria cliente **dallo snapshot**, valuta, audit e la pratica a cui il contratto appartiene.
 - [vw_dash_aperto_documenti](views/vw_dash_aperto_documenti.md) — (latest review 08-07-2026 — v2 serbatoio pre-commessa, DL-14..18) Vista dettaglio della **Situazione aperta v2 — serbatoio pre-commessa**: lo **stock dei documenti aperti e non conclusi** delle 4 aree documento (PREVENTIVI, ORDINI, OFFERTE, CONTRATTI), **senza asse temporale**. Risponde a: *"quali documenti aperti, se conclusi, andrebbero in commessa/fatturazione ma non ci sono ancora arrivati, e in che fase sono?"*. Il concetto **"transitato"** è **eliminato** (DL-14): in una vista senza asse temporale totalizzava *dalla notte dei tempi* documenti già passati avanti, informazione non azionabile.
 - [vw_dash_aperto_riepilogo](views/vw_dash_aperto_riepilogo.md) — (latest review 08-07-2026 — v2 serbatoio pre-commessa, DL-14..18) Le **card della Situazione aperta v2**: aggregata `area × fase` sullo stock degli **aperti-non-conclusi** (`vw_dash_aperto_documenti` v2). Alimenta le card senza aggregazione BE-side (DB-first). Le fasi presenti sono solo APERTO/IN_ATTESA/IN_CORSO (CHIUSO escluso a monte dalla dettaglio) → il FE le rappresenta con un **donut a spicchi per fase** (maturità verso la commessa).
-- [vw_dash_backlog_documenti](views/vw_dash_backlog_documenti.md) — > **Ultimo aggiornamento**: 31 ottobre 2026
+- [vw_dash_backlog_documenti](views/vw_dash_backlog_documenti.md) — > **Ultimo aggiornamento**: 26 dicembre 2026
 - [vw_dash_backlog_riepilogo](views/vw_dash_backlog_riepilogo.md) — (latest review 06-07-2026) Contatori di testata della pagina **Backlog** (Lente 2): `🟠 n · 🔵 n · 🔴 n` per classe × area (il 🟢 FISIOLOGICO è già escluso a monte da `vw_dash_backlog_documenti`). Grana: una riga per `classe × area` con `n_documenti`, `valore_fermo_tot` (0 per le aree a conteggi), `unita_ferme_tot`, `anzianita_max_giorni`.
 - [vw_dash_commesse_respinte](views/vw_dash_commesse_respinte.md) — (latest review 10-12-2026)
 - [vw_dash_competenza_attivita](views/vw_dash_competenza_attivita.md) — La vista di dettaglio della Lente Competenza dei cruscotti di fatturazione: una riga per attività di commessa computabile, con la sua posizione nel ciclo a valle (commessa, attività fatturabile, riga di fattura, stato fiscale) e i recuperi tardivi.
 - [vw_dash_competenza_errori](views/vw_dash_competenza_errori.md) — (latest review 06-07-2026) Blocco **errori** della Lente 1 Competenza (blocco 4 del design, assorbe §12.3 del brief pre-fatturazione): gli eventi di errore **vivi** della pipeline di fatturazione, per mese di competenza — dal cruscotto si vede subito se c'è un lotto o una fattura inceppati, senza andare a caccia nei log.
 - [vw_dash_competenza_gruppi](views/vw_dash_competenza_gruppi.md) — L'**elenco dei gruppi fatturabili** che alimenta la card «Da emettere» della Lente Competenza. Prima di agire, l'operatore deve vedere cosa può fatturare, raggruppato nelle unità su cui può decidere, con **quante righe** e **quanto valore** ciascuna pesa.
 - [vw_dash_competenza_mensile](views/vw_dash_competenza_mensile.md) — (latest review 26-08-2026) Aggregata mensile della **Lente 1 Competenza** in **formato lungo**: una riga per `competenza_mese × stadio × stato_fattura_codice_interno × tipo_movimento × motivo_non_fatturata`. Gli stati fattura sono **dati** (`config.stati_doc_fiscale`), non colonne: il formato lungo regge il breakdown per stato (blocco 3a del design) senza rincorrere il vocabolario; il **BE pivota**.
-- [vw_dash_fatturazione_commesse](views/vw_dash_fatturazione_commesse.md) — (latest review 10-12-2026) Resolver dell'area **COMMESSE** per la Dashboard Fatturazione (brief-design-dashboard-fatturazione §5, Fase 1): una riga per **commessa × `competenza_mese`** delle attività (la competenza "vera" del funnel, la stessa che perimetra i lotti): valore **imponibile** totale vs **transitato** (attività emesse in `attivita_fatturabili`). È il tratto finale pre-fattura.
+- [vw_dash_fatturazione_commesse](views/vw_dash_fatturazione_commesse.md) — (latest review 10-12-2026) Resolver dell'area **`COMMESSA`** per la Dashboard Fatturazione (brief-design-dashboard-fatturazione §5, Fase 1): una riga per **commessa × `competenza_mese`** delle attività (la competenza "vera" del funnel, la stessa che perimetra i lotti): valore **imponibile** totale vs **transitato** (attività emesse in `attivita_fatturabili`). È il tratto finale pre-fattura.
 - [vw_dash_fatturazione_contratti](views/vw_dash_fatturazione_contratti.md) — Resolver dell'area **CONTRATTO** per la famiglia dash fatturazione / Situazione aperta: **una riga per contratto vivo**, **de-esplosa** (DL-12, dal 2026-07-07: niente asse mese). Area **a conteggi** (D-3).
 - [vw_dash_fatturazione_ddt](views/vw_dash_fatturazione_ddt.md) — (latest review 2026-07-18)
-- [vw_dash_fatturazione_documenti](views/vw_dash_fatturazione_documenti.md) — > **Ultimo aggiornamento**: 31 ottobre 2026
+- [vw_dash_fatturazione_documenti](views/vw_dash_fatturazione_documenti.md) — > **Ultimo aggiornamento**: 26 dicembre 2026
 - [vw_dash_fatturazione_offerte](views/vw_dash_fatturazione_offerte.md) — `vendite.vw_dash_fatturazione_offerte` è il resolver dell'area `OFFERTA_COMMERCIALE` della dashboard della fatturazione: una riga per offerta, a conteggi.
-- [vw_dash_fatturazione_ordini](views/vw_dash_fatturazione_ordini.md) — (latest review 2026-07-18) Resolver dell'area **ORDINI** per la Dashboard Fatturazione (brief-design-dashboard-fatturazione §5, Fase 1): una riga per ordine con valore **imponibile** totale vs **transitato a commessa** e il motivo del fermo. Read-time, nessun mirror.
-- [vw_dash_fatturazione_preventivi](views/vw_dash_fatturazione_preventivi.md) — (latest review 03-07-2026) Resolver dell'area **PREVENTIVI** per la Dashboard Fatturazione (brief-design-dashboard-fatturazione §5, Fase 1): una riga per preventivo con valore **imponibile** totale vs **transitato** (decisione D-4: senza IVA) e il motivo del fermo. Read-time, nessun mirror.
+- [vw_dash_fatturazione_ordini](views/vw_dash_fatturazione_ordini.md) — (latest review 2026-07-18) Resolver dell'area **`ORDINE_VENDITA`** per la Dashboard Fatturazione (brief-design-dashboard-fatturazione §5, Fase 1): una riga per ordine con valore **imponibile** totale vs **transitato a commessa** e il motivo del fermo. Read-time, nessun mirror.
+- [vw_dash_fatturazione_preventivi](views/vw_dash_fatturazione_preventivi.md) — (latest review 03-07-2026) Resolver dell'area **`PREVENTIVO`** per la Dashboard Fatturazione (brief-design-dashboard-fatturazione §5, Fase 1): una riga per preventivo con valore **imponibile** totale vs **transitato** (decisione D-4: senza IVA) e il motivo del fermo. Read-time, nessun mirror.
 - [vw_ddt_lista](views/vw_ddt_lista.md) — La vista sorgente della lista configurabile delle bolle di vendita (`<ListaConfigurabile>`): pura **denormalizzazione** (join e campi di display), **nessun** filtro, scope o paginazione, che restano nel repository del backend.
 - [vw_ddt_riepilogo_iva_dettaglio](views/vw_ddt_riepilogo_iva_dettaglio.md) — (rev 2026-08-21)
 - [vw_ddt_righe_dettaglio](views/vw_ddt_righe_dettaglio.md) — (vista nata il 2026-09-28, `20260928-19`)
@@ -590,6 +622,7 @@ search:
 - [vw_preventivi_righe_smistabili_ordine](views/vw_preventivi_righe_smistabili_ordine.md) — Vista **predicato unico** del ramo ordine: le righe preventivo **eleggibili** allo smistamento merce→ordine. Capability (`fn_preventivo_ha_residuo_ordine`), push (`fn_push_preventivo_a_ordine`) e Pannello Smistamento leggono da qui la stessa verita' (brief-preventivi-ordini.md D8).
 - [vw_preventivi_smistamento](views/vw_preventivi_smistamento.md) — Aggregata per preventivo della vista righe smistamento: **contatori per ramo** per badge e progress della UI. Sostituisce `vw_preventivi_stato_fatturazione` (rename + rework natura-aware, 2026-06-12).
 - [vw_preventivi_smistamento_righe](views/vw_preventivi_smistamento_righe.md) — La fonte dati del **Pannello Smistamento**: una riga per ogni riga **attiva** del preventivo, con la natura, la destinazione e lo **stato di smistamento** autorevole per l'interfaccia. `stato_smistamento` è l'unica verità: non ci sono flag booleani accanto.
+- [vw_recuperi_numeri](views/vw_recuperi_numeri.md) — Elenca i **recuperi di numeri fatti**: una riga per atto. È la sorgente della lista configurabile `vendite.recuperi_numeri`.
 - [vw_resi_da_accreditare](views/vw_resi_da_accreditare.md) — (rev 2026-09-21 — la vista è la proiezione di `fn_resi_da_accreditare`; rev 2026-08-17 — agganciata alla partita di merce; rev 2026-07-26 etichetta reso-aware; rev 2026-07-18 forma cambiata)
 - [vw_resi_da_riconsegnare](views/vw_resi_da_riconsegnare.md) — (rev 2026-07-26)
 - [vw_resi_lista](views/vw_resi_lista.md) — La vista **lista e dettaglio** dei resi per backend e frontend, gemella di `vw_ddt_lista`: la testata del reso con i join di display — stato (`stato_codice_interno`, `stato_descrizione`) e `fase`, destinatario, cliente, emittente, utility, valuta, registro — la **bolla d'origine** (`ddt_origine_*`) e la **pratica**.

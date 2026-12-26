@@ -1,0 +1,107 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script.fn_current_identita_context: VESTE E TIPO DALLE LORO SEDI
+#   Brief: brief-db-revisione-script (§5.5, Q-S-2); D-VS-1 e D-VS-3 di Tid, 2026-12-24.
+#
+#   Convertiva da se' app.current_identita_id e app.ruolo_applicativo: un valore
+#   rotto dava il 22P02 grezzo. Ora li chiede a script.fn_identita_di_sessione e
+#   a script.fn_ruolo_applicativo_di_sessione (20261224-23, -22): assente o
+#   vuota resta NULL, un valore rotto da' E_SCRIPT_CHIAMATA_NON_VALIDA.
+#   app.soggetto_ruolo_id resta letta qui: e' l'unico lettore, e una sede con un
+#   solo consumatore non centralizza niente.
+#   RETURNS TABLE ri-ancorata alle colonne di anagrafiche.identita_digitali (gli
+#   stessi tipi del vivo: bigint, config.ruolo_applicativo, bigint; nessuna firma
+#   nuova). LANGUAGE sql, STABLE, INVOKER come il vivo.
+#   La rollback rimette il corpo vivo (dbdev, 2026-12-24).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261224-28-update-fn-current-identita-context-dalle-sedi-mctit.yaml
+
+  - changeSet:
+      id: 20261224-28-update-fn-current-identita-context-dalle-sedi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        script.fn_current_identita_context: la veste e il suo tipo da script.fn_identita_di_sessione e
+        script.fn_ruolo_applicativo_di_sessione. Un valore rotto da' E_SCRIPT_CHIAMATA_NON_VALIDA invece del
+        22P02. Brief: brief-db-revisione-script (§5.5, Q-S-2).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname IN ('fn_identita_di_sessione', 'fn_ruolo_applicativo_di_sessione')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_current_identita_context()
+               RETURNS TABLE(
+                  current_identita_id anagrafiche.identita_digitali.id%TYPE,
+                  ruolo_applicativo   anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  soggetto_ruolo_id   anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Scopo: i tre valori del contesto d'identita' della sessione, campo per
+                  --   campo. Un valore che manca e' NULL e gli altri restano: che la tripla
+                  --   sia intera lo garantisce chi scrive le GUC, non questa lettura.
+                  --   La veste e il suo tipo vengono dalle loro sedi; app.soggetto_ruolo_id
+                  --   la legge solo questa funzione.
+                  SELECT
+                      script.fn_identita_di_sessione('script.fn_current_identita_context'),
+                      script.fn_ruolo_applicativo_di_sessione('script.fn_current_identita_context'),
+                      NULLIF(current_setting('app.soggetto_ruolo_id', true), '')::bigint;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_current_identita_context() IS
+                  'I tre valori del contesto d''identità della sessione, in una riga e campo per campo: current_identita_id (script.fn_identita_di_sessione), ruolo_applicativo (script.fn_ruolo_applicativo_di_sessione) e soggetto_ruolo_id (app.soggetto_ruolo_id). Un valore che manca è NULL e gli altri restano: che la tripla sia intera lo garantisce chi scrive le GUC, quindi chi la usa controlla i campi che gli servono. Una veste o un tipo di veste rotti danno E_SCRIPT_CHIAMATA_NON_VALIDA. La legge script.fn_get_user_profile. LANGUAGE sql, STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_current_identita_context()
+               RETURNS TABLE(
+                  current_identita_id anagrafiche.identita_digitali.id%TYPE,
+                  ruolo_applicativo   anagrafiche.identita_digitali.ruolo_applicativo%TYPE,
+                  soggetto_ruolo_id   anagrafiche.identita_digitali.soggetto_ruolo_id%TYPE)
+               LANGUAGE sql
+               STABLE
+               SECURITY INVOKER
+              AS $function$
+                  -- Lettura tipizzata dei tre GUC di sessione del contesto
+                  -- identita (§4.7 WIP multi-face-auth). Fail-soft: ogni
+                  -- campo ritorna NULL se il GUC non e' settato o e' vuoto.
+                  -- Invariante "tutto o niente": il middleware deve
+                  -- popolare i tre GUC insieme. Se UNO e' NULL le policy
+                  -- fn_scope_* falliscono fail-closed.
+                  SELECT
+                      NULLIF(current_setting('app.current_identita_id', true), '')::bigint,
+                      NULLIF(current_setting('app.ruolo_applicativo',   true), '')::config.ruolo_applicativo,
+                      NULLIF(current_setting('app.soggetto_ruolo_id',   true), '')::bigint;
+              $function$;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_current_identita_context() IS
+                  'Restituisce il contesto identita della sessione corrente (app.current_identita_id, app.ruolo_applicativo, app.soggetto_ruolo_id) come record tipato. Fail-soft su GUC mancanti (NULL). §4.7 WIP multi-face-auth.';

@@ -15,6 +15,13 @@
 --   brief-db-revisione-anagrafiche §24.5), sulla colonna emittente_soggetto_ruolo_id
 --   e col codice dei documenti: il censimento del test 1 ha nove righe. Il
 --   comportamento sulla fattura lo prova vendite/test-fatture-guard-emittente-ba-v1.
+-- rev 2026-12-20: l'etichetta e la colonna che identifica il documento si
+--   leggono da config.sorgenti con TG_RELID (20261220-07,
+--   brief-db-revisione-script C1-1, Q-S-22): il montaggio porta (colonna
+--   dell'emittente, codice) e, solo dove la tabella non e' una sorgente,
+--   etichetta e colonna in coda. Il test 1 legge le posizioni nuove; la bolla
+--   dice «DDT», non il codice della sorgente (test 11); il montaggio si prova
+--   sui due rami (test 10, 12-14).
 --
 -- ⭐ I soggetti li FABBRICA (dbops.fn_pgtap_crea_emittente_operatore due
 --   volte, fn_pgtap_crea_cliente_ba): gira uguale su un database ricostruito
@@ -29,10 +36,12 @@
 --   il BA di un cliente dell'altra azienda l'operatore non lo vede (lo ferma
 --   prima script.fn_cliente_dal_billing_account). La funzione e' la stessa
 --   dell'ordine (test 4, 5); il montaggio su DDT e reso lo prova il test 1.
+--   Il test 11 prova la FRASE della bolla (il BA del cliente di E1 con
+--   l'emittente E2), che e' il caso dell'etichetta letta dal catalogo.
 --
--- Indice test (1..10):
+-- Indice test (1..14):
 --   STRUTTURA
---    1) i nove trigger (otto documenti e il seriale) sono montati sul BB, con colonna e codice attesi
+--    1) i nove trigger (otto documenti e il seriale) sono montati sul BB, con gli argomenti attesi
 --    2) le sette funzioni di prima non ci sono piu'
 --    3) i sei codici di prima sono ritirati, e nessuna funzione li solleva
 --   DOCUMENTI
@@ -44,13 +53,19 @@
 --    8) commessa con l'emittente di E2: E_COMMESSA_EMITTENTE_BA_INCOERENTE (TECNICO)
 --    9) la frase della commessa ha la stessa forma
 --   MONTAGGIO
---   10) il BB montato senza i quattro argomenti: E_DOC_RIGHE_LOCK_MONTAGGIO
+--   10) su una tabella che non e' una sorgente, tre argomenti: E_DOC_RIGHE_LOCK_MONTAGGIO
+--   DDT
+--   11) la frase della bolla dice «DDT», l'etichetta di config.sorgenti, non DDT_VENDITA
+--   MONTAGGIO
+--   12) non sorgente montata come una sorgente (due argomenti): E_DOC_RIGHE_LOCK_MONTAGGIO
+--   13) non sorgente con una colonna identificativa che non c'e': E_DOC_RIGHE_LOCK_MONTAGGIO
+--   14) non sorgente coi quattro argomenti giusti: passa
 -- ------------------------------------------------------------
 BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(10);
+SELECT plan(14);
 
 -- ============================================================
 -- FIXTURE
@@ -87,6 +102,9 @@ CREATE TEMP TABLE _sql AS
 SELECT format($q$INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_id, stato_doc_ordine_id, emittente_fiscale_id, valuta_id)
                  VALUES (%s, %s, %s, %s, %s)$q$,
               c.soggetto_ruolo_id, c.billing_account_id, k.ord_draft, e2.emittente_fiscale_id, k.valuta) AS ordine_e2,
+       format($q$INSERT INTO vendite.ddt (destinatario_soggetto_ruolo_id, billing_account_id, stato_doc_ddt_id, emittente_fiscale_id)
+                 VALUES (%s, %s, %s, %s)$q$,
+              c.soggetto_ruolo_id, c.billing_account_id, k.ddt_draft, e2.emittente_fiscale_id) AS ddt_e2,
        format($q$INSERT INTO vendite.commesse (codice, billing_account_id, utility_id, emittente_soggetto_ruolo_id)
                  VALUES ('PGTAP-EMIT-UNICO', %s, %s, %s)$q$,
               c.billing_account_id, c.utility_id, e2.soggetto_ruolo_id) AS commessa_e2
@@ -95,20 +113,22 @@ SELECT format($q$INSERT INTO vendite.ordini (soggetto_ruolo_id, billing_account_
 CREATE TEMP TABLE _err AS
 SELECT (pg_temp.errore_di(s.ordine_e2)).*   , 'ordine'   AS caso FROM _sql s
 UNION ALL
-SELECT (pg_temp.errore_di(s.commessa_e2)).* , 'commessa' FROM _sql s;
+SELECT (pg_temp.errore_di(s.commessa_e2)).* , 'commessa' FROM _sql s
+UNION ALL
+SELECT (pg_temp.errore_di(s.ddt_e2)).*      , 'ddt'      FROM _sql s;
 
 -- ============================================================
 -- STRUTTURA
 -- ============================================================
 SELECT is(
-    (SELECT string_agg(c.relname || ':' || a[3] || ':' || a[4], ', ' ORDER BY c.relname)
+    (SELECT string_agg(c.relname || ':' || array_to_string(a, ':'), ', ' ORDER BY c.relname)
        FROM pg_trigger t
        JOIN pg_class c ON c.oid = t.tgrelid
        JOIN pg_proc p ON p.oid = t.tgfoid
        CROSS JOIN LATERAL (SELECT dbops.fn_trigger_argomenti(t.tgargs) AS a) x
       WHERE p.proname = 'trgfn_doc_guard_emittente_ba'
         AND NOT t.tgisinternal),
-    'assets:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE, '
+    'assets:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE:Seriale:seriale, '
     || 'commesse:emittente_soggetto_ruolo_id:E_COMMESSA_EMITTENTE_BA_INCOERENTE, '
     || 'contratti:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE, '
     || 'ddt:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE, '
@@ -117,7 +137,7 @@ SELECT is(
     || 'ordini:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE, '
     || 'preventivi:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE, '
     || 'resi:emittente_fiscale_id:E_DOC_EMITTENTE_BA_INCOERENTE',
-    '1) i nove trigger guard emittente <-> BA (gli otto documenti e il seriale) sono montati sul BB, con la colonna e il codice di ciascuno');
+    '1) i nove trigger guard emittente <-> BA sono montati sul BB: gli otto documenti con (colonna, codice), il seriale anche con etichetta e colonna');
 
 SELECT is(
     (SELECT count(*)::int
@@ -187,15 +207,61 @@ SELECT ok(
 -- ============================================================
 -- MONTAGGIO
 -- ============================================================
+-- Una tabella temporanea non e' una sorgente: vuole quattro argomenti.
 CREATE TEMP TABLE _montaggio (id int, numero text, billing_account_id bigint, emittente_fiscale_id bigint);
 CREATE TRIGGER trg_montaggio_sbagliato
     BEFORE INSERT ON _montaggio FOR EACH ROW
-    EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('Prova', 'numero', 'emittente_fiscale_id');
+    EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE', 'Prova');
 
 SELECT throws_like(
     'INSERT INTO _montaggio VALUES (1, ''X'', 1, 1)',
     '%montato male%',
-    '10) il BB montato con tre argomenti invece di quattro: errore di configurazione (E_DOC_RIGHE_LOCK_MONTAGGIO)');
+    '10) non sorgente montata con tre argomenti invece di quattro: errore di configurazione (E_DOC_RIGHE_LOCK_MONTAGGIO)');
+
+-- ============================================================
+-- DDT
+-- ============================================================
+-- ⭐ Il caso di C1-1: la bolla era montata con 'DDT_VENDITA' (il codice
+--   della sorgente) e la frase lo diceva. L'etichetta e' quella del catalogo.
+SELECT ok(
+    (SELECT e.codice = 'E_DOC_EMITTENTE_BA_INCOERENTE'
+            AND e.frase LIKE (SELECT s.etichetta FROM config.sorgenti s
+                               WHERE s.target_table = 'vendite.ddt'::regclass) || ' %: l''azienda che emette (%'
+            AND e.frase NOT LIKE '%DDT_VENDITA%'
+       FROM _err e WHERE e.caso = 'ddt'),
+    '11) bolla col BA del cliente di E1 ed emittente E2: la frase comincia con l''etichetta di config.sorgenti («DDT»), non col codice DDT_VENDITA');
+
+-- ============================================================
+-- MONTAGGIO, i due rami della grammatica
+-- ============================================================
+DROP TRIGGER trg_montaggio_sbagliato ON _montaggio;
+CREATE TRIGGER trg_montaggio_da_sorgente
+    BEFORE INSERT ON _montaggio FOR EACH ROW
+    EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE');
+
+SELECT throws_like(
+    'INSERT INTO _montaggio VALUES (2, ''X'', NULL, 1)',
+    '%montato male%',
+    '12) non sorgente montata come una sorgente (due argomenti, senza etichetta): E_DOC_RIGHE_LOCK_MONTAGGIO, anche col BA nullo');
+
+DROP TRIGGER trg_montaggio_da_sorgente ON _montaggio;
+CREATE TRIGGER trg_montaggio_colonna_assente
+    BEFORE INSERT ON _montaggio FOR EACH ROW
+    EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE', 'Prova', 'codice');
+
+SELECT throws_like(
+    'INSERT INTO _montaggio VALUES (3, ''X'', NULL, 1)',
+    '%montato male%',
+    '13) non sorgente con una colonna identificativa che la tabella non ha: E_DOC_RIGHE_LOCK_MONTAGGIO');
+
+DROP TRIGGER trg_montaggio_colonna_assente ON _montaggio;
+CREATE TRIGGER trg_montaggio_giusto
+    BEFORE INSERT ON _montaggio FOR EACH ROW
+    EXECUTE FUNCTION script.trgfn_doc_guard_emittente_ba('emittente_fiscale_id', 'E_DOC_EMITTENTE_BA_INCOERENTE', 'Prova', 'numero');
+
+SELECT lives_ok(
+    'INSERT INTO _montaggio VALUES (4, ''X'', NULL, 1)',
+    '14) non sorgente coi quattro argomenti giusti e il BA nullo: passa');
 
 SELECT * FROM finish();
 ROLLBACK;

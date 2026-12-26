@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api, { rinnovaAccess } from '../core/api'
 import { redirectToLogin } from '../core/uscitaSessione'
+import { extractApiErrorCode } from '../core/utils/apiError'
 import { routerApp } from '../core/routerApp'
 import { DOMAINS } from '../core/navigation'
 import { local, STORAGE_KEYS, ritiraTokenDalLocalStorage } from '../core/storage'
@@ -326,17 +327,27 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Scopo: chiude la sessione e risponde se l'uscita è AVVENUTA.
+  // ⛔ Il cookie del refresh lo cancella solo il backend (è HttpOnly): se la
+  //    chiamata non arriva, la sessione è ancora aperta e la prossima apertura
+  //    della pagina rientrerebbe come questo utente. Allora non si pulisce
+  //    niente, si risponde `false` e chi chiama lo dice (2026-12-25, S-7 di
+  //    brief-be-fe-db-verifica-sicurezza-2026-12): fino a quel giorno si
+  //    mostrava il login, come se l'uscita fosse riuscita.
   async function logout() {
-    // Invalida la sessione lato server (il refresh lo porta il cookie, e il
-    // backend lo cancella); se il logout server fallisce si pulisce comunque.
     try {
       await api.post('/auth/logout/')
-    } catch {
-      // Se il logout server fallisce, procedi comunque con la pulizia locale
+    } catch (err) {
+      // La sessione non c'è già più: un 401 dopo il rinnovo fallito, o nessun
+      // cookie da revocare. È un'uscita avvenuta.
+      const giaChiusa =
+        err.response?.status === 401 || extractApiErrorCode(err) === 'E_LOGOUT_NO_TOKEN'
+      if (!giaChiusa) return false
     }
     // Il cookie è condiviso: anche le altre schede sono uscite.
     annunciaAlleAltreSchede({ tipo: EVENTO_SESSIONE.LOGOUT })
     clearTokens()
+    return true
   }
 
   // Eventi delle altre schede (l'access nuovo lo gestisce `core/sessione` da
@@ -519,7 +530,7 @@ export const useAuthStore = defineStore('auth', () => {
   //   - non adminOnly: solo operatori interni (OPERATORE). I portali e lo
   //     shop hanno namespace dedicati /portale/ e /shop/ e non vedono i
   //     domini operativi.
-  //   - BLOCCATO: nascosto a tutti (tranne SUPER_ADMIN via bypass DB).
+  //   - BLOCCATO: nascosto a tutti. Un'area spenta lo e' anche per il SUPER_ADMIN.
   // I domini adminOnly hanno il loro guard — non applicare il check livello.
   const visibleDomains = computed(() => {
     return DOMAINS.filter(d => {
@@ -535,9 +546,18 @@ export const useAuthStore = defineStore('auth', () => {
   const permessiArea = computed(() => user.value?.permessi_area || {})
 
   // Livello accesso per area funzionale (TUTTO | LETTURA | BLOCCATO).
-  // SUPER_ADMIN ha bypass totale su tutte le aree (pattern identico a isActionAllowed).
+  // ⛔ Nessuna scorciatoia per il SUPER_ADMIN (ritirata il 2026-12-21, Q-S-23 di
+  //    brief-db-revisione-script): la mappa gli porta gia' TUTTO sulle aree
+  //    accese, e un'area spenta, che nella mappa non c'e', e' chiusa anche a lui.
+  // ⚠️ `amm_software` NON e' un'area del catalogo (`config.aree_funzionali` non
+  //    l'ha mai avuta): e' il dominio `adminOnly`, e il suo cancello e' essere
+  //    SUPER_ADMIN, come nel backend (`AdminAPIView`). Cercato nella mappa non
+  //    c'e' mai: ritirata la scorciatoia, emittenti fiscali, accessi e famiglie
+  //    risultavano bloccati anche a lui (corretto il 2026-12-25).
   function getLivelloArea(schemaDb) {
-    if (isSuperAdmin.value) return LIVELLO_ACCESSO.TUTTO
+    if (DOMAINS.some(d => d.adminOnly && d.schemaDb === schemaDb)) {
+      return isSuperAdmin.value ? LIVELLO_ACCESSO.TUTTO : LIVELLO_ACCESSO.BLOCCATO
+    }
     return permessiArea.value[schemaDb] || LIVELLO_ACCESSO.BLOCCATO
   }
 
@@ -583,9 +603,9 @@ export const useAuthStore = defineStore('auth', () => {
   // Popolata da /me/ campo azioni_abilitate (fn_get_user_actions_map)
   const azioniAbilitate = computed(() => user.value?.azioni_abilitate || {})
 
-  // Scopo: Azione di processo abilitata? SUPER_ADMIN ha bypass totale, default false.
+  // Scopo: Azione di processo abilitata? Default false. Al SUPER_ADMIN la mappa
+  //        le porta tutte, meno quelle ritirate o di un'area spenta.
   function isActionAllowed(codename) {
-    if (isSuperAdmin.value) return true
     return azioniAbilitate.value[codename] === true
   }
 

@@ -129,9 +129,7 @@ BEGIN
           INTO v_listino_id, v_versione_id
           FROM vendite.fn_documento_listino_operativo(p_documento, p_documento_id) lo;
 
-        SELECT t.etichetta INTO v_etichetta
-          FROM script.fn_get_stato_testata_documento(p_documento, p_documento_id) t;
-        v_etichetta := COALESCE(v_etichetta, initcap(replace(lower(p_documento), '_', ' ')) || ' #' || p_documento_id::text);
+        v_etichetta := script.fn_doc_etichetta(p_documento, p_documento_id);
 
         -- «Nel listino» = una riga della versione espansa: standalone
         -- E bundle (il bundle sta nel listino coi suoi componenti, non

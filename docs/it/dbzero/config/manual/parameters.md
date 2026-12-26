@@ -1,6 +1,6 @@
 ## 📚 Documentazione Concettuale – Tabella `config.parameters`  
 
-> **Ultimo aggiornamento**: 8 dicembre 2026
+> **Ultimo aggiornamento**: 25 dicembre 2026
 
 > 👀 **Vedi anche**  
 >
@@ -43,6 +43,7 @@ La tabella **`config.parameters`** implementa un’**architettura a due livelli*
 | `description`   | TEXT                        | SÌ       | —                   | Descrizione estesa.                           |
 | `ammette_override` | BOOLEAN                  | NO       | —                   | La famiglia: `true` con override, `false` uguale per tutti. Nessun default: un parametro nuovo la dichiara. |
 | `tipo_valore`   | TEXT (CHECK)                | NO       | —                   | La forma del valore (default e override). Nessun default: un parametro nuovo la dichiara. |
+| `soglia_autorizzazione` | BOOLEAN             | NO       | `false`             | Il parametro è un permesso: gli override li scrive solo chi amministra. |
 | `data_insert`   | TIMESTAMP WITHOUT TIME ZONE | NO       | `CURRENT_TIMESTAMP` | Data di creazione del record.                 |
 | `user_insert`   | VARCHAR(80)                 | NO       | `CURRENT_USER`      | Utente creazione.                             |
 | `data_update`   | TIMESTAMP WITHOUT TIME ZONE | NO       | `CURRENT_TIMESTAMP` | Data ultima modifica.                         |
@@ -61,6 +62,14 @@ che possiede la regola). Il database la fa rispettare:
 * qui, il passaggio `true` → `false` si rifiuta finché il parametro ha override
   (`E_PARAMETER_OVERRIDE_PRESENTI`, trigger `trg_parameters_a10_guard_ammette_override_upd`,
   [la funzione](/dbzero/config/funzioni/trgfn_parameters_guard_ammette_override)).
+
+### Le soglie di autorizzazione
+
+`soglia_autorizzazione = true` marca un parametro il cui valore decide che cosa un operatore può fare
+senza chiedere (lo sconto e la maggiorazione massimi su un prezzo). I suoi override, di qualunque
+ambito, li scrive solo un super admin (`E_PERMESSO_NEGATO`,
+[la funzione](/dbzero/config/funzioni/trgfn_parameter_overrides_guard_soglia)). Il default è `false`:
+un parametro è libero finché il CSV non lo dichiara soglia.
 
 ### La forma del valore
 

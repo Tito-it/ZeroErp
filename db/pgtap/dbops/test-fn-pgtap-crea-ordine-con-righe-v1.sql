@@ -79,7 +79,11 @@ SELECT is(
 
 -- 4) Due righe in bozza
 CREATE TEMP TABLE t_due AS
+-- ⚠️ La data del documento si fissa insieme a quella di consegna: lasciata al
+--   default (current_date) la consegna fissa diventa anteriore al documento col
+--   passare dei giorni, e il guard E_DOC_RIGA_DATA_CONSEGNA_ANTERIORE la ferma.
 SELECT * FROM dbops.fn_pgtap_crea_ordine_con_righe('presidio ordine due', 'DRAFT',
+                  p_data_ordine => DATE '2026-10-01',
                   p_righe => jsonb_build_array(
                       jsonb_build_object('quantita', 10, 'prezzo', 20, 'sconto_percentuale', 5),
                       jsonb_build_object('quantita', 5, 'prezzo', 20,

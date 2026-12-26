@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.psp`
 
-> **Ultimo aggiornamento**: 16 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,6 +83,7 @@ spegnimento.
 * `E_CODICE_NON_MODIFICABILE` — si cerca di cambiare il codice.
 * `E_DELETE_NOT_ALLOWED` — si cerca di cancellarlo.
 * `E_PSP_ENTI_INCASSO_ATTIVI` — si cerca di spegnerlo con canali accesi.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando i canali accesi sono solo di aziende che chi agisce non vede.
 
 ---
 

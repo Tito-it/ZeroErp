@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `dbops.fn_admin_merge_comune`
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 21 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -73,8 +73,8 @@ dello stradario. Nella fusione dei comuni si sposta con le altre senza collidere
 una riga: è il **registro delle fusioni**, scritto solo da qui. Non ha una madre, non ha il
 trigger di storicizzazione, non entra nella mappa dello scope dello storico.
 
-⚠️ A differenza della gemella delle vie, oggi nessuno lo legge: la risalita delle trasformazioni
-(`script.fn_get_vie_discendenti`) percorre solo il registro delle vie.
+⚠️ Oggi nessuno lo legge, come il registro gemello delle vie: resta come traccia di che cosa è
+confluito in che cosa.
 
 ---
 

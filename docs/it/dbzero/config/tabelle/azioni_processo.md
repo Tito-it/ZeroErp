@@ -27,7 +27,6 @@
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
-| CHECK | chk_azioni_processo_livello_minimo_area |  |
 | FOREIGN KEY | fk_azioni_processo_aree_funzionali | area_id |
 | PRIMARY KEY | pk_azioni_processo | id |
 | UNIQUE | uq_azioni_processo_id_area | id, area_id |

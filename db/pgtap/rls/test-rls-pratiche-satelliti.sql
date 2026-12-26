@@ -20,7 +20,7 @@
 --   8) ⛔ SCRITTURA: A non puo' appendere una nota alla pratica di B
 --   9) ⛔ SCRITTURA: ne' un allegato al flusso di B (secondo livello)
 --  10) ⛔ senza veste applicativa: fail-closed su tutti e nove
---  11) ⭐ l'adattatore `_via_flusso` dice il vero anche dove la fixture non
+--  11) ⭐ la risalita `flusso` del risolutore dice il vero anche dove la fixture non
 --      arriva (calcoli_tempo): si interroga la funzione, non si fabbrica una
 --      catena che non appartiene alla slice
 --  12) ⭐ il gemello POSITIVO del 7: A vede la propria nota di flusso — senza,
@@ -281,14 +281,16 @@ BEGIN
         PERFORM set_config('pgtap.scrittura_allegato', 'RIFIUTATA', true);
     END;
 
-    -- ⭐ L'adattatore di secondo livello, interrogato direttamente. E' la
+    -- ⭐ La risalita di secondo livello, chiesta al risolutore. E' la
     --   prova per `calcoli_tempo` e per gli altri satelliti che la fixture non
     --   costruisce: non serve una riga per chiedere a una funzione se dice il
     --   vero, e nominare la cosa da verificare e' piu' forte che contare righe
     --   attorno.
     PERFORM set_config('pgtap.adattatore',
-        CASE WHEN     script.fn_scope_ef_whitelist_via_flusso(v_a.auth_user_id, v_a.flusso_id)
-              AND NOT script.fn_scope_ef_whitelist_via_flusso(v_a.auth_user_id, v_b.flusso_id)
+        CASE WHEN     script.fn_check_user_emittente_scope(v_a.auth_user_id,
+            script.fn_resolve_emittente_fiscale_id('flusso', v_a.flusso_id))
+              AND NOT script.fn_check_user_emittente_scope(v_a.auth_user_id,
+                  script.fn_resolve_emittente_fiscale_id('flusso', v_b.flusso_id))
              THEN 'CORRETTO' ELSE 'SBAGLIATO' END, true);
 
     -- ⛔ Nessuna veste: fail-closed su tutti e nove.
@@ -340,7 +342,7 @@ SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '10. senza veste applicativa nessuno dei nove risponde: fail-closed');
 
 SELECT is(current_setting('pgtap.adattatore', true), 'CORRETTO',
-          '11. l''adattatore _via_flusso dice il vero: il proprio flusso si'', quello di B no');
+          '11. la risalita dal flusso dice il vero: il proprio flusso si'', quello di B no');
 
 SELECT isnt(current_setting('pgtap.note_flussi_a', true), '0',
             '12. e A la PROPRIA nota di flusso la vede: il secondo livello non chiude di troppo');

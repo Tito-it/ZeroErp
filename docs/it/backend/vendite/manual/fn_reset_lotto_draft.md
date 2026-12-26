@@ -13,7 +13,7 @@ La chiama solo l'endpoint `reset-draft` ([api_reset_lotto_draft](api_reset_lotto
 - `lotto_id`: id lotto (obbligatorio, > 0)
 
 ## Output
-- Dict con: `updated_lotti`, `updated_attivita`, `deleted_fatture`, `deleted_righe`
+- Dict con: `updated_lotti`, `updated_attivita`, `deleted_fatture`, `deleted_righe`, `fatture_conservate`
 
 ## Regole
 - Validazione `lotto_id` obbligatoria.
@@ -21,6 +21,7 @@ La chiama solo l'endpoint `reset-draft` ([api_reset_lotto_draft](api_reset_lotto
 
 ## Dipendenze DB
 - `vendite.fn_annulla_lotto_da_draft`
+- `vendite.fn_fatture_da_conservare` (il conto di `fatture_conservate`, prima del verbo)
 
 ## Note di migrazione
 - Wrapper Django introdotto per esporre l'azione in API senza duplicare la logica SQL.

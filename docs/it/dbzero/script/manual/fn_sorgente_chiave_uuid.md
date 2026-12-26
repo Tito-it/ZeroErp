@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_sorgente_chiave_uuid`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 20 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -18,7 +18,7 @@
 > * [script.fn_sorgente_documento_da_chiave](/dbzero/script/funzioni/fn_sorgente_documento_da_chiave) — il ponte per le chiavi in testo, che la usa per riconoscerle
 > * [script.fn_sorgente_chiave](/dbzero/script/funzioni/fn_sorgente_chiave) — il BB che scrive, che la usa sulla chiave che riceve
 > * [script.trgfn_guard_sorgente](/dbzero/script/funzioni/trgfn_guard_sorgente) — il guard unico
-> * [dbops.fn_sorgenti_orfane](/dbzero/dbops/funzioni/fn_sorgenti_orfane) — il presidio degli orfani, per le tabelle testuali
+> * [dbops.fn_sorgenti_orfane](/dbzero/dbops/funzioni/fn_sorgenti_orfane) — il presidio degli orfani, che confronta la chiave scritta sia con l'id sia con l'uid del documento
 >
 > Guide:
 >
@@ -42,7 +42,11 @@ chiave di un gruppo fatturabile, la chiave che il backend passa ai verbi del pus
 riceve il BB che scrive. Questa funzione e la gemella `script.fn_sorgente_chiave_id` sono l'unico
 posto in cui si decide se quel testo è una chiave, e di quale specie. Le leggono il ponte
 `script.fn_sorgente_documento_da_chiave`, il BB che scrive, il guard unico, il presidio degli orfani
-per le tabelle testuali, la lineage e il riferimento del gruppo fatturabile.
+(che porta la chiave scritta in testo per confrontarla con l'id e con l'uid del documento), la lineage
+e il riferimento del gruppo fatturabile.
+
+Nessuna tabella scrive più la chiave come testo: le colonne `sorgente_uid` in testo che restano sono
+quelle delle viste, che uniscono le due specie di chiave in una colonna sola.
 
 ---
 

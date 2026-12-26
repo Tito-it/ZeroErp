@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -286,7 +286,8 @@ cancelli:
   non ha nessun documento; chi ha sbagliato azienda e ha già scritto documenti li cancella prima;
 * **l'albero**: un billing account padre e i suoi figli stanno sotto la stessa azienda (`E_ALBERO_EMITTENTE_MISTO`);
 * **l'istanza**: i billing account di una stessa istanza di servizio stanno sotto la stessa azienda
-  (`E_ISTANZA_EMITTENTI_DIVERSI`).
+  (`E_ISTANZA_EMITTENTI_DIVERSI`, o `E_MODIFICA_RISERVATA_AMMINISTRATORE` se l'altro billing account è di un'azienda che chi agisce non
+  vede).
 
 Lo spostamento si ferma anche se il billing account era l'ultimo conto del cliente con l'azienda di prima e lì il
 cliente ha un accesso al portale acceso (`E_VESTE_AZIENDA_SENZA_CONTO`): l'accesso non vedrebbe più niente. Si
@@ -478,9 +479,11 @@ anche un super admin senza azienda a cui si toglie il profilo `SUPER_ADMIN`: div
 assegnato.
 
 Nella lista degli operatori un banner conta quelli non ancora assegnati a un emittente
-([script.fn_get_setup_status](/dbzero/script/funzioni/fn_get_setup_status)). Lo stesso controllo, lato database,
-è `dbops.vw_operatori_senza_emittente`: gli operatori attivi, non super admin, senza assegnazione. Deve restare a
-zero righe.
+([script.fn_get_setup_status](/dbzero/script/funzioni/fn_get_setup_status)). Sono le persone che mostra
+`dbops.vw_operatori_senza_emittente`, che deve restare a zero righe: la regola è scritta solo lì, e il banner e il
+controllo danno sempre lo stesso numero. È da assegnare chi può entrare nell'applicazione (veste di operatore
+utilizzabile oggi, account acceso), non è super admin e non ha un'azienda. Gli utenti tecnici dei processi automatici non
+entrano nel conto: la loro azienda la guarda `dbops.vw_emittenti_non_serviti`.
 
 ### L'ultimo super admin non si sposta
 
@@ -575,7 +578,7 @@ operatrice di BETA.
 | Una chiave che la creazione non conosce | `E_CAMPO_NON_AMMESSO` |
 | Cancellazione dell'emittente | `E_DELETE_NOT_ALLOWED` |
 | Spegnimento di un'azienda che ha qualcosa collegato | `E_ATTIVO_BLOCK_SI_RITIRA` |
-| Una radice nuova (billing account, cliente, utility, preventivo, offerta, contratto, ordine, listino, categoria–listino, magazzino, bolla senza origine) su un'azienda ritirata | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` |
+| Una radice nuova (billing account, cliente, utility, preventivo, offerta, contratto, ordine, listino, categoria–listino, magazzino, bolla senza origine, reseller) su un'azienda ritirata | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` |
 | La scadenza di un contratto di un'azienda ritirata allungata o tolta | `E_CONTRATTO_AZIENDA_RITIRATA_NON_SI_RINNOVA` |
 | La data di ritiro sull'azienda del gestore globale, o il gestore spostato su un'azienda con la data | `E_EMITTENTE_RITIRO_GESTORE_GLOBALE` |
 | Una riga nuova sotto un emittente spento | `E_ATTIVO_PADRE_NON_ATTIVO` |

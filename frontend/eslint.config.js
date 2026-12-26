@@ -90,6 +90,9 @@ function importRiservati(tranne = null) {
   ]
 }
 
+const STORAGE_DEL_BROWSER = ['localStorage', 'sessionStorage']
+const MESSAGGIO_STORAGE = 'Si usano `local` e `session` di core/storage.js: chiavi e accesso hanno una sede sola.'
+
 export default defineConfig([
   {
     name: 'app/files-to-lint',
@@ -138,8 +141,9 @@ export default defineConfig([
   },
 
   // ⛔ Niente `v-html` (2026-09-26): inserisce HTML senza escape, cioe' la
-  //    porta d'ingresso di uno script iniettato — e i token JWT stanno in
-  //    localStorage, leggibili da quello script. Oggi le occorrenze sono ZERO:
+  //    porta d'ingresso di uno script iniettato — quello script
+  //    agisce con la sessione di chi guarda (l'access vive in memoria, il refresh
+  //    in un cookie HttpOnly che lo script non legge ma puo' far usare). Oggi le occorrenze sono ZERO:
   //    la regola le tiene tali. L'HTML che arriva dall'utente si ripulisce nel
   //    backend (`html_sanitizer_service`); un caso vero che lo richieda si
   //    discute prima, e si marca sul punto con il motivo.
@@ -149,6 +153,26 @@ export default defineConfig([
     files: ['**/*.vue'],
     rules: {
       'vue/no-v-html': 'error',
+    },
+  },
+
+  // ⛔ `localStorage` e `sessionStorage` si usano da una sede sola,
+  //    `core/storage.js`: li' stanno le chiavi, e li' si vede che nessun token
+  //    ci finisce (qualunque script della pagina li legge). Un accesso diretto
+  //    altrove sfuggirebbe a tutti e due i controlli (B-27 di
+  //    brief-be-fe-db-verifica-sicurezza-2026-12).
+  {
+    name: 'app/storage-del-browser-riservato',
+    files: ['src/**/*.{vue,js}'],
+    ignores: ['src/core/storage.js', 'src/**/*.spec.js'],
+    rules: {
+      'no-restricted-globals': ['error', ...STORAGE_DEL_BROWSER.map((name) => ({ name, message: MESSAGGIO_STORAGE }))],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          STORAGE_DEL_BROWSER.map((property) => ({ object, property, message: MESSAGGIO_STORAGE })),
+        ),
+      ],
     },
   },
 

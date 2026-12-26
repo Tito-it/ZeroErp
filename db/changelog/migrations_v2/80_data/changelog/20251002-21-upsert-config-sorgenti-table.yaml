@@ -117,3 +117,36 @@ databaseChangeLog:
               - column: { name: righe_fk_column, type: STRING }
               - column: { name: dettaglio_table, type: STRING }
               - column: { name: dettaglio_fk_column, type: STRING }
+
+              # controparte_selector / altre_parti_selector: quale colonna della
+              #   target_table porta la CONTROPARTE del documento, e quali le altre
+              #   parti (vettore, agente), aggiunte 2026-12-20 (colonne da 20261219-26,
+              #   brief-db-email-documenti-stampati lotto A, D-11 e D-25). Le leggono
+              #   script.fn_get_sorgente_controparte_sr_id e
+              #   script.fn_get_sorgente_altre_parti. Loader esteso IN PLACE, come per
+              #   `etichetta`. NULL (token) = il tipo non ha una controparte, o non ha
+              #   altre parti. La lista arriva come letterale di array ("{a,b}"): il
+              #   letterale senza tipo si converte in text[] all'assegnazione. Che le
+              #   colonne dichiarate esistano e abbiano la FK giusta lo verifica
+              #   config/test-grammatica-catalogo-sorgenti-entita-v1.
+              - column: { name: controparte_selector, type: STRING }
+              - column: { name: altre_parti_selector, type: STRING }
+
+              # data_selector: quale colonna della target_table porta la DATA del
+              #   documento, aggiunta 2026-12-21 (colonna da 20261220-22,
+              #   brief-db-email-documenti-stampati §7-ter, D-34 e D-35). La legge
+              #   script.fn_sorgente_documento. Loader esteso IN PLACE, come per
+              #   `etichetta`. NULL (token) = il tipo non ha una data del documento.
+              #   Che la colonna dichiarata esista e sia un date lo verifica
+              #   config/test-grammatica-catalogo-sorgenti-entita-v1.
+              - column: { name: data_selector, type: STRING }
+
+              # emittente_selector: quale colonna della target_table porta CHI
+              #   EMETTE il documento, aggiunta 2026-12-23 (colonna da 20261223-01,
+              #   brief-db-revisione-script §4.4, Q-S-5). La legge
+              #   script.fn_get_sorgente_emittente_sr_id. Loader esteso IN PLACE, come per
+              #   `etichetta`. NULL (token) = il tipo non dichiara un emittente
+              #   (acquisti, magazzino, evento d'asset). Che la colonna dichiarata
+              #   esista e abbia la FK giusta lo verifica
+              #   config/test-grammatica-catalogo-sorgenti-entita-v1.
+              - column: { name: emittente_selector, type: STRING }
