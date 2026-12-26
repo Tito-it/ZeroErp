@@ -22,7 +22,8 @@
       "indirizzo_non_del_cliente": "Un indirizzo del documento non è del suo cliente: sceglilo fra quelli del cliente, o scrivilo a mano, dalla sezione Indirizzi.",
       "prezzo_pendente": "Ci sono prezzi in attesa di approvazione ({0}).",
       "prezzo_rifiutato": "Ci sono prezzi rifiutati dal responsabile ({0}): correggili o togli le righe.",
-      "riga_non_ammessa": "{0}: la riga dell'articolo {1} non è ammessa."
+      "riga_non_ammessa": "{0}: la riga dell'articolo {1} non è ammessa.",
+      "riservata_amministratore": "Questa modifica non è possibile dal tuo profilo: rivolgiti a un amministratore."
     },
     "refine_hint_troncato": "Mostrati i primi {shown}. Affina la ricerca per vedere gli altri.",
     "save": "Salva",
@@ -6507,8 +6508,8 @@
       "field_context_builder_placeholder": "Seleziona un builder",
       "field_context_builder_unregistered_warn": "Builder non ancora attivo lato backend: la generazione di documenti verra' rifiutata finche' il dominio sorgente non lo registrera'.",
       "field_file_name_pattern": "Pattern nome file",
-      "field_file_name_pattern_placeholder": "es. preventivo-{numero}.pdf",
-      "field_file_name_pattern_hint": "Variabili Python str.format dal context (es. {numero}). Lasciare vuoto per usare il codice template.",
+      "field_file_name_pattern_placeholder": "es. preventivo-{'{'}preventivo[numero]{'}'}.pdf",
+      "field_file_name_pattern_hint": "Segnaposti dai dati del documento, per esempio {'{'}preventivo[numero]{'}'}: se il dato manca, il segnaposto non lascia traccia nel nome. Vuoto: il nome è il codice del modello.",
       "field_is_default": "Template di default per (output, sorgente, emittente)",
       "field_is_default_hint": "Solo un template puo' essere default per la stessa combinazione.",
       "versioni": {
@@ -7058,7 +7059,7 @@
         "cliente_pa": "La natura scelta non può essere una Pubblica Amministrazione: «Cliente PA» va riportato a No.",
         "split_payment": "La natura scelta non ammette la scissione dei pagamenti: «Split payment» va riportato a No.",
         "titoli_iva": "La natura scelta non ammette {titoli} titoli IVA ancora in vigore: vanno chiusi prima del cambio (data di fine validità).",
-        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che da qui non si vedono: deve chiuderli un amministratore, o l'azienda che li ha ricevuti.",
+        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che con l'azienda di lavoro scelta non si vedono: togli la scelta dell'azienda e chiudili prima (data di fine validità).",
         "dati_societari": "La natura scelta non ha dati societari: vanno eliminati prima del cambio.",
         "indirizzi": "La natura scelta non ammette {indirizzi} indirizzi del soggetto: vanno eliminati prima del cambio.",
         "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio.",

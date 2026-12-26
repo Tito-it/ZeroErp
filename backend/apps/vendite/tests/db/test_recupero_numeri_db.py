@@ -362,7 +362,7 @@ class RecuperoNumeriDbTests(unittest.TestCase):
             ("togli", lambda: repo.elimina_fattura_da_lotto(self.lotto, self.fattura), 0),
         ):
             with self.subTest(nome):
-                punto = transaction.savepoint()
+                punto = transaction.savepoint_create()
                 try:
                     with connection.cursor() as cur:
                         with self._nella_unita_di_lavoro(cur):

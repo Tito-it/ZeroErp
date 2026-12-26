@@ -27,6 +27,7 @@ from rest_framework.test import APIRequestFactory
 from apps.anagrafiche.api import views_iscrizione
 from apps.core.api import views_lookup
 from apps.core.api.constants import LOOKUP_COMUNI_LIMIT, LOOKUP_MAX_LIMIT, LOOKUP_STRADARIO_LIMIT
+from apps.core.services.request_context import imposta_misura_di_partenza
 
 # (view, modulo da fingere, nome della classe finta, default atteso)
 _VIEW = (
@@ -55,6 +56,11 @@ def _chiama(view_cls, modulo, finta: str, query: dict[str, str]) -> mock.MagicMo
 
 
 class LookupLimitiTests(unittest.TestCase):
+    # La misura della lista vince sul default, e sta in una ContextVar che nei
+    # test nessun middleware azzera: senza questa riga decide il test di prima.
+    def setUp(self) -> None:
+        imposta_misura_di_partenza(None)
+
     def test_oltre_il_tetto_e_un_400_per_tutte(self) -> None:
         for view_cls, modulo, finta, _default in _VIEW:
             with self.subTest(view=view_cls.__name__), self.assertRaises(ValueError) as ctx:

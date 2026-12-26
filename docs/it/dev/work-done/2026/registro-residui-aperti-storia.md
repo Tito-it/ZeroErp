@@ -20,7 +20,7 @@
 
 - **2026-12-25, la postura di `dbops.presidi`** (dai residui del brief dei testi per chi agisce; la voce resta aperta per
   D-4). Decisa da Tid con D-VS-9 e scritta nei changeSet `20261225-11 … -13`: tutto `dbops` è in sola lettura per
-  l'app, tranne le tabelle che scrive (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md` §6.12). Il testo
+  l'app, tranne le tabelle che scrive (`work-done/2026/brief-be-fe-db-verifica-sicurezza-2026-12.md` §6.12). Il testo
   com'era:
   - la **postura in sola lettura** di `dbops.presidi` e `dbops.presidi_testi` per l'app (§8.1): oggi il loop
     dei grant di `ci_apply` dà anche la scrittura. Non chiesta, da decidere.

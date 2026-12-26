@@ -1559,11 +1559,12 @@ I motivi possibili, nell'ordine in cui la funzione li valuta:
 | `E_CAMBIO_NATURA_PIVA_NON_APPLICABILE` | P.IVA proposta su una natura che non ne ha |
 | `E_CLIENTE_PA_NON_AMMESSO` · `E_SPLIT_PAYMENT_NON_AMMESSO` | Flag proposto a `S` dove la natura non lo ammette |
 | `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` | Titoli IVA vigenti, visibili a chi agisce, non ammessi dalla natura nuova |
-| `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` | Come sopra, ma di altri emittenti (non visibili per RLS) |
+| `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` | Come sopra, ma di altri emittenti (non visibili per RLS). Lo legge solo il `SUPER_ADMIN` che ha scelto un'azienda di lavoro: toglie la scelta e chiude i titoli |
 | `E_CAMBIO_NATURA_CON_DATI_SOCIETARI` | Il soggetto ha i dati societari e la natura nuova non li prevede: si eliminano prima (§14) |
 | `E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI` | Indirizzi di un tipo che la natura nuova non ammette |
-| `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` | Indirizzi di un ruolo del soggetto, di un tipo che la natura nuova non ammette: si eliminano dal ruolo prima (`dettaglio.indirizzi` quanti, `dettaglio.ruolo` il ruolo) |
+| `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` | Indirizzi di un ruolo del soggetto, di un tipo che la natura nuova non ammette: si eliminano dal ruolo prima (`dettaglio.indirizzi` quanti, `dettaglio.ruolo` il ruolo). Se il ruolo è di un'azienda che chi agisce non vede, lo legge solo il `SUPER_ADMIN` |
 | `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` | Un ruolo del soggetto, acceso o spento, non ammette la natura nuova: la regola della nascita del ruolo (`anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la matrice e il privato). Morde dentro la stessa macro-tipologia: la ditta individuale reseller che diventa privato. `dettaglio.ruoli` quanti, `dettaglio.ruolo` il primo; campo `tipo_soggetto_dettaglio_id`, quindi la natura resta spenta (D-R-34 di brief-db-reseller, 2026-12-20) |
+| `E_MODIFICA_RISERVATA_AMMINISTRATORE` | Al posto dei due motivi su titoli IVA e indirizzi dei ruoli, quando il dato è di un'azienda che chi agisce non vede e chi agisce non è `SUPER_ADMIN`. È generico di proposito: niente tipo, ruolo né quantità, `valori` vuoto, `dettaglio` col solo `campo`. Sta in coda ed esce una volta sola; sul PATCH è un 403 (`script.fn_motivo_fuori_perimetro`, D-VS-14 di brief-be-fe-db-verifica-sicurezza-2026-12, 2026-12-26) |
 
 Il cambio **non pulisce niente**: i motivi si tolgono a mano. Forma giuridica, sesso e indirizzi
 obbligatori non sono motivi: li giudicano i guard sullo stato finale, al PATCH.

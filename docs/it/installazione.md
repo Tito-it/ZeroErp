@@ -1,6 +1,6 @@
 # Installazione
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 Questa pagina dice **in che ordine** si tira su ZeroErp su una macchina nuova e
 rimanda alle pagine che spiegano ogni passo. Ciò che si configura **dentro** il
@@ -26,7 +26,8 @@ L'ordine:
 4. il backend, dietro Nginx;
 5. il primo amministratore;
 6. i processi automatici;
-7. il frontend.
+7. il frontend;
+8. per un'installazione vera, [Andare in produzione](#andare-in-produzione).
 
 ## Prerequisiti
 
@@ -89,7 +90,8 @@ cd ..
 
 Le obbligatorie sono `DJANGO_SECRET_KEY`, `DJANGO_FIELD_ENCRYPTION_KEYS`,
 `DB_NAME`, `DB_USER` (sempre `zeroerp_app`), `DB_PASSWORD`,
-`DJANGO_TRUSTED_PROXY_COUNT` e `FRONTEND_URL`. Poi `DB_HOST` e
+`DJANGO_TRUSTED_PROXY_COUNT`, `FRONTEND_URL` e, con `DJANGO_DEBUG=0`,
+`DJANGO_SECURE_HSTS_SECONDS`. Poi `DB_HOST` e
 `DJANGO_ALLOWED_HOSTS`, che servono appena il database o il browser non sono
 sulla stessa macchina. Che cosa decide ognuna, come si generano le chiavi e
 perché il file è **uno solo** (con le righe che il caricatore rifiuta) è spiegato
@@ -423,12 +425,119 @@ Il modello e i comandi sono nel play-book, §15 e §16, e in
 
 ## Il frontend
 
+In sviluppo lo serve Vite. In produzione si serve la build, dal vhost: vedi
+[Andare in produzione](#andare-in-produzione).
+
 ```bash
 cd frontend
 npm install
 npm run dev        # Vite su 127.0.0.1:5173: si apre da Nginx, https://<host>/
                    # (docs/it/dev/backend/configurazione-django.md). Mai --host.
 ```
+
+## Andare in produzione
+
+I passi sopra valgono per ogni macchina. Qui c'è ciò che serve **in più**, o di
+diverso, quando ZeroErp lo usano persone vere.
+
+### Che cosa procurarsi prima
+
+| Che cosa | Perché |
+| --- | --- |
+| Un **nome** per il sito (per esempio `erp.azienda.it`) che porta alla macchina | è l'indirizzo che si apre nel browser e quello dei link nelle email |
+| Un **certificato HTTPS valido** per quel nome, con la catena completa, e un modo per rinnovarlo | senza, il browser avvisa a ogni accesso; con HSTS acceso rifiuta il sito. Un certificato fatto in casa va bene solo in sviluppo |
+| Le porte **80 e 443** aperte verso chi usa il programma, e nessun'altra | la 80 serve solo a rimandare alla 443. PostgreSQL (5432), Django (8000) e Redis non si espongono |
+| Una casella di **posta in uscita** (SMTP) | inviti, reset della password e invio dei documenti |
+| Un posto **fuori dalla macchina** per le copie di sicurezza | vedi sotto |
+
+### Le variabili d'ambiente
+
+In `backend/.env.systemd`, oltre a quelle già viste:
+
+| Variabile | In produzione |
+| --- | --- |
+| `DJANGO_DEBUG` | `0` |
+| `DJANGO_API_DOCS_ENABLED`, `DJANGO_API_EXPOSE_TECHNICAL_DETAILS` | non si scrivono: sono spente |
+| `DJANGO_ALLOWED_HOSTS` | il nome del sito, e `127.0.0.1` per i controlli dalla macchina stessa |
+| `FRONTEND_URL` | `https://` e il nome del sito |
+| `DJANGO_TRUSTED_PROXY_COUNT` | `1`, con Nginx come unico proxy |
+| `DJANGO_SECURE_HSTS_SECONDS` | si parte da `300`; verificato che il certificato si rinnova, si sale a `31536000` (un anno) |
+
+⛔ Le chiavi (`DJANGO_SECRET_KEY`, `DJANGO_FIELD_ENCRYPTION_KEYS`) si generano
+**nuove**, mai copiate dallo sviluppo.
+
+Al passo 8 del database l'ambiente è `PRODUZIONE`, e non si cambia più.
+
+### La build del frontend
+
+```bash
+cd frontend
+npm ci
+npm run build && sudo mkdir -p /var/www/ZeroErp/frontend \
+  && sudo cp -r dist/. /var/www/ZeroErp/frontend/ \
+  && sudo chmod -R a+rX /var/www/ZeroErp/frontend
+```
+
+La build si copia fuori dalla cartella del progetto, e solo se è riuscita. A ogni
+aggiornamento si rilancia: i file vecchi in `assets/` non danno fastidio, perché ogni
+versione ha nomi suoi. Vite in produzione non gira.
+
+### Nginx
+
+I file sono nel repository, in `backend/deploy/nginx/`:
+
+| File | Dove va | Che cosa fa |
+| --- | --- | --- |
+| `zeroerp-ratelimit.conf` | `/etc/nginx/conf.d/` | i limiti di richieste, più stretti su login e reset |
+| `zeroerp-log.conf` | `/etc/nginx/conf.d/` | toglie dal log i token dei link delle email |
+| `zeroerp-produzione.conf` | `/etc/nginx/sites-available/zeroerp` | il sito: HTTPS, header di sicurezza, API verso Django, build del frontend |
+
+```bash
+sudo cp backend/deploy/nginx/zeroerp-ratelimit.conf backend/deploy/nginx/zeroerp-log.conf /etc/nginx/conf.d/
+sudo cp backend/deploy/nginx/zeroerp-produzione.conf /etc/nginx/sites-available/zeroerp
+sudo nano /etc/nginx/sites-available/zeroerp      # il nome del sito (due volte) e i due file del certificato
+sudo ln -sf /etc/nginx/sites-available/zeroerp /etc/nginx/sites-enabled/zeroerp
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+⛔ In produzione non si copia il vhost di sviluppo di
+[Configurazione Django](dev/backend/configurazione-django.md): permette gli script in
+linea, che servono a Vite, e manda le pagine a un server che qui non c'è. Il primo
+errore non si vede, perché il sito funziona lo stesso.
+
+### Le copie di sicurezza
+
+Si copiano insieme, e fuori dalla macchina:
+
+- il **database**, con `pg_dump` o con una copia del cluster;
+- la cartella dei **documenti generati** (`DOCUMENTI_STORAGE_ROOT`, di default
+  `backend/var/documenti`): i PDF stanno lì, il database ne tiene solo il riferimento;
+- `backend/.env.systemd`, conservato a parte e protetto. ⛔ Senza
+  `DJANGO_FIELD_ENCRYPTION_KEYS` i segreti cifrati nel database, come la password della
+  posta, non si leggono più.
+
+Una copia vale quando si è provato a ripristinarla.
+
+### La verifica
+
+```bash
+curl -I  http://erp.azienda.it/                   # 308 verso https
+curl -I  https://erp.azienda.it/                  # 200, senza -k: il certificato è valido
+curl -sI https://erp.azienda.it/ | grep -i content-security   # script-src 'self', SENZA 'unsafe-inline'
+curl -I  https://erp.azienda.it/health            # 200
+curl -I  https://erp.azienda.it/api/docs/         # 404
+ss -ltnp | grep -E ':8000|:5173'                  # solo 127.0.0.1:8000
+curl -s -o /dev/null https://erp.azienda.it/reset-password/prova
+sudo grep reset-password /var/log/nginx/zeroerp.access.log    # /reset-password/***
+cd backend && ./manage-env.sh check --deploy      # ammessi solo W005 e W021 (e W004 se HSTS è 0)
+```
+
+In `style-src` la parola `'unsafe-inline'` c'è ed è voluta: non deve esserci in `script-src`.
+
+Poi si entra dal browser col primo amministratore, si stampa un documento e si manda
+un invito: sono le tre cose che toccano insieme sito, PDF e posta. Il resto si imposta
+in [Configurazione iniziale](configurazione-iniziale.md).
 
 ## La documentazione
 

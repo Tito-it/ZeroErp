@@ -2,9 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte il BE/FE** con la riga 3h (la richiesta di §6.15). A **Tid** il collaudo a video delle righe 4e e 4f, e il log di nginx (riga 6). Il DB non ha altro da fare. La metà
-BE/FE è scritta e provata (2026-12-26): i quattro test di §6.12, il censimento di §6.13, S-2, B-29 e L-2 (§6.14).
-La metà DB è applicata su dbdev, coi pgTAP verdi e la doc rigenerata.
+**✅ CHIUSO il 2026-12-26 e archiviato.** Non riparte nessuno: rilievi, metà DB, metà BE/FE, collaudo a video, log di nginx su
+`backend-dev`, vhost di produzione e guida di installazione sono fatti. Ciò che la verifica non ha coperto è in §8.
 Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 2026-12-26.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -16,37 +15,40 @@ Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 
 | 3f | ✅ | S-5 in RLS: il censimento dei lettori e i test sul database vero (2026-12-26). Ne esce la riga 3g | §6.14 | — |
 | 3g | ✅ | D-VS-13 e D-VS-14: `20261226-42 … -47` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §6.15 | — |
 | 3e | ✅ | il nome dei file dei template: `20261226-48`, applicato (2026-12-26) | §6.15 | — |
-| 3h | BE/FE | la chiave i18n, la policy e il ripiego del codice nuovo; il numero assente nel nome del file | §6.15 | — |
+| 3h | ✅ | la chiave i18n, la policy e il ripiego del codice nuovo; il numero assente nel nome del file: scritto e provato (2026-12-26), `/verifica` fatta in un'altra sessione, commit (2026-12-26) | §6.17 | — |
+| 3i | ✅ | collaudato (Tid, 2026-12-26); a video: l'anteprima di una bolla in bozza (`ddt.pdf`) e di un documento numerato (il numero nel nome); il cambio di natura da un operatore, su un soggetto con un titolo IVA presentato a un'altra azienda (la frase generica nella tendina); nel drawer del modello, l'esempio sotto «Pattern nome file» | §6.17 | 3h |
 | 3c | ✅ | L-1: `20261225-11 … -13` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-25) | §6.12 | — |
 | 3d | ✅ | L-1: i quattro test scrivono i registri con la fixture del DB (2026-12-26); entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
 | 4 | ✅ | S-2, B-29 e L-2 (D-VS-10), 2026-12-26 | §6.14 | — |
 | 4b | ✅ | a video: il drawer dei parametri, da amministratore e da operatore; tutto a posto (Tid, 2026-12-26) | §6.14 | — |
 | 4d | ✅ | la colonna «Codice» a 420, applicata con la riga 3g (2026-12-26). Dal collaudo di Tid: nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | §6.15 | — |
-| 4e | Tid | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni. `20261226-51` e due CSV applicati, pgTAP verdi, doc rigenerata, commit (2026-12-26): resta la prova a video, da SUPER_ADMIN e da operatore | §6.16 | — |
-| 4f | Tid | a video: nel drawer dei parametri, l'elenco di chi ha un valore suo | §6.14 | — |
+| 4e | ✅ | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni. `20261226-51` e due CSV applicati, pgTAP verdi, doc rigenerata, commit, collaudato a video (Tid, 2026-12-26) | §6.16 | — |
+| 4f | ✅ | a video: nel drawer dei parametri, l'elenco di chi ha un valore suo; collaudato (Tid, 2026-12-26) | §6.14 | — |
+| 4g | ✅ | la `/verifica-db` di `20261226-51`, fatta (Tid, 2026-12-26) | §6.16 | — |
 | 4c | ✅ | la `/verifica` in un'altra sessione e il commit della metà BE/FE (2026-12-26) | §6.14 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
-| 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
-| 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
+| 6 | ✅ | `zeroerp-log.conf` in nginx su `backend-dev` (B-9): attivo, il token esce `***` nel log (Tid, 2026-12-26). Ogni altra macchina che espone ZeroErp lo rifà | §7 | — |
+| 6b | ✅ | nel repo: il vhost di produzione, provato con un nginx temporaneo, e «Andare in produzione» nella guida di installazione (2026-12-26) | §6.18 | — |
+| 7 | ✅ | la suite intera, con rossi solo di altri lavori, e l'archiviazione (2026-12-26) | §6.18 | — |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. L'elenco delle personalizzazioni (riga 4f) è committato il 2026-12-26. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
+**Da committare:** niente. La metà BE/FE di §6.15 (riga 3h, §6.17) è committata il 2026-12-26. L'elenco delle personalizzazioni (riga 4f) è committato il 2026-12-26. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
 `brief-db-progressivo-numerico-sui-documenti` (`pagamenti_repository.py` porta modifiche di tutti e due).
 
 > **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
-> [brief-be-fe-sicurezza-header-token-mfa](../work-done/2026/brief-be-fe-sicurezza-header-token-mfa.md)
+> [brief-be-fe-sicurezza-header-token-mfa](brief-be-fe-sicurezza-header-token-mfa.md)
 > (chiuso il 2026-10-02: header, token, secondo fattore; questo brief non ne riapre le decisioni) e
-> [analisi-sicurezza-aggiornata](../work-done/2026/analisi-sicurezza-aggiornata.md) (assistente AI,
+> [analisi-sicurezza-aggiornata](analisi-sicurezza-aggiornata.md) (assistente AI,
 > chiusa: S-8 è un punto che quell'analisi non aveva visto).
-> [brief-be-documenti-risorse-esterne-render-pdf](../work-done/2026/brief-be-documenti-risorse-esterne-render-pdf.md)
+> [brief-be-documenti-risorse-esterne-render-pdf](brief-be-documenti-risorse-esterne-render-pdf.md)
 > ha chiuso le risorse esterne del render; S-1 è sul sorgente del template, che lì non era in perimetro.
 >
-> **Guide verificate (2026-12-25):** [sicurezza](../../guide/sicurezza.md), **aggiornata** (§7); [sicurezza e qualità statica](../sicurezza-e-qualita-statica.md), coerente;
-> [architettura multi face auth](../../guide/architettura-multi-face-auth.md) §3.2 e §7,
-> **aggiornata**; [documenti e stampe](../../guide/documenti-e-stampe.md), guida indietro,
-> **aggiornata** con S-1; [configurazione liste](../../guide/configurazione-liste.md) §2.4,
-> **aggiornata** con S-9; [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), non diceva dei figli del ruolo, **aggiornata** con S-5; [integrazione AI](../../guide/integrazione-ai.md), **aggiornata** con S-8;
-> [configurazione Django](../backend/configurazione-django.md) sezione Nginx, **guida indietro** (§7).
+> **Guide verificate (2026-12-25):** [sicurezza](../../../guide/sicurezza.md), **aggiornata** (§7); [sicurezza e qualità statica](../../sicurezza-e-qualita-statica.md), coerente;
+> [architettura multi face auth](../../../guide/architettura-multi-face-auth.md) §3.2 e §7,
+> **aggiornata**; [documenti e stampe](../../../guide/documenti-e-stampe.md), guida indietro,
+> **aggiornata** con S-1; [configurazione liste](../../../guide/configurazione-liste.md) §2.4,
+> **aggiornata** con S-9; [soggetti e ruoli](../../../guide/soggetti-e-ruoli-anagrafici.md), non diceva dei figli del ruolo, **aggiornata** con S-5; [integrazione AI](../../../guide/integrazione-ai.md), **aggiornata** con S-8;
+> [configurazione Django](../../backend/configurazione-django.md) sezione Nginx, **guida indietro** (§7).
 
 ---
 
@@ -356,7 +358,7 @@ L'esito di ogni altro rilievo è nel §4.1.
   `send_pending_emails` isola ogni mail.
 * **B-9**. I token di reset, attivazione e iscrizione viaggiano nel corpo di una POST; le rotte GET col
   token nel percorso sono ritirate, e un test le vieta. L'indirizzo della **pagina** porta ancora il
-  token: lo maschera `backend/deploy/nginx/zeroerp-log.conf`. ⚠️ Il file non è stato provato con nginx.
+  token: lo maschera `backend/deploy/nginx/zeroerp-log.conf`. Provato con nginx su `backend-dev` (Tid, 2026-12-26).
 * **B-4**. Il cambio di emittente vuole il refresh della stessa sessione e della stessa veste, lo ruota,
   e lavora sotto `lucchetto_sessioni`. ⚠️ Limite accettato: un'altra scheda che rinnova nello stesso
   istante può ricevere un 401, come già nel cambio di veste.
@@ -653,10 +655,10 @@ di D-VS-9 il censimento ne **toglie due**: `transaction_ids`, che scrive solo `d
 
 **Garanzie ritirate**: nessuna. Il giro toglie un privilegio, non una proprietà dei dati.
 
-**Guide verificate**: [permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §7.4 e
-[come si scrive un pgTAP](../../guide/pgtap-come-si-scrive-un-test.md), indietro, **aggiornate**; linee guida SQL §8.7 e
-§11.8, **aggiornate**; [tracciamento dei processi](../../guide/analisi-tracciamento-processi-e-job.md), indietro (mostrava
-tre `INSERT` nei registri della pipeline), **aggiornata**; [automazione DB](../../guide/automazione-db.md) §1.1, coerente (dice già che quei cataloghi li scrive
+**Guide verificate**: [permessi](../../../guide/architettura-permessi-e-autorizzazioni.md) §7.4 e
+[come si scrive un pgTAP](../../../guide/pgtap-come-si-scrive-un-test.md), indietro, **aggiornate**; linee guida SQL §8.7 e
+§11.8, **aggiornate**; [tracciamento dei processi](../../../guide/analisi-tracciamento-processi-e-job.md), indietro (mostrava
+tre `INSERT` nei registri della pipeline), **aggiornata**; [automazione DB](../../../guide/automazione-db.md) §1.1, coerente (dice già che quei cataloghi li scrive
 solo la migrazione).
 
 **Prove.** In `ROLLBACK` sullo scratch, da owner: tutti i pgTAP toccati verdi, tranne i casi che provano l'app. Poi su un
@@ -745,11 +747,11 @@ nasconde **di chi** è il conto, non che l'IBAN esista. `istanze_utilities` rest
 | chi legge i figli di un ruolo li vede tutti | adeguati qui sopra; non ne dipendono i blocchi «ha figli» e «padre esistente» (cercano fuori dalla RLS), `fn_crea_cliente` (scrive il conto prima dei figli), le iscrizioni (entrano da funzioni `DEFINER`), la ricerca universale (chiede prima se il cliente si vede) |
 | la storia di un indirizzo o di un legame di conto la legge ogni operatore | nessun lettore DB |
 
-**Guide verificate**: [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), [DDT](../../guide/gestione-ddt.md) §7.1,
-[indirizzi](../../guide/gestione-degli-indirizzi.md), [storicizzazione](../../guide/storicizzazione-tabelle.md) e linee guida SQL
-§10.3, indietro, **aggiornate**; [contatti](../../guide/gestione-dei-contatti.md),
-[conti bancari](../../guide/gestione-conti-bancari.md), [pagamenti](../../guide/gestione-dei-pagamenti.md) e
-[mail](../../guide/gestione-mail.md), coerenti.
+**Guide verificate**: [soggetti e ruoli](../../../guide/soggetti-e-ruoli-anagrafici.md), [DDT](../../../guide/gestione-ddt.md) §7.1,
+[indirizzi](../../../guide/gestione-degli-indirizzi.md), [storicizzazione](../../../guide/storicizzazione-tabelle.md) e linee guida SQL
+§10.3, indietro, **aggiornate**; [contatti](../../../guide/gestione-dei-contatti.md),
+[conti bancari](../../../guide/gestione-conti-bancari.md), [pagamenti](../../../guide/gestione-dei-pagamenti.md) e
+[mail](../../../guide/gestione-mail.md), coerenti.
 
 **Prove.** Tutto su un clone dello scratch in un cluster temporaneo, coi CSV simulati; sullo scratch e su dbdev niente. Col
 login vero `zeroerp_app`: 876 pgTAP, quelli che nominano indirizzi, contatti, conti, policy o le fixture dei documenti,
@@ -907,7 +909,7 @@ ora dichiara la scelta in sospeso (`v-model:in-sospeso`), e il drawer ferma salv
 - [x] `/verifica-db`, in una sessione nuova (2026-12-26): nessun difetto nei corpi; esito sotto, «La revisione»
 - [x] apply su dbdev e sullo scratch, pgTAP verdi (Tid, 2026-12-26)
 - [x] doc rigenerata, commit (2026-12-26)
-- [ ] il BE/FE (richiesta in fondo)
+- [x] il BE/FE (richiesta in fondo): §6.17 (2026-12-26)
 
 | ChangeSet | Che cosa fa |
 | --- | --- |
@@ -938,10 +940,10 @@ che chi agisce non vede. D-VS-14 parla dei due motivi su titoli e indirizzi: que
 | --- | --- |
 | dopo un cambio di natura ogni ruolo del soggetto ha i suoi indirizzi obbligatori | `vendite.fn_snapshot_indirizzi_fattura` non ci conta: se il tipo obbligatorio manca si ferma con `E_INDIRIZZO_FATTURA_MANCANTE` (§6.14). Gli altri guard degli obbligatori giudicano la scrittura che li fa scattare, non lo stato di prima |
 
-**Guide verificate**: [permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §6.5, [indirizzi](../../guide/gestione-degli-indirizzi.md)
-R9, [soggetti e ruoli](../../guide/soggetti-e-ruoli-anagrafici.md), le note `_cambio-di-natura`, `_indirizzi-obbligatori`,
+**Guide verificate**: [permessi](../../../guide/architettura-permessi-e-autorizzazioni.md) §6.5, [indirizzi](../../../guide/gestione-degli-indirizzi.md)
+R9, [soggetti e ruoli](../../../guide/soggetti-e-ruoli-anagrafici.md), le note `_cambio-di-natura`, `_indirizzi-obbligatori`,
 `_titolo-iva-per-natura` e linee guida SQL §12.3: indietro, **aggiornate**. `_dati-societari`, `_tipo-indirizzo-ammesso` e
-[documenti e stampe](../../guide/documenti-e-stampe.md) (non parla del nome del file): coerenti.
+[documenti e stampe](../../../guide/documenti-e-stampe.md) (non parla del nome del file): coerenti.
 
 **Prove.** Su un clone dello scratch in un cluster temporaneo, coi CSV simulati, col login `zeroerp_app`; sullo scratch e su
 dbdev niente. Il test nuovo, `rls/test-rls-cambio-natura-altra-azienda-v1`, 16 su 16; i due adeguati,
@@ -982,10 +984,10 @@ stampa di un documento col nome nuovo.
 
 - [x] changeSet, due CSV, pgTAP, pagine (2026-12-26)
 - [x] prova sullo scratch, in `ROLLBACK` (2026-12-26)
-- [ ] `/verifica-db`, in una sessione nuova: non risulta fatta
+- [x] `/verifica-db`, in una sessione nuova: fatta (Tid, 2026-12-26)
 - [x] apply, pgTAP verdi (Tid, 2026-12-26)
 - [x] doc rigenerata, commit (2026-12-26)
-- [ ] a video, da SUPER_ADMIN e da operatore (Tid)
+- [x] a video, da SUPER_ADMIN e da operatore (Tid, 2026-12-26)
 
 | Che cosa | Dove |
 | --- | --- |
@@ -998,8 +1000,8 @@ stampa di un documento col nome nuovo.
 * Le colonne sono a catalogo, uguali per tutti: chi non è SUPER_ADMIN le vede sempre vuote, e può nasconderle dalla sua vista.
 * Una categoria o un utente spenti contano finché il loro override è acceso, come nell'elenco del drawer.
 
-**Guide verificate**: [parametri](../../guide/configurazione-e-gestione-parametri.md), indietro, **aggiornata**;
-[permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §7.2, coerente. Aggiornate la pagina della funzione e
+**Guide verificate**: [parametri](../../../guide/configurazione-e-gestione-parametri.md), indietro, **aggiornata**;
+[permessi](../../../guide/architettura-permessi-e-autorizzazioni.md) §7.2, coerente. Aggiornate la pagina della funzione e
 `api_parameter_settings.md` §2.
 
 **Prove**, sullo scratch da owner, coi due CSV riletti per intero da un upsert simulato. Il test nuovo,
@@ -1007,9 +1009,63 @@ stampa di un documento col nome nuovo.
 passato al posto di quello in sessione) lo fanno rosso. I 49 pgTAP vicini, quelli che nominano la funzione o le tabelle delle
 liste, danno lo stesso esito senza e con questo lavoro. Fra i 46 delle liste, 7 hanno rossi già presenti, da owner. Il rollback ricrea il testo del `20261224-86`. Dopo l'apply i
 pgTAP sono verdi (Tid, 2026-12-26) e le due colonne sono nel catalogo di dbdev. **Non provati**: i test Django (sul server DB manca
-`backend/.env.systemd`), la lista a video.
+`backend/.env.systemd`). La lista a video è collaudata (Tid, 2026-12-26).
 
 **Al BE/FE non serve codice.** Le due chiavi i18n ci sono già.
+
+### 6.17 La metà BE/FE di §6.15 (2026-12-26): fatto
+
+I cinque punti della richiesta:
+
+1. `common.azione_reason.riservata_amministratore` in `it.json` e `en.json`, col testo proposto.
+2. `error_policies_generated.py` rigenerato: il codice nuovo (`NON_PERMESSO`) e le tre note cambiate a catalogo, nient'altro. Il
+   ripiego sta in `error_messages_fallback.py`.
+3. `titoli_iva_altri_emittenti` (it, en) dice il rimedio vero: togliere la scelta dell'azienda e chiudere i titoli. Il ripiego si
+   ferma al fatto, come la frase a catalogo.
+4. `_format_nome_file`: un dato **vuoto** cade coi separatori che lo precedono (`ddt-{ddt[numero]}.pdf` dà `ddt.pdf`; se non resta
+   niente, il codice del modello); una chiave **assente** resta un errore, perché lì è sbagliato il pattern. I caratteri vietati nei nomi di
+   file diventano `-`, su tutto il nome: `12/2026` dà `fattura-12-2026.pdf`. Vale per generazione e anteprima.
+5. `api_soggetti.md` §13, la tabella dei motivi; `api_documenti_templates.md`, il nome del file.
+
+**Trovato e corretto nello stesso campo.** Nel drawer del modello l'esempio e il suggerimento del «Pattern nome file» contenevano `{numero}`,
+che vue-i18n legge come un parametro: a video usciva `preventivo-.pdf`. Ora si vede `{preventivo[numero]}`, che è anche il
+segnaposto giusto (`{numero}` da solo nei dati non c'è), e il testo non parla più di `str.format`, ritirato con S-1b.
+
+**Guide verificate:** [documenti e stampe](../../../guide/documenti-e-stampe.md) non parla del nome del file: coerente.
+
+**La revisione** (`/verifica`, 2026-12-26). Corretti in `_format_nome_file`: il codice del modello, che è testo libero, faceva da nome
+senza passare dalla pulizia dei caratteri vietati (`DDT/2026.pdf`); un pattern senza `.pdf` dava un file senza estensione.
+
+**Prove.** `test_document_generation_service` (quattro test nuovi, due della revisione) e i tre moduli delle policy d'errore, due sul database vero; mypy sui
+due file; `cambioNatura.spec.js`; `check_i18n_keys.py`, che era rosso sulla chiave nuova, è pulito. A video è collaudato (riga 3i, Tid, 2026-12-26). **Non provata**: la
+suite intera (riga 7).
+
+### 6.18 Il vhost di produzione e la guida di installazione (2026-12-26): fatto
+
+* **`backend/deploy/nginx/zeroerp-produzione.conf`**: HTTPS, build statica, CSP stretta, log mascherato, 404 su admin, Swagger,
+  `/media/` e `/static/`. Si cambiano il nome del sito e i due file del certificato.
+* **`backend/deploy/nginx/zeroerp-ratelimit.conf`**: le zone erano ricopiate in tre documenti; ora il file è uno, e i documenti lo copiano.
+* **[Installazione](../../../installazione.md), «Andare in produzione»**: che cosa procurarsi, le variabili, la build, nginx, le copie di
+  sicurezza, la verifica. `DJANGO_SECURE_HSTS_SECONDS`, obbligatoria con `DEBUG=0`, mancava dagli elenchi delle variabili.
+* `configurazione-django.md` tiene il solo vhost di sviluppo e rimanda; allineati il play-book, che non copiava `zeroerp-log.conf`, e
+  la pagina della demo.
+
+**Prove**, con un nginx temporaneo su porte alte e un backend finto: `nginx -t`; pagina, percorso del router e file della build 200, file
+mancante in `assets/` 404; i percorsi chiusi 404; CSP presente anche sui file; un `X-Forwarded-For` dichiarato dal client non passa; 308 da HTTP;
+429 dal settimo tentativo di login; 27 MB passano, 32 MB danno 413; i token escono `***`. **Non provato**: su una macchina di
+produzione, che non c'è ancora.
+
+**La suite intera** (2026-12-26). vitest 2196 su 2196, build di produzione e documentazione verdi. Django, 8331 test sul database vero: rossi
+in cinque, nessuno di questo brief.
+
+* Tre vengono dal giro DB `9b6b55198` (la fattura «successiva»), già su dbdev e non ancora letto dal BE: `test_error_codes_db_policy_guardrail`,
+  `test_error_policies_divergenza_db`, `test_correzione_fattura_db`.
+* `test_recupero_numeri_db` usa `transaction.savepoint()`, deprecata: è rosso solo con `DJANGO_DEPRECATION_GATE=1`, come in CI.
+* `test_lookup_limiti` da solo è verde: nella suite trova la misura di pagina lasciata nel contesto da un altro test.
+
+Gli ultimi due sono corretti lo stesso giorno, nei soli test.
+
+I pgTAP non si sono lanciati qui (`backend-dev` non ha le credenziali): valgono quelli verdi dopo ogni apply (Tid).
 
 ---
 
@@ -1024,15 +1080,15 @@ Si allineano nello stesso giro del rilievo che le tocca: o si corregge il codice
 | idem, in coda ai cancelli | «il testo delle email che arriva da fuori viene ripulito» | `bleach` solo sull'anteprima del template; il corpo si mostra come testo | B-11 ✅ |
 | `guide/architettura-multi-face-auth.md` §3.2 | il blocco dell'admin colpisce «la credenziale su tutte le porte» | l'access già emesso vale fino a scadenza | B-8 ✅ |
 | `guide/configurazione-liste.md` §2.4 | la colonna bloccata «non arriva alla lista» | arrivava nel JSON | S-9 ✅ |
-| `dev/backend/configurazione-django.md`, Nginx (`:295-297`) | la CSP attiva nel blocco è quella di sviluppo, quella di produzione è commentata | l'unico vhost versionato è il demo, con la CSP stretta | — |
+| `dev/backend/configurazione-django.md`, Nginx (`:295-297`) | la CSP attiva nel blocco è quella di sviluppo, quella di produzione è commentata | c'era solo il demo, con la CSP stretta | ✅ §6.18 |
 | manuali API: export, documenti per sorgente, ristampa, template, throttling, logout, cambio password, login e refresh, envelope | il comportamento di prima di S-1 … S-10 | quello nuovo | ✅ allineati il 2026-12-25 |
 | `backend/.env.example` | non nomina `DJANGO_API_EXPOSE_TECHNICAL_DETAILS` né i throttle del login | i default sono sicuri; `backend-dev` li ha allargati | ✅ |
 
 Per i log (B-9): ogni vhost include `zeroerp-log.conf` e usa il suo `log_format`, come fa il demo; la
 sezione Nginx di `configurazione-django.md` dice come.
 
-Per la CSP: versionare il vhost di produzione accanto a quello demo, con la politica stretta come
-riga attiva.
+Per la CSP: il vhost di produzione è versionato accanto a quello demo, con la politica stretta come
+riga attiva (§6.18).
 
 ---
 
