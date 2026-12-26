@@ -13,7 +13,7 @@
 Indice test eseguiti:
  1. test_ogni_rotta_del_ruolo_ha_il_cancello — registro sulle rotte servite
  2. test_fuori_perimetro_404_su_ogni_metodo — nessun figlio letto ne' scritto
- 3. test_il_cancello_riceve_ruolo_e_perimetro — id del path, emittenti di chi chiede
+ 3. test_il_cancello_riceve_il_ruolo_del_path — il perimetro e' della sessione, lo legge il DB
 """
 
 from unittest.mock import Mock, patch
@@ -72,11 +72,7 @@ class FuoriPerimetroApiTests(JwtMockedApiTest):
                 self.assertEqual(r.json()["error"]["code"], "E_ANAG_NOT_FOUND")
 
     # 3.
-    def test_il_cancello_riceve_ruolo_e_perimetro(self):
+    def test_il_cancello_riceve_il_ruolo_del_path(self):
         lettura = ruolo_del_path(self, visibile=False)
-        with patch(
-            "apps.anagrafiche.api.figli_ruolo.PermissionResolver.get_emittenti_sr_ids",
-            return_value=[4, 5],
-        ):
-            self.client.get("/api/v1/anagrafiche/ruoli/10/conti-bancari/")
-        lettura.assert_called_once_with(10, [4, 5])
+        self.client.get("/api/v1/anagrafiche/ruoli/10/conti-bancari/")
+        lettura.assert_called_once_with(10)

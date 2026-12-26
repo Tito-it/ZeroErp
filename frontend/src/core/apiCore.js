@@ -12,6 +12,14 @@ export function listEmittentiFiscali() {
   return api.get('/amm-software/lookup/emittenti-fiscali/')
 }
 
+// --- Operatori: la pagina della lista (`anagrafiche.operatori`, solo admin).
+//     La usano `amministrazione` e chi sceglie un utente da un'altra schermata
+//     (`OperatoreLookup`): l'endpoint lo serve `amm_software`, la funzione sta
+//     qui perche' `core` e `config` non importano `amministrazione`. ---
+export function listOperatori(params = {}) {
+  return api.get('/amm-software/operatori/', { params })
+}
+
 // --- Lookup codici generico (qualifiche, stati, ecc.) ---
 
 export function lookupCodici(rel, params = {}) {
@@ -135,6 +143,8 @@ export function fetchParameterDefaults(codes) {
 //     categoria dal BA (BB `categoria_cliente_da_query`): BA inesistente o
 //     fuori scope → 404 E_BILLING_ACCOUNT_NOT_FOUND. Ignorato se categoria_cliente_id
 //     e' valorizzato.
+//   - django_user_id (number, admin): i livelli gruppo e utente di un altro
+//     utente (D-VS-8). `code` (string): il solo parametro con quel codice.
 export function fetchParameterSettings(options = {}) {
   const { categoria_cliente_id, billing_account_id, ...params } = options
   if (categoria_cliente_id != null) {
@@ -148,27 +158,31 @@ export function fetchParameterSettings(options = {}) {
 // Scope ammessi: 'user' (default, personale) | 'emittente' (admin, aziendale)
 // | 'categoria_cliente' (admin, per categoria — Phase B 2026-05-19, richiede
 // `categoriaClienteId` esplicito; il BE rifiuta valori non-positivi).
+// `djangoUserId` (solo con scope 'user', admin): l'override vale per un altro
+// utente invece che per chi chiama.
 // Il default 'user' e' definito anche in PARAMETER_SCOPE.USER
 // (composables/useParameterSettings.js); teniamo qui la stringa letterale solo
 // come fallback difensivo: le chiamate dovrebbero sempre passare un valore
 // esplicito tramite il composable.
 export function upsertParameterOverride(
-  parameterCode, value, scope = 'user', { categoriaClienteId = null } = {},
+  parameterCode, value, scope = 'user', { categoriaClienteId = null, djangoUserId = null } = {},
 ) {
   const payload = { parameter_code: parameterCode, value, scope }
   if (scope === 'categoria_cliente' && categoriaClienteId != null) {
     payload.categoria_cliente_id = categoriaClienteId
   }
+  if (scope === 'user' && djangoUserId != null) payload.django_user_id = djangoUserId
   return api.post(`${BASE}/parameters/settings/override/`, payload)
 }
 
 export function deleteParameterOverride(
-  overrideId, scope = 'user', { categoriaClienteId = null } = {},
+  overrideId, scope = 'user', { categoriaClienteId = null, djangoUserId = null } = {},
 ) {
   const params = { scope }
   if (scope === 'categoria_cliente' && categoriaClienteId != null) {
     params.categoria_cliente_id = categoriaClienteId
   }
+  if (scope === 'user' && djangoUserId != null) params.django_user_id = djangoUserId
   return api.delete(`${BASE}/parameters/settings/override/${overrideId}/`, {
     params
   })

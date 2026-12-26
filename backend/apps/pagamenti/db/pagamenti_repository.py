@@ -29,6 +29,7 @@ from django.db import connection
 
 from apps.core.db._helpers import (
     colonna_ordinamento,
+    colonna_progressivo,
     RicercaFull,
     add_ricerca_full_condition,
     conta_con_perimetro,
@@ -208,6 +209,9 @@ _DISTINTA_SELECT = """
         sre.ragione_sociale_completa AS emittente_ragione_sociale,
         c.registro_id,
         c.anno,
+        -- Il progressivo del registro: NULL sul codice scritto a mano (D-PN-3).
+        -- Lo legge l'ordinamento della colonna `codice`.
+        c.progressivo,
         c.importo_dichiarato,
         c.data_conferma,
         c.user_conferma,
@@ -496,6 +500,10 @@ _RIGHE_DISTINTA_ATTIVE_SQL = f"""
 _RIGA_CODA_SELECT = f"""
     SELECT {_RIGA_COLONNE},
         c.codice          AS contabile_codice,
+        -- Anno e progressivo della distinta: li legge l'ordinamento di
+        -- `contabile_codice` (BB `colonna_progressivo`).
+        c.anno            AS contabile_anno,
+        c.progressivo     AS contabile_progressivo,
         c.data_contabile  AS contabile_data,
         c.origine         AS contabile_origine,
         cst.codice_interno AS contabile_stato_codice_interno,
@@ -584,9 +592,14 @@ _RIGHE_PER_STATO_LATERAL = """
 # ⛔ Mai input utente dentro l'ORDER BY: la whitelist e' chiusa.
 
 # Colonne ordinabili della lista distinte.
+# ⭐ Il codice di una distinta (qui `codice`, `contabile_codice` nelle due liste
+#    sotto) ordina per anno e progressivo del registro, non per il testo (BB
+#    `colonna_progressivo`, brief-db-progressivo-numerico-sui-documenti §5):
+#    la distinta col codice scritto a mano non ha progressivo e sta in fondo
+#    nei due versi (D-PN-3), ordinata per il testo.
 DISTINTE_SORT_COLUMNS: dict[str, str] = {
     "data_contabile": "data_contabile",
-    "codice": "codice",
+    "codice": colonna_progressivo(anno="anno", progressivo="progressivo", testo="codice"),
     "stato_descrizione": "stato_descrizione",
     "origine": "origine",
     "centro_descrizione": "centro_descrizione",
@@ -598,7 +611,9 @@ RIGHE_SORT_COLUMNS: dict[str, str] = {
     "data_pagamento": "data_pagamento",
     "importo": "importo",
     "stato_descrizione": "stato_descrizione",
-    "contabile_codice": "contabile_codice",
+    "contabile_codice": colonna_progressivo(
+        anno="contabile_anno", progressivo="contabile_progressivo", testo="contabile_codice",
+    ),
 }
 
 # Colonne ordinabili delle righe di UNA distinta (lista
@@ -647,7 +662,9 @@ RATE_FUORI_CAPIENZA_SORT_COLUMNS: dict[str, str] = {
 # `pagamenti.incassi_da_risolvere`, id 127): le otto colonne `ordinabile` del
 # seed, tutte colonne della vista. `motivo_sospeso` e `azioni` non ordinano.
 INCASSI_DA_RISOLVERE_SORT_COLUMNS: dict[str, str] = {
-    "contabile_codice": "contabile_codice",
+    "contabile_codice": colonna_progressivo(
+        anno="contabile_anno", progressivo="contabile_progressivo", testo="contabile_codice",
+    ),
     "data_contabile": "data_contabile",
     "situazione": "situazione",
     "importo": "importo",
@@ -1941,9 +1958,11 @@ class PagamentiRepository:
         return rows[0] if rows else None
 
     # Scopo: L'emittente indicato e' dentro il perimetro di chi sta chiedendo?
-    # 🔴 Serve perche' `anagrafiche.soggetti_ruoli_conti_bancari` ha la row
-    #    security SPENTA di proposito: la' il perimetro non lo mette il
-    #    database, quindi se non lo mette il backend non lo mette nessuno.
+    # 🔴 Serve perche' la row security di
+    #    `anagrafiche.soggetti_ruoli_conti_bancari` (accesa dal 2026-12-26)
+    #    segue il solo ruolo CLIENTE: i conti delle NOSTRE aziende si vedono da
+    #    tutte, quindi se il perimetro non lo mette il backend non lo mette
+    #    nessuno.
     #    ⛔ Misurato il 2026-08-28 (E-4): senza questa domanda un operatore
     #    dell'emittente A leggeva l'IBAN di incasso dell'emittente B passando il
     #    suo `soggetto_ruolo_id` — e senza nessun errore.

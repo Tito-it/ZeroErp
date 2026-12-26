@@ -128,6 +128,12 @@ class SecondoPassoTests(JwtMockedApiTest):
         passo.start()
         self.addCleanup(passo.stop)
 
+        # Il lucchetto e il blocco riletto sotto vogliono il DB: li prova
+        # `test_sessione_fine_e_riuso_db`. La password resta quella dell'utente.
+        for nome in ("lucchetto_sessioni", "richiedi_credenziale_non_bloccata"):
+            p = patch(f"{_AUTH}.{nome}")
+            setattr(self, nome, p.start())
+            self.addCleanup(p.stop)
         utente = MagicMock(id=42, is_active=True)
         utente.get_username.return_value = "alice"
         utente.get_session_auth_hash.return_value = _IMPRONTA

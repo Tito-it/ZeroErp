@@ -637,6 +637,8 @@
       "citato_in_fattura": "Citato in fattura",
       "controparte_selector": "Selettore controparte",
       "data_selector": "Selettore data",
+      "emittente_selector": "Selettore emittente",
+      "natura_richiesta": "Richiede la natura del soggetto",
       "metodo_arrotondamento_importi": "Arrotondamento degli importi",
       "assoggettamento_id": "Assoggettamento IVA",
       "attende_sorgente_tipo_id": "Attende documento sorgente di tipo",
@@ -2423,6 +2425,11 @@
     "pdp_label": "PDP",
     "utility_label": "Utility",
     "select_ba": "Seleziona billing account..."
+  },
+  "operatore_lookup": {
+    "search_placeholder": "Cerca per nome, utente o email...",
+    "no_results": "Nessun operatore trovato",
+    "refine_hint": "Mostrati {shown} di {total}. Affina la ricerca per vedere altri risultati."
   },
   "soggetto_ruolo_lookup": {
     "search_placeholder": "Cerca per ragione sociale, CF o P.IVA...",
@@ -6584,7 +6591,6 @@
       "your_override": "Il tuo valore",
       "emittente_override": "Valore per l'emittente",
       "scope_label": "Applica a",
-      "scope_user": "Solo a me (personale)",
       "scope_emittente": "Tutta l'azienda (emittente)",
       "scope_categoria_cliente": "Categoria cliente",
       "field_categoria_cliente": "Categoria cliente",
@@ -6597,7 +6603,13 @@
       "level_categoria_cliente": "Categoria cliente",
       "level_user": "Utente",
       "per_tutti": "Uguale per tutti",
-      "per_tutti_hint": "Questo parametro vale per tutti e non si personalizza: lo stabilisce la configurazione del sistema, per cambiarlo ci si rivolge all'amministratore."
+      "per_tutti_hint": "Questo parametro vale per tutti e non si personalizza: lo stabilisce la configurazione del sistema, per cambiarlo ci si rivolge all'amministratore.",
+      "scope_utente": "Un utente",
+      "field_utente": "Utente",
+      "utente_vuoto": "Tu (scegli per indicarne un altro)",
+      "utente_override": "Valore per l'utente scelto",
+      "remove_utente_override": "Rimuovi il valore dell'utente",
+      "soglia_hint": "Questo parametro stabilisce che cosa si può fare senza approvazione: lo cambia solo un amministratore."
     },
     "documenti": {
       "tab_modelli": "Modelli documenti",

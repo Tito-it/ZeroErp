@@ -76,18 +76,26 @@ class RollbackStepAutomaticoDbTests(unittest.TestCase):
             suffisso = uuid.uuid4().hex[:8]
             self.task_innocuo = f"test_rb_innocuo_{suffisso}"
             self.task_distruttivo = f"test_rb_distruttivo_{suffisso}"
-            cur.execute(
-                """
-                INSERT INTO dbops.pipeline_task_registry
-                    (dominio_id, task_code, descrizione, attivo, distruttivo)
-                SELECT d.id, t.code, 'task di prova (test BE)', true, t.distruttivo
-                FROM dbops.domini_task d
-                CROSS JOIN (VALUES (%s, false), (%s, true)) AS t(code, distruttivo)
-                WHERE d.codice = 'FATTURAZIONE'
-                """,
-                [self.task_innocuo, self.task_distruttivo],
-            )
-            self.assertEqual(cur.rowcount, 2, "dominio FATTURAZIONE assente")
+            # L'app legge soltanto i registri di dbops: li scrive la fixture
+            # del DB, una chiamata per task.
+            for codice, distruttivo in (
+                (self.task_innocuo, False), (self.task_distruttivo, True),
+            ):
+                cur.execute(
+                    """
+                    SELECT dbops.fn_pgtap_scrivi_registro(
+                               'dbops.pipeline_task_registry',
+                               jsonb_build_object(
+                                   'dominio_id', d.id, 'task_code', %s::text,
+                                   'descrizione', 'task di prova (test BE)',
+                                   'attivo', true, 'distruttivo', %s::boolean))
+                    FROM dbops.domini_task d
+                    WHERE d.codice = 'FATTURAZIONE'
+                    """,
+                    [codice, distruttivo],
+                )
+                scritta = cur.fetchone()
+                self.assertIsNotNone(scritta and scritta[0], "dominio FATTURAZIONE assente")
         self.repo = VenditePipelineRepository()
 
     def _imposta(self, *, accesa: bool, tasks: list[str]) -> None:

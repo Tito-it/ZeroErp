@@ -1067,6 +1067,10 @@ class DashCompetenzaGruppiRepositoryTests(TestCase):
             # ⭐ R-F-2 (`20261208-18`): il soggetto da verificare come
             # bersaglio, in coda. Default `None`: il cliente e' verificato.
             blocco_soggetto_id,
+            # Anno, serie e progressivo del riferimento, anno e progressivo
+            # della commessa: servono al solo `ORDER BY` (BB
+            # `colonna_progressivo`), il mapping non li legge.
+            2026, None, 5174, 2026, 1,
         )]
 
     # 24-novies) 🟢 IL VERDETTO «TRATTENUTO DA UN LOTTO VIVO» arriva dalla vista

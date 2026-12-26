@@ -35,7 +35,8 @@ export via `ListaExportService`, scope emittente RLS + filtro applicativo).
   numero/destinatario/ba_codice/id fiscale/DDT origine), `order_by` (`numero`,
   `data` default, `anno`, `destinatario_denominazione`, `ba_codice`,
   `id_fiscale_univoco_cf_piva`, `stato_descrizione`, `ddt_origine_numero`,
-  `data_insert`, `pratica_numero`, `fase`) / `order_dir` (assente: `desc` sul
+  `data_insert`, `pratica_numero`, `fase`; `numero` e `ddt_origine_numero`
+  ordinano per anno, serie e progressivo del registro, non per il testo: chi non ha progressivo (numero scritto da fuori, documenti di prima dei registri) sta in fondo nei due versi, ordinato per il testo) / `order_dir` (assente: `desc` sul
   default `data`, «dal più recente»).
 - **Export** `GET /api/v1/vendite/resi/export/?formato=csv|xlsx` — stessi
   filtri/sort della lista; colonne visibili/ordine/permessi dalla config
@@ -173,7 +174,7 @@ non della riga → 404 `E_RESO_NOT_FOUND`.
 
 Grana RIGA (`resi_riga_id` = dataKey; azione "apri reso" via `reso_id`). Filtri:
 `billing_account_id`, `data_da/data_a`, `search` (min 3), `order_by`/`order_dir`
-(whitelist per vista). Si auto-limitano ai resi CONFERMATO pertinenti (niente
+(whitelist per vista; `reso_numero` e `ddt_numero` ordinano per anno, serie e progressivo del registro, non per il testo: chi non ha progressivo (numero scritto da fuori, documenti di prima dei registri) sta in fondo nei due versi, ordinato per il testo). Si auto-limitano ai resi CONFERMATO pertinenti (niente
 filtro stato).
 
 ⭐ **Filtro documento** (2026-08-18) — `?ddt_id=<id>` **oppure** `?ordine_id=<id>`

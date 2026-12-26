@@ -61,7 +61,8 @@ TokenRefreshView  (SimpleJWT)
   `AuthRepository.check_blocco_login(uid | None, nome_digest=, provenienza=)`
   solleva dal DB, nell'ordine, `E_CREDENZIALE_BLOCCATA` (blocco dell'admin),
   `E_UTENTE_BLOCCATO` (freno su questa provenienza), `E_LOGIN_ATTESA`
-  (attesa crescente) — tutti 403. ⭐ Si chiama **sempre**, anche per un nome
+  (attesa crescente; non arriva da una provenienza **nota**, da cui la
+  credenziale è già entrata negli ultimi 30 giorni) — tutti 403. ⭐ Si chiama **sempre**, anche per un nome
   che non trova una credenziale (R-7): allora `uid` è `None` e il DB usa
   l'impronta del nome come chiave (`config.nomi_tentati`), con gli stessi
   numeri e le stesse frasi. Chi prova non capisce se il nome esiste. Modello:
@@ -137,6 +138,18 @@ Se l'elenco e' vuoto → `VesteNonAttivaError` (403).
   refresh illeggibile o non emesso da questo backend → 401; un refresh nostro
   senza claim `ruolo_applicativo` o di un altro canale → 403
   `E_VESTE_NON_ATTIVA`.
+- **L'apertura della sessione rilegge sotto il lucchetto** (2026-12-26):
+  `apri_sessione` emette il refresh dentro `lucchetto_sessioni`, dopo aver riletto il
+  blocco dell'amministratore (`richiedi_credenziale_non_bloccata`, 403
+  `E_CREDENZIALE_BLOCCATA`) e la password: se non è più quella verificata
+  (`password_invariata`, sull'impronta che il serializer prende dall'oggetto
+  autenticato), 401 `E_TOTP_SFIDA_NON_VALIDA` e si rifà il login. ⛔ L'accesso riuscito si
+  chiude **fuori** dal lucchetto: scrive `config.credenziali`, e chi blocca prende le due
+  righe nell'altro ordine.
+- **Blocco dell'amministratore al rinnovo** (2026-12-26): `credenziale_bloccata` accanto
+  al controllo della veste. Vero: la sessione si chiude, warning
+  `security.refresh_credenziale_bloccata`, 401. Freno e attesa non contano: nascono dalle
+  password sbagliate di chiunque.
 - **Sotto il lucchetto delle sessioni** (2026-12-25): controllo della veste, riuso e
   `_rinnova` girano dentro `lucchetto_sessioni(user_id)` (`revoca_token.py`), la
   transazione che tiene la riga `auth_user` della credenziale. Ci passano anche la

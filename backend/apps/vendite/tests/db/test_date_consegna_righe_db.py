@@ -147,11 +147,15 @@ class DateConsegnaRigheDbTests(unittest.TestCase):
     # Una regola condizionale ACCESA che ferma la data confermata sulle sole
     # righe date (il registro e' scrivibile dall'app: §10.15 del brief).
     def _ferma_data_sulle_righe(self, cur: Any, *righe: int) -> None:
+        # L'app legge soltanto i registri di dbops: li scrive la fixture del DB.
         cur.execute("""
-            INSERT INTO dbops.lock_columns_conditional
-                (schema_name, table_name, column_name, condition_expr, descrizione, enabled)
-            VALUES ('vendite', 'ordini_righe', %s, %s,
-                    'test BE: la data ferma sulle righe del test', true)
+            SELECT dbops.fn_pgtap_scrivi_registro(
+                       'dbops.lock_columns_conditional',
+                       jsonb_build_object(
+                           'schema_name', 'vendite', 'table_name', 'ordini_righe',
+                           'column_name', %s::text, 'condition_expr', %s::text,
+                           'descrizione', 'test BE: la data ferma sulle righe del test',
+                           'enabled', true))
         """, [_CONFERMATA, f"$1::bigint IN ({', '.join(str(int(r)) for r in righe)})"])
 
     # La riga diventa un ONERE (articolo di servizio con causale onere), con

@@ -38,3 +38,18 @@ export function parameterLevelSeverity(level) {
 export function ammettePersonalizzazione(parameter) {
   return parameter?.ammette_override !== false
 }
+
+// Scopo: il parametro e' una soglia di autorizzazione
+// (`soglia_autorizzazione`, S-2 di brief-be-fe-db-verifica-sicurezza-2026-12):
+// decide che cosa si puo' fare senza chiedere, e i suoi override, anche il
+// personale, li scrive solo chi amministra.
+export function eSogliaAutorizzazione(parameter) {
+  return parameter?.soglia_autorizzazione === true
+}
+
+// Scopo: chi guarda puo' personalizzare il parametro? La UI non offre cio' che
+// il DB rifiuterebbe: un parametro uguale per tutti, a nessuno; una soglia, a
+// chi non amministra.
+export function puoPersonalizzare(parameter, amministra) {
+  return ammettePersonalizzazione(parameter) && (amministra || !eSogliaAutorizzazione(parameter))
+}

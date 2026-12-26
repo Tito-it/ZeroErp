@@ -39,7 +39,8 @@ scartava in silenzio).
   backend: il default anno-1 lo mette la UI), `search` (min 3:
   numero/destinatario/ba_codice/id fiscale); paginazione `limit`/`offset`,
   `order_by`/`order_dir` (default `data` DESC; colonne data senza `order_dir`
-  → DESC). `stato_codice_interno` fuori da `config.stati_doc_ddt` → `400
+  → DESC). `numero` e `ordine_origine_numero` ordinano per anno, serie e progressivo del registro, non per il testo: chi non ha progressivo (numero scritto da fuori, documenti di prima dei registri) sta in fondo nei due versi, ordinato per il testo.
+  `stato_codice_interno` fuori da `config.stati_doc_ddt` → `400
   E_DDT_VALIDAZIONE` col campo (2026-10-20; prima lista vuota). Scope emittente
   (RLS + filtro applicativo; cancello perimetro → possibile `422
   E_UI_LISTA_EMITTENTE_DA_SCEGLIERE`).

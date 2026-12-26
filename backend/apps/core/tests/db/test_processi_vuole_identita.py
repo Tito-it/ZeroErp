@@ -111,13 +111,17 @@ class VuoleIdentitaListaEDettaglioTests(TestCase):
         for nome, giorni, atteso in casi:
             with self.subTest(caso=nome):
                 with connection.cursor() as cur:
+                    # L'app legge soltanto i registri di dbops: li scrive la
+                    # fixture del DB.
                     cur.execute(
-                        "UPDATE dbops.processi"
-                        "   SET obsoleto_dal = script.fn_data_operativa() + %s"
-                        " WHERE codice = %s",
+                        "SELECT dbops.fn_pgtap_scrivi_registro('dbops.processi',"
+                        " jsonb_build_object('obsoleto_dal',"
+                        "                    script.fn_data_operativa() + %s::integer),"
+                        " jsonb_build_object('codice', %s::text))",
                         [giorni, codice],
                     )
-                    self.assertEqual(cur.rowcount, 1, f"{codice} non e' nel seed")
+                    scritta = cur.fetchone()
+                    self.assertIsNotNone(scritta and scritta[0], f"{codice} non e' nel seed")
                 righe, _ = self.repo.list_processi(search=codice, limit=100)
                 riga = next(r for r in righe if r["codice"] == codice)
                 self.assertIs(riga["vuole_identita"], atteso)

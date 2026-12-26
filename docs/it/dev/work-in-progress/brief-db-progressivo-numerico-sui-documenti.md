@@ -1,9 +1,9 @@
 # Brief DB — Il progressivo di un documento è un numero, la stringa è il suo vestito
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, dopo l'apply di F4
+## ⏭️ Chi riparte — aggiornato al 2026-12-26, dopo il giro BE/FE
 
-**Riparte: il team BE/FE** (`dev/backend-tid`) con la richiesta del §5. F1, F2, F3 e F4 sono applicate coi pgTAP verdi, F5 non
-ha changeSet.
+**Riparte: la sessione DB** (`dev/db-tid`) con le segnalazioni di un lotto (§15.3, D-PN-11). Il lato BE/FE del §5 è scritto e
+provato (§15.4), nel commit del 2026-12-26. F1 … F4 sono applicate coi pgTAP verdi, F5 non ha changeSet.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -22,10 +22,14 @@ ha changeSet.
 | 4f | ✅ Tid | `20261225-22 … -33` applicati, pgTAP verdi, verifica fatta, 2026-12-26 | §12.5 | — |
 | 4g | ✅ sessione DB | F5: guida, schede e richiesta definitiva al BE/FE, 2026-12-26 | §13, §5 | — |
 | 4h | ✅ Tid | Doc rigenerata, 2026-12-26 | §12.5 | — |
-| 5 | team BE/FE (`dev/backend-tid`) | Le whitelist di ordinamento passano dalla stringa al progressivo | §5 | — |
-| 6 | sessione DB | Archiviazione | §9, F6 | 5 |
+| 5a | ✅ team BE/FE | I censimenti d'arrivo: chi scrive le colonne bloccate, le liste che ordinano un numero, 2026-12-26 | §15.1 | — |
+| 5b | ✅ Tid | L'ok alla forma del building block e D-PN-11 (dentro questo brief), 2026-12-26 | §15.2, §15.3 | — |
+| 5c | ✅ team BE/FE | Le whitelist di ordinamento passano dalla stringa al progressivo, 2026-12-26 | §15.4 | — |
+| 5d | sessione DB | Le segnalazioni di un lotto ordinano il riferimento per testo, dentro la funzione | §15.3 | — |
+| 5e | Tid | Il commit del giro BE/FE è fatto (2026-12-26); resta la prova a video di un'intestazione per lista | §15.4 | — |
+| 6 | sessione DB | Archiviazione | §9, F6 | 5d, 5e |
 
-**Decisioni aperte di Tid:** nessuna.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente: il giro BE/FE (§15.4) è nel commit del 2026-12-26.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-24, su richiesta di Tid. **A chi:** Tid e team DB.
 > **Origine:** l'avviso lasciato dal giro delle cifre in aumento
@@ -547,3 +551,86 @@ I sei pgTAP che nominano la funzione: `test-fn-list-commessa-attivita-v1`, `-pro
   anzianità). [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) §4 non diceva che anche la
   serie dell'ordine è bloccata (D-PN-8): corretta.
 * **Scheda** di `vw_dash_fatturazione_ddt`: diceva 19 colonne in un punto e 22 in un altro. Sono 22.
+
+## 15. L'arrivo del giro BE/FE (2026-12-26)
+
+Lette le diciassette whitelist del §5, i building block dell'ordinamento (`apps/core/db/_helpers.py`) e il catalogo delle
+liste. Nessun file di `backend/` o `frontend/` è stato toccato.
+
+### 15.1 I due censimenti
+
+* **Chi scrive le colonne bloccate (§5.5, punto 1): nessuno.** Le testate di ordini, bolle, resi e commesse si aggiornano solo
+  da `execute_dynamic_update` con una whitelist chiusa (`TESTATA_UPDATE_COLUMNS` dei quattro repository), e in nessuna ci sono
+  `numero`, `codice`, `progressivo`, `registro_id`, `anno` o `serie`. La distinta si scrive solo dai verbi del DB. Fuori dai
+  repository l'unico `UPDATE` è nello smoke `smoke-push-termine-documento-commessa.py`, su data, termine e modalità di
+  pagamento.
+* **Le liste che ordinano un numero di documento**, rilette dal catalogo (`ui/lista_colonna.csv`, colonne `ordinabile`): quelle
+  del §5.2 e del §5.3 ci sono tutte, e ne manca **una**, che il BE non può correggere (§15.3).
+
+### 15.2 Il building block (regola del 2; tocca `core`, `vendite` e `pagamenti`)
+
+✅ **Confermato da Tid il 2026-12-26**, in questa forma.
+
+Lo schema comune alle diciassette chiavi: una voce di whitelist che non è «una colonna col vuoto dove starebbe lo zero».
+Due cose cambiano rispetto a oggi, e stanno tutte e due in `apps/core/db/_helpers.py`:
+
+1. **La voce dice da sé dove vanno i suoi vuoti.** `ColonnaOrdinamento`, una stringa (l'espressione SQL) che porta
+   `vuoti_in_fondo`: `sql_order_direction_lista` la legge e risponde `ASC NULLS LAST` / `DESC NULLS LAST`. Resta una stringa,
+   quindi le whitelist restano `dict[str, str]` e i lettori delle sole chiavi (`parametri_ordinamento`, i validatori, il
+   presidio del seed) non cambiano. Non è il «vuoto come massimo» del catalogo: quello sposta il vuoto col verso, questo no,
+   e lo dichiara il codice perché è una proprietà dell'espressione, non una scelta di chi configura la lista.
+2. **La voce può avere più termini.** Per le quattro liste miste porta anche ciò che ordina prima (il tipo) e dopo (il
+   testo); `sql_colonna_ordinata(colonna, direzione)` scrive i tre termini col verso chiesto, e la usano `sql_order_clause`
+   e i punti che compongono l'`ORDER BY` a mano. ⛔ Una voce a più termini interpolata a mano in una f-string solleva
+   `RuntimeError`: altrimenti ordinerebbe per il solo progressivo, senza un errore.
+
+Sopra ci sta una fabbrica sola, `colonna_progressivo(*, anno, progressivo, serie=None, tipo=None, testo=None)`, che scrive il
+`CASE … ROW(…) END` del §5.1. Le differenze fra le liste sono i soli nomi delle colonne.
+
+### 15.3 D-PN-11: le segnalazioni di un lotto, un lettore saltato
+
+`vendite.fn_list_lotto_segnalazioni` ordina la colonna «Riferimento» (lista `vendite.lotto_segnalazioni`) per `x.riferimento`,
+cioè per il testo che `vendite.fn_riferimento_gruppo_fatturabile` compone: il numero di un ordine, di una bolla, di un reso, o
+il codice della commessa. È una lista mista come quelle di D-PN-7, e l'ordinamento è dentro la funzione, come per D-PN-10: il
+BE non lo può correggere. ⚠️ Lì i vuoti stanno **in testa nei due versi** per scelta (la critica del giro, Tid 2026-09-08):
+resta così, e la regola del §5.3 vale per le sole righe col riferimento.
+
+**Decisa da Tid il 2026-12-26: dentro questo brief**, come D-PN-10, passo 5d. La funzione ha già
+`vendite.fn_get_documento_progressivo` da leggere; firma e colonne non cambiano, quindi nel BE non c'è niente da fare.
+
+### 15.4 Esito del giro BE/FE (2026-12-26)
+
+Solo backend: catalogo delle liste e frontend non cambiano, le chiavi sono le stesse.
+
+| File | Che cosa |
+| --- | --- |
+| `apps/core/db/_helpers.py` | `ColonnaOrdinamento`, `sql_colonna_ordinata`, `colonna_progressivo`; `sql_order_direction` coi vuoti in fondo nei due versi; `sql_order_direction_lista` e `sql_order_clause` leggono la voce |
+| `apps/vendite/db/ordini_repository.py`, `ddt_repository.py`, `resi_repository.py` | Le chiavi del §5.2: numero, ordine e bolla d'origine, le due code dei resi |
+| `apps/vendite/db/vendite_repository.py` | Situazione aperta, backlog, le quattro liste della competenza, i gruppi di un lotto; le colonne nuove in coda alle SELECT e nel `GROUP BY` |
+| `apps/pagamenti/db/pagamenti_repository.py`, `types.py` | Distinte, coda del riconciliatore, incassi da risolvere; la distinta espone `progressivo`, la riga della coda `contabile_anno` e `contabile_progressivo` |
+| Test | `core/tests/db/test_colonna_progressivo.py` (nuovo, senza DB), `vendite/tests/db/test_progressivo_liste_db.py` e `pagamenti/tests/db/test_progressivo_liste_db.py` (nuovi, sul database vero), `pagamenti/tests/db/test_pagamenti_repository_sql.py` (il presidio legge le colonne della voce) |
+| Doc | Catalogo e indice dei building block; i manuali API di ordini, bolle, resi, dei tre cruscotti, dei gruppi di un lotto e degli incassi |
+
+* **Una regola in più rispetto al §5.2:** anche nelle liste di un tipo solo, dopo l'espressione viene il **testo** del numero. I
+  documenti senza progressivo stanno in fondo nei due versi e fra loro si ordinano per il testo, come nelle liste miste (D-PN-7).
+* **Gli spareggi per commessa** delle liste della competenza (`commessa_codice ASC`) seguono i numeri e poi il codice (§5.4).
+* **L'ordinamento di partenza dei gruppi di un lotto:** i falliti in cima, poi tipo, numero e testo, tutti coi vuoti in fondo.
+  Lì il gruppo che non si risolve resta in fondo, come prima.
+* **Gruppi di un lotto:** le tre colonne del riferimento vengono dalla riga da cui viene `riferimento`
+  (`array_agg(… ORDER BY g.riferimento, g.commessa_id)[1]`), quelle della commessa solo se la commessa è una.
+
+**Provato sul database vero** (dbdev, `ZEROERP_TEST_DB_E2E=1`, transazioni annullate):
+
+* nove ordini numerati con una cifra, il decimo dopo l'aumento a due, l'undicesimo col numero scritto da fuori: la lista degli
+  ordini e la situazione aperta li danno 1 … 10 e poi quello da fuori in su, 10 … 1 e ancora quello da fuori in giù. Un test
+  a parte prova che per testo gli stessi ordini non seguono la progressione;
+* tre distinte numerate: in ordine di progressivo nei due versi. ⚠️ La distinta col codice scritto a mano non si costruisce
+  dall'applicazione: lì i vuoti in fondo li provano il building block e gli ordini;
+* ogni altra chiave del §5.2 e del §5.3 eseguita nei due versi, e i tre ordinamenti di partenza della competenza: nessuna
+  colonna mancante.
+
+`ruff` pulito sui file toccati, cancello `mypy` senza rilievi nuovi. Lanciati i test di `pagamenti`, di `vendite/tests/db`, di
+`core/tests/db`, i due servizi dei cruscotti e i presìdi del seed delle liste: 1289 test. Un rosso che non è di questo giro:
+`core/tests/db/test_config_panel_registro_db` (due colonne del pannello di configurazione senza etichetta in `it.json`).
+
+**Non fatto:** la prova a video. Il frontend non cambia, ma un click per lista sull'intestazione del numero resta da fare.

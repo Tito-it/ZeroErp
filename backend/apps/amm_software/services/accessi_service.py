@@ -24,7 +24,7 @@ from apps.core.services.auth_constants import RUOLO_APPLICATIVO
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.list_helpers import validate_enum_param
 from apps.core.services.permissions_cache import invalidate_user
-from apps.core.services.revoca_token import blocca_token_sessioni
+from apps.core.services.revoca_token import blocca_token_sessioni, lucchetto_sessioni
 
 E_CREDENZIALE_NON_TROVATA = "E_CREDENZIALE_NON_TROVATA"
 
@@ -96,7 +96,10 @@ class AccessiService:
     #    ricaricherebbe dallo stato non ancora bloccato.
     def blocca_credenziale(self, auth_user_id: int, motivo: str | None) -> dict[str, Any]:
         self.get_credenziale(auth_user_id)
-        with transaction.atomic():
+        # ⛔ Il lucchetto PRIMA del verbo: il cambio password prende la riga
+        #    dell'utente e poi `config.credenziali`, e nell'ordine opposto i due
+        #    si fermerebbero a vicenda (B-29).
+        with lucchetto_sessioni(auth_user_id):
             self._repo.blocca_credenziale(auth_user_id, motivo)
             blocca_token_sessioni(auth_user_id)
             transaction.on_commit(lambda: invalidate_user(auth_user_id))

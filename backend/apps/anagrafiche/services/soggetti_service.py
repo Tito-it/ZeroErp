@@ -1010,14 +1010,12 @@ class SoggettiService:
     # =================================================================
 
     # Scopo: Il cancello dei FIGLI di un ruolo (contatti, indirizzi, conti):
-    #        `E_ANAG_NOT_FOUND` se il ruolo non esiste o non e' visibile dagli
-    #        emittenti dati (None = tutti). Una risposta sola per i due casi:
-    #        distinguerli direbbe che il ruolo esiste altrove.
-    def richiedi_ruolo_in_perimetro(
-        self, soggetto_ruolo_id: int, emittente_ids: list[int] | None,
-    ) -> None:
+    #        `E_ANAG_NOT_FOUND` se il ruolo non esiste o chi e' in sessione non
+    #        lo vede. Una risposta sola per i due casi: distinguerli direbbe che
+    #        il ruolo esiste altrove.
+    def richiedi_ruolo_in_perimetro(self, soggetto_ruolo_id: int) -> None:
         ErrorManager.require(
-            self._repo.ruolo_in_perimetro(soggetto_ruolo_id, emittente_ids),
+            self._repo.ruolo_in_perimetro(soggetto_ruolo_id),
             code=E_ANAG_NOT_FOUND,
             message="Ruolo non trovato.",
             context={"soggetto_ruolo_id": soggetto_ruolo_id},

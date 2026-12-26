@@ -141,6 +141,10 @@ I tre campi **non** vengono ripuliti dagli spazi: si verifica e si salva la pass
 
 #### Azioni
 
+I passi 1-3 stanno sotto un solo `lucchetto_sessioni` (dal 2026-12-26), che per primi rilegge
+il blocco dell'amministratore (403 `E_CREDENZIALE_BLOCCATA`) e la password: se un reset
+l'ha cambiata dopo la verifica, 400 `E_CHANGE_PASSWORD` e quella nuova non si riscrive.
+
 1. Rilegge l'identita' della veste del JWT corrente (`identita_id` del claim): se nel
    frattempo e' stata revocata, 401 `E_IDENTITA_NON_ATTIVA` **prima** di toccare la
    password

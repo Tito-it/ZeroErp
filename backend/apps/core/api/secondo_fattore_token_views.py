@@ -165,6 +165,7 @@ class AuditSecondoFattoreTokenView(APIView):
             porta=self.porta,
             digest=digest,
             provenienza=provenienza,
+            impronta=sfida.impronta,
             django_request=django_request,
             secondo_fattore=prova.tipo,
         )

@@ -31,6 +31,8 @@ Indice test eseguiti:
 6) ParameterOverridesDbTests.test_lettura_facoltativa_di_un_codice_non_dichiarato
 7) ParameterOverridesDbTests.test_parametro_per_tutti_non_si_personalizza
 8) ParameterOverridesDbTests.test_valore_fuori_forma_non_si_salva
+9) ParameterOverridesDbTests.test_la_soglia_si_riconosce_e_la_ferma_il_db (S-2)
+10) ParameterOverridesDbTests.test_la_lista_per_codice_e_per_utente (S-2, D-VS-8)
 """
 
 from __future__ import annotations
@@ -43,7 +45,11 @@ from django.db import DatabaseError, IntegrityError, connection, transaction
 from apps.core.db.parameter_repository import ParameterRepository
 from apps.core.services.db_error_fields import db_error_code, diagnostica_db
 from apps.core.tests._helpers.parametro_di_prova import crea_parametro_di_prova
-from apps.core.tests.db_e2e import richiedi_db_provvisto
+from apps.core.tests.db_e2e import (
+    apri_operatore_costruito,
+    apri_super_admin_costruito,
+    richiedi_db_provvisto,
+)
 
 _CODICE_INESISTENTE = "ZZ_PARAMETRO_CHE_NON_ESISTE_TEST"
 _CODICE_DI_PROVA = "ZZ_TEST_PARAMETRI_PURI"
@@ -226,3 +232,42 @@ class ParameterOverridesDbTests(unittest.TestCase):
             # Lo stesso parametro accetta il valore nella forma giusta.
             self.assertIsNotNone(ParameterRepository().upsert_user_override(code, uid, "7"))
         self._nel_mondo(azione, tipo_valore="INTERO_POSITIVO", default_value="15")
+
+    # Scopo: ⭐ S-2 — il flag si legge dal codice e dall'id di un override, e la
+    # regola e' del DB: l'operatore non scrive ne' toglie il proprio override di
+    # una soglia, l'amministratore si'. La soglia e' un parametro del seed (il
+    # flag e' contratto): l'app non puo' spostarlo su uno di prova.
+    def test_la_soglia_si_riconosce_e_la_ferma_il_db(self):
+        soglia = "VENDITE_MAX_SCONTO_PCT"
+
+        def azione(cur, _param_id, libero, _uid):
+            repo = ParameterRepository()
+            self.assertTrue(repo.e_soglia_autorizzazione(soglia))
+            self.assertFalse(repo.e_soglia_autorizzazione(libero))
+            self.assertFalse(repo.e_soglia_autorizzazione(_CODICE_INESISTENTE))
+
+            operatore = apri_operatore_costruito(cur)
+            with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+                repo.upsert_user_override(soglia, operatore, "100")
+            self.assertEqual(db_error_code(ctx.exception), "E_PERMESSO_NEGATO")
+            id_libero = repo.upsert_user_override(libero, operatore, "suo")
+            self.assertFalse(repo.e_override_di_soglia(id_libero))
+
+            apri_super_admin_costruito(cur, etichetta="soglia admin")
+            id_soglia = repo.upsert_user_override(soglia, operatore, "7")
+            self.assertTrue(repo.e_override_di_soglia(id_soglia))
+            self.assertTrue(repo.delete_user_override(id_soglia, operatore))
+        self._nel_mondo(azione)
+
+    # Scopo: la riga che il drawer legge per l'utente scelto: il solo parametro
+    # del codice, col valore e l'id dell'override di QUELL'utente.
+    def test_la_lista_per_codice_e_per_utente(self):
+        def azione(cur, _param_id, code, uid):
+            apri_super_admin_costruito(cur, etichetta="lista soglie")
+            repo = ParameterRepository()
+            override_id = repo.upsert_user_override(code, uid, "suo")
+            righe, totale = repo.list_for_user(uid, [], None, code=code, limit=25, offset=0)
+            self.assertEqual((totale, [r["code"] for r in righe]), (1, [code]))
+            self.assertEqual((righe[0]["user_value"], righe[0]["user_override_id"]), ("suo", override_id))
+            self.assertIs(righe[0]["soglia_autorizzazione"], False)
+        self._nel_mondo(azione)

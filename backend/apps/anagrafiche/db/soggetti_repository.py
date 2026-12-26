@@ -1153,38 +1153,26 @@ class SoggettiRepository:
             cursor.execute(sql, [soggetto_id, emittente_ids, emittente_ids])
             return rows_to_list(cursor)
 
-    # Scopo: Il ruolo esiste, e chi vede gli emittenti dati puo' vederne i figli
-    #        (contatti, indirizzi, conti)? Conta per il ruolo CL, visibile se lo
-    #        e' un suo BILLING ACCOUNT; gli altri ruoli si vedono da ogni azienda.
+    # Scopo: Il ruolo esiste, e chi e' in sessione puo' vederne i figli
+    #        (contatti, indirizzi, conti)? La regola e' del DB, la stessa delle
+    #        policy (`script.fn_ruolo_in_perimetro`): il ruolo cliente si vede se
+    #        lo e' un suo BILLING ACCOUNT, anche prima che nasca il cliente; gli
+    #        altri ruoli da ogni azienda.
     # ⛔ Non `_RUOLO_CL_SCOPE_SQL`, che chiede la riga `clienti`: nella fase del
-    #    preventivo il ruolo ha il conto e il cliente non c'e' ancora, e chi
-    #    scrive il preventivo ne legge gli indirizzi. E' la regola delle istanze
-    #    (`istanze_utility_repository._SCOPE_EMITTENTE_SQL`), sul ruolo.
-    # ⚠️ Il ramo `IS NULL` dice che chi non ha restrizioni vede anche il ruolo CL
-    #    senza conto, che la EXISTS da sola escluderebbe.
-    def ruolo_in_perimetro(
-        self, soggetto_ruolo_id: int, emittente_ids: list[int] | None,
-    ) -> bool:
+    #    preventivo non c'e' ancora, e chi scrive il preventivo legge gli
+    #    indirizzi del ruolo.
+    # ⚠️ L'esistenza si chiede qui: su un ruolo che non c'e' la funzione risponde
+    #    «si'», perche' non ha niente da nascondere.
+    def ruolo_in_perimetro(self, soggetto_ruolo_id: int) -> bool:
         sql = """
-            SELECT 1
+            SELECT script.fn_ruolo_in_perimetro(sr.id)
               FROM anagrafiche.soggetti_ruoli sr
-              JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
              WHERE sr.id = %s
-               AND (
-                    %s::bigint[] IS NULL
-                 OR tr.codice_interno != 'CL'
-                 OR EXISTS (
-                      SELECT 1
-                        FROM anagrafiche.billing_account ba
-                       WHERE ba.soggetto_ruolo_id = sr.id
-                         AND script.fn_scope_ef_perimetro(
-                               %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
-                    )
-               )
         """
         with connection.cursor() as cursor:
-            cursor.execute(sql, [soggetto_ruolo_id, emittente_ids, emittente_ids])
-            return cursor.fetchone() is not None
+            cursor.execute(sql, [soggetto_ruolo_id])
+            row = cursor.fetchone()
+        return bool(row and row[0])
 
     # Scopo: Lookup ricco per la selezione contesto pratica — una riga per
     #        soggetto_ruolo + una riga "senza ruolo" per i soggetti privi di

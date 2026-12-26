@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -941,6 +941,33 @@ della veste e dell'identita', da cui leggono anche le policy e i permessi
 * I trigger DB e le policy RLS leggono i GUC per risalire all'utente,
   alla sua veste e al suo SR. Il contratto dei GUC e' centralizzato in
   una scheda dedicata: [Contratto GUC app.*](/guide/contratto-guc-app).
+
+### 6.5 Una modifica che tocca un'altra azienda
+
+Alcuni dati sono comuni a tutte le aziende: il soggetto, l'articolo, la distinta. Chi li modifica dalla propria azienda
+puo' toccare anche il lavoro di un'altra, che non vede. La regola distingue tre casi:
+
+| La modifica… | Che cosa succede | Esempio |
+| --- | --- | --- |
+| renderebbe **sbagliato** un dato di un'azienda fuori dal perimetro | e' rifiutata, con un messaggio generico | la natura nuova vieta un indirizzo che il soggetto ha come cliente di un'altra azienda |
+| lascerebbe all'altra azienda solo qualcosa **da completare** | passa, e non dice niente | la natura nuova chiede un indirizzo che a quel cliente manca |
+| non tocca le altre aziende | passa | il telefono del proprio fornitore |
+
+Un dato condiviso non e' quindi bloccato perche' e' condiviso: conta l'effetto della modifica sull'altra azienda.
+
+**Che cosa legge chi e' fermato.** Che la modifica non e' possibile dal suo profilo e che deve rivolgersi a un
+amministratore. Il messaggio non dice che c'entra un'altra azienda, ne' quale, ne' quanti dati la fermano o di che tipo:
+gia' sapere che quel soggetto e' cliente di qualcun altro e' un'informazione che non gli spetta. Vale per tutto cio'
+che arriva al client: la frase, il codice dell'errore, i valori e il dettaglio.
+
+**Chi la fa.** Chi ha nel perimetro tutte le aziende coinvolte, oppure il `SUPER_ADMIN`. A loro il motivo arriva
+completo, perche' devono sapere che cosa correggere. Il rifiuto non sparisce: prima si sistema il dato, poi si fa la
+modifica.
+
+**Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.
+
+⚠️ Alcuni rifiuti nati prima di questa regola (Tid, 26 dicembre 2026) dicono ancora quanti dati di altre aziende
+fermano la modifica, o che si tratta di un'altra azienda.
 
 ---
 

@@ -136,7 +136,7 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
          richiesta: per il portale decide il DB, e una porta sconosciuta o
          spenta risponde `E_PORTA_NON_TROVATA`);
       2. solleva VesteNonAttivaError se l'elenco e' vuoto;
-      3. consegna `{"vesti": [...]}`: nessun token.
+      3. consegna alla view `{"vesti": [...], "impronta": ...}`: nessun token.
 
     ⭐ Dal 2026-11-28 (B5) il serializer non emette piu' token: con piu' vesti
     sulla stessa porta la sessione non si apre finche' la persona non sceglie
@@ -186,7 +186,12 @@ class MultiVesteTokenSerializer(SidTokenObtainPairSerializer):
         )
         if not vesti:
             raise VesteNonAttivaError()
-        return {"vesti": vesti}
+        # L'impronta della password VERIFICATA, dall'oggetto che `authenticate`
+        # ha appena controllato (e di cui puo' aver aggiornato l'hash): chi apre
+        # la sessione la confronta con quella a DB (B-29). ⛔ Non si rilegge
+        # qui: una password cambiata in questo istante passerebbe per buona.
+        # Resta fra serializer e view, che costruisce da se' la risposta.
+        return {"vesti": vesti, "impronta": self.user.get_session_auth_hash()}
 
 
 # Scopo: Il campo d'ingresso delle porte per email: `CharField` (spazi ai bordi

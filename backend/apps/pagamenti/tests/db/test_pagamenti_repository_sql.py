@@ -41,6 +41,7 @@ from unittest import TestCase
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from apps.core.db._helpers import ColonnaOrdinamento
 from apps.core.services.error_manager import ServiceError
 from apps.pagamenti.db import pagamenti_repository as repo_mod
 from apps.pagamenti.db.pagamenti_repository import (
@@ -280,6 +281,13 @@ def _nomi_esposti(frammento_sql: str) -> set[str]:
     return {n.lower() for n in alias | nude}
 
 
+# Le colonne che una voce di whitelist legge: il suo nome, o — per una
+# `ColonnaOrdinamento` (il codice della distinta ordina per anno e progressivo,
+# BB `colonna_progressivo`) — tutte quelle che l'espressione nomina.
+def _colonne_lette(voce: str) -> tuple[str, ...]:
+    return voce.colonne if isinstance(voce, ColonnaOrdinamento) else (voce,)
+
+
 class OrdinamentiDichiaratiTests(TestCase):
     """🔴 Ogni colonna che il contratto dichiara ordinabile deve ESISTERE.
 
@@ -296,7 +304,10 @@ class OrdinamentiDichiaratiTests(TestCase):
             repo_mod._TOTALI_LATERAL
         )
         mancanti = sorted(
-            col for col in DISTINTE_SORT_COLUMNS.values() if col not in esposti
+            col
+            for voce in DISTINTE_SORT_COLUMNS.values()
+            for col in _colonne_lette(voce)
+            if col not in esposti
         )
         self.assertEqual(mancanti, [], "colonne dichiarate ordinabili e assenti")
 
@@ -304,7 +315,10 @@ class OrdinamentiDichiaratiTests(TestCase):
     def test_le_colonne_della_coda_esistono(self):
         esposti = _nomi_esposti(repo_mod._RIGA_CODA_SELECT)
         mancanti = sorted(
-            col for col in RIGHE_SORT_COLUMNS.values() if col not in esposti
+            col
+            for voce in RIGHE_SORT_COLUMNS.values()
+            for col in _colonne_lette(voce)
+            if col not in esposti
         )
         self.assertEqual(mancanti, [], "colonne dichiarate ordinabili e assenti")
 

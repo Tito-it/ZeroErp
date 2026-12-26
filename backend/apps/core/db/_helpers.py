@@ -644,6 +644,7 @@ def sql_order_direction(
     *,
     default_desc: bool = False,
     vuoto_massimo: bool = False,
+    vuoti_in_fondo: bool = False,
 ) -> str:
     """Clausola di direzione ORDER BY con **NULL ordinato come valore MINIMO**.
 
@@ -660,6 +661,16 @@ def sql_order_direction(
     tipo: fino a quel giorno l'eccezione era `COALESCE(col, 'infinity')`
     scritta a mano nelle whitelist (decisione di Tid del 2026-08-01), e le
     whitelist che se ne dimenticavano ordinavano il vuoto al contrario.
+
+    ⭐ **`vuoti_in_fondo=True`: il NULL in FONDO NEI DUE VERSI** —
+    `'ASC NULLS LAST'` / `'DESC NULLS LAST'` (D-PN-3, Tid 2026-12-24,
+    brief-db-progressivo-numerico-sui-documenti §5.1). E' la colonna il cui
+    vuoto non e' ne' il minimo ne' il massimo: «questa riga non sta
+    nell'ordine» (un documento che il registro non ha numerato). Lo dichiara
+    la VOCE della whitelist (`ColonnaOrdinamento`), non il catalogo: e' una
+    proprieta' dell'espressione, non una scelta di chi configura la lista.
+    Passa da `sql_order_direction_lista`; se una voce cosi' e' anche
+    dichiarata «vuoto come massimo» dal catalogo, vince la voce.
 
     **Perche' i NULLS espliciti** (decisione Tid 2026-07-19): i default
     PostgreSQL sono l'opposto (ASC -> NULLS LAST, DESC -> NULLS FIRST), quindi
@@ -694,6 +705,8 @@ def sql_order_direction(
         raise ValueError("order_dir_invalid")
     indicata = (order_dir or "").strip().lower()
     is_desc = (indicata or ("desc" if default_desc else "asc")) == "desc"
+    if vuoti_in_fondo:
+        return "DESC NULLS LAST" if is_desc else "ASC NULLS LAST"
     if vuoto_massimo:
         return "DESC NULLS FIRST" if is_desc else "ASC NULLS LAST"
     return "DESC NULLS LAST" if is_desc else "ASC NULLS FIRST"
@@ -789,6 +802,137 @@ def colonne_identita(*colonne: str) -> dict[str, str]:
     return {c: c for c in colonne}
 
 
+class ColonnaOrdinamento(str):
+    """Una voce di whitelist che non e' «una colonna, col vuoto dove starebbe
+    lo zero». E' una stringa (l'espressione SQL) che porta con se':
+
+    - `vuoti_in_fondo`: i suoi NULL stanno in fondo nei due versi
+      (`sql_order_direction(vuoti_in_fondo=True)`);
+    - `prima` / `dopo`: i termini che ordinano prima e dopo di lei, col VERSO
+      chiesto per lei e i vuoti della regola generale. Una voce cosi' e' «a
+      piu' termini» e la scrive `sql_colonna_ordinata`;
+    - `colonne`: i nomi delle colonne che l'espressione e i suoi termini
+      leggono, per i presidi («ogni colonna ordinabile esiste nella SELECT»).
+
+    ⭐ Resta una `str`: le whitelist restano `dict[str, str]`, e chi ne legge le
+    sole chiavi (`parametri_ordinamento`, i validatori, il presidio del seed)
+    non cambia.
+
+    ⛔ **Una voce a piu' termini non si interpola a mano**: in una f-string
+    (`f"ORDER BY {col} {direzione}"`) o in un `%s` e' `RuntimeError`. Senza,
+    ordinerebbe per il solo termine centrale e nessun errore lo direbbe. La
+    voce a un termine si interpola come ogni stringa.
+
+    Regola del 2 (ok Tid 2026-12-26, brief-db-progressivo-numerico-sui-
+    documenti §15.2): la fabbrica che la usa e' `colonna_progressivo`.
+    """
+
+    vuoti_in_fondo: bool
+    prima: tuple[str, ...]
+    dopo: tuple[str, ...]
+    colonne: tuple[str, ...]
+
+    def __new__(
+        cls,
+        espressione: str,
+        *,
+        vuoti_in_fondo: bool = False,
+        prima: tuple[str, ...] = (),
+        dopo: tuple[str, ...] = (),
+        colonne: tuple[str, ...] = (),
+    ) -> ColonnaOrdinamento:
+        voce = super().__new__(cls, espressione)
+        voce.vuoti_in_fondo = vuoti_in_fondo
+        voce.prima = tuple(prima)
+        voce.dopo = tuple(dopo)
+        voce.colonne = tuple(colonne)
+        return voce
+
+    @property
+    def espressione(self) -> str:
+        """Il termine centrale, come stringa nuda."""
+        return str.__str__(self)
+
+    @property
+    def a_piu_termini(self) -> bool:
+        return bool(self.prima or self.dopo)
+
+    def _rifiuta_se_a_piu_termini(self) -> None:
+        if self.a_piu_termini:
+            raise RuntimeError(
+                "ColonnaOrdinamento a piu' termini interpolata a mano: "
+                "l'ORDER BY si compone con `sql_colonna_ordinata(colonna, direzione)`"
+            )
+
+    def __format__(self, format_spec: str) -> str:
+        self._rifiuta_se_a_piu_termini()
+        return str.__format__(self, format_spec)
+
+    def __str__(self) -> str:
+        self._rifiuta_se_a_piu_termini()
+        return str.__str__(self)
+
+
+def sql_colonna_ordinata(colonna: str, direzione: str) -> str:
+    """`<colonna> <direzione>`, o i piu' termini di una `ColonnaOrdinamento`.
+
+    `direzione` e' l'uscita di `sql_order_direction_lista` per quella colonna
+    (o un letterale del codice, per uno spareggio di raggruppamento). I
+    termini `prima` e `dopo` prendono lo stesso VERSO, coi vuoti della regola
+    generale (il minimo): «il verso chiesto vale per tutti i termini» (D-PN-9).
+
+    ⭐ E' il modo di scrivere il termine primario di ogni `ORDER BY` composto a
+    mano la cui whitelist puo' avere voci a piu' termini; `sql_order_clause`
+    passa di qui.
+    """
+    if not isinstance(colonna, ColonnaOrdinamento) or not colonna.a_piu_termini:
+        return f"{colonna} {direzione}"
+    generale = sql_order_direction(sql_tiebreak_direction(direzione))
+    return ", ".join([
+        *(f"{termine} {generale}" for termine in colonna.prima),
+        f"{colonna.espressione} {direzione}",
+        *(f"{termine} {generale}" for termine in colonna.dopo),
+    ])
+
+
+def colonna_progressivo(
+    *,
+    anno: str,
+    progressivo: str,
+    serie: str | None = None,
+    tipo: str | None = None,
+    testo: str | None = None,
+) -> ColonnaOrdinamento:
+    """La voce di whitelist di una colonna che mostra il NUMERO di un documento
+    numerato su un registro: ordina per anno, serie e progressivo, non per il
+    testo (brief-db-progressivo-numerico-sui-documenti §5.1).
+
+    Gli argomenti sono i nomi delle colonne, come la query li vede (con
+    l'alias, o nudi dove l'`ORDER BY` si applica fuori dalla query):
+
+    - `anno`, `progressivo`: sempre;
+    - `serie`: solo dove il documento ce l'ha (ordine, bolla, liste miste);
+    - `testo`: il numero scritto. Ordina fra loro i documenti SENZA
+      progressivo (numero dato da fuori, documenti di prima dei registri,
+      famiglie senza registro), che stanno in fondo nei due versi (D-PN-3);
+    - `tipo`: nelle liste che mescolano famiglie (`area`, `tipo_gruppo`),
+      ordina per prima cosa (D-PN-7).
+
+    ⚠️ Il `CASE` serve: un `ROW` con dentro dei NULL per PostgreSQL non e'
+    NULL, e senza i documenti non numerati uscirebbero PRIMI nel verso
+    decrescente. Per questo anche tipo e testo sono termini a parte e non
+    campi del `ROW`.
+    """
+    campi = [anno, *([f"COALESCE({serie}, '')"] if serie else []), progressivo]
+    return ColonnaOrdinamento(
+        f"CASE WHEN {progressivo} IS NOT NULL THEN ROW({', '.join(campi)}) END",
+        vuoti_in_fondo=True,
+        prima=(tipo,) if tipo else (),
+        dopo=(testo,) if testo else (),
+        colonne=tuple(c for c in (tipo, anno, serie, progressivo, testo) if c),
+    )
+
+
 def colonna_ordinamento(order_by: str | None, colonne: Mapping[str, str]) -> str | None:
     """La COLONNA di una lista per la chiave `order_by` chiesta dal client.
 
@@ -878,6 +1022,10 @@ def sql_order_direction_lista(
     guardavano la chiave chiesta e non la colonna risolta, e ignoravano la
     precedenza del default. `sql_order_clause` ora passa di qui.
 
+    ⭐ **Una voce `ColonnaOrdinamento` coi `vuoti_in_fondo`** risponde
+    `'ASC NULLS LAST'` / `'DESC NULLS LAST'` (2026-12-26): vale per la colonna
+    chiesta e per un `default` che sia quella voce.
+
     ⭐ **Dove va il vuoto lo dice il catalogo della lista** (2026-11-24,
     brief-db-lista-colonna-vuoto-in-ordine): sulla colonna che la lista della
     richiesta dichiara `vuoto_ordinato_come_massimo` il vuoto va come il
@@ -892,6 +1040,7 @@ def sql_order_direction_lista(
         return sql_order_direction(
             order_dir, default_desc=default_desc,
             vuoto_massimo=_default_vuoto_massimo(default, colonne),
+            vuoti_in_fondo=_vuoti_in_fondo(default),
         )
     assert order_by is not None
     order_by = order_by.strip()
@@ -902,7 +1051,15 @@ def sql_order_direction_lista(
     return sql_order_direction(
         order_dir, default_desc=verso_desc and default_desc,
         vuoto_massimo=vuoto_come_massimo(order_by),
+        vuoti_in_fondo=_vuoti_in_fondo(colonna),
     )
+
+
+# Scopo: la voce dichiara i vuoti in fondo nei due versi? Solo una
+#        `ColonnaOrdinamento` lo sa dire; una stringa nuda segue la regola
+#        generale.
+def _vuoti_in_fondo(colonna: str | None) -> bool:
+    return isinstance(colonna, ColonnaOrdinamento) and colonna.vuoti_in_fondo
 
 
 # Scopo: il `default` di una lista ordina il vuoto come il MASSIMO? Lo dice la
@@ -989,6 +1146,10 @@ def sql_order_clause(
     sbaglia il risultato, ma e' una clausola che dice due volte la stessa cosa
     e nasconde alla lettura qual e' l'ordinamento vero.
 
+    ⭐ **Una voce a piu' termini** (`ColonnaOrdinamento` con `prima`/`dopo`, es.
+    `colonna_progressivo`) esce con tutti i suoi termini, e lo spareggio dopo:
+    la scrive `sql_colonna_ordinata`.
+
     ⛔ **Un `order_by` INDICATO e fuori whitelist e' un 400, in ogni lista**
     (`colonna_ordinamento`, decisione Tid 2026-10-20, brief-be-verifica-
     documentazione-api §A1). Fino a quel giorno il flag
@@ -1026,8 +1187,11 @@ def sql_order_clause(
     #    al massimo scrive uno spareggio in piu' su una colonna che il tiebreak
     #    non e' davvero — cioe' sbaglia sempre dalla parte innocua.
     if colonna.strip() == tiebreak.strip():
-        return f"{colonna} {direzione}"
-    return f"{colonna} {direzione}, {tiebreak} {sql_tiebreak_direction(direzione)}"
+        return sql_colonna_ordinata(colonna, direzione)
+    return (
+        f"{sql_colonna_ordinata(colonna, direzione)}, "
+        f"{tiebreak} {sql_tiebreak_direction(direzione)}"
+    )
 
 
 def extract_paginated(cursor) -> tuple[list[dict[str, Any]], int]:

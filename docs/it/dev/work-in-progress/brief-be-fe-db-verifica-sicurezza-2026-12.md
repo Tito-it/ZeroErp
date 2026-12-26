@@ -2,31 +2,33 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte il BE/FE**: per primi i quattro test di §6.12 e il censimento di §6.13, poi S-2 (§6.8), B-29 (§6.10) e L-2 (§6.11). La metà DB di S-2, S-10 e B-29 è applicata su dbdev, con i
-pgTAP verdi e la doc rigenerata (Tid, 2026-12-25). Le tre letture del §6 sono fatte (§6.11). L-1 (D-VS-9, §6.12)
-è applicata, coi pgTAP verdi e la doc rigenerata (Tid, 2026-12-25), e committata su `dev/db-tid`: **la CI del backend è rossa
-sui quattro test finché il BE non li adegua**. S-5 in RLS (§6.13) è applicata su dbdev e sullo scratch, coi pgTAP verdi (Tid, 2026-12-26). I rilievi
-bassi sono chiusi nel codice BE/FE (§4.1). Medi e bassi sono verificati (`/verifica`) e committati
-su `dev/backend-tid` il 2026-12-25.
-Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 e D-VS-12 il 2026-12-26.
+**Riparte il DB** con la richiesta di §6.14 (D-VS-13 e D-VS-14 decise) e la larghezza della colonna «Codice» (riga 4d); il collaudo a video è fatto. La metà
+BE/FE è scritta e provata (2026-12-26): i quattro test di §6.12, il censimento di §6.13, S-2, B-29 e L-2 (§6.14).
+La metà DB è applicata su dbdev, coi pgTAP verdi e la doc rigenerata.
+Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 2026-12-26.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | il commit di S-1, S-1b, S-3 … S-11, B-16 e B-26, dopo la revisione (2026-12-25; ciò che non è provato è detto nei singoli rilievi) | §3 | — |
-| 2 | Tid | ricaricare il backend di sviluppo | — | — |
+| 2 | ✅ | ricaricare il backend di sviluppo (2026-12-26) | — | — |
 | 3a | ✅ | la metà DB di S-2, S-10 e B-29: `20261224-84 … -92` e `20261225-10` applicati, pgTAP verdi, `/verifica-db` fatta, doc rigenerata (2026-12-25) | §6.8 … §6.10 | — |
 | 3b | ✅ | S-5 in RLS: `/verifica-db` fatta, `20261226-01 … -20` e i due CSV applicati, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §6.13 | — |
-| 3f | BE/FE | S-5 in RLS: censire i lettori dei figli del ruolo, e i test sul database vero | §6.13 | — |
+| 3f | ✅ | S-5 in RLS: il censimento dei lettori e i test sul database vero (2026-12-26). Ne esce la riga 3g | §6.14 | — |
+| 3g | DB | gli indirizzi mancanti del cambio di natura sono falsi su un ruolo cliente che chi chiede non vede | §6.14 | — |
 | 3e | DB | il nome dei file dei template (§6, punto 6) | §6 | — |
 | 3c | ✅ | L-1: `20261225-11 … -13` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-25) | §6.12 | — |
-| 3d | BE | L-1: quattro test sul database vero scrivono registri che l'app non scrive più; entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
-| 4 | BE/FE | S-2, B-29 e L-2 (D-VS-10) | §6.8, §6.10, §6.11 | — |
+| 3d | ✅ | L-1: i quattro test scrivono i registri con la fixture del DB (2026-12-26); entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
+| 4 | ✅ | S-2, B-29 e L-2 (D-VS-10), 2026-12-26 | §6.14 | — |
+| 4b | ✅ | a video: il drawer dei parametri, da amministratore e da operatore; tutto a posto (Tid, 2026-12-26) | §6.14 | — |
+| 4d | DB | dal collaudo (Tid, 2026-12-26): nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | — | — |
+| 4c | ✅ | la `/verifica` in un'altra sessione e il commit della metà BE/FE (2026-12-26) | §6.14 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
 | 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente.
+**Da committare:** niente. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
+`brief-db-progressivo-numerico-sui-documenti` (`pagamenti_repository.py` porta modifiche di tutti e due).
 
 > **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
 > [brief-be-fe-sicurezza-header-token-mfa](../work-done/2026/brief-be-fe-sicurezza-header-token-mfa.md)
@@ -149,7 +151,7 @@ perché l'override per utente è previsto. Manca **chi** lo può scrivere: un pa
 soglia di autorizzazione non lo scrive l'interessato. La forma è D-VS-1; la regola va
 nel DB oltre che nella view, come ogni permesso dei domini nuovi.
 
-**Metà DB applicata il 2026-12-25**: §6.8. **Resta** il BE/FE.
+**Metà DB applicata il 2026-12-25**: §6.8. **BE/FE fatto il 2026-12-26**: §6.14.
 
 ### S-3 — La revoca non è atomica rispetto al rinnovo del refresh ✅
 
@@ -174,7 +176,7 @@ riga dell'utente (`lucchetto_sessioni`); la sessione finisce 12 ore dopo il logi
 un refresh già ruotato che torna dopo più di 10 secondi chiude la sessione (`RIUSO_REFRESH`).
 Trovato nel farlo: la revoca per veste non vedeva una sessione mai rinnovata, perché il registro dei
 token teneva la forma senza veste; corretto. Test sul DB vero in `test_sessione_fine_e_riuso_db`.
-**Non provato**: la fila fra due connessioni reali, solo la presenza del lucchetto. **Resta** B-29.
+La fila fra due connessioni reali è provata dal 2026-12-26, con B-29 (§6.14).
 
 **Revisione del 2026-12-25 (`/verifica`).** La riga di audit (`session_audit_service._log_event`) inghiotte
 i suoi errori, e ora gira dentro il lucchetto: un INSERT fallito lasciava la transazione guasta e si
@@ -341,7 +343,7 @@ L'esito di ogni altro rilievo è nel §4.1.
 | --- | --- |
 | ✅ Corretti | B-14, B-9, B-4, B-3, B-24, B-30, B-10, B-15, B-20, B-27, B-6, B-17 |
 | ✅ Detti in guida | B-8, B-11, B-28 |
-| DB fatto (§6.10), tocca al BE | B-29 |
+| ✅ Corretto il 2026-12-26 (§6.10, §6.14) | B-29 |
 | Non si correggono | B-1, B-2, B-5, B-7, B-12, B-13, B-18, B-19, B-21, B-22, B-23, B-25 |
 
 **Che cosa fa ora il codice**
@@ -626,7 +628,7 @@ la pagina API che dichiara l'area. Prima si censisce chi le chiama.
 - [x] i tre changeSet, le altre due sedi della postura, i pgTAP, la doc (2026-12-25)
 - [x] prova in `ROLLBACK` sullo scratch e, come app, su un clone usa e getta (2026-12-25)
 - [x] `/verifica-db`, apply su dbdev, pgTAP verdi, doc rigenerata (Tid, 2026-12-25)
-- [ ] i quattro test del BE
+- [x] i quattro test del BE (2026-12-26)
 
 | ChangeSet | Che cosa fa |
 | --- | --- |
@@ -700,7 +702,7 @@ su questi: i due lavori entrano insieme in `Tito-dev`.
 - [x] revisione, `/verifica-db` (2026-12-26): due lettori sfuggiti, corretti nella `-08`
 - [x] apply su dbdev e sullo scratch, pgTAP verdi (Tid, 2026-12-26)
 - [x] doc rigenerata (Tid, 2026-12-26)
-- [ ] il BE censisce i suoi lettori
+- [x] il BE censisce i suoi lettori (2026-12-26, §6.14)
 
 **La regola** è quella del BE (`ruolo_in_perimetro`): la riga di un ruolo cliente si vede e si scrive se è visibile un suo
 billing account; gli altri ruoli, e i contatti del solo soggetto, da ogni azienda. Vale per `anagrafiche.contatti`,
@@ -786,6 +788,94 @@ file di `db/pgtap/` cambiati in questo giro; poi `rls/test-rls-viste-security-in
    `soggetti_ruoli_conti_bancari` ha la row security spenta. Il loro cancello resta necessario: i conti delle aziende si
    vedono da tutte.
 4. **Facoltativo**: `ruolo_in_perimetro` può chiedere a `script.fn_ruolo_in_perimetro` invece di riscrivere la regola.
+
+### 6.14 La metà BE/FE del 2026-12-26: fatto, e una richiesta al DB
+
+**S-2.** `POST` e `DELETE` dell'override con `scope=user`: su una soglia, o per un altro utente (`django_user_id`,
+D-VS-8), serve un amministratore, altrimenti 403 `E_PERMISSION_DENIED`. `GET settings/` accetta `django_user_id` (admin) e
+`code`: è la riga che il drawer legge per l'utente scelto. Nel drawer chi amministra sceglie l'operatore, ne vede la
+catena, il valore e lo può togliere; a chi non amministra una soglia si apre in sola consultazione, e il menu di riga non
+offre di rimuoverla.
+
+**B-29.** `apri_sessione` emette sotto `lucchetto_sessioni`, dopo aver riletto blocco e password; il rinnovo rilegge il
+blocco; il cambio password sta tutto sotto un lucchetto. Oltre la richiesta di §6.10:
+
+* l'impronta è quella dell'oggetto appena autenticato, non una rilettura: una password cambiata in quell'istante passerebbe
+  per buona;
+* l'accesso riuscito si chiude **fuori** dal lucchetto, e `blocca_credenziale` prende il lucchetto **prima** del verbo: le
+  righe `auth_user` e `config.credenziali` si prendono in un ordine solo, o due gesti si fermano a vicenda;
+* un reset arrivato durante un cambio password ferma il cambio: chi conosceva la password di prima non riscrive la nuova.
+
+**L-2.** `audit-log` e `job-runs` sono `AdminAPIView`. Chi le chiama: nessuna schermata, solo
+`smoke-test-tracciamento.sh`, che ora dichiara di volere un SUPER_ADMIN.
+
+**Il censimento di §6.13.** Letti tutti i lettori applicativi delle tre tabelle e delle loro viste:
+
+| Lettore | Esito |
+| --- | --- |
+| rotte `ruoli/<id>/…` (contatti, indirizzi, conti) | non dipendono: il cancello `FigliDelRuoloAPIView` viene prima. La regola ora la chiede al DB (`script.fn_ruolo_in_perimetro`), la copia SQL è ritirata |
+| `assign_ruolo` | non dipende: il ruolo cliente lo rifiuta già |
+| canali d'incasso (`pagamenti_repository`, `enti_incasso_service`) | non dipendono: i conti sono di ruoli delle nostre aziende. Corretti i due commenti |
+| indirizzi dei documenti (`_indirizzi_repo_mixin`) | non dipende: `LEFT JOIN`, su una riga nascosta manca la sola etichetta del tipo d'origine |
+| invito al portale, viste di dettaglio del ruolo | non dipendono: partono da un ruolo che chi chiede vede |
+| ⛔ `indirizzi_obbligatori_mancanti` (cambio di natura) | **si rompe**: qui sotto |
+
+#### Richiesta al DB: gli indirizzi mancanti di un ruolo che non si vede
+
+`anagrafiche.fn_indirizzi_obbligatori_mancanti_ruolo` è `SECURITY INVOKER` e cerca gli indirizzi con un `NOT EXISTS` su
+`anagrafiche.indirizzi`: sotto RLS «non lo vedo» diventa «manca». La chiama
+`fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli`, cioè il form del cambio di natura.
+
+Provato come `zeroerp_app`, in transazione annullata: un cliente dell'azienda B, coi suoi indirizzi completi. All'operatore
+di B la funzione risponde «nessuno»; a quello di A risponde che al ruolo cliente manca `FATT`. Il form chiede un indirizzo
+che c'è già, e la scrittura su quel ruolo il database la rifiuta. Classe B: l'operatore è fermo su un messaggio falso.
+
+**D-VS-13 (decisa da Tid il 2026-12-26): (b).** Il cambio di natura giudica gli indirizzi obbligatori dei soli ruoli che chi
+agisce vede. Degli altri non dice niente e non si ferma: anche un messaggio senza il nome dell'azienda direbbe all'operatore
+che quel soggetto è cliente di qualcun altro. Se a quel cliente l'indirizzo manca davvero, lo completa chi lo gestisce.
+
+Che cosa cambia, in due sedi che devono restare d'accordo (ciò che il form chiede è ciò che il salvataggio pretende):
+
+| Sede | Oggi | Deve |
+| --- | --- | --- |
+| `anagrafiche.fn_indirizzi_obbligatori_mancanti_soggetto_e_ruoli` (il form) | scorre tutti i ruoli del soggetto | saltare quelli per cui `script.fn_ruolo_in_perimetro` è falsa |
+| `anagrafiche.trgfn_soggetti_guard_obbligatori_ruoli` (il commit) | `SECURITY DEFINER`, giudica tutti i ruoli: se l'indirizzo manca davvero, ferma l'operatore di A | saltare gli stessi ruoli |
+
+* `fn_indirizzi_obbligatori_mancanti_ruolo` resta com'è: non serve più renderla `SECURITY DEFINER`.
+* ⚠️ `fn_ruolo_in_perimetro` è falsa sui ruoli cliente anche **senza una veste in sessione**. Un cambio di natura fatto da un
+  processo o dalla manutenzione non deve per questo saltare il controllo: lì si giudicano tutti i ruoli.
+* pgTAP: cliente di B completo, e cliente di B senza `FATT`, col cambio fatto da A: lista vuota e commit che passa. Cliente di A
+  senza `FATT`: lista e rifiuto come oggi. Senza sessione: rifiuto.
+* Da allineare nello stesso giro: `dbzero/anagrafiche/_indirizzi-obbligatori.md` (la riga «cambia la natura del soggetto: tutti
+  i suoi ruoli»), `_cambio-di-natura.md`, R9 di `guide/gestione-degli-indirizzi.md`, i `COMMENT` delle due funzioni.
+* Il BE e il FE non cambiano: la lista arriva già filtrata.
+
+**Come se ne accorge l'altra azienda.** Letto nel codice, non provato: all'emissione. `vendite.fn_snapshot_indirizzi_fattura`
+cerca l'indirizzo su istanza, ruolo e soggetto, col ripiego dello slot; se un tipo obbligatorio non si trova da nessuna parte,
+la fattura si ferma con `E_INDIRIZZO_FATTURA_MANCANTE`. Prima di allora l'anagrafica non segnala niente.
+
+**D-VS-14 (decisa da Tid il 2026-12-26): blocco con messaggio generico.** Due motivi di `fn_check_cambio_natura_soggetto` parlano già oggi, per scelta, di dati di altre
+aziende: `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` (quanti titoli IVA) e `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` (tipo,
+ruolo e quanti indirizzi, contati in ogni azienda). Il caso è diverso: lì c'è un dato che la natura nuova **vieta**, non uno
+che manca, e tacere lascerebbe un dato vietato. Il cambio resta fermo, ma quando il dato è di un'azienda che chi agisce non vede il rifiuto
+è generico: niente tipo, ruolo né quantità, né nella frase né in `dettaglio` e `valori`, e rimanda all'amministratore. Sui dati
+che chi agisce vede, i motivi restano quelli di oggi. È lavoro DB, insieme a D-VS-13. Poi il BE/FE: le frasi
+di `cambio_natura_blocco` in `it.json` e `en.json` (oggi quella dei titoli dice quanti sono e che sono di altre aziende), i
+ripieghi in `error_messages_fallback.py` e, se nasce un codice nuovo, la sua policy.
+
+**La regola generale (Tid, 2026-12-26)** sta in `guide/architettura-permessi-e-autorizzazioni.md` §6.5. Gli altri rifiuti da
+allineare hanno il loro brief, `brief-db-be-fe-messaggi-cross-azienda`: chi costruisce D-VS-14 ne legge prima il §4 (un codice
+neutro, una sede sola).
+
+**Prove.** Test senza DB: `apps.core` 2133, `apps.anagrafiche` (api e service) 703, `apps.amm_software` 216. Sul database vero: i moduli
+toccati, e quelli di `anagrafiche`, `vendite`, `pagamenti`, `portale` e `core` che nominano indirizzi, contatti o conti.
+Frontend: 454 test, lint e guard. Mypy a zero. ⚠️ Le suite sul database vero non girano in parallelo fra loro: costruiscono
+gli stessi mondi e vanno in deadlock. Il drawer è collaudato a video (Tid, 2026-12-26). **Non provati**: gli smoke, la suite intera.
+
+**Revisione del 2026-12-26 (`/verifica`, altra sessione).** Un difetto di classe A nel drawer: un nome scritto e non scelto
+dalla tendina lasciava attivo il Salva, e la soglia andava all'utente scelto prima, o a chi amministra. `OperatoreLookup`
+ora dichiara la scelta in sospeso (`v-model:in-sospeso`), e il drawer ferma salvataggio e rimozione. Aggiunte le etichette di
+`emittente_selector` e `natura_richiesta` nel pannello di configurazione, che tenevano rosso `test_config_panel_registro_db`.
 
 ---
 

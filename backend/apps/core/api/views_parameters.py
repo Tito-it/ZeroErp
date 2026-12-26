@@ -9,11 +9,14 @@
 #        - POST   /api/v1/core/parameters/settings/override/       — upsert override personale o emittente
 #        - DELETE /api/v1/core/parameters/settings/override/<id>/  — rimuovi override personale o emittente
 #        Lo scope ('user'|'emittente') determina la fascia di applicazione.
-#        Lo scope 'emittente' e' riservato agli amministratori.
+#        Lo scope 'emittente' e' riservato agli amministratori. Lo e' anche
+#        l'override personale di una soglia di autorizzazione, o di un altro
+#        utente (S-2, D-VS-1 e D-VS-8).
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
+from django.contrib.auth.models import User
 from django.http import JsonResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
@@ -22,21 +25,30 @@ from rest_framework.request import Request
 
 from apps.anagrafiche.services.billing_account_service import categoria_cliente_da_query
 from apps.core.api.base_views import DomainAPIView
-from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato, utente_autenticato_id
+from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
-from apps.core.api.payload_validators import parse_list_params, qp_int_optional
+from apps.core.api.payload_validators import parse_list_params, qp_int_optional, qp_str
 from apps.core.api.permissions import IsAdminZeroERP
 from apps.core.api.success_responses import success_response
 from apps.core.db.parameter_repository import MAX_CODES
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.parameter_service import ParameterService, contesto_cascata
 from apps.core.services.perimetro_emittente import emittente_per_scrivere
-from apps.core.services.payload_helpers import SIGNED_INT_RE, SMALLINT_MAX, SMALLINT_MIN
+from apps.core.services.payload_helpers import (
+    INTEGER_MAX,
+    SIGNED_INT_RE,
+    SMALLINT_MAX,
+    SMALLINT_MIN,
+    PayloadValidator,
+)
+from apps.core.services.utente_per_id import utente_per_id
 from apps.core.services.list_helpers import pagina_con_totale
 
 
 # Scope override consentiti dal payload del POST.
-# - user:               override personale (qualunque utente, default)
+# - user:               override personale (qualunque utente, default). Di una soglia
+#                       di autorizzazione, o di un altro utente (`django_user_id`):
+#                       admin-only
 # - emittente:          override per emittente (admin-only, l'emittente scelto in alto:
 #                       BB `emittente_per_scrivere`)
 # - categoria_cliente:  override per categoria cliente (admin-only, id esplicito
@@ -46,6 +58,8 @@ SCOPE_USER = "user"
 SCOPE_EMITTENTE = "emittente"
 SCOPE_CATEGORIA_CLIENTE = "categoria_cliente"
 ALLOWED_SCOPES = (SCOPE_USER, SCOPE_EMITTENTE, SCOPE_CATEGORIA_CLIENTE)
+
+_CORPO = PayloadValidator(validation_code="E_PARAMETER_VALIDATION")
 
 
 # Scopo: Verifica che l'utente corrente sia SUPER_ADMIN.
@@ -109,6 +123,43 @@ def _require_admin_categoria_cliente_id(
     )
     assert cat_id is not None
     return cat_id
+
+
+# Scopo: L'utente su cui agisce una richiesta sui livelli personali: quello
+#        indicato, o chi chiama. Un altro utente lo indica solo chi amministra
+#        (D-VS-8), e deve esistere: senza la domanda, un id sbagliato arriverebbe
+#        alla FK del DB.
+def _utente_indicato(request: Request, indicato: int | None) -> User:
+    chiamante = utente_autenticato(request)
+    if indicato is None or indicato == chiamante.id:
+        return chiamante
+    ErrorManager.require(
+        _is_admin(request),
+        code="E_PERMISSION_DENIED",
+        message="Solo gli amministratori possono operare sui parametri di un altro utente.",
+    )
+    utente = utente_per_id(indicato) if indicato <= INTEGER_MAX else None
+    ErrorManager.require(
+        utente is not None,
+        code="E_PARAMETER_VALIDATION",
+        message="L'utente indicato non esiste.",
+        context={"field": "django_user_id"},
+    )
+    assert utente is not None
+    return utente
+
+
+# Scopo: Una soglia di autorizzazione (quanto sconto senza approvazione) non la
+#        scrive l'interessato: l'override personale e' di chi amministra (S-2,
+#        D-VS-1). ⭐ La regola e' del DB
+#        (`config.trgfn_parameter_overrides_guard_soglia`, E_PERMESSO_NEGATO):
+#        qui il rifiuto arriva prima, con la frase del dominio.
+def _richiedi_admin_su_soglia(request: Request, *, soglia: bool) -> None:
+    ErrorManager.require(
+        not soglia or _is_admin(request),
+        code="E_PERMISSION_DENIED",
+        message="Questo parametro e' una soglia di autorizzazione: lo cambia solo un amministratore.",
+    )
 
 
 # Scopo: Normalizza e valida lo scope ricevuto da payload o query string.
@@ -195,7 +246,9 @@ class ParameterSettingsView(DomainAPIView):
             "risolto finale. Cascata: user > categoria_cliente > group > emittente > default. "
             "`ammette_override` dice la famiglia: a false il parametro vale per tutti, i "
             "livelli sono null, il valore risolto e' il default e l'override e' rifiutato "
-            "(400 E_PARAMETER_OVERRIDE_NON_AMMESSO)."
+            "(400 E_PARAMETER_OVERRIDE_NON_AMMESSO). "
+            "`soglia_autorizzazione` a true: il parametro e' un permesso, e i suoi override, "
+            "anche il personale, li scrive solo chi amministra."
         ),
         parameters=[
             OpenApiParameter(
@@ -220,6 +273,20 @@ class ParameterSettingsView(DomainAPIView):
                     "E_VALIDATION_INPUT; BA inesistente o fuori scope → 404 "
                     "E_ANAG_NOT_FOUND."
                 ),
+            ),
+            OpenApiParameter(
+                name="django_user_id", type=int,
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Admin: i livelli gruppo e utente, e il valore risolto, di questo "
+                    "utente invece che di chi chiama. Un altro utente da non admin → 403 "
+                    "E_PERMISSION_DENIED; inesistente → 400 E_PARAMETER_VALIDATION."
+                ),
+            ),
+            OpenApiParameter(
+                name="code", type=str,
+                location=OpenApiParameter.QUERY, required=False,
+                description="Il solo parametro con questo codice (uguaglianza esatta).",
             ),
             param_ricerca_full(),
             OpenApiParameter(name="limit", type=int, location=OpenApiParameter.QUERY, required=False),
@@ -252,7 +319,16 @@ class ParameterSettingsView(DomainAPIView):
         qp = request.query_params
 
         django_user_id = ctx["django_user_id"]
+        group_ids = ctx["group_ids"]
         emittente_fiscale_id = ctx["emittente_fiscale_id"]
+        # I livelli di un altro utente (D-VS-8): cambiano utente e gruppi.
+        # L'emittente resta quello su cui sta lavorando chi amministra.
+        indicato = _utente_indicato(request, qp_int_optional(
+            qp.get("django_user_id"), "django_user_id", min_val=1, max_val=INTEGER_MAX,
+        ))
+        if indicato.id != django_user_id:
+            django_user_id = indicato.id
+            group_ids = list(indicato.groups.values_list("id", flat=True))
 
         # Risoluzione categoria_cliente_id: esplicito > derivato da BA.
         # Guard `> 0`: rifiuta 0/negativi invece di passarli in silenzio al DB
@@ -278,9 +354,10 @@ class ParameterSettingsView(DomainAPIView):
         p = parse_list_params(qp, default_order="code")
         results, total = svc.list_parameters_for_user(
             django_user_id=django_user_id,
-            group_ids=ctx["group_ids"],
+            group_ids=group_ids,
             emittente_fiscale_id=emittente_fiscale_id,
             categoria_cliente_id=categoria_cliente_id,
+            code=qp_str(qp.get("code")),
             search=p["search"],
             order_by=p["order_by"],
             order_dir=p["order_dir"],
@@ -295,7 +372,9 @@ class ParameterOverrideView(DomainAPIView):
     o categoria_cliente.
 
     Scope ammessi:
-    - "user"               → override personale (default per qualunque utente)
+    - "user"               → override personale (default per qualunque utente). Di una
+                             soglia di autorizzazione, o di un altro utente
+                             (`django_user_id`), solo per gli admin
     - "emittente"          → override valido per tutti gli utenti dell'emittente
                              scelto in alto (riservato agli admin; in «tutti
                              gli emittenti» 400 E_EMITTENTE_NON_RISOLTO)
@@ -334,6 +413,13 @@ class ParameterOverrideView(DomainAPIView):
                 "categoria_cliente_id": serializers.IntegerField(
                     required=False,
                     help_text="Obbligatorio se scope='categoria_cliente'",
+                ),
+                "django_user_id": serializers.IntegerField(
+                    required=False,
+                    help_text=(
+                        "Solo con scope='user': l'utente a cui vale l'override. Assente = "
+                        "chi chiama; un altro utente solo da admin (403 E_PERMISSION_DENIED)."
+                    ),
                 ),
             },
         ),
@@ -404,9 +490,15 @@ class ParameterOverrideView(DomainAPIView):
                     value=value,
                 )
             else:
+                utente = _utente_indicato(
+                    request, _CORPO.optional_positive_int(payload, "django_user_id"),
+                )
+                _richiedi_admin_su_soglia(
+                    request, soglia=svc.e_soglia_autorizzazione(parameter_code),
+                )
                 override_id = svc.upsert_user_override(
                     parameter_code=parameter_code,
-                    django_user_id=utente_autenticato_id(request),
+                    django_user_id=utente.id,
                     value=value,
                 )
 
@@ -421,6 +513,8 @@ class ParameterOverrideDeleteView(DomainAPIView):
     Lo scope viene passato come query string ?scope=user|emittente|categoria_cliente
     (default 'user'). Gli scope 'emittente' e 'categoria_cliente' richiedono ruolo admin.
     Per scope='categoria_cliente' serve anche `?categoria_cliente_id=<id>`.
+    Con scope='user', `?django_user_id=<id>` indica un altro utente (admin); la
+    personalizzazione di una soglia di autorizzazione la toglie solo un admin.
     """
 
     skip_area_check = True
@@ -444,6 +538,16 @@ class ParameterOverrideDeleteView(DomainAPIView):
                 type=int,
                 location=OpenApiParameter.QUERY,
                 description="Obbligatorio se scope='categoria_cliente'.",
+                required=False,
+            ),
+            OpenApiParameter(
+                name="django_user_id",
+                type=int,
+                location=OpenApiParameter.QUERY,
+                description=(
+                    "Solo con scope='user': l'utente dell'override. Assente = chi chiama; "
+                    "un altro utente solo da admin."
+                ),
                 required=False,
             ),
         ],
@@ -478,9 +582,13 @@ class ParameterOverrideDeleteView(DomainAPIView):
                 categoria_cliente_id=categoria_cliente_id,
             )
         else:
-            svc.delete_user_override(
-                override_id=override_id,
-                django_user_id=utente_autenticato_id(request),
-            )
+            utente = _utente_indicato(request, qp_int_optional(
+                request.query_params.get("django_user_id"), "django_user_id",
+                min_val=1, max_val=INTEGER_MAX,
+            ))
+            # Togliere l'override restrittivo messo dall'amministratore alza la
+            # soglia quanto scriverne uno piu' alto.
+            _richiedi_admin_su_soglia(request, soglia=svc.e_override_di_soglia(override_id))
+            svc.delete_user_override(override_id=override_id, django_user_id=utente.id)
 
         return success_response({"deleted": True, "scope": scope})

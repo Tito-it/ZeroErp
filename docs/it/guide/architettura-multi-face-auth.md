@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -569,6 +569,9 @@ il logout è comune (`/api/v1/auth/logout/`).
 * **L'access già emesso vale fino alla sua scadenza** (10 minuti, `ACCESS_TOKEN_LIFETIME`): logout, revoca
   di una sessione e blocco dell'amministratore fermano il rinnovo, non l'access in mano. La veste invece si
   rilegge a ogni richiesta, quindi spegnerla ha effetto subito.
+* **Un login a metà non scavalca un blocco.** Blocco dell'amministratore e password si rileggono nell'istante
+  in cui la sessione si apre: se uno dei due è cambiato dopo la verifica, la sessione non nasce. Il blocco si
+  rilegge anche a ogni rinnovo.
 * **La sfida del login** (secondo fattore, scelta della veste) è legata alla password con cui è nata: se la
   password cambia nel frattempo, la sfida non vale più e si rifà il login.
 * **Il cambio di emittente attivo** vuole il refresh della stessa sessione e della stessa veste, e lo ruota:

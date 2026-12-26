@@ -637,6 +637,8 @@
       "citato_in_fattura": "Cited on invoice",
       "controparte_selector": "Counterparty selector",
       "data_selector": "Date selector",
+      "emittente_selector": "Issuer selector",
+      "natura_richiesta": "Requires the party type",
       "metodo_arrotondamento_importi": "Amount rounding",
       "assoggettamento_id": "VAT liability",
       "attende_sorgente_tipo_id": "Waits for source document of type",
@@ -2423,6 +2425,11 @@
     "pdp_label": "PDP",
     "utility_label": "Utility",
     "select_ba": "Select billing account..."
+  },
+  "operatore_lookup": {
+    "search_placeholder": "Search by name, username or email...",
+    "no_results": "No operator found",
+    "refine_hint": "Showing {shown} of {total}. Refine your search to see more results."
   },
   "soggetto_ruolo_lookup": {
     "search_placeholder": "Search by business name, tax code or VAT...",
@@ -6584,7 +6591,6 @@
       "your_override": "Your value",
       "emittente_override": "Value for the company",
       "scope_label": "Apply to",
-      "scope_user": "Only me (personal)",
       "scope_emittente": "Whole company (issuer)",
       "scope_categoria_cliente": "Customer category",
       "field_categoria_cliente": "Customer category",
@@ -6597,7 +6603,13 @@
       "level_categoria_cliente": "Customer category",
       "level_user": "User",
       "per_tutti": "Same for everyone",
-      "per_tutti_hint": "This parameter applies to everyone and cannot be customised: it is set by the system configuration; to change it, contact the system administrator."
+      "per_tutti_hint": "This parameter applies to everyone and cannot be customised: it is set by the system configuration; to change it, contact the system administrator.",
+      "scope_utente": "One user",
+      "field_utente": "User",
+      "utente_vuoto": "You (pick to choose someone else)",
+      "utente_override": "Value for the selected user",
+      "remove_utente_override": "Remove the user's value",
+      "soglia_hint": "This parameter sets what can be done without approval: only an administrator can change it."
     },
     "documenti": {
       "tab_modelli": "Document templates",

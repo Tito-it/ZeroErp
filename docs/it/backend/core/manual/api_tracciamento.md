@@ -1,6 +1,6 @@
 # API Tracciamento Processi e Job
 
-> **Ultimo aggiornamento**: 1 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 ## Scopo
 
@@ -33,8 +33,12 @@ Architettura a strati: View -> Service (validazione) -> Repository (SQL) -> DB.
 
 ## Endpoint
 
-I 5 endpoint sono sotto `/api/v1/core/tracciamento/` e richiedono autenticazione JWT e
-permesso sull'area funzionale `core` (`area_funzionale = "core"`).
+I 5 endpoint sono sotto `/api/v1/core/tracciamento/` e richiedono autenticazione JWT.
+
+| Endpoint | Chi lo legge |
+|----------|--------------|
+| `audit-log/`, `job-runs/` | solo `SUPER_ADMIN` (`AdminAPIView`, dal 2026-12-26): i due giornali non hanno un perimetro, e i messaggi nominano ogni azienda. Agli altri 403 |
+| `domini-task/`, `task-registry/`, `task-implementations/` | chi ha l'area funzionale `core` in lettura: è un catalogo |
 
 Lo stesso prefisso ospita anche la gestione delle code (conteggi, coda lavori, coda
 stampa, con le azioni POST annulla/requeue/archivia/ripristina, area `strumenti`):

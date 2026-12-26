@@ -101,6 +101,12 @@ class SceltaVesteTokenTests(JwtMockedApiTest):
         self.repo.list_vesti_della_porta.return_value = [_ALFA, _BETA, _GAMMA]
         self.addCleanup(repo.stop)
 
+        # Il lucchetto e il blocco riletto sotto vogliono il DB: li prova
+        # `test_sessione_fine_e_riuso_db`. La password resta quella dell'utente.
+        for nome in ("lucchetto_sessioni", "richiedi_credenziale_non_bloccata"):
+            p = patch(f"{_AUTH}.{nome}")
+            setattr(self, nome, p.start())
+            self.addCleanup(p.stop)
         chiudi = patch(f"{_AUTH}.chiudi_accesso_riuscito", return_value=False)
         self.chiudi = chiudi.start()
         self.addCleanup(chiudi.stop)

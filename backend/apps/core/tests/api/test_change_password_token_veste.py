@@ -21,6 +21,8 @@ Indice test eseguiti:
 10) test_il_tentativo_che_fa_scattare_il_freno_chiude_la_sessione — decisione A
 11) test_freno_gia_scattato_chiude_la_sessione
 12) test_l_attesa_non_chiude_la_sessione — E_LOGIN_ATTESA rallenta, non blocca
+13) test_bloccata_nel_frattempo_la_password_non_cambia — B-29
+14) test_password_cambiata_nel_frattempo_non_si_riscrive — B-29
 """
 
 import json
@@ -108,6 +110,12 @@ class ChangePasswordTokenVesteTests(SimpleTestCase):
         outstanding = patch(f"{_BB}.OutstandingToken")
         outstanding.start()
         self.addCleanup(outstanding.stop)
+        # Il lucchetto e il blocco riletto sotto vogliono il DB: li prova
+        # `test_sessione_fine_e_riuso_db`. La password resta quella dell'utente.
+        for nome in ("lucchetto_sessioni", "richiedi_credenziale_non_bloccata"):
+            p = patch(f"{_VIEW}.{nome}")
+            setattr(self, nome, p.start())
+            self.addCleanup(p.stop)
         savepoint = patch(f"{_FRENO}.transaction")
         savepoint.start()
         self.addCleanup(savepoint.stop)
@@ -166,6 +174,30 @@ class ChangePasswordTokenVesteTests(SimpleTestCase):
         resp = self._chiama()
         self.assertEqual(resp.status_code, 401)
         self.assertEqual(json.loads(resp.content)["error"]["code"], "E_IDENTITA_NON_ATTIVA")
+        apply.assert_not_called()
+
+    # Scopo: il blocco dell'amministratore arrivato dopo la verifica.
+    def test_bloccata_nel_frattempo_la_password_non_cambia(
+        self, _ip, _perm, repo, _audit, apply, _val, _svc, _get
+    ):
+        repo.get_veste_utilizzabile.return_value = _OPERATORE
+        self.richiedi_credenziale_non_bloccata.side_effect = ServiceError(
+            code="E_CREDENZIALE_BLOCCATA", message="bloccata",
+        )
+        resp = self._chiama()
+        self.assertEqual(self._codice(resp), "E_CREDENZIALE_BLOCCATA")
+        self.assertNotIn(REFRESH_COOKIE_NAME, resp.cookies)
+        apply.assert_not_called()
+
+    # Scopo: un reset arrivato dopo la verifica: chi conosceva la password di
+    #        prima non riscrive quella nuova.
+    def test_password_cambiata_nel_frattempo_non_si_riscrive(
+        self, _ip, _perm, repo, _audit, apply, _val, _svc, _get
+    ):
+        repo.get_veste_utilizzabile.return_value = _OPERATORE
+        with patch(f"{_VIEW}.password_invariata", return_value=False):
+            resp = self._chiama()
+        self.assertEqual(self._codice(resp), "E_CHANGE_PASSWORD")
         apply.assert_not_called()
 
     # Scopo: Chi tiene una sessione rubata non prova password senza freno.

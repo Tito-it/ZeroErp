@@ -126,12 +126,12 @@ quindi `vendite` non può chiedere un saldo a `pagamenti`.
 
 | Lista | `order_by` ammessi | Default |
 | --- | --- | --- |
-| `distinte/` | `data_contabile` · `codice` · `stato_descrizione` · `origine` · `centro_descrizione` · `totale_righe` | `data_contabile` DESC |
-| `righe/` | `data_pagamento` · `importo` · `stato_descrizione` · `contabile_codice` | `data_pagamento` DESC |
+| `distinte/` | `data_contabile` · `codice` (ordina per anno e progressivo del registro, non per il testo: la distinta col codice scritto a mano sta in fondo nei due versi) · `stato_descrizione` · `origine` · `centro_descrizione` · `totale_righe` | `data_contabile` DESC |
+| `righe/` | `data_pagamento` · `importo` · `stato_descrizione` · `contabile_codice` (come `codice` delle distinte) | `data_pagamento` DESC |
 | `distinte/{id}/righe/` (+ `export/`) | `id` · `data_pagamento` · `data_valuta` · `data_operazione` · `riferimento_ente` · `importo` · `billing_account_descrizione` · `billing_account_codice` · `fattura_numero_documento` (coppia `(fattura_numero, fattura_serie)`, non il testo) · `scadenza_numero_rata` · `scadenza_data` · `stato_descrizione` | `id` **DESC** — ⭐ **l'ultima riga digitata in cima** (decisione di Tid del 02/09 sugli atti di sistemazione, stessa ragione: da quando la lista impagina, una riga appena scritta in ordine crescente finirebbe nell'ultima pagina); senza `order_dir` le quattro date vanno in crescente, come ogni colonna (la regola «le date partono DESC» è ritirata dal 2026-11-24) |
 | `rate/fuori-capienza/` | `data_scadenza` · `motivo` · `residuo` · `importo_rata` · `fattura_numero` · `numero_documento` (dal 17/09: ordina per la coppia `(fattura_numero, serie)`, non per il testo) | `data_scadenza` DESC |
 | `rate/` | `numero_documento` (coppia `(numero, serie)`) · `data` · `ragione_sociale_completa` · `ba_codice` · `numero_rata` · `data_scadenza` · `importo` · `totale_doc` · `stato_descrizione` — ⛔ **non** i tre saldi: non stanno nella vista, arrivano dopo la pagina | `data_scadenza` **ASC** — è una **coda**, la rata più vecchia prima; senza `order_dir` la colonna chiesta va in crescente; il default della lista resta il suo |
-| `incassi-da-risolvere/` | `contabile_codice` · `data_contabile` · `situazione` · `importo` · `riferimento_ente` · `data_pagamento` · `data_valuta` · `data_operazione` — ⛔ **non** `motivo_sospeso` | `data_contabile` DESC (il preset della lista) |
+| `incassi-da-risolvere/` | `contabile_codice` (come `codice` delle distinte) · `data_contabile` · `situazione` · `importo` · `riferimento_ente` · `data_pagamento` · `data_valuta` · `data_operazione` — ⛔ **non** `motivo_sospeso` | `data_contabile` DESC (il preset della lista) |
 | `eccedenze/` | `eccedenza_cliente` · `cliente_ragione_sociale` · `eccedenza` · `eccedenza_disponibile` · `fattura_data` · `fattura_numero` | `eccedenza_cliente` DESC — ⭐ **per cliente, non per documento**: la decisione si prende guardando il cliente. È una posizione netta col segno: i clienti a debito stanno in fondo |
 | `fatture/{id}/sistemazioni/` | `destinazione` · `importo` · `stato` · `motivo` · `data_esecuzione` | quello del repository (`data_esecuzione` DESC) |
 | `enti-incasso/` | `codice` · `descrizione` · `tipo` · `centro_descrizione` | `codice` ASC |
@@ -205,7 +205,7 @@ l'emittente in **tre forme** — `emittente_soggetto_ruolo_id` (la chiave del
 database), `emittente_fiscale_id` + `emittente_fiscale_codice` +
 `emittente_ragione_sociale` (i nomi che `EmittenteFiscaleField` legge in
 edit, gli stessi dei documenti di vendite) — più i due assi del contatore,
-`registro_id` e `anno`. ⚠️ Sul **pregresso** (`VC_…`, numerato prima del
+`registro_id`, `anno` e `progressivo` (il numero che il registro ha consegnato: `null` sul codice scritto a mano; le righe della coda lo portano come `contabile_anno` e `contabile_progressivo`). ⚠️ Sul **pregresso** (`VC_…`, numerato prima del
 trasloco) `registro_id` e `anno` sono `null`: non è un buco, è un documento
 che non ha mai avuto un registro; la forma diversa lo tiene separato dai
 nuovi. ⛔ **Il codice non si parsa**: sigla e anno stanno anche nelle colonne.

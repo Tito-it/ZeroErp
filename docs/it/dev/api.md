@@ -1,6 +1,6 @@
 # Linee guida API
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: chi scrive il backend di ZeroErp (persone e agenti), e chi scrive il
 > frontend per la parte che legge le risposte.
@@ -752,10 +752,11 @@ porta il nome **fisico** del catalogo, non il codice logico.
 #### ⭐ Dove va il vuoto: lo dichiara il catalogo, non la whitelist
 
 Di regola il vuoto ordina come il **minimo** (`sql_order_direction`: `ASC NULLS FIRST` /
-`DESC NULLS LAST`): è il «non ancora», il numero di una bozza. La colonna il cui vuoto vuol dire
+`DESC NULLS LAST`): è il «non ancora». La colonna il cui vuoto vuol dire
 «senza fine» (una fine validità, una scadenza che non c'è) lo dichiara nel catalogo,
 `ui.lista_colonna.vuoto_ordinato_come_massimo`, e allora il vuoto ordina come il **massimo**
-(`ASC NULLS LAST` / `DESC NULLS FIRST`).
+(`ASC NULLS LAST` / `DESC NULLS FIRST`). Il numero di un documento fa caso a sé (BB `colonna_progressivo`):
+chi non ha un progressivo sta in **fondo nei due versi**, e lo dichiara la voce della whitelist.
 
 * La view con `lista_codice` registra la lettura del catalogo della sua lista, e
   `sql_order_direction_lista` (quindi `sql_order_clause`) la applica alla colonna che risolve.

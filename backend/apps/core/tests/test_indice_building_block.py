@@ -36,7 +36,7 @@ def _indice_di(testo: str) -> str:
 
 
 _CATALOGO = """# Catalogo di prova
-
+> **Ultimo aggiornamento**: 1 dicembre 2026
 ## Sezione uno
 
 | Building Block | File | Descrizione |

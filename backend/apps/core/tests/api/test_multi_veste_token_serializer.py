@@ -147,7 +147,11 @@ class MultiVesteTokenSerializerValidateTests(TestCase):
         ser = _AdminSerializerUnderTest(context=_contesto())
         data = ser.validate({"username": "tid", "password": "x"})
 
-        self.assertEqual(data, {"vesti": vesti})
+        # L'impronta e' quella dell'oggetto autenticato, non di una rilettura (B-29).
+        self.assertEqual(
+            data, {"vesti": vesti, "impronta": ser.user.get_session_auth_hash.return_value},
+        )
+        ser.user.refresh_from_db.assert_not_called()
         # La porta e l'indirizzo: host della richiesta e percorso della PAGINA
         # (P-PERCORSO, 2026-12-04). Il DB decide le vesti, il serializer non
         # filtra.
