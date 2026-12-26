@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_ba_emittente`
 
-> **Ultimo aggiornamento**: 26 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,6 +57,8 @@ sarebbe invisibile e il controllo direbbe «a posto» proprio nel caso da fermar
 
 * `E_ISTANZA_EMITTENTI_DIVERSI` — due billing account della stessa istanza risolvono a due aziende. Il
   messaggio nomina i due billing account e l'istanza per codice.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — la stessa cosa, quando l'altro billing account è di un'azienda che chi agisce non vede: il suo
+  codice non esce ([script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro)).
 
 ---
 
@@ -64,6 +66,8 @@ sarebbe invisibile e il controllo direbbe «a posto» proprio nel caso da fermar
 
 * `db/pgtap/anagrafiche/test-istanza-nasce-col-ba-v1.sql` — un secondo billing account della stessa istanza e
   della stessa azienda vive; spostato su un'altra azienda è rifiutato.
+* `db/pgtap/rls/test-rls-rifiuti-altra-azienda-v1.sql` (13, 14) — un'altra azienda aggancia un suo conto all'istanza: motivo
+  generico, senza il codice del conto.
 
 ---
 

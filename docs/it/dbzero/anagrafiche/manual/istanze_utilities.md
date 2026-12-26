@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.istanze_utilities`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -167,6 +167,7 @@ lo passa, si salva nella forma normalizzata (maiuscolo) ed è unico (`uq_istanze
 * `E_CODICE_NON_MODIFICABILE` — cambio del codice.
 * `E_PDP_FUORI_SERVIZIO` — l'istanza nasce su un PDP staccato o dismesso, o ci passa.
 * `E_ISTANZA_PDP_CON_CLIENTE` — un'istanza con almeno un cliente cambia o perde il PDP.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — lo stesso, quando chi agisce non vede nessuno di quei clienti.
 
 ---
 

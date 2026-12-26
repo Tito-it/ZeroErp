@@ -1,0 +1,418 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ISTANZA E L'AZIENDA CHE NON SI VEDE
+#   Brief: brief-db-be-fe-messaggi-cross-azienda §3.2, §4.
+#
+# Righe 9 e 10 del censimento. L'istanza non ha row security, i suoi conti e i suoi clienti si': i tre
+# guard dicevano a chi non li vede il codice del conto di un'altra azienda, che l'istanza ha gia' un
+# cliente, o che ha gia' un servizio. I rifiuti restano gli stessi.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-74-update-guard-istanza-motivi-fuori-perimetro-mctit.yaml
+
+  - changeSet:
+      id: 20261226-74-update-guard-istanza-motivi-fuori-perimetro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I tre guard dell'istanza passano il motivo da script.fn_motivo_fuori_perimetro quando il conto o il cliente non si vede.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_ba_emittente(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE
+              )
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_istanza_id  anagrafiche.billing_account.istanza_utility_id%TYPE;
+                  v_ba_codice   anagrafiche.billing_account.codice%TYPE;
+                  v_ist_codice  anagrafiche.istanze_utilities.codice%TYPE;
+                  r             record;
+                  v_motivo      jsonb;  -- un motivo: nessuna colonna
+              BEGIN
+                  -- ⚠️ SECURITY DEFINER: legge anagrafiche.billing_account,
+                  --   che ha la RLS. Da SECURITY INVOKER un fratello di un
+                  --   altro emittente sarebbe INVISIBILE, e il guard direbbe
+                  --   «a posto» proprio nel caso che deve bloccare.
+                  IF p_billing_account_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT ba.istanza_utility_id, ba.codice, iu.codice
+                    INTO v_istanza_id, v_ba_codice, v_ist_codice
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.istanze_utilities iu ON iu.id = ba.istanza_utility_id
+                   WHERE ba.id = p_billing_account_id;
+
+                  -- BA inesistente (cancellato nella stessa transazione):
+                  -- non e' compito di questo guard.
+                  IF NOT FOUND THEN
+                      RETURN;
+                  END IF;
+
+                  -- I FRATELLI di istanza: tutti gli altri BA della stessa
+                  -- istanza, uno per utility (uq_billing_instance_utility).
+                  FOR r IN
+                      SELECT ba.id, ba.codice
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.istanza_utility_id = v_istanza_id
+                         AND ba.id <> p_billing_account_id
+                       ORDER BY ba.id
+                  LOOP
+                      IF NOT anagrafiche.fn_check_ba_coppia_emittente_omogenea(
+                               p_billing_account_id, r.id) THEN
+                          -- Il codice dell'altro conto lo legge chi lo vede.
+                          v_motivo := jsonb_build_object(
+                              'codice',    'E_ISTANZA_EMITTENTI_DIVERSI',
+                              'dettaglio', jsonb_build_object(
+                                  'billing_account_id',       p_billing_account_id,
+                                  'altro_billing_account_id', r.id,
+                                  'istanza_utility_id',       v_istanza_id,
+                                  'emittente_sr',             anagrafiche.fn_get_emittente_fiscale_id(p_billing_account_id),
+                                  'emittente_sr_altro',       anagrafiche.fn_get_emittente_fiscale_id(r.id)),
+                              'valori',    jsonb_build_array(v_ba_codice, r.codice, v_ist_codice));
+                          IF NOT script.fn_scope_ef_via(
+                                      script.fn_utente_di_sessione('anagrafiche.fn_guard_istanza_ba_emittente'), 'soggetto_ruolo',
+                                      script.fn_get_ba_emittente_sr_id_installazione(r.id)) THEN
+                              v_motivo := script.fn_motivo_fuori_perimetro(v_motivo);
+                          END IF;
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'fn_guard_istanza_ba_emittente',
+                              jsonb_build_array(v_motivo),
+                              NULL,
+                              NULL::uuid);
+                      END IF;
+                  END LOOP;
+              END
+              $function$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE,
+                  p_pdp_id_prima       anagrafiche.istanze_utilities.pdp_id%TYPE,
+                  p_pdp_id_dopo        anagrafiche.istanze_utilities.pdp_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_codice anagrafiche.istanze_utilities.codice%TYPE;
+                  v_motivo jsonb;  -- un motivo: nessuna colonna
+              BEGIN
+                  -- Nessun cambio, o il primo PDP: niente da giudicare.
+                  IF p_pdp_id_prima IS NULL
+                     OR p_pdp_id_prima IS NOT DISTINCT FROM p_pdp_id_dopo THEN
+                      RETURN;
+                  END IF;
+
+                  -- ⚠️ SECURITY DEFINER: un cliente di un'altra azienda,
+                  --   invisibile sotto la RLS, tiene l'istanza sul suo PDP
+                  --   come uno visibile.
+                  IF NOT EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.clienti c
+                          WHERE c.istanza_utility_id = p_istanza_utility_id) THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT iu.codice
+                    INTO v_codice
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  v_motivo := jsonb_build_object(
+                      'codice',    'E_ISTANZA_PDP_CON_CLIENTE',
+                      'dettaglio', jsonb_build_object(
+                          'campo',              'pdp_id',
+                          'istanza_utility_id', p_istanza_utility_id,
+                          'pdp_id_prima',       p_pdp_id_prima,
+                          'pdp_id_dopo',        p_pdp_id_dopo),
+                      'valori',    jsonb_build_array(
+                          COALESCE(v_codice::text, '#' || p_istanza_utility_id::text)));
+                  -- Che l'istanza ha un cliente lo legge chi ne vede uno.
+                  IF NOT EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.clienti c
+                          WHERE c.istanza_utility_id = p_istanza_utility_id
+                            AND script.fn_scope_ef_via(
+                                    script.fn_utente_di_sessione('anagrafiche.fn_guard_istanza_pdp_con_cliente'), 'soggetto_ruolo',
+                                    script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id))) THEN
+                      v_motivo := script.fn_motivo_fuori_perimetro(v_motivo);
+                  END IF;
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche',
+                      'anagrafiche.fn_guard_istanza_pdp_con_cliente',
+                      jsonb_build_array(v_motivo),
+                      'pdp_id',
+                      NULL::uuid);
+              END
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_codice   anagrafiche.istanze_utilities.codice%TYPE;
+                  v_fittizia anagrafiche.istanze_utilities.fittizia%TYPE;
+                  v_motivo   jsonb;  -- un motivo: nessuna colonna
+              BEGIN
+                  IF p_istanza_utility_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT iu.codice, iu.fittizia
+                    INTO v_codice, v_fittizia
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  -- Istanza vera, o che non c'e': niente da presidiare.
+                  IF NOT COALESCE(v_fittizia, false) THEN
+                      RETURN;
+                  END IF;
+
+                  -- ⚠️ SECURITY DEFINER: un billing account di un'altra
+                  --   azienda, invisibile sotto la RLS, conta lo stesso.
+                  IF (SELECT count(DISTINCT ba.utility_id)
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.istanza_utility_id = p_istanza_utility_id) > 1 THEN
+                      v_motivo := jsonb_build_object(
+                          'codice',    'E_ISTANZA_FITTIZIA_PIU_UTILITY',
+                          'dettaglio', jsonb_build_object('istanza_utility_id', p_istanza_utility_id),
+                          'valori',    jsonb_build_array(v_codice));
+                      -- Che l'istanza ha gia' un servizio lo legge chi vede tutti i suoi conti.
+                      IF EXISTS (
+                             SELECT 1
+                               FROM anagrafiche.billing_account ba
+                              WHERE ba.istanza_utility_id = p_istanza_utility_id
+                                AND NOT script.fn_scope_ef_via(
+                                            script.fn_utente_di_sessione('anagrafiche.fn_guard_istanza_fittizia_una_utility'), 'soggetto_ruolo',
+                                            script.fn_get_ba_emittente_sr_id_installazione(ba.id))) THEN
+                          v_motivo := script.fn_motivo_fuori_perimetro(v_motivo);
+                      END IF;
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'anagrafiche',
+                          'anagrafiche.fn_guard_istanza_fittizia_una_utility',
+                          jsonb_build_array(v_motivo),
+                          NULL,
+                          NULL::uuid);
+                  END IF;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_ba_emittente(anagrafiche.billing_account.id%TYPE) IS
+                'Guard fail-fast: il billing account indicato e'' della stessa azienda di tutti gli altri billing account della sua istanza (un''istanza ha billing account di un''azienda sola, cosi'' la regola di perimetro «un''istanza e'' dell''azienda del suo billing account» ha una risposta sola). Solleva E_ISTANZA_EMITTENTI_DIVERSI coi codici dei due billing account e dell''istanza; se l''altro billing account è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Gemello di anagrafiche.fn_guard_albero_ba_emittente (padre e figli), con la stessa check, anagrafiche.fn_check_ba_coppia_emittente_omogenea. Billing account inesistente: niente da presidiare. SECURITY DEFINER perche'' legge billing_account, che ha la RLS. Lo chiamano anagrafiche.trgfn_billing_account_guard_istanza_emittente (alla nascita del billing account) e anagrafiche.trgfn_efba_guard_istanza_emittente (quando il collegamento nasce o cambia azienda).';
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(anagrafiche.istanze_utilities.id%TYPE, anagrafiche.istanze_utilities.pdp_id%TYPE, anagrafiche.istanze_utilities.pdp_id%TYPE) IS
+                'Guard: un''istanza che ha almeno un cliente non cambia punto di prelievo e non lo perde
+              (E_ISTANZA_PDP_CON_CLIENTE, campo pdp_id). Il primo PDP di un''istanza che non ne aveva passa,
+              come ogni cambio su un''istanza senza clienti. I due valori del PDP entrano come parametri.
+              SECURITY DEFINER: il cliente di un''altra azienda conta anche se chi scrive non lo vede. Lo
+              chiama il trigger a05 di anagrafiche.istanze_utilities. Se nessun cliente dell''istanza è nel perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(anagrafiche.istanze_utilities.id%TYPE) IS
+                'Guard: un''istanza fittizia ha billing account di una sola utility
+              (E_ISTANZA_FITTIZIA_PIU_UTILITY, col codice dell''istanza). La catena delle istanze fittizie si tiene
+              per chiave soggetto + utility + azienda, e un''istanza ha un solo padre. Un''istanza vera, o che non
+              esiste, non si giudica. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo
+              chiamano i trigger di anagrafiche.billing_account (alla nascita) e di anagrafiche.istanze_utilities
+              (quando diventa fittizia). Se un billing account dell''istanza è fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_ba_emittente(
+                  p_billing_account_id anagrafiche.billing_account.id%TYPE
+              )
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_istanza_id  anagrafiche.billing_account.istanza_utility_id%TYPE;
+                  v_ba_codice   anagrafiche.billing_account.codice%TYPE;
+                  v_ist_codice  anagrafiche.istanze_utilities.codice%TYPE;
+                  r             record;
+              BEGIN
+                  -- ⚠️ SECURITY DEFINER: legge anagrafiche.billing_account,
+                  --   che ha la RLS. Da SECURITY INVOKER un fratello di un
+                  --   altro emittente sarebbe INVISIBILE, e il guard direbbe
+                  --   «a posto» proprio nel caso che deve bloccare.
+                  IF p_billing_account_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT ba.istanza_utility_id, ba.codice, iu.codice
+                    INTO v_istanza_id, v_ba_codice, v_ist_codice
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.istanze_utilities iu ON iu.id = ba.istanza_utility_id
+                   WHERE ba.id = p_billing_account_id;
+
+                  -- BA inesistente (cancellato nella stessa transazione):
+                  -- non e' compito di questo guard.
+                  IF NOT FOUND THEN
+                      RETURN;
+                  END IF;
+
+                  -- I FRATELLI di istanza: tutti gli altri BA della stessa
+                  -- istanza, uno per utility (uq_billing_instance_utility).
+                  FOR r IN
+                      SELECT ba.id, ba.codice
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.istanza_utility_id = v_istanza_id
+                         AND ba.id <> p_billing_account_id
+                       ORDER BY ba.id
+                  LOOP
+                      IF NOT anagrafiche.fn_check_ba_coppia_emittente_omogenea(
+                               p_billing_account_id, r.id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'anagrafiche', 'fn_guard_istanza_ba_emittente',
+                              'E_ISTANZA_EMITTENTI_DIVERSI',
+                              jsonb_build_object(
+                                  'billing_account_id',       p_billing_account_id,
+                                  'altro_billing_account_id', r.id,
+                                  'istanza_utility_id',       v_istanza_id,
+                                  'emittente_sr',             anagrafiche.fn_get_emittente_fiscale_id(p_billing_account_id),
+                                  'emittente_sr_altro',       anagrafiche.fn_get_emittente_fiscale_id(r.id)
+                              ),
+                              NULL::uuid,
+                              v_ba_codice::text,
+                              r.codice::text,
+                              v_ist_codice::text
+                          );
+                      END IF;
+                  END LOOP;
+              END
+              $function$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE,
+                  p_pdp_id_prima       anagrafiche.istanze_utilities.pdp_id%TYPE,
+                  p_pdp_id_dopo        anagrafiche.istanze_utilities.pdp_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_codice anagrafiche.istanze_utilities.codice%TYPE;
+              BEGIN
+                  -- Nessun cambio, o il primo PDP: niente da giudicare.
+                  IF p_pdp_id_prima IS NULL
+                     OR p_pdp_id_prima IS NOT DISTINCT FROM p_pdp_id_dopo THEN
+                      RETURN;
+                  END IF;
+
+                  -- ⚠️ SECURITY DEFINER: un cliente di un'altra azienda,
+                  --   invisibile sotto la RLS, tiene l'istanza sul suo PDP
+                  --   come uno visibile.
+                  IF NOT EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.clienti c
+                          WHERE c.istanza_utility_id = p_istanza_utility_id) THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT iu.codice
+                    INTO v_codice
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  PERFORM script.fn_log_and_raise_error(
+                      'anagrafiche',
+                      'anagrafiche.fn_guard_istanza_pdp_con_cliente',
+                      'E_ISTANZA_PDP_CON_CLIENTE',
+                      jsonb_build_object(
+                          'campo',              'pdp_id',
+                          'istanza_utility_id', p_istanza_utility_id,
+                          'pdp_id_prima',       p_pdp_id_prima,
+                          'pdp_id_dopo',        p_pdp_id_dopo),
+                      NULL::uuid,
+                      COALESCE(v_codice::text, '#' || p_istanza_utility_id::text));
+              END
+              $fn$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(
+                  p_istanza_utility_id anagrafiche.istanze_utilities.id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              -- VOLATILE (il default): solleva, e il log dell'errore scrive.
+              AS $fn$
+              DECLARE
+                  v_codice   anagrafiche.istanze_utilities.codice%TYPE;
+                  v_fittizia anagrafiche.istanze_utilities.fittizia%TYPE;
+              BEGIN
+                  IF p_istanza_utility_id IS NULL THEN
+                      RETURN;
+                  END IF;
+
+                  SELECT iu.codice, iu.fittizia
+                    INTO v_codice, v_fittizia
+                    FROM anagrafiche.istanze_utilities iu
+                   WHERE iu.id = p_istanza_utility_id;
+
+                  -- Istanza vera, o che non c'e': niente da presidiare.
+                  IF NOT COALESCE(v_fittizia, false) THEN
+                      RETURN;
+                  END IF;
+
+                  -- ⚠️ SECURITY DEFINER: un billing account di un'altra
+                  --   azienda, invisibile sotto la RLS, conta lo stesso.
+                  IF (SELECT count(DISTINCT ba.utility_id)
+                        FROM anagrafiche.billing_account ba
+                       WHERE ba.istanza_utility_id = p_istanza_utility_id) > 1 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche',
+                          'anagrafiche.fn_guard_istanza_fittizia_una_utility',
+                          'E_ISTANZA_FITTIZIA_PIU_UTILITY',
+                          jsonb_build_object(
+                              'istanza_utility_id', p_istanza_utility_id),
+                          NULL::uuid,
+                          v_codice::text);
+                  END IF;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_ba_emittente(anagrafiche.billing_account.id%TYPE) IS
+                'Guard fail-fast: il billing account indicato e'' della stessa azienda di tutti gli altri billing account della sua istanza (un''istanza ha billing account di un''azienda sola, cosi'' la regola di perimetro «un''istanza e'' dell''azienda del suo billing account» ha una risposta sola). Solleva E_ISTANZA_EMITTENTI_DIVERSI coi codici dei due billing account e dell''istanza. Gemello di anagrafiche.fn_guard_albero_ba_emittente (padre e figli), con la stessa check, anagrafiche.fn_check_ba_coppia_emittente_omogenea. Billing account inesistente: niente da presidiare. SECURITY DEFINER perche'' legge billing_account, che ha la RLS. Lo chiamano anagrafiche.trgfn_billing_account_guard_istanza_emittente (alla nascita del billing account) e anagrafiche.trgfn_efba_guard_istanza_emittente (quando il collegamento nasce o cambia azienda).';
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_pdp_con_cliente(anagrafiche.istanze_utilities.id%TYPE, anagrafiche.istanze_utilities.pdp_id%TYPE, anagrafiche.istanze_utilities.pdp_id%TYPE) IS
+                'Guard: un''istanza che ha almeno un cliente non cambia punto di prelievo e non lo perde
+              (E_ISTANZA_PDP_CON_CLIENTE, campo pdp_id). Il primo PDP di un''istanza che non ne aveva passa,
+              come ogni cambio su un''istanza senza clienti. I due valori del PDP entrano come parametri.
+              SECURITY DEFINER: il cliente di un''altra azienda conta anche se chi scrive non lo vede. Lo
+              chiama il trigger a05 di anagrafiche.istanze_utilities.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_fittizia_una_utility(anagrafiche.istanze_utilities.id%TYPE) IS
+                'Guard: un''istanza fittizia ha billing account di una sola utility
+              (E_ISTANZA_FITTIZIA_PIU_UTILITY, col codice dell''istanza). La catena delle istanze fittizie si tiene
+              per chiave soggetto + utility + azienda, e un''istanza ha un solo padre. Un''istanza vera, o che non
+              esiste, non si giudica. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo
+              chiamano i trigger di anagrafiche.billing_account (alla nascita) e di anagrafiche.istanze_utilities
+              (quando diventa fittizia).';

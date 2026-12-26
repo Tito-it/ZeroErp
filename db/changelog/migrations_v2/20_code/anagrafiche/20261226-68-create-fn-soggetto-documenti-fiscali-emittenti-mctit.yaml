@@ -1,0 +1,143 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# DI QUALI AZIENDE SONO I DOCUMENTI FISCALI DEL SOGGETTO
+#   Brief: brief-db-be-fe-messaggi-cross-azienda §3.2, §4.
+#
+# La correzione dell'identificativo diceva «e' gia' su un documento fiscale» anche per la fattura di
+# un'altra azienda. Per saperlo serve l'azienda del documento: le condizioni passano in una
+# funzione che la rende, e fn_soggetto_ha_documento_fiscale la legge. La usa la -69.
+# fn_soggetto_ha_documento_fiscale resta, con la sua postura (90_end/20261214-47).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-68-create-fn-soggetto-documenti-fiscali-emittenti-mctit.yaml
+
+  - changeSet:
+      id: 20261226-68-create-fn-soggetto-documenti-fiscali-emittenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_soggetto_documenti_fiscali_emittenti, sede unica delle condizioni; anagrafiche.fn_soggetto_ha_documento_fiscale la legge.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_soggetto_documenti_fiscali_emittenti(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS TABLE (
+                  emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali_billing_account.emittente_soggetto_ruolo_id%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  -- Scopo: le aziende dei documenti fiscali che portano l'identita' del soggetto.
+                  -- Il soggetto come CLIENTE: la fattura del conto di testata, o la
+                  --   ricevuta dello shop, che nasce emessa. L'azienda e' quella del conto.
+                  SELECT efba.emittente_soggetto_ruolo_id
+                    FROM anagrafiche.soggetti_ruoli sr
+                    JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
+                    LEFT JOIN anagrafiche.emittenti_fiscali_billing_account efba
+                           ON efba.billing_account_id = ba.id
+                   WHERE sr.soggetto_id = p_soggetto_id
+                     AND (EXISTS (
+                              SELECT 1
+                                FROM vendite.fatture f
+                                JOIN config.stati_doc_fiscale st ON st.id = f.stato_doc_fiscale_id
+                               WHERE f.billing_account_id = ba.id
+                                 AND NOT st.is_abortito
+                                 AND (f.numero IS NOT NULL OR f.cliente_snapshot IS NOT NULL))
+                       OR EXISTS (
+                              SELECT 1
+                                FROM shop.ricevute r
+                               WHERE r.billing_account_id = ba.id))
+                  UNION
+                  -- Il soggetto come AZIENDA che emette la fattura: l'azienda e' lui.
+                  SELECT sr.id
+                    FROM anagrafiche.soggetti_ruoli sr
+                   WHERE sr.soggetto_id = p_soggetto_id
+                     AND EXISTS (
+                             SELECT 1
+                               FROM vendite.fatture f
+                               JOIN config.stati_doc_fiscale st ON st.id = f.stato_doc_fiscale_id
+                              WHERE f.emittente_soggetto_ruolo_id = sr.id
+                                AND NOT st.is_abortito
+                                AND (f.numero IS NOT NULL OR f.emittente_snapshot IS NOT NULL))
+              $function$;
+
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_ha_documento_fiscale(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  -- Le condizioni stanno in anagrafiche.fn_soggetto_documenti_fiscali_emittenti, sede unica.
+                  SELECT EXISTS (SELECT 1 FROM anagrafiche.fn_soggetto_documenti_fiscali_emittenti(p_soggetto_id))
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_documenti_fiscali_emittenti(anagrafiche.soggetti.id%TYPE) IS
+                'Le aziende (anagrafiche.emittenti_fiscali.soggetto_ruolo_id) dei documenti fiscali che portano già l''identità del soggetto, una riga per azienda: nessuna riga, nessun documento. Un documento fiscale è una fattura non in uno stato abortivo (config.stati_doc_fiscale.is_abortito) che l''ha copiata o numerata, anche in bozza, dal lato del cliente (conto di testata, cliente_snapshot) o dell''azienda che la emette (emittente_soggetto_ruolo_id, emittente_snapshot); oppure una ricevuta dello shop di un suo conto, che nasce emessa. L''azienda è quella del conto, NULL se il conto non ne ha una. È la sede unica del predicato: una famiglia fiscale nuova (vendite.famiglie_documento.ammette_regole_fiscali) si aggiunge qui. SECURITY INVOKER: le due funzioni DEFINER che la leggono, anagrafiche.fn_soggetto_ha_documento_fiscale e anagrafiche.fn_check_correzione_id_fiscale, vedono ogni azienda; chiamata dall''applicazione vedrebbe solo i documenti visibili a chi agisce.';
+
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_ha_documento_fiscale(anagrafiche.soggetti.id%TYPE) IS
+                'Il soggetto ha gia'' un documento fiscale che porta la sua identita'': una fattura non in uno stato abortivo (config.stati_doc_fiscale.is_abortito) che l''ha copiata o numerata, dal lato del cliente (conto di testata, cliente_snapshot) o dell''azienda che la emette (emittente_soggetto_ruolo_id, emittente_snapshot), anche in bozza; oppure una ricevuta dello shop di un suo conto, che nasce emessa. L''istantanea si prende al passo DRAFT del lotto (vendite.fn_snapshot_intestazione_fattura), prima del numero. Chiude la finestra di correzione dell''identificativo (anagrafiche.fn_check_correzione_id_fiscale): da li'' codice fiscale, partita IVA e stato li corregge solo il SUPER_ADMIN. La sola famiglia fiscale e'' FATTURA (vendite.famiglie_documento.ammette_regole_fiscali): una famiglia fiscale nuova si aggiunge in anagrafiche.fn_soggetto_documenti_fiscali_emittenti, che questa funzione legge. Soggetto NULL o inesistente: false. SECURITY DEFINER: conta anche il documento di un''altra azienda, e rende solo un booleano.';
+
+              REVOKE ALL ON FUNCTION anagrafiche.fn_soggetto_documenti_fiscali_emittenti(anagrafiche.soggetti.id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_soggetto_documenti_fiscali_emittenti(anagrafiche.soggetti.id%TYPE) TO zeroerp_app;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_soggetto_ha_documento_fiscale(
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+                  SELECT
+                      -- La fattura del soggetto come CLIENTE: il conto di testata.
+                      EXISTS (
+                          SELECT 1
+                            FROM anagrafiche.soggetti_ruoli sr
+                            JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
+                            JOIN vendite.fatture f              ON f.billing_account_id = ba.id
+                            JOIN config.stati_doc_fiscale st    ON st.id = f.stato_doc_fiscale_id
+                           WHERE sr.soggetto_id = p_soggetto_id
+                             AND NOT st.is_abortito
+                             AND (f.numero IS NOT NULL OR f.cliente_snapshot IS NOT NULL))
+                      -- La fattura del soggetto come AZIENDA che la emette.
+                   OR EXISTS (
+                          SELECT 1
+                            FROM anagrafiche.soggetti_ruoli sr
+                            JOIN vendite.fatture f           ON f.emittente_soggetto_ruolo_id = sr.id
+                            JOIN config.stati_doc_fiscale st ON st.id = f.stato_doc_fiscale_id
+                           WHERE sr.soggetto_id = p_soggetto_id
+                             AND NOT st.is_abortito
+                             AND (f.numero IS NOT NULL OR f.emittente_snapshot IS NOT NULL))
+                      -- La ricevuta dello shop: nasce emessa.
+                   OR EXISTS (
+                          SELECT 1
+                            FROM anagrafiche.soggetti_ruoli sr
+                            JOIN anagrafiche.billing_account ba ON ba.soggetto_ruolo_id = sr.id
+                            JOIN shop.ricevute r                ON r.billing_account_id = ba.id
+                           WHERE sr.soggetto_id = p_soggetto_id);
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_soggetto_ha_documento_fiscale(anagrafiche.soggetti.id%TYPE) IS
+                'Il soggetto ha gia'' un documento fiscale che porta la sua identita'': una fattura non in uno stato abortivo (config.stati_doc_fiscale.is_abortito) che l''ha copiata o numerata, dal lato del cliente (conto di testata, cliente_snapshot) o dell''azienda che la emette (emittente_soggetto_ruolo_id, emittente_snapshot), anche in bozza; oppure una ricevuta dello shop di un suo conto, che nasce emessa. L''istantanea si prende al passo DRAFT del lotto (vendite.fn_snapshot_intestazione_fattura), prima del numero. Chiude la finestra di correzione dell''identificativo (anagrafiche.fn_check_correzione_id_fiscale): da li'' codice fiscale, partita IVA e stato li corregge solo il SUPER_ADMIN. La sola famiglia fiscale e'' FATTURA (vendite.famiglie_documento.ammette_regole_fiscali): una famiglia fiscale nuova si aggiunge qui. Soggetto NULL o inesistente: false. SECURITY DEFINER: conta anche il documento di un''altra azienda, e rende solo un booleano.';
+
+              DROP FUNCTION anagrafiche.fn_soggetto_documenti_fiscali_emittenti(anagrafiche.soggetti.id%TYPE);

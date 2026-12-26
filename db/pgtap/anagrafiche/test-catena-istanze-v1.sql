@@ -35,6 +35,7 @@
 --  16) PRECONDIZIONE: l'operatore dell'altra azienda non vede C
 --  17) E dell'altra azienda, creato dal suo operatore: punta a C   (§2.3)
 --  18) * il PDP dell'istanza di C non cambia: E_ISTANZA_PDP_CON_CLIENTE (D-2 a)
+--  18-bis) * ...e per l'operatore dell'altra azienda E_MODIFICA_RISERVATA_AMMINISTRATORE
 --   PDP Q
 --  19) un PR con la data di attivazione non e' un anello: senza padre (D-9)
 --  20) ... attivato, punta a G
@@ -76,7 +77,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(35);
+SELECT plan(36);
 
 -- ============================================================
 -- 1-4. La forma
@@ -344,6 +345,23 @@ SELECT is(
         (SELECT pdp_id FROM _pdp WHERE k = 'Q'), pg_temp.ist('C'))),
     'E_ISTANZA_PDP_CON_CLIENTE',
     '18) il PDP dell''istanza di C non cambia: E_ISTANZA_PDP_CON_CLIENTE');
+
+-- L'istanza non ha row security, il suo cliente si': l'operatore dell'altra azienda e'
+-- fermato, ma non legge che l'istanza ha un cliente.
+DO $ctx$ BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _t_altro));
+END $ctx$;
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        'UPDATE anagrafiche.istanze_utilities SET pdp_id = %s WHERE id = %s',
+        (SELECT pdp_id FROM _pdp WHERE k = 'Q'), pg_temp.ist('C'))),
+    'E_MODIFICA_RISERVATA_AMMINISTRATORE',
+    '18-bis) ...e l''operatore dell''altra azienda legge il motivo generico');
+
+DO $ctx$ BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _t_mondo));
+END $ctx$;
 
 -- ============================================================
 -- 19-20. Il pre-contrattuale non e' un anello (PDP Q)

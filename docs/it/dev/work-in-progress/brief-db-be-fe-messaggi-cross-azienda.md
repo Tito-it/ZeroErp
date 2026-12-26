@@ -2,27 +2,32 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: DB**, col censimento di §3. Aperto, non iniziato. Il codice comune e la sede unica (§4) sono applicati, col primo
-caso: `brief-be-fe-db-verifica-sicurezza-2026-12` §6.15 (2026-12-26).
+**Riparte: BE/FE**, con le richieste di §5. Il lato DB è chiuso: `20261226-66 … -76` e i due CSV sono applicati, pgTAP verdi, doc
+rigenerata, commit (2026-12-26, §4.1).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | DB | il censimento: ogni rifiuto giudicato contro la regola | §3 | — |
-| 2 | Tid | conferma l'elenco dei rifiuti da cambiare | §3, §4 | 1 |
-| 3 | DB | l'allineamento, coi pgTAP | §4 | 2 |
-| 4 | BE/FE | policy, ripieghi e frasi a video; il censimento dei messaggi scritti fuori dal DB | §5 | 3 per le frasi; il censimento può partire subito |
+| 1 | ✅ | il censimento: ogni rifiuto giudicato contro la regola (2026-12-26) | §3.1 … §3.4 | — |
+| 2 | ✅ | D-MC-1 … D-MC-3 decise, via dato (Tid, 2026-12-26) | §3.5 | — |
+| 3a | ✅ | l'allineamento, coi pgTAP e le pagine: scritto e provato (2026-12-26) | §4.1 | — |
+| 3b | ✅ | `/verifica-db` in una sessione nuova (2026-12-26) | §4.1 | — |
+| 3c | ✅ | l'apply, i pgTAP sul runner, la doc rigenerata, il commit (Tid, 2026-12-26) | §4.1 | — |
+| 4 | BE/FE | policy, ripieghi, frasi a video, un test; il censimento dei messaggi scritti fuori dal DB | §5 | — |
 | 5 | Tid | archiviazione | — | 3, 4 |
 
-**Decisioni aperte di Tid:** nessuna adesso; al passo 2 la conferma dell'elenco.
+**Decisioni aperte di Tid:** ritirare o no `anagrafiche.fn_soggetto_ha_documento_fiscale`, che nel DB non ha più chiamanti (§4.1,
+«Da decidere»). Non ferma il BE/FE.
 **Da committare:** niente.
 
 **Brief vicini verificati:** `brief-be-fe-db-verifica-sicurezza-2026-12` (§6.14: la regola nasce lì; D-VS-13 e D-VS-14 restano
 lì, il resto sta qui perché quel brief si possa chiudere); `brief-be-pratiche-perimetro-emittente-lato-python` (il perimetro
 delle pratiche in lettura, non i messaggi); `brief-db-revisione-script-censimento` (la revisione dello schema `script`).
 
-**Guide verificate:** `architettura-permessi-e-autorizzazioni` §6.5: scritta con la regola. `soggetti-e-ruoli-anagrafici` e
-`dbzero/anagrafiche/_cambio-di-natura.md`, `_identificativo-fiscale.md`, `_soggetto-acceso.md`: descrivono i rifiuti di oggi, si
-aggiornano nel giro che li cambia. Per gli altri domini, `scripts/guide_coinvolte.py` sugli oggetti che il censimento trova.
+**Guide verificate (2026-12-26):** erano indietro e sono **aggiornate** `architettura-permessi-e-autorizzazioni` §6.5,
+`soggetti-e-ruoli-anagrafici`, `unita-di-misura`, `distinta-dei-kit` §4.3, `gestione-delle-istanze-utility`, `emittenti-fiscali` e le
+note `_cambio-di-natura`, `_identificativo-fiscale`, `_soggetto-acceso`. **Coerenti**, perché descrivono la regola e non che cosa
+se ne legge: `generazione-cliente`, `_soggetto-da-verificare`, `_pdp-in-servizio`, `_emittente-del-billing-account`,
+`gestione-dei-pagamenti` (il PSP con canali in uso), `gestione-listini`, `_catena-delle-istanze`.
 
 ---
 
@@ -38,6 +43,8 @@ silenzio.
 La regola generalizza D-VS-14. I rifiuti che la precedono sono nati uno alla volta, in domini diversi, e toccano DB, BE e FE.
 
 ## 3. Il censimento
+
+⚠️ Fatto il 2026-12-26: l'esito è in §3.1 … §3.5. Qui sotto, il punto di partenza.
 
 Punto di partenza: la ricerca, il 2026-12-26, di «altra azienda», «altro emittente» e simili nel catalogo dei messaggi e nelle
 funzioni `SECURITY DEFINER`. **Non è un elenco completo.**
@@ -64,7 +71,128 @@ togliere perché all'altra azienda resta solo qualcosa da completare.
 un'azienda diversa da quella del documento (`E_DOC_LISTINO_EMITTENTE_DIVERSO`, `E_MAG_LOTTO_DI_ALTRO_EMITTENTE`). Lo stesso
 codice rientra se il dato indicato è fuori dal perimetro di chi agisce.
 
+### 3.1 Come si è cercato (2026-12-26)
+
+Sul catalogo di dbdev, in sola lettura: le funzioni `SECURITY DEFINER` che leggono una tabella con la sicurezza di riga, quelle
+con SQL dinamico, le funzioni e i trigger che le chiamano; poi `UNIQUE`, `EXCLUDE` e chiavi esterne. Giudicate leggendo il corpo.
+I verbi che lavorano su un documento sono esclusi: agiscono su una riga dell'azienda di chi agisce, non su un dato comune.
+**Nessun caso è stato provato** con due operatori: gli esiti vengono dalla lettura.
+
+**Che cosa arriva al client** (letto in `script.fn_log_and_raise_error` e `error_translator.py`): da un errore sollevato la frase, la
+**causa**, la **soluzione**, il campo e il bersaglio; il contesto resta in `dbops.error_log`. Da una check letta prima del gesto, la
+`reason_key` e i dati per comporla. Quindi causa e soluzione vanno giudicate come la frase: quella della distinta dice «chiedere a
+chi gestisce i listini delle altre aziende».
+
+### 3.2 Da cambiare
+
+| # | Rifiuto | Che cosa rivela | Che cosa diventa |
+| --- | --- | --- | --- |
+| 1 | `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA` | che il soggetto è anche di altri | generico |
+| 2 | `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE` ⭐ | una fattura o una ricevuta di un'altra azienda | completo se il documento è visibile, altrimenti generico |
+| 3 | `E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI` ⭐ | il legame fra conti di un'altra azienda | completo se il conto è visibile, altrimenti generico |
+| 4 | `E_SOGGETTO_RUOLI_ACCESI` | quanti ruoli e quali, compreso il cliente o il reseller acceso di altri | conta e nomina i soli visibili; se ne restano solo altri, generico |
+| 5 | `E_CAMBIO_NATURA_CON_DOCUMENTI` | il tipo del documento di altri | il primo documento visibile, altrimenti generico in coda |
+| 6 | `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` ⭐ | il ruolo cliente presso altri | come la riga 4 |
+| 7 | `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` | quanti prezzi in listini di altri | generico, e **dopo** il motivo sui propri prezzi: oggi viene prima |
+| 8 | `E_UOM_CHIUSURA_CON_LISTINI_ATTIVI` | quanti prezzi e il primo giorno, anche di altri | numero e giorno dei soli visibili; se ne restano solo altri, generico |
+| 9 | `E_ISTANZA_EMITTENTI_DIVERSI` ⭐ | il **codice** del billing account di un'altra azienda | generico se quel conto non è visibile |
+| 10 | `E_ISTANZA_PDP_CON_CLIENTE`, `E_ISTANZA_FITTIZIA_PIU_UTILITY` ⭐ | che la fornitura ha già un cliente o un servizio presso altri | generico se non è visibile |
+| 11 | `E_PSP_ENTI_INCASSO_ATTIVI` ⭐ | che un'altra azienda incassa con quel PSP | generico se nessun canale acceso è visibile |
+| 12 | `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` ⭐ | «lo verifica l'azienda che lo serve» | resta il codice: cambiano solo frase, causa e soluzione |
+
+⭐ = non era nel punto di partenza. Nessun rifiuto va **tolto**: in tutti i casi, senza il blocco il dato dell'altra azienda
+diventerebbe sbagliato.
+
+**Una lettura, non un rifiuto.** `vendite.fn_prezzi_legame_oltre_la_fine` rende una riga con `nel_perimetro = false` per ogni prezzo
+di altri, e la finestra di chiusura del legame scrive «{n} prezzi in listini che non puoi vedere». Rendere generico il solo errore
+lascerebbe il numero a video: la lettura per la finestra deve dare le sole righe visibili, e la check contare le altre per conto suo.
+
+### 3.3 Conformi, e perché
+
+| Rifiuto | Perché |
+| --- | --- |
+| famiglie di documento, centri di riscossione | li modifica solo il SUPER_ADMIN, che legge il motivo completo |
+| registri di numerazione | un registro ha una sola azienda, e il backend li filtra |
+| `E_CLIENTE_STESSA_CHIAVE`, padre e albero dei conti, `E_BA_EMITTENTE_CON_STORIA`, dati precontrattuali | confrontano righe della stessa azienda |
+| `E_BOM_CHIUSURA_CON_PREZZI` | arriva solo quando prezzi di altri non ce ne sono |
+| indirizzi obbligatori, titoli IVA e indirizzi del cambio di natura | già allineati (D-VS-13, D-VS-14) |
+
+### 3.4 L'operatore con più aziende non esiste, e un limite che resta
+
+⚠️ **Vicolo cieco, corretto il 2026-12-26.** Qui stava scritto che un operatore assegnato a due aziende, con una sola scelta,
+avrebbe letto «rivolgiti a un amministratore» per un dato suo. Era sbagliato: il modello dà a un operatore **un'azienda al
+massimo** (`uq_user_emittenti_fiscali_auth_user`, `E_OPERATORE_SCOPE_MULTI_NON_AMMESSO`; guida `emittenti-fiscali`). Solo il
+SUPER_ADMIN ne ha più d'una, e per lui la sede unica rende già il motivo completo. `script.fn_motivo_fuori_perimetro` non cambia.
+
+**Un limite che resta.** Il codice generico esce solo quando c'entra un'altra azienda: chi lo sa, lo deduce. Toglierlo vorrebbe dire
+usarlo anche per rifiuti che hanno un motivo proprio, cioè nascondere all'operatore cose che può correggere. Proposta: accettarlo.
+
+### 3.5 Le decisioni di Tid (2026-12-26): confermate tutte e tre le proposte
+
+* **D-MC-1. L'elenco di §3.2.** Proposta: tutti e dodici, più la lettura.
+* **D-MC-2. L'operatore con più aziende e una sola scelta.** Confermata la proposta (a), ma il caso non esiste (§3.4): non c'è
+  niente da costruire. Se un giorno un operatore potrà avere più aziende, si riapre.
+* **D-MC-3. I rifiuti «è ancora usato».** `E_ATTIVO_BLOCK_*` ed `E_ARTICOLO_USATO_STRUTTURA_IMMUTABILE` guardano tutte le aziende ma
+  non dicono quale, quanti o che cosa di preciso; `E_STATO_CLIENTE_FORNITURA_IN_USO` ed `E_TITOLO_IVA_AMMISSIONE_IN_USO` parlano di una
+  voce di configurazione, non di un soggetto. Proposta: conformi, restano così.
+
 ## 4. L'allineamento lato DB
+
+### 4.1 Il giro del 2026-12-26: applicato
+
+- [x] le decisioni di Tid (2026-12-26)
+- [x] undici changeSet, due CSV, un pgTAP nuovo e sette adeguati, le pagine e le guide (2026-12-26)
+- [x] prova col login `zeroerp_app`, su un clone dello scratch in un cluster temporaneo (2026-12-26)
+- [x] `/verifica-db`, in una sessione nuova (2026-12-26): esito sotto
+- [x] apply su dbdev, pgTAP verdi sul runner, doc rigenerata, commit (Tid, 2026-12-26)
+- [ ] il BE/FE (§5)
+
+| ChangeSet | Righe di §3.2 | Che cosa fa |
+| --- | --- | --- |
+| `anagrafiche/…-66`, `-67` | 5, 6 | la ricerca del primo documento passa in una funzione sotto la row security, e quella di sempre la chiama; il cambio di natura nomina il documento e il ruolo solo se visibili |
+| `anagrafiche/…-68`, `-69` | 1, 2, 3 | la condizione «documento fiscale» rende anche l'azienda; i motivi su dati di altri vanno in coda, generici |
+| `anagrafiche/…-70` | 4 | lo spegnimento conta e nomina i soli ruoli visibili |
+| `vendite/…-71`, `script/…-72` | 7, la lettura | il lettore della finestra rende le sole righe nel perimetro; la check conta le altre per conto suo e le mette in coda |
+| `catalogo/…-73` | 8 | numero e primo giorno dei soli prezzi visibili; i valori passano da quattro a tre |
+| `anagrafiche/…-74` | 9, 10 | i tre guard dell'istanza |
+| `anagrafiche/…-75` | 11 | il PSP |
+| `script/…-76` | — | il `COMMENT` della sede unica nomina i lettori |
+
+CSV: tre frasi con causa e soluzione (righe 7, 8, 12) e le note di tredici codici. Nessun id nuovo.
+
+**Nessun rifiuto è stato tolto o allentato**: i casi che fermano sono gli stessi, cambia che cosa se ne legge. Nessuna firma
+cambia, nessun `DROP`. Niente «Garanzie ritirate», con una sola eccezione da dire: `vendite.fn_prezzi_legame_oltre_la_fine` non
+rende più righe con `nel_perimetro = false`. Lettori DB: la check (adeguata, `-72`), il guard e il verbo della distinta (leggono dopo
+la check, che ha già fermato: non ne dipendono). Lettore BE/FE: la finestra, che perde il conteggio (§5).
+
+**Prove**, come `zeroerp_app` (come proprietario i test che lo dichiarano):
+
+* il pgTAP nuovo, `rls/test-rls-rifiuti-altra-azienda-v1`, 14 su 14 coi changeSet, 1 su 14 senza (prima della verifica); gli altri casi stanno nei test che
+  avevano già la fixture, e la sua testata dice quali;
+* 624 pgTAP vicini, prima e dopo: diventano verdi solo i sette del giro (sei adeguati e quello nuovo). Quattro restano rossi, con lo
+  stesso esito senza i changeSet; un quinto cade solo nella corsa parallela, per un deadlock fra fixture, anche senza;
+* la regressione ha trovato due rossi del giro, corretti: due motivi scritti lontano dalla loro condizione, invisibili al
+  classificatore dei codici, e il conteggio di `test-rubinetto-primo-motivo-v1`, da 92 a 98;
+* il rollback degli undici riporta funzioni, commenti e permessi identici.
+
+**La verifica del 2026-12-26** ha corretto, prima dell'apply:
+
+* nove `coalesce(script.fn_scope_ef_via(…), false)` tolti dalle `-69`, `-71`, `-74`, `-75`: la funzione non risponde mai `NULL`, e il
+  suo contratto chiede di non avvolgerla;
+* le pagine `manual/` di tredici oggetti attorno (tabelle, trigger e verbo della distinta) dicevano solo il codice di prima;
+* il caso misto, che il §4.2 chiede, non aveva un test: ora lo provano il 17-bis di `test-chiudi-legame-con-prezzi-v1` (prezzi propri e
+  di altri) e il 15 di `test-rls-rifiuti-altra-azienda-v1` (un ruolo visibile e il cliente di altri), che passa da 14 a 15 test.
+
+Dopo le correzioni la prova è stata rifatta da proprietario sullo scratch, non più come `zeroerp_app`.
+
+**Da decidere**: con la `-69` la check legge `fn_soggetto_documenti_fiscali_emittenti`, e `fn_soggetto_ha_documento_fiscale` non ha più
+chiamanti nel DB. Ritirarla tocca anche la postura in `90_end`, il provisioning e due pgTAP: vuole un changeSet suo.
+
+**Non provati**: la costruzione da zero, i test Django, la finestra a video. La ricevuta dello shop
+come documento fiscale non ha fixture (lo era già). Il SUPER_ADMIN con un'azienda di lavoro è provato su documenti e ruoli accesi,
+non su PSP, istanza, distinta e conversioni.
+
+### 4.2 La sede unica (2026-12-26, primo caso)
 
 **Costruito il 2026-12-26** col primo caso (D-VS-14, `20261226-43`): `script.fn_motivo_fuori_perimetro` riceve il motivo completo e
 lo rende intero al SUPER_ADMIN e ai processi, generico agli altri; il codice è `E_MODIFICA_RISERVATA_AMMINISTRATORE`, la chiave
@@ -84,6 +212,22 @@ pgTAP, per ogni rifiuto cambiato: operatore di una sola azienda (generico), oper
 
 ## 5. Richiesta al BE/FE
 
-* La policy e il ripiego del codice neutro; via le quantità dalle frasi dei motivi in `it.json` e `en.json`.
-* Verificare che la risposta d'errore non porti al client il contesto scritto nel log.
+**Cambia per primo il DB.** Fino al giro BE/FE niente si rompe a video: la frase esce dal database, tranne dove la compone il
+frontend (il codice generico chiede la chiave di `brief-be-fe-db-verifica-sicurezza-2026-12` §6.15).
+
+* La policy e il ripiego del codice neutro, chiave `common.azione_reason.riservata_amministratore` (§6.15 dell'altro brief). Le
+  policy si rigenerano: sono cambiate le note di tredici codici.
+* Un test da adeguare: `apps/anagrafiche/tests/db/test_soggetti_id_fiscale_immutabile_db.py`, il 5
+  (`test_finestra_chiusa_altra_azienda`): il motivo ora è `E_MODIFICA_RISERVATA_AMMINISTRATORE`, con la sua chiave.
+* ✅ La risposta d'errore non porta al client il contesto scritto nel log: letto nel codice il 2026-12-26 (§3.1). Porta causa e
+  soluzione.
+* La finestra di chiusura del legame (`ChiusuraLegamePrezziDialog.vue` 25, 72-73, 130, e lo spec 106): dal DB non arrivano più
+  righe con `nel_perimetro = false`. Via `nascosti` e la chiave `catalogo.chiusura_prezzi.fuori_perimetro`; il commento di
+  `catalogo_bom_repository.py` 174-177.
+* Le frasi già trovate in `it.json`: `catalogo.distinta.azione_reason.prezzi_altre_aziende`, i tre motivi di
+  `correzione_id_fiscale_reason`, `verifica_reason.senza_conto_azienda`; e i ripieghi degli stessi codici. Quella della verifica è
+  l'unica che un operatore continua a leggere: «Il soggetto non ha un conto con la tua azienda: da qui non si verifica.»
+* Da giudicare nel censimento BE: `_MSG_INCASSO` di `conti_bancari_service.py` («è già il conto di incasso di un altro soggetto»), e
+  che cosa esce dall'esclusione `ex_clienti_no_overlap_stesso_pdp` (punto di prelievo occupato dal cliente di un'altra azienda), che
+  nessuna mappa del backend nomina.
 * Il censimento dei messaggi scritti fuori dal DB, nei service e nelle frasi del frontend, che nominano altre aziende.

@@ -264,12 +264,14 @@ della sua azienda. La finestra è chiusa, e la correzione è rifiutata col suo m
   in bozza, dal lato del cliente o da quello dell'azienda che la emette, oppure una ricevuta
   (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`). Una bozza che non l'ha ancora copiato non conta;
 * il soggetto non è solo dell'azienda di chi corregge: un suo billing account è di un'altra azienda, o il
-  soggetto è un'azienda che l'operatore non ha nel perimetro
-  (`E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`). Un identificativo che usano più aziende lo corregge chi
+  soggetto è un'azienda che l'operatore non ha nel perimetro. Un identificativo che usano più aziende lo corregge chi
   le ha tutte;
 * un billing account del soggetto è padre o figlio del billing account di un altro soggetto: quel
   legame regge proprio perché i due hanno lo stesso identificativo
   (`E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI`).
+
+Se il documento, il billing account o l'azienda che chiude la finestra è fuori dal perimetro di chi corregge, il motivo è
+generico (`E_MODIFICA_RISERVATA_AMMINISTRATORE`): non dice che cosa la chiude, né che c'entra un'altra azienda.
 
 Svuotare un valore scritto resta fuori dalla finestra. Fuori dalla finestra corregge solo il super
 admin, per il quale la finestra non c'è.
@@ -348,7 +350,7 @@ e il guard sul soggetto solleva il primo:
 * il soggetto ha un ruolo, acceso o spento, che la natura nuova non ammette
   (`E_CAMBIO_NATURA_RUOLI_NON_AMMESSI`): la ditta individuale che è reseller non diventa privato.
 
-Titoli e indirizzi di un'altra azienda, che chi agisce non vede, fermano il cambio allo stesso modo, ma con un
+Documenti, titoli, indirizzi e ruolo cliente di un'altra azienda, che chi agisce non vede, fermano il cambio allo stesso modo, ma con un
 motivo generico: la modifica non è possibile dal suo profilo, e la chiede a un amministratore
 (`E_MODIFICA_RISERVATA_AMMINISTRATORE`). Il SUPER_ADMIN legge il motivo completo. La regola è in
 [Architettura permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5.
@@ -780,7 +782,8 @@ non entra in niente di nuovo e resta leggibile.
   [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato)
   (`E_SOGGETTO_RUOLI_ACCESI`, con quanti e quali). Il ruolo con un interruttore (fornitore, azienda,
   reseller, vettore, PSP, risorsa umana) si spegne prima. Il controllo vede i ruoli di tutte le
-  aziende: il reseller acceso presso un'altra azienda ferma anche l'operatore che non lo vede.
+  aziende: il reseller acceso presso un'altra azienda ferma anche l'operatore che non lo vede,
+  che però non legge quale ruolo sia (`E_MODIFICA_RISERVATA_AMMINISTRATORE`).
 * **Lo fermano anche** le risorse umane attive e, finché esistono, le istanze e le pratiche, anche
   cessate o chiuse.
 * **Non lo fermano le sue parti**: contatti, dati societari, indirizzi, legami dei conti. Restano

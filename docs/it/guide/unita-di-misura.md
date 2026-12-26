@@ -1,6 +1,6 @@
 # Guida — Le unità di misura
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -164,7 +164,8 @@ periodo della versione. La regola si tiene da tre lati:
   dell'operazione, quindi «chiudi la vecchia e inserisci la nuova» insieme passa. Il rimedio, altrimenti, è
   chiudere prima quelle versioni di listino.
 
-I prezzi di listini di altre aziende, che l'operatore non vede, si contano nel messaggio ma non si nominano.
+I prezzi di listini di altre aziende, che l'operatore non vede, fermano la chiusura ma non entrano nel messaggio: se restano
+scoperti solo quelli, il rifiuto è generico (`E_MODIFICA_RISERVATA_AMMINISTRATORE`).
 
 ---
 

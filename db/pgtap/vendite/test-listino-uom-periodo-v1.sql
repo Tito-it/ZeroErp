@@ -31,7 +31,7 @@
 -- 15) chiusura della conversione generale di un prezzo ATTIVO: rifiutata
 -- 16) il lettore, mappatura di un prezzo in un listino di un'altra azienda: la sola
 --     esistenza (nessuna riga, fuori perimetro)
--- 17) la sua chiusura: rifiutata, coi prezzi che non si vedono contati
+-- 17) la sua chiusura -> E_MODIFICA_RISERVATA_AMMINISTRATORE: ne' quanti prezzi, ne' da quando
 -- 18) una mappatura usata solo da una bozza, e da una versione finita, si chiude
 -- 19) quella finita si riapre oltre la mappatura -> E_LISTINO_UOM_NON_CONVERTIBILE
 --
@@ -366,8 +366,8 @@ SELECT is(
 SELECT throws_like(
     format('UPDATE catalogo.articoli_uom_operativa SET valido_al = %L WHERE id = %s',
            pg_temp.oggi() - 1, pg_temp.m('C-CRT2')),
-    '%(1 in listini%',
-    '17) la sua chiusura: rifiutata, coi prezzi che non si vedono contati');
+    pg_temp.msg('E_MODIFICA_RISERVATA_AMMINISTRATORE'),
+    '17) la sua chiusura: rifiutata col motivo generico');
 
 -- 18
 SELECT lives_ok(

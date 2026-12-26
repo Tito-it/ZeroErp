@@ -209,7 +209,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    92,
+    98,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -514,7 +514,12 @@ SELECT is(
     -- ⭐ 2026-12-26: da 91 a 92. Un sito NUOVO nato sull'helper: il verbo
     --   vendite.fn_apri_correzione_fattura (20261226-34) solleva il primo motivo di
     --   script.fn_check_fattura_correggibile (brief-db-be-correzione-fattura-numerata).
-    'le novantadue funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-26 (brief-db-be-fe-messaggi-cross-azienda): da 92 a 98. Sei guard che
+    --   sollevavano un codice letterale passano il motivo da script.fn_motivo_fuori_perimetro
+    --   e lo sollevano con l'helper: anagrafiche.trgfn_soggetti_guard_ruoli_accesi (-70),
+    --   catalogo.trgfn_uom_guard_listini_attivi (-73), i tre fn_guard_istanza_* (-74),
+    --   anagrafiche.trgfn_psp_guard_enti_incasso_attivi (-75).
+    'le novantotto funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. Il testimone pgtap_codice_letterale
 --    (in testa al file) solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

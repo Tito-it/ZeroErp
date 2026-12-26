@@ -1,6 +1,6 @@
 # Guida — La distinta dei kit
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -138,9 +138,12 @@ tolti se sono di una bozza che comincia dopo. Se una versione già attivata comi
 passa: la fine deve arrivare almeno al suo primo giorno.
 
 La prima volta il database risponde con un avviso che dice quanti prezzi la chiusura tocca, compresi quelli delle
-versioni di listino già finite e quelli dei listini di altre aziende, e la chiusura si
+versioni di listino già finite, e la chiusura si
 conferma: chiude il legame e sistema i suoi prezzi nella stessa operazione. Servono i permessi sul catalogo e sui
 listini.
+
+I prezzi nei listini di un'altra azienda fermano la chiusura: chi non li vede legge solo che la modifica non è possibile dal suo
+profilo (`E_MODIFICA_RISERVATA_AMMINISTRATORE`), senza sapere quanti sono.
 
 **Allungare un legame** (togliere una fine futura, o spostarla in avanti) porta con sé i suoi prezzi: in ogni listino
 i prezzi di quel componente arrivano alla stessa fine del legame, senza chiedere conferma. Altrimenti il componente

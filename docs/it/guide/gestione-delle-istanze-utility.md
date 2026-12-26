@@ -1,6 +1,6 @@
 # Guida — Gestione delle Istanze Utility
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -241,7 +241,7 @@ Quando un'istanza viene collegata a un PDP:
 * L'istanza non può essere fittizia (`chk_iu_pdp_not_fittizia`) e deve avere un indirizzo (`chk_iu_pdp_requires_address`)
 * Gli indirizzi devono coincidere: la FK `fk_iu_pdp_id_addr` lega la coppia (PDP, indirizzo) dell'istanza a quella del PDP
 * Il PDP è in esercizio: un'istanza non nasce e non passa su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`, [trgfn_istanze_utilities_guard_pdp_in_servizio](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_in_servizio))
-* Un'istanza che ha un cliente, anche di un'altra azienda, riceve il primo PDP ma non lo cambia (`E_ISTANZA_PDP_CON_CLIENTE`, [trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente)): la fornitura su un altro punto è un'istanza nuova
+* Un'istanza che ha un cliente, anche di un'altra azienda, riceve il primo PDP ma non lo cambia (`E_ISTANZA_PDP_CON_CLIENTE`, [trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente)): la fornitura su un altro punto è un'istanza nuova. Chi non vede quel cliente legge un motivo generico (`E_MODIFICA_RISERVATA_AMMINISTRATORE`)
 
 Al collegamento **non** si controllano la utility e l'occupazione del PDP:
 

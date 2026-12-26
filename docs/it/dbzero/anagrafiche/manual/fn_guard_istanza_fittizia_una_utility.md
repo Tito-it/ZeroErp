@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_fittizia_una_utility`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -39,6 +39,8 @@ codice dell'istanza.
 ### Codici errore
 
 * `E_ISTANZA_FITTIZIA_PIU_UTILITY` — un'istanza fittizia con billing account di due servizi.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — la stessa cosa, quando un billing account dell'istanza è di un'azienda che chi agisce non vede
+  ([script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro)).
 
 ---
 
@@ -48,6 +50,7 @@ codice dell'istanza.
   che non diventa fittizia.
 * `backend/apps/anagrafiche/tests/db/test_istanza_fittizia_una_utility_db.py` — il rifiuto arriva
   all'operatore col suo codice.
+* `db/pgtap/rls/test-rls-rifiuti-altra-azienda-v1.sql` (12) — il conto agganciato da un'altra azienda.
 
 ---
 

@@ -97,7 +97,7 @@ ciò che il guard accetta: non esiste una seconda lista delle nature «modificab
 La regola gira coi permessi di chi la chiama, perché i titoli IVA sono visibili per azienda: chi agisce vede
 i propri, e il motivo 6 nomina il primo di questi. Due letture vanno sopra la visibilità, e rispondono il
 minimo: quanti titoli non ammessi ci sono in tutto (`anagrafiche.fn_titoli_iva_non_ammessi_conta`, da cui il
-motivo 11) e il tipo del primo documento in cui il soggetto compare (`anagrafiche.fn_soggetto_primo_documento`).
+motivo 11) e il tipo del primo documento in cui il soggetto compare (`anagrafiche.fn_soggetto_primo_documento`), che la frase nomina solo se il documento è visibile a chi agisce.
 Nessuna delle due restituisce un id, un numero o un'azienda. Anche gli indirizzi dei ruoli si contano in ogni azienda
 (`anagrafiche.fn_indirizzi_ruoli_non_ammessi_conta`), divisi fra i ruoli che chi agisce vede e gli altri.
 

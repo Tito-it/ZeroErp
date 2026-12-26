@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_soggetto_ha_documento_fiscale`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 > Approfondimento funzioni:
 >
 > * [anagrafiche.fn_check_correzione_id_fiscale](/dbzero/anagrafiche/funzioni/fn_check_correzione_id_fiscale) — la finestra che questo documento chiude
+> * [anagrafiche.fn_soggetto_documenti_fiscali_emittenti](/dbzero/anagrafiche/funzioni/fn_soggetto_documenti_fiscali_emittenti) — la condizione, con l'azienda di ogni documento
 > * [vendite.fn_snapshot_intestazione_fattura](/dbzero/vendite/funzioni/fn_snapshot_intestazione_fattura) — il passo del lotto che copia l'intestazione nella bozza
 >
 > Guide:
@@ -25,9 +26,10 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.fn_soggetto_ha_documento_fiscale` dice se un soggetto ha già un documento fiscale che porta la sua
-identità. È il primo motivo che chiude la finestra di correzione dell'identificativo fiscale.
+identità. La condizione sta in `anagrafiche.fn_soggetto_documenti_fiscali_emittenti`, che dice anche di quali aziende sono: la
+check della correzione legge quella, perché il motivo cambia con l'azienda.
 
-È **riservata al proprietario**: l'applicazione non la esegue per nome, e ci arriva solo attraverso la check della correzione dell'identificativo fiscale.
+È **riservata al proprietario**: l'applicazione non la esegue per nome.
 
 ---
 
@@ -47,11 +49,11 @@ copiato non conta.
 
 ---
 
-### ⚠️ La famiglia fiscale è scritta qui
+### ⚠️ La famiglia fiscale è scritta nella condizione
 
 Oggi l'unica famiglia di documenti fiscali è la `FATTURA` (`vendite.famiglie_documento.ammette_regole_fiscali`),
 e la funzione legge le sue tabelle per nome, con la ricevuta dello shop. Una famiglia fiscale nuova non entra
-da sola: va aggiunta qui. Un test presidia che la famiglia fiscale sia ancora una sola.
+da sola: va aggiunta in `anagrafiche.fn_soggetto_documenti_fiscali_emittenti`. Un test presidia che la famiglia fiscale sia ancora una sola.
 
 I documenti del fornitore non contano: oggi il database non ne ha di fiscali.
 

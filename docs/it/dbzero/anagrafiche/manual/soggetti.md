@@ -139,7 +139,8 @@ Per questo le porte di creazione restituiscono un soggetto che la stessa operazi
 ### Spegnere, cancellare, storicizzare
 
 * **Un soggetto non si spegne** (`attivo` a falso) finché ha un ruolo acceso (`E_SOGGETTO_RUOLI_ACCESI`, letto da
-  `anagrafiche.vw_soggetti_ruoli_stato`), risorse umane o titoli IVA attivi, istanze o pratiche. Le sue parti
+  `anagrafiche.vw_soggetti_ruoli_stato`; `E_MODIFICA_RISERVATA_AMMINISTRATORE` se i ruoli accesi sono solo di aziende che chi agisce non
+  vede), risorse umane o titoli IVA attivi, istanze o pratiche. Le sue parti
   (contatti, dati societari, indirizzi, legami dei conti) non lo fermano: restano col soggetto spento. Il racconto
   intero sta nella scheda di
   [anagrafiche.trgfn_soggetti_guard_ruoli_accesi](/dbzero/anagrafiche/funzioni/trgfn_soggetti_guard_ruoli_accesi).

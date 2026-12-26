@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_prezzi_legame_oltre_la_fine`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > * [catalogo.fn_chiudi_legame_distinta](/dbzero/catalogo/funzioni/fn_chiudi_legame_distinta) — il verbo che chiude legame e prezzi
 > * [script.fn_check_legame_distinta_chiudibile](/dbzero/script/funzioni/fn_check_legame_distinta_chiudibile) — i motivi che vietano, letti da qui
+> * [vendite.fn_prezzi_legame_fuori_perimetro_conta](/dbzero/vendite/funzioni/fn_prezzi_legame_fuori_perimetro_conta) — quanti prezzi stanno in listini di altre aziende
 > * [script.fn_scope_ef_via](/dbzero/script/funzioni/fn_scope_ef_via) — il perimetro dell'operatore, modo `listino_versione`
 
 ---
@@ -43,7 +44,7 @@ che resta aperto oltre la fine va chiuso o tolto.
   * `TOGLIE` — varrebbe solo dopo la fine, in una versione in bozza: si cancella;
   * `BLOCCA` — varrebbe solo dopo la fine, in una versione non in bozza: resterebbe un prezzo che non vale mai, e
     non si cancella. La fine del legame deve arrivare almeno a quel giorno.
-* `nel_perimetro`: il prezzo sta nel perimetro di chi chiama.
+* `nel_perimetro`: sempre vero.
 
 Con la data vuota non esce nessuna riga.
 
@@ -52,13 +53,11 @@ Con la data vuota non esce nessuna riga.
 ### ⭐ I prezzi che chi chiama non vede
 
 La distinta è comune a tutte le aziende, i listini no: ogni listino ha la sua azienda, e la row level security
-mostra a ciascuno solo i suoi. Chi chiude un legame deve però sapere che ci sono prezzi che non vede, perché la
-chiusura li toccherebbe.
+mostra a ciascuno solo i suoi. Un prezzo fuori dal perimetro di chi chiama **non esce**, nemmeno come riga vuota: la finestra
+di conferma ne farebbe un conteggio, e quanti prezzi ha un'altra azienda non spetta a chi non la vede.
 
-Per questo la funzione è `SECURITY DEFINER` e legge tutti i prezzi, ma di quelli fuori dal perimetro restituisce
-solo che esistono e il loro esito: `nel_perimetro = false`, e tutte le altre colonne vuote. Il perimetro è lo stesso
-della policy delle righe, chiesto con `script.fn_scope_ef_via` (modo `listino_versione`). L'ordine mette prima le righe nel
-perimetro.
+Quei prezzi fermano comunque la chiusura: li conta `vendite.fn_prezzi_legame_fuori_perimetro_conta`, per la sola check. Il
+perimetro è lo stesso della policy delle righe, chiesto con `script.fn_scope_ef_via` (modo `listino_versione`).
 
 ---
 
@@ -70,8 +69,8 @@ perimetro.
 
 ### Test
 
-* `db/pgtap/catalogo/test-chiudi-legame-con-prezzi-v1.sql` — i tre esiti, il prezzo di un'altra azienda che esce
-  senza dati.
+* `db/pgtap/catalogo/test-chiudi-legame-con-prezzi-v1.sql` — i tre esiti, il prezzo di un'altra azienda che non
+  esce.
 * `db/pgtap/vendite/test-listino-prezzi-kit-periodo-del-legame-v1.sql` — gli esiti quando la riga comincia prima
   della versione.
 
@@ -81,6 +80,7 @@ perimetro.
 
 * 2026-11-09 — nasce con il verbo di chiusura del legame (brief-db-revisione-catalogo, giro 3).
 * 2026-12-16 — entra `stato_visibile` ed esce `stato_versione` (brief-db-listino-versione-chiusa-dalle-date).
+* 2026-12-26 — i prezzi di altre aziende non escono più come righe vuote.
 
 ---
 
