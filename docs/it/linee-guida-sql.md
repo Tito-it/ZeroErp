@@ -3673,7 +3673,7 @@ Segnala il reso.»*
 nome come `…_ALTRI_EMITTENTI` dice già ciò che la frase tace. La check passa il motivo completo a
 `script.fn_motivo_fuori_perimetro`, che lo rende intero al solo SUPER_ADMIN e ai processi, e generico
 agli altri ([Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5). I motivi
-nati prima si allineano con `brief-db-be-fe-messaggi-cross-azienda`.
+nati prima sono allineati dal 2026-12-26.
 
 ⚠️ Vale la pena sapere **quando scatta davvero**: una policy che pretende
 la veste `OPERATORE` rende **zero** ogni lettura senza `app.ruolo_applicativo`, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non

@@ -1,8 +1,8 @@
 # Brief DB/BE/FE — I rifiuti che parlano di un'altra azienda: censimento e allineamento
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: il DB** con una frase (§9.3), l'ultimo lavoro: poi **archivia la stessa sessione DB**, senza tornare al BE/FE.
+**✅ CHIUSO il 2026-12-27 e archiviato.** Non riparte nessuno: l'ultima frase (§9.3) è applicata.
 Il BE/FE di §7.3, §7.4 e §8.4 è scritto, provato, rivisto con `/verifica`, visto a video e committato (§9, §9.4, §9.5).
 I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e di §8 (`20261226-85 … -88`), il BE/FE di §5.
 
@@ -25,11 +25,12 @@ I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e di §8 (`2
 | 5b | ✅ | la finestra dice l'emittente di ogni prezzo; via la frase col rimedio impossibile (2026-12-26) | §9.1 | — |
 | 5c | ✅ | a video la finestra, da `SUPER_ADMIN` e da operatore (Tid, 2026-12-26) | §9.5 | — |
 | 5d | ✅ | il rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`: provato, funziona scegliendo l'azienda del titolo (2026-12-26) | §9.2 | — |
-| 5e | DB | la soluzione di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` nel catalogo dei messaggi: la sola `soluzione`, non la nota | §9.3 | — |
+| 5e | ✅ | la soluzione di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` nel catalogo dei messaggi, scritta nel CSV: la sola `soluzione`, non la nota (2026-12-27) | §9.3 | — |
+| 5f | ✅ | l'apply di `messaggi_errore.csv` (Tid, 2026-12-27) | §9.3 | — |
 | 6 | ✅ | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` (2026-12-26) | §9.1 | — |
 | 6b | ✅ | `/verifica` in una sessione nuova: nessuna correzione (2026-12-26) | §9.4 | — |
 | 6c | ✅ | il commit (2026-12-26) | §9 | — |
-| 7 | DB | archiviazione, con la suite intera una volta; il BE/FE non ha altro da fare | §9.3 | 5e |
+| 7 | ✅ | archiviazione, chiesta da Tid (2026-12-27); l'esito della suite intera non è registrato qui | §9.3 | — |
 
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
@@ -164,7 +165,7 @@ usarlo anche per rifiuti che hanno un motivo proprio, cioè nascondere all'opera
 - [x] apply su dbdev, pgTAP verdi sul runner, doc rigenerata, commit (Tid, 2026-12-26)
 - [x] il ritiro di `fn_soggetto_ha_documento_fiscale`, `20261226-77`: scritto e provato (2026-12-26)
 - [x] apply del ritiro, pgTAP verdi, doc rigenerata, commit (Tid, 2026-12-26)
-- [ ] il BE/FE (§5)
+- [x] il BE/FE (§5, 2026-12-26)
 
 | ChangeSet | Righe di §3.2 | Che cosa fa |
 | --- | --- | --- |
@@ -377,7 +378,7 @@ se funziona scrive qui la frase da chiedere al DB (e corregge `titoli_iva_altri_
 - [x] prova come `zeroerp_app` su un clone dello scratch in un cluster temporaneo (2026-12-26)
 - [x] `/verifica-db`, in una sessione nuova (2026-12-26): esito in §8.5
 - [x] apply su dbdev, pgTAP verdi sul runner, doc rigenerata, commit (Tid, 2026-12-26)
-- [ ] il BE/FE (§8.4)
+- [x] il BE/FE (§8.4, 2026-12-26; §9)
 
 | ChangeSet | Che cosa fa |
 | --- | --- |
@@ -525,6 +526,9 @@ riga di `api_soggetti`. Il ripiego del codice non dà un rimedio, e resta.
 
 ### 9.3 Richiesta al DB: la soluzione del codice
 
+**Scritta e applicata il 2026-12-27** (Tid), con la frase provata qui sotto. La pagina `manual/fn_check_cambio_natura_soggetto` non
+nomina il rimedio e resta com'è; il collaudo dei titoli IVA, §7-bis, non avverte più della frase vecchia. La richiesta era:
+
 In `messaggi_errore.csv` la `soluzione` di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` dice ancora «Togliere la scelta dell'azienda
 di lavoro per vedere i titoli, chiuderli, poi cambiare il tipo soggetto.», ed esce al client quando il guard solleva. La frase
 provata: «Scegliere l'azienda di lavoro a cui i titoli sono stati presentati, chiuderli, poi tornare all'azienda di prima e
@@ -538,9 +542,6 @@ serve un rigenero dal lato BE. La nota di oggi non nomina il rimedio (letta il 2
 le policy non la leggono, il ripiego del codice non dà un rimedio, la frase a video è già quella nuova, e nessun test del
 backend, del frontend o pgTAP confronta quel testo (cercato il 2026-12-26). Se la nota dovesse cambiare lo stesso, il rigenero
 delle policy diventa una richiesta al BE/FE e l'archiviazione aspetta quello.
-
-La frase non dice **quale** azienda, e il `SUPER_ADMIN` le prova una alla volta. Lui legge il motivo completo: se i valori del
-motivo possono portare il nome delle aziende, lo decide il DB. Non blocca: nessun cambio al BE/FE, la frase a video è già quella nuova.
 
 ### 9.4 `/verifica` (2026-12-26): nessuna correzione al codice
 
@@ -561,7 +562,7 @@ due aziende (righe e numero dichiarato uguali a quelli del verbo); lo coprono i 
 * **La finestra col `SUPER_ADMIN`** e un'azienda di lavoro scelta: fatta.
 * **L'operatore** sullo stesso gesto: fatta.
 * **La frase del cambio di natura** (§9.2): non vista a video. Non blocca l'archiviazione: la regola è provata sul database.
-  Il copione è il §7-bis di [collaudo-in-app-titoli-iva-restituzione-plafond.md](collaudo-in-app-titoli-iva-restituzione-plafond.md),
+  Il copione è il §7-bis di [collaudo-in-app-titoli-iva-restituzione-plafond.md](../../work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md),
   e si esegue con quel collaudo.
 
-**Che cosa manca per archiviare**: la frase di §9.3 (DB). All'archiviazione la suite intera, una volta, dalla sessione DB.
+**Per archiviare** non manca niente: la frase di §9.3 è applicata (Tid, 2026-12-27).
