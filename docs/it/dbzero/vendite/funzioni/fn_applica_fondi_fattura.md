@@ -115,6 +115,14 @@ BEGIN
            AND fs.termine_pagamento_id        IS NOT DISTINCT FROM g.termine_pagamento_id
            AND fs.modalita_pagamento_id       IS NOT DISTINCT FROM g.modalita_pagamento_id
 
+           -- L'ORDINE NEL TEMPO: il fondo va alla fattura successiva. Una figlia
+           -- senza numero viene dopo ogni sorgente, che e' DEFINITIVA e quindi
+           -- numerata. Una figlia numerata e' una fattura in correzione, e puo'
+           -- avere sorgenti nate dopo di lei: quelle restano DISPONIBILE.
+           AND (g.numero IS NULL
+                OR vendite.fn_fattura_precede(fs.data, fs.serie, fs.numero,
+                                              g.data, g.serie, g.numero))
+
            -- CAPIENZA. Non e' un ricalcolo del fondo (vietato):
            -- e' il controllo che la sorgente non sia stata pagata
            -- nel frattempo. Se non regge, il fondo NON si applica
@@ -152,7 +160,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_applica_fondi_fattura(p_billing_account_id bigint, p_utility_id integer, p_tipo_doc_fiscale_id bigint, p_emittente_soggetto_ruolo_id bigint, p_valuta_id integer, p_fattura_figlia_id bigint, p_tipo_fondo_fattura_id bigint)
-IS 'Applica i fondi DISPONIBILE alla fattura figlia: crea le righe dei fondi, ognuna col suo atto in fondo_source_id, e porta gli atti ad ASSEGNATO. Due presidi. (1) CHIAVE: sorgente e figlia si confrontano sui nove elementi di vendite.fn_build_fattura_key, nella forma di fn_get_or_create_fattura_header: due documenti che la chiave tiene separati, per esempio per termine di pagamento, non si passano un fondo. I cinque parametri di scope descrivono la figlia, e qui si verifica che sia cosi''; non filtrano la sorgente. (2) CAPIENZA: prima di assegnare si rilegge il residuo della sorgente al netto del contributo del fondo stesso (vendite.fn_saldo_sorgente_fondo), una volta per sorgente, e script.fn_check_importo_in_capienza dice se regge ancora l''importo. Se non regge, o se il residuo manca, il fondo non si applica e resta DISPONIBILE: vendite.vw_fondi_fattura_da_decidere lo mostra come NON_PIU_CAPIENTE con la stessa regola. Ritorna quante righe ha creato.';
+IS 'Applica i fondi DISPONIBILE alla fattura figlia: crea le righe dei fondi, ognuna col suo atto in fondo_source_id, e porta gli atti ad ASSEGNATO. Tre presidi. (1) CHIAVE: sorgente e figlia si confrontano sui nove elementi di vendite.fn_build_fattura_key, nella forma di fn_get_or_create_fattura_header: due documenti che la chiave tiene separati, per esempio per termine di pagamento, non si passano un fondo. I cinque parametri di scope descrivono la figlia, e qui si verifica che sia cosi''; non filtrano la sorgente. (2) CAPIENZA: prima di assegnare si rilegge il residuo della sorgente al netto del contributo del fondo stesso (vendite.fn_saldo_sorgente_fondo), una volta per sorgente, e script.fn_check_importo_in_capienza dice se regge ancora l''importo. Se non regge, o se il residuo manca, il fondo non si applica e resta DISPONIBILE: vendite.vw_fondi_fattura_da_decidere lo mostra come NON_PIU_CAPIENTE con la stessa regola. (3) ORDINE: se la figlia e'' gia'' numerata, cioe'' e'' in correzione, la sorgente deve venire prima di lei (vendite.fn_fattura_precede); il fondo di una successiva resta DISPONIBILE. Ritorna quante righe ha creato.';
 ```
 
 </div>

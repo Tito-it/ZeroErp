@@ -119,14 +119,14 @@ search:
 - [fn_annulla_preventivo](funzioni/fn_annulla_preventivo.md)
 - [fn_annulla_reso](funzioni/fn_annulla_reso.md) — (rev 2026-07-13)
 - [fn_applica_cancellazione_fondo_fattura](funzioni/fn_applica_cancellazione_fondo_fattura.md) — La **primitiva** del gesto «cancella il fondo»: cancella un atto di fondo fattura **che non è ancora diventato un fatto**, oppure **rifiuta, dicendo perché**. Non chiede permessi: lo fa chi la chiama.
-- [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 15-12-2026)
+- [fn_applica_fondi_fattura](funzioni/fn_applica_fondi_fattura.md) — (latest review 26-12-2026)
 - [fn_applica_fondi_lotto](funzioni/fn_applica_fondi_lotto.md) — (latest review 15-08-2026)
 - [fn_approva_commessa_attivita](funzioni/fn_approva_commessa_attivita.md) — `vendite.fn_approva_commessa_attivita(p_commessa_id, p_righe_ids)` porta le righe `commesse_attivita` da `stato_approvazione = 'BOZZA'` a `'APPROVATA'`.
 - [fn_apri_correzione_fattura](funzioni/fn_apri_correzione_fattura.md)
 - [fn_articolo_erogazioni](funzioni/fn_articolo_erogazioni.md)
 - [fn_articolo_quota_fissa_a_canone](funzioni/fn_articolo_quota_fissa_a_canone.md)
 - [fn_assegna_numero_documento](funzioni/fn_assegna_numero_documento.md) — (rev 2026-12-21)
-- [fn_assign_numero_fattura](funzioni/fn_assign_numero_fattura.md) — (latest review 09-02-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
+- [fn_assign_numero_fattura](funzioni/fn_assign_numero_fattura.md) — (latest review 26-12-2026) La funzione **`vendite.fn_assign_numero_fattura()`** assegna il progressivo in base al registro e aggiorna `anno`, `serie` e `numero` sulla testata fattura.
 - [fn_attiva_versione_listino](funzioni/fn_attiva_versione_listino.md)
 - [fn_batch_upsert_commessa_attivita](funzioni/fn_batch_upsert_commessa_attivita.md) — Batch wrapper su [`vendite.fn_upsert_commessa_attivita`](/dbzero/vendite/funzioni/fn_upsert_commessa_attivita): accetta un **array jsonb** di righe e per ciascuna chiama il single-upsert, riducendo N round-trip Python→DB a **1**. Gli errori sono raccolti in modalità collect-all (non bloccano le righe successive) e contatori `inserted`/`updated` sono distinti tramite il flag `is_new` restituito dal single-upsert.
 - [fn_blocca_sequenza_progressivo](funzioni/fn_blocca_sequenza_progressivo.md)
@@ -228,7 +228,9 @@ search:
 - [fn_fattura_inviata_sdi](funzioni/fn_fattura_inviata_sdi.md) — Dice se una fattura è stata **inviata** al Sistema di Interscambio. È la sede unica di questa regola.
 - [fn_fattura_origini](funzioni/fn_fattura_origini.md) — **I documenti a monte che una fattura cita**: la bolla, l'ordine, il contratto, l'offerta, il preventivo; per una nota di credito anche la fattura che corregge e il reso. Sono tutte sorgenti, di tipo diverso: una regola sola per ogni documento. Non la commessa, che per il cliente è un contenitore interno. La stampa e il dettaglio della fattura leggono la stessa risposta.
 - [fn_fattura_partita_sdi](funzioni/fn_fattura_partita_sdi.md) — Dice se una fattura è partita verso il Sistema di Interscambio. È la sede unica di questa regola: chi deve sapere se una fattura è ancora «solo nostra» lo chiede qui.
+- [fn_fattura_precede](funzioni/fn_fattura_precede.md)
 - [fn_fattura_proietta_stato](funzioni/fn_fattura_proietta_stato.md)
+- [fn_fatture_cliente_da_risolvere](funzioni/fn_fatture_cliente_da_risolvere.md)
 - [fn_fatture_da_conservare](funzioni/fn_fatture_da_conservare.md) — Fra le fatture che si stanno per disfare, dice quali vanno **svuotate e conservate** invece che cancellate. Risponde con gli id, o con un elenco vuoto.
 - [fn_fatture_legami](funzioni/fn_fatture_legami.md) — Dato un gruppo di fatture, elenca tutto ciò che ci sta attaccato: una riga per ogni legame, col suo tipo, dove sta, in che stato è, chi lo disfa e se ferma.
 - [fn_fondo_fattura_proponibile](funzioni/fn_fondo_fattura_proponibile.md) — **Che cosa farebbe l'automatismo, adesso.**
@@ -402,7 +404,7 @@ search:
 - [fn_set_arrotondamento_scope](funzioni/fn_set_arrotondamento_scope.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert) il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
 - [fn_set_runtime_task_run_esito](funzioni/fn_set_runtime_task_run_esito.md) — Helper condiviso per applicare l'esito runtime di un task-run nei domini `LOTTO` e `ATTIVITA_FATTURABILI`.
 - [fn_situazione_merce_ordine](funzioni/fn_situazione_merce_ordine.md) — (latest review 2026-11-03)
-- [fn_snapshot_fattura_lotto](funzioni/fn_snapshot_fattura_lotto.md) — (latest review 02-08-2026)
+- [fn_snapshot_fattura_lotto](funzioni/fn_snapshot_fattura_lotto.md) — (latest review 26-12-2026)
 - [fn_snapshot_indirizzi_fattura](funzioni/fn_snapshot_indirizzi_fattura.md) — `vendite.fn_snapshot_indirizzi_fattura(p_fattura_id)` **congela** sulla fattura gli indirizzi del cliente, così che il documento resti stampabile identico anche se l'anagrafica cambia dopo.
 - [fn_snapshot_intestazione_fattura](funzioni/fn_snapshot_intestazione_fattura.md) — (latest review 02-08-2026)
 - [fn_split_gruppo_fatturabile_key](funzioni/fn_split_gruppo_fatturabile_key.md) — Il **verso inverso** di `vendite.fn_build_gruppo_fatturabile_key`: da una chiave di gruppo fatturabile torna ciò da cui è stata costruita.

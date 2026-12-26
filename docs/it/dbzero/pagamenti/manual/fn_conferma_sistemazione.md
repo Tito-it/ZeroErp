@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pagamenti.fn_conferma_sistemazione`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -135,7 +135,8 @@ della distinta è quello del canale; per la compensazione è il centro dedicato.
 * Il fondo vale l'importo dell'atto **col segno del saldo**, come le righe delle altre due strade:
   un credito del cliente è negativo, e toglie dal totale della fattura che lo riceve.
 * Il fondo si applica subito alla destinazione, che viene ricalcolata. Per questo la destinazione
-  dev'essere ancora modificabile: oltre la soglia di congelamento il riporto è rifiutato.
+  dev'essere ancora modificabile: oltre la soglia di congelamento il riporto è rifiutato. Lo è anche
+  verso una fattura in correzione (`E_CORREZIONE_GIA_APERTA`): è in bozza, ma ha già il suo numero.
 * Il fondo usa il tipo `F_F_ADD_ACC`, l'unico generico a catalogo, e nasce **`ASSEGNATO`**: il
   riporto nomina già la fattura di destinazione, e un fondo `DISPONIBILE` sarebbe un credito
   che aspetta una decisione **già presa**. Il motivo del fondo è quello dell'atto.

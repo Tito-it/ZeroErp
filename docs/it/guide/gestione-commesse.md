@@ -883,7 +883,7 @@ Garantisce che lo snapshot resti sempre ancorato alla struttura del momento.
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Preventivo modificato, commessa non riallineata, fattura emessa | La fattura usa il prezzo dello snapshot originale. Il flag `prezzo_da_riallineare` resta TRUE come segnalazione storica |
 | Versione listino cambiata dopo lo snapshot                      | N5 detecta il cambio e richiede conferma. Senza conferma, non aggiorna                                                  |
-| Riga commessa gia fatturata                                     | N5/N7/N7-sblocco rifiutano con 409. Se la fattura non è arrivata allo SDI si apre la sua [correzione](/guide/fatturazione), e la riga torna modificabile; altrimenti serve una nota di credito o di debito |
+| Riga commessa gia fatturata                                     | N5/N7/N7-sblocco rifiutano con 409. Se la fattura non è arrivata allo SDI e il cliente non ne ha una successiva si apre la sua [correzione](/guide/fatturazione), e la riga torna modificabile; altrimenti serve una nota di credito o di debito |
 
 ---
 

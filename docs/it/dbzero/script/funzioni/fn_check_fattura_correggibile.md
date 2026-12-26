@@ -28,6 +28,8 @@ DECLARE
     v_lotto_id   vendite.fatturazione_lotti_fatture.lotto_id%TYPE;
     v_sdi        config.stati_sdi.codice_interno%TYPE;
     v_sdi_descr  config.stati_sdi.descrizione%TYPE;
+    v_sdi_partito config.stati_sdi.codice_interno%TYPE;
+    v_successiva vendite.fatture.numero%TYPE;
     -- nudo: un conteggio
     v_quanti     integer;
     -- il motivo generico come lo compone la sua sede, o NULL
@@ -118,6 +120,44 @@ BEGIN
             'valori',     jsonb_build_array(v_numero::text, v_sdi_descr));
     END IF;
 
+    -- MOTIVO 5-bis — il cliente ha gia' una fattura numerata successiva, nello
+    -- stesso registro: questa e' chiusa, e si rettifica con una nota di credito.
+    -- ⭐ La scartata e' la sola eccezione: per lo SDI non e' emessa, e si rimanda
+    --   con lo stesso numero. Lo resta finche' il tentativo nuovo non parte: conta
+    --   l'ultimo tentativo PARTITO, non quello ancora da inviare.
+    SELECT s.codice_interno
+      INTO v_sdi_partito
+      FROM vendite.fatture_sdi t
+      JOIN config.stati_sdi s ON s.id = t.stato_sdi_id
+     WHERE t.fattura_id = p_fattura_id
+       AND s.codice_interno <> 'DA_INVIARE'
+     ORDER BY t.tentativo_num DESC
+     LIMIT 1;
+
+    IF v_sdi_partito IS DISTINCT FROM 'SCARTATA' THEN
+        SELECT o.numero
+          INTO v_successiva
+          FROM vendite.fatture f
+          JOIN vendite.fatture o
+            ON o.billing_account_id = f.billing_account_id
+           AND o.registro_id = f.registro_id
+           AND o.numero IS NOT NULL
+           AND vendite.fn_fattura_precede(f.data, f.serie, f.numero,
+                                          o.data, o.serie, o.numero)
+         WHERE f.id = p_fattura_id
+         ORDER BY o.data, o.numero, o.id
+         LIMIT 1;
+
+        IF FOUND THEN
+            v_motivi := v_motivi || jsonb_build_object(
+                'codice',     'E_CORREZIONE_ESISTE_SUCCESSIVA',
+                'reason',     'ESISTE_SUCCESSIVA',
+                'reason_key', 'vendite.fatture.correzione_reason.esiste_successiva',
+                'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id, 'successiva', v_successiva),
+                'valori',     jsonb_build_array(v_numero::text, v_successiva::text));
+        END IF;
+    END IF;
+
     -- MOTIVO 6 — un fondo ricevuto gia' contabilizzato: il reset dei fondi non
     -- lo toglierebbe. Le due risposte escluse sono quelle del recupero.
     SELECT count(*)
@@ -152,7 +192,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fattura_correggibile(p_fattura_id bigint)
-IS 'I motivi per cui una fattura numerata non si puo'' correggere tenendo numero e data; [] se si puo''. Ferma: la fattura che non si legge (E_FATTURA_NON_TROVATA), senza numero (E_CORREZIONE_FATTURA_SENZA_NUMERO) o con una correzione gia'' aperta (E_CORREZIONE_GIA_APERTA), e in questi casi il motivo e'' uno solo; uno stato non congelato o fuori dal ciclo del lotto (E_CORREZIONE_STATO_NON_AMMESSO); l''ultimo tentativo SDI in uno stato diverso da DA_INVIARE e SCARTATA (E_CORREZIONE_FATTURA_INVIATA_SDI); un fondo ricevuto gia'' contabilizzato (E_CORREZIONE_FONDO_CONTABILIZZATO); un legame che il recupero dei numeri non scioglie, dal vocabolario vendite.tipi_legami_fattura: incasso, distinta, riporto, nota di credito, fondo dato (E_FATTURE_LEGAMI_FERMANO). La legge vendite.fn_apri_correzione_fattura, che solleva il primo motivo, e chi mostra il pulsante. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA. STABLE, SECURITY INVOKER.';
+IS 'I motivi per cui una fattura numerata non si puo'' correggere tenendo numero e data; [] se si puo''. Ferma: la fattura che non si legge (E_FATTURA_NON_TROVATA), senza numero (E_CORREZIONE_FATTURA_SENZA_NUMERO) o con una correzione gia'' aperta (E_CORREZIONE_GIA_APERTA), e in questi casi il motivo e'' uno solo; uno stato non congelato o fuori dal ciclo del lotto (E_CORREZIONE_STATO_NON_AMMESSO); l''ultimo tentativo SDI in uno stato diverso da DA_INVIARE e SCARTATA (E_CORREZIONE_FATTURA_INVIATA_SDI); una fattura numerata successiva dello stesso cliente nello stesso registro (E_CORREZIONE_ESISTE_SUCCESSIVA, secondo vendite.fn_fattura_precede), tranne che per una scartata non ancora rispedita (l''ultimo tentativo partito e'' SCARTATA); un fondo ricevuto gia'' contabilizzato (E_CORREZIONE_FONDO_CONTABILIZZATO); un legame che il recupero dei numeri non scioglie, dal vocabolario vendite.tipi_legami_fattura: incasso, distinta, riporto, nota di credito, fondo dato (E_FATTURE_LEGAMI_FERMANO). La legge vendite.fn_apri_correzione_fattura, che solleva il primo motivo, e chi mostra il pulsante. Parametro assente o non positivo: E_VENDITE_CHIAMATA_NON_VALIDA. STABLE, SECURITY INVOKER.';
 ```
 
 </div>

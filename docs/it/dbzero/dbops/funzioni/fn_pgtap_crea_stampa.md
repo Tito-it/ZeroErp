@@ -109,15 +109,16 @@ BEGIN
             tipo_documento_output_id, template_documento_id, template_versione_id,
             sorgente_tipo_id, sorgente_id, sorgente_uid, progressivo_sorgente,
             titolo, nome_file, context_json, context_hash, template_hash, pdf_hash,
-            emittente_fiscale_id)
+            emittente_fiscale_id, versione_sorgente)
         VALUES (%s, %s, %s, %s, %L, %L, %s,
                 %L, %L, '{"_meta": {"context_version": 1}}'::jsonb,
-                repeat('1', 64), repeat('2', 64), repeat('3', 64), %s)$i$,
+                repeat('1', 64), repeat('2', 64), repeat('3', 64), %s, %s)$i$,
         v_tipo_output_id, v_template_id, v_versione_id,
         v_sorgente_tipo_id, p_sorgente_id, p_sorgente_uid, v_progressivo,
         'Stampa della fixture ' || p_sorgente || ' ' || v_progressivo,
         lower('pgtap-' || p_sorgente || '-' || v_progressivo || '.pdf'),
-        p_emittente_fiscale_id));
+        p_emittente_fiscale_id,
+        documenti.fn_versione_sorgente(v_sorgente_tipo_id, p_sorgente_id)));
 
     SELECT f.id INTO STRICT file_id
       FROM documenti.documenti_generati_file f
@@ -129,7 +130,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint)
-IS 'Fixture pgTAP (building block): la stampa emessa di un documento, in un colpo. Dato il tipo di documento (codice_interno di config.sorgenti), la sua chiave (l''id oppure l''uid, quello che la sorgente usa) e l''azienda, crea il modello dell''azienda per quel tipo se manca, con la sua versione pubblicata dal verbo documenti.fn_pubblica_template_documento_versione (concede a chi chiama documenti_template_manage), e fa nascere la stampa col PDF principale tramite dbops.fn_pgtap_stampa_con_pdf. Rende la stampa e il file principale. Una seconda stampa dello stesso documento riusa il modello e prende il progressivo successivo. SECURITY INVOKER: scrive sotto le policy di chi chiama, quindi l''azienda e'' quella del contesto aperto. Solo per i pgTAP.';
+IS 'Fixture pgTAP (building block): la stampa emessa di un documento, in un colpo. Dato il tipo di documento (codice_interno di config.sorgenti), la sua chiave (l''id oppure l''uid, quello che la sorgente usa) e l''azienda, crea il modello dell''azienda per quel tipo se manca, con la sua versione pubblicata dal verbo documenti.fn_pubblica_template_documento_versione (concede a chi chiama documenti_template_manage), e fa nascere la stampa col PDF principale tramite dbops.fn_pgtap_stampa_con_pdf. La stampa porta la versione del documento letta in quel momento (documenti.fn_versione_sorgente). Rende la stampa e il file principale. Una seconda stampa dello stesso documento riusa il modello e prende il progressivo successivo. SECURITY INVOKER: scrive sotto le policy di chi chiama, quindi l''azienda e'' quella del contesto aperto. Solo per i pgTAP.';
 ```
 
 </div>

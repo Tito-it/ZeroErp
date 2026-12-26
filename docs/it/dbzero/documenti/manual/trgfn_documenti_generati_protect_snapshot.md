@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `documenti.trgfn_documenti_generati_protect_snapshot`
 
-> **Ultimo aggiornamento**: 15 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -35,7 +35,7 @@ della generazione non sarebbe più riproducibile.
 ### Che cosa è fermo
 
 Il trigger confronta tutti i campi dello snapshot: il modello, la versione e il tipo di output, la provenienza
-(tipo, le due chiavi del documento, la riga, il progressivo), l'azienda, il contesto e le tre impronte, il titolo e
+(tipo, le due chiavi del documento, la riga, il progressivo, la versione del documento), l'azienda, il contesto e le tre impronte, il titolo e
 il nome del file, l'identità della riga (`id` e `uid`), il momento e l'autore della generazione. Lo stato non è
 nell'elenco perché ha un valore solo, e il suo `CHECK` lo tiene fermo. Se uno solo è cambiato rifiuta; altrimenti
 l'`UPDATE` passa, e con lui i campi di audit.
@@ -68,7 +68,8 @@ correggere un refuso. La prova di una stampa non ne ha: il blocco è un trigger 
 * `db/pgtap/documenti/test-documenti-generati.sql` — contesto e versione rifiutati, `meta` ammesso;
 * `db/pgtap/documenti/test-documenti-stampa-e-storia-v1.sql` — l'`id` rifiutato;
 * `db/pgtap/documenti/test-sorgente-documenti-generati-v1.sql` — la stampa spostata su un altro documento,
-  rifiutata.
+  rifiutata;
+* `db/pgtap/vendite/test-correzione-blocchi-v1.sql` — la versione del documento, rifiutata.
 
 ---
 
@@ -78,6 +79,7 @@ correggere un refuso. La prova di una stampa non ne ha: il blocco è un trigger 
 * 2026-11-07 — lo snapshot comprende anche `sorgente_id`, la chiave dei documenti a chiave `id`; `sorgente_uid`,
   prima la chiave in testo di ogni tipo, diventa `uuid` e nullable, perché del documento se ne valorizza una sola.
 * 2026-11-15 — entra l'`id`: su una stampa senza file né eventi il suo cambio passava.
+* 2026-12-26 — entra `versione_sorgente`, la versione del documento stampato.
 
 ---
 

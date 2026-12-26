@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: operatori dell'area incassi, analisti funzionali, sviluppatori database e backend
 >
@@ -779,7 +779,8 @@ scende e il **piano rate** si rifà sul totale nuovo. Annullando il riporto torn
 com'erano.
 
 * La fattura di destinazione dev'essere **ancora modificabile**. Se è già un documento fiscale
-  definitivo la conferma rifiuta, e la strada è la compensazione.
+  definitivo la conferma rifiuta, e la strada è la compensazione. Rifiuta anche una fattura
+  **in correzione** (`E_CORREZIONE_GIA_APERTA`): è in bozza, ma ha già il suo numero.
 * Se in credito è l'**azienda** (una nota di credito rimborsata più del dovuto), il verso è l'opposto:
   il totale a pagare della destinazione **sale**.
 * Il credito **può superare** il totale: la fattura resta una fattura, con un totale a pagare

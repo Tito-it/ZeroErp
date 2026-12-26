@@ -180,6 +180,34 @@ BEGIN
         v_start := v_end + 1;
     END LOOP;
 
+    -- ===== Il cliente ha una fattura da risolvere? =====
+    -- La bozza nasce lo stesso, e si segnala: la numerazione si fermera'
+    -- (E_FATTURA_CLIENTE_DA_RISOLVERE). Prima si ritirano le segnalazioni di
+    -- un giro precedente, che possono non valere piu'.
+    UPDATE vendite.fatture_log fl
+       SET disabilitato = TRUE
+     WHERE fl.fattura_id = ANY (v_ids)
+       AND fl.disabilitato IS FALSE
+       AND fl.meta ->> 'error_code' = 'W_FATTURA_CLIENTE_DA_RISOLVERE';
+
+    INSERT INTO vendite.fatture_log (fattura_id, data_ora, messaggio, status, disabilitato, meta)
+    SELECT f.id, now(),
+           format('Il cliente ha fatture da risolvere: %s. Questa fattura non si potra'' numerare finche'' non sono a posto.',
+                  string_agg(d.numero || ' (' || d.motivo || ')', ', ' ORDER BY d.numero, d.fattura_id)),
+           'W', FALSE,
+           jsonb_build_object(
+               'task',       'snapshot_indirizzi_lotto',
+               'lotto_id',   p_lotto_id,
+               'error_code', 'W_FATTURA_CLIENTE_DA_RISOLVERE',
+               'bersagli',   jsonb_agg(jsonb_build_object('id', d.fattura_id::text, 'type', 'FATTURA')
+                                       ORDER BY d.numero, d.fattura_id),
+               'source',     'fn_snapshot_fattura_lotto')
+      FROM vendite.fatture f
+     CROSS JOIN LATERAL vendite.fn_fatture_cliente_da_risolvere(f.id) AS d
+     WHERE f.id = ANY (v_ids)
+       AND f.numero IS NULL
+     GROUP BY f.id;
+
     -- ===== Una nota sola, a fine giro, per i documenti chiusi =====
     IF v_skipped > 0 THEN
         PERFORM vendite.fn_log_pipeline_fase(
@@ -196,7 +224,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_snapshot_fattura_lotto(p_lotto_id bigint, p_batch_size integer)
-IS 'Wrapper di lotto dello snapshot della fattura: chiama le due sorelle — fn_snapshot_indirizzi_fattura e fn_snapshot_intestazione_fattura — nello stesso giro e nella stessa transazione. Rinominata da fn_snapshot_indirizzi_lotto il 2026-07-31: da quando scrive anche l''intestazione, il vecchio nome diceva meta'' della verita'' (precedente D-L). Il task_code del registry resta `snapshot_indirizzi_lotto`, che e'' l''identita'' stabile del passo di pipeline. (1) Le fatture oltre EMESSA si FILTRANO prima di scrivere (D-F esteso): per un documento definitivo non c''e'' lavoro da fare, quindi il giro non si ferma e resta una sola nota informativa di lotto. (2) Il fallimento di UNA fattura non uccide il giro (D-Q): sotto-blocco BEGIN/EXCEPTION che comprende ENTRAMBE le sorelle — se una fallisce non resta niente di parziale — la fattura viene marcata ''C'' su fatture_log e il giro prosegue. Si cattura raise_exception (P0001), non others. (3) Al successo il task ritira le PROPRIE segnalazioni, filtrando su meta->>''task'': il source e'' il nome della funzione e le funzioni si rinominano, il task_code no. Sei contatori: fatture_count, inserted_rows, updated_rows, intestazioni_scritte, skipped_rows, failed_rows — l''intestazione non produce righe e non poteva entrare in inserted/updated senza mescolare unita'' di misura. piano-db-satelliti-fattura Fase 2.2 + brief intestazione §3.3. ⭐ rev 2026-08-21 (cantiere brief-db-liste-drawer-lotto, L1/P-3): il ramo EXCEPTION cattura anche CONSTRAINT_NAME e lo scrive in meta->>''error_code''. Prima registrava solo RETURNED_SQLSTATE, che qui vale SEMPRE P0001 per costruzione — la clausola cattura `raise_exception` e nient''altro — quindi come codice non distingueva niente: una chiave che risponde sempre lo stesso valore. Il codice registrato a catalogo, quello su cui il backend mappa status HTTP e ui_action, viaggia nel campo CONSTRAINT della diagnostica, dove lo mette script.fn_log_and_raise_error. jsonb_strip_nulls e non jsonb_build_object nudo: CONSTRAINT_NAME e'' vuoto quando l''errore non viene da fn_log_and_raise_error (un CHECK violato, per dire), e una chiave presente con valore null in una lista si legge come una cella bianca indistinguibile da «non c''e''». Le altre quattro chiavi non sono mai nulle, quindi lo strip non puo'' mangiare altro. FORWARD-ONLY: le righe di log gia'' scritte non hanno il codice e non lo avranno mai, perche'' dal testo del messaggio non e'' ricostruibile.';
+IS 'Snapshot delle fatture di un lotto, task snapshot_indirizzi_lotto dello step DRAFT: indirizzi (vendite.fn_snapshot_indirizzi_fattura) e intestazione (vendite.fn_snapshot_intestazione_fattura), nello stesso giro. Le fatture oltre la soglia config.stati_doc_fiscale.congela_fiscale si saltano, con una nota di lotto. Il fallimento di una fattura non ferma le altre: le sue due scritture si annullano insieme, l''errore di dominio va in vendite.fatture_log come critico, col codice di catalogo in meta.error_code, e al giro riuscito la segnalazione si ritira (per task, mai quelle altrui). Un guasto di sistema invece sale. Alla fine, sulle fatture senza numero, l''avviso W_FATTURA_CLIENTE_DA_RISOLVERE se il cliente ha una fattura scartata dallo SDI o in correzione (vendite.fn_fatture_cliente_da_risolvere): la bozza nasce, ma non si potra'' numerare; l''avviso si riscrive a ogni giro, e vendite.fn_assign_numero_fattura lo ritira quando da'' il numero. Ritorna sei conteggi: fatture lavorate, righe di indirizzo inserite e aggiornate, intestazioni scritte, fatture saltate, fatture fallite. Lotto o misura del giro assenti o non positivi: E_PARAMETRO_INVALIDO.';
 ```
 
 </div>
