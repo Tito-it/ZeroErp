@@ -238,8 +238,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
-  (`work-done/2026/brief-db-accessi-area-clienti.md`). L'analisi resta aperta per D-M6, che aspetta il cantiere del
-  negozio, e per la riscrittura della guida multi-face.
+  (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
+  L'analisi resta aperta per D-M6, che aspetta il cantiere del negozio, per D-M9 (b), il secondo fattore proposto al
+  privato, senza brief, e per la doc manuale del DB ancora sulle due vesti (§5.2).
 - 📝 **Fornitore, venditore e distributore per azienda**
   (`work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md`): una riga per azienda come il reseller
   (D-R-27, D-R-28 di Tid). Non iniziato.
