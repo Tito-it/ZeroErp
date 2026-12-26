@@ -109,6 +109,9 @@ stessa funzione: `400` `E_DOCUMENTI_TEMPLATE_NON_COERENTE` (non adatto al
 documento: sorgente, tipo o emittente; motivo nel `context`), `409`
 `E_DOCUMENTI_TEMPLATE_NON_STAMPABILE` (oggi non può stampare: spento, senza
 versione in vigore; motivo nel `context`).
+Una fattura che cambia mentre si stampa non si salva: `409` `E_CORREZIONE_GIA_APERTA`
+(correzione aperta) o `E_DOCUMENTI_SORGENTE_CAMBIATA` (corretta e richiusa, o numero
+recuperato): si stampa di nuovo.
 Risposta **200** con il documento (anche nello schema OpenAPI); scrive il record
 e l'evento `GENERATO`. Stessa risoluzione per `emetti/` e `anteprima/`.
 
@@ -213,6 +216,7 @@ servirebbe:
 | sorgente senza emittente fiscale risolto | `E_DOCUMENTI_VALIDATION` | 400 |
 | documento che non è di quella sorgente, inesistente o fuori perimetro | `E_DOCUMENTI_NOT_FOUND` | 404 |
 | fattura con una [correzione aperta](../../vendite/manual/api_correzione_fattura.md): niente stampa nuova né anteprima (la ristampa fedele resta) | `E_CORREZIONE_GIA_APERTA` | 409 |
+| fattura corretta e richiusa, o col numero recuperato, mentre si stampava (`genera/`): si stampa di nuovo | `E_DOCUMENTI_SORGENTE_CAMBIATA` | 409 |
 | tipo sorgente non configurato o non attivo | `E_DOCUMENTI_VALIDATION` | 400 |
 | render fallito | `E_DOCUMENTI_RENDER_FAILED` | 500 (`TECNICO`) |
 | storage non disponibile | `E_DOCUMENTI_STORAGE_FAILED` | 500 (`TECNICO`) |

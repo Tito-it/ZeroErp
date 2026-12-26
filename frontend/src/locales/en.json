@@ -3557,6 +3557,7 @@
         "correzione_gia_aperta": "Invoice {0} is already being corrected.",
         "stato_non_ammesso": "Invoice {0} cannot be corrected in status “{1}”.",
         "fattura_inviata_sdi": "Invoice {0} cannot be corrected: its submission to the SDI is in status “{1}”.",
+        "esiste_successiva": "Invoice {0} cannot be corrected: the customer already has the later invoice {1}. A credit note is needed.",
         "fondo_contabilizzato": "Invoice {0} cannot be corrected: {1} fund(s) it receives have already been posted to accounting.",
         "legami_fermano": "Cannot correct: the invoice has links that prevent it ({1})."
       },

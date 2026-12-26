@@ -2845,9 +2845,9 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #  `accoda_stampe_lotto` (sopra) POPOLA la coda; questi metodi la
     #  DRENANO. Owner unico del vocabolario stati coda (costanti sotto,
     #  CHECK chk_fatture_stampa_coda_stato).
-    #  ⚠️ La tabella NON ha trigger audit (verificato sul DDL G1): ogni
-    #  UPDATE di stato setta data_update/user_update ESPLICITAMENTE —
-    #  data_update è anche il claimed_at su cui ragiona il reaper.
+    #  ⚠️ `data_update` la scrive il trigger di audit a ogni UPDATE
+    #  (`script.trgfn_audit_data_user_generic`), qui non si nomina: è anche
+    #  il claimed_at su cui ragiona il reaper.
     # ══════════════════════════════════════════════════════════
 
     # Stati della coda stampa (CHECK chk_fatture_stampa_coda_stato). Unica
@@ -2860,8 +2860,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
 
     # Scopo: Reaper delle righe rimaste IN_CORSO oltre `stale_minuti` (worker
     #        morto a metà render). `data_update` di una riga IN_CORSO == istante
-    #        del claim (settato esplicitamente dal claim, nessun trigger audit
-    #        sulla tabella), quindi funge da claimed_at. Soglia larga (≫ tempo
+    #        del claim (la scrive il trigger di audit), quindi funge da
+    #        claimed_at. Soglia larga (≫ tempo
     #        di un render) → nessun doppio-render su un worker semplicemente
     #        lento. Ogni recupero INCREMENTA `tentativi` (il render interrotto È
     #        un tentativo consumato): una riga il cui render uccide il worker —
@@ -2940,6 +2940,17 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             ])
             return rows_to_list(cursor)
 
+    # Scopo: «questa riga di coda c'è ancora?» L'apertura di una correzione e il
+    #        recupero dei numeri cancellano le righe della fattura, anche quelle
+    #        già IN_CORSO: il lavoro è ritirato, e chi l'ha preso lo lascia.
+    def stampa_in_coda(self, coda_id: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM vendite.fatture_stampa_coda WHERE id = %s)",
+                [int(coda_id)],
+            )
+            return bool(fetchone_scalar(cursor))
+
     # Scopo: C-2d — backstop numerazione: garantisce che la fattura sia
     #        numerata PRIMA del render (rende impossibile un PDF non numerato,
     #        D-1 al livello più forte). Delega a `fn_numera_fattura_opz_emessa`,
@@ -2956,7 +2967,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
 
     # Scopo: Marca una riga di coda come completata (FATTO) col documento
     #        prodotto; azzera `ultimo_errore` (esito pulito dopo eventuali
-    #        tentativi precedenti falliti). data_update esplicito (no trigger).
+    #        tentativi precedenti falliti).
     def marca_stampa_fatto(self, coda_id: int, documento_id: int) -> None:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2975,11 +2986,13 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     #        far mai fallire la registrazione dell'errore su detail esotici) e
     #        decide lo stato risultante — `ERRORE` (terminale) raggiunta la
     #        soglia, altrimenti `PENDING` (riprovabile al PROSSIMO giro del
-    #        worker, non nello stesso). data_update esplicito (no trigger).
-    #        Ritorna lo stato risultante ('ERRORE'|'PENDING').
+    #        worker, non nello stesso).
+    #        Ritorna lo stato risultante ('ERRORE'|'PENDING'), o None se la riga
+    #        non c'è più: il lavoro è stato ritirato (vedi `stampa_in_coda`), e
+    #        non è un guasto da sollevare.
     def marca_stampa_errore(
         self, coda_id: int, *, errore: dict[str, Any], soglia_tentativi: int,
-    ) -> str:
+    ) -> str | None:
         with connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -3002,8 +3015,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 ],
             )
             row = cursor.fetchone()
-            assert row is not None
-            return str(row[0])
+            return None if row is None else str(row[0])
 
     # Scopo: Contatori della coda stampa per il monitoraggio (C-5) — conteggi
     #        per stato, opzionalmente ristretti a un lotto o a un mese di

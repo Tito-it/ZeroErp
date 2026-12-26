@@ -69,6 +69,10 @@ _LIMIT_DEFAULT = 500
 # Reaper: righe IN_CORSO più vecchie di N minuti = worker morto → riportate a
 # PENDING. Soglia larga (≫ tempo di un render) per non toccare worker lenti.
 _STALE_MINUTI_DEFAULT = 30
+# L'esito di una riga che non è più in coda: l'apertura di una correzione o il
+# recupero dei numeri l'hanno cancellata. Non è un errore, e la stampa giusta
+# rientra in coda da sé.
+ESITO_RITIRATO = "ritirato"
 
 # Scopo: Drena la coda stampa. Perimetro e risultato:
 #         1. (opz.) reaper delle righe IN_CORSO stantie → PENDING (o ERRORE
@@ -110,6 +114,7 @@ def draina_coda_stampa(
     fatto = 0
     errore = 0        # righe passate a ERRORE terminale
     riprovabili = 0   # righe rimesse a PENDING (ritenteranno al prossimo giro)
+    ritirate = 0      # righe tolte dalla coda dopo il claim (correzione, recupero)
     for item in items:
         esito = _lavora_item(
             repo, vendite_repo, doc_service, item, soglia_tentativi,
@@ -120,6 +125,8 @@ def draina_coda_stampa(
             fatto += 1
         elif esito["esito"] == "errore":
             errore += 1
+        elif esito["esito"] == ESITO_RITIRATO:
+            ritirate += 1
         else:
             riprovabili += 1
         if on_item_esito is not None:
@@ -132,6 +139,7 @@ def draina_coda_stampa(
         "fatto": fatto,
         "errore": errore,
         "riprovabili": riprovabili,
+        "ritirate": ritirate,
         "soglia_tentativi": soglia_tentativi,
         "limit": limit,
     }
@@ -202,7 +210,8 @@ def draina_coda_stampa_per_roster(
     # ⚠️ Le chiavi da sommare sono il vocabolario del drenaggio, dichiarato una
     #    volta nel motore (`CHIAVI_ESITO_DRENAGGIO`).
     return {
-        **giro.totali(CHIAVI_ESITO_DRENAGGIO),
+        # `ritirate` è solo della stampa: la coda lavori non cancella righe prese.
+        **giro.totali((*CHIAVI_ESITO_DRENAGGIO, "ritirate")),
         "emittenti_serviti": len(per_emittente),
         "emittenti_falliti": giro.falliti,
         # ⭐ Il numero che rompe il silenzio: emittenti attivi che nessun badge
@@ -219,7 +228,8 @@ def draina_coda_stampa_per_roster(
 #        Best-effort: qualunque errore di dominio/render viene CATTURATO e
 #        registrato sulla riga (marca_stampa_errore decide ERRORE vs PENDING);
 #        non propaga, così le altre righe del batch proseguono. Ritorna un dict
-#        {esito: 'fatto'|'errore'|'riprovabile', ...} per il tally/console.
+#        {esito: 'fatto'|'errore'|'riprovabile'|'ritirato', ...} per il
+#        tally/console.
 def _lavora_item(
     repo: VenditePipelineRepository,
     vendite_repo: VenditeRepository,
@@ -232,6 +242,17 @@ def _lavora_item(
 ) -> dict[str, Any]:
     coda_id = int(item["id"])
     fattura_id = int(item["sorgente_id"])
+    # ⛔ Il claim prende fino a `limit` righe insieme: quando tocca a questa, la
+    #    fattura può essere stata svuotata e la riga tolta. Stamparla lo stesso
+    #    darebbe un PDF vuoto con la versione GIUSTA, che il DB non rifiuta.
+    # ⛔ La versione si legge PRIMA del controllo, e la stampa usa questa: chi
+    #    toglie la riga da qui in poi la cambia, e il DB rifiuta il salvataggio.
+    #    Letta dopo, un recupero nel mezzo passerebbe per già visto.
+    versione_sorgente = doc_service.versione_sorgente(
+        sorgente_tipo_id=int(item["sorgente_tipo_id"]), sorgente_id=fattura_id,
+    )
+    if not repo.stampa_in_coda(coda_id):
+        return {"esito": ESITO_RITIRATO, "code": None}
     try:
         # Emittente autoritativo dalla fattura (la coda non lo denormalizza:
         # brief §5). None = fattura sparita/fuori-portata → errore registrato.
@@ -292,6 +313,7 @@ def _lavora_item(
             tipo_documento_output_id=item.get("tipo_documento_output_id"),
             template_documento_id=item.get("template_documento_id"),
             emittente_scope=[emittente_fiscale_id],
+            versione_sorgente=versione_sorgente,
         )
         repo.marca_stampa_fatto(coda_id, int(documento["id"]))
         return {"esito": "fatto", "documento_id": int(documento["id"])}
@@ -372,9 +394,11 @@ def _errore_riga_coda(exc: BaseException) -> dict[str, Any]:
 
 
 # Scopo: Traduce lo stato risultante della coda (ERRORE terminale vs PENDING
-#        riprovabile) nell'esito del tally del drainer. Confronto sulla
+#        riprovabile, None = riga ritirata) nell'esito del tally. Confronto sulla
 #        costante del repo (owner del vocabolario stati), non su letterale.
-def _esito_da_stato(stato: str, *, code: str) -> dict[str, Any]:
+def _esito_da_stato(stato: str | None, *, code: str) -> dict[str, Any]:
+    if stato is None:
+        return {"esito": ESITO_RITIRATO, "code": code}
     if stato == VenditePipelineRepository.STAMPA_STATO_ERRORE:
         return {"esito": "errore", "code": code}
     return {"esito": "riprovabile", "code": code}

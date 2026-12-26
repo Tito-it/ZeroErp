@@ -66,6 +66,8 @@
 #  29. genera_documento_scope_esplicito_guard_emittente (C-0)
 #  30. genera_documento_path_processo_template_override_usa_repo (C-0)
 #  31. genera_documento_forma_dei_dati_rifiutata_niente_render (2026-09-30)
+#  32. genera_documento_versione_letta_prima_e_riscritta (2026-12-26)
+#  33. genera_documento_versione_del_chiamante_non_si_rilegge (2026-12-26)
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -153,6 +155,56 @@ _GENERA_DEFAULT: dict[str, Any] = {
 
 class GeneraDocumentoHappyPathTests(SimpleTestCase):
     """Pipeline completa: resolve template + versione + builder + render + INSERTs."""
+
+    # 32. La versione del documento e' la PRIMA lettura (prima della chiave e
+    #     del contesto) e finisce com'e' sull'INSERT: letta dopo, un cambio nel
+    #     mezzo passerebbe per gia' visto.
+    def test_genera_documento_versione_letta_prima_e_riscritta(self) -> None:
+        svc, repo, _reader, _storage = service_with_mocks(
+            repo_methods={
+                **risolto(template_row()),
+                "get_versione": versione_row(),
+                "versione_sorgente": 3,
+                "next_progressivo_sorgente": 1,
+                "create_documento_generato": (99, "0190a000-0000-0000-0000-000000000001"),
+                "get_tipo_file_documento_by_codice": {
+                    "id": 2, "codice": "PDF_FINALE", "formati": _FORMATI_PDF_FINALE,
+                },
+            },
+            storage_methods={"write": "filesystem:x.pdf"},
+        )
+        with patch_scope(None), patch_get_builder({"numero": 42}), \
+                patch_render(b"PDF"), _patch_transaction_atomic_noop():
+            svc.genera_documento(make_user(), **_GENERA_DEFAULT)
+
+        self.assertEqual(repo.method_calls[0][0], "versione_sorgente")
+        repo.versione_sorgente.assert_called_once_with(sorgente_tipo_id=10, sorgente_id=100)
+        dati = repo.create_documento_generato.call_args.args[0]
+        self.assertEqual(dati["versione_sorgente"], 3)
+
+    # 33. La versione passata dal chiamante, 0 compreso, va sull'INSERT com'e':
+    #     rileggerla nasconderebbe un cambio avvenuto dopo la sua lettura.
+    def test_genera_documento_versione_del_chiamante_non_si_rilegge(self) -> None:
+        svc, repo, _reader, _storage = service_with_mocks(
+            repo_methods={
+                **risolto(template_row()),
+                "get_versione": versione_row(),
+                "versione_sorgente": 3,
+                "next_progressivo_sorgente": 1,
+                "create_documento_generato": (99, "0190a000-0000-0000-0000-000000000001"),
+                "get_tipo_file_documento_by_codice": {
+                    "id": 2, "codice": "PDF_FINALE", "formati": _FORMATI_PDF_FINALE,
+                },
+            },
+            storage_methods={"write": "filesystem:x.pdf"},
+        )
+        with patch_scope(None), patch_get_builder({"numero": 42}), \
+                patch_render(b"PDF"), _patch_transaction_atomic_noop():
+            svc.genera_documento(make_user(), **_GENERA_DEFAULT, versione_sorgente=0)
+
+        repo.versione_sorgente.assert_not_called()
+        dati = repo.create_documento_generato.call_args.args[0]
+        self.assertEqual(dati["versione_sorgente"], 0)
 
     # 0. happy path: tutti i mock OK, ritorno dict completo.
     def test_genera_documento_happy_path_pipeline_completa(self) -> None:

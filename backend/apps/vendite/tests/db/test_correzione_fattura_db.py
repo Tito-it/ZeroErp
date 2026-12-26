@@ -32,16 +32,20 @@ Un kit venduto con una bolla, fatturato e in parte reso (CorrezioneKitENotaDbTes
 13) test_il_plafond_spezza_il_kit_intero — la stessa frazione su ogni pezzo
 14) test_la_nota_di_credito_si_rifa_uguale — segno, righe rettificate, legame documentale
 15) test_la_fattura_rettificata_non_si_corregge — la nota di credito la ferma
-11) test_senza_step_emessa_non_si_chiude — i fondi non si saltano in silenzio
+16) test_senza_step_emessa_non_si_chiude — i fondi non si saltano in silenzio
+17) test_la_fattura_corretta_si_ristampa — la versione del documento arriva sull'INSERT
+18) test_stampa_cominciata_prima_non_si_salva — aperta, o aperta e chiusa, mentre si disegna
+19) test_la_coda_lascia_la_riga_ritirata — la riga sparita non ferma il giro
 """
 from __future__ import annotations
 
 import unittest
 from contextlib import contextmanager
 from decimal import Decimal
-from typing import Any, Iterator
-from unittest.mock import patch
+from typing import Any, Callable, Iterator
+from unittest.mock import MagicMock, patch
 
+from django.contrib.auth import get_user_model
 from django.db import Error as DbError
 from django.db import connection, transaction
 
@@ -51,6 +55,10 @@ from apps.core.tests.db_e2e import (
     apri_transazione_annullata,
     richiedi_db_provvisto,
 )
+from apps.documenti.services.document_generation_service import (
+    DocumentGenerationService,
+)
+from apps.documenti.tests.db._stampa import giudica_la_stampa_al_commit
 from apps.vendite.db.correzioni_fatture_repository import CorrezioniFattureRepository
 from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.vendite_repository import VenditeRepository
@@ -63,6 +71,9 @@ from apps.vendite.services.fatture_righe_service import FattureRigheService
 from apps.vendite.services.fattura_document_context_builder import (
     FatturaDocumentContextBuilder,
 )
+from apps.vendite.services.stampa_coda_drainer_service import draina_coda_stampa
+
+_RENDER = "apps.documenti.services.document_generation_service.render_pdf"
 
 
 # Scopo: il codice di dominio di un rifiuto, dal service o dal database.
@@ -358,6 +369,68 @@ class CorrezioneFatturaDbTests(_BaseCorrezione):
             "E_CORREZIONE_GIA_APERTA",
         )
 
+    # Scopo: la stampa vera della fattura, col solo disegno del PDF finto;
+    #        `mentre` e' cio' che succede fra le letture e il salvataggio.
+    def _stampa(self, mentre: Callable[[], Any] | None = None) -> dict[str, Any]:
+        def _disegna(**_kwargs: Any) -> bytes:
+            if mentre is not None:
+                mentre()
+            return b"%PDF"
+
+        with connection.cursor() as cur:
+            giudica_la_stampa_al_commit(cur)
+        with patch(_RENDER, side_effect=_disegna):
+            return self._doc_service().genera_documento(
+                get_user_model().objects.get(pk=self.utente),
+                emittente_fiscale_id=self.emittente,
+                sorgente_tipo_id=self._sorgente_fattura(),
+                sorgente_id=self.fattura,
+            )
+
+    def _doc_service(self) -> DocumentGenerationService:
+        storage = MagicMock()
+        storage.write.return_value = "fake://fattura.pdf"
+        return DocumentGenerationService(storage=storage)
+
+    def _sorgente_fattura(self) -> int:
+        return self._una("SELECT id FROM config.sorgenti WHERE codice_interno = 'FATTURA'")[0]
+
+    def _apri_e_chiudi(self) -> None:
+        self._apri()
+        self._chiudi()
+
+    def test_la_fattura_corretta_si_ristampa(self) -> None:
+        prima = self._stampa()
+        self._apri_e_chiudi()
+        dopo = self._stampa()
+        versioni = [
+            self._una(
+                "SELECT versione_sorgente FROM documenti.documenti_generati WHERE id = %s",
+                [stampa["id"]],
+            )[0] for stampa in (prima, dopo)
+        ]
+        self.assertEqual(versioni, [0, 2])
+
+    def test_stampa_cominciata_prima_non_si_salva(self) -> None:
+        self._rifiutato(lambda: self._stampa(self._apri), "E_CORREZIONE_GIA_APERTA")
+        self._rifiutato(lambda: self._stampa(self._apri_e_chiudi), "E_DOCUMENTI_SORGENTE_CAMBIATA")
+
+    # La chiusura accoda la stampa; la riapertura, mentre si disegna, toglie la
+    # riga presa: il rifiuto non ha dove scriversi, e il giro finisce lo stesso.
+    def test_la_coda_lascia_la_riga_ritirata(self) -> None:
+        self._apri_e_chiudi()
+        repo = VenditePipelineRepository()
+        with patch(_RENDER, side_effect=lambda **_k: self._apri() and b"%PDF"):
+            esito = draina_coda_stampa(
+                emittente_fiscale_id=self.emittente,
+                utente_tecnico=get_user_model().objects.get(pk=self.utente),
+                repo=repo, doc_service=self._doc_service(), stale_minuti=0,
+            )
+        self.assertEqual(
+            {k: esito[k] for k in ("claimate", "fatto", "errore", "riprovabili", "ritirate")},
+            {"claimate": 1, "fatto": 0, "errore": 0, "riprovabili": 0, "ritirate": 1},
+        )
+
     def test_i_rifiuti_del_verbo_arrivano(self) -> None:
         self._rifiutato(lambda: self.service.apri(self.fattura, {"motivo": "  "}),
                         "E_CORREZIONE_MOTIVO_OBBLIGATORIO")
@@ -565,6 +638,8 @@ class CorrezioneKitENotaDbTests(_BaseCorrezione):
     def test_la_fattura_rettificata_non_si_corregge(self) -> None:
         self.fattura = self._nota_di_credito()
         motivi = CorrezioniFattureRepository().situazione(self.fattura)["motivi"]
-        self.assertEqual([m["codice"] for m in motivi], ["E_FATTURE_LEGAMI_FERMANO"])
+        # La nota numerata e' anche una successiva dello stesso cliente.
+        self.assertEqual([m["codice"] for m in motivi],
+                         ["E_CORREZIONE_ESISTE_SUCCESSIVA", "E_FATTURE_LEGAMI_FERMANO"])
         self._rifiutato(lambda: self.service.apri(self.fattura, {"motivo": "x"}),
-                        "E_FATTURE_LEGAMI_FERMANO")
+                        "E_CORREZIONE_ESISTE_SUCCESSIVA")

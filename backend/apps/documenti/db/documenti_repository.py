@@ -25,6 +25,7 @@ from apps.core.db._helpers import (
     RicercaFull,
     add_ricerca_full_condition,
     fetch_paged_with_total,
+    fetchone_scalar,
     row_to_dict,
     rows_to_list,
     sql_order_clause,
@@ -232,6 +233,8 @@ DOCUMENTO_GENERATO_CREATE_COLUMNS: tuple[str, ...] = (
     "sorgente_id",
     "sorgente_uid",
     "sorgente_riga",
+    # La versione del documento letta a inizio stampa (`versione_sorgente`).
+    "versione_sorgente",
     "progressivo_sorgente",
     "stato",
     "titolo",
@@ -1315,6 +1318,22 @@ class DocumentiRepository:
         if row is None:
             raise RuntimeError("fn_sorgente_chiave senza riga e senza errore")
         return (None if row[0] is None else int(row[0])), row[1]
+
+    # Scopo: La versione del documento da stampare, da `documenti.fn_versione_
+    #        sorgente`: per una fattura cresce a ogni correzione aperta o chiusa
+    #        e a ogni recupero del numero, per gli altri documenti vale 0. Si
+    #        riscrive com'e' in `versione_sorgente`, senza interpretarla: al
+    #        salvataggio il DB la rilegge e, se e' cambiata, rifiuta la stampa
+    #        (`E_DOCUMENTI_SORGENTE_CAMBIATA`).
+    # ⛔ Va letta PRIMA del documento: dopo, un cambio avvenuto durante le
+    #    letture passerebbe per gia' visto.
+    def versione_sorgente(self, *, sorgente_tipo_id: int, sorgente_id: int) -> int:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT documenti.fn_versione_sorgente(%s, %s)",
+                [int(sorgente_tipo_id), int(sorgente_id)],
+            )
+            return int(fetchone_scalar(cursor))
 
     # Scopo: Calcola il prossimo progressivo per (tipo, chiave del documento,
     #        riga) — la chiave della stampa del giro D.1, una per documento

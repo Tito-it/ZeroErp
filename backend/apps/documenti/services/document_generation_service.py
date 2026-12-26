@@ -4,7 +4,9 @@
 # Doc: Python
 # Scopo: Orchestratore della generazione persistita di un documento
 #        (Tranche I). Pipeline:
-#         1. valida user + scope emittente (PermissionResolver);
+#         1. valida user + scope emittente (PermissionResolver), poi legge la
+#            versione del documento (`documenti.fn_versione_sorgente`) prima
+#            di ogni sua lettura: il DB la ricontrolla all'INSERT;
 #         2. chiede al DB, in una domanda sola, il modello e la versione con
 #            cui si stampa (`fn_risolvi_template_applicabile`, la porta unica):
 #            senza modello indicato i due livelli (predefinito dell'emittente,
@@ -187,6 +189,13 @@ class DocumentGenerationService:
     # Comando pubblico: genera documento persistito
     # =================================================================
 
+    # Scopo: La versione del documento, per chi la legge prima di chiamare
+    #        `genera_documento` e gliela passa.
+    def versione_sorgente(self, *, sorgente_tipo_id: int, sorgente_id: int) -> int:
+        return self._repo.versione_sorgente(
+            sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
+        )
+
     # Scopo: Genera e persiste un documento PDF a partire da una sorgente.
     #        Il caller fornisce la sorgente (`sorgente_tipo_id`, l'id
     #        dell'entità `sorgente_id`, opzionale `sorgente_riga`) e
@@ -205,6 +214,10 @@ class DocumentGenerationService:
     #        emittente). ⛔ `user` serve sempre, anche al path sistema (il
     #        worker passa l'utente tecnico, D-K6 a): vedi
     #        `_resolve_scope_chiamante`.
+    #        `versione_sorgente`: la versione letta PRIMA dal chiamante
+    #        (`versione_sorgente()`), quando deve controllare qualcosa sul
+    #        documento fra quella lettura e la stampa (la coda: la riga c'e'
+    #        ancora?). `None` = la legge questo metodo.
     def genera_documento(
         self,
         user: AbstractBaseUser | AnonymousUser | None,
@@ -218,6 +231,7 @@ class DocumentGenerationService:
         allegati: list[dict[str, Any]] | None = None,
         locale: str = "it-IT",
         emittente_scope: list[int] | None | _SCOPE_DA_UTENTE = _SCOPE_DA_UTENTE,
+        versione_sorgente: int | None = None,
     ) -> dict[str, Any]:
         # 0) guard input scalari (errore parlante PRIMA dei round-trip DB).
         self._v.guard_positive_int(emittente_fiscale_id, field="emittente_fiscale_id")
@@ -243,7 +257,17 @@ class DocumentGenerationService:
         scope = self._resolve_scope_chiamante(user, emittente_scope)
         guard_emittente_in_scope(scope, emittente_fiscale_id)
 
-        # 1-bis) la chiave con cui la stampa cita il documento, PRIMA del
+        # 1-bis) la versione del documento, PRIMA di ogni sua lettura: se una
+        #        correzione o un recupero del numero la cambiano mentre si
+        #        disegna, il DB rifiuta il salvataggio
+        #        (`E_DOCUMENTI_SORGENTE_CAMBIATA`) invece di tenere un PDF col
+        #        contenuto di prima.
+        if versione_sorgente is None:
+            versione_sorgente = self.versione_sorgente(
+                sorgente_tipo_id=sorgente_tipo_id, sorgente_id=sorgente_id,
+            )
+
+        # 1-ter) la chiave con cui la stampa cita il documento, PRIMA del
         #        render: un documento che non si vede è un rifiuto, non un PDF
         #        da buttare.
         chiave_id, chiave_uid = self._chiave_documento(sorgente_tipo_id, sorgente_id)
@@ -337,6 +361,7 @@ class DocumentGenerationService:
             "sorgente_id": chiave_id,
             "sorgente_uid": chiave_uid,
             "sorgente_riga": sorgente_riga,
+            "versione_sorgente": versione_sorgente,
             "progressivo_sorgente": progressivo,
             "stato": "GENERATO",
             "titolo": titolo,

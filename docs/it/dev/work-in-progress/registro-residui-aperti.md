@@ -387,7 +387,9 @@
   grande di lei ha il totale del documento positivo e `totale_a_pagare`, con la sua rata, **negativo**. Va deciso che cosa
   si scrive in `DatiPagamento` (`ImportoPagamento`): il valore col segno, o nessun dato di pagamento. Mai il valore assoluto
 - **Persistenza esito SDI**: `vendite.fatture_sdi` riceve già la riga del tentativo da `fn_prepare_sdi_payload`
-  (dal 2026-08-04), ma nessuno ne scrive l'esito né il `nome_file`; `vendite.fatture_sdi_eventi` non ha scrittori
+  (dal 2026-08-04), ma nessuno ne scrive l'esito né il `nome_file`; `vendite.fatture_sdi_eventi` non ha scrittori.
+  ⚠️ Con lei nasce il gesto per dichiarare risolta una scartata che non si può correggere, o il blocco della numerazione
+  del cliente non cade più: `work-done/2026/brief-db-be-correzione-fattura-numerata.md` §7.19
 - **Pratica di approvazione prezzo su revisione superata** (BE,
   `work-done/2026/refactor-prezzi.md` §4.7, residuo differito dal 2026-06-01): dal
   2026-09-14 (`20260914-14`) riguarda anche i **preventivi** — la rev N+1
@@ -506,8 +508,9 @@
 
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
   §3.4). La fattura numerata e non inviata non è qui: il recupero dei numeri è
-  chiuso (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`), e la strada A sta in
-  `work-in-progress/brief-db-be-correzione-fattura-numerata.md`. Restano due decisioni di Tid:
+  chiuso (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`), e così la strada A
+  (`work-done/2026/brief-db-be-correzione-fattura-numerata.md`); i residui stanno in
+  `work-in-progress/brief-db-be-residui-fattura-numerata.md`. Restano due decisioni di Tid:
   - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
     abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
     vanno presidiate, e come;
