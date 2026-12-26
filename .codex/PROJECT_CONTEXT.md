@@ -9,11 +9,7 @@
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
 > Ultima revisione: 2026-12-25, alla chiusura di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: `20261224-55 … -63` e due CSV applicati da Tid, scratch ricostruito da zero, pgTAP verdi, doc rigenerata, committato su richiesta di Tid; `script.fn_trova_indirizzo` cerca prima il tipo e poi il livello, `script.fn_resolve_indirizzo_slot` applica il ripiego dello slot, la fattura accetta il domicilio fiscale, il dettaglio della ricerca mostra la sede delle società, ritirate `fn_get_indirizzo`, `fn_get_indirizzo_by_soggetto` e `fn_get_indirizzi_by_ruolo`; al BE uno smoke da adeguare, non bloccante; riparte Tid col via a Q-S-17 e le due domande di Q-S-11: `brief-db-revisione-script` §5.6 e §5.7).
-> Ultima revisione: 2026-12-25, dopo il giro BE/FE che legge il giro DB sul recupero dei numeri (`20261224-64 … -83` applicati; committato su `dev/backend-tid`, rivisto con `/verifica`: `can_recuperare_numeri` e il filtro `recuperabile` sui registri, il pulsante «Recupera numeri» solo dove la procedura vale, `fatture_conservate` nell'esito dei tre reset, messaggi e conferme che dicono dove finisce la fattura non eliminata; test verdi anche sul database vero; collaudati a video da Tid «Recupera numeri» e i tre reset dopo un recupero; il `cleanup` dello smoke dei preventivi toglie le sole pratiche; pgTAP come applicazione eseguiti da Tid, tutti verdi; smoke dei preventivi verde; **brief chiuso**, il resto in `brief-db-be-correzione-fattura-numerata`: `brief-db-fattura-numerata-non-inviata` §13.11).
-> Ultima revisione: 2026-12-25, dopo K-20 del recupero dei numeri (committato su `dev/backend-tid`: la lista dei recuperi fatti lato BE/FE, cioè due rotte `GET /vendite/registri/recuperi-numeri/` ed `export/` con `lista_codice = vendite.recuperi_numeri`, `RecuperoNumeriRepository.list_recuperi` con whitelist e ricerca dichiarate e registrate nei presìdi, e il tab «Recuperi di numeri» di Tool fatturazione, col pulsante «Recupera numeri» che fa scegliere registro e contatore; test backend anche sul database provvisto, spec, lint, guard e `check_i18n_keys` verdi; non provata nel browser: `brief-db-fattura-numerata-non-inviata` §13.6 «Esito di K-20»).
-> Ultima revisione: 2026-12-25, dopo K-3, K-15 … K-17 e K-19 (committato su `dev/backend-tid`: la scheda «Legami» della fattura su `GET /vendite/fatture/<id>/legami/`, l'avviso sulla bozza vuota uscita dal lotto, il segno «Superata» sulle stampe, il motivo del rifiuto che resta a video nella mail; K-19: il consumo del plafond rifà riepilogo IVA, totali e rate delle fatture a cui cambia l'IVA, nella stessa transazione, provato sul DB vero; alla sessione DB resta la richiesta di un controllo nella numerazione, il riepilogo contro le righe; K-20 alla riga sopra: `brief-db-fattura-numerata-non-inviata` §13.2 C «Esito» e §13.9).
 > Ultima revisione: 2026-12-25, dopo l'analisi di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: storia riletta, lettori censiti, due controesempi provati sullo scratch in `ROLLBACK`; **niente scritto nel database**; riparte Tid con D-IN-1 … D-IN-4: `brief-db-revisione-script` §5.7).
-> Ultima revisione: 2026-12-25, dopo K-12, K-13 e K-14 del recupero dei numeri (committato su `dev/backend-tid`: tre rotte sotto `/vendite/registri/<id>/recupero-numeri/`, la domanda in due letture col perimetro sul registro e il gesto con chiave di idempotenza e `post_permission = recupera_numeri_fatture`; la schermata è il dialog `RecuperoNumeriDialog` aperto dalla riga del contatore nel drawer del registro; test backend, anche sul database provvisto, spec e guard frontend verdi, provata a video da Tid; restano K-20, K-3, K-15 … K-17, la risposta a K-19 e due domande per Tid; tre richieste alla sessione DB, il predicato del registro recuperabile e gli utenti `pgtap_…` rimasti su dbdev, §13.7, e l'annullo del lotto dopo un recupero, che sgancia la fattura col PDF superato, §13.8; estratto il BB `PayloadValidator.interi_positivi`, cinque copie ritirate: `brief-db-fattura-numerata-non-inviata` §13.2 B, «Esito di K-12, K-13, K-14» e «Domande aperte»).
 
 ## Identità del Progetto
 
@@ -214,11 +210,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: Q-S-17, il registro
   errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
   due domande a Tid nate da Q-S-11 (§5.6).
-- 📝 **Correggere la fattura numerata tenendo numero e data** (`work-in-progress/brief-db-be-correzione-fattura-numerata.md`):
-  la strada A, e i residui del recupero dei numeri, chiuso il 2026-12-25
-  (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`). V-1 … V-7 decise il 2026-12-26;
-  metà DB applicata, `20261226-21 … -41`, pgTAP verdi, doc rigenerata (§7.7, §7.10). Lato BE/FE scritto, provato sul database vero, rivisto con `/verifica` e committato, da collaudare a video (§7.12, §7.13). Il secondo giro DB, `20261226-52 … -65` e due CSV, è applicato il 2026-12-26, pgTAP verdi, doc rigenerata: una successiva del cliente chiude la fattura, una scartata o in correzione ferma la numerazione delle altre, una stampa iniziata prima di un cambio non si salva (§7.15, §7.16). La metà BE/FE della stampa (versione letta a inizio stampa, riga di coda ritirata, codici) è scritta, provata sul database vero, rivista e committata (§7.17, §7.18). Riparte Tid col collaudo a video; fino ad allora l'azione non va data ai profili degli operatori. ⚠️ Nessuna stampa di fattura si spedisce per
-  mail finché l'invio SDI non scrive `INVIATA`.
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
   decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5); resta il censimento dei messaggi che
   dicono troppo, poi l'allineamento. Aperto, non iniziato. Riparte il DB.
@@ -240,6 +231,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 **Fermi o non iniziati**
 
+- 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): il conto delle fatture
+  uscite vuote, le testate sganciate dal lotto, le risposte del commercialista, le prove che mancano. Il recupero dei numeri e
+  la correzione sono chiusi. Niente di bloccante. Riparte il DB. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
   (`work-done/2026/brief-db-accessi-area-clienti.md`). L'analisi resta aperta per D-M6, che aspetta il cantiere del

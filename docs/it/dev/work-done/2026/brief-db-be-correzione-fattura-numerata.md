@@ -1,10 +1,16 @@
 # Brief DB + BE — Correggere la fattura numerata tenendo numero e data (la «strada A»)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, la metà BE/FE della stampa è scritta
+## ✅ Chiuso il 2026-12-26
 
-**Riparte: Tid**, con la riga 11: il collaudo a video, poi l'azione a un profilo. DB e BE/FE sono chiusi e
-committati. Prima del collaudo il backend va ricaricato: fino ad allora una fattura corretta o recuperata non si ristampa.
-⛔ L'azione `correggi_fattura_numerata` non va data ai profili degli operatori prima del collaudo.
+**Chiuso da Tid**, dopo il collaudo a video, tutto a posto. La correzione di una fattura numerata è costruita, applicata e
+nell'applicazione.
+Alla chiusura, vitest è verde (338 file, 2196 test). Django: 8342 test, due rossi, tutti e due di
+`brief-db-be-fe-messaggi-cross-azienda` (§5, la metà BE/FE da fare), perché il database è già avanti con quel giro:
+`test_il_file_generato_e_allineato_al_catalogo` e `test_finestra_chiusa_altra_azienda`. Altri trenta errori erano deadlock fra
+gruppi di test lanciati insieme: rilanciate da sole, quelle classi sono verdi. I pgTAP li ha eseguiti Tid dopo l'apply.
+Ciò che resta è in
+[brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md); ciò che aspetta lo SDI
+sta nel §7.19. L'azione `correggi_fattura_numerata` ora si può dare ai profili degli operatori: il seed non la dà a nessuno.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -14,8 +20,8 @@ committati. Prima del collaudo il backend va ricaricato: fino ad allora una fatt
 | 4 | Tid | ✅ il migrate, la doc rigenerata, i pgTAP verdi (2026-12-26) | §7.8 | — |
 | 5 | team BE/FE | ✅ la rigenerazione di una fattura sola, le rotte, le azioni nel drawer, il censimento dei lettori, le chiavi i18n (2026-12-26) | §7.12 | — |
 | 6 | sessione DB | ✅ dopo il giro delle 03:03 non sono nati utenti `pgtap_…` (2026-12-26) | §5 | — |
-| 7 | sessione DB, poi BE/FE | il conto delle fatture uscite vuote in `vendite.fn_escludi_documento_da_giro` | §5 | — |
-| 9 | Tid | le risposte fiscali da far confermare al commercialista | §4 | — |
+| 7 | passata al brief dei residui | il conto delle fatture uscite vuote in `vendite.fn_escludi_documento_da_giro` | §5 | — |
+| 9 | passata al brief dei residui | le risposte fiscali da far confermare al commercialista | §4 | — |
 | 9b | Tid | ✅ V-8 … V-11 e la regola fra un mese e il successivo (2026-12-26) | §7.14 D, F | — |
 | 9d | Tid | ✅ i due blocchi, «esiste una successiva» e «c'è una scartata», per cliente (2026-12-26) | §7.14 G | — |
 | 9c | superata dalla 9d | la regola fra un mese e il successivo: parte dello sviluppo SDI / contabilizzazione | §7.14 F | quello sviluppo |
@@ -26,28 +32,28 @@ committati. Prima del collaudo il backend va ricaricato: fino ad allora una fatt
 | 10d | team BE/FE | ✅ la versione del documento letta a inizio stampa, i codici e la chiave i18n nuovi, la riga di coda che non c'è più (2026-12-26) | §7.17 | — |
 | 10c | team BE/FE | ✅ la revisione con `/verifica` (2026-12-26) | §7.13 | — |
 | 10g | team BE/FE | ✅ la revisione della 10d con `/verifica` (2026-12-26) | §7.18 | — |
-| 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12, §7.17 | il backend ricaricato |
+| 11 | Tid | ✅ il collaudo a video (2026-12-26) | §7.19 | — |
 
-**Decisioni aperte di Tid:** la riga 9; senza fretta le due guide del §4.
+**Decisioni aperte di Tid:** nessuna qui; le altre sono nel brief dei residui.
 **Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: i giri del §7.7 e del §7.15, coi pgTAP, le
 guide, la doc rigenerata e questo brief. Su `dev/backend-tid`, lo stesso giorno: il giro del §7.17, la sua
 revisione (§7.18) e le pagine API. Niente da committare.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-25, alla chiusura del brief del recupero.
 > **Brief vicini verificati:** quello del recupero, archiviato, da cui nasce;
-> [brief-db-progressivo-numerico-sui-documenti](../work-done/2026/brief-db-progressivo-numerico-sui-documenti.md) lavora sul
+> [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md) lavora sul
 > progressivo dei documenti e dichiara la fattura fuori dal suo perimetro.
 > **Guide verificate** (2026-12-26, `scripts/guide_coinvolte.py`), quelle che descrivono il comportamento toccato:
-> [gestione-commesse](../../guide/gestione-commesse.md), «Casi limite», e
-> [fatturazione](../../guide/fatturazione.md), «Quando il documento si congela» e «Non si numera un documento
+> [gestione-commesse](../../../guide/gestione-commesse.md), «Casi limite», e
+> [fatturazione](../../../guide/fatturazione.md), «Quando il documento si congela» e «Non si numera un documento
 > incoerente», erano **contraddette**: dicevano che dopo la numerazione si corregge solo con una nota. Il cambio era
 > deciso (D-1, Tid, 2026-12-22), e sono riscritte. **Indietro**, e aggiornate:
-> [documenti-e-stampe](../../guide/documenti-e-stampe.md) (anche la correzione segna superata una stampa),
-> [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) (la seconda eccezione al registro del plafond),
-> [modello-documento-di-vendita](../../guide/modello-documento-di-vendita.md) §7, la guida dei permessi, quella delle
-> automazioni e quella dell'audit. **Coerenti**: [termini-di-pagamento](../../guide/termini-di-pagamento.md) (il piano non
-> si rifà su una rata incassata, ed è V-3) e [righe-del-documento](../../guide/righe-del-documento.md) (le note di testata
-> sono dell'operatore, quelle di riga della generazione), [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md)
+> [documenti-e-stampe](../../../guide/documenti-e-stampe.md) (anche la correzione segna superata una stampa),
+> [iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md) (la seconda eccezione al registro del plafond),
+> [modello-documento-di-vendita](../../../guide/modello-documento-di-vendita.md) §7, la guida dei permessi, quella delle
+> automazioni e quella dell'audit. **Coerenti**: [termini-di-pagamento](../../../guide/termini-di-pagamento.md) (il piano non
+> si rifà su una rata incassata, ed è V-3) e [righe-del-documento](../../../guide/righe-del-documento.md) (le note di testata
+> sono dell'operatore, quelle di riga della generazione), [numerazione-documenti-e-codici](../../../guide/numerazione-documenti-e-codici.md)
 > (il recupero resta la sola strada che libera un numero: la correzione lo tiene). Letta solo nell'indice:
 > gestione-dei-pagamenti.
 
@@ -90,11 +96,15 @@ Il testo intero è nel brief del recupero, §3 e §6.2.
 
 ## 4. Decisioni aperte di Tid
 
+> ⚠️ Passati a [brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md) (2026-12-26).
+
 * **Le risposte fiscali** (D-4, brief del recupero, §3): le quattro di prassi aspettano la conferma del commercialista,
   senza fermare il lavoro.
 * **La guida dello SDI** (T-4) e **la guida dei legami della fattura**: senza fretta (brief del recupero, §5.1).
 
 ## 5. Residui del recupero dei numeri
+
+> ⚠️ Passati a [brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md) (2026-12-26).
 
 * ✅ **Gli utenti `pgtap_…`** [DB]: chiuso (2026-12-26). Dopo la pulizia del 25 sono ancora zero alle 18:38 del 26, col giro
   notturno passato fra le 03:00 e le 03:05: la causa già tolta era la sola (brief del recupero, §13.7 B). ⚠️ I cinque utenti
@@ -724,3 +734,15 @@ versione, e il database rifiuta il salvataggio.
 **Provato** sul database vero, in transazione annullata (`test_recupero_numeri_db.py`, caso 11): il recupero vero arriva subito
 dopo la numerazione di riserva, e la riga esce come ritirata, senza file. Senza il parametro lo stesso caso salva il PDF.
 **Non provato**: la gara fra due sessioni vere.
+
+### 7.19 Il collaudo e la chiusura (2026-12-26)
+
+**A video, da Tid, tutto a posto**: aprire e chiudere senza cambiare niente (la 108/VX2), correggere il prezzo dalla commessa
+(la 103/VX1, da 61,00 a 73,20 €), i rifiuti, e le parti del recupero dei numeri che non erano mai state viste.
+
+**Parte dello sviluppo SDI**, e resta qui:
+
+* **la scartata che non si può correggere**, perché cambierebbe la testata (S-7): serve un gesto, con permesso, motivo e
+  traccia, che la dichiari risolta. Senza, il blocco della numerazione del cliente non cade più (§7.14 G, risposta 4);
+* **chi invia** apre il tentativo di una fattura sola e scrive `SCARTATA`: fino ad allora il blocco della scartata non scatta;
+* **nessuna stampa di fattura si spedisce per mail** finché l'invio non scrive `INVIATA`.

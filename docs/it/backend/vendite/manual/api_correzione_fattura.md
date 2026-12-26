@@ -11,7 +11,7 @@ correzione» del `FatturaDrawer`.
 ## Contesto
 
 Il modello è nella guida [fatturazione](../../../guide/fatturazione.md); le decisioni nel brief
-[brief-db-be-correzione-fattura-numerata](../../../dev/work-in-progress/brief-db-be-correzione-fattura-numerata.md).
+[brief-db-be-correzione-fattura-numerata](../../../dev/work-done/2026/brief-db-be-correzione-fattura-numerata.md).
 
 View: `ApiFatturaCorrezioneApri`, `ApiFatturaCorrezioneChiudi` (`apps.vendite.api.views_correzione_fattura`) → service
 `CorrezioneFatturaService` → `CorrezioniFattureRepository` (i verbi del database) e `VenditePipelineRepository` (i passi
