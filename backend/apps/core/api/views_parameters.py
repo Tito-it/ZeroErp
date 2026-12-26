@@ -6,6 +6,7 @@
 #        Endpoint:
 #        - GET    /api/v1/core/parameters/defaults/                — risoluzione N parametri
 #        - GET    /api/v1/core/parameters/settings/                — lista parametri per utente con livelli
+#        - GET    /api/v1/core/parameters/settings/personalizzazioni/ — per chi e' personalizzato un parametro (admin)
 #        - POST   /api/v1/core/parameters/settings/override/       — upsert override personale o emittente
 #        - DELETE /api/v1/core/parameters/settings/override/<id>/  — rimuovi override personale o emittente
 #        Lo scope ('user'|'emittente') determina la fascia di applicazione.
@@ -24,7 +25,7 @@ from rest_framework.request import Request
 
 
 from apps.anagrafiche.services.billing_account_service import categoria_cliente_da_query
-from apps.core.api.base_views import DomainAPIView
+from apps.core.api.base_views import AdminAPIView, DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json, utente_autenticato
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
 from apps.core.api.payload_validators import parse_list_params, qp_int_optional, qp_str
@@ -365,6 +366,38 @@ class ParameterSettingsView(DomainAPIView):
             offset=p["offset"],
         )
         return success_response(pagina_con_totale(results, total))
+
+
+class ParameterPersonalizzazioniView(AdminAPIView):
+    """Per chi e' personalizzato un parametro: gli utenti e le categorie cliente
+    con un valore loro. Solo `SUPER_ADMIN`: nomina ogni utente."""
+
+    @extend_schema(
+        summary="Utenti e categorie cliente con un valore loro per un parametro",
+        parameters=[
+            OpenApiParameter(
+                name="code", type=str, location=OpenApiParameter.QUERY, required=True,
+                description="Codice del parametro (uguaglianza esatta).",
+            ),
+        ],
+        responses={
+            200: inline_serializer(
+                name="ParameterPersonalizzazioniResponse",
+                fields={"data": inline_serializer(
+                    name="ParameterPersonalizzazioniData",
+                    fields={
+                        "utenti": serializers.ListField(child=serializers.DictField()),
+                        "categorie_cliente": serializers.ListField(child=serializers.DictField()),
+                    },
+                )},
+            )
+        },
+    )
+    # Scopo: Gli override accesi del parametro, per utente e per categoria.
+    def get(self, request: Request) -> JsonResponse:
+        return success_response(
+            ParameterService().list_personalizzazioni(request.query_params.get("code")),
+        )
 
 
 class ParameterOverrideView(DomainAPIView):

@@ -483,7 +483,6 @@ class FattureRigheService:
             return 0
 
         attivita_ids = [a.id for a in attivita_list]
-        fn = _FN_GENERA
 
         with transaction.atomic():
             # 1. Le attività entrano in lavorazione.
@@ -511,177 +510,231 @@ class FattureRigheService:
             header_map = self.repository.batch_get_or_create_fattura_headers(
                 lotto_id, attivita_ids
             )
-            # ⚠️ Si passano TUTTE le attivita': la condizione «ha un group
-            #    input» era scritta due volte — qui come filtro e sotto come
-            #    `require` — e due scritture della stessa condizione sono due
-            #    cose da tenere d'accordo. A parlare resta il `require`, che e'
-            #    quello che produce un errore leggibile invece di un `KeyError`.
-            iva_risolta = self._risolvi_iva_attivita(
-                group_inputs=group_inputs,
-                header_map=header_map,
-                attivita_ids=attivita_ids,
-                function_name=fn,
-            )
-
-            # 4. Validazione per-attività + chiavi di gruppo.
-            group_keys: dict[int, GroupAttivitaKey] = {}
-            iva_meta_per_attivita: dict[int, dict[str, Any]] = {}
-            for aid in attivita_ids:
-                gi = group_inputs.get(aid)
-                ErrorManager.require(
-                    gi is not None,
-                    code="E_GROUP_ATTIVITA_NOT_FOUND",
-                    message="Attivita fatturabile non trovata.",
-                    detail=f"Attivita non trovata: {aid}",
-                    context={"attivita_id": aid},
-                    function_name=fn,
-                    log_to_db=True,
-                )
-                assert gi is not None
-                _richiedi_dati_attivita(
-                    gi.dest_billing_account_id is not None,
-                    detail=f"dest_billing_account_id mancante per attivita: {aid}",
-                    context={"attivita_id": aid},
-                    function_name=fn,
-                )
-                self._guard_coerenza_rettifica(gi, function_name=fn)
-                # `chiave` e non `gk`: piu' avanti nella stessa funzione `gk` e'
-                # la chiave del GRUPPO in lavorazione, un'altra cosa. Due nomi
-                # uguali per due cose diverse nello stesso scope si leggono male
-                # e si sbagliano al primo refactor.
-                iva_id_risolto, meta_iva = iva_risolta[aid]
-                iva_meta_per_attivita[aid] = meta_iva
-                chiave = self._build_group_key(gi, iva_id=iva_id_risolto)
-                # `attivita_fatturabili.prezzo_unitario` è nullable, ma
-                # `fatture_righe.prezzo_unitario` è NOT NULL: senza questo guard
-                # l'attività senza prezzo arriverebbe fino all'INSERT e
-                # produrrebbe un IntegrityError che non dice quale attività sia.
-                # ⚠️ Si guarda il prezzo EFFETTIVO — quello della chiave — e non
-                # `gi.prezzo_unitario`: su una rettifica il prezzo è quello
-                # della riga di fattura, e guardare il campo sbagliato lascerebbe
-                # passare proprio il caso che questo guard esiste per fermare.
-                _richiedi_dati_attivita(
-                    chiave["prezzo_unitario"] is not None,
-                    detail=f"prezzo_unitario mancante per attivita: {aid}",
-                    context={"attivita_id": aid},
-                    function_name=fn,
-                )
-                group_keys[aid] = chiave
-
-            # 5. Aggregazione: una riga per gruppo.
-            gruppi = self._aggrega(
-                attivita_list, group_keys, header_map, group_inputs, function_name=fn
-            )
-
-            # 6. Le righe nell'ordinamento deterministico dei gruppi: e' l'ordine
-            #    in cui il DB le mette in coda (`riga_nr` lo assegna lui, dal
-            #    2026-12-08), altrimenti l'ordine delle righe cambierebbe a ogni
-            #    rigenerazione dello stesso lotto. Le attivita' si legano alla
-            #    riga per ORDINALE nell'input, mai per `riga_nr` (riga 1-bis di
-            #    brief-db-righe-documento-posizione-descrizione-note §7).
-            righe_fattura_ids: list[int] = []
-            righe_articolo_ids: list[str] = []
-            righe_descrizioni: list[str | None] = []
-            righe_uom_ids: list[int | None] = []
-            righe_qtas: list[Decimal | None] = []
-            righe_prezzi: list[Decimal | None] = []
-            righe_iva_ids: list[int | None] = []
-            righe_dest_ba_ids: list[int] = []
-            righe_kit_keys: list[str | None] = []
-            righe_kit_esposizioni: list[str | None] = []
-            righe_kit_padri: list[str | None] = []
-            righe_kit_descrizioni: list[str | None] = []
-            righe_kit_qtas: list[Decimal | None] = []
-            righe_kit_uom_ids: list[int | None] = []
-            righe_competenze_dal: list[date] = []
-            righe_competenze_al: list[date] = []
-            righe_metas: list[str | None] = []
-            # Le due colonne della rettifica. Restano piene di `None` su un
-            # lotto senza note di credito, che e' il caso normale.
-            righe_sconti: list[Decimal | None] = []
-            righe_rettificate: list[int | None] = []
-
-            att_ids: list[int] = []
-            att_righe_ord: list[int] = []
-
-            for ord_riga, gruppo in enumerate(gruppi, start=1):
-                gk = gruppo.group_key
-
-                righe_fattura_ids.append(gruppo.fattura_id)
-                righe_articolo_ids.append(gruppo.articolo_id)
-                righe_descrizioni.append(gruppo.descrizione)
-                righe_uom_ids.append(gk["uom_id"])
-                # Somma ESATTA: `arrotondamento_quantita_dec` è una regola della
-                # singola attività, a monte. Applicarla all'aggregato perderebbe
-                # precisione dove nessuno la cerca (decisione D4-quantità).
-                righe_qtas.append(gruppo.qta_totale)
-                righe_prezzi.append(_to_decimal(gk["prezzo_unitario"]))
-                righe_iva_ids.append(gk["iva_id"])
-                righe_dest_ba_ids.append(gk["dest_billing_account_id"])
-                righe_kit_keys.append(gruppo.kit.key)
-                righe_kit_esposizioni.append(gruppo.kit.esposizione)
-                righe_kit_padri.append(gruppo.kit.articolo_padre_id)
-                righe_kit_descrizioni.append(gruppo.kit.descrizione)
-                righe_kit_qtas.append(gruppo.kit_qta_totale)
-                righe_kit_uom_ids.append(gruppo.kit.uom_padre_id)
-                assert gruppo.competenza_dal is not None
-                assert gruppo.competenza_al is not None
-                righe_competenze_dal.append(gruppo.competenza_dal)
-                righe_competenze_al.append(gruppo.competenza_al)
-                righe_sconti.append(_to_decimal(gk["sconto_percentuale"]))
-                righe_rettificate.append(gk["fattura_riga_rettificata_id"])
-                # ⭐ `iva_origine` e `iva_titolo_id` nel `meta`, come sui
-                #    documenti (`P2`): sono i due fatti che nessuno può
-                #    ricostruire dopo. Aliquota, natura e riferimento normativo
-                #    si DERIVANO da `iva_id` con il JOIN su `config.iva` — e
-                #    copiarli produrrebbe una frase che invecchia, che è il
-                #    motivo per cui `fatture_righe.iva_perc` è stata tolta.
-                # ⚠️ Preso dalla PRIMA attività del gruppo, e non è una scelta
-                #    arbitraria: le attività di un gruppo condividono la chiave,
-                #    quindi lo stesso `iva_id`, lo stesso articolo e la stessa
-                #    fattura — cioè esattamente ciò da cui la risoluzione
-                #    dipende.
-                meta_riga: dict[str, Any] = {
-                    "group_key": gk,
-                    "n_attivita": len(gruppo.attivita_ids),
-                    "attivita_ids": gruppo.attivita_ids,
-                }
-                if gruppo.attivita_ids:
-                    meta_riga.update(
-                        iva_meta_per_attivita.get(gruppo.attivita_ids[0]) or {}
-                    )
-                righe_metas.append(json.dumps(meta_riga))
-
-                for aid in gruppo.attivita_ids:
-                    att_ids.append(aid)
-                    att_righe_ord.append(ord_riga)
-
-            # 7. INSERT righe + UPDATE attività (1 round-trip CTE, correlazione n→1).
-            self.repository.batch_insert_righe_and_mark(
-                righe_fattura_ids=righe_fattura_ids,
-                righe_articolo_ids=righe_articolo_ids,
-                righe_descrizioni=righe_descrizioni,
-                righe_uom_ids=righe_uom_ids,
-                righe_qtas=righe_qtas,
-                righe_prezzi_unitari=righe_prezzi,
-                righe_iva_ids=righe_iva_ids,
-                righe_dest_billing_account_ids=righe_dest_ba_ids,
-                righe_kit_keys=righe_kit_keys,
-                righe_kit_esposizioni=righe_kit_esposizioni,
-                righe_kit_articolo_padre_ids=righe_kit_padri,
-                righe_kit_descrizioni=righe_kit_descrizioni,
-                righe_kit_qtas=righe_kit_qtas,
-                righe_kit_uom_ids=righe_kit_uom_ids,
-                righe_competenze_dal=righe_competenze_dal,
-                righe_competenze_al=righe_competenze_al,
-                righe_sconti=righe_sconti,
-                righe_rettificate=righe_rettificate,
-                righe_metas=righe_metas,
-                att_ids=att_ids,
-                att_righe_ord=att_righe_ord,
-            )
+            self._scrivi_righe(attivita_list, group_inputs, header_map)
 
         return len(attivita_list)
+
+    # Scopo: RIGENERA le righe di UNA fattura che ha gia' la sua testata: la
+    #        chiusura di una correzione (brief-db-be-correzione-fattura-
+    #        numerata §7.9, passo 2). Ritorna quante attivita' ha messo in
+    #        fattura.
+    # ⛔ La testata NON si cerca per chiave (`fn_get_or_create_fattura_header`):
+    #    dopo la numerazione la serie della fattura puo' non coincidere con
+    #    quella della chiave, e ne nascerebbe una seconda. Che le attivita'
+    #    siano di QUESTA fattura, e che la sua natura non cambi, l'ha gia'
+    #    deciso `vendite.fn_correzione_riprendi_attivita`, che le rende.
+    # ⛔ Solo le attivita' passate: il lotto puo' averne altre in carico.
+    def rigenera_righe_fattura(
+        self, *, fattura_id: int, lotto_id: int, attivita_ids: list[int]
+    ) -> int:
+        if not attivita_ids:
+            return 0
+        volute = set(attivita_ids)
+        attivita_list = [
+            a for a in self.repository.list_attivita_da_fatturare(lotto_id)
+            if a.id in volute
+        ]
+        # Una attivita' ripresa e non riletta resterebbe emessa e mai
+        # fatturata: ci si ferma qui, col suo id.
+        mancanti = sorted(volute - {a.id for a in attivita_list})
+        ErrorManager.require(
+            not mancanti,
+            code="E_GROUP_ATTIVITA_NOT_FOUND",
+            message="Attivita fatturabile non trovata.",
+            detail=f"Attivita riprese e non rilette dal lotto {lotto_id}: {mancanti}",
+            context={"fattura_id": fattura_id, "lotto_id": lotto_id, "attivita_ids": mancanti},
+            function_name="vendite.fatture_righe_service.rigenera_righe_fattura",
+            log_to_db=True,
+        )
+        with transaction.atomic():
+            self._scrivi_righe(
+                attivita_list,
+                self.repository.batch_get_group_attivita_inputs(sorted(volute)),
+                {a.id: fattura_id for a in attivita_list},
+            )
+        return len(attivita_list)
+
+    # Scopo: dalle attivita' alle righe, una volta che ognuna sa su quale
+    #        fattura va (`header_map`): IVA, chiavi, aggregazione, INSERT e
+    #        aggancio. Il corpo comune al giro del lotto e alla rigenerazione
+    #        di una fattura sola. ⚠️ Va chiamato dentro una transazione.
+    def _scrivi_righe(
+        self,
+        attivita_list: list[AttivitaDaFatturare],
+        group_inputs: dict[int, GroupAttivitaInput],
+        header_map: dict[int, int],
+    ) -> None:
+        attivita_ids = [a.id for a in attivita_list]
+        fn = _FN_GENERA
+        # ⚠️ Si passano TUTTE le attivita': la condizione «ha un group
+        #    input» era scritta due volte — qui come filtro e sotto come
+        #    `require` — e due scritture della stessa condizione sono due
+        #    cose da tenere d'accordo. A parlare resta il `require`, che e'
+        #    quello che produce un errore leggibile invece di un `KeyError`.
+        iva_risolta = self._risolvi_iva_attivita(
+            group_inputs=group_inputs,
+            header_map=header_map,
+            attivita_ids=attivita_ids,
+            function_name=fn,
+        )
+
+        # 4. Validazione per-attività + chiavi di gruppo.
+        group_keys: dict[int, GroupAttivitaKey] = {}
+        iva_meta_per_attivita: dict[int, dict[str, Any]] = {}
+        for aid in attivita_ids:
+            gi = group_inputs.get(aid)
+            ErrorManager.require(
+                gi is not None,
+                code="E_GROUP_ATTIVITA_NOT_FOUND",
+                message="Attivita fatturabile non trovata.",
+                detail=f"Attivita non trovata: {aid}",
+                context={"attivita_id": aid},
+                function_name=fn,
+                log_to_db=True,
+            )
+            assert gi is not None
+            _richiedi_dati_attivita(
+                gi.dest_billing_account_id is not None,
+                detail=f"dest_billing_account_id mancante per attivita: {aid}",
+                context={"attivita_id": aid},
+                function_name=fn,
+            )
+            self._guard_coerenza_rettifica(gi, function_name=fn)
+            # `chiave` e non `gk`: piu' avanti nella stessa funzione `gk` e'
+            # la chiave del GRUPPO in lavorazione, un'altra cosa. Due nomi
+            # uguali per due cose diverse nello stesso scope si leggono male
+            # e si sbagliano al primo refactor.
+            iva_id_risolto, meta_iva = iva_risolta[aid]
+            iva_meta_per_attivita[aid] = meta_iva
+            chiave = self._build_group_key(gi, iva_id=iva_id_risolto)
+            # `attivita_fatturabili.prezzo_unitario` è nullable, ma
+            # `fatture_righe.prezzo_unitario` è NOT NULL: senza questo guard
+            # l'attività senza prezzo arriverebbe fino all'INSERT e
+            # produrrebbe un IntegrityError che non dice quale attività sia.
+            # ⚠️ Si guarda il prezzo EFFETTIVO — quello della chiave — e non
+            # `gi.prezzo_unitario`: su una rettifica il prezzo è quello
+            # della riga di fattura, e guardare il campo sbagliato lascerebbe
+            # passare proprio il caso che questo guard esiste per fermare.
+            _richiedi_dati_attivita(
+                chiave["prezzo_unitario"] is not None,
+                detail=f"prezzo_unitario mancante per attivita: {aid}",
+                context={"attivita_id": aid},
+                function_name=fn,
+            )
+            group_keys[aid] = chiave
+
+        # 5. Aggregazione: una riga per gruppo.
+        gruppi = self._aggrega(
+            attivita_list, group_keys, header_map, group_inputs, function_name=fn
+        )
+
+        # 6. Le righe nell'ordinamento deterministico dei gruppi: e' l'ordine
+        #    in cui il DB le mette in coda (`riga_nr` lo assegna lui, dal
+        #    2026-12-08), altrimenti l'ordine delle righe cambierebbe a ogni
+        #    rigenerazione dello stesso lotto. Le attivita' si legano alla
+        #    riga per ORDINALE nell'input, mai per `riga_nr` (riga 1-bis di
+        #    brief-db-righe-documento-posizione-descrizione-note §7).
+        righe_fattura_ids: list[int] = []
+        righe_articolo_ids: list[str] = []
+        righe_descrizioni: list[str | None] = []
+        righe_uom_ids: list[int | None] = []
+        righe_qtas: list[Decimal | None] = []
+        righe_prezzi: list[Decimal | None] = []
+        righe_iva_ids: list[int | None] = []
+        righe_dest_ba_ids: list[int] = []
+        righe_kit_keys: list[str | None] = []
+        righe_kit_esposizioni: list[str | None] = []
+        righe_kit_padri: list[str | None] = []
+        righe_kit_descrizioni: list[str | None] = []
+        righe_kit_qtas: list[Decimal | None] = []
+        righe_kit_uom_ids: list[int | None] = []
+        righe_competenze_dal: list[date] = []
+        righe_competenze_al: list[date] = []
+        righe_metas: list[str | None] = []
+        # Le due colonne della rettifica. Restano piene di `None` su un
+        # lotto senza note di credito, che e' il caso normale.
+        righe_sconti: list[Decimal | None] = []
+        righe_rettificate: list[int | None] = []
+
+        att_ids: list[int] = []
+        att_righe_ord: list[int] = []
+
+        for ord_riga, gruppo in enumerate(gruppi, start=1):
+            gk = gruppo.group_key
+
+            righe_fattura_ids.append(gruppo.fattura_id)
+            righe_articolo_ids.append(gruppo.articolo_id)
+            righe_descrizioni.append(gruppo.descrizione)
+            righe_uom_ids.append(gk["uom_id"])
+            # Somma ESATTA: `arrotondamento_quantita_dec` è una regola della
+            # singola attività, a monte. Applicarla all'aggregato perderebbe
+            # precisione dove nessuno la cerca (decisione D4-quantità).
+            righe_qtas.append(gruppo.qta_totale)
+            righe_prezzi.append(_to_decimal(gk["prezzo_unitario"]))
+            righe_iva_ids.append(gk["iva_id"])
+            righe_dest_ba_ids.append(gk["dest_billing_account_id"])
+            righe_kit_keys.append(gruppo.kit.key)
+            righe_kit_esposizioni.append(gruppo.kit.esposizione)
+            righe_kit_padri.append(gruppo.kit.articolo_padre_id)
+            righe_kit_descrizioni.append(gruppo.kit.descrizione)
+            righe_kit_qtas.append(gruppo.kit_qta_totale)
+            righe_kit_uom_ids.append(gruppo.kit.uom_padre_id)
+            assert gruppo.competenza_dal is not None
+            assert gruppo.competenza_al is not None
+            righe_competenze_dal.append(gruppo.competenza_dal)
+            righe_competenze_al.append(gruppo.competenza_al)
+            righe_sconti.append(_to_decimal(gk["sconto_percentuale"]))
+            righe_rettificate.append(gk["fattura_riga_rettificata_id"])
+            # ⭐ `iva_origine` e `iva_titolo_id` nel `meta`, come sui
+            #    documenti (`P2`): sono i due fatti che nessuno può
+            #    ricostruire dopo. Aliquota, natura e riferimento normativo
+            #    si DERIVANO da `iva_id` con il JOIN su `config.iva` — e
+            #    copiarli produrrebbe una frase che invecchia, che è il
+            #    motivo per cui `fatture_righe.iva_perc` è stata tolta.
+            # ⚠️ Preso dalla PRIMA attività del gruppo, e non è una scelta
+            #    arbitraria: le attività di un gruppo condividono la chiave,
+            #    quindi lo stesso `iva_id`, lo stesso articolo e la stessa
+            #    fattura — cioè esattamente ciò da cui la risoluzione
+            #    dipende.
+            meta_riga: dict[str, Any] = {
+                "group_key": gk,
+                "n_attivita": len(gruppo.attivita_ids),
+                "attivita_ids": gruppo.attivita_ids,
+            }
+            if gruppo.attivita_ids:
+                meta_riga.update(
+                    iva_meta_per_attivita.get(gruppo.attivita_ids[0]) or {}
+                )
+            righe_metas.append(json.dumps(meta_riga))
+
+            for aid in gruppo.attivita_ids:
+                att_ids.append(aid)
+                att_righe_ord.append(ord_riga)
+
+        # 7. INSERT righe + UPDATE attività (1 round-trip CTE, correlazione n→1).
+        self.repository.batch_insert_righe_and_mark(
+            righe_fattura_ids=righe_fattura_ids,
+            righe_articolo_ids=righe_articolo_ids,
+            righe_descrizioni=righe_descrizioni,
+            righe_uom_ids=righe_uom_ids,
+            righe_qtas=righe_qtas,
+            righe_prezzi_unitari=righe_prezzi,
+            righe_iva_ids=righe_iva_ids,
+            righe_dest_billing_account_ids=righe_dest_ba_ids,
+            righe_kit_keys=righe_kit_keys,
+            righe_kit_esposizioni=righe_kit_esposizioni,
+            righe_kit_articolo_padre_ids=righe_kit_padri,
+            righe_kit_descrizioni=righe_kit_descrizioni,
+            righe_kit_qtas=righe_kit_qtas,
+            righe_kit_uom_ids=righe_kit_uom_ids,
+            righe_competenze_dal=righe_competenze_dal,
+            righe_competenze_al=righe_competenze_al,
+            righe_sconti=righe_sconti,
+            righe_rettificate=righe_rettificate,
+            righe_metas=righe_metas,
+            att_ids=att_ids,
+            att_righe_ord=att_righe_ord,
+        )
 
     # Scopo: Raggruppa le attività in righe di fattura e ne ordina l'esito.
     # L'ordinamento è esplicito (fattura, codice articolo, descrizione,

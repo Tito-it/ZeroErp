@@ -2,8 +2,8 @@
 // Doc BE: docs/it/backend/vendite/manual/api_fattura_dettaglio.md
 //
 // La fattura non ha CRUD: è prodotta dalla pipeline di fatturazione e oltre
-// EMESSA le righe sono congelate a DB. Qui vive solo la lettura del documento
-// per il drawer; stampa/allegati passano dal motore documentale
+// EMESSA le righe sono congelate a DB. Qui vivono la lettura del documento per
+// il drawer e la correzione di una fattura numerata (in fondo); stampa/allegati passano dal motore documentale
 // (`/vendite/fatture/<id>/documenti/…`, BB `PdfDocumentiSorgenteDialog`) e le
 // azioni di processo dal cockpit fatturazione.
 import api from '../../core/api'
@@ -63,3 +63,14 @@ export function exportFatture(params = {}) {
 // brief-db-liste-righe-documento lotto C): pagina ed export, stessa factory dei
 // quattro documenti gemelli. Sola lettura: niente POST sulle righe.
 export const { listRigheLista, exportRigheLista } = makeRigheListaApi(BASE)
+
+// LA CORREZIONE di una fattura numerata, che tiene numero e data. «Apri» la
+// svuota e la rimette in bozza; «chiudi» la rigenera dalle sorgenti corrette.
+// Se si puo' aprire lo dice il dettaglio (`correzione.motivi`).
+// ⚠️ `config` porta l'`Idempotency-Key` del GESTO (`useChiaveGesto`).
+export function apriCorrezione(fatturaId, payload, config = {}) {
+  return api.post(`${BASE}/${fatturaId}/correzione/apri/`, payload, config)
+}
+export function chiudiCorrezione(fatturaId, config = {}) {
+  return api.post(`${BASE}/${fatturaId}/correzione/chiudi/`, {}, config)
+}

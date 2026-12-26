@@ -3532,7 +3532,32 @@
         "numero_fuori_fascia": "Il numero {0} non si può liberare: su questo contatore si liberano i numeri sopra {1} e fino a {2}.",
         "fattura_sotto_il_seme": "Non si può recuperare: {0} fattura/e dello stesso lotto hanno un numero che nessun contatore può riprendere.",
         "sequenza_non_intera": "Non si può recuperare: la sequenza non si legge per intero (differenza fra numeri e fatture: {0}).",
-        "fattura_senza_lotto": "Non si può recuperare: {0} fattura/e numerate non appartengono a nessun lotto."
+        "fattura_senza_lotto": "Non si può recuperare: {0} fattura/e numerate non appartengono a nessun lotto.",
+        "correzione_aperta": "Non si può recuperare: {0} fattura/e sono in correzione."
+      },
+      "correzione": {
+        "azione_apri": "Correggi",
+        "azione_chiudi": "Chiudi correzione",
+        "segno": "In correzione",
+        "apri_spiega": "La fattura {numero} si svuota e torna in bozza, col suo numero e la sua data. Poi correggi il documento di origine e chiudi la correzione. Non si torna indietro al contenuto di prima.",
+        "motivo": "Motivo della correzione",
+        "motivo_aiuto": "Resta nella storia della correzione.",
+        "aperta_ok": "Correzione aperta: ora correggi il documento di origine.",
+        "banner": "In correzione dal {data} ({utente}): {motivo}",
+        "banner_come": "Correggi il documento di origine, poi chiudi la correzione: la fattura si rifà da lì.",
+        "non_si_stampa": "La fattura è in correzione: si stampa dopo la chiusura.",
+        "chiudi_conferma": "La fattura si rifà dai documenti di origine come sono adesso, con lo stesso numero e la stessa data. Dopo la chiusura si stampa di nuovo. Procedere?",
+        "chiusa_ok": "Correzione chiusa: la fattura è di nuovo completa.",
+        "plafond_scoperto": "Il plafond non copre per intero {n} riga/righe: la parte scoperta è passata all'IVA ordinaria."
+      },
+      "correzione_reason": {
+        "fattura_non_trovata": "Non si può correggere: la fattura non si trova o non si legge (id {0}).",
+        "fattura_senza_numero": "Questa fattura non ha ancora un numero: si corregge dal suo lotto, non da qui.",
+        "correzione_gia_aperta": "La fattura {0} è già in correzione.",
+        "stato_non_ammesso": "La fattura {0} non si può correggere nello stato «{1}».",
+        "fattura_inviata_sdi": "La fattura {0} non si può correggere: il suo invio allo SDI è nello stato «{1}».",
+        "fondo_contabilizzato": "La fattura {0} non si può correggere: {1} fondo/i che riceve sono già passati in contabilità.",
+        "legami_fermano": "Non si può correggere: la fattura ha legami che lo impediscono ({1})."
       },
       "recupero_avviso": {
         "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): fuori c'è una copia con un numero che si sta per liberare.",
@@ -6608,7 +6633,17 @@
       "field_utente": "Utente",
       "utente_vuoto": "Tu (scegli per indicarne un altro)",
       "utente_override": "Valore per l'utente scelto",
-      "remove_utente_override": "Rimuovi il valore dell'utente",
+      "col_utenti_personalizzati": "Utenti",
+      "col_categorie_personalizzate": "Categorie",
+      "personalizzazioni_utenti": "Utenti con un valore personale",
+      "personalizzazioni_categorie": "Categorie cliente con un valore loro",
+      "personalizzazioni_nessun_utente": "Nessun utente ha un valore personale.",
+      "personalizzazioni_nessuna_categoria": "Nessuna categoria cliente ha un valore suo.",
+      "personalizzazioni_valore": "Valore",
+      "personalizzazioni_modifica": "Ultima modifica",
+      "personalizzazioni_non_attivo": "Disattivato",
+      "personalizzazioni_rimuovi": "Rimuovi il valore",
+      "personalizzazioni_conferma": "Il valore {valore} di «{nome}» verrà tolto: varrà quello del livello successivo. Procedere?",
       "soglia_hint": "Questo parametro stabilisce che cosa si può fare senza approvazione: lo cambia solo un amministratore."
     },
     "documenti": {

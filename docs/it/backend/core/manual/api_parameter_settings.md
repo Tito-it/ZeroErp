@@ -163,7 +163,7 @@ load()
     - `emittente` → `emittente_fiscale_id` = l'emittente su cui scrive chi agisce (BB `emittente_per_scrivere`); in «tutti gli emittenti» **400 `E_EMITTENTE_NON_RISOLTO`**, niente scritto
     - `categoria_cliente` → `categoria_cliente_id = <id>`
     Che le altre dimensioni siano NULL lo garantisce il DB (`chk_parameter_overrides_un_ambito`, dal 2026-10-07): le righe miste non esistono. Fino ad allora il perimetro lo teneva il repository (F-5 dell'[analisi difetti](../../../dev/work-done/2026/analisi-be-difetti-emersi-verifica-doc-api-core.md)).
-  - Se l'override esiste gia' sullo stesso ambito, aggiorna il valore e `data_update` e lo **riattiva** (`attivo = true`): impostare un override vuol dire volerlo in vigore. L'upsert e' un `INSERT … ON CONFLICT ON CONSTRAINT uq_overrides_full_scope_v5 DO UPDATE` (unicita' `NULLS NOT DISTINCT`): due richieste concorrenti sullo stesso ambito non creano un doppione e non rispondono errore, la seconda aggiorna (dal 2026-10-07; prima il vincolo v4 non scattava e il doppione era possibile). Fino al 2026-09-28 una riga spenta (`attivo` false o NULL) veniva aggiornata e restava spenta — risposta con l'id, ma override ignorato dalla risoluzione e assente dalla lista, che leggono solo `attivo = true`
+  - Se l'override esiste gia' sullo stesso ambito, aggiorna il valore e `data_update` e lo **riattiva** (`attivo = true`): impostare un override vuol dire volerlo in vigore. L'upsert e' un `INSERT … ON CONFLICT ON CONSTRAINT uq_overrides_full_scope_v6 DO UPDATE` (unicita' `NULLS NOT DISTINCT`): due richieste concorrenti sullo stesso ambito non creano un doppione e non rispondono errore, la seconda aggiorna (dal 2026-10-07; prima il vincolo v4 non scattava e il doppione era possibile). Fino al 2026-09-28 una riga spenta (`attivo` false o NULL) veniva aggiornata e restava spenta — risposta con l'id, ma override ignorato dalla risoluzione e assente dalla lista, che leggono solo `attivo = true`
   - Se il `parameter_code` non esiste in `config.parameters` → **404 `E_PARAMETER_NOT_FOUND`**, niente scritto (dal 2026-09-28, E-9: prima `E_DATABASE` 400 dalla violazione del NOT NULL)
   - Se il parametro vale per tutti (`ammette_override = false`) → **400 `E_PARAMETER_OVERRIDE_NON_AMMESSO`** dal guard del DB (`config.trgfn_parameter_overrides_guard_ammette_override`), niente scritto. Il rimedio e' cambiare il default. Fino al 2026-10-25 l'override nasceva e il lettore del default lo ignorava
 - Errori:
@@ -211,6 +211,44 @@ load()
 
 ---
 
+### 5. Per chi è personalizzato un parametro
+
+- Metodo: `GET`
+- Path: `/api/v1/core/parameters/settings/personalizzazioni/`
+- Auth: JWT, solo `SUPER_ADMIN` (`AdminAPIView`): nomina ogni utente. Agli altri 403
+- Query param:
+  - `code` (string, **obbligatorio**) — codice del parametro, uguaglianza esatta
+- Output `200`:
+```json
+{
+  "data": {
+    "utenti": [
+      {
+        "override_id": 42, "auth_user_id": 8, "username": "m.rossi", "denominazione": "Rossi Mario",
+        "is_active": true, "value": "7", "user_update": "admin", "data_update": "2026-12-26T10:12:00+01:00"
+      }
+    ],
+    "categorie_cliente": [
+      {
+        "override_id": 50, "categoria_cliente_id": 3, "codice": "ORO", "descrizione": "Oro",
+        "is_active": true, "value": "5", "user_update": "admin", "data_update": "2026-12-26T10:15:00+01:00"
+      }
+    ]
+  },
+  "meta": { "request_id": "..." }
+}
+```
+- Regole:
+  - Solo gli override accesi: uno spento non vale, e non è in elenco
+  - `is_active` è dell'utente (o della categoria): un utente disattivato resta in elenco, perché il suo override esiste ancora
+  - `denominazione` è `null` se la credenziale non ha una persona dietro
+  - Un codice inesistente dà due elenchi vuoti
+  - Si toglie con l'endpoint 4: `override_id`, lo `scope`, e l'id dell'utente o della categoria
+- Errori:
+  - `E_PARAMETER_VALIDATION` (400) — `code` assente o vuoto
+
+---
+
 ## Dipendenze DB
 
 | Risorsa | Tipo | Uso |
@@ -237,7 +275,7 @@ load()
 ## Architettura backend
 
 ```
-views_parameters.py (4 APIView)
+views_parameters.py (5 APIView)
     |
     ├── get_user_context(request, svc) — helper condiviso estrazione contesto
     |
@@ -250,7 +288,8 @@ parameter_repository.py (ParameterRepository)
     ├── get_parameter()       → fn_get_parameter_full()
     ├── get_parameters()      → fn_get_parameter_full() x N
     ├── list_for_user()       → fn_list_parameters_for_user()
-    ├── upsert_{user,emittente,categoria_cliente}_override() → INSERT … ON CONFLICT ON CONSTRAINT uq_overrides_full_scope_v5 DO UPDATE
+    ├── list_personalizzazioni() → override accesi per utente e per categoria
+    ├── upsert_{user,emittente,categoria_cliente}_override() → INSERT … ON CONFLICT ON CONSTRAINT uq_overrides_full_scope_v6 DO UPDATE
     └── delete_{user,emittente,categoria_cliente}_override() → DELETE con verifica di appartenenza allo scope
 ```
 
@@ -259,6 +298,7 @@ parameter_repository.py (ParameterRepository)
 | Componente | Percorso | Scopo |
 |------------|----------|-------|
 | `fetchParameterSettings` | `core/apiCore.js` | GET lista parametri con livelli |
+| `fetchParameterPersonalizzazioni` | `core/apiCore.js` | GET per chi è personalizzato un parametro |
 | `upsertParameterOverride` | `core/apiCore.js` | POST upsert override |
 | `deleteParameterOverride` | `core/apiCore.js` | DELETE override |
 | `useParameterSettings` | `core/composables/useParameterSettings.js` | Composable generico load/save/remove |
@@ -267,6 +307,7 @@ parameter_repository.py (ParameterRepository)
 | `resolveParameterLevel`, `puoPersonalizzare` | `core/utils/parameterLevel.js` | Livello di provenienza; a chi si offre la personalizzazione |
 | `OperatoreLookup` | `core/components/OperatoreLookup.vue` | La scelta dell'utente nel drawer (solo amministratori) |
 | `ImpostazioniView` | `config/views/ImpostazioniView.vue` | Pagina principale |
-| `ImpostazioniSearchTable` | `config/components/ImpostazioniSearchTable.vue` | DataTable con 7 colonne + azioni |
+| `ImpostazioniSearchTable` | `config/components/ImpostazioniSearchTable.vue` | Lista a catalogo (`config.parametri_impostazioni`) con le azioni di riga |
 | `ImpostazioniOverrideDrawer` | `config/components/ImpostazioniOverrideDrawer.vue` | Drawer edit override con catena fallback |
-| `useImpostazioniStore` | `config/stores/impostazioni.js` | Store Pinia con filtro client-side |
+| `PersonalizzazioniParametro` | `config/components/PersonalizzazioniParametro.vue` | Nel drawer, chi ha un valore suo: il clic lo apre nel form, il cestino lo toglie |
+| `useImpostazioniStore` | `config/stores/impostazioni.js` | Store-lista (`createListaStore`): pagina, ricerca e ordinamento dal backend; override |

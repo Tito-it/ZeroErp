@@ -12,6 +12,7 @@
 //   1) si scrive: in sospeso, e il valore non cambia
 //   2) si sceglie: la riga intera, e non piu' in sospeso
 //   3) si svuota: valore nullo, e non piu' in sospeso
+//   4) `con-risorsa-umana`: chi non ha una risorsa umana non si propone
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
@@ -20,6 +21,7 @@ vi.mock('../apiCore', () => ({
   listOperatori: vi.fn(() => Promise.resolve({ data: { data: { results: [], count: 0 } } })),
 }))
 
+import { listOperatori } from '../apiCore'
 import OperatoreLookup from './OperatoreLookup.vue'
 import { monta } from '../../../test/montaggio'
 
@@ -51,5 +53,18 @@ describe('OperatoreLookup — la scelta in sospeso', () => {
     await w.find('input').setValue('')
     expect(w.emitted('update:modelValue').at(-1)).toEqual([null])
     expect(w.emitted('update:inSospeso').at(-1)).toEqual([false])
+  })
+})
+
+describe('OperatoreLookup — chi si propone', () => {
+  it.each([[false, ['rossi', 'servizio']], [true, ['rossi']]])('con-risorsa-umana=%s', async (conRisorsaUmana, attesi) => {
+    listOperatori.mockResolvedValue({ data: { data: { count: 2, results: [
+      { auth_user_id: 8, username: 'rossi', risorsa_umana_id: 80 },
+      { auth_user_id: 9, username: 'servizio', risorsa_umana_id: null },
+    ] } } })
+    const w = monta(OperatoreLookup, { conRisorsaUmana })
+    const campo = w.findComponent({ name: 'AutoComplete' })
+    campo.vm.$emit('complete', { query: 'ros' })
+    await vi.waitFor(() => expect(campo.props('suggestions').map((o) => o.username)).toEqual(attesi))
   })
 })

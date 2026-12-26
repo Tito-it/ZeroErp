@@ -16,6 +16,7 @@ from typing import Any, cast
 
 from django.db import connection, transaction
 
+from apps.config.sorgenti import SORGENTE_FATTURA
 from apps.core.api.constants import DEFAULT_LIMIT, DEFAULT_LIMIT_EVENTI, MAX_LIMIT
 from apps.core.db._helpers import (
     predicato_giorno_operativo,
@@ -60,6 +61,9 @@ from apps.vendite.types import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Il tipo di fondo dei task fondi quando la configurazione dello step non lo dice.
+TIPO_FONDO_DEFAULT = "F_F_ADD_ACC"
 
 # Firma delle segnalazioni scritte dal BACKEND sulle fatture (marcatura di
 # fallimento di un task per-fattura). Serve a distinguerle da quelle dei task
@@ -2197,6 +2201,60 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 [fattura_id],
             )
 
+    # Scopo: Indirizzi e intestazione di UNA fattura, dalle due sorelle che
+    #        `fn_snapshot_fattura_lotto` chiama per ogni fattura del lotto.
+    # ⚠️ A differenza del wrapper di lotto il rifiuto SOLLEVA (un indirizzo
+    #    obbligatorio che manca): qui non c'e' un esito parziale.
+    def snapshot_fattura(self, fattura_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT * FROM vendite.fn_snapshot_indirizzi_fattura(%s)", [fattura_id])
+            cursor.execute(
+                "SELECT * FROM vendite.fn_snapshot_intestazione_fattura(%s)", [fattura_id])
+
+    # Scopo: Lo stato fiscale di UNA fattura, dal suo verbo di processo.
+    def proietta_stato_fattura(self, fattura_id: int, stato_doc_fiscale_id: int) -> None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT vendite.fn_fattura_proietta_stato(%s, %s)",
+                [fattura_id, stato_doc_fiscale_id],
+            )
+
+    # Scopo: I fondi di UNA fattura: crea le sorgenti della sua chiave e le
+    #        applica a lei. Ritorna quanti fondi ha applicato.
+    # ⛔ Non le due madri di lotto (`fn_genera_fondi_fattura_lotto`,
+    #    `fn_applica_fondi_lotto`): il loro scope e' OGNI fattura del lotto, e
+    #    dopo la numerazione scriverebbero fondi su documenti congelati.
+    # ⚠️ Due istruzioni: la seconda deve vedere le sorgenti create dalla prima.
+    # ⚠️ Un tipo di fondo che non si risolve arriva NULL alla generazione, che
+    #    lo rifiuta: non e' un «nessun fondo».
+    def applica_fondi_fattura(
+        self, fattura_id: int, *, tipo_fondo_codice_interno: str = TIPO_FONDO_DEFAULT,
+    ) -> int:
+        applicati = 0
+        with connection.cursor() as cursor:
+            for funzione, figlia in (
+                ("vendite.fn_genera_fondi_fattura_source", ""),
+                ("vendite.fn_applica_fondi_fattura", "f.id,"),
+            ):
+                cursor.execute(
+                    f"""
+                    SELECT {funzione}(
+                               f.billing_account_id, f.utility_id, f.tipo_doc_fiscale_id,
+                               f.emittente_soggetto_ruolo_id, f.valuta_id, {figlia}
+                               (SELECT t.id FROM vendite.tipi_fondi_fattura t
+                                 WHERE t.codice_interno = %s AND t.attivo IS TRUE
+                                 ORDER BY t.id LIMIT 1))
+                      FROM vendite.fatture f
+                     WHERE f.id = %s
+                    """,  # noqa: S608 — nomi di funzione letterali qui sopra
+                    [tipo_fondo_codice_interno, fattura_id],
+                )
+                row = cursor.fetchone()
+                assert row is not None
+                applicati = int(row[0] or 0)
+        return applicati
+
     # Scopo: Wrapper su `anagrafiche.fn_consuma_plafond_titolo_iva_righe`: il
     #        consumo per un GRUPPO di righe che si spezzano insieme (i
     #        componenti di un kit, D-5; una riga sciolta e' un gruppo di uno).
@@ -2275,7 +2333,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         self,
         *,
         lotto_id: int,
-        tipo_fondo_codice_interno: str = "F_F_ADD_ACC",
+        tipo_fondo_codice_interno: str = TIPO_FONDO_DEFAULT,
     ) -> dict[str, int]:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2314,7 +2372,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         self,
         *,
         lotto_id: int,
-        tipo_fondo_codice_interno: str = "F_F_ADD_ACC",
+        tipo_fondo_codice_interno: str = TIPO_FONDO_DEFAULT,
     ) -> dict[str, int]:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -2759,6 +2817,28 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             row = cursor.fetchone()
         assert row is not None
         return int(row[0])
+
+    # Scopo: Accoda la stampa di UNA fattura (la chiusura di una correzione).
+    #        Ritorna True se la riga e' nata, False se una riga viva la copre.
+    # ⛔ Non `accoda_stampe_lotto`: rimetterebbe in coda tutte le fatture del
+    #    lotto, e ristamperebbe documenti che nessuno ha toccato.
+    # ⚠️ `lotto_id` dal ponte, come fa la funzione di lotto. Il tipo resta NULL:
+    #    lo deduce la risoluzione al drenaggio.
+    def accoda_stampa_fattura(self, fattura_id: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO vendite.fatture_stampa_coda
+                       (sorgente_tipo_id, sorgente_id, lotto_id)
+                SELECT s.id, lf.fattura_id, lf.lotto_id
+                  FROM vendite.fatturazione_lotti_fatture lf
+                  JOIN config.sorgenti s ON s.codice_interno = %s
+                 WHERE lf.fattura_id = %s
+                ON CONFLICT DO NOTHING
+                """,
+                [SORGENTE_FATTURA, fattura_id],
+            )
+            return cursor.rowcount > 0
 
     # ══════════════════════════════════════════════════════════
     #  CODA STAMPA — drenaggio worker (outbox, Fase C C-2b/C-2d)
