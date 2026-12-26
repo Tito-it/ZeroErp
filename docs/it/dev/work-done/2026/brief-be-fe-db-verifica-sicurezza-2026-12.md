@@ -1063,6 +1063,8 @@ in cinque, nessuno di questo brief.
 * `test_recupero_numeri_db` usa `transaction.savepoint()`, deprecata: è rosso solo con `DJANGO_DEPRECATION_GATE=1`, come in CI.
 * `test_lookup_limiti` da solo è verde: nella suite trova la misura di pagina lasciata nel contesto da un altro test.
 
+Gli ultimi due sono corretti lo stesso giorno, nei soli test.
+
 I pgTAP non si sono lanciati qui (`backend-dev` non ha le credenziali): valgono quelli verdi dopo ogni apply (Tid).
 
 ---
