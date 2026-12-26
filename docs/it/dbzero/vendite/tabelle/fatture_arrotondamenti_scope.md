@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Saldo arrotondamenti per scope di fatturazione (BA, utility, tipo doc, emittente, valuta).
+> Il saldo degli arrotondamenti del totale a pagare, uno per ambito: conto, utility, tipo di documento, emittente, valuta, termine e modalita' di pagamento. Dice quanto le fatture dell'ambito hanno chiesto in piu' o in meno del dovuto, e la fattura successiva lo compensa.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

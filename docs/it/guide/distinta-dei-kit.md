@@ -1,6 +1,6 @@
 # Guida — La distinta dei kit
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori del catalogo, sviluppatori backend/frontend, DBA
 >
@@ -102,6 +102,11 @@ Per questo **un legame non si corregge: si chiude, e se ne apre uno nuovo**.
 * **Un legame non si cancella**, mai: si chiude.
 * Si cambiano liberamente le note e lo stato attivo. Un legame che un documento o una nota cita non si spegne.
 * Due versioni dello stesso componente nello stesso kit **non valgono nello stesso giorno**.
+
+⭐ **Se il kit cambia davvero, conviene farne uno nuovo e ritirare il vecchio**
+([Uso di obsoleto](/guide/uso-di-obsoleto)). Il kit ritirato non si sceglie più nei documenti nuovi, e quelli già
+scritti vanno avanti: un'offerta che lo contiene diventa ancora un contratto. È un consiglio, non un obbligo: i
+componenti di un kit si cambiano come segue.
 
 ### 4.1 Cambiare un legame: chiudi e nuova versione
 

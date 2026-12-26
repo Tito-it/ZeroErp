@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.articolo_regole_fatturazione`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**   
@@ -12,13 +14,12 @@
 
 ---
 ### 🎯 Scopo Principale
-(latest review 21-01-2026)
 Questa tabella definisce, **per ciascun articolo**, le regole di business che governano:
 
 * **Generazione delle righe** (esistenza effettiva nel DB) per articoli **kit/BOM**.
 * **Visibilità delle componenti** nei documenti (preventivi, ordini, DDT, fatture).
 * **Calcolo della quantità del padre** (se fissa o calcolata dalla somma delle componenti flaggate).
-* **Arrotondamenti** (numero di decimali e metodo) per **importi** e **quantità**.
+* **Arrotondamento** (numero di decimali e metodo) delle **quantità**.
 
 Il vincolo `UNIQUE (articolo_id)` garantisce una relazione **1:1** tra articolo e policy: ogni articolo ha una sola configurazione di regole attiva.
 
@@ -36,7 +37,7 @@ Le regole vengono lette dal motore documentale durante:
 
    * `fissa` → quantità del padre invariata.
    * `somma_componenti_flaggate` → quantità padre calcolata come somma di componenti selezionate.
-4. **Calcolo importi e totali**: applica i decimali e i metodi di arrotondamento configurati.
+4. **Quantità della singola attività**: applica i decimali e il metodo configurati.
 
 > I valori utilizzati nei documenti vengono **copiati** nelle righe in fase di generazione, così eventuali modifiche successive alla policy non alterano i documenti già emessi.
 
@@ -62,7 +63,8 @@ e **aggregarle in stampa** (visibilità), mantenendo nel DB il dettaglio complet
   → controlla la visibilità dei componenti (non necessariamente la loro generazione).
 * `calcolo_qta_padre`: `fissa` | `somma_componenti_flaggate`
   → stabilisce la logica di calcolo della quantità padre.
-* `arrotondamento_importi_dec`, `metodo_arrotondamento_importi`: precisione e metodo per gli importi.
+* `arrotondamento_importi_dec`, `metodo_arrotondamento_importi`: ⚠️ **in ritiro** (26-12-2026), non decidono niente.
+  L'importo di una riga di fattura è sempre ai centesimi.
 * `arrotondamento_quantita_dec`, `metodo_arrotondamento_quantita`: precisione e metodo per le quantità.
 * `meta`: campo estensibile (criteri speciali, regole di esclusione, override per canale, ecc.).
 
@@ -81,7 +83,6 @@ e **aggregarle in stampa** (visibilità), mantenendo nel DB il dettaglio complet
   * `somma_componenti_flaggate`: la quantità padre è la somma delle componenti definite come rilevanti.
 * **Arrotondamenti**
 
-  * Importi: `arrotondamento_importi_dec` e `metodo_arrotondamento_importi`.
   * Quantità: `arrotondamento_quantita_dec` e `metodo_arrotondamento_quantita`.
 
 ---

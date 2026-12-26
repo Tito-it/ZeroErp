@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_righe_guard_articolo_ammesso`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -56,8 +56,9 @@ versione. La distinta ha un guard suo,
 [catalogo.trgfn_articoli_componenti_guard_componente](/dbzero/catalogo/funzioni/trgfn_articoli_componenti_guard_componente):
 lì l'articolo è il componente e il padre è un articolo.
 
-Le righe di reso (`vendite.resi_righe`) non lo montano: oggi la riga di un reso non passa da questa
-regola.
+⛔ **Le righe di reso (`vendite.resi_righe`) non lo montano, ed è voluto** (confermato da Tid il
+2026-12-26). La merce uscita con una bolla deve poter rientrare, anche se oggi l'articolo non è più
+ammesso o è stato ritirato: l'articolo di un reso non si sceglie, viene dalla riga di bolla.
 
 ---
 

@@ -240,7 +240,7 @@ SELECT (
 FROM (
     -- ⚠️ 2026-07-28: la fixture NON fornisce piu' gli importi di riga.
     --   `imponibile_riga` e' calcolato dal trigger a20 (qta * prezzo * (1-sconto/100),
-    --   arrotondato secondo le regole dell'articolo), e `imposta_riga`/`totale_riga`
+    --   ai centesimi, HALF_UP), e `imposta_riga`/`totale_riga`
     --   non esistono piu' sul modello: l'imposta di riga non esiste nel regime
     --   italiano, l'IVA si liquida per aliquota nei riepiloghi.
     --   Gli attesi NON cambiano: 1x100 -> 100 e 1x50 -> 50 sono esattamente cio'

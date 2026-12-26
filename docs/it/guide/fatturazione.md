@@ -26,6 +26,8 @@
 > * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — termine e modalità di pagamento della fattura
 > * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — il piano rate della fattura
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — i totali della fattura, e se è di minimo
+> * [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo) — l'importo di riga, sempre ai centesimi
+> * [vendite.fn_contributo_arrotondamento](/dbzero/vendite/funzioni/fn_contributo_arrotondamento) · [vendite.fatture_arrotondamenti_scope](/dbzero/vendite/tabelle/fatture_arrotondamenti_scope) — il riporto dell'arrotondamento fra fatture
 > * [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile) — la nascita dei fondi delle fatture di minimo
 > * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — i fondi della fattura al reset del lotto
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — «annulla lotto»: il lotto pre-fiscale si demolisce e si chiude
@@ -1306,25 +1308,49 @@ prezzo non è quello dell'attività.
 Lo calcola il **database**, con un trigger, a ogni scrittura:
 
 ```text
-imponibile_riga = arrotonda(qta × prezzo × (1 − sconto/100), decimali, metodo)
+imponibile_riga = qta × prezzo × (1 − sconto/100), ai centesimi
 ```
 
-dove decimali e metodo vengono dalle regole **dell'articolo**
-(`vendite.articolo_regole_fatturazione`) se l'articolo ne ha; altrimenti dai parametri
-dell'azienda per l'utility della fattura, con i valori di sistema dell'utility dove l'azienda
-non li personalizza. Senza regole dell'articolo e senza utility la riga è rifiutata
-(`E_CONFIG_MANCANTE`): non c'è un valore di riserva fisso. La scelta sta in un posto solo,
-[vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga);
-l'arrotondamento lo applica `script.fn_arrotonda_importo`, unico punto in cui vive la regola
-(i metodi sono `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`; un metodo sconosciuto è un errore). Una
-regola d'articolo nuova nasce con 2 decimali e `HALF_UP`, se non si dice altro.
+L'importo di riga è **sempre a 2 decimali**, col metodo commerciale (`HALF_UP`): né i parametri
+dell'azienda né le regole dell'articolo lo cambiano. Lo stesso vale per imponibile e imposta del
+riepilogo IVA e per il totale del documento. L'arrotondamento lo applica `script.fn_arrotonda_importo`,
+unico punto in cui vive la regola (i metodi sono `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`; un metodo
+sconosciuto è un errore).
 
 **Due arrotondamenti diversi, da non confondere**:
 
 | Cosa                | Configurazione                                        | Chi lo applica                                                   |
 | ------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| Importo di **riga** | `articolo_regole_fatturazione` (per articolo), altrimenti i parametri dell'azienda per l'utility | trigger sulla riga                                               |
-| **Totale a pagare** | `emittenti_fiscali_utilities` (per emittente-utility) | `fn_ricalcola_totali_fattura`, con saldo riportato fra documenti |
+| Importo di **riga** | nessuna: 2 decimali, `HALF_UP`                        | trigger sulla riga                                               |
+| **Totale a pagare** | i parametri dell'azienda per l'utility, da 0 a 2 decimali | `fn_ricalcola_totali_fattura`, con lo scarto riportato fra documenti |
+
+#### Il riporto dell'arrotondamento
+
+Quando l'azienda chiede importi tondi, ogni fattura chiede un po' più o un po' meno del dovuto. Lo scarto
+non si perde e non si accumula: passa alla fattura successiva dello stesso **ambito**, cioè stesso conto,
+utility, tipo di documento, azienda, valuta e condizioni di pagamento.
+
+* ciò che le altre fatture hanno chiesto **in meno** si aggiunge, ciò che hanno chiesto **in più** si toglie:
+  è l'arrotondamento **precedente**;
+* il risultato si arrotonda, e la differenza è l'arrotondamento **attuale**;
+* la somma dei due è il **contributo** della fattura al saldo dell'ambito.
+
+Esempio, a 0 decimali, tre fatture da 10,30:
+
+| Fattura | Precedente | Attuale | Totale a pagare | Saldo dell'ambito |
+| --- | --- | --- | --- | --- |
+| prima | 0,00 | −0,30 | 10 | −0,30 |
+| seconda | +0,30 | +0,40 | 11 | +0,40 |
+| terza | −0,40 | +0,10 | 10 | +0,10 |
+
+Dopo ogni fattura lo scarto resta entro mezza unità coi metodi `HALF_UP` e `HALF_DOWN`, sotto una unità con
+`UP` e `DOWN`.
+
+⚠️ Il riporto può portare **sotto zero** il totale a pagare di una fattura molto piccola. Cambia solo ciò che
+il cliente deve: il totale del documento resta com'è, e il documento resta una fattura. Il piano rate è
+quello di un credito, una rata sola.
+
+Una fattura che si svuota (pulizia, recupero, correzione) toglie dal saldo il suo contributo.
 
 ⚠️ `arrotondamento_quantita_dec` si applica alla quantità della **singola
 attività**, mai alla quantità aggregata di una riga: arrotondare la somma

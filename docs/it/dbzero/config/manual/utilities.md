@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `utilities`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+
 La tabella **`utilities`** costituisce il cuore modulare di Zero ERP: da qui si definiscono i settori funzionali dell’applicazione, sia quelli comuni a tutte le aziende sia le estensioni specifiche per ogni ramo di attività.
 
 ---
@@ -87,8 +89,8 @@ Setup atteso:
 (21-10-2026 — brief-db-modelli-documento-standard §10.3 K-7, D-7 di Tid)
 
 * `arrotondamento_importi_dec` (default 2) e `metodo_arrotondamento_importi` (default
-  `HALF_UP`) sono il **valore di sistema** con cui si arrotondano gli importi delle fatture
-  dell'utility.
+  `HALF_UP`) sono il **valore di sistema** con cui si arrotonda il totale a pagare delle fatture
+  dell'utility. Gli importi di riga sono sempre ai centesimi.
 * Un emittente li cambia per sé con una riga di
   [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities);
   per il metodo vale anche la sua policy generale (`emittenti_fiscali.rounding_policy`).

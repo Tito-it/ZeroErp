@@ -42,7 +42,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_deve_cambiare_password(p_auth_user_id integer)
-IS 'Cambio password obbligatorio della CREDENZIALE (D-7: la password e'' una). La riga di config.credenziali nasce alla prima scrittura e la sua assenza vale false: questa e'' la sola sede di quel default (regola del 2), e la chiamano script.fn_get_user_profile, script.fn_get_operatore_detail e il backend. Parametro: django.auth_user.id (integer esplicito, niente %TYPE su Django); NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. INVOKER, STABLE. Brief: brief-db-blocco-login-per-credenziale §3.4.';
+IS 'La credenziale deve cambiare la password al prossimo accesso? L''obbligo e'' della credenziale, non della veste. La riga di config.credenziali nasce alla prima scrittura e la sua assenza vale false: questa e'' la sola sede di quel default. La leggono script.fn_get_user_profile, script.fn_get_operatore_detail e il backend. Id NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA. STABLE, INVOKER.';
 ```
 
 </div>

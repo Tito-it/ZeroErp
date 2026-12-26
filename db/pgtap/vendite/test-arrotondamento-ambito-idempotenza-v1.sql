@@ -47,6 +47,10 @@
 -- 10) C-22: il ramo lock_batch_id libera tutte le attivita del batch
 -- 11) C-22: senza lock_batch_id le attivita degli altri restano intatte
 -- 12) C-22: il reset per-fattura passa NULL alla primitiva
+-- 13) Storno: una fattura con attuale zero e un riporto storna il suo contributo
+-- rev 2026-12-26 (brief-db-be-residui-fattura-numerata §4.4, D-RF-2, 20261226-91/-92):
+--   il contributo di una fattura e' precedente piu' attuale, e l'8 e il 13 lo leggono
+--   cosi'. Il 5 non cambia: con una fattura sola il precedente e' zero.
 -- rev 2026-10-24 (brief-modello-documento-vendita Q-2/Q-4): attivita', lotto e
 --   batch si COSTRUISCONO. Prima si pescavano «la prima attivita' con commessa»,
 --   «l'ultimo lotto DRAFT» e «il batch di attivita' piu' grosso»: su un database
@@ -90,7 +94,7 @@ SELECT 2, c.* FROM dbops.fn_pgtap_crea_commessa('arrotondamento ambito 2', 'PRON
                                                 (SELECT billing_account_id FROM tmp_comm_arr WHERE n = 1),
                                                 p_con_sorgente_root => true) c;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- ============================================================
 -- 0) Fixture
@@ -244,7 +248,7 @@ SELECT vendite.fn_get_arrotondamento_scope(
          g.billing_account_id, g.utility_id, g.tipo_doc_fiscale_id,
          g.emittente_soggetto_ruolo_id, g.valuta_id,
          g.termine_pagamento_id, g.modalita_pagamento_id) AS saldo,
-       (SELECT f.arrotondamento_attuale FROM vendite.fatture f
+       (SELECT f.arrotondamento_precedente + f.arrotondamento_attuale FROM vendite.fatture f
          WHERE f.id = (SELECT id FROM tmp_f1_arr))        AS quota
   FROM tmp_giro1_arr g;
 
@@ -334,6 +338,46 @@ SELECT ok(
      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'vendite' AND p.proname = 'fn_elimina_fattura_da_lotto'),
   '12) C-22: il reset per-fattura passa NULL come lock_batch_id');
+
+-- ============================================================
+-- 5) Lo storno di una fattura che ha solo il riporto
+-- ============================================================
+-- La fattura che arriva dopo ha un importo che col riporto cade tondo: attuale
+-- zero, e il contributo e' tutto nel precedente. Uno storno che guarda il solo
+-- attuale la salterebbe, e il saldo resterebbe quello di una fattura cancellata.
+-- Il saldo di partenza si scrive col suo verbo: 0,30 chiesti in meno.
+CREATE TEMP TABLE tmp_f5_arr AS
+SELECT vendite.fn_get_or_create_fattura_header(
+         (SELECT lotto_id FROM tmp_refs_arr),
+         (SELECT attivita_id FROM tmp_refs_arr)) AS id;
+
+SELECT vendite.fn_set_arrotondamento_scope(
+         f.billing_account_id, f.utility_id, f.tipo_doc_fiscale_id, f.emittente_soggetto_ruolo_id,
+         f.valuta_id, -0.30, f.termine_pagamento_id, f.modalita_pagamento_id)
+  FROM vendite.fatture f WHERE f.id = (SELECT id FROM tmp_f5_arr);
+
+INSERT INTO vendite.fatture_riepiloghi_iva (fattura_id, imponibile, imposta, arrotondamento)
+SELECT id, 10.70, 0, 0 FROM tmp_f5_arr;
+
+SELECT vendite.fn_ricalcola_totali_fattura((SELECT id FROM tmp_f5_arr));
+
+CREATE TEMP TABLE tmp_f5_dopo_arr AS
+SELECT f.*, vendite.fn_get_arrotondamento_scope(
+         f.billing_account_id, f.utility_id, f.tipo_doc_fiscale_id, f.emittente_soggetto_ruolo_id,
+         f.valuta_id, f.termine_pagamento_id, f.modalita_pagamento_id) AS saldo
+  FROM vendite.fatture f WHERE f.id = (SELECT id FROM tmp_f5_arr);
+
+SELECT vendite.fn_cleanup_fatture_by_ids(ARRAY[(SELECT id FROM tmp_f5_arr)], NULL::uuid);
+
+SELECT is(
+  (SELECT trim_scale(d.arrotondamento_precedente) || '/' || trim_scale(d.arrotondamento_attuale)
+          || ' saldo ' || trim_scale(d.saldo) || ' -> '
+          || trim_scale(vendite.fn_get_arrotondamento_scope(
+               d.billing_account_id, d.utility_id, d.tipo_doc_fiscale_id, d.emittente_soggetto_ruolo_id,
+               d.valuta_id, d.termine_pagamento_id, d.modalita_pagamento_id))
+     FROM tmp_f5_dopo_arr d),
+  '0.3/0 saldo 0 -> -0.3',
+  '13) Storno: attuale zero e un riporto, il contributo torna all ambito');
 
 SELECT * FROM finish();
 

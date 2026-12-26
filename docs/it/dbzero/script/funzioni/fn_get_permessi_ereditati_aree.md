@@ -29,7 +29,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_get_permessi_ereditati_aree(p_auth_user_id integer)
-IS 'L''ereditato dei permessi di area di un operatore: per ogni area coperta da almeno un profilo della veste OPERATORE, il livello del profilo di priorita'' piu'' bassa (AD_HOC 1, REPARTO 2, PORTALE 3) e il profilo che lo da'' (id, tipo, descrizione). Area assente = nessun profilo la copre: vale BLOCCATO, e lo decide il chiamante. Niente override, niente super admin: e'' cio'' che l''operatore avrebbe dal solo profilo. Sede UNICA del passo 4 di script.fn_resolve_livello_area e script.fn_get_user_permissions_map (che la chiamano) e della colonna «ereditato» del pannello permessi (backend). Lo spareggio e'' determinato: sotto una veste ogni priorita'' ha al massimo un profilo (indici unici dei binding, di risorse_umane e di identita_digitali). BEGIN ATOMIC, INVOKER, STABLE. Brief: brief-db-pgtap-permessi-ereditati (D-1, D-2, D-3).';
+IS 'L''ereditato dei permessi di area di un operatore: per ogni area coperta da almeno un profilo della veste OPERATORE, il livello del profilo di priorita'' piu'' bassa (AD_HOC 1, REPARTO 2, PORTALE 3) e il profilo che lo da'' (id, tipo, descrizione). Area assente = nessun profilo la copre: vale BLOCCATO, e lo decide il chiamante. Niente override, niente super admin: e'' cio'' che l''operatore avrebbe dal solo profilo. Lo spareggio e'' determinato: sotto una veste ogni priorita'' ha al massimo un profilo (indici unici dei binding, di risorse_umane e di identita_digitali). Sede unica: la leggono script.fn_get_permessi_effettivi_aree, da cui passano i resolver, e la colonna «ereditato» del pannello permessi (backend). BEGIN ATOMIC, INVOKER, STABLE.';
 ```
 
 </div>

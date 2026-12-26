@@ -135,7 +135,7 @@ BEGIN ATOMIC
                    WHERE (sf.id = t.stato_doc_fiscale_id)) AS codice_interno
             FROM (g
               JOIN vendite.fatture t ON ((t.id = g.id)))
-           WHERE (t.arrotondamento_attuale <> (0)::numeric)
+           WHERE (vendite.fn_contributo_arrotondamento(t.arrotondamento_precedente, t.arrotondamento_attuale) <> (0)::numeric)
          UNION ALL
           SELECT t.id,
              'NUMERO'::text,

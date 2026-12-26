@@ -1,12 +1,11 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_arrotonda_importo`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
-> * [vendite.articolo_regole_fatturazione](/dbzero/vendite/tabelle/articolo_regole_fatturazione) — decimali e metodo per articolo
 > * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — decimali e metodo dell'emittente per utility
 > * [config.utilities](/dbzero/config/tabelle/utilities) — il valore di sistema dell'utility
 >
@@ -15,7 +14,6 @@
 > * [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo) — l'importo della riga di fattura
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — il totale a pagare
 > * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — la quota delle rate
-> * [vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga) — decimali e metodo della riga
 > * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — decimali e metodo del totale
 > * [script.fn_imponibile_riga](/dbzero/script/funzioni/fn_imponibile_riga) — l'imponibile pieno, che si arrotonda qui
 >
@@ -68,7 +66,7 @@ indice né colonna generata la usa.
 
 | Che cosa si arrotonda | Da dove vengono decimali e metodo |
 | --- | --- |
-| Importo di **riga** di fattura | le regole dell'articolo; senza, i parametri effettivi dell'emittente per l'utility della fattura |
+| Importo di **riga** di fattura | fissi: 2 decimali, `HALF_UP`. Nessuna configurazione li cambia |
 | **Totale a pagare** | i parametri effettivi dell'emittente per l'utility (la riga dell'emittente se c'è, altrimenti il valore di sistema dell'utility), con il saldo riportato fra documenti |
 
 La prima politica riguarda quanto vale una riga, la seconda quanto il cliente deve pagare:
@@ -87,7 +85,7 @@ unificarle sarebbe un errore.
 * `db/pgtap/vendite/test-fatture-righe-importo-e-kit-v1.sql` — l'importo di riga e il metodo
   sconosciuto che si ferma.
 * `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — il totale arrotondato coi parametri
-  effettivi.
+  effettivi, e la riga che non li segue.
 
 ---
 
@@ -101,6 +99,7 @@ unificarle sarebbe un errore.
 * 2026-10-21 — anche il ricalcolo dei totali la usa al posto della sua copia, e l'importo di riga
   senza regole dell'articolo non prende più il letterale «due decimali, `HALF_UP`» ma i parametri
   effettivi dell'emittente.
+* 2026-12-26 — l'importo di riga torna a due decimali fissi, `HALF_UP`, per ogni articolo e azienda.
 
 ---
 

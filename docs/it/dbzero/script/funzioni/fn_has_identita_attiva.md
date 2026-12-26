@@ -32,7 +32,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_has_identita_attiva(p_auth_user_id integer, p_ruolo_applicativo config.ruolo_applicativo)
-IS 'Verifica se la credenziale (auth_user_id) ha una veste del ruolo_applicativo dato utilizzabile oggi, secondo script.fn_veste_utilizzabile. Helper DRY per le funzioni di risoluzione permessi/scope (§4.6.B.0 WIP multi-face-auth). LANGUAGE sql STABLE, fail-closed su NULL. Rev 2026-10-07 (brief-db-veste-utilizzabile): la regola non e'' piu'' ricopiata qui, la legge da script.fn_veste_utilizzabile (soggetto attivo e, per l''operatore umano, rapporto attivo e nelle sue date compresi).';
+IS 'La credenziale ha una veste del tipo dato utilizzabile oggi? La regola e'' di script.fn_veste_utilizzabile: veste accesa e nelle sue date, soggetto attivo e, per l''operatore umano, rapporto attivo e in corso. NULL -> false. STABLE, INVOKER.';
 ```
 
 </div>

@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.resi_righe`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 > Tabelle:
@@ -12,8 +14,6 @@
 
 ### 🎯 Scopo Principale
 
-(rev 2026-07-13)
-
 Righe del reso: **cosa** rientra e con **quale intento**, riga per riga. Ogni riga linka la riga
 DDT sorgente ed è tipizzata come *a credito* o *per ri-consegna*.
 
@@ -21,7 +21,7 @@ DDT sorgente ed è tipizzata come *a credito* o *per ri-consegna*.
 
 - **`ddt_riga_id` `NOT NULL`**: la riga DDT consegnata da cui proviene il rientro. `ordine_riga_id`
   è **nullable** (DDT standalone senza ordine) e alimenta l'addendo residuo quando presente.
-- **Snapshot articolo/UoM** dalla riga DDT (immutabili: il reso non inventa articoli). Unità
+- **Snapshot articolo/UoM** dalla riga DDT (immutabili: il reso non inventa articoli). Per questo la riga non passa dal controllo dell'articolo ammesso, ed è voluto: ciò che è uscito deve poter rientrare. Unità
   operativa come su `ddt_righe`: `qta_operativa` → `quantita` (base) calcolata da
   `script.trgfn_qta_from_operativa`.
 - **`tipo_reso_id` `NOT NULL`** (`config.tipi_reso`, per riga): il flag `riapre_residuo` pilota il

@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_contributo_arrotondamento: quanto una fattura ha chiesto in piu' o in meno
+#   Brief: brief-db-be-residui-fattura-numerata, §4.4 e §4.6 (D-RF-2).
+#   Una sede sola per il ricalcolo dei totali, lo storno, l'elenco dei legami e il
+#   ricalcolo dei saldi: prima ognuno guardava il solo arrotondamento attuale.
+#   Riceve i valori e non l'id (linee-guida-sql §13.8). Non STRICT: una fattura mai
+#   calcolata ha i due importi vuoti, e il suo contributo e' zero.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261226-89-create-fn-contributo-arrotondamento-mctit.yaml
+
+  - changeSet:
+      id: 20261226-89-create-fn-contributo-arrotondamento
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_contributo_arrotondamento: il contributo di una fattura al saldo degli
+        arrotondamenti, precedente piu' attuale. Brief: brief-db-be-residui-fattura-numerata, §4.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_contributo_arrotondamento(
+                  p_arrotondamento_precedente vendite.fatture.arrotondamento_precedente%TYPE,
+                  p_arrotondamento_attuale    vendite.fatture.arrotondamento_attuale%TYPE)
+              -- Tipo esplicito: una somma, nessuna colonna dietro.
+              RETURNS numeric
+              LANGUAGE sql
+              IMMUTABLE
+              SECURITY INVOKER
+              AS $function$
+                  SELECT COALESCE(p_arrotondamento_precedente, 0) + COALESCE(p_arrotondamento_attuale, 0)
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_contributo_arrotondamento(
+                  vendite.fatture.arrotondamento_precedente%TYPE,
+                  vendite.fatture.arrotondamento_attuale%TYPE) IS
+                  'Il contributo di una fattura al saldo degli arrotondamenti del suo ambito: arrotondamento precedente piu'' attuale, cioe'' il totale a pagare meno il totale documento e i fondi. Positivo: la fattura ha chiesto piu'' del dovuto; negativo: meno. Un importo vuoto vale zero. E'' la quota che entra in vendite.fatture_arrotondamenti_scope e che ne esce quando la fattura si svuota. La leggono vendite.fn_ricalcola_totali_fattura, vendite.fn_svuota_fatture_by_ids e vendite.fn_fatture_legami. IMMUTABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_contributo_arrotondamento(
+                  vendite.fatture.arrotondamento_precedente%TYPE,
+                  vendite.fatture.arrotondamento_attuale%TYPE);

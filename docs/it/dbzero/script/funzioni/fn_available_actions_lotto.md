@@ -18,31 +18,19 @@ CREATE OR REPLACE FUNCTION script.fn_available_actions_lotto(p_lotto_id bigint)
  STABLE
 AS $function$
 -- Scopo:
---   Capability del lotto di fatturazione per il detail API.
---   Mirror data-driven di fn_available_actions_commessa: le
---   transizioni manuali (meta.manuale=true + action_key/label_key)
---   sono esposte come bottoni, le automatiche no. enabled/reasons
---   arrivano dalle funzioni pure script.fn_check_lotto_annullabile
---   e script.fn_check_lotto_riportabile_a_draft — le STESSE che le
---   due fn di mutazione usano per sollevare (sorgente unica: la UI
---   non puo' divergere dal DB).
---   🔴 NON espone avanza_step / rilancia_step: quel gate vive nel
---   runner Python (steps + criticita' + rilancio dello stesso
---   step, D-Q p.1) e ricostruirlo qui sarebbe la seconda copia
---   della regola che stiamo eliminando.
---   rev 2026-08-06: + target_state_descrizione, la forma leggibile
---   dello stato di destinazione. Serve alla frase di conferma
---   «portare il documento nello stato X»: il codice_interno non e'
---   quella forma e tradurlo nel FE sarebbe una seconda copia del
---   vocabolario degli stati. NULL sulla ristampa, che non cambia
---   stato.
---   rev 2026-10-27 (20261027-19, brief-modello-documento-vendita
---   §15, M-3): permesso => nascondi. Un passaggio con un'azione sulla
---   sua riga della matrice (numera_fatture_lotti su numera e riporta
---   in bozza) si nasconde a chi non ce l'ha; la riga si legge da
---   script.fn_doc_passaggio, la stessa che leggono il verbo e il
---   backend. Prima il permesso lo decideva il frontend con una sua
---   mappa (LOTTO_AZIONE_PERMESSO), che si ritira.
+--   La capability del lotto di fatturazione per il dettaglio
+--   dell'API: quali azioni proporre, quali spegnere e perche'.
+-- Regole:
+--   - le azioni di stato sono i passaggi manuali della matrice
+--     permessi all'utente (script.fn_doc_azioni_permesse), con
+--     action_key e label_key: permesso => nascondi;
+--   - i motivi si scelgono dal significato della destinazione
+--     (is_abortito, iniziale), e vengono dalle stesse check con
+--     cui le funzioni di mutazione rifiutano;
+--   - la ristampa non e' un passaggio: si aggiunge dove
+--     script.fn_lotto_ristampabile dice di si';
+--   - ⛔ avanzamento e rilancio degli step non sono qui: il loro
+--     verdetto vive nel runner del backend.
 DECLARE
     -- Tipi nudi solo per valori CALCOLATI (azioni e motivi jsonb, flag,
     -- motivi e chiavi i18n composti): nessuna colonna di cui siano il riflesso.
@@ -90,14 +78,14 @@ BEGIN
                 'label_key',        t.meta->>'label_key',
                 'requires_confirm', COALESCE((t.meta->>'requires_confirm')::boolean, false),
                 'outlined',         COALESCE((t.meta->>'outlined')::boolean, false),
-                'enabled',          CASE t.meta->>'action_key'
-                                      WHEN 'annulla'         THEN jsonb_array_length(v_mot_annulla) = 0
-                                      WHEN 'riporta_a_draft' THEN jsonb_array_length(v_mot_riporta) = 0
+                'enabled',          CASE
+                                      WHEN sa.is_abortito THEN jsonb_array_length(v_mot_annulla) = 0
+                                      WHEN sa.iniziale    THEN jsonb_array_length(v_mot_riporta) = 0
                                       ELSE true
                                     END,
-                'reasons',          CASE t.meta->>'action_key'
-                                      WHEN 'annulla'         THEN v_mot_annulla
-                                      WHEN 'riporta_a_draft' THEN v_mot_riporta
+                'reasons',          CASE
+                                      WHEN sa.is_abortito THEN v_mot_annulla
+                                      WHEN sa.iniziale    THEN v_mot_riporta
                                       ELSE '[]'::jsonb
                                     END
             )
@@ -106,8 +94,8 @@ BEGIN
         '[]'::jsonb
     )
     INTO v_actions
-    -- I passaggi manuali che l'utente puo' fare, dal BB comune (rev
-    -- 2026-10-27, 20261027-48, §15.14): matrice viva, manuale, permesso.
+    -- I passaggi manuali che l'utente puo' fare, dal BB comune:
+    -- matrice viva, manuale, permesso.
     FROM script.fn_doc_azioni_permesse('vendite.fatturazione_lotti'::regclass, v_stato_id) t
     JOIN config.stati_doc_fiscale sa ON sa.id = t.stato_a_id
     WHERE (t.meta->>'action_key') IS NOT NULL
@@ -124,10 +112,9 @@ BEGIN
          WHERE COALESCE((a->>'enabled')::boolean, true) IS TRUE
     ) INTO v_can_change;
 
-    -- Ristampa massiva (C-8): azione applicativa, non transizione
-    -- — stampare e' leggere (I-4). Disponibile su lotto
-    -- DEFINITIVA, cioe' quando le fatture sono numerate.
-    IF v_stato_cod = 'DEFINITIVA' THEN
+    -- Ristampa massiva: azione applicativa, non transizione —
+    -- stampare e' leggere. Quando si puo' lo dice il BB.
+    IF script.fn_lotto_ristampabile(v_stato_id) THEN
         v_actions := v_actions || jsonb_build_array(
             jsonb_build_object(
                 'key',              'ristampa',
@@ -154,7 +141,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_available_actions_lotto(p_lotto_id bigint)
-IS 'Capability del lotto di fatturazione per il detail API: available_actions + can_change_state + stato_codice + tipo_lotto. Ottava della famiglia fn_available_actions_*, mirror di fn_available_actions_commessa. I verbi numera / riporta_a_draft / annulla nascono DATA-DRIVEN da config.stati_doc_fiscale_transizioni (meta seedato il 2026-08-04) con lo STESSO predicato del guard vivo vendite.trgfn_fatturazione_lotti_guard_stato (ammesso + solo_fattura=false + meta.tipo_lotto compatibile): matrice e pulsanti non possono divergere. La ristampa e'' cablata perche'' non e'' una transizione (stampare e'' leggere, I-4) ed e'' disponibile su lotto DEFINITIVA. ATTENZIONE CONTRATTO: la presenza di un''azione in available_actions NON significa eseguibile — i consumatori devono leggere enabled e mostrare reasons; enabled/reasons di annulla e riporta_a_draft arrivano dalle funzioni PURE script.fn_check_lotto_annullabile / _riportabile_a_draft, le STESSE usate dalle fn di mutazione per sollevare. can_change_state e'' calcolato sulle sole azioni ABILITATE e sulle sole transizioni (la ristampa non cambia stato). 🔴 NON espone avanza_step / rilancia_step: quel gate (step successivo + criticita'' + rilancio dello stesso step, D-Q p.1) vive in LottoPipelineRunner e ricostruirlo qui sarebbe una seconda copia della regola. Fallback NULL se il lotto non esiste. rev 2026-08-04. rev 2026-08-06: + target_state_descrizione accanto a target_state (config.stati_doc_fiscale.descrizione della destinazione). Serve alla frase di conferma «portare il documento nello stato X»: il codice_interno non e'' la forma leggibile e derivarla nel FE sarebbe una seconda copia del vocabolario degli stati; NULL sulla ristampa, che non cambia stato. rev 2026-09-27 (20260927-10): le azioni non portano piu'' la chiave icon. Il DB manda il SIGNIFICATO (key), il frontend sceglie il segno dal key con una mappa verbo -> icona in core/ (decisione D-1 di Tid, opzione A): un segno scritto qui era l''unico dell''app che non passava dalle costanti del frontend, e lo stesso verbo ne portava due. Brief: brief-db-icone-azioni-per-significato (D-1). rev 2026-09-28 (20260928-07): le azioni non portano piu'' la chiave severity. Come l''icona, il colore del pulsante lo decide il VERBO, uguale in tutti i domini, e il frontend lo ricava dal key (mappa verbo -> aspetto in core/, decisione di Tid): lo stesso verbo portava colori diversi fra i domini. label_key e outlined restano dati. Brief: brief-db-icone-azioni-per-significato (§9). ⭐ rev 2026-10-27 (20261027-19, brief-modello-documento-vendita §15, M-3, Q-F1): un passaggio con un''azione di processo sulla sua riga della matrice (letta da script.fn_doc_passaggio: numera_fatture_lotti su numera e riporta in bozza) si NASCONDE a chi non ha l''azione (script.fn_check_azione_processo, utente da app.current_user_id): permesso => nascondi, stato => disabilita col motivo. Prima il permesso lo decideva il frontend con una sua mappa, che si ritira. Rev 2026-10-27 (20261027-48, brief-modello-documento-vendita §15.14): i passaggi manuali permessi da script.fn_doc_azioni_permesse (matrice viva, manuale, permesso => nascondi); il filtro su meta.tipo_lotto si ritira, il vincolo 20261027-50 lo ammette solo sui passaggi di processo.';
+IS 'Capability del lotto di fatturazione per il dettaglio dell''API: available_actions, can_change_state, stato_codice, tipo_lotto; NULL se il lotto non si legge. Le azioni di stato sono i passaggi manuali della matrice config.stati_doc_fiscale_transizioni che l''utente della sessione puo'' fare (script.fn_doc_azioni_permesse): senza il permesso l''azione si nasconde. La presenza di un''azione non vuol dire eseguibile: chi legge guarda enabled e mostra reasons. I motivi si scelgono dal significato della destinazione: verso lo stato d''annullo (is_abortito) quelli di script.fn_check_lotto_annullabile, verso lo stato iniziale quelli di script.fn_check_lotto_riportabile_a_draft, le stesse check con cui le funzioni di mutazione rifiutano. La ristampa non e'' un passaggio, stampare e'' leggere: si aggiunge negli stati di script.fn_lotto_ristampabile. can_change_state conta le sole transizioni accese. target_state_descrizione e'' la forma leggibile della destinazione, NULL sulla ristampa. Non espone l''avanzamento ne'' il rilancio degli step: quel verdetto vive nel runner del backend.';
 ```
 
 </div>

@@ -69,7 +69,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_check_user_can_create_ba(p_auth_user_id integer)
-IS 'Pure check: l''utente puo'' creare un billing account? Regola (rev 2026-08-04): true se sta lavorando dentro un emittente valido (GUC app.current_emittente_id verificata da fn_check_user_emittente_scope), oppure se ha una riga in config.user_emittenti_fiscali, oppure se l''istanza non ha alcun emittente attivo (bootstrap). Altrimenti false. Usata dal guard a10 anagrafiche.trgfn_billing_account_guard_admin_globale.';
+IS 'L''utente puo'' creare un billing account? true se lavora dentro un emittente valido (app.current_emittente_id, verificato da script.fn_check_user_emittente_scope), oppure se ha una riga in config.user_emittenti_fiscali, oppure se l''installazione non ha nessun emittente attivo. Altrimenti false, anche per un id NULL o <= 0. Non solleva: il rifiuto lo da'' il guard anagrafiche.trgfn_billing_account_guard_admin_globale, che la chiama. STABLE, INVOKER.';
 ```
 
 </div>

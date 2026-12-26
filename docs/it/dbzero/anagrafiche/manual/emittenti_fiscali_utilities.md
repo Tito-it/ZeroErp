@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_utilities`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -31,8 +31,8 @@ quell'utility, tutti facoltativi.
 Una riga senza parametri dice solo che l'azienda gestisce l'utility. I parametri non si leggono da qui: li dice
 `anagrafiche.fn_parametri_importo_utility`, che mette insieme tre livelli (la riga, la policy generale
 dell'azienda `emittenti_fiscali.rounding_policy` per il solo metodo, i valori di sistema di `config.utilities`).
-La leggono il ricalcolo dei totali della fattura, i parametri delle righe senza regole dell'articolo e il lookup
-delle utility di un billing account. «Personalizzata» vuol dire che la riga porta almeno un parametro.
+La leggono il ricalcolo dei totali della fattura e il lookup delle utility di un billing account; la legge ancora
+`vendite.fn_parametri_importo_riga`, in ritiro, che non decide l'importo di nessuna riga. «Personalizzata» vuol dire che la riga porta almeno un parametro.
 
 ---
 
@@ -67,7 +67,7 @@ La riga non ha uno stato suo, e dal 2026-11-29 non ha la colonna `attivo` (prima
 
 ### Che cosa dicono le colonne
 
-* **I decimali** (`arrotondamento_importi_dec`): da 0 a 2. Vuoti: quelli di sistema dell'utility.
+* **I decimali** del totale a pagare (`arrotondamento_importi_dec`): da 0 a 2. Le righe restano ai centesimi. Vuoti: quelli di sistema dell'utility.
 * **Il metodo** (`metodo_arrotondamento_importi`): `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`, gli stessi valori di
   `rounding_policy`. Vuoto: la policy dell'azienda, poi quello di sistema.
 * **Le soglie della fattura minima** (`minimo_soglia_min`, `minimo_soglia_max`): tutte e due o nessuna

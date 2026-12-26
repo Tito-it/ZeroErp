@@ -423,15 +423,13 @@ SELECT throws_like(
     '21) un imponibile diverso da quello della riga e'' rifiutato');
 
 -- ============================================================
--- 22 — righe con piu' decimali del registro
+-- 22 — la ripartizione resta ai centesimi quando la quota non e' esatta
 -- ============================================================
--- ⭐ imponibile_riga e' numeric(18,6) e l'articolo puo' arrotondare fino a 6
---   decimali (chk_regole_decimali_importi 0..6); il registro e' numeric(15,2).
---   La quota diventa un movimento, quindi si calcola alla scala del registro:
---   prima (20261004-06, prima stesura) usciva a 6 decimali, l'INSERT la
---   arrotondava in silenzio e una frazione di centesimo diventava uno zero che
---   chk_stiva_movimenti_segno rifiutava. Il caso lo COSTRUISCE: tre righe da
---   3,333333 / 3,333333 / 3,333334 (10 in tutto) su un plafond di 5.
+-- ⭐ La quota diventa un movimento del registro, numeric(15,2): si calcola alla
+--   sua scala, e l'ultima riga prende il resto. Il caso lo COSTRUISCE: tre righe da
+--   3,333333 / 3,333333 / 3,333334 su un plafond di 5. L'articolo ha la regola a 6
+--   decimali, e dal 2026-12-26 (brief-db-be-residui-fattura-numerata, D-RF-1) non
+--   conta: la riga e' ai centesimi, 3,33 ciascuna, 9,99 in tutto.
 INSERT INTO vendite.articolo_regole_fatturazione (articolo_id, arrotondamento_importi_dec)
 SELECT dbops.fn_pgtap_crea_articolo('PGTAP-CPR-DEC6'), 6;
 
@@ -449,12 +447,12 @@ SELECT ok(
     (SELECT sum(d.quota_coperta) = 5.00
             AND bool_and(d.quota_coperta = round(d.quota_coperta, 2))
             AND bool_and(d.quota_coperta + d.quota_ordinaria = d.imponibile)
-            AND sum(d.imponibile) = 10
+            AND sum(d.imponibile) = 9.99
        FROM tmp_cpr_d d)
     AND (SELECT count(*) = 3 AND sum(m.imponibile) = 5.00
            FROM anagrafiche.soggetti_titoli_iva_movimenti m
           WHERE m.fattura_riga_id IN (SELECT id FROM tmp_cpr_righe WHERE caso = 'D')),
-    '22) righe a 6 decimali su plafond 5: quote e movimenti al centesimo, somma 5,00, ogni quota + ordinaria = imponibile');
+    '22) tre righe da 3,33 su plafond 5: quote e movimenti al centesimo, somma 5,00, ogni quota + ordinaria = imponibile');
 
 SELECT * FROM finish();
 ROLLBACK;
