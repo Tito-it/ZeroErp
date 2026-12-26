@@ -276,6 +276,7 @@ class CreateDocumentoGeneratoTests(TestCase):
             "sorgente_id": None,
             "sorgente_uid": "uid-1",
             "sorgente_riga": None,
+            "versione_sorgente": 0,
             "progressivo_sorgente": 1,
             "stato": "GENERATO",
             "titolo": "Preventivo X",
@@ -295,7 +296,7 @@ class CreateDocumentoGeneratoTests(TestCase):
         sql, params = cursor.execute.call_args_list[0].args
         self.assertIn("INSERT INTO documenti.documenti_generati", sql)
         self.assertIn("RETURNING id, uid", sql)
-        # Le chiavi whitelisted nel data, tutte presenti (18 dal giro D.1).
+        # Le chiavi whitelisted nel data, tutte presenti.
         self.assertEqual(len(params), len(DOCUMENTO_GENERATO_CREATE_COLUMNS))
         self.assertIn("%s::jsonb", sql)
         self.assertIn(json.dumps({"k": "v"}), params)

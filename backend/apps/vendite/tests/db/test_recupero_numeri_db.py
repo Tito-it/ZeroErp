@@ -37,13 +37,17 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    verdetto in dettaglio e in lista, e il filtro `recuperabile` nei due versi
 10) RecuperoNumeriDbTests.test_dopo_il_recupero_il_reset_dice_le_conservate —
    §13.8: la fattura gia' stampata si conta fra le conservate, dai tre verbi
+11) RecuperoNumeriDbTests.test_il_recupero_dopo_il_controllo_ferma_la_stampa —
+   il worker ha gia' controllato la riga e numerato: niente PDF della bozza vuota
 """
 from __future__ import annotations
 
 import unittest
 from contextlib import contextmanager
 from typing import Any, Iterator
+from unittest.mock import MagicMock, patch
 
+from django.contrib.auth import get_user_model
 from django.db import Error as DbError
 from django.db import connection, transaction
 
@@ -54,6 +58,10 @@ from apps.core.tests.db_e2e import (
     richiedi_db_provvisto,
     verifica_ricerca_colonna_per_colonna,
 )
+from apps.documenti.services.document_generation_service import (
+    DocumentGenerationService,
+)
+from apps.documenti.tests.db._stampa import giudica_la_stampa_al_commit
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
 from apps.vendite.db.recupero_numeri_repository import RECUPERI_ORDER_COLS
 from apps.vendite.db.registri_repository import RegistriRepository
@@ -61,6 +69,7 @@ from apps.vendite.services.recupero_numeri_service import (
     AZIONE_RECUPERA_NUMERI,
     RecuperoNumeriService,
 )
+from apps.vendite.services.stampa_coda_drainer_service import draina_coda_stampa
 
 _VERBO = (
     "vendite.fn_recupera_numeri_fatture"
@@ -246,6 +255,34 @@ class RecuperoNumeriDbTests(unittest.TestCase):
             cur.execute("SELECT numero FROM vendite.fatture WHERE id = %s", [self.fattura])
             self.assertIsNone(cur.fetchone()[0], "la fattura non ha più il numero")
         self.assertNotIn(self.numero, [p["numero_da"] for p in self._punti()])
+
+    # Il recupero arriva quando il worker ha gia' passato il controllo della
+    # riga e la numerazione di riserva: da li' in poi lo ferma solo la versione.
+    def test_il_recupero_dopo_il_controllo_ferma_la_stampa(self) -> None:
+        self._concedi_azione()
+        repo = VenditePipelineRepository()
+        self.assertTrue(repo.accoda_stampa_fattura(self.fattura))
+        numera = repo.numera_fattura_backstop
+
+        def _numera_poi_recupera(fattura_id: int) -> None:
+            numera(fattura_id)
+            self._recupera(self._corpo())
+            with connection.cursor() as cur:
+                giudica_la_stampa_al_commit(cur)
+
+        storage = MagicMock()
+        storage.write.return_value = "fake://fattura.pdf"
+        with patch.object(repo, "numera_fattura_backstop", side_effect=_numera_poi_recupera), \
+                patch("apps.documenti.services.document_generation_service.render_pdf",
+                      return_value=b"%PDF"):
+            esito = draina_coda_stampa(
+                emittente_fiscale_id=self.emittente,
+                utente_tecnico=get_user_model().objects.get(pk=self.utente),
+                repo=repo, doc_service=DocumentGenerationService(storage=storage),
+                stale_minuti=0,
+            )
+        self.assertEqual((esito["claimate"], esito["fatto"], esito["ritirate"]), (1, 0, 1))
+        storage.write.assert_not_called()
 
     def test_senza_motivo_rifiuta_il_verbo(self) -> None:
         self._concedi_azione()

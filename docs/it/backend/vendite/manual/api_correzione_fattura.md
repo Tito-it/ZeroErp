@@ -51,13 +51,20 @@ coperto per intero: la parte scoperta è passata all'IVA ordinaria.
   stringa), `E_IDEMPOTENCY_KEY_REQUIRED`
 - `403`: senza l'azione
 - `404`: `E_FATTURA_NON_TROVATA`, inesistente **oppure fuori perimetro**
-- `409`, apri: gli altri `E_CORREZIONE_*` della check, `E_FATTURE_LEGAMI_FERMANO`
+- `409`, apri: gli altri `E_CORREZIONE_*` della check, `E_FATTURE_LEGAMI_FERMANO`. Con più motivi si solleva il primo
+  dell'elenco `motivi`
 - `409`, chiudi: `E_CORREZIONE_NON_APERTA`, `E_CORREZIONE_ATTIVITA_NON_PRONTE`, `E_CORREZIONE_TESTATA_DIVERSA`,
   `E_CORREZIONE_DOCUMENTO_INCOERENTE`, `E_FATTURA_SENZA_RIGHE`, e i rifiuti dei passi della pipeline
 - `500`, chiudi: `E_PIPELINE_NOT_FOUND`, lo step EMESSA del lotto non è configurato
 
 ## Regole
 
+- **Una successiva la chiude**: se il cliente ha già una fattura numerata successiva nello stesso registro,
+  `E_CORREZIONE_ESISTE_SUCCESSIVA`, e si fa una nota di credito. La sola eccezione è la scartata dallo SDI non ancora
+  rispedita. Anche una nota di credito numerata è una successiva: una fattura rettificata porta questo motivo, oltre a
+  `E_FATTURE_LEGAMI_FERMANO`.
+- **Finché è aperta ferma la numerazione** delle altre fatture del cliente nello stesso registro:
+  `E_FATTURA_CLIENTE_DA_RISOLVERE` ([fatturazione](api_fatturazione.md)).
 - **La chiusura è la pipeline di una fattura sola**, in una transazione: attività riprese, righe, indirizzi e
   intestazione, EMESSA, fondi, riepilogo e totali, rate, plafond, controlli e stato del lotto, stampa in coda. Se un passo
   si ferma, la correzione resta aperta. ⚠️ Un passo nuovo in uno step della pipeline che scrive sulla fattura va aggiunto
@@ -67,4 +74,7 @@ coperto per intero: la parte scoperta è passata all'IVA ordinaria.
   la chiusura (`E_PIPELINE_NOT_FOUND`), come nel giro del lotto.
 - **Una fattura in correzione non si stampa**: `FatturaDocumentContextBuilder` rifiuta con `E_CORREZIONE_GIA_APERTA`
   (409), a richiesta, in anteprima e dalla coda. Il controllo viene dopo le letture. La ristampa fedele di un PDF già uscito resta ammessa.
+- **Una stampa cominciata prima non si salva**: chi stampa legge la versione del documento prima del resto, e il database
+  la ricontrolla al salvataggio. Se la correzione si è aperta e chiusa nel mezzo, `E_DOCUMENTI_SORGENTE_CAMBIATA` (409).
+  L'apertura toglie anche la riga già presa dalla coda: il worker la conta come `ritirate` e prosegue.
 - La lista delle fatture e quella del lotto portano `in_correzione`.

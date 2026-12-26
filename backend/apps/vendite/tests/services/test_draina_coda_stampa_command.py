@@ -20,6 +20,7 @@
 #   4) skip_when_lock_busy — acquired=False → core NON eseguito
 #   5) ⛔ un emittente fallito chiude la corsa ROSSA (D9), meta già scritto;
 #      senza falliti chiude verde
+#   6) una riga ritirata si dice a video come tale, non come RIPROVA
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ _SVC_FN = f"{_CMD}.draina_coda_stampa_per_roster"
 
 _SUMMARY = {
     "recuperate": 0, "claimate": 2, "fatto": 2, "errore": 0,
-    "riprovabili": 0, "soglia_tentativi": 5, "limit": 500,
+    "riprovabili": 0, "ritirate": 0, "soglia_tentativi": 5, "limit": 500,
     "emittenti_serviti": 2, "emittenti_falliti": [], "emittenti_non_serviti": [],
     "per_emittente": [],
 }
@@ -151,3 +152,21 @@ class DrainaCodaStampaCommandTests(TestCase):
         with patch(_SVC_FN, return_value=_SUMMARY), \
              patch(f"{_CMD}.registered_job", cm):
             call_command("draina_coda_stampa", stdout=StringIO())
+
+    # 6. Una riga ritirata (corretta o recuperata dopo la presa) non e' un
+    #    guasto: esce su stdout, e il riepilogo la conta.
+    def test_riga_ritirata_a_video(self):
+        def _core(*, on_item_esito, **_kwargs):
+            on_item_esito({"id": 7, "sorgente_id": 42},
+                          {"esito": "ritirato", "code": None})
+            return {**_SUMMARY, "claimate": 1, "fatto": 0, "ritirate": 1}
+
+        cm, _h, _catturato = fake_registered_job()
+        out, err = StringIO(), StringIO()
+        with patch(_SVC_FN, side_effect=_core), \
+             patch(f"{_CMD}.registered_job", cm):
+            call_command("draina_coda_stampa", stdout=out, stderr=err)
+
+        self.assertIn("fattura=42: RITIRATA", out.getvalue())
+        self.assertIn("ritirate=1", out.getvalue())
+        self.assertEqual(err.getvalue(), "")

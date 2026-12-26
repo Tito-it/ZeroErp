@@ -3557,6 +3557,7 @@
         "correzione_gia_aperta": "La fattura {0} è già in correzione.",
         "stato_non_ammesso": "La fattura {0} non si può correggere nello stato «{1}».",
         "fattura_inviata_sdi": "La fattura {0} non si può correggere: il suo invio allo SDI è nello stato «{1}».",
+        "esiste_successiva": "La fattura {0} non si può correggere: il cliente ha già la fattura successiva {1}. Serve una nota di credito.",
         "fondo_contabilizzato": "La fattura {0} non si può correggere: {1} fondo/i che riceve sono già passati in contabilità.",
         "legami_fermano": "Non si può correggere: la fattura ha legami che lo impediscono ({1})."
       },

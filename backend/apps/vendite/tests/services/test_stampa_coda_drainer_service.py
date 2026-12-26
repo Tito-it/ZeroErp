@@ -22,6 +22,10 @@
 #   8. reaper_disabilitato_con_stale_zero
 #   9. giro_passa_l_utente_tecnico_del_badge (D-K6 a)
 #  10. giro_badge_senza_utente_e_azienda_fallita (D-K6 a)
+#  11. riga_ritirata_prima_del_render_non_si_stampa
+#  12. riga_ritirata_durante_il_render_non_ferma_il_giro
+#  13. giro_somma_le_ritirate
+#  14. versione_letta_prima_del_controllo_e_passata
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -68,6 +72,7 @@ def _mocks(*, claim, entity=None, genera=None):
     repo = MagicMock()
     repo.reset_stale_stampe_in_corso.return_value = 0
     repo.claim_stampe_pending.return_value = claim
+    repo.stampa_in_coda.return_value = True
     repo.marca_stampa_errore.return_value = "ERRORE"
 
     vendite_repo = MagicMock()
@@ -236,6 +241,59 @@ class DrainerErrorPathTests(SimpleTestCase):
         repo.marca_stampa_fatto.assert_called_once_with(2, 200)
 
 
+class DrainerRigaRitirataTests(SimpleTestCase):
+
+    # 11. La riga tolta fra il claim e il suo turno: niente numerazione, niente
+    #     PDF, e la riga dopo si stampa.
+    def test_riga_ritirata_prima_del_render_non_si_stampa(self) -> None:
+        repo, vr, ds = _mocks(claim=[_item(1, 42), _item(2, 43)])
+        repo.stampa_in_coda.side_effect = [False, True]
+        summary = draina_coda_stampa(
+            emittente_fiscale_id=_EMITTENTE, utente_tecnico=_UTENTE, repo=repo, vendite_repo=vr,
+            doc_service=ds,
+        )
+        self.assertEqual((summary["ritirate"], summary["fatto"]), (1, 1))
+        repo.numera_fattura_backstop.assert_called_once_with(43)
+        ds.genera_documento.assert_called_once()
+        repo.marca_stampa_errore.assert_not_called()
+
+    # 12. La riga tolta mentre si disegna: il salvataggio e' rifiutato, non c'e'
+    #     una riga su cui scriverlo, e il giro prosegue. Prima un `assert`
+    #     lasciava IN_CORSO tutte le righe seguenti.
+    def test_riga_ritirata_durante_il_render_non_ferma_il_giro(self) -> None:
+        repo, vr, ds = _mocks(claim=[_item(1, 42), _item(2, 43)])
+        ds.genera_documento.side_effect = [
+            ServiceError(code="E_DOCUMENTI_SORGENTE_CAMBIATA", message="cambiata"),
+            {"id": 200, "uid": "doc-200", "nome_file": "f.pdf"},
+        ]
+        repo.marca_stampa_errore.return_value = None
+        summary = draina_coda_stampa(
+            emittente_fiscale_id=_EMITTENTE, utente_tecnico=_UTENTE, repo=repo, vendite_repo=vr,
+            doc_service=ds,
+        )
+        self.assertEqual(
+            (summary["ritirate"], summary["errore"], summary["riprovabili"], summary["fatto"]),
+            (1, 0, 0, 1),
+        )
+        repo.marca_stampa_fatto.assert_called_once_with(2, 200)
+
+
+    # 14. Prima la versione, poi «la riga c'e' ancora?», e la stampa usa quella
+    #     versione: nell'ordine inverso un recupero nel mezzo non si vedrebbe.
+    def test_versione_letta_prima_del_controllo_e_passata(self) -> None:
+        repo, vr, ds = _mocks(claim=[_item(1, 42)])
+        ordine: list[str] = []
+        ds.versione_sorgente.side_effect = lambda **_k: ordine.append("versione") or 3
+        repo.stampa_in_coda.side_effect = lambda _id: ordine.append("riga") or True
+        draina_coda_stampa(
+            emittente_fiscale_id=_EMITTENTE, utente_tecnico=_UTENTE, repo=repo, vendite_repo=vr,
+            doc_service=ds,
+        )
+        self.assertEqual(ordine, ["versione", "riga"])
+        ds.versione_sorgente.assert_called_once_with(sorgente_tipo_id=10, sorgente_id=42)
+        self.assertEqual(ds.genera_documento.call_args.kwargs["versione_sorgente"], 3)
+
+
 class DrainerReaperTests(SimpleTestCase):
 
     # 7. Il reaper viene invocato con soglia stantie + soglia tentativi (anti
@@ -278,7 +336,10 @@ def _giro(utente: Any) -> tuple[MagicMock, MagicMock, dict[str, Any]]:
     processi = MagicMock()
     processi.roster_processo.return_value = [_BADGE]
     processi.emittenti_non_serviti.return_value = []
-    core = MagicMock(return_value=dict.fromkeys(("recuperate", "claimate", "fatto", "errore", "riprovabili"), 0))
+    core = MagicMock(return_value={
+        **dict.fromkeys(("recuperate", "claimate", "fatto", "errore", "riprovabili"), 0),
+        "ritirate": 2,
+    })
     with patch(f"{_DRAINER}.draina_coda_stampa", core), \
             patch(f"{_DRAINER}.utente_per_id", return_value=utente) as per_id, \
             patch("apps.core.services.giro_per_azienda.operator_identity_context",
@@ -298,6 +359,12 @@ class DrainerGiroUtenteTecnicoTests(SimpleTestCase):
         self.assertIs(core.call_args.kwargs["utente_tecnico"], utente)
         self.assertEqual(core.call_args.kwargs["emittente_fiscale_id"], _EMITTENTE)
         self.assertEqual(esito["emittenti_serviti"], 1)
+
+    # 13. Le ritirate arrivano al riepilogo del giro: `ritirate` non sta nel
+    #     vocabolario comune del drenaggio, e fuori dalla somma sparirebbe.
+    def test_giro_somma_le_ritirate(self) -> None:
+        _core, _per_id, esito = _giro(MagicMock(name="utente", id=501))
+        self.assertEqual(esito["ritirate"], 2)
 
     # 10. Un badge il cui utente non c'e' e' un'azienda FALLITA del giro: niente
     #     render senza utente.

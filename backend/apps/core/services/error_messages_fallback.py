@@ -354,6 +354,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CORE_VALIDATION": "Parametri non validi.",
     "E_CORREZIONE_ATTIVITA_NON_PRONTE": "Alcune attivita' di questa fattura non sono pronte da fatturare.",
     "E_CORREZIONE_DOCUMENTO_INCOERENTE": "La fattura rigenerata ha importi che non tornano fra loro: la correzione non si puo' chiudere.",
+    "E_CORREZIONE_ESISTE_SUCCESSIVA": "La fattura non si puo' correggere: il cliente ha gia' una fattura successiva.",
     "E_CORREZIONE_FATTURA_INVIATA_SDI": "La fattura non si puo' correggere: il suo invio allo SDI e' in corso o arrivato.",
     "E_CORREZIONE_FATTURA_SENZA_NUMERO": "Questa fattura non ha ancora un numero: si corregge dal suo lotto, non da qui.",
     "E_CORREZIONE_FONDO_CONTABILIZZATO": "La fattura non si puo' correggere: alcuni fondi che riceve sono gia' passati in contabilita'.",
@@ -513,6 +514,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_DOCUMENTI_PUBBLICA_INPUT_INVALIDO": "Parametro non valido per la pubblicazione della versione template.",
     "E_DOCUMENTI_RENDER_FAILED": "Generazione PDF documento fallita.",
     "E_DOCUMENTI_RISOLVI_TEMPLATE_INPUT_INVALIDO": "Parametro non valido per la scelta del modello di stampa.",
+    "E_DOCUMENTI_SORGENTE_CAMBIATA": "Il documento e' cambiato mentre si stampava: la stampa non e' stata salvata. Stamparlo di nuovo.",
     "E_DOCUMENTI_STORAGE_FAILED": "Errore lettura/scrittura file documento.",
     "E_DOCUMENTI_TEMPLATE_AMBIGUO": "La sorgente produce piu' tipi di documento: per scegliere il modello di stampa va indicato il tipo.",
     "E_DOCUMENTI_TEMPLATE_DERIVAZIONE_INVALIDA": "La versione indicata come origine non e' una versione del modello standard dello stesso documento.",
@@ -640,6 +642,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_FATTURAZIONE_GIRO_PAYLOAD": "Parametri del giro di fatturazione non validi.",
     "E_FATTURAZIONE_MIRATA_TRONCATA": "Emissione mirata troppo ampia: nessun lotto è stato creato. Selezionare meno gruppi e rilanciare.",
     "E_FATTURAZIONE_NUMERA_PAYLOAD": "Parametri della numerazione non validi.",
+    "E_FATTURA_CLIENTE_DA_RISOLVERE": "La fattura non si puo' numerare: il cliente ha un'altra fattura scartata dallo SDI o in correzione.",
     "E_FATTURA_DATA_ANTERIORE_ULTIMO_NUMERO": "La data del documento e' anteriore a quella dell'ultimo numero gia' emesso su questo registro: la sequenza di un sezionale segue il tempo, e il numero successivo non puo' portare una data precedente.",
     "E_FATTURA_DATA_NON_MODIFICABILE": "La fattura e' gia' numerata: la data del documento non si puo' piu' cambiare.",
     "E_FATTURA_DATA_OLTRE_LIMITE_EMISSIONE": "La data del documento e' troppo vecchia perche' sia ancora emettibile su questo registro: fra la data di un documento fiscale e il suo invio c'e' un termine, e quello e' passato. Non e' un problema di sequenza — si rimedia spostando la data in avanti, e il calendario del dialog di numerazione si apre gia' sulla prima data ammessa.",
@@ -1914,6 +1917,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # 📌 Sono AVVISI: si registrano e il giro prosegue. Un `W_` sollevato
     # sarebbe un 500, ed e' esattamente cio' che non devono fare.
     "W_BERSAGLIO_MALFORMATO": "Avviso tecnico - il bersaglio dell'errore non e' utilizzabile: l'errore parte lo stesso, ma senza l'indicazione di quale cosa riguardi.",
+    "W_FATTURA_CLIENTE_DA_RISOLVERE": "La fattura non si potra' numerare: il cliente ha fatture da risolvere.",
     "W_FONDO_ESEGUITO_NON_RESETTABILE": "Fondo gia' eseguito: non si azzera, e la riga resta com'e'.",
     "W_FONDO_FIGLIA_CONGELATA": "Fondo non azzerato: la fattura che lo ha ricevuto non si puo' piu' modificare, e la riga resta com'e'.",
     "W_FONDO_MINIMO_NON_RIPRISTINABILE": "Minimo del fondo non ripristinabile: la quota resta come e'.",

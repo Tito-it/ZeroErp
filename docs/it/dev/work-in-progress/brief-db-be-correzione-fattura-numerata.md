@@ -1,11 +1,10 @@
 # Brief DB + BE — Correggere la fattura numerata tenendo numero e data (la «strada A»)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, il giro dei blocchi e della stampa è applicato
+## ⏭️ Chi riparte — aggiornato al 2026-12-26, la metà BE/FE della stampa è scritta
 
-**Riparte: il team BE/FE**, con la riga 10d. La metà DB è chiusa: `20261226-52 … -65` e due CSV applicati da Tid, pgTAP verdi,
-doc rigenerata (2026-12-26). Fino al rilascio del backend una fattura corretta o recuperata non si ristampa.
-⛔ Finché non è chiusa, l'azione `correggi_fattura_numerata` non va data a nessun profilo. Il lato BE/FE è scritto, provato
-sul database vero e committato (2026-12-26); è da collaudare a video.
+**Riparte: Tid**, con la riga 11: il collaudo a video, poi l'azione a un profilo. DB e BE/FE sono chiusi e
+committati. Prima del collaudo il backend va ricaricato: fino ad allora una fattura corretta o recuperata non si ristampa.
+⛔ L'azione `correggi_fattura_numerata` non va data ai profili degli operatori prima del collaudo.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -14,7 +13,7 @@ sul database vero e committato (2026-12-26); è da collaudare a video.
 | 3 | sessione DB, sessione nuova | ✅ la revisione con `/verifica-db` (2026-12-26) | §7.10 | — |
 | 4 | Tid | ✅ il migrate, la doc rigenerata, i pgTAP verdi (2026-12-26) | §7.8 | — |
 | 5 | team BE/FE | ✅ la rigenerazione di una fattura sola, le rotte, le azioni nel drawer, il censimento dei lettori, le chiavi i18n (2026-12-26) | §7.12 | — |
-| 6 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §5 | la notte |
+| 6 | sessione DB | ✅ dopo il giro delle 03:03 non sono nati utenti `pgtap_…` (2026-12-26) | §5 | — |
 | 7 | sessione DB, poi BE/FE | il conto delle fatture uscite vuote in `vendite.fn_escludi_documento_da_giro` | §5 | — |
 | 9 | Tid | le risposte fiscali da far confermare al commercialista | §4 | — |
 | 9b | Tid | ✅ V-8 … V-11 e la regola fra un mese e il successivo (2026-12-26) | §7.14 D, F | — |
@@ -24,13 +23,15 @@ sul database vero e committato (2026-12-26); è da collaudare a video.
 | 10b | sessione DB | **classe A**: una stampa iniziata prima della correzione, o del recupero, non si salva. ✅ Applicato (2026-12-26); serve la metà BE, riga 10d | §7.15, §7.16 | — |
 | 10e | sessione DB, sessione nuova | ✅ la revisione con `/verifica-db` (2026-12-26) | §7.16 | — |
 | 10f | Tid | ✅ le tre scelte del §7.15 confermate, il migrate, la doc rigenerata, i pgTAP verdi (2026-12-26) | §7.15 | — |
-| 10d | team BE/FE | la versione del documento letta a inizio stampa, i codici e la chiave i18n nuovi, la riga di coda che non c'è più | §7.14 C, §7.15 | — |
+| 10d | team BE/FE | ✅ la versione del documento letta a inizio stampa, i codici e la chiave i18n nuovi, la riga di coda che non c'è più (2026-12-26) | §7.17 | — |
 | 10c | team BE/FE | ✅ la revisione con `/verifica` (2026-12-26) | §7.13 | — |
-| 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12 | 10d |
+| 10g | team BE/FE | ✅ la revisione della 10d con `/verifica` (2026-12-26) | §7.18 | — |
+| 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12, §7.17 | il backend ricaricato |
 
 **Decisioni aperte di Tid:** la riga 9; senza fretta le due guide del §4.
 **Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: i giri del §7.7 e del §7.15, coi pgTAP, le
-guide, la doc rigenerata e questo brief. Niente da committare.
+guide, la doc rigenerata e questo brief. Su `dev/backend-tid`, lo stesso giorno: il giro del §7.17, la sua
+revisione (§7.18) e le pagine API. Niente da committare.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-25, alla chiusura del brief del recupero.
 > **Brief vicini verificati:** quello del recupero, archiviato, da cui nasce;
@@ -95,8 +96,9 @@ Il testo intero è nel brief del recupero, §3 e §6.2.
 
 ## 5. Residui del recupero dei numeri
 
-* **Gli utenti `pgtap_…`** [DB]: dopo la pulizia del 2026-12-25 sono zero. Se ne nascono dopo il giro delle 03:03, li
-  crea anche qualcos'altro oltre alla causa già tolta (brief del recupero, §13.7 B).
+* ✅ **Gli utenti `pgtap_…`** [DB]: chiuso (2026-12-26). Dopo la pulizia del 25 sono ancora zero alle 18:38 del 26, col giro
+  notturno passato fra le 03:00 e le 03:05: la causa già tolta era la sola (brief del recupero, §13.7 B). ⚠️ I cinque utenti
+  `…@PGTAPEF202` sono un'altra cosa, gli utenti tecnici di un'azienda di prova servita dai giri automatici: non si toccano.
 * **`vendite.fn_escludi_documento_da_giro`** [DB, poi BE/FE]: se la fattura tolta era recuperata e stampata, il
   consuntivo dice «0 bozze cancellate» senza dire che è uscita vuota (§13.11). Non bloccante.
 * **Le testate sganciate si accumulano** [da decidere]: chi le vede e chi le chiude (§13.8). La lista delle fatture non
@@ -126,8 +128,8 @@ scrittura: dove un comportamento è dedotto dal codice, lo si dice.
 * `fn_escludi_documento_da_giro` rende `fatture_cancellate` e niente sulle fatture uscite vuote. Il messaggio del
   frontend stampa quel numero.
 * `vendite.vw_fatture_lista` non ha un campo per la bozza uscita dal lotto.
-* Gli utenti `pgtap_…` sono zero alle 01:01 del 2026-12-26. Il giro delle 03:03 non era ancora passato: **resta da
-  controllare**.
+* Gli utenti `pgtap_…` sono zero alle 01:01 del 2026-12-26. Il giro delle 03:03 non era ancora passato: controllato poi,
+  esito nel §5.
 
 **Da correggere**
 
@@ -678,3 +680,47 @@ Il corpo delle funzioni riscritte è confrontato riga per riga con la doc genera
 
 **Non provato**: il giro col backend, e la gara fra due sessioni: i casi 4b e 21 dicono che i lucchetti si prendono,
 non che due sessioni vere si aspettano.
+
+### 7.17 La metà BE/FE della stampa (2026-12-26)
+
+| Che cosa | Dove |
+| --- | --- |
+| La versione letta prima di ogni lettura del documento, e riscritta com'è sull'INSERT | `DocumentiRepository.versione_sorgente`, `DocumentGenerationService.genera_documento` |
+| La riga di coda che non c'è più: `ritirate`, un esito suo, e il giro prosegue | `stampa_coda_drainer_service`, `VenditePipelineRepository.marca_stampa_errore` (rende `None`) |
+| La riga si ricontrolla anche **prima** di stampare | `VenditePipelineRepository.stampa_in_coda` |
+| I quattro codici: policy rigenerate e ripieghi | `error_policies_generated.py`, `error_messages_fallback.py` |
+| La chiave `correzione_reason.esiste_successiva` | `it.json`, `en.json` |
+
+**Un caso in più rispetto al §7.14 C.** Il worker prende fino a 500 righe insieme. Se il recupero dei numeri svuota una
+fattura prima del suo turno, la versione letta a inizio stampa è già quella nuova: il database non rifiuta, e ne usciva il
+PDF di una bozza vuota. Per questo la riga si ricontrolla prima. ⚠️ Restava l'istante fra quel controllo e la lettura della versione: chiuso nel §7.18.
+
+**Provato** sul database vero, in transazione annullata (`test_correzione_fattura_db.py`): una fattura corretta e richiusa si
+ristampa, con versione 2; una stampa cominciata prima dell'apertura si rifiuta, a correzione aperta e a correzione già
+chiusa; il giro della coda finisce anche se la riga sparisce mentre si disegna. I due rifiuti arrivano come 409 col loro
+codice. `check_i18n_keys` è verde.
+
+**Un atteso cambiato**: la fattura rettificata da una nota di credito numerata ora ha due motivi, perché la nota è anche una
+successiva dello stesso cliente. Il primo, quello che si legge, è `E_CORREZIONE_ESISTE_SUCCESSIVA`.
+
+**Non provato**: a video; la gara fra due sessioni vere.
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti`): documenti-e-stampe §6.1 e fatturazione descrivono già questo
+comportamento, coerenti; automazione-db e sorgente-polimorfa nominano solo la coda.
+
+### 7.18 La revisione della metà BE/FE della stampa (2026-12-26, `/verifica`)
+
+Un difetto di classe A, l'istante che il §7.17 dichiarava scoperto (sotto). Gli altri corretti sono di classe C: due test mancanti (il totale `ritirate` del
+giro, la riga ritirata a video), i commenti di `pipeline_repository.py` che negavano il trigger di audit della coda, la
+testata di `document_generation_service.py`, il catalogo dei building block e `api_fatturazione.md`, che per il rientro in coda
+nominava la sola chiusura della correzione e non il recupero.
+
+**Chiuso l'istante scoperto del §7.17** (classe A; ok di Tid, 2026-12-26). Riguardava il **recupero dei numeri**: fra la
+numerazione di riserva del worker e la lettura della versione, si salvava il PDF di una bozza vuota, senza numero e senza il
+segno «Superata». Ora il worker legge la versione **prima** di ricontrollare la riga, e la passa a `genera_documento` col
+parametro facoltativo `versione_sorgente`; gli altri chiamanti non cambiano. Un recupero successivo al controllo cambia la
+versione, e il database rifiuta il salvataggio.
+
+**Provato** sul database vero, in transazione annullata (`test_recupero_numeri_db.py`, caso 11): il recupero vero arriva subito
+dopo la numerazione di riserva, e la riga esce come ritirata, senza file. Senza il parametro lo stesso caso salva il PDF.
+**Non provato**: la gara fra due sessioni vere.
