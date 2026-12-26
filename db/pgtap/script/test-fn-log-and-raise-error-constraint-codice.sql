@@ -29,7 +29,7 @@
 --       porta il codice lo stesso (i due canali sono indipendenti)
 --
 -- ⚠️ I test 1..4 girano su un codice PRESENTE a seed (fixture). Su un codice
--- mancante scatterebbe il placeholder di fn_get_messaggio, che il codice ce lo
+-- mancante scatterebbe il placeholder del messaggio non definito, che il codice ce lo
 -- mette nel testo: il test passerebbe per il motivo sbagliato — lo stesso
 -- inganno di test-fn-crea-auth-user (brief BE §4). Il caso "assente" e'
 -- isolato apposta nel test 5, dove e' il soggetto e non lo sfondo.
@@ -211,7 +211,7 @@ SELECT is(
 -- =========================================================
 -- 5) Codice non a seed: i due canali sono indipendenti
 -- =========================================================
--- Qui il messaggio degrada al placeholder di fn_get_messaggio — che il codice
+-- Qui il messaggio degrada al placeholder «non definito» — che il codice
 -- ce lo mette dentro, ed e' il vecchio meccanismo. Il punto del test e' che il
 -- CONSTRAINT lo porti COMUNQUE: il trasporto del codice non deve dipendere
 -- dalla presenza della riga a seed, altrimenti il caso peggiore (codice

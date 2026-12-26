@@ -1,6 +1,6 @@
 # Guida — Gestione dei Messaggi di Errore e Generazione Log
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e devops
 >
@@ -17,7 +17,9 @@
 >
 > * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — registra e solleva
 > * [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) — scrive nel registro **senza** sollevare, fuori transazione
-> * [script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio) — la frase dal catalogo, nella lingua della sessione
+> * [script.fn_messaggio_errore_composto](/dbzero/script/funzioni/fn_messaggio_errore_composto) — la frase coi valori, la causa e la soluzione: quando si solleva e quando si rilegge
+> * [script.fn_messaggio_errore_riga](/dbzero/script/funzioni/fn_messaggio_errore_riga) — la riga di catalogo nella lingua giusta
+> * [script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio) — il solo testo di un codice
 > * [dbops.fn_sync_functions_owner](/dbzero/dbops/funzioni/fn_sync_functions_owner) — chi riallinea l'owner delle funzioni sensibili
 >
 > **Vedi anche** — guide correlate:
@@ -64,8 +66,8 @@ config.messaggi_errore (frasi: 1 riga per codice+lingua)
     │
     │  codice + lingua → messaggio, causa, soluzione
     │
-    ├── script.fn_get_messaggio()
-    │       recupera e formatta il messaggio con placeholder
+    ├── script.fn_messaggio_errore_composto()
+    │       la frase coi valori, la causa e la soluzione
     │
     ├── script.fn_log_error_only()
     │       scrive su error_log via dblink (persiste anche in rollback)
@@ -181,11 +183,13 @@ Da un punto di vista tecnico:
 
 ### 2. Il registro errori: `dbops.error_log`
 
-Il registro raccoglie le occorrenze di errore nel sistema. Per l'applicazione è append-only (`zeroerp_app` legge e aggiunge, non modifica né cancella), ma non è un archivio permanente: una riga scade **90 giorni** dopo `occurred_at`, e le righe scadute si cancellano con la pulizia delle automazioni (`cleanup_at`). Ogni volta che una funzione rileva un errore e chiama `fn_log_and_raise_error` o `fn_log_error_only`, viene creato un record con il timestamp, l'area funzionale, la funzione di origine, il codice errore e un contesto JSONB con i dati rilevanti per il debug.
+Il registro raccoglie le occorrenze di errore nel sistema. Per l'applicazione è append-only (`zeroerp_app` legge e aggiunge, non modifica né cancella), ma non è un archivio permanente: una riga scade **90 giorni** dopo `occurred_at`, e le righe scadute si cancellano con la pulizia delle automazioni (`cleanup_at`). Ogni volta che una funzione rileva un errore e chiama `fn_log_and_raise_error` o `fn_log_error_only`, viene creato un record con il timestamp, l'area funzionale, la funzione di origine, il codice errore, i valori della frase e un contesto JSONB con i dati rilevanti per il debug.
 
 La caratteristica critica del registro e la **persistenza fuori transazione**: la scrittura avviene tramite dblink su una connessione separata, quindi il record sopravvive anche se la transazione principale viene annullata.
 
 ⚠️ Senza canale di log configurato, o con `dblink` che non risponde, la funzione emette solo un WARNING nel log del server e **la riga non nasce**: il registro non ha un ripiego in transazione. Il dettaglio è in [dbops.error_log](/dbzero/dbops/tabelle/error_log).
+
+⭐ **Il registro conserva i valori, non la frase.** Chi lo consulta la ricompone con `script.fn_messaggio_errore_composto`, nella propria lingua e col testo di catalogo del momento: la stessa funzione che la compone quando l'errore si solleva.
 
 ⚠️ **Chi legge il registro distingue gli scrittori.** `area = 'backend'` è il gestore degli errori Python, il nome di uno schema è una funzione del database, e uno stesso fallimento può lasciare una riga per lato. Ci scrivono anche i test (pgTAP e suite Django), proprio perché la riga sopravvive al rollback. Prima di concludere qualcosa da un conteggio si raggruppa per `area` e funzione, e si risolvono gli id del contesto contro le tabelle: una riga il cui documento non esiste era un test.
 
@@ -197,6 +201,7 @@ Da un punto di vista tecnico:
 * `function_name` (TEXT): nome della funzione che ha generato l'errore
 * `messaggio_errore_id` (BIGINT, NOT NULL): FK verso `config.messaggi_errore.id`
 * `context` (JSONB): payload libero con variabili, parametri, ID coinvolti — default `{}`
+* `valori` (TEXT[]): i valori dei segnaposto, nell'ordine della frase; `NULL` sulle righe nate prima della colonna
 * `tx_id` (UUID): identificativo della transazione correlata
 * `cleanup_at` (TIMESTAMPTZ): timestamp opzionale per retention automatica
 
@@ -206,13 +211,19 @@ Da un punto di vista tecnico:
 
 ### 3. Le funzioni di supporto
 
-Il modello di errore si appoggia su tre funzioni nello schema `script`, ciascuna con un ruolo distinto. L'ordine in cui sono presentate riflette la catena di dipendenza: `fn_get_messaggio` e la piu semplice (solo lettura), `fn_log_error_only` gestisce il logging persistente, e `fn_log_and_raise_error` le combina entrambe per il flusso completo errore + eccezione.
+Il modello di errore si appoggia su poche funzioni nello schema `script`, ciascuna con un ruolo distinto. L'ordine in cui sono presentate riflette la catena di dipendenza: la frase si compone in un posto solo, `fn_log_error_only` gestisce il logging persistente, e `fn_log_and_raise_error` combina le due cose per il flusso completo errore + eccezione.
 
 Chi registra un errore senza sollevarlo chiama `fn_log_error_only`.
 
+#### `script.fn_messaggio_errore_composto`
+
+Compone la frase di un errore: il modello del catalogo, nella lingua giusta, coi segnaposto riempiti; con causa e soluzione. La usa chi solleva e chi rilegge il registro. Rende sempre una riga e non solleva: se i valori non bastano esce il modello com'è, e una colonna dice perché. La lingua la sceglie `script.fn_messaggio_errore_riga`, la sola funzione che legge il catalogo.
+
+> Documentazione dettagliata: [script.fn_messaggio_errore_composto](/dbzero/script/funzioni/fn_messaggio_errore_composto)
+
 #### `script.fn_get_messaggio`
 
-Recupera un messaggio dal catalogo e lo formatta con i valori forniti. E una funzione di pura lettura, marcata `STABLE`: legge una tabella, e il suo risultato cambia quando cambia il catalogo.
+La forma breve della precedente: il solo testo, con al più un valore. E una funzione di pura lettura, marcata `STABLE`: legge una tabella, e il suo risultato cambia quando cambia il catalogo.
 
 La lingua viene risolta con una cascata: parametro esplicito → GUC `myapp.user_language` → fallback `it`. Se il codice non esiste nel catalogo, restituisce `[MESSAGGIO NON DEFINITO: <codice>]` invece di fallire.
 
@@ -243,7 +254,7 @@ Da un punto di vista tecnico:
 | `p_tx_id`           | UUID   | —       | Transazione correlata                     |
 | `VARIADIC p_valori` | TEXT[] | —       | Valori per i placeholder                  |
 
-Se il codice errore non esiste nel catalogo, la funzione usa il codice di ripiego `E_MESSAGGIO_NON_DEFINITO`. Se anche questo manca, il log viene saltato con WARNING.
+Se il codice errore non esiste nel catalogo, la funzione usa il codice di ripiego `E_MESSAGGIO_NON_DEFINITO`, e il codice originale entra nel contesto e in testa ai valori. Se anche questo manca, il log viene saltato con WARNING.
 
 > ⚠️ **Il nome del ripiego è scritto a mano in tre posti che non si derivano l'uno
 > dall'altro** — il corpo di `fn_log_error_only`, i CSV di seed e il pgTAP che
@@ -255,7 +266,7 @@ Se il codice errore non esiste nel catalogo, la funzione usa il codice di ripieg
 
 #### `script.fn_log_and_raise_error`
 
-E la funzione principale per il flusso completo: logging + eccezione. Internamente chiama `fn_log_error_only` per il logging persistente, poi recupera il template tramite `fn_get_messaggio`, applica i valori ai placeholder, e solleva un `RAISE EXCEPTION` con `DETAIL` (causa) e `HINT` (soluzione) estratti dal catalogo.
+E la funzione principale per il flusso completo: logging + eccezione. Internamente chiama `fn_log_error_only` per il logging persistente, poi compone la frase tramite `fn_messaggio_errore_composto`, e solleva un `RAISE EXCEPTION` con `DETAIL` (causa) e `HINT` (soluzione) presi dalla stessa riga di catalogo.
 
 L'applicazione riceve un errore formattato e comprensibile. Il database mantiene un record di audit completo.
 
@@ -328,7 +339,7 @@ Quando una funzione o un trigger rileva una condizione di errore, il flusso stan
 
 1. **Validazione** — la funzione/trigger identifica l'anomalia (dato mancante, vincolo violato, stato incoerente)
 2. **Logging persistente** — `fn_log_and_raise_error` chiama internamente `fn_log_error_only`, che scrive su `dbops.error_log` tramite una connessione dblink separata. Il record e gia persistito a questo punto
-3. **Formattazione messaggio** — `fn_get_messaggio` recupera il template dal catalogo nella lingua corrente e sostituisce i placeholder
+3. **Formattazione messaggio** — `fn_messaggio_errore_composto` prende il template dal catalogo nella lingua corrente e sostituisce i placeholder
 4. **Eccezione** — `RAISE EXCEPTION` con il messaggio formattato, `DETAIL` (causa) e `HINT` (soluzione)
 
 La transazione va in rollback, ma il record in `error_log` sopravvive perche e stato scritto fuori transazione.
@@ -343,7 +354,7 @@ Trigger / Funzione PL/pgSQL
             ├── fn_log_error_only()  ← dblink → INSERT INTO dbops.error_log
             │                                     (persiste anche in rollback)
             │
-            ├── fn_get_messaggio()   ← config.messaggi_errore
+            ├── fn_messaggio_errore_composto()   ← config.messaggi_errore
             │                          (template + lingua + placeholder)
             │
             └── RAISE EXCEPTION      ← messaggio formattato
@@ -416,13 +427,14 @@ no: il messaggio è di qualità `E_GENERICO`, cioè generico per costruzione.
 
 ⚠️ **Segnaposto e valori si contano.** Il messaggio è composto con `format()`: ogni `%` è seguito
 da `s` (minuscola) o da un altro `%`, e i valori passati sono tanti quanti i segnaposto. Con meno
-valori `format()` solleva `22023` e l'errore di dominio sparisce; con zero valori il segnaposto esce
-letterale; con più valori non succede niente e, se il primo non è quello atteso, esce la frase
+valori la frase non si compone: esce il modello coi segnaposto, l'errore di dominio parte lo stesso e nel
+registro resta l'avviso `W_MESSAGGIO_ARITA`; con zero valori il segnaposto esce letterale; con più valori
+non succede niente e, se il primo non è quello atteso, esce la frase
 sbagliata. Quest'ultimo caso lo vede solo un `throws_like` sulla frase resa. La forma del
 segnaposto e l'unicità dell'`id` nel CSV le controlla `scripts/guardrail_forme_changeset.py`
 (regola `messaggi-segnaposto`); il conteggio dei valori no.
 
-⚠️ **I segnaposto li riempie `script.fn_log_and_raise_error`, e solo lei.** La frase di un codice che
+⚠️ **I segnaposto si riempiono coi valori passati a `script.fn_log_and_raise_error`, e solo con quelli.** La frase di un codice che
 solo il backend solleva è chiusa, senza `%s`: prima di coniarne uno si guardano i fratelli della
 stessa famiglia e ci si chiede chi riempirebbe il segnaposto. Il perché si scrive nella nota del
 codice in `codici_errore.csv`.
@@ -812,6 +824,7 @@ erDiagram
         bigint messaggio_errore_id FK
         jsonb context
         uuid tx_id
+        text_array valori
     }
 
     messaggi_errore ||--o{ error_log : "referenziato da"

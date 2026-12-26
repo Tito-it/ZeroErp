@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.error_log`
 
-> **Ultimo aggiornamento**: 4 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@
 >
 > * [script.fn_log_error_only](/dbzero/script/funzioni/fn_log_error_only) — la sola porta di scrittura, su una connessione separata
 > * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — registra e poi solleva
+> * [script.fn_messaggio_errore_composto](/dbzero/script/funzioni/fn_messaggio_errore_composto) — ricompone la frase dal codice e dai valori
 > * [dbops.trgfn_tx_id_managed](/dbzero/dbops/funzioni/trgfn_tx_id_managed) — il trigger sul `tx_id`
 > * [dbops.fn_apply_cleanup_at](/dbzero/dbops/funzioni/fn_apply_cleanup_at) — il job che calcola la scadenza
 >
@@ -53,11 +54,28 @@ nel log del server e **la riga non nasce**: il registro non ha un ripiego in tra
   funzione o il metodo che ha registrato l'errore.
 * `messaggio_errore_id` punta al catalogo `config.messaggi_errore`: da lì vengono il codice, la
   frase, la causa e la soluzione. La riga non ricopia il testo.
+* `valori` sono i valori che riempiono i segnaposto della frase, nel loro ordine. Un elenco vuoto dice che
+  l'errore non ne aveva; un valore assente dice che la riga è stata scritta prima che si conservassero. Per un
+  codice fuori catalogo il primo valore è il codice.
 * `context` porta i dati utili a capire il caso: parametri, valori, identificativi coinvolti.
 * `tx_id` è la transazione dell'errore, ed è **obbligatorio**. La porta di scrittura lo prende dal
   chiamante o, se manca, dalla sessione; senza canale per il transaction id è la sentinella nulla.
   È il filo per passare dal giornale di dominio, o da `dbops.audit_log`, agli errori della stessa
   transazione.
+
+---
+
+### ⭐ La frase si ricompone, non si conserva
+
+Il registro conserva **che cosa è successo** (il codice e i valori), non **come lo si dice**. Chi lo consulta
+ricompone la frase con `script.fn_messaggio_errore_composto`, nella propria lingua e col testo di catalogo del
+momento. Se il catalogo è cambiato e i valori non bastano più, esce il modello coi segnaposto.
+
+⚠️ Per questo chi mostra una riga mostra anche i valori: una frase riscritta dopo l'errore può metterli in un
+contesto che allora non c'era.
+
+I valori sono ciò che l'operatore ha letto a video, e possono contenere dati personali: valgono le stesse
+regole del contesto, la lettura riservata e la scadenza.
 
 ---
 
@@ -122,6 +140,8 @@ degli errori. `cleanup_at` è una data di pulizia, non una scadenza funzionale d
   non modifica né cancella né svuota.
 * `db/pgtap/dbops/test-registri-dbops-scadenza-v1.sql` — il registro è nello scope delle
   automazioni con la sua regola, e non ha il trigger alla nascita.
+* `db/pgtap/script/test-registro-errori-conserva-i-valori-v1.sql` — la colonna dei valori, e i valori che
+  arrivano intatti dal canale.
 * `db/pgtap/dbops/test-indici-letture-trasversali-v1.sql` — gli indici della consultazione, e
   l'operatore per i pattern su `function_name`.
 
@@ -134,6 +154,7 @@ degli errori. `cleanup_at` è una data di pulizia, non una scadenza funzionale d
 * 2026-09-19 — entrano i quattro indici della consultazione tecnica.
 * 2026-10-23 — entra nello scope delle automazioni con la regola di scadenza a 90 giorni: prima
   nessuna riga scadeva.
+* 2026-12-26 — nasce `valori`; le righe di prima non si ricostruiscono.
 
 ---
 
