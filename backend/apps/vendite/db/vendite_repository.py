@@ -28,6 +28,8 @@ from apps.config.sorgenti import (
 from apps.core.api.constants import DEFAULT_LIMIT, MAX_LIMIT
 from apps.core.db._helpers import (
     colonna_ordinamento,
+    colonna_progressivo,
+    sql_colonna_ordinata,
     sql_order_direction_lista,
     limiti_pagina,
     RicercaFull,
@@ -222,6 +224,42 @@ LOTTO_FATTURE_SORT_COLUMNS: dict[str, str] = {
     "totale_a_pagare": "f.totale_a_pagare",
 }
 
+# ══ Le colonne che mostrano il NUMERO di un documento ══════════════════════
+# Ordinano per anno, serie e progressivo, non per il testo (BB
+# `colonna_progressivo`, brief-db-progressivo-numerico-sui-documenti §5): dopo
+# un aumento delle cifre «1000» come testo viene prima di «999». Chi non ha un
+# progressivo (preventivi, offerte, contratti, numeri dati da fuori) sta in
+# fondo nei due versi, ordinato per il testo.
+# ⚠️ I nomi sono quelli di OUTPUT delle SELECT: l'`ORDER BY` si applica fuori
+#    dalla query (`query_paged_view`, CTE). ⛔ Le colonne nominate qui devono
+#    stare nel SELECT interno, IN CODA: i cruscotti leggono le righe per
+#    posizione.
+# ⛔ Sono voci a piu' termini: si compongono con `sql_colonna_ordinata`, non
+#    in una f-string (li' sollevano).
+
+# Il codice di una commessa (`commessa_codice`).
+_COMMESSA_PER_PROGRESSIVO = colonna_progressivo(
+    anno="commessa_anno", progressivo="commessa_progressivo", testo="commessa_codice",
+)
+# Lo spareggio che RAGGRUPPA per commessa: resta crescente (catalogo BB,
+# «Regola d'uso»), nell'ordine dei numeri e non del testo.
+_RAGGRUPPA_PER_COMMESSA = sql_colonna_ordinata(_COMMESSA_PER_PROGRESSIVO, "ASC NULLS LAST")
+
+# Il codice di un documento nelle liste che mescolano le famiglie (situazione
+# aperta, backlog): prima il tipo, poi il numero, poi il testo (D-PN-7, D-PN-9).
+_DOCUMENTO_MISTO_PER_PROGRESSIVO = colonna_progressivo(
+    tipo="area", anno="anno", serie="serie", progressivo="progressivo", testo="codice",
+)
+
+# Il riferimento di un gruppo fatturabile: il numero del documento, o il codice
+# della commessa quando il gruppo non ha un documento. Le tre colonne seguono
+# il testo (brief §12.2).
+_RIFERIMENTO_GRUPPO_PER_PROGRESSIVO = colonna_progressivo(
+    tipo="tipo_gruppo", anno="riferimento_anno", serie="riferimento_serie",
+    progressivo="riferimento_progressivo", testo="riferimento",
+)
+
+
 # Ordinamenti ammessi sui GRUPPI di un lotto — i documenti che il lotto ha
 # preso in carico, con l'esito di ciascuno (brief-db-esito-gruppo-lotto §6).
 #
@@ -234,12 +272,12 @@ LOTTO_FATTURE_SORT_COLUMNS: dict[str, str] = {
 #    catalogo e' `ordinabile = f`, e i due versi di
 #    `test_liste_configurabili_seed` tengono le due cose allineate.
 LOTTO_GRUPPI_SORT_COLUMNS: dict[str, str] = {
-    "riferimento": "riferimento",
+    "riferimento": _RIFERIMENTO_GRUPPO_PER_PROGRESSIVO,
     "tipo_gruppo": "tipo_gruppo",
     "stato_esecuzione": "stato_esecuzione",
     "errore_codice": "errore_codice",
     "errore_quando": "errore_quando",
-    "commessa_codice": "commessa_codice",
+    "commessa_codice": _COMMESSA_PER_PROGRESSIVO,
 }
 
 # Aree della famiglia dash fatturazione, nell'ordine del funnel (brief
@@ -1473,7 +1511,7 @@ class VenditeRepository:
     # order_by/order_dir come le liste standard (fn_search_soggetti_universale).
     DASH_APERTO_SORT_COLUMNS = {
         "anzianita_giorni": "anzianita_giorni",
-        "codice": "codice",
+        "codice": _DOCUMENTO_MISTO_PER_PROGRESSIVO,
         "cliente_display": "cliente_display",
         "valore_totale": "valore_totale",
         # Estese 2026-08-03 (passata BE dashboard, 8° lotto liste): `stato_codice`
@@ -1539,7 +1577,12 @@ class VenditeRepository:
                 -- `emittente_ragione_sociale`: e' il `campo_sorgente`
                 -- del catalogo, e la lista ha `vista_sql = NULL` —
                 -- il campo lo porta questo SELECT o non arriva.
-                d.emittente_ragione_sociale
+                d.emittente_ragione_sociale,
+                -- In coda, per l'ordinamento di `codice`
+                -- (`_DOCUMENTO_MISTO_PER_PROGRESSIVO`): non escono nella riga.
+                d.anno,
+                d.serie,
+                d.progressivo
             FROM vendite.vw_dash_aperto_documenti d
             {where_clause}
         """  # noqa: S608 — WHERE da clausole letterali con %s, valori come parametri
@@ -1554,7 +1597,7 @@ class VenditeRepository:
             direction = sql_order_direction_lista(order_by, order_dir, colonne=self.DASH_APERTO_SORT_COLUMNS)
             tiebreak_dir = sql_tiebreak_direction(direction)
             order_clause = (
-                f"ORDER BY {sort_col} {direction}, "
+                f"ORDER BY {sql_colonna_ordinata(sort_col, direction)}, "
                 f"area ASC, documento_id {tiebreak_dir}"
             )
         else:
@@ -1833,7 +1876,7 @@ class VenditeRepository:
     # NB: nomi di OUTPUT della SELECT (senza alias di tabella): l'ORDER BY di
     # `query_paged_view` si applica alla CTE `righe`, non alle tabelle sorgente.
     DASH_COMPETENZA_ATTIVITA_SORT_COLUMNS = {
-        "commessa_codice": "commessa_codice",
+        "commessa_codice": _COMMESSA_PER_PROGRESSIVO,
         "cliente_display": "cliente_display",
         "articolo_codice": "COALESCE(articolo_descrizione, articolo_codice)",
         "data_attivita": "data_attivita",
@@ -1874,9 +1917,9 @@ class VenditeRepository:
             order_by, order_dir, colonne=self.DASH_COMPETENZA_ATTIVITA_SORT_COLUMNS, default_desc=True,
         )
         tiebreak_dir = sql_tiebreak_direction(direction)
-        tiebreak = f"commessa_codice ASC, commessa_attivita_id {tiebreak_dir}"
+        tiebreak = f"{_RAGGRUPPA_PER_COMMESSA}, commessa_attivita_id {tiebreak_dir}"
         if sort_col is not None:
-            order_clause = f"ORDER BY {sort_col} {direction}, {tiebreak}"
+            order_clause = f"ORDER BY {sql_colonna_ordinata(sort_col, direction)}, {tiebreak}"
         else:
             order_clause = f"ORDER BY valore DESC NULLS LAST, {tiebreak}"
 
@@ -1907,7 +1950,11 @@ class VenditeRepository:
                 a.stato_fattura_codice_interno,
                 a.stato_fattura_codice,
                 a.valore_fatturato,
-                a.fattura_critical
+                a.fattura_critical,
+                -- In coda, per l'ordinamento di `commessa_codice`
+                -- (`_COMMESSA_PER_PROGRESSIVO`): non escono nella riga.
+                a.commessa_anno,
+                a.commessa_progressivo
             FROM vendite.vw_dash_competenza_attivita a
             LEFT JOIN catalogo.articoli art
                 ON art.id = a.articolo_id
@@ -1968,7 +2015,7 @@ class VenditeRepository:
     # rosso (la freccia a video risponderebbe 400) e una in whitelist marcata
     # `ordinabile = f` fa rosso pure lei.
     DASH_COMPETENZA_RESIDUI_SORT_COLUMNS = {
-        "commessa_codice": "commessa_codice",
+        "commessa_codice": _COMMESSA_PER_PROGRESSIVO,
         "cliente_display": "cliente_display",
         "articolo_codice": "articolo_codice",
         "articolo_descrizione": "articolo_descrizione",
@@ -2028,9 +2075,9 @@ class VenditeRepository:
         #    quindi l'unica univoca su questa lista — e su un elenco da cui si
         #    SELEZIONA, una paginazione non deterministica farebbe agire su
         #    righe diverse da quelle spuntate.
-        tiebreak = f"commessa_codice ASC, attivita_fatturabile_id {tiebreak_dir}"
+        tiebreak = f"{_RAGGRUPPA_PER_COMMESSA}, attivita_fatturabile_id {tiebreak_dir}"
         if sort_col is not None:
-            order_clause = f"ORDER BY {sort_col} {direction}, {tiebreak}"
+            order_clause = f"ORDER BY {sql_colonna_ordinata(sort_col, direction)}, {tiebreak}"
         else:
             # ⭐ Il default e' `competenza_mese` ASC, fedele
             #    all'`ordinamento_default` del preset a catalogo — e deve
@@ -2068,7 +2115,11 @@ class VenditeRepository:
                 a.lotto_provenienza_id,
                 a.lotto_provenienza_codice,
                 a.motivo_non_fatturata,
-                a.emittente_ragione_sociale
+                a.emittente_ragione_sociale,
+                -- In coda, per l'ordinamento di `commessa_codice`
+                -- (`_COMMESSA_PER_PROGRESSIVO`): non escono nella riga.
+                a.commessa_anno,
+                a.commessa_progressivo
             FROM vendite.vw_dash_competenza_attivita a
             {where_clause}
         """  # noqa: S608 — WHERE da clausole letterali con %s, valori come parametri
@@ -2107,7 +2158,7 @@ class VenditeRepository:
     # Colonne di ordinamento ammesse per il drill-down AGGREGATO per commessa.
     # Su aggregati si ordina per gli aggregati, non per le colonne di riga.
     DASH_COMPETENZA_COMMESSE_SORT_COLUMNS = {
-        "commessa_codice": "commessa_codice",
+        "commessa_codice": _COMMESSA_PER_PROGRESSIVO,
         "cliente_display": "cliente_display",
         "n_attivita": "n_attivita",
         "valore_tot": "valore_tot",
@@ -2160,9 +2211,9 @@ class VenditeRepository:
             order_by, order_dir, colonne=self.DASH_COMPETENZA_COMMESSE_SORT_COLUMNS, default_desc=True,
         )
         tiebreak_dir = sql_tiebreak_direction(direction)
-        tiebreak = f"commessa_codice ASC, commessa_id {tiebreak_dir}"
+        tiebreak = f"{_RAGGRUPPA_PER_COMMESSA}, commessa_id {tiebreak_dir}"
         if sort_col is not None:
-            order_clause = f"ORDER BY {sort_col} {direction}, {tiebreak}"
+            order_clause = f"ORDER BY {sql_colonna_ordinata(sort_col, direction)}, {tiebreak}"
         else:
             order_clause = f"ORDER BY valore_tot DESC NULLS LAST, {tiebreak}"
 
@@ -2177,11 +2228,18 @@ class VenditeRepository:
                 SUM(a.valore_fatturato)                         AS valore_fatturato_tot,
                 MIN(a.data_attivita)                            AS data_attivita_min,
                 MAX(a.data_attivita)                            AS data_attivita_max,
-                a.emittente_ragione_sociale
+                a.emittente_ragione_sociale,
+                -- In coda, per l'ordinamento di `commessa_codice`
+                -- (`_COMMESSA_PER_PROGRESSIVO`): non escono nella riga.
+                a.commessa_anno,
+                a.commessa_progressivo
             FROM vendite.vw_dash_competenza_attivita a
             {where_clause}
+            -- ⚠️ `commessa_anno` e `commessa_progressivo` dipendono da
+            --    `commessa_id`: nel GROUP BY non spezzano nessuna riga.
             GROUP BY a.commessa_id, a.commessa_codice, a.cliente_display,
-                     a.emittente_ragione_sociale
+                     a.emittente_ragione_sociale,
+                     a.commessa_anno, a.commessa_progressivo
         """  # noqa: S608 — WHERE da clausole letterali con %s, valori come parametri
         # ⚠️ `emittente_ragione_sociale` entra nel GROUP BY, e non e' indolore:
         #    se una commessa avesse attivita' di emittenti DIVERSI si
@@ -2234,10 +2292,10 @@ class VenditeRepository:
     # tabella: l'ORDER BY di `query_paged_view` si applica alla CTE, non alla
     # vista). Whitelist: nell'ORDER BY solo chiavi note + ASC/DESC (no injection).
     DASH_COMPETENZA_GRUPPI_SORT_COLUMNS = {
-        "riferimento": "riferimento",
+        "riferimento": _RIFERIMENTO_GRUPPO_PER_PROGRESSIVO,
         "tipo_gruppo": "tipo_gruppo",
         "cliente_display": "cliente_display",
-        "commessa_codice": "commessa_codice",
+        "commessa_codice": _COMMESSA_PER_PROGRESSIVO,
         "n_attivita": "n_attivita",
         "valore": "valore",
         "data_attivita_max": "data_attivita_max",
@@ -2494,7 +2552,7 @@ class VenditeRepository:
         tiebreak_dir = sql_tiebreak_direction(direction)
         tiebreak = f"gruppo_key ASC, stadio {tiebreak_dir}"
         if sort_col is not None:
-            order_clause = f"ORDER BY {sort_col} {direction}, {tiebreak}"
+            order_clause = f"ORDER BY {sql_colonna_ordinata(sort_col, direction)}, {tiebreak}"
         else:
             # Default: i gruppi che pesano di piu' in cima (stessa logica del
             # drill-down per commessa).
@@ -2583,7 +2641,15 @@ class VenditeRepository:
                 -- ⭐ R-F-2 (`20261208-18`): il soggetto da verificare del conto
                 --    di fatturazione, come BERSAGLIO. In coda e non accanto al
                 --    lotto, per non spostare gli indici delle colonne qui sopra.
-                g.emissione_blocco_soggetto_id
+                g.emissione_blocco_soggetto_id,
+                -- In coda, per l'ordinamento di `riferimento` e di
+                -- `commessa_codice` (BB `colonna_progressivo`): non escono
+                -- nella riga.
+                g.riferimento_anno,
+                g.riferimento_serie,
+                g.riferimento_progressivo,
+                g.commessa_anno,
+                g.commessa_progressivo
             FROM vendite.vw_dash_competenza_gruppi g
             {where_clause}
             """,  # noqa: S608 — WHERE da _where_gruppi (clausole letterali + BB add_ricerca_full_condition), valori come parametri
@@ -3262,7 +3328,7 @@ class VenditeRepository:
     DASH_BACKLOG_SORT_COLUMNS = {
         "anzianita_giorni": "anzianita_giorni",
         "area": "area",
-        "codice": "codice",
+        "codice": _DOCUMENTO_MISTO_PER_PROGRESSIVO,
         "cliente_display": "cliente_display",
         "valore_fermo": "valore_fermo",
         "stato_codice": "stato_codice",
@@ -3331,7 +3397,12 @@ class VenditeRepository:
                 -- `emittente_ragione_sociale`: e' il `campo_sorgente`
                 -- del catalogo, e la lista ha `vista_sql = NULL` —
                 -- il campo lo porta questo SELECT o non arriva.
-                d.emittente_ragione_sociale
+                d.emittente_ragione_sociale,
+                -- In coda, per l'ordinamento di `codice`
+                -- (`_DOCUMENTO_MISTO_PER_PROGRESSIVO`): non escono nella riga.
+                d.anno,
+                d.serie,
+                d.progressivo
             FROM vendite.vw_dash_backlog_documenti d
             {where_clause}
         """  # noqa: S608 — WHERE da clausole letterali con %s, valori come parametri
@@ -3345,7 +3416,7 @@ class VenditeRepository:
             direction = sql_order_direction_lista(order_by, order_dir, colonne=self.DASH_BACKLOG_SORT_COLUMNS)
             tiebreak_dir = sql_tiebreak_direction(direction)
             order_clause = (
-                f"ORDER BY {sort_col} {direction}, "
+                f"ORDER BY {sql_colonna_ordinata(sort_col, direction)}, "
                 f"area ASC, documento_id {tiebreak_dir}"
             )
         else:
@@ -4023,9 +4094,10 @@ class VenditeRepository:
             # ⚠️ `gruppo_key ASC` resta fisso: e' il criterio di raggruppamento
             #    della tabella «Regola d'uso» del catalogo BB, non uno spareggio
             #    tecnico da allineare.
-            order_clause = (
-                f"ORDER BY {sort_col} {sql_order_direction_lista(sort_by, sort_dir, colonne=LOTTO_GRUPPI_SORT_COLUMNS)}, gruppo_key ASC"
+            direzione = sql_order_direction_lista(
+                sort_by, sort_dir, colonne=LOTTO_GRUPPI_SORT_COLUMNS,
             )
+            order_clause = f"ORDER BY {sql_colonna_ordinata(sort_col, direzione)}, gruppo_key ASC"
         else:
             # ⭐ DEFAULT: i falliti in cima. Non e' l'ordine alfabetico dello
             #    stato — che metterebbe `ERRORE` dopo `COMPLETED` — ma la
@@ -4048,9 +4120,19 @@ class VenditeRepository:
             #    scompariva in fondo. ⛔ Nessun errore, solo la riga sbagliata
             #    per prima — e con l'unione il caso e' la NORMA, perche' ogni
             #    documento del perimetro non ancora tentato ha esito NULL.
+            # ⭐ «In ordine di riferimento» e' l'ordine dei NUMERI: tipo, poi
+            #    anno, serie e progressivo, poi il testo (brief progressivo
+            #    §5.4). ⚠️ Tutti i termini `NULLS LAST`, a mano: qui il gruppo
+            #    che non si risolve (tipo e riferimento vuoti) va in fondo,
+            #    mentre la regola generale del BB lo metterebbe in testa.
+            rif = _RIFERIMENTO_GRUPPO_PER_PROGRESSIVO
+            per_riferimento = ", ".join(
+                f"{termine} ASC NULLS LAST"
+                for termine in (*rif.prima, rif.espressione, *rif.dopo)
+            )
             order_clause = (
                 "ORDER BY (stato_esecuzione = %s) DESC NULLS LAST, "
-                "riferimento ASC NULLS LAST, gruppo_key ASC"
+                f"{per_riferimento}, gruppo_key ASC"
             )
             order_params.append(STATO_ESECUZIONE_ERRORE)
 
@@ -4148,7 +4230,25 @@ class VenditeRepository:
                        CASE WHEN count(DISTINCT g.commessa_id) = 1
                             THEN min(g.commessa_id) END    AS commessa_id,
                        CASE WHEN count(DISTINCT g.commessa_id) = 1
-                            THEN min(g.commessa_codice) END AS commessa_codice
+                            THEN min(g.commessa_codice) END AS commessa_codice,
+                       -- ⭐ Anno, serie e progressivo del riferimento vengono
+                       --    dalla STESSA riga da cui viene `riferimento` (la
+                       --    prima per testo): ridotti uno alla volta con
+                       --    `min()`, su due commesse dello stesso gruppo
+                       --    darebbero una terna di nessuno (brief progressivo
+                       --    §5.4). Servono all'ordinamento di `riferimento`.
+                       (array_agg(g.riferimento_anno
+                                  ORDER BY g.riferimento, g.commessa_id))[1] AS riferimento_anno,
+                       (array_agg(g.riferimento_serie
+                                  ORDER BY g.riferimento, g.commessa_id))[1] AS riferimento_serie,
+                       (array_agg(g.riferimento_progressivo
+                                  ORDER BY g.riferimento, g.commessa_id))[1] AS riferimento_progressivo,
+                       -- Quelli della commessa seguono `commessa_codice`: solo
+                       -- se la commessa e' una.
+                       CASE WHEN count(DISTINCT g.commessa_id) = 1
+                            THEN min(g.commessa_anno) END  AS commessa_anno,
+                       CASE WHEN count(DISTINCT g.commessa_id) = 1
+                            THEN min(g.commessa_progressivo) END AS commessa_progressivo
                 FROM vendite.vw_dash_competenza_gruppi g
                 JOIN lotto ON lotto.competenza_mese = g.competenza_mese
                 WHERE g.gruppo_key IN (SELECT gruppo_key FROM gruppi)

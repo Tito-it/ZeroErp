@@ -302,7 +302,10 @@ nuovo refresh.
   eredita l'`exp` del refresh presentato (`RefreshDiSessione`), cambiano solo `jti` e
   `iat`. L'ultimo access può superarla di 10 minuti.
 - ⛔ **Rinnovo e revoca si mettono in fila** (`lucchetto_sessioni`, la riga `auth_user`
-  della credenziale): una revoca concorrente blocca anche il successore.
+  della credenziale): una revoca concorrente blocca anche il successore. Dal 2026-12-26 vi
+  passa anche l'**apertura**: un blocco dell'amministratore (403 `E_CREDENZIALE_BLOCCATA`) o
+  un cambio password (401 `E_TOTP_SFIDA_NON_VALIDA`) arrivato durante il login ferma la
+  sessione nuova, e una credenziale bloccata non rinnova (401).
 - ⛔ **Un refresh già ruotato che torna indietro** è 401. Oltre 10 secondi dalla rotazione
   (`TOLLERANZA_RIUSO_REFRESH`, due schede che rinnovano insieme) e a sessione ancora aperta
   **chiude la sessione**: riga `LOGOUT` con `dettaglio.motivo = RIUSO_REFRESH` e warning
@@ -454,7 +457,7 @@ Ad **ogni** richiesta con Bearer, `JwtAuditAuthentication.authenticate()`:
 | `E_IDENTITA_NON_ATTIVA`   | 401  | redirect_login    | `identita_id` non corrisponde a una veste utilizzabile (spenta, fuori date, rapporto chiuso) | §8.3.4        |
 | `E_CREDENZIALE_BLOCCATA`  | 403  | show_error_banner | Credenziale bloccata dall'amministratore: tutte le porte, non scade, il reset non la toglie | 2026-09-25 |
 | `E_UTENTE_BLOCCATO`       | 403  | show_error_banner | Freno sulla **provenienza**: troppe password sbagliate di fila da questo IP (frase chiusa, i minuti restano nel contesto del DB) | Pre-esistente, per credenziale + provenienza dal 2026-09-25 |
-| `E_LOGIN_ATTESA`          | 403  | show_error_banner | Attesa crescente sulla credenziale oltre il tetto di fallimenti da qualunque provenienza; i secondi nel `message` (⚠️ non in `detail`, che porta la causa del catalogo) | 2026-09-25 |
+| `E_LOGIN_ATTESA`          | 403  | show_error_banner | Attesa crescente sulla credenziale oltre il tetto di fallimenti da qualunque provenienza; non arriva da una provenienza **nota** (un accesso riuscito negli ultimi 30 giorni); i secondi nel `message` (⚠️ non in `detail`, che porta la causa del catalogo) | 2026-09-25 |
 | `E_AUTH_CHIAMATA_NON_VALIDA` | 500 | show_error_banner | Provenienza (IP fidato) non ricavabile: il login si rifiuta prima di cercare lo username. Anche un `X-Pagina-Percorso` che non comincia con `/` | 2026-09-25 |
 
 La classe di ogni codice sta in `apps/core/services/error_policies_generated.py`

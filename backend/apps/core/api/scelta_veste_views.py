@@ -160,6 +160,7 @@ class AuditSceltaVesteTokenView(APIView):
                 identita=veste,
                 digest=digest,
                 provenienza=provenienza,
+                impronta=sfida.impronta,
                 django_request=django_request,
                 secondo_fattore=sfida.secondo_fattore,
             )

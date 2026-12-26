@@ -63,11 +63,14 @@ class AuthViewTests(TestCase):
         # sessione si apre subito (con piu' vesti c'e' la scelta, senza flag).
         mock_response = MagicMock()
         mock_response.status_code = 200
-        mock_response.data = {"vesti": [_VESTE]}
+        mock_response.data = {"vesti": [_VESTE], "impronta": "impronta"}
 
         with patch.object(AdminTokenView, '_find_user', return_value=MagicMock(id=42, username="test")), \
                 patch('apps.core.api.auth_views.TokenObtainPairView.post', return_value=mock_response), \
                 patch(_EMETTI, return_value=_refresh_finto()), \
+                patch('apps.core.api.auth_views.lucchetto_sessioni'), \
+                patch('apps.core.api.auth_views.richiedi_credenziale_non_bloccata'), \
+                patch('apps.core.api.auth_views.password_invariata', return_value=True), \
                 patch('apps.core.api.auth_views.set_jwt_gucs', return_value=True), \
                 patch('apps.core.api.auth_views.session_audit_service'):
             request = MagicMock()

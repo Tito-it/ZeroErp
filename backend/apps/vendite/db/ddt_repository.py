@@ -24,6 +24,7 @@ from django.db import connection
 from apps.config.sorgenti import SORGENTE_DDT_VENDITA
 from apps.core.api.constants import MAX_LIMIT
 from apps.core.db._helpers import (
+    colonna_progressivo,
     limiti_pagina,
     RicercaFull,
     add_ricerca_full_condition,
@@ -61,8 +62,15 @@ _RICERCA_DDT = RicercaFull(
     ),
 )
 
+# ⭐ Le colonne che mostrano il NUMERO di un documento ordinano per anno, serie
+#    e progressivo, non per il testo (BB `colonna_progressivo`,
+#    brief-db-progressivo-numerico-sui-documenti §5): dopo un aumento delle
+#    cifre «1000» come testo viene prima di «999». Chi non ha progressivo sta
+#    in fondo nei due versi, ordinato per il testo.
 _ORDER_COLS_DDT: dict[str, str] = {
-    "numero": "v.numero",
+    "numero": colonna_progressivo(
+        anno="v.anno", serie="v.serie", progressivo="v.progressivo", testo="v.numero",
+    ),
     "anno": "v.anno",
     "serie": "v.serie",
     "data": "v.data",
@@ -71,7 +79,10 @@ _ORDER_COLS_DDT: dict[str, str] = {
     "id_fiscale_univoco_cf_piva": "v.id_fiscale_univoco_cf_piva",
     "stato_descrizione": "v.stato_descrizione",
     "causale_trasporto_descrizione": "v.causale_trasporto_descrizione",
-    "ordine_origine_numero": "v.ordine_origine_numero",
+    "ordine_origine_numero": colonna_progressivo(
+        anno="v.ordine_origine_anno", serie="v.ordine_origine_serie",
+        progressivo="v.ordine_origine_progressivo", testo="v.ordine_origine_numero",
+    ),
     "data_insert": "v.data_insert",
     # Colonne lineage (Fase B): pratica + fase ordinabili (frontiera no).
     "pratica_numero": "v.pratica_numero",

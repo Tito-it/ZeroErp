@@ -23,6 +23,7 @@ Indice test eseguiti:
  8) ParameterOverrideDeleteViewTests.test_delete_override_not_found
  9) ParameterSettingsViewTests.test_list_settings_ba_non_risulta_404 — BA inesistente o fuori scope → E_BILLING_ACCOUNT_NOT_FOUND (F-6)
 10) ParameterSettingsViewTests.test_list_settings_ba_zero_400 — billing_account_id <= 0 → ValueError (400 E_VALIDATION_INPUT)
+12) ParameterSogliaEUtenteTests — l'override personale di una soglia, o di un altro utente, e' di chi amministra (S-2, D-VS-1, D-VS-8)
 11) ParameterOverrideEmittenteTests — override per emittente sull'emittente scelto; in «tutti» 400 E_EMITTENTE_NON_RISOLTO (POST e DELETE); defaults in «tutti» senza livello emittente (E1-1)
 """
 
@@ -188,7 +189,7 @@ class ParameterSettingsViewTests(_ConEmittenteDiChiAgisce):
             group_ids=[10, 20],
             emittente_fiscale_id=3,
             categoria_cliente_id=None,
-            search=None, order_by="code", order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by="code", order_dir=None, limit=25, offset=0,
         )
 
     # Scopo: Verifica che un superuser riceva l'identita' reale (user_id,
@@ -216,7 +217,7 @@ class ParameterSettingsViewTests(_ConEmittenteDiChiAgisce):
             group_ids=[10, 20],
             emittente_fiscale_id=7,
             categoria_cliente_id=None,
-            search=None, order_by="code", order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by="code", order_dir=None, limit=25, offset=0,
         )
 
     # Scopo: Verifica che il query param `categoria_cliente_id` venga propagato
@@ -240,7 +241,7 @@ class ParameterSettingsViewTests(_ConEmittenteDiChiAgisce):
             group_ids=[10, 20],
             emittente_fiscale_id=3,
             categoria_cliente_id=12,
-            search=None, order_by="code", order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by="code", order_dir=None, limit=25, offset=0,
         )
 
     # Scopo: Verifica derivazione automatica `categoria_cliente_id` da BA via
@@ -270,7 +271,7 @@ class ParameterSettingsViewTests(_ConEmittenteDiChiAgisce):
             group_ids=[10, 20],
             emittente_fiscale_id=3,
             categoria_cliente_id=42,
-            search=None, order_by="code", order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by="code", order_dir=None, limit=25, offset=0,
         )
 
     # Scopo: F-6 — BA che non risulta (inesistente, o fuori scope: la RLS di
@@ -357,7 +358,7 @@ class ParameterSettingsViewTests(_ConEmittenteDiChiAgisce):
             group_ids=[10, 20],
             emittente_fiscale_id=3,
             categoria_cliente_id=12,
-            search=None, order_by="code", order_dir=None, limit=25, offset=0,
+            code=None, search=None, order_by="code", order_dir=None, limit=25, offset=0,
         )
 
 
@@ -371,6 +372,7 @@ class ParameterOverrideViewTests(_ConEmittenteDiChiAgisce):
         mock_svc = MagicMock()
         mock_svc_cls.return_value = mock_svc
         mock_svc.upsert_user_override.return_value = 99
+        mock_svc.e_soglia_autorizzazione.return_value = False
 
         view = ParameterOverrideView()
         request = _make_request(
@@ -398,6 +400,7 @@ class ParameterOverrideViewTests(_ConEmittenteDiChiAgisce):
 
         from apps.core.api.views_parameters import ParameterOverrideView
 
+        mock_svc_cls.return_value.e_soglia_autorizzazione.return_value = False
         for corpo in (
             {"parameter_code": "DEFAULT_IVA_ID"},
             {"parameter_code": "DEFAULT_IVA_ID", "value": None},
@@ -429,6 +432,7 @@ class ParameterOverrideDeleteViewTests(_ConEmittenteDiChiAgisce):
         mock_svc = MagicMock()
         mock_svc_cls.return_value = mock_svc
         mock_svc.delete_user_override.return_value = True
+        mock_svc.e_override_di_soglia.return_value = False
 
         view = ParameterOverrideDeleteView()
         request = _make_request(user_id=5)
@@ -447,6 +451,7 @@ class ParameterOverrideDeleteViewTests(_ConEmittenteDiChiAgisce):
 
         mock_svc = MagicMock()
         mock_svc_cls.return_value = mock_svc
+        mock_svc.e_override_di_soglia.return_value = False
         mock_svc.delete_user_override.side_effect = ServiceError(
             code="E_PARAMETER_NOT_FOUND",
             message="Override non trovato.",
@@ -681,3 +686,105 @@ class ParameterOverrideEmittenteTests(_ConEmittenteDiChiAgisce):
         self.assertIsNone(
             mock_svc_cls.return_value.get_defaults.call_args.kwargs["emittente_fiscale_id"],
         )
+
+
+class ParameterSogliaEUtenteTests(_ConEmittenteDiChiAgisce):
+    """S-2: chi puo' scrivere l'override personale, e per chi."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for nome, attr in (("_is_admin", "admin"), ("utente_per_id", "utente_per_id")):
+            p = patch(f"apps.core.api.views_parameters.{nome}", return_value=False)
+            setattr(self, attr, p.start())
+            self.addCleanup(p.stop)
+        svc = patch(SVC_PATH)
+        self.svc = svc.start().return_value
+        self.addCleanup(svc.stop)
+        self.svc.upsert_user_override.return_value = 99
+        self.svc.list_parameters_for_user.return_value = ([], 0)
+        self.svc.e_soglia_autorizzazione.return_value = False
+        self.svc.e_override_di_soglia.return_value = False
+
+    def _post(self, **corpo):
+        import json
+
+        from apps.core.api.views_parameters import ParameterOverrideView
+
+        resp = ParameterOverrideView().post(
+            _make_request(user_id=5, data={"parameter_code": "X", "value": "10", **corpo}),
+        )
+        return resp.status_code, json.loads(resp.content)
+
+    def _delete(self, **qp):
+        from apps.core.api.views_parameters import ParameterOverrideDeleteView
+
+        return ParameterOverrideDeleteView().delete(
+            _make_request(user_id=5, query_params=qp), override_id=42,
+        )
+
+    def _altro(self) -> None:
+        self.utente_per_id.return_value = MagicMock(id=8)
+        self.utente_per_id.return_value.groups.values_list.return_value = [30]
+
+    def test_la_soglia_non_la_scrive_l_interessato(self) -> None:
+        self.svc.e_soglia_autorizzazione.return_value = True
+        stato, corpo = self._post()
+        self.assertEqual((stato, corpo["error"]["code"]), (403, "E_PERMISSION_DENIED"))
+        self.svc.upsert_user_override.assert_not_called()
+
+    def test_la_soglia_non_la_toglie_l_interessato(self) -> None:
+        self.svc.e_override_di_soglia.return_value = True
+        with self.assertRaises(ServiceError) as cm:
+            self._delete()
+        self.assertEqual(cm.exception.code, "E_PERMISSION_DENIED")
+        self.svc.delete_user_override.assert_not_called()
+
+    def test_un_altro_utente_solo_da_amministratore(self) -> None:
+        from apps.core.api.views_parameters import ParameterSettingsView
+
+        self._altro()
+        self.assertEqual(self._post(django_user_id=8)[0], 403)
+        for gesto in (
+            lambda: self._delete(django_user_id="8"),
+            lambda: ParameterSettingsView().get(
+                _make_request(user_id=5, query_params={"django_user_id": "8"})),
+        ):
+            with self.assertRaises(ServiceError) as cm:
+                gesto()
+            self.assertEqual(cm.exception.code, "E_PERMISSION_DENIED")
+        self.svc.upsert_user_override.assert_not_called()
+        self.svc.delete_user_override.assert_not_called()
+        self.svc.list_parameters_for_user.assert_not_called()
+
+    def test_se_stesso_indicato_e_come_non_indicarlo(self) -> None:
+        self.assertEqual(self._post(django_user_id=5)[0], 200)
+        self.assertEqual(self.svc.upsert_user_override.call_args.kwargs["django_user_id"], 5)
+
+    def test_l_amministratore_scrive_toglie_e_legge_per_un_altro(self) -> None:
+        from apps.core.api.views_parameters import ParameterSettingsView
+
+        self.admin.return_value = True
+        self.svc.e_soglia_autorizzazione.return_value = True
+        self.svc.e_override_di_soglia.return_value = True
+        self.emittente.return_value = 3
+        self._altro()
+        self.assertEqual(self._post(django_user_id=8)[0], 200)
+        self.assertEqual(self.svc.upsert_user_override.call_args.kwargs["django_user_id"], 8)
+        self._delete(django_user_id="8")
+        self.assertEqual(self.svc.delete_user_override.call_args.kwargs["django_user_id"], 8)
+        ParameterSettingsView().get(
+            _make_request(user_id=5, query_params={"django_user_id": "8", "code": "X"}))
+        letti = self.svc.list_parameters_for_user.call_args.kwargs
+        self.assertEqual(
+            (letti["django_user_id"], letti["group_ids"], letti["emittente_fiscale_id"], letti["code"]),
+            (8, [30], 3, "X"),
+        )
+
+    def test_utente_indicato_che_non_esiste_400(self) -> None:
+        self.admin.return_value = True
+        self.utente_per_id.return_value = None
+        for uid in (8, 9_999_999_999):
+            with self.subTest(uid=uid):
+                stato, corpo = self._post(django_user_id=uid)
+                self.assertEqual((stato, corpo["error"]["code"]), (400, "E_PARAMETER_VALIDATION"))
+        self.svc.upsert_user_override.assert_not_called()

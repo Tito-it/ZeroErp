@@ -23,7 +23,6 @@ from rest_framework.request import Request
 
 from apps.anagrafiche.services.soggetti_service import SoggettiService
 from apps.core.api.base_views import DomainAPIView
-from apps.core.services.permissions_resolver import PermissionResolver
 
 
 class FigliDelRuoloAPIView(DomainAPIView):
@@ -34,7 +33,4 @@ class FigliDelRuoloAPIView(DomainAPIView):
     #        stessa risposta. Dopo autenticazione e permessi (`super()`).
     def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
         super().initial(request, *args, **kwargs)
-        SoggettiService().richiedi_ruolo_in_perimetro(
-            int(kwargs["soggetto_ruolo_id"]),
-            PermissionResolver.get_emittenti_sr_ids(request.user, cache={}),
-        )
+        SoggettiService().richiedi_ruolo_in_perimetro(int(kwargs["soggetto_ruolo_id"]))

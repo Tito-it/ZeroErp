@@ -82,6 +82,13 @@ def impronta_password(user: User) -> str:
     return user.get_session_auth_hash()
 
 
+# Scopo: La password della credenziale e' ancora quella di `impronta`? La
+#        chiedono i passi del login e il cambio password, che verificano la
+#        password in un momento e agiscono in un altro (B-3, B-29).
+def password_invariata(user: User, impronta: str) -> bool:
+    return constant_time_compare(impronta_password(user), impronta)
+
+
 def _sale(specie: str) -> str:
     try:
         return _SALE_PER_SPECIE[specie]
@@ -175,6 +182,6 @@ def credenziale_della_sfida(sfida: Sfida) -> User:
     user = User.objects.filter(id=sfida.auth_user_id, is_active=True).first()
     if user is None:
         raise sfida_superata("credenziale assente o disattivata")
-    if not constant_time_compare(user.get_session_auth_hash(), sfida.impronta):
+    if not password_invariata(user, sfida.impronta):
         raise sfida_superata("password cambiata dopo la sfida")
     return user

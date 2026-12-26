@@ -23,13 +23,7 @@ def ruolo_del_path(test: TestCase, *, visibile: bool = True) -> Mock:
     repo = Mock()
     repo.ruolo_in_perimetro.return_value = visibile
     servizio._repo = repo
-    for cancello in (
-        patch("apps.anagrafiche.api.figli_ruolo.SoggettiService", return_value=servizio),
-        patch(
-            "apps.anagrafiche.api.figli_ruolo.PermissionResolver.get_emittenti_sr_ids",
-            return_value=[1],
-        ),
-    ):
-        cancello.start()
-        test.addCleanup(cancello.stop)
+    cancello = patch("apps.anagrafiche.api.figli_ruolo.SoggettiService", return_value=servizio)
+    cancello.start()
+    test.addCleanup(cancello.stop)
     return repo.ruolo_in_perimetro

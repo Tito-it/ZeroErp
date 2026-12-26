@@ -58,8 +58,10 @@ from apps.core.services.request_context import provenienza_obbligatoria, richies
 from apps.core.services.revoca_token import (
     blocca_token_sessioni,
     chiudi_sessione,
+    credenziale_bloccata,
     lucchetto_sessioni,
     refresh_riusato,
+    richiedi_credenziale_non_bloccata,
 )
 from apps.core.services.service_errors import ServiceError
 from apps.core.services.sfida_secondo_fattore import (
@@ -68,7 +70,8 @@ from apps.core.services.sfida_secondo_fattore import (
     SPECIE_SCELTA,
     Sfida,
     emetti_sfida,
-    impronta_password,
+    password_invariata,
+    sfida_superata,
 )
 from apps.core.services.auth_constants import (
     JWT_CLAIM_EMITTENTE_ATTIVO_ID,
@@ -205,16 +208,27 @@ def chiudi_accesso_riuscito(
 #        stato; finisce nella riga LOGIN (`dettaglio`).
 #        ⛔ La veste la sceglie chi chiama: qui non si decide niente sulla
 #        veste, si emette (`emetti_refresh_veste`) e si chiude.
+#        `impronta`: la password con cui si e' entrati (B-29). Sotto il
+#        lucchetto si rileggono il blocco dell'amministratore e la password: un
+#        blocco o un cambio password arrivato dopo la verifica ha gia' chiuso le
+#        sessioni che c'erano, e questa non deve nascere dopo di lui.
+#        ⛔ L'accesso si chiude FUORI dal lucchetto: scrive `config.credenziali`,
+#        e chi blocca una credenziale prende le due righe nell'altro ordine.
 def apri_sessione(
     *,
     user: User,
     identita: Mapping[str, Any],
     digest: bytes,
     provenienza: str,
+    impronta: str,
     django_request,
     secondo_fattore: str | None = None,
 ) -> tuple[dict[str, Any], str]:
-    refresh = emetti_refresh_veste(user, identita)
+    with lucchetto_sessioni(user.id):
+        richiedi_credenziale_non_bloccata(user.id)
+        if not password_invariata(user, impronta):
+            raise sfida_superata("password cambiata durante l'accesso")
+        refresh = emetti_refresh_veste(user, identita)
     cambio_password = chiudi_accesso_riuscito(
         user=user,
         digest=digest,
@@ -266,6 +280,7 @@ def apri_sessione_o_scelta(
     porta: str,
     digest: bytes,
     provenienza: str,
+    impronta: str,
     django_request,
     secondo_fattore: str | None = None,
 ) -> tuple[dict[str, Any], str | None]:
@@ -281,6 +296,7 @@ def apri_sessione_o_scelta(
             identita=vesti[0],
             digest=digest,
             provenienza=provenienza,
+            impronta=impronta,
             django_request=django_request,
             secondo_fattore=secondo_fattore,
         )
@@ -294,7 +310,7 @@ def apri_sessione_o_scelta(
             identita_id=None,
             porta=porta,
             provenienza=provenienza,
-            impronta=impronta_password(user),
+            impronta=impronta,
             secondo_fattore=secondo_fattore,
         ),
         specie=SPECIE_SCELTA,
@@ -446,7 +462,8 @@ class AuditTokenObtainPairView(TokenObtainPairView):
         if response.status_code == 200:
             # Il serializer consegna le vesti utilizzabili della porta, mai
             # vuote (se no 403 sopra), e nessun token.
-            vesti = (response.data or {}).get("vesti") or []
+            esito = response.data or {}
+            vesti = esito.get("vesti") or []
             # Un accesso riuscito ha sempre la credenziale: il nome e' passato
             # dalla stessa normalizzazione di `authenticate`. Un successo senza
             # credenziale il DB lo rifiuta come chiamata non valida.
@@ -457,6 +474,8 @@ class AuditTokenObtainPairView(TokenObtainPairView):
                     message="Chiamata non valida al login.",
                     detail="password accettata senza una credenziale trovata dal nome o senza vesti",
                 )
+
+            impronta = str(esito["impronta"])
 
             # 3a. Secondo fattore attivo: la password non basta. Niente JWT,
             #     niente successo sul freno, niente sessione: una sfida breve,
@@ -472,7 +491,7 @@ class AuditTokenObtainPairView(TokenObtainPairView):
                         identita_id=int(vesti[0]["id"]) if len(vesti) == 1 else None,
                         porta=self.porta,
                         provenienza=provenienza,
-                        impronta=impronta_password(user),
+                        impronta=impronta,
                     ),
                     specie=SPECIE_CODICE,
                 )
@@ -490,6 +509,7 @@ class AuditTokenObtainPairView(TokenObtainPairView):
                 porta=self.porta,
                 digest=digest,
                 provenienza=provenienza,
+                impronta=impronta,
                 django_request=django_request,
             )
             risposta = Response(dati)
@@ -689,6 +709,13 @@ class AuditTokenRefreshView(TokenRefreshView):
                     user_id, identita_id,
                 )
                 rifiuto = "Sessione chiusa: la veste non e' piu' utilizzabile."
+            # Il blocco dell'amministratore chiude gia' le sessioni che trova: qui
+            # si ferma quella aperta mentre arrivava (B-29).
+            elif credenziale_bloccata(user_id):
+                if sid:
+                    blocca_token_sessioni(user_id, lambda s: s == sid)
+                logger.warning("security.refresh_credenziale_bloccata user_id=%s", user_id)
+                rifiuto = "Sessione chiusa: accesso bloccato dall'amministratore."
             elif sid and refresh_riusato(user_id, sid, str(claims.get(simplejwt_settings.JTI_CLAIM))):
                 chiudi_sessione(
                     user_id, sid, request=request, dettaglio={"motivo": MOTIVO_RIUSO_REFRESH},

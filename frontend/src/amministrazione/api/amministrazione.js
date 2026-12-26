@@ -7,9 +7,7 @@ const BASE = '/amm-software'
 
 // --- Operatori ---
 
-export function listOperatori(params = {}) {
-  return api.get(`${BASE}/operatori/`, { params })
-}
+export { listOperatori } from '../../core/apiCore'
 
 export function getOperatore(authUserId) {
   return api.get(`${BASE}/operatori/${authUserId}/`)

@@ -26,6 +26,7 @@ from apps.config.sorgenti import SORGENTE_DDT_VENDITA, SORGENTE_RESO_VENDITA
 from apps.core.api.constants import MAX_LIMIT
 from apps.core.db._helpers import (
     colonna_ordinamento,
+    colonna_progressivo,
     limiti_pagina,
     RicercaFull,
     add_ricerca_full_condition,
@@ -35,6 +36,7 @@ from apps.core.db._helpers import (
     fetch_paged_with_total,
     row_to_dict,
     rows_to_list,
+    sql_colonna_ordinata,
     sql_order_direction_lista,
 )
 from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
@@ -62,8 +64,13 @@ _RICERCA_RESI = RicercaFull(
     ),
 )
 
+# ⭐ Le colonne che mostrano il NUMERO di un documento ordinano per anno, serie
+#    e progressivo, non per il testo (BB `colonna_progressivo`,
+#    brief-db-progressivo-numerico-sui-documenti §5): dopo un aumento delle
+#    cifre «1000» come testo viene prima di «999». Chi non ha progressivo sta
+#    in fondo nei due versi, ordinato per il testo.
 _ORDER_COLS_RESI: dict[str, str] = {
-    "numero": "v.numero",
+    "numero": colonna_progressivo(anno="v.anno", progressivo="v.progressivo", testo="v.numero"),
     "data": "v.data",
     "anno": "v.anno",
     "destinatario_denominazione": "v.destinatario_denominazione",
@@ -72,7 +79,10 @@ _ORDER_COLS_RESI: dict[str, str] = {
     "stato_descrizione": "v.stato_descrizione",
     # `stato_codice_interno` uscita il 2026-07-31: colonna tecnica (severity del
     # Tag di stato), nel seed invisibile e `ordinabile=f`.
-    "ddt_origine_numero": "v.ddt_origine_numero",
+    "ddt_origine_numero": colonna_progressivo(
+        anno="v.ddt_origine_anno", serie="v.ddt_origine_serie",
+        progressivo="v.ddt_origine_progressivo", testo="v.ddt_origine_numero",
+    ),
     "data_insert": "v.data_insert",
     # Colonne lineage, come sulle cinque sorelle: pratica e fase ordinabili, la
     # frontiera no (è un chip composto, non un valore).
@@ -98,11 +108,16 @@ _ORDER_COLS_RESI: dict[str, str] = {
 _CODA_META: dict[str, dict[str, Any]] = {
     "vendite.vw_resi_da_accreditare": {
         "order_cols": {
-            "reso_numero": "v.reso_numero",
+            "reso_numero": colonna_progressivo(
+                anno="v.reso_anno", progressivo="v.reso_progressivo", testo="v.reso_numero",
+            ),
             "data": "v.data",
             "destinatario_denominazione": "v.destinatario_denominazione",
             "descrizione": "v.descrizione",
-            "ddt_numero": "v.ddt_numero",
+            "ddt_numero": colonna_progressivo(
+                anno="v.ddt_anno", serie="v.ddt_serie", progressivo="v.ddt_progressivo",
+                testo="v.ddt_numero",
+            ),
             "qta_operativa": "v.qta_operativa",
             "motivo": "v.motivo",
             "ba_codice": "v.ba_codice",
@@ -122,11 +137,16 @@ _CODA_META: dict[str, dict[str, Any]] = {
     },
     "vendite.vw_resi_da_riconsegnare": {
         "order_cols": {
-            "reso_numero": "v.reso_numero",
+            "reso_numero": colonna_progressivo(
+                anno="v.reso_anno", progressivo="v.reso_progressivo", testo="v.reso_numero",
+            ),
             "data": "v.data",
             "destinatario_denominazione": "v.destinatario_denominazione",
             "descrizione": "v.descrizione",
-            "ddt_numero": "v.ddt_numero",
+            "ddt_numero": colonna_progressivo(
+                anno="v.ddt_anno", serie="v.ddt_serie", progressivo="v.ddt_progressivo",
+                testo="v.ddt_numero",
+            ),
             "qta_resa": "v.qta_resa",
             "qta_riconsegnata": "v.qta_riconsegnata",
             # Quota dichiarata definitiva (ponte resi_righe_rinunce): la coda
@@ -631,7 +651,7 @@ class ResiRepository(NoteDiRigaPaginaMixin, RigheDocumentoRepositoryMixin):
             SELECT v.*, COUNT(*) OVER () AS total_count
             FROM {lettura.sorgente} v
             {where}
-            ORDER BY {order_column} {direction}, v.reso_id DESC, v.resi_riga_id ASC
+            ORDER BY {sql_colonna_ordinata(order_column, direction)}, v.reso_id DESC, v.resi_riga_id ASC
             LIMIT %s OFFSET %s
         """  # noqa: S608
         return fetch_paged_with_total(

@@ -65,6 +65,8 @@ class DistintaRow(TypedDict):
     emittente_ragione_sociale: str | None
     registro_id: int | None
     anno: int | None
+    # Il progressivo del registro: NULL sul codice scritto a mano (D-PN-3).
+    progressivo: int | None
     importo_dichiarato: Decimal | None
     data_conferma: datetime | None
     user_conferma: str | None
@@ -206,6 +208,9 @@ class RigaContabileRow(TypedDict):
 #   dichiara di saper ordinare.
 class RigaCodaRow(RigaContabileRow):
     contabile_codice: str
+    # Anno e progressivo del registro: NULL sul codice scritto a mano (D-PN-3).
+    contabile_anno: int | None
+    contabile_progressivo: int | None
     contabile_data: date
     contabile_origine: str
     # ── I fatti della testata che decidono le azioni ─────────────────────────

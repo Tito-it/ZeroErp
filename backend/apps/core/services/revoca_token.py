@@ -11,6 +11,8 @@
 #        stessa lettura dei token, per sapere se una sessione e' ancora viva;
 #        `lucchetto_sessioni`, che mette in fila rinnovi e revoche;
 #        `refresh_riusato`, il refresh gia' ruotato che torna indietro;
+#        `credenziale_bloccata`, il blocco dell'amministratore riletto da chi
+#        apre o rinnova una sessione;
 #        e `chiudi_sessione`: la revoca di UNA sessione con la sua riga LOGOUT.
 #
 # ⭐ Portato qui da `core/api/sessioni_view.py` il 2026-09-26: il giro esisteva
@@ -39,9 +41,11 @@ from rest_framework_simplejwt.token_blacklist.models import (
     OutstandingToken,
 )
 
+from apps.core.db.auth_repository import AuthRepository
 from apps.core.services import session_audit_service
 from apps.core.services.auth_constants import JWT_CLAIM_IDENTITA_ID, JWT_CLAIM_SID
 from apps.core.services.request_context import richiesta_django
+from apps.core.services.service_errors import ServiceError
 
 
 # Un refresh gia' ruotato, ripresentato entro questi secondi, non e' un riuso:
@@ -65,6 +69,29 @@ def lucchetto_sessioni(user_id: int) -> Iterator[None]:
     with transaction.atomic():
         list(User.objects.select_for_update(no_key=True).filter(pk=user_id).values_list("pk"))
         yield
+
+
+# Scopo: Un amministratore ha bloccato la credenziale? La chiede chi apre o
+#        rinnova una sessione (B-29 di brief-be-fe-db-verifica-sicurezza-2026-12).
+#        Il blocco scrive e poi chiude le sessioni sotto lo stesso lucchetto: chi
+#        apre o viene prima, e il blocco trova il suo token, o viene dopo, e
+#        questa lettura vede il blocco.
+# ⛔ Va chiamata dentro `lucchetto_sessioni`: letta prima, puo' dire «no» un
+#    istante prima che il blocco sia confermato.
+def credenziale_bloccata(user_id: int) -> bool:
+    return AuthRepository().credenziale_bloccata(user_id)
+
+
+# Scopo: Il rifiuto di chi APRE una sessione su una credenziale bloccata: lo
+#        stesso codice che il login da' prima della password. Stessa regola:
+#        dentro `lucchetto_sessioni`.
+def richiedi_credenziale_non_bloccata(user_id: int) -> None:
+    if credenziale_bloccata(user_id):
+        raise ServiceError(
+            code="E_CREDENZIALE_BLOCCATA",
+            message="Accesso bloccato dall'amministratore.",
+            detail="blocco arrivato mentre la sessione si apriva",
+        )
 
 
 # Scopo: blocca i token JWT delle sessioni scelte da `vale_sid` (con `None`:

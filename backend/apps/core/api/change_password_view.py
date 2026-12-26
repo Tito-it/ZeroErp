@@ -36,6 +36,8 @@ from apps.core.services.auth_helpers import (
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.password_con_freno import verifica_password_con_freno
 from apps.core.services.request_context import richiesta_django
+from apps.core.services.revoca_token import lucchetto_sessioni, richiedi_credenziale_non_bloccata
+from apps.core.services.sfida_secondo_fattore import password_invariata
 from apps.core.api.endpoint_helpers import utente_autenticato
 
 logger = logging.getLogger("security")
@@ -88,6 +90,8 @@ class ChangePasswordView(DomainAPIView):
                 codice=E_CHANGE_PW, messaggio="Password attuale non corretta.",
                 messaggio_assente="Password attuale obbligatoria.", campo="old_password",
             )
+            # L'impronta della password appena verificata, dall'oggetto in memoria.
+            impronta = user.get_session_auth_hash()
             # Poi la nuova password col BB e la regola del cambio.
             valida_nuova_password(new_password, new_password_confirm, user=user, code=E_CHANGE_PW)
             ErrorManager.require(
@@ -95,43 +99,57 @@ class ChangePasswordView(DomainAPIView):
                 code=E_CHANGE_PW, message="La nuova password deve essere diversa dalla precedente.",
             )
 
-            # La veste della sessione corrente: e' su QUELLA che si resetta il
-            # flag deve_cambiare_password (§8.3.2+§8.4.1) ed e' in QUELLA che
-            # si riapre la sessione. L'autenticazione ha gia' preteso il claim
-            # e l'identita' attiva; la si rilegge qui per il ruolo, e PRIMA di
-            # toccare la password: se nel frattempo e' stata revocata, il
-            # cambio non avviene e la risposta e' quella di una sessione
-            # scaduta, non un token che la richiesta dopo rifiuterebbe.
-            # «Valida» = utilizzabile oggi (`script.fn_veste_utilizzabile`).
-            identita_id = extract_identita_id_from_request(request)
-            identita = (
-                _auth_repo.get_veste_utilizzabile(identita_id, user.id)
-                if identita_id is not None
-                else None
-            )
-            ErrorManager.require(
-                identita is not None,
-                code=E_IDENTITA_NON_ATTIVA,
-                message="Sessione non piu' valida: effettua nuovamente l'accesso.",
-            )
-            assert identita is not None
+            # ⛔ Blocco, password, revoca ed emissione sotto UN lucchetto (B-29):
+            # un blocco dell'amministratore o un altro cambio password arrivato
+            # dopo la verifica qui sopra si vede, e la sessione nuova non nasce
+            # dopo di lui.
+            with lucchetto_sessioni(user.id):
+                richiedi_credenziale_non_bloccata(user.id)
+                # Un reset nel frattempo: l'«attuale» verificata non lo e' piu',
+                # e chi la conosceva non deve riscrivere quella nuova.
+                ErrorManager.require(
+                    password_invariata(user, impronta),
+                    code=E_CHANGE_PW, message="Password attuale non corretta.",
+                    context={"field": "old_password"},
+                )
 
-            # Operazioni atomiche: password + flag + blacklist
-            apply_new_password(
-                user,
-                new_password,
-                blacklist_tokens=True,
-                auth_repo=_auth_repo,
-            )
+                # La veste della sessione corrente: e' su QUELLA che si resetta il
+                # flag deve_cambiare_password (§8.3.2+§8.4.1) ed e' in QUELLA che
+                # si riapre la sessione. L'autenticazione ha gia' preteso il claim
+                # e l'identita' attiva; la si rilegge qui per il ruolo, e PRIMA di
+                # toccare la password: se nel frattempo e' stata revocata, il
+                # cambio non avviene e la risposta e' quella di una sessione
+                # scaduta, non un token che la richiesta dopo rifiuterebbe.
+                # «Valida» = utilizzabile oggi (`script.fn_veste_utilizzabile`).
+                identita_id = extract_identita_id_from_request(request)
+                identita = (
+                    _auth_repo.get_veste_utilizzabile(identita_id, user.id)
+                    if identita_id is not None
+                    else None
+                )
+                ErrorManager.require(
+                    identita is not None,
+                    code=E_IDENTITA_NON_ATTIVA,
+                    message="Sessione non piu' valida: effettua nuovamente l'accesso.",
+                )
+                assert identita is not None
 
-            # Sessione nuova nella stessa veste, con la catena del login
-            # (sid nuovo, identita_id, ruolo_applicativo, emittente attivo):
-            # le sessioni precedenti sono appena state chiuse dalla blacklist.
-            # ⛔ Fino al 2026-09-24 era `RefreshToken.for_user(user)`: un token
-            # senza veste, che la richiesta dopo rifiutava con 401
-            # E_JWT_SENZA_IDENTITA — proprio nel cambio obbligatorio al primo
-            # accesso (M-2 dell'analisi difetti).
-            refresh = emetti_refresh_veste(user, identita)
+                # Operazioni atomiche: password + flag + blacklist
+                apply_new_password(
+                    user,
+                    new_password,
+                    blacklist_tokens=True,
+                    auth_repo=_auth_repo,
+                )
+
+                # Sessione nuova nella stessa veste, con la catena del login
+                # (sid nuovo, identita_id, ruolo_applicativo, emittente attivo):
+                # le sessioni precedenti sono appena state chiuse dalla blacklist.
+                # ⛔ Fino al 2026-09-24 era `RefreshToken.for_user(user)`: un token
+                # senza veste, che la richiesta dopo rifiutava con 401
+                # E_JWT_SENZA_IDENTITA — proprio nel cambio obbligatorio al primo
+                # accesso (M-2 dell'analisi difetti).
+                refresh = emetti_refresh_veste(user, identita)
 
             # Audit: la sessione nuova si identifica col suo `sid`, come al
             # login (prima si registrava il `jti`, che cambia a ogni refresh).

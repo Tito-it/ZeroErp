@@ -2,6 +2,7 @@
 # ------------------------------------------------------------
 # Smoke test locale per API Tracciamento (audit log, task registry, job runs)
 # Uso: ./scripts/smoke-test-tracciamento.sh [password]
+# ⚠️ Vuole un SUPER_ADMIN: audit log e job run non li legge nessun altro (D-VS-10).
 # ------------------------------------------------------------
 # Indice test (0..14):
 #  0) Autenticazione JWT

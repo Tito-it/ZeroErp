@@ -23,6 +23,7 @@ from apps.config.sorgenti import SORGENTE_ORDINE_VENDITA
 from apps.pratiche.types import RUOLO_LINK_COLLEGATO
 from apps.core.api.constants import MAX_LIMIT
 from apps.core.db._helpers import (
+    colonna_progressivo,
     limiti_pagina,
     RicercaFull,
     add_ricerca_full_condition,
@@ -62,8 +63,15 @@ _RICERCA_ORDINI = RicercaFull(
     ),
 )
 
+# ⭐ Le colonne che mostrano il NUMERO di un documento ordinano per anno, serie
+#    e progressivo, non per il testo (BB `colonna_progressivo`,
+#    brief-db-progressivo-numerico-sui-documenti §5): dopo un aumento delle
+#    cifre «1000» come testo viene prima di «999». Chi non ha progressivo sta
+#    in fondo nei due versi, ordinato per il testo.
 _ORDER_COLS_ORDINI: dict[str, str] = {
-    "numero": "v.numero",
+    "numero": colonna_progressivo(
+        anno="v.anno", serie="v.serie", progressivo="v.progressivo", testo="v.numero",
+    ),
     "anno": "v.anno",
     "serie": "v.serie",
     "data": "v.data",

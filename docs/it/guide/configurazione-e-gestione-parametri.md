@@ -1,6 +1,6 @@
 # Guida — Configurazione e Gestione Parametri
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -136,6 +136,10 @@ Questi parametri portano `soglia_autorizzazione = true`. I loro override, di **q
 li scrive, modifica e cancella solo un super admin; gli altri ricevono `E_PERMESSO_NEGATO`. La
 cancellazione è compresa perché togliere un override restrittivo alza la soglia. Su tutti gli altri
 parametri l'override personale resta libero.
+
+L'eccezione per una persona sola la scrive chi amministra: nel drawer delle impostazioni sceglie
+l'utente, e ne vede e modifica il valore. A chi non amministra una soglia si apre in sola
+consultazione.
 
 Quali siano le soglie si legge dalla colonna, non da un elenco. Il criterio per un parametro nuovo:
 se il suo valore decide **che cosa si può fare senza chiedere**, è una soglia; se decide che cosa si

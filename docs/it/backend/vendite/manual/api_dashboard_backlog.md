@@ -73,7 +73,7 @@ Nessun parametro.
   valori, ordinarla raggruppa il lavoro per tipo di intervento); `order_dir` =
   `asc` | `desc`. Con `order_by` e senza `order_dir` la colonna
   chiesta va in crescente (anche `anzianita_giorni`); il default della lista
-  resta il suo. Server-side
+  resta il suo. `codice` ordina per **area**, poi per anno, serie e progressivo del registro, poi per il testo: preventivi, offerte e contratti, che non hanno un registro, e i numeri scritti da fuori stanno in fondo alla loro area nei due versi. Server-side
   perché la lista è paginata: ordine corretto su **tutte** le pagine, non solo
   su quella visibile. Colonna fuori whitelist o direzione ≠ asc/desc → 400
   (`E_VENDITE_VALIDATION`). Tiebreak stabile `area ASC, documento_id <stessa
