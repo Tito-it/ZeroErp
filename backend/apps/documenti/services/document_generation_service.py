@@ -132,6 +132,12 @@ _EXT_PDF = "pdf"
 # Un segnaposto del nome del file: `{chiave}` o `{oggetto[chiave]}`.
 _SEGNAPOSTO_NOME_FILE = re.compile(r"\{\w+(?:\[\w+\])*\}")
 
+# Lo stesso, coi separatori che lo precedono: se il valore e' vuoto cadono con lui.
+_SEPARATORI_E_SEGNAPOSTO = re.compile(rf"([-_ ]*)({_SEGNAPOSTO_NOME_FILE.pattern})")
+
+# Caratteri che un nome di file non ammette (Windows e Unix), controlli compresi.
+_CARATTERI_VIETATI_NOME_FILE = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
 # Mapping vincoli DB testata documento_generati -> codici applicativi.
 # Solo i piu' probabili in scrittura runtime: i CHECK (hash_len, stato,
 # titolo_non_vuoto) sono violazioni di programmazione, non di input.
@@ -1232,14 +1238,16 @@ class DocumentGenerationService:
     #    utente, e `{documento.__class__}` attraversa gli attributi degli
     #    oggetti Python del context. Una graffa che non e' un segnaposto di
     #    lettura si rifiuta, non si lascia nel nome del file.
+    #    Una chiave ASSENTE e' un pattern sbagliato (errore); una chiave VUOTA
+    #    e' un documento senza quel dato, per esempio il numero di una bozza: il
+    #    segnaposto cade coi separatori che lo precedono (`ddt-{n}.pdf` ->
+    #    `ddt.pdf`). I caratteri vietati nei nomi di file diventano `-`: il
+    #    prefisso o il suffisso di un registro puo' portare una barra, e cosi'
+    #    il codice del template quando fa da nome. L'estensione e' sempre `.pdf`.
     def _format_nome_file(
         self, template: dict[str, Any], context: dict[str, Any],
     ) -> str:
         pattern = template.get("file_name_pattern") or ""
-        if not pattern:
-            # Fallback deterministico se pattern assente: codice template
-            # + estensione PDF (e' garantito non vuoto da DDL CHECK).
-            return f"{template['codice']}.pdf"
         ErrorManager.require(
             not re.search(r"[{}]", _SEGNAPOSTO_NOME_FILE.sub("", pattern)),
             code=E_RENDER_FAILED,
@@ -1250,10 +1258,12 @@ class DocumentGenerationService:
             detail=f"pattern={pattern!r}",
         )
 
-        # Scopo: il valore di un segnaposto, o l'errore che lo nomina.
+        # Scopo: separatori e valore di un segnaposto (niente se il valore e'
+        #        vuoto), o l'errore che lo nomina.
         def _valore(match: re.Match[str]) -> str:
+            separatori, segnaposto = match.groups()
             valore: Any = context
-            for chiave in re.findall(r"\w+", match.group(0)):
+            for chiave in re.findall(r"\w+", segnaposto):
                 valore = valore.get(chiave, MISSING) if isinstance(valore, dict) else MISSING
             if valore is MISSING or isinstance(valore, (dict, list)):
                 ErrorManager.raise_error(
@@ -1262,11 +1272,21 @@ class DocumentGenerationService:
                         "Variabile mancante nel context per il pattern "
                         f"file_name '{pattern}'."
                     ),
-                    detail=f"missing={match.group(0)!r}",
+                    detail=f"missing={segnaposto!r}",
                 )
-            return str(valore)
+            testo = "" if valore is None else str(valore).strip()
+            return f"{separatori}{testo}" if testo else ""
 
-        return _SEGNAPOSTO_NOME_FILE.sub(_valore, pattern)
+        nome = _SEPARATORI_E_SEGNAPOSTO.sub(_valore, pattern)
+        nome = _CARATTERI_VIETATI_NOME_FILE.sub("-", nome).lstrip("-_ ")
+        # Pattern assente, o ne resta al piu' l'estensione: il codice del
+        # template (non vuoto da CHECK), che e' testo libero e si pulisce uguale.
+        if not nome or nome.startswith("."):
+            nome = _CARATTERI_VIETATI_NOME_FILE.sub("-", template["codice"]) + nome
+        # Il contenuto e' sempre un PDF, anche se il pattern non lo dice.
+        if not nome.lower().endswith(f".{_EXT_PDF}"):
+            nome = f"{nome}.{_EXT_PDF}"
+        return nome
 
     # Scopo: Titolo applicativo del documento generato. v1: descrizione
     #        del template (sempre valorizzata) come fallback codice.

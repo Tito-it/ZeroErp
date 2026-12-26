@@ -179,7 +179,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI": "Il tipo soggetto scelto non ammette alcuni indirizzi di un ruolo del soggetto: vanno eliminati dal ruolo prima del cambio.",
     "E_CAMBIO_NATURA_PIVA_NON_APPLICABILE": "Il tipo soggetto scelto non ha partita IVA: va svuotata prima del cambio (lo puo' fare solo un amministratore).",
     "E_CAMBIO_NATURA_RUOLI_NON_AMMESSI": "Il tipo soggetto scelto non e' ammesso per un ruolo del soggetto: il cambio non si puo' fare finche' il soggetto ha quel ruolo.",
-    "E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI": "Il tipo soggetto scelto non ammette titoli IVA in vigore presentati ad altre aziende: deve chiuderli un amministratore.",
+    "E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI": "Il tipo soggetto scelto non ammette titoli IVA in vigore presentati ad altre aziende.",
     "E_CAMBIO_NATURA_VERSO_NESSUNA": "Il tipo soggetto non si puo' togliere: si puo' solo cambiare con un altro della stessa famiglia.",
     "E_CAMBIO_PASSWORD_RICHIESTO": "Prima di continuare e' necessario cambiare la password.",
     "E_CAMPO_NON_AMMESSO": "Un campo inviato non si puo' scrivere con questa operazione.",
@@ -1195,6 +1195,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     # scrive nel diario (`fn_log_error_only`) e non si solleva mai. La regola di
     # naming e' `^[EW]_` proprio per questo, e il cantiere precedente aveva gia'
     # rifiutato la rinomina una volta.
+    "E_MODIFICA_RISERVATA_AMMINISTRATORE": "Questa modifica non è possibile dal tuo profilo: rivolgiti a un amministratore.",
     "E_MOVIMENTO_IMMUTABILE": "Il movimento non si modifica e non si cancella.",
     "E_MOVIMENTO_RIFERIMENTO_INCOERENTE": "Il movimento non e' coerente con la riga contabile a cui fa riferimento.",
     "E_NAZIONE_NON_TROVATA": "Nazione non indicata e nessun default configurato.",

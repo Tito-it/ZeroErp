@@ -46,6 +46,10 @@
 #  11. genera_documento_render_pdf_empty_raises
 #  12. genera_documento_file_name_pattern_var_mancante_raises
 #  12b. genera_documento_file_name_pattern_solo_segnaposti_di_lettura (S-1b)
+#  12c. nome_file_valore_vuoto_cade_coi_separatori
+#  12d. nome_file_caratteri_vietati_diventano_trattini
+#  12e. nome_file_dal_codice_del_template_senza_caratteri_vietati
+#  12f. nome_file_ha_sempre_estensione_pdf
 #  13. genera_documento_tipo_file_pdf_finale_mancante_raises
 #  14. (ritirato il 2026-11-16: il tipo file non ha piu' `attivo`)
 #  15. genera_documento_integrity_error_progressivo_mapped
@@ -618,6 +622,63 @@ class GeneraDocumentoBuilderRenderTests(SimpleTestCase):
                 with self.assertRaises(ServiceError) as ctx:
                     _nome(pattern)
                 self.assertEqual(ctx.exception.code, "E_DOCUMENTI_RENDER_FAILED")
+
+    # 12c. Il dato c'e' ma e' vuoto (il numero di una bozza): il segnaposto cade
+    #      coi suoi separatori, e nel nome non resta «None».
+    def test_nome_file_valore_vuoto_cade_coi_separatori(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for vuoto in (None, "", "  "):
+            context = {"ddt": {"numero": vuoto, "anno": 2026}}
+            for pattern, atteso in (
+                ("ddt-{ddt[numero]}.pdf", "ddt.pdf"),
+                ("ddt-{ddt[numero]}-{ddt[anno]}.pdf", "ddt-2026.pdf"),
+                ("{ddt[numero]}-ddt.pdf", "ddt.pdf"),
+                ("{ddt[numero]}.pdf", "BOLLA.pdf"),
+                ("{ddt[numero]}", "BOLLA.pdf"),
+            ):
+                with self.subTest(vuoto=vuoto, pattern=pattern):
+                    template = {**template_row(file_name_pattern=pattern), "codice": "BOLLA"}
+                    self.assertEqual(svc._format_nome_file(template, context), atteso)
+
+    # 12d. Il prefisso o il suffisso del registro puo' portare una barra: il
+    #      numero resta intero e leggibile. Lo zero e' un valore, non un vuoto.
+    def test_nome_file_caratteri_vietati_diventano_trattini(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for numero, atteso in (
+            ("12/2026", "fattura-12-2026.pdf"),
+            ("A\\12:B", "fattura-A-12-B.pdf"),
+            ("7\r\n8", "fattura-7--8.pdf"),
+            ("Però 5", "fattura-Però 5.pdf"),
+            (0, "fattura-0.pdf"),
+        ):
+            with self.subTest(numero=numero):
+                template = template_row(file_name_pattern="fattura-{numero}.pdf")
+                self.assertEqual(svc._format_nome_file(template, {"numero": numero}), atteso)
+
+    # 12e. Il codice del template e' testo libero: quando fa da nome si pulisce
+    #      come il resto, sia senza pattern sia col pattern che si svuota.
+    def test_nome_file_dal_codice_del_template_senza_caratteri_vietati(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for pattern in (None, "", "{numero}.pdf", "{numero}"):
+            with self.subTest(pattern=pattern):
+                template = {
+                    **template_row(), "file_name_pattern": pattern, "codice": "DDT/2026",
+                }
+                self.assertEqual(
+                    svc._format_nome_file(template, {"numero": None}), "DDT-2026.pdf",
+                )
+
+    # 12f. Il file e' sempre un PDF: l'estensione c'e' anche se il pattern non
+    #      la scrive, e un punto nel numero non passa per estensione.
+    def test_nome_file_ha_sempre_estensione_pdf(self) -> None:
+        svc, _, _, _ = service_with_mocks()
+        for pattern, atteso in (
+            ("ddt-{numero}", "ddt-A.12.pdf"),
+            ("ddt-{numero}.PDF", "ddt-A.12.PDF"),
+        ):
+            with self.subTest(pattern=pattern):
+                template = template_row(file_name_pattern=pattern)
+                self.assertEqual(svc._format_nome_file(template, {"numero": "A.12"}), atteso)
 
 
 # =====================================================================

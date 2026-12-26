@@ -132,7 +132,7 @@ stata verificata alla stampa. Brief:
         "sorgente_tipo_codice": "PREVENTIVO",
         "sorgente_tipo_descrizione": "Preventivo vendita",
         "context_builder_code": "PREVENTIVO",
-        "file_name_pattern": "preventivo-{numero}.pdf",
+        "file_name_pattern": "preventivo-{preventivo[numero]}.pdf",
         "standard": false,
         "emittente_fiscale_id": 5,
         "emittente_fiscale_codice": "EF-001",
@@ -974,8 +974,13 @@ Vale per generazione, anteprima e ristampa. Non c'è un tetto a tempo e memoria.
 
 **Il nome del file** (`file_name_pattern`) ammette solo segnaposti di lettura: `{numero}` o
 `{fattura[numero]}`, che camminano sui dizionari del contesto fino a un valore semplice. Ogni altra
-graffa (attributi con il punto, formati come `{numero:05d}`) e ogni segnaposto senza valore danno
-`E_DOCUMENTI_RENDER_FAILED` alla generazione: il salvataggio del template non li controlla.
+graffa (attributi con il punto, formati come `{numero:05d}`) e ogni segnaposto che nel contesto non
+esiste danno `E_DOCUMENTI_RENDER_FAILED` alla generazione: il salvataggio del template non li controlla.
+Un segnaposto che esiste ma è **vuoto**, come il numero di una bozza in anteprima, cade coi separatori
+che lo precedono: `ddt-{ddt[numero]}.pdf` dà `ddt.pdf`; se non resta niente, il nome è il codice del
+template. I caratteri che un nome di file non ammette (barre, due punti, virgolette…) diventano `-`:
+la fattura `12/2026` si salva come `fattura-12-2026.pdf`. Vale anche per il codice del template, quando fa da
+nome. Se il pattern non finisce in `.pdf`, l'estensione si aggiunge.
 
 **La pagina la decidono le colonne della versione** (dal 2026-10-04, D-1 strada A e R-BE-V2a di
 `brief-db-vocabolari-versione-template`): formato (`page_format`), orientamento

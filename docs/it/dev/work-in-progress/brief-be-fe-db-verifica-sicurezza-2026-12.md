@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte il BE/FE** con la riga 3h (la richiesta di §6.15). A **Tid** il collaudo a video delle righe 4e e 4f, e il log di nginx (riga 6). Il DB non ha altro da fare. La metà
+**Riparte Tid**: il log di nginx sulle macchine (riga 6). Il collaudo a video è fatto (2026-12-26). Restano la `/verifica-db` di §6.16 (riga 4g) e, nel repo, il vhost di produzione (riga 6, §7). La metà
 BE/FE è scritta e provata (2026-12-26): i quattro test di §6.12, il censimento di §6.13, S-2, B-29 e L-2 (§6.14).
 La metà DB è applicata su dbdev, coi pgTAP verdi e la doc rigenerata.
 Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 2026-12-26.
@@ -16,21 +16,23 @@ Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 
 | 3f | ✅ | S-5 in RLS: il censimento dei lettori e i test sul database vero (2026-12-26). Ne esce la riga 3g | §6.14 | — |
 | 3g | ✅ | D-VS-13 e D-VS-14: `20261226-42 … -47` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §6.15 | — |
 | 3e | ✅ | il nome dei file dei template: `20261226-48`, applicato (2026-12-26) | §6.15 | — |
-| 3h | BE/FE | la chiave i18n, la policy e il ripiego del codice nuovo; il numero assente nel nome del file | §6.15 | — |
+| 3h | ✅ | la chiave i18n, la policy e il ripiego del codice nuovo; il numero assente nel nome del file: scritto e provato (2026-12-26), `/verifica` fatta in un'altra sessione, commit (2026-12-26) | §6.17 | — |
+| 3i | ✅ | collaudato (Tid, 2026-12-26); a video: l'anteprima di una bolla in bozza (`ddt.pdf`) e di un documento numerato (il numero nel nome); il cambio di natura da un operatore, su un soggetto con un titolo IVA presentato a un'altra azienda (la frase generica nella tendina); nel drawer del modello, l'esempio sotto «Pattern nome file» | §6.17 | 3h |
 | 3c | ✅ | L-1: `20261225-11 … -13` applicati, `/verifica-db` fatta, pgTAP verdi, doc rigenerata, commit (2026-12-25) | §6.12 | — |
 | 3d | ✅ | L-1: i quattro test scrivono i registri con la fixture del DB (2026-12-26); entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
 | 4 | ✅ | S-2, B-29 e L-2 (D-VS-10), 2026-12-26 | §6.14 | — |
 | 4b | ✅ | a video: il drawer dei parametri, da amministratore e da operatore; tutto a posto (Tid, 2026-12-26) | §6.14 | — |
 | 4d | ✅ | la colonna «Codice» a 420, applicata con la riga 3g (2026-12-26). Dal collaudo di Tid: nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | §6.15 | — |
-| 4e | Tid | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni. `20261226-51` e due CSV applicati, pgTAP verdi, doc rigenerata, commit (2026-12-26): resta la prova a video, da SUPER_ADMIN e da operatore | §6.16 | — |
-| 4f | Tid | a video: nel drawer dei parametri, l'elenco di chi ha un valore suo | §6.14 | — |
+| 4e | ✅ | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni. `20261226-51` e due CSV applicati, pgTAP verdi, doc rigenerata, commit, collaudato a video (Tid, 2026-12-26) | §6.16 | — |
+| 4f | ✅ | a video: nel drawer dei parametri, l'elenco di chi ha un valore suo; collaudato (Tid, 2026-12-26) | §6.14 | — |
+| 4g | DB | la `/verifica-db` di `20261226-51`, che non risulta fatta | §6.16 | — |
 | 4c | ✅ | la `/verifica` in un'altra sessione e il commit della metà BE/FE (2026-12-26) | §6.14 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
 | 6 | Tid, poi BE/FE | sulle macchine: `zeroerp-log.conf` in nginx (B-9), provato con `nginx -t`; nel repo: il vhost di produzione | §7 | — |
 | 7 | Tid | archiviazione, dopo la suite intera | — | righe 2-6 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. L'elenco delle personalizzazioni (riga 4f) è committato il 2026-12-26. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
+**Da committare:** niente. La metà BE/FE di §6.15 (riga 3h, §6.17) è committata il 2026-12-26. L'elenco delle personalizzazioni (riga 4f) è committato il 2026-12-26. La metà BE/FE è nel commit del 2026-12-26, insieme al giro BE/FE di
 `brief-db-progressivo-numerico-sui-documenti` (`pagamenti_repository.py` porta modifiche di tutti e due).
 
 > **Brief vicini verificati (2026-12-25):** nessuno aperto sul tema. In `work-done/2026/` stanno
@@ -907,7 +909,7 @@ ora dichiara la scelta in sospeso (`v-model:in-sospeso`), e il drawer ferma salv
 - [x] `/verifica-db`, in una sessione nuova (2026-12-26): nessun difetto nei corpi; esito sotto, «La revisione»
 - [x] apply su dbdev e sullo scratch, pgTAP verdi (Tid, 2026-12-26)
 - [x] doc rigenerata, commit (2026-12-26)
-- [ ] il BE/FE (richiesta in fondo)
+- [x] il BE/FE (richiesta in fondo): §6.17 (2026-12-26)
 
 | ChangeSet | Che cosa fa |
 | --- | --- |
@@ -985,7 +987,7 @@ stampa di un documento col nome nuovo.
 - [ ] `/verifica-db`, in una sessione nuova: non risulta fatta
 - [x] apply, pgTAP verdi (Tid, 2026-12-26)
 - [x] doc rigenerata, commit (2026-12-26)
-- [ ] a video, da SUPER_ADMIN e da operatore (Tid)
+- [x] a video, da SUPER_ADMIN e da operatore (Tid, 2026-12-26)
 
 | Che cosa | Dove |
 | --- | --- |
@@ -1007,9 +1009,36 @@ stampa di un documento col nome nuovo.
 passato al posto di quello in sessione) lo fanno rosso. I 49 pgTAP vicini, quelli che nominano la funzione o le tabelle delle
 liste, danno lo stesso esito senza e con questo lavoro. Fra i 46 delle liste, 7 hanno rossi già presenti, da owner. Il rollback ricrea il testo del `20261224-86`. Dopo l'apply i
 pgTAP sono verdi (Tid, 2026-12-26) e le due colonne sono nel catalogo di dbdev. **Non provati**: i test Django (sul server DB manca
-`backend/.env.systemd`), la lista a video.
+`backend/.env.systemd`). La lista a video è collaudata (Tid, 2026-12-26).
 
 **Al BE/FE non serve codice.** Le due chiavi i18n ci sono già.
+
+### 6.17 La metà BE/FE di §6.15 (2026-12-26): fatto
+
+I cinque punti della richiesta:
+
+1. `common.azione_reason.riservata_amministratore` in `it.json` e `en.json`, col testo proposto.
+2. `error_policies_generated.py` rigenerato: il codice nuovo (`NON_PERMESSO`) e le tre note cambiate a catalogo, nient'altro. Il
+   ripiego sta in `error_messages_fallback.py`.
+3. `titoli_iva_altri_emittenti` (it, en) dice il rimedio vero: togliere la scelta dell'azienda e chiudere i titoli. Il ripiego si
+   ferma al fatto, come la frase a catalogo.
+4. `_format_nome_file`: un dato **vuoto** cade coi separatori che lo precedono (`ddt-{ddt[numero]}.pdf` dà `ddt.pdf`; se non resta
+   niente, il codice del modello); una chiave **assente** resta un errore, perché lì è sbagliato il pattern. I caratteri vietati nei nomi di
+   file diventano `-`, su tutto il nome: `12/2026` dà `fattura-12-2026.pdf`. Vale per generazione e anteprima.
+5. `api_soggetti.md` §13, la tabella dei motivi; `api_documenti_templates.md`, il nome del file.
+
+**Trovato e corretto nello stesso campo.** Nel drawer del modello l'esempio e il suggerimento del «Pattern nome file» contenevano `{numero}`,
+che vue-i18n legge come un parametro: a video usciva `preventivo-.pdf`. Ora si vede `{preventivo[numero]}`, che è anche il
+segnaposto giusto (`{numero}` da solo nei dati non c'è), e il testo non parla più di `str.format`, ritirato con S-1b.
+
+**Guide verificate:** [documenti e stampe](../../guide/documenti-e-stampe.md) non parla del nome del file: coerente.
+
+**La revisione** (`/verifica`, 2026-12-26). Corretti in `_format_nome_file`: il codice del modello, che è testo libero, faceva da nome
+senza passare dalla pulizia dei caratteri vietati (`DDT/2026.pdf`); un pattern senza `.pdf` dava un file senza estensione.
+
+**Prove.** `test_document_generation_service` (quattro test nuovi, due della revisione) e i tre moduli delle policy d'errore, due sul database vero; mypy sui
+due file; `cambioNatura.spec.js`; `check_i18n_keys.py`, che era rosso sulla chiave nuova, è pulito. A video è collaudato (riga 3i, Tid, 2026-12-26). **Non provata**: la
+suite intera (riga 7).
 
 ---
 
