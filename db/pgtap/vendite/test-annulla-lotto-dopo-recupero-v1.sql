@@ -7,19 +7,22 @@
 -- Vedi LICENSE.md per il testo completo della licenza.
 -- ------------------------------------------------------------
 --
--- Test: le tre porte del RESET dopo un recupero dei numeri — annulla il lotto,
---       riporta in lavorazione, togli la fattura. La fattura che ha solo stampe
+-- Test: le porte del RESET dopo un recupero dei numeri — annulla il lotto,
+--       riporta in lavorazione, togli la fattura, escludi il documento dal giro
+--       (che compone la terza). La fattura che ha solo stampe
 --       superate si svuota e resta; le altre si cancellano; ogni altro legame
 --       continua a fermare.
 -- ChangeSet: 20_code/vendite/20261224-65 (quali si conservano), -66 (lo sgancio),
 --            -78 e -79 (ritorno in bozza e pulizia), 20_code/script/20261224-67 … -70
 --            (le check), 20_code/vendite/20261224-72, -81, -82 (i tre verbi),
---            90_end/20261224-77 (le primitive riservate)
--- Brief: brief-db-fattura-numerata-non-inviata, §13.8 (Tid, 2026-12-25)
+--            90_end/20261224-77 (le primitive riservate),
+--            20_code/vendite/20261226-78 (il conto delle uscite vuote in «escludi»)
+-- Brief: brief-db-fattura-numerata-non-inviata, §13.8 (Tid, 2026-12-25);
+--        brief-db-be-residui-fattura-numerata, §1
 --
 -- Gira come l'applicazione (runner di default).
 --
--- Il mondo si FABBRICA: un'azienda col suo operatore e un cliente, cinque lotti
+-- Il mondo si FABBRICA: un'azienda col suo operatore e un cliente, sei lotti
 --   portati a DEFINITIVA come li porta il giro e numerati dal motore su un
 --   registro solo, poi liberati tutti da UN recupero:
 --     LA  FA1 stampata, FA2 e FA3 no        si annulla
@@ -27,12 +30,14 @@
 --     LC  FC1 stampata, poi con un consumo di plafond              resta fermo
 --     LD  FD1 stampata, FD2 no              si riporta in lavorazione, da EMESSA
 --     LE  FE1 stampata, FE2 no              si toglie FE1
+--     LF  FF1 stampata, FF2 no              si esclude un documento
 --   La rigenerazione riempie le fatture (non FB1). In LA la riga di FA2 rettifica
 --   quella di FA1 (la nota di credito nello stesso lotto), e FA3 e' andata avanti
---   da sola a EMESSA, marcata critica.
+--   da sola a EMESSA, marcata critica. In LF il documento «rotto» ha una riga in
+--   FF1 e una in FF2; un secondo documento ha la sua in FF1, e viene trascinato.
 --
--- Elenco test (plan 21):
---    1) fixture: dopo il recupero i cinque lotti e le loro fatture
+-- Elenco test (plan 24):
+--    1) fixture: dopo il recupero i sei lotti e le loro fatture
 --    2) struttura: la domanda e' dell'app, le tre primitive del proprietario
 --    3) quali fatture si conservano, lotto per lotto
 --    4) l'annullo e il ritorno in bozza: liberi dove il fermo era il PDF superato
@@ -53,7 +58,10 @@
 --   18) ⭐ FE1 si toglie: nessuna cancellata, esce vuota; FE2 non e' toccata
 --   19) il giornale di LE: LOTTO_TESTATE_SGANCIATE con la sola FE1
 --   20) la rigenerazione ritrova FD1, e il lotto riparte
---   21) i verbi escono a porte chiuse
+--   21) ⭐ il documento esce: una bozza cancellata, una conservata, un trascinato
+--   22) FF1 esce vuota da LF col suo PDF, FF2 non c'e' piu'
+--   23) gli esiti: il documento ESCLUSO, il trascinato PENDING; nel giornale FF1
+--   24) i verbi escono a porte chiuse
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -64,7 +72,7 @@ CREATE TEMP TABLE t_mondo AS
 SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP annullo dopo recupero');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(21);
+SELECT plan(24);
 
 -- L'esito di un'istruzione nell'unita' di lavoro del verbo: i controlli
 -- differiti scattano alla fine della chiamata, come al COMMIT. 'ok', il codice
@@ -97,13 +105,14 @@ $f$;
 CREATE TEMP TABLE t_f AS
 SELECT v.k, v.l, f.fattura_id, f.tipo_doc_fiscale_id
   FROM (VALUES ('FA1', 'LA'), ('FA2', 'LA'), ('FA3', 'LA'), ('FB1', 'LB'), ('FC1', 'LC'),
-               ('FD1', 'LD'), ('FD2', 'LD'), ('FE1', 'LE'), ('FE2', 'LE')) v(k, l)
+               ('FD1', 'LD'), ('FD2', 'LD'), ('FE1', 'LE'), ('FE2', 'LE'),
+               ('FF1', 'LF'), ('FF2', 'LF')) v(k, l)
  CROSS JOIN LATERAL dbops.fn_pgtap_crea_fattura(
            'annullo ' || v.k, 'DRAFT', (SELECT billing_account_id FROM t_mondo)) f;
 
 CREATE TEMP TABLE t_l AS
 SELECT v.k, l.lotto_id
-  FROM (VALUES ('LA'), ('LB'), ('LC'), ('LD'), ('LE')) v(k)
+  FROM (VALUES ('LA'), ('LB'), ('LC'), ('LD'), ('LE'), ('LF')) v(k)
  CROSS JOIN LATERAL dbops.fn_pgtap_crea_lotto(
            'annullo ' || v.k, 'DRAFT', (SELECT billing_account_id FROM t_mondo),
            (SELECT tipo_doc_fiscale_id FROM t_f WHERE k = 'FA1'),
@@ -173,7 +182,7 @@ SELECT pg_temp.porta_lotto(k, 'DEFINITIVA') FROM t_l ORDER BY k;
 
 CREATE TEMP TABLE t_pdf AS
 SELECT v.k, s.documento_generato_id
-  FROM (VALUES ('FA1'), ('FB1'), ('FC1'), ('FD1'), ('FE1')) v(k)
+  FROM (VALUES ('FA1'), ('FB1'), ('FC1'), ('FD1'), ('FE1'), ('FF1')) v(k)
  CROSS JOIN LATERAL dbops.fn_pgtap_crea_stampa('FATTURA', pg_temp.fattura(v.k), NULL,
            (SELECT emittente_fiscale_id FROM t_mondo)) s;
 
@@ -262,6 +271,67 @@ SELECT vendite.fn_emit_attivita_fatturabili_da_commessa(
            p_emit_batch_id => (SELECT l.lock_batch_id FROM vendite.fatturazione_lotti l
                                 WHERE l.id = pg_temp.lotto('LA')));
 
+-- LF: due documenti (due consumi) su una commessa. Il primo ha due attivita', in
+-- due bozze diverse; il secondo una sola, nella bozza stampata.
+CREATE TEMP TABLE t_comm_f AS
+SELECT commessa_id FROM dbops.fn_pgtap_crea_commessa('escludi dopo recupero',
+           p_billing_account_id => (SELECT billing_account_id FROM t_mondo));
+-- ⚠️ Il meta nomina il documento: senza un riferimento alla riga esterna il LATERAL
+-- si calcola una volta sola, e i due documenti sarebbero lo stesso consumo.
+CREATE TEMP TABLE t_doc AS
+SELECT v.doc, c.consumo_id
+  FROM (VALUES ('rotto'), ('sano')) v(doc)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_consumo((SELECT billing_account_id FROM t_mondo),
+           script.fn_mese_di(script.fn_data_operativa()),
+           jsonb_build_object('documento', v.doc)) c;
+CREATE TEMP TABLE t_att AS
+SELECT v.doc, v.k, v.nr, a.attivita_id
+  FROM (VALUES ('rotto', 'FF1', 1), ('rotto', 'FF2', 1), ('sano', 'FF1', 2)) v(doc, k, nr)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_commessa_attivita(
+           (SELECT commessa_id FROM t_comm_f), 25,
+           p_sorgente_codice  => 'ATTIVITA_CONSUMI',
+           p_sorgente_chiave  => (SELECT d.consumo_id::text FROM t_doc d WHERE d.doc = v.doc),
+           p_chiave_etichetta => v.k) a;
+SELECT vendite.fn_emit_attivita_fatturabili_da_commessa(
+           p_commessa_id   => (SELECT commessa_id FROM t_comm_f),
+           p_emit_batch_id => (SELECT l.lock_batch_id FROM vendite.fatturazione_lotti l
+                                WHERE l.id = pg_temp.lotto('LF')));
+
+-- Le righe rigenerate e l'aggancio, in istruzioni separate, col lucchetto del lotto.
+INSERT INTO vendite.fatture_righe (fattura_id, riga_nr, articolo_id, descrizione, uom_id,
+       qta, prezzo_unitario, iva_id, competenza_dal, competenza_al)
+SELECT pg_temp.fattura(t.k), t.nr, af.articolo_id, 'Riga rigenerata ' || t.k || ' ' || t.doc, af.uom_id,
+       af.quantita, af.prezzo_unitario,
+       (SELECT i.id FROM config.iva i WHERE i.attivo IS TRUE ORDER BY i.id LIMIT 1),
+       af.competenza_dal, af.competenza_al
+  FROM t_att t
+  JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = t.attivita_id;
+UPDATE vendite.attivita_fatturabili af
+   SET fattura_riga_id      = r.id,
+       lock_in_fatturazione = true,
+       lock_batch_id        = (SELECT l.lock_batch_id FROM vendite.fatturazione_lotti l
+                                WHERE l.id = pg_temp.lotto('LF'))
+  FROM t_att t
+  JOIN vendite.fatture_righe r ON r.fattura_id = pg_temp.fattura(t.k) AND r.riga_nr = t.nr
+ WHERE af.commessa_attivita_id = t.attivita_id;
+
+-- La chiave di ogni documento, come la compone il dominio; poi il perimetro del
+-- giro e gli esiti: il primo documento e' fallito, il secondo e' riuscito.
+CREATE TEMP TABLE t_gruppo AS
+SELECT DISTINCT t.doc,
+       vendite.fn_gruppo_fatturabile_key_di_attivita(ca.sorgente_tipo_id, ca.segment_key, ca.commessa_id) AS gruppo_key
+  FROM t_att t
+  JOIN vendite.commesse_attivita ca ON ca.id = t.attivita_id;
+INSERT INTO vendite.fatturazione_lotti_gruppi (lotto_id, gruppo_key)
+SELECT pg_temp.lotto('LF'), gruppo_key FROM t_gruppo;
+INSERT INTO vendite.fatturazione_lotti_esiti
+       (lotto_id, gruppo_key, stato_esecuzione, errore_codice, errore_messaggio)
+SELECT pg_temp.lotto('LF'), gruppo_key,
+       CASE doc WHEN 'rotto' THEN 'ERRORE' ELSE 'COMPLETED' END,
+       CASE doc WHEN 'rotto' THEN 'E_PULL_COMMESSA' END,
+       CASE doc WHEN 'rotto' THEN 'rotto per la prova' END
+  FROM t_gruppo;
+
 -- Le fatture in una riga che si legge: numero, stato, lotto, righe.
 CREATE FUNCTION pg_temp.foto(p_l text) RETURNS text
 LANGUAGE sql STABLE AS $f$
@@ -303,8 +373,9 @@ SELECT is(
         || ' | FB1=-/DRAFT/LB/righe=0 | FC1=-/DRAFT/LC/righe=1'
         || ' | FD1=-/EMESSA/LD/righe=1 FD2=-/EMESSA/LD/righe=1'
         || ' | FE1=-/DRAFT/LE/righe=1 FE2=-/DRAFT/LE/righe=1'
+        || ' | FF1=-/DRAFT/LF/righe=2 FF2=-/DRAFT/LF/righe=1'
         || ' | LA=DRAFT/APERTO/fatture=3 LB=DRAFT/APERTO/fatture=1 LC=DRAFT/APERTO/fatture=1'
-        || ' LD=EMESSA/APERTO/fatture=2 LE=DRAFT/APERTO/fatture=2 | rettifica=1',
+        || ' LD=EMESSA/APERTO/fatture=2 LE=DRAFT/APERTO/fatture=2 LF=DRAFT/APERTO/fatture=2 | rettifica=1',
     '1) fixture: recupero riuscito, fatture rigenerate; FA2 rettifica FA1, FA3 e'' EMESSA in un lotto in bozza, LD e'' EMESSA');
 
 SELECT is(
@@ -323,7 +394,7 @@ SELECT is(
     (SELECT string_agg(l.k || '=' || pg_temp.nomi(vendite.fn_fatture_da_conservare(
                 ARRAY(SELECT t.fattura_id FROM t_f t WHERE t.l = l.k))), ' ' ORDER BY l.k) FROM t_l l)
         || ' vuoto=' || cardinality(vendite.fn_fatture_da_conservare(NULL)),
-    'LA=FA1 LB=- LC=- LD=FD1 LE=FE1 vuoto=0',
+    'LA=FA1 LB=- LC=- LD=FD1 LE=FE1 LF=FF1 vuoto=0',
     '3) si conservano solo le fatture recuperate con soli PDF superati: non chi non ha stampe, ne'' chi ha una stampa valida o un altro fermo');
 
 SELECT is(
@@ -333,8 +404,8 @@ SELECT is(
                                           'strict $.** ? (@.key == "annulla" || @.key == "riporta_a_draft")') AS a(a))
         || ' | ' || (SELECT string_agg(k || '=' || pg_temp.codici(script.fn_check_lotto_riportabile_a_draft(lotto_id)), ' ' ORDER BY k)
                        FROM t_l),
-    'LA=annulla:true LB=annulla:false LC=annulla:false LD=riporta_a_draft:true LE=annulla:true'
-        || ' | LA=- LB=E_FATTURE_LEGAMI_FERMANO LC=E_FATTURE_PLAFOND_CONSUMATO,E_FATTURE_LEGAMI_FERMANO LD=- LE=-',
+    'LA=annulla:true LB=annulla:false LC=annulla:false LD=riporta_a_draft:true LE=annulla:true LF=annulla:true'
+        || ' | LA=- LB=E_FATTURE_LEGAMI_FERMANO LC=E_FATTURE_PLAFOND_CONSUMATO,E_FATTURE_LEGAMI_FERMANO LD=- LE=- LF=-',
     '4) annullo e ritorno in bozza sono liberi dove il solo fermo era il PDF superato, e i pulsanti lo dicono');
 
 SELECT is(
@@ -483,10 +554,54 @@ SELECT is(
     'ok | FD1=-/EMESSA/LD/righe=1 | EMESSA/APERTO/fatture=1',
     '20) la testata svuotata si riempie di nuovo e il lotto riparte');
 
+-- ============================================================
+-- 21-23) Il documento «rotto» esce dal giro di LF
+-- ============================================================
+CREATE TEMP TABLE t_esc (r jsonb);
+CREATE TEMP TABLE t_e21 AS
+SELECT pg_temp.esito_del_verbo(format(
+           'INSERT INTO t_esc SELECT vendite.fn_escludi_documento_da_giro(%s, %L, %L)',
+           pg_temp.lotto('LF'), (SELECT gruppo_key FROM t_gruppo WHERE doc = 'rotto'),
+           'pgTAP: esce per la prova')) AS e;
+
+SELECT is(
+    (SELECT e FROM t_e21)
+        || COALESCE((SELECT ' cancellate=' || (r ->> 'fatture_cancellate')
+                            || ' conservate=' || COALESCE(r ->> 'fatture_conservate', '-')
+                            || ' riemesse=' || (r ->> 'attivita_riemesse')
+                            || ' riaperti=' || (r ->> 'n_gruppi_riaperti')
+                            || '/' || ((r -> 'gruppi_riaperti')
+                                       = jsonb_build_array((SELECT gruppo_key FROM t_gruppo WHERE doc = 'sano')))
+                       FROM t_esc), ''),
+    'ok cancellate=1 conservate=1 riemesse=3 riaperti=1/true',
+    '21) il documento esce: la bozza mai stampata si cancella, quella stampata si conta a parte, l''altro documento e'' trascinato');
+
+SELECT is(
+    pg_temp.foto('LF') || ' | ' || pg_temp.foto_lotto('LF')
+        || ' | pdf=' || (SELECT count(*) FROM documenti.documenti_generati d
+                          WHERE d.id = (SELECT documento_generato_id FROM t_pdf WHERE k = 'FF1')
+                            AND d.sorgente_id = pg_temp.fattura('FF1')),
+    'FF1=-/DRAFT/-/righe=0 | DRAFT/APERTO/fatture=0 | pdf=1',
+    '22) la fattura stampata resta, vuota, fuori dal lotto e col suo PDF; l''altra non c''e'' piu''');
+
+SELECT is(
+    (SELECT string_agg(g.doc || '=' || e.stato_esecuzione, ' ' ORDER BY g.doc)
+       FROM t_gruppo g
+       JOIN vendite.fatturazione_lotti_esiti e
+         ON e.lotto_id = pg_temp.lotto('LF') AND e.gruppo_key = g.gruppo_key)
+        || ' | ' || (SELECT string_agg(pg_temp.nomi(ARRAY(
+                                SELECT jsonb_array_elements_text(e.payload -> 'fatture_ids')::bigint)), ',')
+                       FROM vendite.event_log e
+                      WHERE e.entity_type = 'LOTTO'
+                        AND e.entity_id = pg_temp.lotto('LF')
+                        AND e.event_code = 'LOTTO_TESTATE_SGANCIATE'),
+    'rotto=ESCLUSO sano=PENDING | FF1',
+    '23) il documento e'' ESCLUSO, il trascinato torna PENDING, e il giornale nomina la sola fattura uscita');
+
 SELECT is(
     COALESCE(current_setting('zeroerp.maintenance_reset_lotto_draft', true), ''),
     '',
-    '21) i verbi escono a porte chiuse');
+    '24) i verbi escono a porte chiuse');
 
 SELECT * FROM finish();
 ROLLBACK;

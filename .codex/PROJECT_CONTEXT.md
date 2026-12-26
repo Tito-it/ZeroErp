@@ -232,8 +232,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): il conto delle fatture
-  uscite vuote, le testate sganciate dal lotto, le risposte del commercialista, le prove che mancano. Il recupero dei numeri e
-  la correzione sono chiusi. Niente di bloccante. Riparte il DB. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  uscite vuote (lato DB applicato, `20261226-78`; resta il BE/FE, §1.2), le testate sganciate dal lotto, le risposte del
+  commercialista, il ricalcolo dopo il plafond. Il recupero dei numeri e la correzione sono chiusi. Niente di bloccante.
+  Riparte il BE/FE. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
