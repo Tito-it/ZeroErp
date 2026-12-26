@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: BE/FE**, con le richieste di §5. Il lato DB è chiuso: `20261226-66 … -77` e i CSV sono applicati, pgTAP verdi, doc
-rigenerata, commit (2026-12-26, §4.1).
+**Riparte: DB**, con le richieste di §6. La metà BE/FE di §5 è scritta, verificata e committata (2026-12-26, §5.1, §5.3).
+Il primo giro DB è chiuso: `20261226-66 … -77` e i CSV applicati (§4.1).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -13,8 +13,13 @@ rigenerata, commit (2026-12-26, §4.1).
 | 3b | ✅ | `/verifica-db` in una sessione nuova (2026-12-26) | §4.1 | — |
 | 3c | ✅ | l'apply, i pgTAP sul runner, la doc rigenerata, il commit (Tid, 2026-12-26) | §4.1 | — |
 | 3d | ✅ | il ritiro di `anagrafiche.fn_soggetto_ha_documento_fiscale`, `20261226-77`: applicato (Tid, 2026-12-26) | §4.1 | — |
-| 4 | BE/FE | policy, ripieghi, frasi a video, un test; il censimento dei messaggi scritti fuori dal DB | §5 | — |
-| 5 | Tid | archiviazione | — | 3, 4 |
+| 4a | ✅ | policy, ripieghi, frasi a video, test, pagine API; il censimento dei messaggi scritti fuori dal DB (2026-12-26) | §5.1, §5.2 | — |
+| 4b | ✅ | `/verifica` in una sessione nuova (2026-12-26) | §5.3 | — |
+| 4c | ✅ | il commit (2026-12-26) | §5.1 | — |
+| 4d | Tid | a video la finestra di chiusura del legame | §5.1 | — |
+| 5 | DB | i due vincoli che il DB non spiega: il conto già presente sull'istanza, il punto di prelievo occupato; la soluzione di `E_CODA_CHIAVE_ALTRUI` (non bloccante) | §6 | — |
+| 6 | BE/FE | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` | §6 | 5 |
+| 7 | Tid | archiviazione | — | 4d, 6 |
 
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
@@ -235,3 +240,64 @@ frontend (il codice generico chiede la chiave di `brief-be-fe-db-verifica-sicure
   che cosa esce dall'esclusione `ex_clienti_no_overlap_stesso_pdp` (punto di prelievo occupato dal cliente di un'altra azienda), che
   nessuna mappa del backend nomina.
 * Il censimento dei messaggi scritti fuori dal DB, nei service e nelle frasi del frontend, che nominano altre aziende.
+
+### 5.1 Fatto il 2026-12-26
+
+* Le policy rigenerate: cambiano solo i commenti di tredici codici, nessuna classe. La policy, il ripiego e la chiave del codice
+  neutro c'erano già.
+* La finestra di chiusura del legame elenca le righe che riceve: via `nascosti`, la chiave `fuori_perimetro` e il caso nello spec.
+* Riscritte `prezzi_altre_aziende` (ora la legge solo il `SUPER_ADMIN` con un'azienda di lavoro: gli si dice di togliere la scelta) e
+  `verifica_reason.senza_conto_azienda`, in italiano e in inglese, coi ripieghi dei due codici.
+* I tre motivi di `correzione_id_fiscale_reason` **restano**: `documento_fiscale` e `gerarchia_conti` arrivano solo su dati
+  visibili, `altra_azienda` solo a un processo. Le frasi sono quelle del catalogo.
+* Il ripiego di `E_CODA_CHIAVE_ALTRUI` nominava un'altra azienda, e su un codice `TECNICO` è la frase che si legge: ora è neutro.
+  ⚠️ La `soluzione` del catalogo esce lo stesso e nomina l'azienda: al DB, §6 punto 3.
+* Il test 5 di `test_soggetti_id_fiscale_immutabile_db.py` aspetta il codice neutro.
+* Le pagine `api_catalogo`, `api_soggetti`, `api_psp`, `api_conti_bancari_ruolo`.
+
+### 5.2 Il censimento dei messaggi scritti fuori dal DB (2026-12-26)
+
+Cercati: le frasi di service, ripieghi e `it.json` che nominano altre aziende o altri soggetti; gli indici `UNIQUE` ed `EXCLUDE`
+delle tabelle con la sicurezza di riga, contro le mappe dei service. I primi tre casi sono provati sul DB vero con due operatori di
+aziende diverse, in transazione annullata.
+
+| Caso | Che cosa legge l'operatore | Esito |
+| --- | --- | --- |
+| `uq_billing_instance_utility`: un cliente nuovo su un'istanza che ha già il conto di quella utility presso un'altra azienda | «L'istanza ha già il billing account di questa utility: indicarlo» | ⚠️ **rivela** il conto di altri, e chiede un gesto impossibile. Con un'altra utility la stessa chiamata risponde già col codice neutro. Al DB, §6 |
+| `ex_clienti_no_overlap_stesso_pdp`: punto di prelievo occupato dal cliente di un'altra azienda | `E_DATABASE`, 500, frase tecnica | non rivela niente, ma un caso ammesso dal modello è un guasto anonimo, anche quando il cliente è proprio. Al DB, §6 |
+| `ex_src_bancari_conto_incasso_un_solo_soggetto`, legame del ruolo | «di un altro soggetto» | non dice di chi (come D-MC-3), ma era falsa fra due ruoli dello stesso soggetto: riscritta |
+| `ex_scb_conto_incasso_un_solo_soggetto`, legame del soggetto | «di un altro soggetto» | conforme: la tabella è comune e senza sicurezza di riga |
+| codici unici su tutte le aziende (listini, offerte, contratti, reseller) | «esiste già un codice così» | conforme, come D-MC-3: né di chi, né quanti; si sceglie un altro codice |
+| domande d'iscrizione, titoli IVA di altri emittenti | nominano un'altra azienda | conforme: li legge solo chi vede la riga, o il `SUPER_ADMIN` |
+
+### 5.3 La verifica del 2026-12-26
+
+Nessun difetto di comportamento. Il test 12 di `test_conti_bancari_forma_e_legami_db.py` diventa rosso con la frase di prima.
+
+* **Completate le pagine API** che non nominavano il codice neutro, e nemmeno quello di partenza: `api_clienti` (la nascita di un
+  cliente su un'istanza che c'è già) e `api_catalogo` (la chiusura di una mappatura o di una conversione).
+  `E_SOGGETTO_RUOLI_ACCESI` ed `E_ISTANZA_PDP_CON_CLIENTE` non stanno in nessuna pagina: oggi nessuna rotta spegne un soggetto o
+  cambia il punto di prelievo di un'istanza.
+* **Al DB** la `soluzione` di `E_CODA_CHIAVE_ALTRUI` (§6 punto 3).
+* **Guide**: coerenti `architettura-permessi-e-autorizzazioni` §6.5, `distinta-dei-kit` §4.3, `gestione-conti-bancari` (che dice già
+  «due ruoli diversi, anche dello stesso soggetto»), `gestione-dei-pagamenti`, `soggetti-e-ruoli-anagrafici`.
+
+## 6. Richiesta al DB: due vincoli che il DB non spiega, e una frase
+
+Oggi parla il vincolo, e la frase la compone il backend o nessuno. Il backend non può comporla bene: non vede la riga che lo ferma, e
+chi legge il motivo completo lo decide `script.fn_motivo_fuori_perimetro`. Serve un guard davanti al vincolo, che resta come rete per le
+scritture concorrenti (la forma di `trgfn_conti_legami_guard_predefinito`).
+
+1. **Il conto già presente sull'istanza** (`uq_billing_instance_utility`). Se il conto è visibile: un codice suo, 409, che dice di
+   indicare quel conto. Altrimenti il motivo passa dalla sede unica.
+2. **Il punto di prelievo occupato** (`ex_clienti_no_overlap_stesso_pdp`). Se il cliente che lo occupa è visibile: un codice suo, 409,
+   col campo. Altrimenti la sede unica. ⚠️ `anagrafiche.fn_check_pdp_occupato` dice già a tutti sì o no: il DB verifichi se
+   è coerente con la riga 10 di §3.2, che tratta come riservato lo stesso fatto.
+
+3. **La soluzione di `E_CODA_CHIAVE_ALTRUI`** (non bloccante). Il codice è `TECNICO`: al client il messaggio lo dà il ripiego e la
+   causa non esce, ma la `soluzione` sì, ed è «Includere l'azienda nella chiave del lavoro.» (provato nel traduttore il 2026-12-26).
+   È un'istruzione per chi sviluppa, e lascia capire che c'entra un'altra azienda. Serve una soluzione per chi legge, per esempio
+   «Segnalare l'errore al supporto.»; l'istruzione tecnica sta già nella nota del codice.
+
+**Cambia per primo il DB.** Coi guard il codice arriva da sé. Poi il BE rigenera le policy, scrive i ripieghi, toglie la voce
+`uq_billing_instance_utility` da `clienti_service.py` e adegua il suo test in `test_clienti_service.py` e la riga di `api_clienti.md`.

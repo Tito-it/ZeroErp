@@ -121,6 +121,8 @@ una scelta che non aveva effetto.
 | `E_BA_ADMIN_GLOBALE_VIETATO` | 403 | Creazione BA senza un emittente fiscale di lavoro (super admin in «Tutti gli emittenti») con emittenti presenti: scegliere l'emittente in alto |
 | `E_ANAG_DUPLICATO` | 409 | Esiste già un cliente per il billing account (`uq_clienti_billing_account`, dal 2026-10-08: un cliente per BA, un'istanza ha tanti clienti quanti BA) |
 | `E_ANAG_DUPLICATO` | 409 | Istanza pre-esistente la cui utility ha già il suo billing account, senza indicarlo (`uq_billing_instance_utility`): il cliente si aggancia a quel BA, passandone l'id |
+| `E_ISTANZA_EMITTENTI_DIVERSI` / `E_ISTANZA_FITTIZIA_PIU_UTILITY` | 409 | Istanza pre-esistente che ha già un billing account di un'altra azienda, oppure istanza fittizia che ne ha già uno di un'altra utility. Solo se chi agisce vede quel billing account |
+| `E_MODIFICA_RISERVATA_AMMINISTRATORE` | 403 | Gli stessi due casi, quando il billing account è di un'azienda che chi agisce non vede: il messaggio non lo dice ([permessi §6.5](/guide/architettura-permessi-e-autorizzazioni), dal 2026-12-26). Il `SUPER_ADMIN` legge i codici sopra |
 | `E_ANAG_VALIDAZIONE` | 400 | Billing account pre-esistente di un'altra istanza o di un'altra utility: la coppia istanza+utility è l'identità del BA |
 | `E_UTILITY_NON_GESTITA` | 400 | L'azienda a cui nasce legato il billing account non gestisce l'utility (`fk_emittenti_fiscali_ba_utility_gestita`, campo `utility_id`; dal 2026-11-29) |
 

@@ -17,7 +17,6 @@
 //  2) la lettura va al legame e alla data della chiamata in sospeso
 //  3) prezzi spariti: conferma senza dichiarazione, frase propria
 //  4) finche' la lettura non arriva, la conferma e' spenta
-//  5) un prezzo fuori perimetro si dice, senza i suoi dati
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { defineComponent } from 'vue'
@@ -47,7 +46,7 @@ function prezzo(extra) {
   return {
     riga_id: 1, listino_versione_id: 3, listino_id: 2, listino_codice: 'LIST1', codice_versione: 'V1',
     stato_visibile: 'FINITA', valido_dal: '2026-09-01', valido_al: null, prezzo: '11', importo_per_kit: '22',
-    attivo: true, nel_perimetro: true, esito: 'CHIUDE',
+    attivo: true, esito: 'CHIUDE',
     ...extra,
   }
 }
@@ -98,16 +97,5 @@ describe('ChiusuraLegamePrezziDialog', () => {
     risposta = new Promise(() => {})
     const wrapper = await montaDialog()
     expect(wrapper.findComponent(CorniceFinta).props('saveDisabled')).toBe(true)
-  })
-
-  it('5) un prezzo fuori perimetro si dice, senza i suoi dati', async () => {
-    risposta = prezzi([
-      prezzo(),
-      prezzo({ riga_id: null, listino_codice: null, codice_versione: null, nel_perimetro: false }),
-    ])
-    const wrapper = await montaDialog()
-    const voci = wrapper.findAll('li')
-    expect(voci).toHaveLength(2)
-    expect(voci[1].text()).not.toContain('null')
   })
 })

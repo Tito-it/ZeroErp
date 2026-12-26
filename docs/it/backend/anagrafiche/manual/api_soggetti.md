@@ -368,7 +368,7 @@ sono `null`: la natura si completa con la PATCH (§4).
 | `nature_proponibili` | object[] | Ogni natura di dettaglio col suo esito, da `anagrafiche.fn_nature_proponibili_soggetto` (la stessa check del guard): `tipo_soggetto_dettaglio_id`, `ammessa`, `motivo_codice` (il primo), `motivi` (tutti, nella forma di §13). Il frontend mostra la tendina da questa lista, le non ammesse spente col motivo. |
 | `non_editable_fields` | string[] | Lista dei campi anagrafici NON modificabili nello stato corrente (es. `["codice_fiscale", "partita_iva", "stato_id"]`), dal DB (`dbops.fn_non_editable_fields`). Il frontend spegne CF, P.IVA e stato da questa lista. Vuoto = niente bloccato. |
 | `can_elimina_dati_societari` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Elimina i dati societari»: il primo motivo di `anagrafiche.fn_check_elimina_dati_societari` (es. `E_DATI_SOCIETARI_NON_ELIMINABILI`). ⚠️ `true` anche quando non c'è niente da eliminare: il gesto si mostra solo con `dati_societari` valorizzato. |
-| `can_correggere_id_fiscale` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | La finestra di correzione dell'identificativo fiscale (dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_correzione_id_fiscale` (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE`, `_ALTRA_AZIENDA`, `_GERARCHIA_CONTI`). È la **frase** che il form mostra sotto i tre campi spenti; **quali** campi sono spenti lo dice `non_editable_fields` (un campo vuoto si riempie anche a finestra chiusa, e senza il livello `TUTTO` i campi sono spenti senza un motivo qui). |
+| `can_correggere_id_fiscale` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | La finestra di correzione dell'identificativo fiscale (dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_correzione_id_fiscale` (`E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE` o `_GERARCHIA_CONTI` se il documento o il conto è nel perimetro di chi agisce; altrimenti il generico `E_MODIFICA_RISERVATA_AMMINISTRATORE`, chiave `common.azione_reason.riservata_amministratore`). È la **frase** che il form mostra sotto i tre campi spenti; **quali** campi sono spenti lo dice `non_editable_fields` (un campo vuoto si riempie anche a finestra chiusa, e senza il livello `TUTTO` i campi sono spenti senza un motivo qui). |
 | `can_verifica_soggetto` (+ `_reason`, `_reason_key`, `_dettaglio`) | bool + terna | «Verifica» (§15, dal 2026-12-08): il primo motivo di `anagrafiche.fn_check_verifica_soggetto` (`E_SOGGETTO_VERIFICA_FUORI_AZIENDA`: l'azienda di chi agisce non ha un conto del soggetto). Il livello `TUTTO` sul cliente la check non lo giudica: lo applica il verbo, e il frontend nasconde il gesto senza. Ha senso solo con `da_verificare` vero. |
 
 > **Nota**: questi campi sono backend-driven per evitare drift della
@@ -478,7 +478,7 @@ obbligatorio scoperto è rifiutato col codice del layer.
 | `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` | 409 | — (chiudere prima il titolo in vigore) |
 | `E_SOGGETTO_ID_FISCALE_IMMUTABILE` | 409 | `codice_fiscale` / `partita_iva` / `stato_id`: valore già scritto, e chi agisce non può correggerlo (né `SUPER_ADMIN` né livello `TUTTO` dentro la finestra), oppure lo svuota |
 | `E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE` / `_GERARCHIA_CONTI` | 409 | La colonna: la finestra di correzione è chiusa, col suo motivo |
-| `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA` | 403 | La colonna: il soggetto non è solo dell'azienda di chi agisce |
+| `E_MODIFICA_RISERVATA_AMMINISTRATORE` | 403 | La colonna: la finestra è chiusa per un dato che chi agisce non vede, e il messaggio non dice quale. Prende il posto di `E_SOGGETTO_ID_FISCALE_ALTRA_AZIENDA`, che un operatore non legge più (dal 2026-12-26) |
 
 ### Risposta (200)
 
@@ -1555,7 +1555,7 @@ I motivi possibili, nell'ordine in cui la funzione li valuta:
 | Codice | Quando |
 |---|---|
 | `E_CAMBIO_NATURA_ALTRA_MACRO_TIPOLOGIA` | La natura proposta è di un'altra macro-tipologia (da solo) |
-| `E_CAMBIO_NATURA_CON_DOCUMENTI` | L'identità fiscale cambia (la P.IVA nasce o sparisce) e il soggetto è in un documento, in qualunque ruolo |
+| `E_CAMBIO_NATURA_CON_DOCUMENTI` | L'identità fiscale cambia (la P.IVA nasce o sparisce) e il soggetto è in un documento, in qualunque ruolo. Nomina il primo documento che chi agisce vede |
 | `E_CAMBIO_NATURA_PIVA_NON_APPLICABILE` | P.IVA proposta su una natura che non ne ha |
 | `E_CLIENTE_PA_NON_AMMESSO` · `E_SPLIT_PAYMENT_NON_AMMESSO` | Flag proposto a `S` dove la natura non lo ammette |
 | `E_TIPO_SOGGETTO_CON_TITOLI_IVA_NON_AMMESSI` | Titoli IVA vigenti, visibili a chi agisce, non ammessi dalla natura nuova |
@@ -1564,7 +1564,7 @@ I motivi possibili, nell'ordine in cui la funzione li valuta:
 | `E_CAMBIO_NATURA_INDIRIZZI_NON_AMMESSI` | Indirizzi di un tipo che la natura nuova non ammette |
 | `E_CAMBIO_NATURA_INDIRIZZI_RUOLO_NON_AMMESSI` | Indirizzi di un ruolo del soggetto, di un tipo che la natura nuova non ammette: si eliminano dal ruolo prima (`dettaglio.indirizzi` quanti, `dettaglio.ruolo` il ruolo). Se il ruolo è di un'azienda che chi agisce non vede, lo legge solo il `SUPER_ADMIN` |
 | `E_CAMBIO_NATURA_RUOLI_NON_AMMESSI` | Un ruolo del soggetto, acceso o spento, non ammette la natura nuova: la regola della nascita del ruolo (`anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo`, la matrice e il privato). Morde dentro la stessa macro-tipologia: la ditta individuale reseller che diventa privato. `dettaglio.ruoli` quanti, `dettaglio.ruolo` il primo; campo `tipo_soggetto_dettaglio_id`, quindi la natura resta spenta (D-R-34 di brief-db-reseller, 2026-12-20) |
-| `E_MODIFICA_RISERVATA_AMMINISTRATORE` | Al posto dei due motivi su titoli IVA e indirizzi dei ruoli, quando il dato è di un'azienda che chi agisce non vede e chi agisce non è `SUPER_ADMIN`. È generico di proposito: niente tipo, ruolo né quantità, `valori` vuoto, `dettaglio` col solo `campo`. Sta in coda ed esce una volta sola; sul PATCH è un 403 (`script.fn_motivo_fuori_perimetro`, D-VS-14 di brief-be-fe-db-verifica-sicurezza-2026-12, 2026-12-26) |
+| `E_MODIFICA_RISERVATA_AMMINISTRATORE` | Al posto dei motivi su documenti, ruoli, titoli IVA e indirizzi dei ruoli, quando il dato è di un'azienda che chi agisce non vede e chi agisce non è `SUPER_ADMIN`. È generico di proposito: niente tipo, ruolo né quantità, `valori` vuoto, `dettaglio` col solo `campo`. Sta in coda ed esce una volta sola; sul PATCH è un 403 (`script.fn_motivo_fuori_perimetro`, D-VS-14 di brief-be-fe-db-verifica-sicurezza-2026-12, 2026-12-26) |
 
 Il cambio **non pulisce niente**: i motivi si tolgono a mano. Forma giuridica, sesso e indirizzi
 obbligatori non sono motivi: li giudicano i guard sullo stato finale, al PATCH.
@@ -1647,7 +1647,7 @@ il drawer del cliente lo **propone** dopo aver creato un cliente su un soggetto 
 | Codice | HTTP | Quando |
 |---|---|---|
 | `E_ANAG_NOT_FOUND` | 404 | Soggetto inesistente |
-| `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` | 403 | L'azienda di chi agisce non ha un conto del soggetto: lo verifica l'azienda che lo serve (il motivo di `fn_check_verifica_soggetto`, la terna `can_verifica_soggetto_*` del dettaglio) |
+| `E_SOGGETTO_VERIFICA_FUORI_AZIENDA` | 403 | L'azienda di chi agisce non ha un conto del soggetto: da qui non si verifica (il motivo di `fn_check_verifica_soggetto`, la terna `can_verifica_soggetto_*` del dettaglio) |
 
 ### Esempio
 
