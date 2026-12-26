@@ -7,7 +7,7 @@
 --   script.fn_check_legame_distinta_chiudibile, il guard della distinta e la porta
 --   del guard d'immutabilita' dei prezzi).
 --
--- Elenco test (plan 21):
+-- Elenco test (plan 33: 1-31, 4-bis e 17-bis):
 --  1) il lettore: L1 chiuso a ieri tocca due prezzi, uno CHIUDE (versione ATTIVA) e
 --     uno TOGLIE (bozza che comincia dopo)
 --  2) la check su L1 a ieri: nessun motivo
@@ -35,6 +35,19 @@
 -- 18) L4 senza prezzi: il verbo chiude senza conferma (0 chiusi, 0 tolti)
 -- 19) legame inesistente -> E_BOM_LEGAME_NOT_FOUND
 -- 20) senza permesso (utente senza veste) -> E_PERMESSO_NEGATO
+--   IL SUPER_ADMIN CHE HA SCELTO MIA (D-MC-4: legge e chiude i prezzi di tutte le aziende)
+-- 21) l'operatore MIA su L6 legge il solo prezzo suo, con la sua azienda
+-- 22) ... e il conteggio dei prezzi che non legge e' 2
+-- 23) il SUPER_ADMIN su L6 legge i tre prezzi, ognuno con la sua azienda
+-- 24) ... e il conteggio e' 0
+-- 25) la check su L6: nessun motivo
+-- 26) il verbo con la conferma dei soli prezzi MIEI -> E_BOM_CHIUSURA_CON_PREZZI
+-- 27) UPDATE diretto su L6 -> E_BOM_CHIUSURA_CON_PREZZI, non il motivo generico
+-- 28) il verbo con la conferma di tutti: due chiusi, uno tolto
+-- 29) dopo: i due prezzi finiscono ieri, quello della bozza altrui non c'e' piu'
+-- 30) L7 ha un prezzo ALTRUI che comincia fra trenta giorni ->
+--     E_BOM_CHIUSURA_PRIMA_DEI_PREZZI, con quella data
+-- 31) nessuno in sessione (un processo): E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE
 --
 -- Scopo:
 --  - un prezzo bundle sta dentro il periodo del suo legame (FK temporale): chiudendo
@@ -94,7 +107,7 @@ CREATE TEMP TABLE tmp_cl_art AS
 SELECT v.s, dbops.fn_pgtap_crea_articolo('PGTAP-CLP-' || v.s,
          p_listino_tipologia_id => (SELECT tipologia_id FROM tmp_cl_l_altrui),
          p_is_composito         => v.s = 'K') AS id
-  FROM (VALUES ('K'), ('F1'), ('F2'), ('F3'), ('F4'), ('F5'), ('S')) v(s);
+  FROM (VALUES ('K'), ('F1'), ('F2'), ('F3'), ('F4'), ('F5'), ('F6'), ('F7'), ('S')) v(s);
 
 CREATE OR REPLACE FUNCTION pg_temp.art(p text) RETURNS uuid LANGUAGE sql STABLE AS
 $fx$ SELECT id FROM tmp_cl_art WHERE s = p $fx$;
@@ -103,7 +116,7 @@ CREATE TEMP TABLE tmp_cl_leg AS
 WITH ins AS (
   INSERT INTO catalogo.articoli_componenti (prodotto_id, componente_id, coeff_qta, valido_dal)
   SELECT pg_temp.art('K'), pg_temp.art(v.f), 2, pg_temp.oggi() - 100
-    FROM (VALUES ('F1'), ('F2'), ('F3'), ('F4'), ('F5')) v(f)
+    FROM (VALUES ('F1'), ('F2'), ('F3'), ('F4'), ('F5'), ('F6'), ('F7')) v(f)
   RETURNING id, componente_id)
 SELECT 'L' || substr(a.s, 2) AS l, ins.id
   FROM ins JOIN tmp_cl_art a ON a.id = ins.componente_id;
@@ -144,8 +157,15 @@ BEGIN
     v := pg_temp.versione((SELECT listino_id FROM tmp_cl_l_altrui), 'PGTAP_ALT', pg_temp.oggi() - 50);
     INSERT INTO tmp_cl_pr VALUES ('P_ALT_L3', pg_temp.prezzo(v, 'L3', pg_temp.oggi() - 50, 7));
     INSERT INTO tmp_cl_pr VALUES ('P_ALT_L5', pg_temp.prezzo(v, 'L5', pg_temp.oggi() - 50, 7));
+    INSERT INTO tmp_cl_pr VALUES ('P_ALT_L6', pg_temp.prezzo(v, 'L6', pg_temp.oggi() - 50, 7));
+    INSERT INTO tmp_cl_pr VALUES ('P_ALT_L7', pg_temp.prezzo(v, 'L7', pg_temp.oggi() + 30, 7));
     PERFORM vendite.fn_attiva_versione_listino(v);
     INSERT INTO tmp_cl_ver VALUES ('ALT', v);
+
+    -- La bozza ALTRUI, fra sessanta giorni.
+    v := pg_temp.versione((SELECT listino_id FROM tmp_cl_l_altrui), 'PGTAP_ALB', pg_temp.oggi() + 60);
+    INSERT INTO tmp_cl_pr VALUES ('P_ALB_L6', pg_temp.prezzo(v, 'L6', pg_temp.oggi() + 60, 9));
+    INSERT INTO tmp_cl_ver VALUES ('ALB', v);
 END $fx$;
 
 -- ============================================================
@@ -159,7 +179,7 @@ END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(22);
+SELECT plan(33);
 
 CREATE TEMP TABLE tmp_cl_l_mio AS
 SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT u FROM tmp_cl_u), 'legame mio',
@@ -173,6 +193,7 @@ BEGIN
     INSERT INTO tmp_cl_pr VALUES ('P_ATT_L1', pg_temp.prezzo(v, 'L1', pg_temp.oggi() - 50, 11));
     INSERT INTO tmp_cl_pr VALUES ('P_ATT_L2', pg_temp.prezzo(v, 'L2', pg_temp.oggi() + 30, 13));
     INSERT INTO tmp_cl_pr VALUES ('P_ATT_L5', pg_temp.prezzo(v, 'L5', pg_temp.oggi() + 30, 13));
+    INSERT INTO tmp_cl_pr VALUES ('P_ATT_L6', pg_temp.prezzo(v, 'L6', pg_temp.oggi() - 50, 13));
     PERFORM vendite.fn_attiva_versione_listino(v);
     INSERT INTO tmp_cl_ver VALUES ('ATT', v);
 
@@ -359,13 +380,125 @@ SELECT throws_like(
     pg_temp.msg('E_BOM_LEGAME_NOT_FOUND'),
     '19) legame inesistente: E_BOM_LEGAME_NOT_FOUND');
 
--- 20 (per ultimo: cambia il contesto)
+-- 20 (cambia il contesto)
 SELECT set_config('app.current_user_id', '999999999', true);
 SELECT throws_like(
     format('SELECT * FROM catalogo.fn_chiudi_legame_distinta(%L, %L)',
            pg_temp.leg('L4'), pg_temp.oggi()),
     pg_temp.msg('E_PERMESSO_NEGATO'),
     '20) senza permesso: E_PERMESSO_NEGATO');
+
+-- ============================================================
+-- Il SUPER_ADMIN che ha scelto MIA come azienda di lavoro.
+-- ============================================================
+
+-- Scopo: il codice con cui il verbo risponde, NULL se passa.
+CREATE OR REPLACE FUNCTION pg_temp.chiude(p_l text, p_conferma integer) RETURNS text
+LANGUAGE sql AS $fx$
+    SELECT dbops.fn_pgtap_codice_errore(
+        format('SELECT * FROM catalogo.fn_chiudi_legame_distinta(%L, %L, %s)',
+               pg_temp.leg(p_l), pg_temp.oggi() - 1, p_conferma))
+$fx$;
+CREATE OR REPLACE FUNCTION pg_temp.azienda(p_lato text) RETURNS text LANGUAGE sql STABLE AS $fx$
+    SELECT s.ragione_sociale_completa
+      FROM tmp_cl_mondi m
+      JOIN anagrafiche.emittenti_fiscali ef ON ef.id = m.emittente_fiscale_id
+      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
+      JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+     WHERE m.lato = p_lato
+$fx$;
+
+DO $ctx$
+BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore(
+        (SELECT auth_user_id FROM tmp_cl_mondi WHERE lato = 'MIA'));
+END $ctx$;
+
+-- 21
+SELECT results_eq(
+    $q$ SELECT riga_id, nel_perimetro, emittente_ragione_sociale::text
+          FROM vendite.fn_prezzi_legame_oltre_la_fine(pg_temp.leg('L6'), pg_temp.oggi() - 1) $q$,
+    $q$ VALUES (pg_temp.pr('P_ATT_L6'), true, pg_temp.azienda('MIA')) $q$,
+    '21) l''operatore legge il solo prezzo suo, con la sua azienda');
+
+-- 22
+SELECT is(vendite.fn_prezzi_legame_fuori_perimetro_conta(pg_temp.leg('L6'), pg_temp.oggi() - 1), 2,
+          '22) ... e i prezzi che non legge sono due');
+
+DO $ctx$
+BEGIN
+    PERFORM dbops.fn_pgtap_entra_come_super_admin('legame di tutti');
+    PERFORM set_config('app.current_emittente_id',
+                       (SELECT emittente_fiscale_id::text FROM tmp_cl_mondi WHERE lato = 'MIA'), true);
+END $ctx$;
+
+-- 23
+SELECT results_eq(
+    $q$ SELECT riga_id, esito, nel_perimetro, emittente_ragione_sociale::text
+          FROM vendite.fn_prezzi_legame_oltre_la_fine(pg_temp.leg('L6'), pg_temp.oggi() - 1)
+         ORDER BY riga_id $q$,
+    $q$ SELECT * FROM (VALUES
+            (pg_temp.pr('P_ATT_L6'), 'CHIUDE', true,  pg_temp.azienda('MIA')),
+            (pg_temp.pr('P_ALT_L6'), 'CHIUDE', false, pg_temp.azienda('ALTRUI')),
+            (pg_temp.pr('P_ALB_L6'), 'TOGLIE', false, pg_temp.azienda('ALTRUI'))) v(id, e, p, a)
+         ORDER BY id $q$,
+    '23) il SUPER_ADMIN legge i prezzi di tutte le aziende, ognuno con la sua');
+
+-- 24
+SELECT is(vendite.fn_prezzi_legame_fuori_perimetro_conta(pg_temp.leg('L6'), pg_temp.oggi() - 1), 0,
+          '24) ... e non ne resta nessuno fuori');
+
+-- 25
+SELECT is(script.fn_check_legame_distinta_chiudibile(pg_temp.leg('L6'), pg_temp.oggi() - 1),
+          '[]'::jsonb,
+          '25) la check su L6: nessun motivo che vieta');
+
+-- 26
+SELECT is(pg_temp.chiude('L6', 1), 'E_BOM_CHIUSURA_CON_PREZZI',
+          '26) la conferma dei soli prezzi dell''azienda di lavoro non basta');
+
+-- 27
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+        format('UPDATE catalogo.articoli_componenti SET valido_al = %L WHERE id = %L',
+               pg_temp.oggi() - 1, pg_temp.leg('L6'))),
+    'E_BOM_CHIUSURA_CON_PREZZI',
+    '27) UPDATE diretto su L6: l''avviso, non un motivo che vieta');
+
+-- 28
+SELECT results_eq(
+    format('SELECT prezzi_chiusi, prezzi_tolti FROM catalogo.fn_chiudi_legame_distinta(%L, %L, 3)',
+           pg_temp.leg('L6'), pg_temp.oggi() - 1),
+    $q$ VALUES (2, 1) $q$,
+    '28) con la conferma di tutti: due prezzi chiusi, uno tolto');
+
+-- 29 (senza azienda scelta, per rileggere anche le righe ALTRUI)
+SELECT set_config('app.current_emittente_id', '', true);
+SELECT results_eq(
+    $q$ SELECT id, valido_al FROM vendite.listini_righe_componenti
+         WHERE articolo_componente_id = pg_temp.leg('L6') ORDER BY id $q$,
+    $q$ SELECT * FROM (VALUES (pg_temp.pr('P_ALT_L6'), pg_temp.oggi() - 1),
+                              (pg_temp.pr('P_ATT_L6'), pg_temp.oggi() - 1)) v(id, al) ORDER BY id $q$,
+    '29) i due prezzi finiscono ieri, quello della bozza altrui non c''e'' piu''');
+SELECT set_config('app.current_emittente_id',
+                  (SELECT emittente_fiscale_id::text FROM tmp_cl_mondi WHERE lato = 'MIA'), true);
+
+-- 30
+SELECT is(
+    pg_temp.chiude('L7', 1) || ' '
+        || (script.fn_check_legame_distinta_chiudibile(pg_temp.leg('L7'), pg_temp.oggi() - 1)
+              -> 0 #>> '{dettaglio,valido_al_min}'),
+    'E_BOM_CHIUSURA_PRIMA_DEI_PREZZI ' || (pg_temp.oggi() + 30)::text,
+    '30) un prezzo altrui che comincia dopo: la prima fine ammessa');
+
+-- 31 (per ultimo: nessuna sessione)
+SELECT set_config('app.current_emittente_id', '', true),
+       set_config('app.ruolo_applicativo', '', true),
+       set_config('app.current_user_id', '', true);
+SELECT is(
+    script.fn_check_legame_distinta_chiudibile(pg_temp.leg('L3'), pg_temp.oggi() - 1) -> 0 ->> 'codice',
+    'E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE',
+    '31) un processo legge il motivo completo');
 
 SELECT * FROM finish();
 ROLLBACK;

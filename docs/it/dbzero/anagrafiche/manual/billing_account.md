@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.billing_account`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -25,6 +25,7 @@
 > * [anagrafiche.trgfn_billing_account_guard_admin_globale](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_admin_globale) — serve un'azienda su cui scrivere
 > * [script.trgfn_prevent_modification_generic](/dbzero/script/funzioni/trgfn_prevent_modification_generic) — il rifiuto della cancellazione
 > * [anagrafiche.fn_guard_istanza_ha_ba](/dbzero/anagrafiche/funzioni/fn_guard_istanza_ha_ba) — un'istanza non nasce senza billing account
+> * [anagrafiche.fn_guard_istanza_conto_gia_presente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_conto_gia_presente) — un solo billing account per istanza e utility
 > * [anagrafiche.fn_assegna_reseller_billing_account](/dbzero/anagrafiche/funzioni/fn_assegna_reseller_billing_account) — il reseller dato a una famiglia intera
 > * [anagrafiche.fn_guard_albero_ba_reseller](/dbzero/anagrafiche/funzioni/fn_guard_albero_ba_reseller) — padre e figli con lo stesso reseller
 > * [anagrafiche.fn_check_ba_reseller_modificabile](/dbzero/anagrafiche/funzioni/fn_check_ba_reseller_modificabile) — il reseller si cambia finché non ci sono documenti
@@ -48,7 +49,8 @@ il cliente stesso nominano un billing account: è il punto in cui l'anagrafica i
 
 ### ⭐ Una coppia (istanza, utility), un billing account, per sempre
 
-Per ogni coppia (istanza, utility) c'è al massimo un billing account (`uq_billing_instance_utility`), e la
+Per ogni coppia (istanza, utility) c'è al massimo un billing account (`uq_billing_instance_utility`; chi ne
+crea un secondo legge quale c'è già, `E_ISTANZA_CONTO_GIA_PRESENTE`), e la
 coppia non cambia dopo la nascita: istanza, ruolo e utility sono bloccati (`E_BA_ISTANZA_IMMUTABILE`), come
 il codice (`E_CODICE_NON_MODIFICABILE`). Un billing account non si sposta: se il rapporto cambia davvero, ne
 nasce un altro.
@@ -197,6 +199,8 @@ reseller ha due billing account.
 * `E_BA_ISTANZA_IMMUTABILE`, `E_CODICE_NON_MODIFICABILE`, `E_CANALE_ORIGINE_IMMUTABILE` — si cambia una colonna
   bloccata (la coppia o il ruolo, il codice, il canale).
 * `E_BA_NON_SI_CANCELLA` — si cancella un billing account: il cliente si annulla.
+* `E_ISTANZA_CONTO_GIA_PRESENTE` — l'istanza ha già il billing account di quella utility; `E_MODIFICA_RISERVATA_AMMINISTRATORE` se
+  è di un'azienda che chi agisce non vede.
 * `E_ISTANZA_SENZA_BA` — al commit, un'istanza è nata senza billing account.
 * `E_PARENT_CON_PADRE`, `E_PARENT_HA_FIGLI`, `E_PARENT_SECONDO_PADRE`, `E_DISSOCIAZIONE_PARENT_CON_ATTIVITA` —
   il conto padre (dal guard del padre).

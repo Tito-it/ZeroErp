@@ -2,8 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte: DB**, prima con §7 (classe B: il `SUPER_ADMIN` non può chiudere un legame di distinta), poi con §6. La metà BE/FE di §5 è scritta, verificata e committata (2026-12-26, §5.1, §5.3).
-Il primo giro DB è chiuso: `20261226-66 … -77` e i CSV applicati (§4.1).
+**Riparte: il BE/FE** con §8.4 (più §7.3 e §7.4). Il lato DB di §6 e §7 è chiuso: `20261226-85 … -88` e i due CSV sono
+applicati (Tid, 2026-12-26; §8).
+I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e il BE/FE di §5.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -17,12 +18,14 @@ Il primo giro DB è chiuso: `20261226-66 … -77` e i CSV applicati (§4.1).
 | 4b | ✅ | `/verifica` in una sessione nuova (2026-12-26) | §5.3 | — |
 | 4c | ✅ | il commit (2026-12-26) | §5.1 | — |
 | 4d | ✅ | a video la chiusura di un legame: la finestra non si raggiunge, il rimedio della frase è impossibile. D-MC-4 decisa (Tid, 2026-12-26) | §7 | — |
-| 5a | DB | il `SUPER_ADMIN` chiude un legame coi prezzi di tutti gli emittenti, restando sul suo | §7.2 | — |
-| 5b | BE/FE | la finestra dice l'emittente di ogni prezzo; via la frase col rimedio impossibile | §7.3 | 5a |
+| 5a | ✅ | il `SUPER_ADMIN` chiude un legame coi prezzi di tutti gli emittenti, restando sul suo: scritto e provato (2026-12-26) | §8.1 | — |
+| 5 | ✅ | i due vincoli che il DB non spiegava, la soluzione di `E_CODA_CHIAVE_ALTRUI`: scritti e provati (2026-12-26) | §8.2 | — |
+| 5-bis | ✅ | `/verifica-db` in una sessione nuova (2026-12-26) | §8.5 | — |
+| 5-ter | ✅ | l'apply, i pgTAP sul runner, la doc rigenerata, il commit (Tid, 2026-12-26) | §8 | — |
+| 5b | BE/FE | la finestra dice l'emittente di ogni prezzo; via la frase col rimedio impossibile | §7.3, §8.4 | — |
 | 5c | Tid | a video la finestra | §7.3 | 5b |
 | 5d | BE/FE | il rimedio di `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI`: provare quale funziona | §7.4 | — |
-| 5 | DB | i due vincoli che il DB non spiega: il conto già presente sull'istanza, il punto di prelievo occupato; la soluzione di `E_CODA_CHIAVE_ALTRUI` (non bloccante) | §6 | — |
-| 6 | BE/FE | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` | §6 | 5 |
+| 6 | BE/FE | policy e ripieghi dei codici nuovi; via la voce `uq_billing_instance_utility` da `clienti_service.py` | §8.4 | — |
 | 7 | Tid | archiviazione | — | 5c, 5d, 6 |
 
 **Decisioni aperte di Tid:** nessuna.
@@ -290,6 +293,8 @@ Nessun difetto di comportamento. Il test 12 di `test_conti_bancari_forma_e_legam
 
 ## 6. Richiesta al DB: due vincoli che il DB non spiega, e una frase
 
+⚠️ Fatta il 2026-12-26: l'esito è in §8.2.
+
 Oggi parla il vincolo, e la frase la compone il backend o nessuno. Il backend non può comporla bene: non vede la riga che lo ferma, e
 chi legge il motivo completo lo decide `script.fn_motivo_fuori_perimetro`. Serve un guard davanti al vincolo, che resta come rete per le
 scritture concorrenti (la forma di `trgfn_conti_legami_guard_predefinito`).
@@ -332,6 +337,8 @@ legame resterebbe senza un modo per chiuderlo).
 
 ### 7.2 Richiesta al DB
 
+⚠️ Fatta il 2026-12-26: l'esito è in §8.1.
+
 1. **La lettura** (`vendite.fn_prezzi_legame_oltre_la_fine`): al `SUPER_ADMIN` rende le righe di tutti i listini, qualunque sia la
    scelta. In più l'emittente di ogni listino, da mostrare: id e ragione sociale, dalla sede che il DB usa già per il nome. Il codice del listino
    non basta a distinguerli. `nel_perimetro`, oggi sempre vero, torni a dire se la riga è dell'emittente scelto, oppure si ritiri: lo
@@ -360,3 +367,98 @@ legame resterebbe senza un modo per chiuderlo).
 `E_CAMBIO_NATURA_TITOLI_ALTRI_EMITTENTI` dice anch'esso di togliere la scelta, e anche `anagrafiche.soggetti` ha il cancello. Qui
 forse basta un rimedio diverso: scegliere l'emittente che ha il titolo, chiuderlo, tornare indietro. **Non provato**: il BE/FE lo prova, e
 se funziona scrive qui la frase da chiedere al DB (e corregge `titoli_iva_altri_emittenti`); se non funziona, è un caso da portare a Tid.
+
+## 8. Il secondo giro DB (2026-12-26): applicato
+
+- [x] quattro changeSet, due CSV, quattro pgTAP adeguati, le pagine e le guide (2026-12-26)
+- [x] prova come `zeroerp_app` su un clone dello scratch in un cluster temporaneo (2026-12-26)
+- [x] `/verifica-db`, in una sessione nuova (2026-12-26): esito in §8.5
+- [x] apply su dbdev, pgTAP verdi sul runner, doc rigenerata, commit (Tid, 2026-12-26)
+- [ ] il BE/FE (§8.4)
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `vendite/…-85` | la lettura dei prezzi del legame: al `SUPER_ADMIN` tutti i listini, con l'azienda di ognuno; il conteggio per differenza |
+| `anagrafiche/…-86` | il guard del conto già presente sull'istanza, `E_ISTANZA_CONTO_GIA_PRESENTE` |
+| `anagrafiche/…-87` | il guard del punto di prelievo occupato, `E_PDP_OCCUPATO` |
+| `script/…-88` | i `COMMENT` della check, del verbo e del guard della distinta, e della sede unica |
+
+CSV: due codici nuovi (messaggi 1779 e 1780), la causa e la soluzione di `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, la soluzione di
+`E_CODA_CHIAVE_ALTRUI`.
+
+### 8.1 La distinta (§7.2)
+
+* **La condizione sta in un posto solo**, la lettura: il conteggio è «tutti i prezzi meno quelli letti». Check, guard e verbo non
+  cambiano, perché leggono da lì.
+* **`nel_perimetro` torna a dire il vero** e non si ritira (`linee-guida-sql` §5f: una `RETURNS TABLE` non perde colonne): è falso
+  sulle righe che il `SUPER_ADMIN` legge oltre la sua azienda. Le colonne nuove sono in coda: `emittente_soggetto_ruolo_id` e
+  `emittente_ragione_sociale`. Le righe della sua azienda escono per prime.
+* **`E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE` resta**, per una sessione senza veste. La soluzione non parla più della scelta
+  dell'azienda.
+* Nessun trigger e nessuna policy ferma la scrittura sui prezzi dell'altra azienda: provato, chiusura e cancellazione in bozza.
+
+### 8.2 I due vincoli e la frase (§6)
+
+* **Il conto già presente**: campo `istanza_utility_id`; la frase porta il codice dell'istanza e quello del conto da indicare. Parla
+  **dopo** il controllo del soggetto: su un'istanza di un altro soggetto quel conto non è da indicare.
+* **Il punto occupato**: scatta quando il cliente nasce, cambia punto o cambia periodo. Il campo è `istanza_utility_id`; se cambia solo
+  il periodo, `data_attivazione` o `data_chiusura`. La frase porta il punto e il conto del cliente. ⚠️ Anche un secondo cliente sullo
+  stesso conto, se i periodi si toccano (corretto dalla verifica, §8.5): `uq_clienti_billing_account` resta dove non c'è un punto.
+* **`anagrafiche.fn_check_pdp_occupato` è coerente** con la riga 10 di §3.2: nel database non la chiama nessuno e il backend la nomina
+  solo in un commento. Il suo `COMMENT` ora dice che anche il solo sì è riservato.
+* **I due vincoli restano**, per due scritture contemporanee: in quel caso esce ancora l'errore del vincolo.
+* **`E_CODA_CHIAVE_ALTRUI`**: «Segnalare l'errore al supporto.»
+
+### 8.3 Le prove
+
+* I tre pgTAP adeguati, come `zeroerp_app`: `catalogo/test-chiudi-legame-con-prezzi-v1` 33 su 33 (11 casi nuovi),
+  `anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1` 16 su 16, `rls/test-rls-rifiuti-altra-azienda-v1` 26 su 26. Senza i
+  changeSet i casi nuovi sono rossi. Da proprietario restano rossi il caso 10 del primo e i casi 2 e 3 del terzo, per costruzione.
+* 971 pgTAP vicini, prima e dopo, come applicazione; i 166 con un rosso o un'interruzione rilanciati anche da proprietario. L'unica
+  differenza oltre ai tre qui sopra è il conteggio di `script/test-rubinetto-primo-motivo-v1`, portato da 98 a 100. Otto file
+  restano rossi in tutti e due i ruoli, uguali senza i changeSet.
+* Il ritorno dei quattro changeSet riporta com'erano le funzioni toccate, coi commenti e i permessi.
+* I due CSV: riscritti per intero sul clone, cambiano solo i codici di questo giro.
+
+**Non provati**: la costruzione da zero, il caricamento dei CSV con Liquibase, i test Django, la finestra a video, due scritture
+contemporanee sullo stesso conto o sullo stesso punto (in pgTAP non si può: si asserisce che i vincoli restano).
+
+**Guide**: aggiornate `architettura-permessi-e-autorizzazioni` §6.5 e §7.1 (l'eccezione e il perché), `distinta-dei-kit` §4.3,
+`generazione-cliente`, `gestione-delle-istanze-utility` e la nota `_pdp-in-servizio`. Coerenti `_cambio-di-natura`, `_identificativo-fiscale`, `emittenti-fiscali`, `soggetti-e-ruoli-anagrafici`,
+`catasto-delle-istanze`, `uso-di-obsoleto`, `_emittente-del-billing-account`, `_chiave-unica-cliente`: non parlano di questi rifiuti.
+
+### 8.4 Al BE/FE, dopo l'apply
+
+Oltre a §7.3 e §7.4:
+
+* **La finestra** legge `emittente_ragione_sociale` di ogni riga. Il repository fa `SELECT *`: le colonne arrivano da sé.
+* **`prezzi_altre_aziende`** (it, en) non la legge più nessun utente: arriva solo a una sessione senza veste. Via la chiave, o la frase
+  del catalogo; il ripiego del codice segue la soluzione nuova.
+* **I codici nuovi**, 409: policy rigenerate, ripieghi, e il campo che si accende nel form del cliente (`istanza_utility_id`,
+  `data_attivazione`, `data_chiusura`).
+* **`clienti_service.py`**: via la voce `uq_billing_instance_utility`, col suo test in `test_clienti_service.py` e la riga di
+  `api_clienti.md`. **Fino ad allora niente si rompe**: il guard parla prima del vincolo, e la voce non scatta.
+* **I lettori di `ex_clienti_no_overlap_stesso_pdp` e di `uq_billing_instance_utility`** che contano sull'errore del vincolo (dal guard
+  arriva `P0001` col codice, non più `23P01` o `23505`), cercati per nome dalla sessione DB il 2026-12-26: del primo nessuno, solo un commento
+  di `pratiche_repository.py`; del secondo la voce di `clienti_service.py` e il suo test, qui sopra. Da confermare all'arrivo.
+* **`uq_clienti_billing_account`** in `clienti_service.py` resta: scatta ancora dove non c'è un punto di prelievo. Con un punto e i
+  periodi che si toccano ora arriva `E_PDP_OCCUPATO`; prima arrivava il vincolo di esclusione, cioè `E_DATABASE`.
+
+### 8.5 La verifica del 2026-12-26
+
+Corretto prima dell'apply:
+
+* **Il secondo cliente sullo stesso conto** (classe B, `-87`). Il guard lo lasciava passare perché ne parlasse
+  `uq_clienti_billing_account`. Con un punto di prelievo e i periodi che si toccano parla invece il vincolo di esclusione, che nasce
+  prima dell'unico in ogni database e che il backend non traduce. Ora il guard esclude la sola riga che si scrive, per id (il terzo parametro
+  è `p_cliente_id`), e risponde `E_PDP_OCCUPATO`.
+* **Due rami senza un test**: il caso misto del punto occupato, da un'altra azienda e dalla propria (27 e 28 di
+  `test-rls-rifiuti-altra-azienda-v1`), e il campo `data_chiusura` (17 di `test-cliente-chiusura-inclusiva-e-nascita-v1`; il 18 è lo
+  stesso conto). Disfacendo la regola del caso misto o quella del campo, i loro test cadono.
+* **I `COMMENT`** di `catalogo.fn_chiudi_legame_distinta` e di `catalogo.trgfn_articoli_componenti_guard_chiusura` davano i motivi
+  nell'ordine di prima: nella `-88`.
+* **Le pagine** `fn_motivo_fuori_perimetro`, `fn_crea_cliente`, `istanze_utilities` e `fn_chiudi_legame_distinta`.
+
+Prove rifatte sullo scratch da proprietario, coi due messaggi nuovi simulati: i quattro pgTAP toccati e sei vicini. I rossi sono quelli
+per costruzione (10; 2 e 3; il 16 di `test-catena-istanze-v1`). Andata e ritorno dei quattro changeSet: identico. I numeri di §8.3 sono
+di prima di queste correzioni; dopo l'apply i pgTAP sono verdi sul runner (Tid, 2026-12-26).

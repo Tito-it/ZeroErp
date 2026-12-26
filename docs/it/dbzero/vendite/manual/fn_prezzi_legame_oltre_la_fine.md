@@ -33,7 +33,7 @@ che resta aperto oltre la fine va chiuso o tolto.
 
 * Il prezzo: riga, versione, listino (id e codice), codice della versione, inizio, fine,
   prezzo, attivo. Escono anche i prezzi spenti e quelli delle versioni finite: anche loro stanno dentro il legame.
-* `stato_visibile` (ultima colonna): lo stato della versione come lo vede l'operatore, `IN_BOZZA`, `FUTURA`,
+* `stato_visibile`: lo stato della versione come lo vede l'operatore, `IN_BOZZA`, `FUTURA`,
   `IN_VIGORE` o `FINITA` ([`vendite.fn_listino_versione_stato_visibile`](/dbzero/vendite/funzioni/fn_listino_versione_stato_visibile)). Il codice del documento non esce:
   di una versione finita direbbe solo che è attivata.
 * `importo_per_kit`: prezzo per il coefficiente del legame, cioè quanto il componente pesa sul prezzo di un kit in
@@ -44,7 +44,10 @@ che resta aperto oltre la fine va chiuso o tolto.
   * `TOGLIE` — varrebbe solo dopo la fine, in una versione in bozza: si cancella;
   * `BLOCCA` — varrebbe solo dopo la fine, in una versione non in bozza: resterebbe un prezzo che non vale mai, e
     non si cancella. La fine del legame deve arrivare almeno a quel giorno.
-* `nel_perimetro`: sempre vero.
+* `nel_perimetro`: il listino è nel perimetro di chi chiama. È falso solo sulle righe che il `SUPER_ADMIN` legge oltre la sua
+  azienda di lavoro.
+* `emittente_soggetto_ruolo_id` ed `emittente_ragione_sociale` (le ultime due): l'azienda del listino. Il codice del listino
+  non basta a distinguerle.
 
 Con la data vuota non esce nessuna riga.
 
@@ -56,7 +59,12 @@ La distinta è comune a tutte le aziende, i listini no: ogni listino ha la sua a
 mostra a ciascuno solo i suoi. Un prezzo fuori dal perimetro di chi chiama **non esce**, nemmeno come riga vuota: la finestra
 di conferma ne farebbe un conteggio, e quanti prezzi ha un'altra azienda non spetta a chi non la vede.
 
-Quei prezzi fermano comunque la chiusura: li conta `vendite.fn_prezzi_legame_fuori_perimetro_conta`, per la sola check. Il
+⭐ **Il `SUPER_ADMIN` li legge tutti**, anche quando ha scelto un'azienda di lavoro: è lui che chiude un legame prezzato da più
+aziende, e conferma ciò che vede. È un'eccezione alla regola «con un'azienda scelta si lavora solo su quella», e vale solo per
+questa chiusura ([Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5). Le righe della sua azienda
+escono per prime.
+
+Agli altri quei prezzi fermano comunque la chiusura: li conta `vendite.fn_prezzi_legame_fuori_perimetro_conta`, per la sola check. Il
 perimetro è lo stesso della policy delle righe, chiesto con `script.fn_scope_ef_via` (modo `listino_versione`).
 
 ---
@@ -70,7 +78,7 @@ perimetro è lo stesso della policy delle righe, chiesto con `script.fn_scope_ef
 ### Test
 
 * `db/pgtap/catalogo/test-chiudi-legame-con-prezzi-v1.sql` — i tre esiti, il prezzo di un'altra azienda che non
-  esce.
+  esce, il `SUPER_ADMIN` che li legge tutti (21-23).
 * `db/pgtap/vendite/test-listino-prezzi-kit-periodo-del-legame-v1.sql` — gli esiti quando la riga comincia prima
   della versione.
 
@@ -80,7 +88,7 @@ perimetro è lo stesso della policy delle righe, chiesto con `script.fn_scope_ef
 
 * 2026-11-09 — nasce con il verbo di chiusura del legame (brief-db-revisione-catalogo, giro 3).
 * 2026-12-16 — entra `stato_visibile` ed esce `stato_versione` (brief-db-listino-versione-chiusa-dalle-date).
-* 2026-12-26 — i prezzi di altre aziende non escono più come righe vuote.
+* 2026-12-26 — i prezzi di altre aziende non escono più come righe vuote; il `SUPER_ADMIN` li legge tutti, ed entra l'azienda.
 
 ---
 

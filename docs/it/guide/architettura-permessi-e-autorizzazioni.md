@@ -967,14 +967,19 @@ che arriva al client: la frase, il codice dell'errore, i valori e il dettaglio.
 completo, perche' devono sapere che cosa correggere. Il rifiuto non sparisce: prima si sistema il dato, poi si fa la
 modifica.
 
+⭐ **Un'eccezione: chiudere un legame di distinta.** Il `SUPER_ADMIN` che ha scelto un'azienda legge, conferma e chiude i
+prezzi di **tutte** le aziende, ognuno col suo nome accanto, senza togliere la scelta. Serve perche' gli articoli e la
+distinta si aprono solo con un'azienda scelta: senza l'eccezione nessuno potrebbe chiudere un legame prezzato da due
+aziende. Vale solo per questo verbo ([Distinta dei kit](/guide/distinta-dei-kit) §4.3): il perimetro non cambia.
+
 **Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.
 
 **Come si costruisce.** Una check compone il motivo completo e, quando il dato e' fuori dal perimetro di chi agisce, lo
 passa a [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): la funzione lo rende
 com'e' al `SUPER_ADMIN` e ai processi, e generico agli altri, col codice unico `E_MODIFICA_RISERVATA_AMMINISTRATORE`.
 Il codice e' lo stesso per ogni rifiuto di questo tipo. La usano il cambio di natura, la correzione dell'identificativo
-fiscale e lo spegnimento del soggetto, lo spegnimento del PSP, i conti e il punto di prelievo dell'istanza, la chiusura di un
-legame di distinta e quella di una conversione fra unita' di misura.
+fiscale e lo spegnimento del soggetto, lo spegnimento del PSP, i conti e il punto di prelievo dell'istanza, il punto di
+prelievo occupato da un altro cliente, la chiusura di un legame di distinta e quella di una conversione fra unita' di misura.
 
 Causa e soluzione di un messaggio arrivano al client come la frase: seguono la stessa regola.
 
@@ -1023,7 +1028,8 @@ I rami, nell'ordine:
    e non scrive niente. Anche un lavoro automatico ha un utente, quello tecnico
    della sua azienda.
 2. **Un emittente diverso da quello scelto nella sessione** → `FALSE`: se
-   l'utente ha selezionato un'azienda, lavora solo su quella.
+   l'utente ha selezionato un'azienda, lavora solo su quella. L'unica
+   eccezione non sta qui ma nel verbo che chiude un legame di distinta (§6.5).
 3. **`SUPER_ADMIN`** → `TRUE`: e' l'unico punto in cui la selezione puo'
    restringere chi vede tutto.
 4. **Utente senza una veste di operatore attiva** → `FALSE`.

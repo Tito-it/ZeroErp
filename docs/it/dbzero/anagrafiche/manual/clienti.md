@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.clienti`
 
-> **Ultimo aggiornamento**: 15 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -82,8 +82,9 @@ alla chiusura, **con il giorno di chiusura compreso**: la data di chiusura è l'
 e chiusura uguale all'attivazione è un giorno. L'annullato non ha date né periodo. Il periodo è la misura
 di «cliente presente» per tutto il modello:
 
-* **un PDP ha un solo cliente alla volta**: due periodi sovrapposti sullo stesso PDP li rifiuta il vincolo di
-  esclusione `ex_clienti_no_overlap_stesso_pdp`;
+* **un PDP ha un solo cliente alla volta**: due periodi sovrapposti sullo stesso PDP li rifiuta
+  `anagrafiche.fn_guard_pdp_libero_nel_periodo` (`E_PDP_OCCUPATO`), e il vincolo di esclusione
+  `ex_clienti_no_overlap_stesso_pdp` lo garantisce fra scritture contemporanee;
   sullo stesso PDP il cliente successivo si attiva sempre dopo la chiusura del precedente;
 * **chi occupa il PDP in un giorno**: `anagrafiche.fn_check_pdp_occupato` (occupato o libero) e
   `anagrafiche.fn_cliente_del_pdp` (quale cliente), letti dal periodo, il giorno che si chiede;
@@ -153,7 +154,7 @@ passano da funzioni `SECURITY DEFINER`.
 * Gli altri li sollevano i trigger e i verbi della tabella, ciascuno nella sua scheda: stati e date
   (`E_CLIENTE_STATO_TRANSIZIONE_INVALIDA`, `E_CLIENTE_STATO_SENZA_DATA`, `E_CLIENTE_DATA_CHIUSURA_IMMUTABILE`,
   `E_DATA_CHIUSURA`), la fornitura (`E_DOC_CLIENTE_DIVERSO_DA_BA`, `E_PDP_OBBLIGATORIO`,
-  `E_PDP_UTILITY_MISMATCH`), la chiave del cliente manuale (`E_CLIENTE_STESSA_CHIAVE`).
+  `E_PDP_UTILITY_MISMATCH`), il punto di prelievo di un altro cliente (`E_PDP_OCCUPATO`), la chiave del cliente manuale (`E_CLIENTE_STESSA_CHIAVE`).
 * `E_PADRE_INESISTENTE` — il tipo di garanzia, il termine o la modalità di pagamento, o lo stato, non esistono nel
   loro catalogo. Lo dice `trg_clienti_a09_padri_esistenti_ins_upd`, il trigger che il framework monta su ogni tabella
   con una chiave esterna ([Automazione DB §4.10](/guide/automazione-db)), col campo, prima della chiave esterna. Un tipo di garanzia ritirato o spento: `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA`, `E_ATTIVO_PADRE_NON_ATTIVO`.

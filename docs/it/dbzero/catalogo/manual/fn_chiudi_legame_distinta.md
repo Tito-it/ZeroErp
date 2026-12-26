@@ -67,10 +67,11 @@ L'ordine dei passi:
 2. **Il legame e i suoi prezzi si bloccano** fino alla fine della transazione: la conferma vale per i prezzi di
    adesso.
 3. **Prima ciò che vieta**, dalla check `script.fn_check_legame_distinta_chiudibile`:
-   * prezzi in listini che chi chiude **non vede** (un'altra azienda): la distinta è comune a tutte le aziende, i
-     listini no, e chi non può toccare un listino non lo tocca nemmeno dalla distinta;
    * prezzi di una versione **non in bozza che cominciano dopo la fine**: non si accorciano e non si cancellano.
-     Il messaggio dice la prima fine ammessa.
+     Il messaggio dice la prima fine ammessa. Parla per primo: è il motivo che chi chiude può togliere;
+   * prezzi in listini che chi chiude **non vede** (un'altra azienda): la distinta è comune a tutte le aziende, i
+     listini no, e chi non può toccare un listino non lo tocca nemmeno dalla distinta. Il `SUPER_ADMIN` li vede tutti, anche
+     quando ha scelto un'azienda di lavoro: li conferma e li chiude.
 4. Se ci sono prezzi da chiudere o togliere: **permesso sui listini** (`vendite.listino`, livello TUTTO), e la
    **conferma**. Chi conferma dichiara quanti prezzi ha visto; se il numero non è quello di adesso la risposta è di
    nuovo l'avviso, coi numeri aggiornati.
@@ -87,7 +88,7 @@ Un legame **senza prezzi** da toccare chiede solo il permesso sul catalogo, e ne
 * `E_BOM_LEGAME_NOT_FOUND` — il legame non esiste.
 * `E_BOM_CHIUSURA_PRIMA_DEI_PREZZI` — campo `valido_al`: un prezzo comincia dopo la fine.
 * `E_MODIFICA_RISERVATA_AMMINISTRATORE` — campo `valido_al`: prezzi in listini di aziende che chi chiude non vede; il motivo completo,
-  `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, lo leggono il SUPER_ADMIN che ha scelto un'azienda di lavoro e i processi.
+  `E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`, lo leggono solo i processi.
 * `E_BOM_CHIUSURA_CON_PREZZI` — campo `valido_al`: la conferma manca o non corrisponde; valori componente, kit,
   numero di prezzi e di versioni; bersaglio il kit.
 * Dal guard della distinta: `E_BOM_LEGAME_CHIUSO`, `E_BOM_CHIUSURA_RETROATTIVA`.
@@ -110,7 +111,7 @@ Ritorna il legame, la fine di prima e quella di adesso, quanti prezzi ha chiuso 
 * `db/pgtap/catalogo/test-chiudi-legame-con-prezzi-v1.sql` — il lettore, la check, l'avviso dal guard e dal
   verbo, la conferma che non corrisponde e quella giusta, i prezzi chiusi e tolti, la porta che non si apre
   dall'applicazione, il prezzo che comincia dopo, il prezzo di un'altra azienda, il legame senza prezzi, il legame
-  assente, il permesso sul catalogo e quello sui listini.
+  assente, il permesso sul catalogo e quello sui listini, il `SUPER_ADMIN` che chiude i prezzi di due aziende.
 
 ---
 
@@ -118,6 +119,7 @@ Ritorna il legame, la fine di prima e quella di adesso, quanti prezzi ha chiuso 
 
 * 2026-11-09 — nasce: chiudere un legame coi prezzi bundle aperti moriva sulla chiave esterna temporale, e fuori
   dalla bozza quei prezzi non si potevano accorciare (brief-db-revisione-catalogo, giro 3).
+* 2026-12-26 — il `SUPER_ADMIN` chiude i prezzi di tutte le aziende restando sulla sua.
 
 ---
 

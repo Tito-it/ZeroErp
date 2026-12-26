@@ -57,9 +57,9 @@ sono le sue utility attivate, nel tempo anche di più.
   (`E_ISTANZA_SENZA_BA`). Dopo non lo perde: un billing account non si cancella (`E_BA_NON_SI_CANCELLA`, il
   suo cliente si annulla) e non passa a un'altra istanza (`E_BA_ISTANZA_IMMUTABILE`).
 * **Un'istanza, un'azienda.** I billing account di un'istanza sono tutti della stessa azienda emittente.
-* **Sullo stesso PDP non si sovrappongono due clienti.** Lo dice l'esclusione per periodo
-  `ex_clienti_no_overlap_stesso_pdp` su `clienti`, non un vincolo dell'istanza: due istanze possono puntare
-  allo stesso PDP, con clienti in periodi diversi.
+* **Sullo stesso PDP non si sovrappongono due clienti.** Lo dicono un guard su `clienti` (`E_PDP_OCCUPATO`) e, per due
+  scritture contemporanee, l'esclusione per periodo `ex_clienti_no_overlap_stesso_pdp`, non un vincolo
+  dell'istanza: due istanze possono puntare allo stesso PDP, con clienti in periodi diversi.
 
 ---
 

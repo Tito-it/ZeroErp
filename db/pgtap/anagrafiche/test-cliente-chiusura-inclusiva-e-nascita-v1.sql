@@ -7,13 +7,13 @@
 -- Brief: brief-db-revisione-anagrafiche §33.4 D-T3-9, D-T3-8, D-T3-5
 -- (Tid, 2026-11-30); sviluppo-gestione-clienti-v2 §6.
 --
--- Indice test (13):
+-- Indice test (18):
 --   1) subentro: il cedente e' chiuso il giorno prima dell'attivazione nuova
 --   2) il giorno di chiusura del cedente il PDP e' occupato (S1: era libero)
 --   3) ... ed e' il cedente il cliente di quel giorno
 --   4) dal giorno dopo e' il subentrante
 --   5) chiusura = attivazione: il periodo non e' vuoto, contiene quel giorno
---   6) lo stesso giorno su due clienti dello stesso PDP e' sovrapposizione (23P01)
+--   6) lo stesso giorno su due clienti dello stesso PDP e' sovrapposizione (E_PDP_OCCUPATO)
 --   7) un cliente non nasce annullato (AN) -> E_CLIENTE_NASCE_ANNULLATO
 --   8) ne' aggregante (AG, gruppo AN) -> E_CLIENTE_NASCE_ANNULLATO
 --   9) un cliente nasce pre-contrattuale: la regola non tocca gli altri stati
@@ -22,6 +22,11 @@
 --  12) un ruolo diverso da quello del BA -> E_DOC_CLIENTE_DIVERSO_DA_BA
 --  13) nato senza date, chiede l'attivazione esattamente ogni stato di fornitura
 --      (anagrafiche.fn_stati_cliente_fornitura; brief-db-catena-istanze-pdp V-1)
+--  14) la frase del 6 nomina il punto di prelievo e il conto del cliente che lo occupa
+--  15) lo stesso rifiuto quando a sovrapporsi e' un cambio di data, sul campo della data
+--  16) il vincolo ex_clienti_no_overlap_stesso_pdp resta, per due scritture contemporanee
+--  17) la chiusura portata avanti sul cliente di dopo: lo stesso rifiuto, su data_chiusura
+--  18) un secondo cliente sullo stesso conto e negli stessi giorni: E_PDP_OCCUPATO, non il vincolo
 --
 -- Fixture: come anagrafiche/test-pdp-in-servizio-e-occupazione-v1.sql. I
 -- builder dei soggetti si chiamano prima della fase differita.
@@ -32,7 +37,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(13);
+SELECT plan(18);
 
 CREATE TEMP TABLE _cfg AS
 SELECT script.fn_data_operativa()                                         AS oggi,
@@ -149,13 +154,37 @@ SELECT ok(
     (SELECT NOT isempty(periodo) AND periodo @> (SELECT oggi - 30 FROM _cfg) FROM _uno),
     '5) chiusura = attivazione: un giorno di fornitura, il periodo lo contiene');
 
-SELECT throws_ok(
-    $$INSERT INTO anagrafiche.clienti
-          (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
-      SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi - 30
-        FROM _f f, _cfg c WHERE f.k = 'DUE'$$,
-    '23P01',
-    NULL,
+-- Scopo: che cosa rifiuta un'istruzione: la frase e la colonna da accendere.
+CREATE FUNCTION pg_temp.rifiuto(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $f$
+DECLARE v_campo text;
+BEGIN
+    EXECUTE p_sql;
+    RETURN 'PASSA';
+EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_campo = COLUMN_NAME;
+    RETURN v_campo || ' · ' || SQLERRM;
+END
+$f$;
+-- La frase attesa: il PDP Q e il conto del cliente che lo occupa.
+CREATE FUNCTION pg_temp.occupato(p_campo text, p_k text DEFAULT 'UNO') RETURNS text
+LANGUAGE sql AS $f$
+    SELECT p_campo || ' · ' || format(m.messaggio, p.pdp_codice, ba.codice)
+      FROM config.messaggi_errore m, _pdp p, _f f
+      JOIN anagrafiche.billing_account ba ON ba.id = f.ba_id
+     WHERE m.codice = 'E_PDP_OCCUPATO' AND m.lingua = 'it' AND p.k = 'Q' AND f.k = p_k
+$f$;
+
+CREATE TEMP TABLE _due AS
+SELECT format('INSERT INTO anagrafiche.clienti
+                   (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+               VALUES (%s, %s, %s, %s, %L)',
+              f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi - 30) AS sql
+  FROM _f f, _cfg c WHERE f.k = 'DUE';
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore((SELECT sql FROM _due)),
+    'E_PDP_OCCUPATO',
     '6) attivarsi il giorno di chiusura del precedente sullo stesso PDP e'' sovrapposizione');
 
 -- ============================================================
@@ -243,6 +272,55 @@ SELECT is(
       WHERE pg_temp.nasce_senza_date(sc.id) LIKE '%deve avere la data di attivazione%'),
     'AT,CF,CH,CM,CW,RS,SC,SF',
     '13) nato senza date, chiede l''attivazione esattamente ogni stato di fornitura');
+
+-- ============================================================
+-- 14-18. Il punto di prelievo occupato: che cosa si legge
+-- ============================================================
+SELECT is(
+    pg_temp.rifiuto((SELECT sql FROM _due)),
+    pg_temp.occupato('istanza_utility_id'),
+    '14) la frase nomina il punto di prelievo e il conto del cliente che lo occupa');
+
+INSERT INTO anagrafiche.clienti
+    (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi - 20
+  FROM _f f, _cfg c WHERE f.k = 'DUE';
+
+SELECT is(
+    pg_temp.rifiuto(format('UPDATE anagrafiche.clienti SET data_attivazione = %L WHERE billing_account_id = %s',
+                           (SELECT oggi - 30 FROM _cfg), (SELECT ba_id FROM _f WHERE k = 'DUE'))),
+    pg_temp.occupato('data_attivazione'),
+    '15) l''attivazione portata indietro sul cliente di prima: lo stesso rifiuto, sul campo della data');
+
+SELECT is(
+    (SELECT count(*)::int FROM pg_constraint
+      WHERE conrelid = 'anagrafiche.clienti'::regclass
+        AND conname = 'ex_clienti_no_overlap_stesso_pdp' AND contype = 'x'),
+    1,
+    '16) il vincolo resta, per due scritture contemporanee');
+
+-- DUE finisce ieri senza essere ancora chiuso, e da oggi c'e' ANN.
+UPDATE anagrafiche.clienti SET data_chiusura = (SELECT oggi - 1 FROM _cfg)
+ WHERE billing_account_id = (SELECT ba_id FROM _f WHERE k = 'DUE');
+INSERT INTO anagrafiche.clienti
+    (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+SELECT f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi
+  FROM _f f, _cfg c WHERE f.k = 'ANN';
+
+SELECT is(
+    pg_temp.rifiuto(format('UPDATE anagrafiche.clienti SET data_chiusura = %L WHERE billing_account_id = %s',
+                           (SELECT oggi FROM _cfg), (SELECT ba_id FROM _f WHERE k = 'DUE'))),
+    pg_temp.occupato('data_chiusura', 'ANN'),
+    '17) la chiusura portata avanti sul cliente di dopo: lo stesso rifiuto, su data_chiusura');
+
+SELECT is(
+    pg_temp.rifiuto((SELECT format('INSERT INTO anagrafiche.clienti
+                                        (soggetto_ruolo_id, istanza_utility_id, billing_account_id, stato_cliente_id, data_attivazione)
+                                    VALUES (%s, %s, %s, %s, %L)',
+                                   f.soggetto_ruolo_id, f.istanza_id, f.ba_id, c.st_at, c.oggi)
+                       FROM _f f, _cfg c WHERE f.k = 'ANN')),
+    pg_temp.occupato('istanza_utility_id', 'ANN'),
+    '18) un secondo cliente sullo stesso conto: il punto e'' occupato, e lo dice il guard');
 
 SELECT * FROM finish();
 ROLLBACK;

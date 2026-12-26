@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_pdp_occupato`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,6 +42,11 @@ azienda.
 
 Risponde solo sì o no: non dice quale cliente, né di quale azienda. Quale cliente lo dice
 `anagrafiche.fn_cliente_del_pdp`, coi diritti di chi chiede.
+
+⚠️ Anche il solo sì è riservato, quando il cliente è di un'altra azienda
+([Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5): la risposta serve a decidere, e chi la porta
+in un motivo per l'operatore passa da `script.fn_motivo_fuori_perimetro`, come fa
+[anagrafiche.fn_guard_pdp_libero_nel_periodo](/dbzero/anagrafiche/funzioni/fn_guard_pdp_libero_nel_periodo).
 
 ---
 
