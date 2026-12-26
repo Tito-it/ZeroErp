@@ -155,6 +155,12 @@ export function fetchParameterSettings(options = {}) {
   return api.get(`${BASE}/parameters/settings/`, { params })
 }
 
+// Per chi e' personalizzato un parametro (solo SUPER_ADMIN):
+// `{ utenti, categorie_cliente }`, ogni riga con `override_id` e `value`.
+export function fetchParameterPersonalizzazioni(code) {
+  return api.get(`${BASE}/parameters/settings/personalizzazioni/`, { params: { code } })
+}
+
 // Scope ammessi: 'user' (default, personale) | 'emittente' (admin, aziendale)
 // | 'categoria_cliente' (admin, per categoria — Phase B 2026-05-19, richiede
 // `categoriaClienteId` esplicito; il BE rifiuta valori non-positivi).

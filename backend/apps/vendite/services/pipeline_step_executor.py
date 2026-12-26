@@ -18,7 +18,7 @@ from apps.core.services.fan_out import FanOutRunLogger, messaggio_eccezione, run
 from apps.core.services.service_errors import ServiceError
 from apps.core.api.payload_validators import optional_bool
 from apps.vendite.db.commesse_repository import CommesseRepository
-from apps.vendite.db.pipeline_repository import LottoContext, VenditePipelineRepository
+from apps.vendite.db.pipeline_repository import TIPO_FONDO_DEFAULT, LottoContext, VenditePipelineRepository
 # Il vocabolario dell'esito di esecuzione dentro un lotto — specchio del CHECK
 # di tabella. Vive con le altre liste chiuse del dominio (`DASH_COMPETENZA_STADI`,
 # `TIPO_GRUPPO_ONERI`, …): una sede sola, e chi scrive e chi legge la usano
@@ -1036,7 +1036,7 @@ class PipelineStepExecutor:
         dry_run: bool,
     ) -> None:
         # Genera/aggiorna source fondi su tutte le fatture del lotto.
-        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or "F_F_ADD_ACC")
+        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or TIPO_FONDO_DEFAULT)
         self._run_validated_task(
             task=task,
             fn_name=fn_name,
@@ -1062,7 +1062,7 @@ class PipelineStepExecutor:
         dry_run: bool,
     ) -> None:
         # Applica i fondi source alle fatture del lotto.
-        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or "F_F_ADD_ACC")
+        tipo_fondo = str(params.get("tipo_fondo_codice_interno") or TIPO_FONDO_DEFAULT)
         self._run_validated_task(
             task=task,
             fn_name=fn_name,

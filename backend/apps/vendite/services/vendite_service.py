@@ -40,6 +40,7 @@ from apps.core.services.list_helpers import (
 from apps.core.services.parameter_service import ParameterService
 from apps.core.services.partitioned_note_service import contatori_documento
 from apps.core.services.testata_guard import pagina_dopo_testata
+from apps.vendite.db.correzioni_fatture_repository import CorrezioniFattureRepository
 from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.note_repositories import NOTE_REPO_FATTURA
 from apps.vendite.db.vendite_repository import (
@@ -2070,6 +2071,12 @@ def get_fattura_dettaglio(
         # brief-db-fattura-numerata-non-inviata), o `None`: senza, la scheda
         # mostra una fattura senza righe e senza numero, e non dice perche'.
         "uscita_dal_lotto": repository.get_fattura_uscita_dal_lotto(fattura_id),
+        # La CORREZIONE tenendo numero e data: `aperta` (la traccia viva, o
+        # `None`) e i `motivi` per cui non se ne puo' aprire una, cosi' come li
+        # da' `script.fn_check_fattura_correggibile` — la stessa funzione con
+        # cui il verbo rifiuta. ⛔ Fuori da `capabilities`: quel blob e' delle
+        # `fn_available_actions_*`, e la fattura non ne ha una.
+        "correzione": CorrezioniFattureRepository().situazione(fattura_id),
         "contatori": contatori_documento(NOTE_REPO_FATTURA, fattura_id),
     }
 

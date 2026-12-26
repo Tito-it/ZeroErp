@@ -88,13 +88,38 @@ class PlafondFatturaService:
             detail="lotto_id obbligatorio e > 0",
             lotto_id=lotto_id,
         )
-        fattura_ids = self.repository.list_fatture_by_lotto_ordinate(lotto_id)
+        esito = self._consuma(self.repository.list_fatture_by_lotto_ordinate(lotto_id))
+        # Le righe scoperte interessano a chi chiude una correzione; il diario
+        # del task tiene i suoi cinque conteggi.
+        esito.pop("righe_scoperte")
+        return esito
+
+    # Scopo: il consumo per UNA fattura sola: la chiusura di una correzione
+    #        (brief-db-be-correzione-fattura-numerata §7.9, passo 5), che ha
+    #        tolto i movimenti all'apertura e rigenerato le righe.
+    # Risultato: i conteggi del giro, piu' `righe_scoperte`: quante righe il
+    #        plafond non ha coperto per intero (V-4: la parte scoperta va
+    #        all'ordinaria e non ferma, ma chi chiude lo deve sapere).
+    # ⚠️ Si conta sulla FRAZIONE data dalla madre, non sull'IVA cambiata: a
+    #    plafond gia' esaurito la riga nasce ordinaria, e l'IVA non cambia.
+    def consuma_fattura(self, fattura_id: int) -> dict[str, int]:
+        _richiedi(
+            isinstance(fattura_id, int) and fattura_id > 0,
+            message="Parametro fattura non valido.",
+            detail="fattura_id obbligatorio e > 0",
+            fattura_id=fattura_id,
+        )
+        return self._consuma([fattura_id])
+
+    # Scopo: il giro su un elenco di fatture, nell'ordine ricevuto.
+    def _consuma(self, fattura_ids: list[int]) -> dict[str, int]:
         if not fattura_ids:
-            return {"fatture": 0, "righe_spezzate": 0, "movimenti": 0,
-                    "restituzioni": 0, "ricalcolate": 0}
+            return {"fatture": 0, "righe_spezzate": 0, "righe_scoperte": 0,
+                    "movimenti": 0, "restituzioni": 0, "ricalcolate": 0}
 
         ctx_map = self.repository.batch_get_fattura_iva_context(fattura_ids)
         spezzate = 0
+        scoperte = 0
         movimenti = 0
         restituzioni = 0
         da_ricalcolare: list[int] = []
@@ -118,6 +143,7 @@ class PlafondFatturaService:
                     restituzioni += self._restituisci_nota(fattura_id, ctx)
                 esito = self._consuma_fattura(fattura_id, ctx)
                 spezzate += esito["righe_spezzate"]
+                scoperte += esito["righe_scoperte"]
                 movimenti += esito["movimenti"]
                 if esito["righe_iva_cambiata"]:
                     da_ricalcolare.append(fattura_id)
@@ -125,6 +151,7 @@ class PlafondFatturaService:
         return {
             "fatture": len(fattura_ids),
             "righe_spezzate": spezzate,
+            "righe_scoperte": scoperte,
             "movimenti": movimenti,
             "restituzioni": restituzioni,
             "ricalcolate": len(da_ricalcolare),
@@ -224,6 +251,7 @@ class PlafondFatturaService:
             )
 
         spezzate = 0
+        scoperte = 0
         movimenti = 0
         # ⚠️ In ordine di titolo: ogni chiamata prende il lock di riga del suo
         #    titolo fino alla fine della transazione del lotto, e un ordine
@@ -233,10 +261,11 @@ class PlafondFatturaService:
         for titolo_iva_id, gruppi in sorted(secchi.items()):
             esito = self._consuma_titolo(fattura_id, titolo_iva_id, gruppi, ctx)
             spezzate += esito["spezzate"]
+            scoperte += esito["scoperte"]
             movimenti += esito["movimenti"]
             iva_cambiata += esito["iva_cambiata"]
-        return {"righe_spezzate": spezzate, "movimenti": movimenti,
-                "righe_iva_cambiata": iva_cambiata}
+        return {"righe_spezzate": spezzate, "righe_scoperte": scoperte,
+                "movimenti": movimenti, "righe_iva_cambiata": iva_cambiata}
 
     # Scopo: la domanda di CONSUMO al risolutore per un gruppo.
     #
@@ -319,9 +348,12 @@ class PlafondFatturaService:
             fattura_id=fattura_id,
         )
         spezzate = 0
+        scoperte = 0
         iva_cambiata = 0
         for gruppo in gruppi:
             frazione = _frazione_del_gruppo(fattura_id, gruppo, quote)
+            if frazione < 1:
+                scoperte += len(gruppo.righe)
             if frazione == 1:
                 iva_cambiata += self._applica(gruppo.righe, gruppo.parte_titolo)
             elif frazione == 0:
@@ -344,7 +376,7 @@ class PlafondFatturaService:
                 # da un trattamento all'altro.
                 iva_cambiata += len(gruppo.righe)
         movimenti = sum(1 for e in esiti if e.get("movimento_id"))
-        return {"spezzate": spezzate, "movimenti": movimenti,
+        return {"spezzate": spezzate, "scoperte": scoperte, "movimenti": movimenti,
                 "iva_cambiata": iva_cambiata}
 
     # Scopo: un trattamento solo per tutte le righe di un gruppo: nessuna

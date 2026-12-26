@@ -212,6 +212,7 @@ servirebbe:
 | sorgente inesistente o fuori perimetro | `E_DOCUMENTI_NOT_FOUND` | 404 |
 | sorgente senza emittente fiscale risolto | `E_DOCUMENTI_VALIDATION` | 400 |
 | documento che non è di quella sorgente, inesistente o fuori perimetro | `E_DOCUMENTI_NOT_FOUND` | 404 |
+| fattura con una [correzione aperta](../../vendite/manual/api_correzione_fattura.md): niente stampa nuova né anteprima (la ristampa fedele resta) | `E_CORREZIONE_GIA_APERTA` | 409 |
 | tipo sorgente non configurato o non attivo | `E_DOCUMENTI_VALIDATION` | 400 |
 | render fallito | `E_DOCUMENTI_RENDER_FAILED` | 500 (`TECNICO`) |
 | storage non disponibile | `E_DOCUMENTI_STORAGE_FAILED` | 500 (`TECNICO`) |

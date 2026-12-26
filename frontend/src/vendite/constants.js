@@ -366,3 +366,7 @@ export const CAMPI_FORM_TESTATA_CONTRATTO = Object.freeze([
   'codice_cup',
   'codice_commessa',
 ])
+
+// L'azione di processo che apre e chiude la correzione di una fattura numerata
+// (`config.azioni_processo`); la stessa che il BE dichiara in `post_permission`.
+export const AZIONE_CORREGGI_FATTURA = 'correggi_fattura_numerata'

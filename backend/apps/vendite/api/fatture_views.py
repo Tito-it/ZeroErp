@@ -105,6 +105,19 @@ class ApiFatturaDetail(DomainAPIView):
                             # fuori da ogni lotto (recupero_id, data_recupero,
                             # numero_documento, data_documento), o null.
                             "uscita_dal_lotto": serializers.DictField(allow_null=True),
+                            # La correzione tenendo numero e data: quella in
+                            # corso (id, lotto_id, motivo, aperta_il,
+                            # aperta_da) o null, e i motivi per cui non se ne
+                            # puo' aprire una (lista vuota = si puo').
+                            "correzione": inline_serializer(
+                                name="VenditeFatturaDettaglioCorrezione",
+                                fields={
+                                    "aperta": serializers.DictField(allow_null=True),
+                                    "motivi": serializers.ListField(
+                                        child=serializers.DictField(),
+                                    ),
+                                },
+                            ),
                             # Badge della barra azioni del drawer senza un
                             # secondo round-trip. Dict (non scalare) per
                             # reggere i prossimi contatori.

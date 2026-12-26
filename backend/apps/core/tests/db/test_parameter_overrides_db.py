@@ -33,6 +33,7 @@ Indice test eseguiti:
 8) ParameterOverridesDbTests.test_valore_fuori_forma_non_si_salva
 9) ParameterOverridesDbTests.test_la_soglia_si_riconosce_e_la_ferma_il_db (S-2)
 10) ParameterOverridesDbTests.test_la_lista_per_codice_e_per_utente (S-2, D-VS-8)
+11) ParameterOverridesDbTests.test_per_chi_e_personalizzato
 """
 
 from __future__ import annotations
@@ -270,4 +271,35 @@ class ParameterOverridesDbTests(unittest.TestCase):
             self.assertEqual((totale, [r["code"] for r in righe]), (1, [code]))
             self.assertEqual((righe[0]["user_value"], righe[0]["user_override_id"]), ("suo", override_id))
             self.assertIs(righe[0]["soglia_autorizzazione"], False)
+        self._nel_mondo(azione)
+
+    # Scopo: chi ha un valore suo: l'utente (anche disattivato) e la categoria,
+    # col valore e l'id con cui si toglie. Un override spento, o di un altro
+    # parametro, non c'e'.
+    def test_per_chi_e_personalizzato(self):
+        def azione(cur, param_id, code, uid):
+            apri_super_admin_costruito(cur, etichetta="personalizzazioni")
+            repo = ParameterRepository()
+            vuoto: dict = {"utenti": [], "categorie_cliente": []}
+            self.assertEqual(repo.list_personalizzazioni(code), vuoto)
+            User.objects.filter(id=uid).update(is_active=False)
+            spento = User.objects.create(username="zz_test_parametri_spento").id
+            id_utente = repo.upsert_user_override(code, uid, "suo")
+            id_spento = repo.upsert_user_override(code, spento, "spento")
+            cur.execute("UPDATE config.parameter_overrides SET attivo = false WHERE id = %s", [id_spento])
+            cur.execute(
+                "INSERT INTO anagrafiche.categorie_clienti (codice, codice_interno, descrizione)"
+                " VALUES ('ZZTESTPAR', 'ZZTESTPAR', 'Categoria di prova') RETURNING id")
+            categoria = cur.fetchone()[0]
+            id_categoria = repo.upsert_categoria_cliente_override(code, categoria, "loro")
+
+            esito = repo.list_personalizzazioni(code)
+            self.assertEqual(
+                [(r["override_id"], r["auth_user_id"], r["value"], r["is_active"]) for r in esito["utenti"]],
+                [(id_utente, uid, "suo", False)])
+            self.assertEqual(
+                [(r["override_id"], r["categoria_cliente_id"], r["value"], r["is_active"])
+                 for r in esito["categorie_cliente"]],
+                [(id_categoria, categoria, "loro", True)])
+            self.assertEqual(repo.list_personalizzazioni(_CODICE_INESISTENTE), vuoto)
         self._nel_mondo(azione)

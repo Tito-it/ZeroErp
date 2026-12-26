@@ -49,8 +49,9 @@ async function onRemoveEmittenteOverride(parameter) {
   if (result !== null) await store.fetchList()
 }
 
+// Il drawer decide da se' se chiudersi: dopo un valore per un altro utente o per
+// una categoria resta aperto.
 async function onDrawerSaved() {
-  drawerVisible.value = false
   await store.fetchList()
 }
 </script>

@@ -310,6 +310,8 @@ class LottoFattureRow(TypedDict):
     can_reset_fattura: bool
     can_reset_fattura_reason: str | None
     can_reset_fattura_reason_key: str | None
+    # La fattura ha una correzione aperta: in bozza e vuota, col suo numero.
+    in_correzione: bool
 
 
 class LottoGruppoRow(TypedDict):

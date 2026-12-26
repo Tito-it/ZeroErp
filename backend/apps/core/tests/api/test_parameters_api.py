@@ -788,3 +788,21 @@ class ParameterSogliaEUtenteTests(_ConEmittenteDiChiAgisce):
                 stato, corpo = self._post(django_user_id=uid)
                 self.assertEqual((stato, corpo["error"]["code"]), (400, "E_PARAMETER_VALIDATION"))
         self.svc.upsert_user_override.assert_not_called()
+
+
+class ParameterPersonalizzazioniViewTests(TestCase):
+    """Per chi e' personalizzato un parametro: nomina gli utenti, solo admin."""
+
+    def test_e_riservata_a_chi_amministra(self) -> None:
+        from apps.core.api.permissions import IsAdminZeroERP
+        from apps.core.api.views_parameters import ParameterPersonalizzazioniView
+
+        self.assertIn(IsAdminZeroERP, ParameterPersonalizzazioniView.permission_classes)
+
+    def test_codice_obbligatorio(self) -> None:
+        from apps.core.api.views_parameters import ParameterPersonalizzazioniView
+
+        for qp in ({}, {"code": "  "}):
+            with self.subTest(qp=qp), self.assertRaises(ServiceError) as cm:
+                ParameterPersonalizzazioniView().get(_make_request(query_params=qp))
+            self.assertEqual(cm.exception.code, "E_PARAMETER_VALIDATION")

@@ -71,7 +71,9 @@ verrebbe intercettato prima della view.
 Envelope standard `success_response(pagina_con_totale(...))`: `count` e
 `results` ([api.md §Paginazione](../../../dev/api.md)).
 
-Ogni riga è **la riga della vista** (`SELECT v.*`), e basta: dal changeSet
+Ogni riga è **la riga della vista** (`SELECT v.*`) più `in_correzione`: vero se la
+fattura ha una [correzione aperta](api_correzione_fattura.md), cioè è in bozza e
+vuota col suo numero. Dal changeSet
 `20260829-01/02` la vista porta gia' `frontiera_tipo_codice_interno` e
 `frontiera_natura_doc_codice_interno`, quindi il repository non decodifica piu'
 niente. ⛔ *(Testo superato: «più `frontiera_tipo_codice` (LEFT JOIN su
