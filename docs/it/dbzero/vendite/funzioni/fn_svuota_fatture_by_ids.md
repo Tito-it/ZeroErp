@@ -42,16 +42,19 @@ BEGIN
   --     e i satelliti in cascata vanno via con lei;
   --   - p_regola = RECUPERO: la testata resta. Si cancellano
   --     qui anche i satelliti in cascata e si azzerano gli
-  --     importi: la fattura torna come appena nata.
+  --     importi: la fattura torna come appena nata;
+  --   - p_regola = CORREZIONE: come RECUPERO, ma la fattura
+  --     tiene il suo numero e le note di testata, che nessuna
+  --     generazione riscrive. Vuole una correzione aperta.
   -- =========================================================
-  IF p_regola IS NULL OR p_regola NOT IN ('PULIZIA', 'RECUPERO') THEN
+  IF p_regola IS NULL OR p_regola NOT IN ('PULIZIA', 'RECUPERO', 'CORREZIONE') THEN
     PERFORM script.fn_log_and_raise_error(
       'database', 'vendite.fn_svuota_fatture_by_ids',
       'E_VENDITE_CHIAMATA_NON_VALIDA',
       jsonb_build_object('p_regola', p_regola),
       NULL::uuid,
       'vendite.fn_svuota_fatture_by_ids',
-      'la regola, PULIZIA o RECUPERO');
+      'la regola, PULIZIA, RECUPERO o CORREZIONE');
   END IF;
 
   p_fatture_ids    := COALESCE(p_fatture_ids, ARRAY[]::bigint[]);
@@ -78,6 +81,14 @@ BEGIN
   --   perimetro lo rimette il verbo.
   IF p_regola = 'PULIZIA' THEN
     v_motivi := script.fn_check_fatture_legami_fermano_pulizia(p_fatture_ids);
+  ELSIF p_regola = 'CORREZIONE' THEN
+    -- I motivi propri della correzione li ha gia' giudicati il verbo,
+    -- prima di aprirla: qui resta la rete sui legami.
+    v_motivi := script.fn_motivo_fatture_legami_fermano(
+      p_fatture_ids, 'RECUPERO', NULL::text[],
+      'vendite.fatture.correzione_reason.legami_fermano');
+    v_motivi := CASE WHEN v_motivi IS NULL THEN '[]'::jsonb
+                     ELSE jsonb_build_array(v_motivi) END;
   ELSE
     v_motivi := script.fn_check_fatture_recuperabili(p_fatture_ids);
   END IF;
@@ -89,6 +100,7 @@ BEGIN
     p_context_extra => jsonb_build_object(
       'detail',      CASE p_regola
                        WHEN 'PULIZIA' THEN 'Legami che fermano la pulizia: pulizia rifiutata'
+                       WHEN 'CORREZIONE' THEN 'Legami che fermano la correzione: svuotamento rifiutato'
                        ELSE 'Legami che fermano il recupero: svuotamento rifiutato'
                      END,
       'fatture_ids', to_jsonb(p_fatture_ids)));
@@ -126,6 +138,37 @@ BEGIN
         NULL::uuid,
         'vendite.fn_svuota_fatture_by_ids',
         'fatture senza numero, senza tentativi SDI e in bozza (regola RECUPERO)');
+    END IF;
+  END IF;
+
+  -- ══ CORREZIONE: la fattura arriva gia' pronta ════════════════
+  -- Tiene il numero e, se e' stata scartata, i tentativi SDI. Si
+  -- pretende che sia in bozza e che una correzione sia aperta: e'
+  -- quella riga a conservare cio' che qui si cancella.
+  -- ⚠️ Errore TECNICO, come per il recupero: e' il verbo a essere rotto.
+  IF p_regola = 'CORREZIONE' THEN
+    SELECT count(*)
+      INTO v_non_pronte
+      FROM vendite.fatture f
+      LEFT JOIN config.stati_doc_fiscale s ON s.id = f.stato_doc_fiscale_id
+     WHERE f.id = ANY (p_fatture_ids)
+       AND (s.iniziale IS NOT TRUE
+            OR NOT EXISTS (SELECT 1
+                             FROM vendite.correzioni_fatture c
+                            WHERE c.fattura_id = f.id
+                              AND c.chiusa_il IS NULL));
+
+    IF v_non_pronte > 0 THEN
+      PERFORM script.fn_log_and_raise_error(
+        'database', 'vendite.fn_svuota_fatture_by_ids',
+        'E_VENDITE_CHIAMATA_NON_VALIDA',
+        jsonb_build_object(
+          'detail',      'regola CORREZIONE: fatture non in bozza o senza una correzione aperta',
+          'quante',      v_non_pronte,
+          'fatture_ids', to_jsonb(p_fatture_ids)),
+        NULL::uuid,
+        'vendite.fn_svuota_fatture_by_ids',
+        'fatture in bozza e con una correzione aperta (regola CORREZIONE)');
     END IF;
   END IF;
 
@@ -182,14 +225,11 @@ BEGIN
   END IF;
 
   -- ══ RIPRISTINO PRIMA DELLA CANCELLAZIONE (D-1', 2026-08-26) ══
-  -- ⛔ L'ORDINE E' LA CORREZIONE, non una preferenza di stile.
-  --    `fk_attivita_fatturabili_fattura_riga` e' ON DELETE SET
-  --    NULL e NOT DEFERRABLE: l'azione referenziale scatta a
-  --    fine istruzione del DELETE sulle righe. Con il ripristino
-  --    a valle il predicato girerebbe quando `fattura_riga_id`
-  --    e' gia' NULL, e non corrisponderebbe a nessuna riga:
-  --    l'attivita' resterebbe fatturata senza fattura e la sua
-  --    riga di commessa su EMESSA, in silenzio.
+  -- ⛔ L'ORDINE E' PORTANTE, non una preferenza di stile. La chiave
+  --    dell'attivita' verso la riga non ha azione: a valle, la DELETE
+  --    delle righe si fermerebbe su un'attivita' ancora agganciata. E
+  --    il predicato qui sotto cerca le attivita' DALLA riga: senza le
+  --    righe non ne troverebbe.
   -- ⚠️ CHI AGGIUNGE UN PASSO non lo metta fra questo blocco e i
   --    DELETE.
   -- ⚠️ Il primo ramo prende TUTTE le attivita' dei giri dati: e'
@@ -227,9 +267,12 @@ BEGIN
    WHERE target_tipo = 'FATTURA'
      AND target_riga_id = ANY(v_righe_ids);
 
+  -- ⚠️ Correggendo, le note di testata restano: le scrive l'operatore, e
+  --   nessuna generazione le rimetterebbe.
   DELETE FROM vendite.note
    WHERE target_tipo = 'FATTURA'
-     AND target_id = ANY(p_fatture_ids);
+     AND target_id = ANY(p_fatture_ids)
+     AND (p_regola <> 'CORREZIONE' OR anchor_tipo IN ('RIGA', 'KIT'));
 
   DELETE FROM vendite.fatture_riepiloghi_iva
    WHERE fattura_id = ANY(p_fatture_ids);
@@ -241,7 +284,7 @@ BEGIN
   DELETE FROM vendite.fatture_log
    WHERE fattura_id = ANY(p_fatture_ids);
 
-  -- ══ RECUPERO: la testata resta ═══════════════════════════════
+  -- ══ RECUPERO e CORREZIONE: la testata resta ══════════════════
   -- Cio' che la DELETE della testata porterebbe via in cascata
   -- si cancella qui, e gli importi tornano vuoti come alla
   -- nascita: il passo di bozza ritrova la testata per chiave
@@ -250,7 +293,7 @@ BEGIN
   --   saldo d'ambito e' gia' fatto qui sopra, e una seconda
   --   pulizia della stessa testata lo rifarebbe.
   -- ⚠️ Gli atti DOPO le righe: una riga puo' nominare un atto.
-  IF p_regola = 'RECUPERO' THEN
+  IF p_regola IN ('RECUPERO', 'CORREZIONE') THEN
     DELETE FROM vendite.fatture_scadenze
      WHERE fattura_id = ANY(p_fatture_ids);
 
@@ -289,7 +332,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_svuota_fatture_by_ids(p_fatture_ids bigint[], p_lock_batch_ids uuid[], p_regola text)
-IS 'Nucleo comune della pulizia e del ritorno in bozza delle fatture: svuota un gruppo di fatture e ripristina per intero cio'' che avevano consumato, senza cancellare la testata. Storna dall''ambito di compensazione l''arrotondamento, resetta i fondi (vendite.fn_reset_fondi_fattura), libera le attivita'' fatturabili e rimette in coda le attivita'' di commessa (vendite.fn_libera_attivita_fatturabili), poi cancella note, riepiloghi IVA, righe e diario. L''ordine e'' portante: il ripristino avviene prima di ogni cancellazione, perche'' la chiave delle attivita'' verso la riga e'' ON DELETE SET NULL e a valle il predicato non troverebbe piu'' niente. p_lock_batch_ids: i marchi dei giri da liberare per intero (vuoto nel reset di una fattura sola). p_regola sceglie il guard e che cosa resta. PULIZIA: fermano i legami di script.fn_check_fatture_legami_fermano_pulizia; la testata la cancella chi chiama, e i satelliti in cascata vanno via con lei. RECUPERO: fermano i motivi di script.fn_check_fatture_recuperabili; la testata resta, quindi si cancellano qui anche rate, indirizzi, atti, elenco delle rettifiche e coda di stampa, e gli importi della testata tornano vuoti; le fatture devono arrivare senza numero, senza tentativi SDI e in bozza, o E_VENDITE_CHIAMATA_NON_VALIDA. Il primo motivo si solleva col suo codice, invece del 23503 grezzo sulle chiavi senza azione. La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima del lavoro e si spegne prima di uscire. Ritorna righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_cleanup_fatture_by_ids (PULIZIA) e vendite.fn_riporta_fatture_in_bozza (RECUPERO), dentro verbi SECURITY DEFINER che rimettono perimetro e permesso.';
+IS 'Nucleo comune della pulizia e del ritorno in bozza delle fatture: svuota un gruppo di fatture e ripristina per intero cio'' che avevano consumato, senza cancellare la testata. Storna dall''ambito di compensazione l''arrotondamento, resetta i fondi (vendite.fn_reset_fondi_fattura), libera le attivita'' fatturabili e rimette in coda le attivita'' di commessa (vendite.fn_libera_attivita_fatturabili), poi cancella note, riepiloghi IVA, righe e diario. L''ordine e'' portante: il ripristino avviene prima di ogni cancellazione, perche'' la chiave delle attivita'' verso la riga ferma la cancellazione di una riga ancora agganciata. p_lock_batch_ids: i marchi dei giri da liberare per intero (vuoto nel reset di una fattura sola). p_regola sceglie il guard e che cosa resta. PULIZIA: fermano i legami di script.fn_check_fatture_legami_fermano_pulizia; la testata la cancella chi chiama, e i satelliti in cascata vanno via con lei. RECUPERO: fermano i motivi di script.fn_check_fatture_recuperabili; la testata resta, quindi si cancellano qui anche rate, indirizzi, atti, elenco delle rettifiche e coda di stampa, e gli importi della testata tornano vuoti; le fatture devono arrivare senza numero, senza tentativi SDI e in bozza, o E_VENDITE_CHIAMATA_NON_VALIDA. CORREZIONE: come RECUPERO, ma la fattura tiene numero, tentativi SDI partiti e note di testata; deve essere in bozza e avere una correzione aperta in vendite.correzioni_fatture, o E_VENDITE_CHIAMATA_NON_VALIDA, e fermano i legami che fermano il recupero. Il primo motivo si solleva col suo codice, invece del 23503 grezzo sulle chiavi senza azione. La porta del reset (zeroerp.maintenance_reset_lotto_draft) si accende prima del lavoro e si spegne prima di uscire. Ritorna righe cancellate, attivita'' liberate, attivita'' di commessa rimesse in coda. Riservata al proprietario: la chiamano vendite.fn_cleanup_fatture_by_ids (PULIZIA), vendite.fn_riporta_fatture_in_bozza (RECUPERO) e vendite.fn_apri_correzione_fattura (CORREZIONE), dentro verbi SECURITY DEFINER che rimettono perimetro e permesso.';
 ```
 
 </div>

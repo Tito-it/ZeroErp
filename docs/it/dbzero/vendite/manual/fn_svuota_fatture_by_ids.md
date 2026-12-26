@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_svuota_fatture_by_ids`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -24,12 +24,13 @@ Svuota un gruppo di fatture e riporta indietro tutto ciò che avevano consumato:
 attività fatturate (che tornano libere), note, riepiloghi, righe, diario. **Non cancella la testata**, e non tocca
 il legame col lotto: questo lo decide chi chiama.
 
-È il pezzo in comune fra due operazioni che prima dello svuotamento sono diverse e dopo anche:
+È il pezzo in comune fra tre operazioni che prima dello svuotamento sono diverse e dopo anche:
 
 | Regola | Chi la usa | Prima di svuotare | Dopo |
 | --- | --- | --- | --- |
 | `PULIZIA` | la pulizia, per «riporta in lavorazione», l'annullo del lotto, «togli la fattura» | il guard dei legami della pulizia | chi chiama cancella legame e testata |
 | `RECUPERO` | il ritorno in bozza delle fatture (`vendite.fn_riporta_fatture_in_bozza`): la procedura di recupero dei numeri, e le porte del reset quando una fattura si conserva | il guard del recupero; le fatture devono essere già senza numero, senza tentativi SDI e in bozza | la testata resta nel lotto. In più si tolgono scadenze, indirizzi, intestazione, rettifiche e stampe in coda, e gli importi della testata tornano vuoti |
+| `CORREZIONE` | l'apertura di una correzione (`vendite.fn_apri_correzione_fattura`) | i legami che fermano il recupero; la fattura deve essere in bozza e avere una correzione aperta. Tiene il numero e i tentativi SDI già partiti | la testata resta vuota, con le note di testata scritte a mano |
 
 Il gruppo si svuota **in una chiamata sola**: una nota di credito e la sua fattura possono stare in due lotti, e i
 legami fra loro si giudicano sul gruppo intero.

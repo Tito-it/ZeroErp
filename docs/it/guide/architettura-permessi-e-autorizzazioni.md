@@ -126,6 +126,7 @@ Esempi:
 | `genera_fatture_lotti` | vendite   | Generazione delle fatture da un lotto        |
 | `numera_fatture_lotti` | vendite   | Numerazione delle fatture di un lotto        |
 | `recupera_numeri_fatture` | vendite | Recupero dei numeri di fatture numerate e mai inviate. Nessun profilo la riceve alla nascita |
+| `correggi_fattura_numerata` | vendite | Correzione di una fattura numerata, tenendo numero e data. Nessun profilo la riceve alla nascita |
 | `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
 | `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
 | `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |

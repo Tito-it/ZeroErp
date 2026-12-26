@@ -1,0 +1,79 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.vw_lotti_fatture_incoerenti: la fattura in correzione non e' incoerente
+#   Brief: brief-db-be-correzione-fattura-numerata, V-1 e §7.2.
+#   La fattura in correzione sta in bozza dentro un lotto definitivo, e ci resta
+#   finche' non si chiude. Stesse colonne: il guard che la legge non cambia.
+#   Per tornare indietro: la vista di prima e' in 20_code/vendite/20261024-34.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261226-29-update-vw-lotti-fatture-incoerenti-correzione-aperta-mctit.yaml
+
+  - changeSet:
+      id: 20261226-29-update-vw-lotti-fatture-incoerenti-correzione-aperta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.vw_lotti_fatture_incoerenti: esclude la fattura con una correzione aperta. Brief:
+        brief-db-be-correzione-fattura-numerata, V-1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW vendite.vw_lotti_fatture_incoerenti
+              WITH (security_invoker = on) AS
+               SELECT l.id AS lotto_id,
+                  l.codice AS lotto_codice,
+                  l.tipo_lotto,
+                  l.stato_operativo,
+                  l.stato_doc_fiscale_id AS stato_lotto_id,
+                  sl.codice_interno AS stato_lotto_codice_interno,
+                  sl.codice AS stato_lotto_codice,
+                  f.id AS fattura_id,
+                  f.anno AS fattura_anno,
+                  f.serie AS fattura_serie,
+                  f.numero AS fattura_numero,
+                  f.stato_doc_fiscale_id AS stato_fattura_id,
+                  sf.codice_interno AS stato_fattura_codice_interno,
+                  sf.codice AS stato_fattura_codice,
+                  l.data_update AS lotto_data_update,
+                  f.data_update AS fattura_data_update,
+                  COALESCE(f.critical, false) AS fattura_critical
+                 FROM vendite.fatturazione_lotti l
+                   JOIN vendite.fatturazione_lotti_fatture lf ON lf.lotto_id = l.id
+                   JOIN vendite.fatture f ON f.id = lf.fattura_id
+                   LEFT JOIN config.stati_doc_fiscale sl ON sl.id = l.stato_doc_fiscale_id
+                   LEFT JOIN config.stati_doc_fiscale sf ON sf.id = f.stato_doc_fiscale_id
+                WHERE f.stato_doc_fiscale_id IS DISTINCT FROM l.stato_doc_fiscale_id
+                  -- L'eccezione: la fattura in errore (critical) che resta
+                  -- INDIETRO. Non copre una fattura gia' congelata e non
+                  -- abortita davanti a un lotto non congelato.
+                  AND (COALESCE(f.critical, false) IS FALSE
+                       OR (COALESCE(sf.congela_fiscale, false) IS TRUE
+                           AND COALESCE(sf.is_abortito, false) IS FALSE
+                           AND COALESCE(sl.congela_fiscale, false) IS FALSE))
+                  -- La fattura in correzione segue il suo passo, non quello del lotto.
+                  AND NOT EXISTS (SELECT 1
+                                    FROM vendite.correzioni_fatture c
+                                   WHERE c.fattura_id = f.id
+                                     AND c.chiusa_il IS NULL);
+
+              COMMENT ON VIEW vendite.vw_lotti_fatture_incoerenti IS
+                  'Sede unica dell''invariante fra lotto e fatture: una riga per fattura il cui stato fiscale diverge da quello del lotto che la contiene. Due eccezioni. La fattura in errore (critical) rimasta indietro, ma non quella gia'' congelata e non abortita davanti a un lotto non congelato: un documento definitivo non convive con uno in errore nello stesso lotto. La fattura con una correzione aperta (vendite.correzioni_fatture), che sta in bozza col suo numero finche'' la correzione non si chiude. La legge il guard vendite.fn_guard_lotto_fatture_stato_coerente. security_invoker: vede cio'' che vede chi interroga.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;

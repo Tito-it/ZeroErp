@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -327,9 +327,10 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
   evento `INVIATO_EMAIL`: riuscito, con avviso (mail solo simulata, in sviluppo) o fallito
   (tentativi finiti). L'evento porta il riferimento alla mail.
 * **Una stampa può essere superata.** Quando il recupero dei numeri libera il numero di una
-  fattura ([Fatturazione](/guide/fatturazione)), il PDF che lo porta non si cancella: prende un
+  fattura, o quando si apre la correzione di una fattura numerata
+  ([Fatturazione](/guide/fatturazione)), il PDF che c'era non si cancella: prende un
   evento `SUPERATO`, col numero che portava. La stampa resta nella storia del documento, si
-  apre e si scarica, ma **non si spedisce più**: quando la fattura ha di nuovo un numero si
+  apre e si scarica, ma **non si spedisce più**: quando la fattura torna definitiva si
   stampa di nuovo, ed è la stampa nuova quella che parte. Nell'elenco delle stampe porta il segno
   «Superata» accanto allo stato.
 * **La stampa di una fattura parte dopo lo SDI.** Finché la fattura non è inviata allo SDI il suo

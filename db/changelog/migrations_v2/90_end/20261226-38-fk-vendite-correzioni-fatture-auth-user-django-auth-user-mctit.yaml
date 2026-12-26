@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PONTE DJANGO — vendite.correzioni_fatture.auth_user_id -> django.auth_user.id
+#   Brief: brief-db-be-correzione-fattura-numerata, V-1.
+#
+#   Una FK nuova del ponte: nasce nel suo changeSet con onFail CONTINUE
+#   (linee-guida-sql §11.13). Su un database nuovo la tabella di Django
+#   arriva dopo Liquibase: il changeSet si salta senza segnarsi e nasce al
+#   primo migrate dopo `manage.py migrate`. ON DELETE RESTRICT: chi ha aperto
+#   una correzione non si cancella, la traccia non scade.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261226-38-fk-vendite-correzioni-fatture-auth-user-django-auth-user-mctit.yaml
+
+  - changeSet:
+      id: 20261226-38-fk-vendite-correzioni-fatture-auth-user-django-auth-user
+      author: mctit
+      comment: >
+        FK vendite.correzioni_fatture.auth_user_id -> django.auth_user.id, ON DELETE RESTRICT.
+        Ponte django con onFail CONTINUE (linee-guida-sql §11.13). Brief: brief-db-be-correzione-fattura-numerata, V-1.
+      preConditions:
+        - onFail: CONTINUE
+        - and:
+            - tableExists:
+                schemaName: django
+                tableName: auth_user
+            - columnExists:
+                schemaName: vendite
+                tableName: correzioni_fatture
+                columnName: auth_user_id
+            - not:
+                - foreignKeyConstraintExists:
+                    schemaName: vendite
+                    foreignKeyName: fk_correzioni_fatture_auth_user
+      changes:
+        - addForeignKeyConstraint:
+            baseTableSchemaName: vendite
+            baseTableName: correzioni_fatture
+            baseColumnNames: auth_user_id
+            constraintName: fk_correzioni_fatture_auth_user
+            referencedTableSchemaName: django
+            referencedTableName: auth_user
+            referencedColumnNames: id
+            onUpdate: CASCADE
+            onDelete: RESTRICT
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableSchemaName: vendite
+            baseTableName: correzioni_fatture
+            constraintName: fk_correzioni_fatture_auth_user

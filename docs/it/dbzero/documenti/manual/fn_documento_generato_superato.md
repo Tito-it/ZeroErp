@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `documenti.fn_documento_generato_superato`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -11,6 +11,7 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_recupera_numeri_fatture](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture) — scrive l'evento, e chiede qui se c'è già
+> * [vendite.fn_apri_correzione_fattura](/dbzero/vendite/funzioni/fn_apri_correzione_fattura) — lo scrive anche lei, sulla fattura che si corregge
 > * [script.fn_motivo_stampa_non_spedibile](/dbzero/script/funzioni/fn_motivo_stampa_non_spedibile) — ne fa il motivo che ferma la mail
 >
 > Guide:
@@ -30,11 +31,14 @@ sede unica di questa regola.
 
 Una stampa è superata se nella sua cronologia c'è l'evento `SUPERATO`.
 
-Oggi lo scrive una sola procedura: il recupero dei numeri di fattura, sulle stampe delle fatture a cui toglie il
-numero. Quel PDF porta un numero che il registro può ridare a un'altra fattura.
+Lo scrivono due procedure, tutte e due sulle stampe di una fattura:
 
-⭐ Una stampa superata lo resta. Un evento non si modifica e non si cancella, e la fattura, quando ha di nuovo un
-numero, si stampa di nuovo: è la stampa nuova quella buona.
+* il **recupero dei numeri**, che le toglie il numero: quel PDF porta un numero che il registro può ridare a un'altra
+  fattura;
+* l'**apertura di una correzione**, che il numero lo tiene: quel PDF porta il numero giusto col contenuto vecchio.
+
+⭐ Una stampa superata lo resta. Un evento non si modifica e non si cancella, e la fattura, quando torna definitiva,
+si stampa di nuovo: è la stampa nuova quella buona.
 
 ---
 
@@ -60,6 +64,7 @@ Nessuno: risponde vero o falso. Documento assente o senza eventi: falso.
 
 * 2026-12-24 — nasce quando la regola serve a un secondo lettore, la mail. Il verbo del recupero, che la scriveva
   per conto suo, la chiede qui.
+* 2026-12-26 — l'evento lo scrive anche l'apertura di una correzione.
 
 ---
 

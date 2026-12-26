@@ -216,9 +216,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: Q-S-17, il registro
   errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
   due domande a Tid nate da Q-S-11 (§5.6).
-- 📝 **Correggere la fattura numerata tenendo numero e data** (`work-in-progress/brief-db-be-correzione-fattura-numerata.md`,
-  aperto, non iniziato): la strada A, e i residui del recupero dei numeri, chiuso il 2026-12-25
-  (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`). Riparte Tid col via. ⚠️ Nessuna stampa di fattura si spedisce per
+- 📝 **Correggere la fattura numerata tenendo numero e data** (`work-in-progress/brief-db-be-correzione-fattura-numerata.md`):
+  la strada A, e i residui del recupero dei numeri, chiuso il 2026-12-25
+  (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`). V-1 … V-7 decise il 2026-12-26;
+  metà DB applicata, `20261226-21 … -41`, pgTAP verdi, doc rigenerata (§7.7, §7.10). Riparte il BE/FE (§7.4, §7.9, §7.11), per prime le otto chiavi i18n. ⚠️ Nessuna stampa di fattura si spedisce per
   mail finché l'invio SDI non scrive `INVIATA`.
 - 📝 **Verifica di sicurezza del 2026-12-25** (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md`): il
   rilievo critico, l'alto, i medi e i bassi sono chiusi nel codice; la metà BE/FE di S-2, B-29, L-1, L-2 e S-5 è del

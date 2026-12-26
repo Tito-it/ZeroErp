@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# anagrafiche.soggetti_titoli_iva_movimenti: la cancellazione ha una seconda porta, la correzione
+#   Brief: brief-db-be-correzione-fattura-numerata, §7.1; S-7 (Tid, 2026-12-23).
+#
+#   ⚠️ SECONDA ECCEZIONE DICHIARATA alla «sola aggiunta», dopo il recupero dei
+#   numeri: chi corregge una fattura numerata cancella il suo consumo, e la
+#   fattura rigenerata riconsuma. Cambia il solo WHEN del trigger sulla DELETE;
+#   una forzatura non passa da nessuna delle due porte.
+#   Per tornare indietro: il trigger di prima e' in 20_code/anagrafiche/20261223-90.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-23-update-trigger-soggetti-titoli-iva-movimenti-append-only-porta-correzione-mctit.yaml
+
+  - changeSet:
+      id: 20261226-23-update-trigger-soggetti-titoli-iva-movimenti-append-only-porta-correzione
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.soggetti_titoli_iva_movimenti: il movimento di un documento si cancella anche
+        dalla porta della correzione di una fattura. Brief: brief-db-be-correzione-fattura-numerata,
+        §7.1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_soggetti_titoli_iva_movimenti_a03_append_only_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti;
+
+              CREATE TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_dlt
+                  BEFORE DELETE ON anagrafiche.soggetti_titoli_iva_movimenti
+                  FOR EACH ROW
+                  WHEN (NOT (OLD.fattura_id IS NOT NULL
+                             AND (vendite.fn_porta_recupero_numeri_aperta(
+                                      'anagrafiche.soggetti_titoli_iva_movimenti'::regclass)
+                                  OR vendite.fn_porta_correzione_fattura_aperta(
+                                      'anagrafiche.soggetti_titoli_iva_movimenti'::regclass))))
+                  EXECUTE FUNCTION script.trgfn_prevent_modification_generic(
+                      'E_TITOLO_IVA_MOVIMENTO_IMMUTABILE', 'tipo_movimento', 'data_movimento');
+
+              COMMENT ON TRIGGER trg_soggetti_titoli_iva_movimenti_a03_append_only_dlt
+                  ON anagrafiche.soggetti_titoli_iva_movimenti IS
+                  'Il registro dei movimenti di plafond IVA e'' «solo aggiunte»: una riga non si cancella (E_TITOLO_IVA_MOVIMENTO_IMMUTABILE, con il tipo e la data del movimento nella frase). Due porte, nel WHEN, tutte e due per i soli movimenti di un documento (fattura_id valorizzato): il recupero dei numeri (vendite.fn_porta_recupero_numeri_aperta, accesa da vendite.fn_recupera_numeri_fatture) e la correzione di una fattura numerata (vendite.fn_porta_correzione_fattura_aperta, accesa da vendite.fn_apri_correzione_fattura). In tutti e due i casi la fattura rigenerata consuma di nuovo. Una forzatura non ha fattura e non passa: si annulla col contro-movimento (anagrafiche.fn_annulla_movimento_titolo_iva).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;
