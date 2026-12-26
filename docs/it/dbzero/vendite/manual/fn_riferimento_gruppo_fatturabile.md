@@ -1,12 +1,13 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_riferimento_gruppo_fatturabile`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 > 👀 **Vedi anche**
 >
 **Approfondimento funzioni:**
 >
-• [vendite.fn_split_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_split_gruppo_fatturabile_key)
+• [vendite.fn_get_gruppo_fatturabile_riferimento](/dbzero/vendite/funzioni/fn_get_gruppo_fatturabile_riferimento)
+> • [vendite.fn_split_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_split_gruppo_fatturabile_key)
 > • [vendite.fn_build_gruppo_fatturabile_key](/dbzero/vendite/funzioni/fn_build_gruppo_fatturabile_key)
 > • [vendite.fn_get_sorgente_documento_ref](/dbzero/vendite/funzioni/fn_get_sorgente_documento_ref)
 > • [vendite.fn_list_lotto_segnalazioni](/dbzero/vendite/funzioni/fn_list_lotto_segnalazioni)
@@ -46,6 +47,11 @@ in riga per il pulsante, e a video compare il riferimento.
 ---
 
 ### Il ripiego a tre livelli, e perché l'ultimo non è una resa
+
+La scala sta in
+[`fn_get_gruppo_fatturabile_riferimento`](/dbzero/vendite/funzioni/fn_get_gruppo_fatturabile_riferimento),
+che dà anche tipo, anno, serie e progressivo, per chi deve **ordinare**. Questa
+funzione ne restituisce il solo testo.
 
 1. il **numero del documento**, risolto da
    [`fn_get_sorgente_documento_ref`](/dbzero/vendite/funzioni/fn_get_sorgente_documento_ref)

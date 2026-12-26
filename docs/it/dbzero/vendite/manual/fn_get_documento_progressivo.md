@@ -13,6 +13,7 @@
 >
 > * [vendite.vw_dash_competenza_gruppi](/dbzero/vendite/views/vw_dash_competenza_gruppi) — i gruppi fatturabili, ordinati per riferimento
 > * [vendite.fn_list_commessa_attivita](/dbzero/vendite/funzioni/fn_list_commessa_attivita) — le righe di una commessa, ordinate per origine
+> * [vendite.fn_get_gruppo_fatturabile_riferimento](/dbzero/vendite/funzioni/fn_get_gruppo_fatturabile_riferimento) — il riferimento di un gruppo, per le segnalazioni di un lotto
 > * [script.fn_sorgente_documento](/dbzero/script/funzioni/fn_sorgente_documento) — il BB che risolve il documento: id, uid, numero, data
 >
 > Guide:
@@ -57,7 +58,7 @@ espande e il suo `ROWS 1` non conta più: senza il limite il planner stima una r
 ### Test
 
 * `db/pgtap/vendite/test-progressivo-liste-miste-v1.sql` — la copertura delle famiglie (3), i gruppi (9-12), le righe di
-  una commessa (13, 14).
+  una commessa (13, 14), le segnalazioni di un lotto (16, 17).
 * `db/pgtap/vendite/test-srf-una-riga-rows-v1.sql` — `ROWS 1` (6).
 
 ---

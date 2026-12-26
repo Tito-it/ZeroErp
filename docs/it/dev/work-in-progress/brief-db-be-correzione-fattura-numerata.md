@@ -22,7 +22,7 @@ pgTAP verdi, doc rigenerata.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-25, alla chiusura del brief del recupero.
 > **Brief vicini verificati:** quello del recupero, archiviato, da cui nasce;
-> [brief-db-progressivo-numerico-sui-documenti](brief-db-progressivo-numerico-sui-documenti.md) lavora sul
+> [brief-db-progressivo-numerico-sui-documenti](../work-done/2026/brief-db-progressivo-numerico-sui-documenti.md) lavora sul
 > progressivo dei documenti e dichiara la fattura fuori dal suo perimetro.
 > **Guide verificate** (2026-12-26, `scripts/guide_coinvolte.py`), quelle che descrivono il comportamento toccato:
 > [gestione-commesse](../../guide/gestione-commesse.md), «Casi limite», e
