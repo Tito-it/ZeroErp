@@ -223,7 +223,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Verifica di sicurezza del 2026-12-25** (`work-in-progress/brief-be-fe-db-verifica-sicurezza-2026-12.md`): il
   rilievo critico, l'alto, i medi e i bassi sono chiusi nel codice; la metà BE/FE di S-2, B-29, L-1, L-2 e S-5 è del
   2026-12-26, committata e collaudata a video (§6.14). L'ultima metà DB (il cambio di natura e le altre aziende, il nome dei file delle
-  stampe, `20261226-42 … -48`) è applicata (§6.15). Restano la richiesta al BE/FE (§6.15) e, sulle macchine, il log di nginx che maschera i token (§7). Riparte il BE/FE.
+  stampe, `20261226-42 … -48`) è applicata (§6.15). I conteggi delle personalizzazioni nella lista delle impostazioni sono applicati, `20261226-51` e due CSV, da guardare a video (§6.16). Restano la richiesta al BE/FE (§6.15) e, sulle macchine, il log di nginx che maschera i token (§7). Riparte il BE/FE con §6.15.
 - 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
   decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5); resta il censimento dei messaggi che
   dicono troppo, poi l'allineamento. Aperto, non iniziato. Riparte il DB.

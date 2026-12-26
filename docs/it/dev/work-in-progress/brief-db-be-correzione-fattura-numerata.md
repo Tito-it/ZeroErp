@@ -1,9 +1,10 @@
 # Brief DB + BE — Correggere la fattura numerata tenendo numero e data (la «strada A»)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26, col lato BE/FE scritto
+## ⏭️ Chi riparte — aggiornato al 2026-12-26, analisi chiusa e regole confermate
 
-**Riparte: la sessione DB**, con le due richieste di classe A: la correzione può prendersi il fondo di una fattura successiva
-(§7.12), e una stampa in corso all'apertura non resta segnata superata (§7.13).
+**Riparte: la sessione DB, col via di Tid ai changeSet.** Le regole sono confermate (Tid, 2026-12-26) e il giro è nel
+§7.14 E. ⛔ Tid ha chiesto di **non partire ancora**: nessun changeSet è scritto. I numeri si chiedono a Tid alla partenza,
+perché un'altra sessione lavora sullo stesso albero; ne servono circa dodici.
 ⛔ Finché non è chiusa, l'azione `correggi_fattura_numerata` non va data a nessun profilo. Il lato BE/FE è scritto, provato
 sul database vero e committato (2026-12-26); è da collaudare a video.
 
@@ -16,16 +17,19 @@ sul database vero e committato (2026-12-26); è da collaudare a video.
 | 5 | team BE/FE | ✅ la rigenerazione di una fattura sola, le rotte, le azioni nel drawer, il censimento dei lettori, le chiavi i18n (2026-12-26) | §7.12 | — |
 | 6 | sessione DB | dopo il giro delle 03:03, controllare che non siano nati utenti `pgtap_…` | §5 | la notte |
 | 7 | sessione DB, poi BE/FE | il conto delle fatture uscite vuote in `vendite.fn_escludi_documento_da_giro` | §5 | — |
-| 8 | Tid | il gesto «Recupera numeri» anche dalle righe dei lotti? | §4 | — |
 | 9 | Tid | le risposte fiscali da far confermare al commercialista | §4 | — |
-| 10 | sessione DB | **classe A**: un fondo di una fattura successiva non si applica a quella in correzione | §7.12 | — |
-| 10b | sessione DB | **classe A**: una stampa in corso ferma l'apertura, e una iniziata prima della correzione non si salva | §7.13 | — |
-| 10d | team BE/FE | l'ora d'inizio della stampa, la frase del motivo nuovo, il rifiuto nella coda | §7.13 | 10b |
+| 9b | Tid | ✅ V-8 … V-11 e la regola fra un mese e il successivo (2026-12-26) | §7.14 D, F | — |
+| 9d | Tid | ✅ i due blocchi, «esiste una successiva» e «c'è una scartata», per cliente (2026-12-26) | §7.14 G | — |
+| 9c | superata dalla 9d | la regola fra un mese e il successivo: parte dello sviluppo SDI / contabilizzazione | §7.14 F | quello sviluppo |
+| 10 | sessione DB | **classe A**: un fondo di una fattura successiva non si applica a quella in correzione, e un riporto verso di lei si rifiuta | §7.12, §7.14 A1, A4 e G | il via |
+| 10b | sessione DB | **classe A**: una stampa iniziata prima della correzione, o del recupero, non si salva | §7.14 B | il via |
+| 10d | team BE/FE | la versione del documento letta a inizio stampa, il codice nuovo, la riga di coda che non c'è più | §7.14 C | 10b |
 | 10c | team BE/FE | ✅ la revisione con `/verifica` (2026-12-26) | §7.13 | — |
 | 11 | Tid | il collaudo a video, poi l'azione a un profilo | §7.12 | 10, 10b, 10d |
 
-**Decisioni aperte di Tid:** le righe 8 e 9; senza fretta le due guide del §4.
-**Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: changeSet, pgTAP, guide e doc rigenerata.
+**Decisioni aperte di Tid:** la riga 9; senza fretta le due guide del §4.
+**Committato** su `dev/db-tid` il 2026-12-26, su richiesta di Tid: changeSet, pgTAP, guide e doc rigenerata. **Da committare**:
+questo brief, con l'analisi del §7.14.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-25, alla chiusura del brief del recupero.
 > **Brief vicini verificati:** quello del recupero, archiviato, da cui nasce;
@@ -50,7 +54,7 @@ sul database vero e committato (2026-12-26); è da collaudare a video.
 > ⚠️ I casi sono tre, non due: §6.1, punto 1.
 
 Una fattura numerata e non inviata oggi si ripara col **recupero dei numeri**, che libera la coda del contatore. In due
-casi non basta, perché il numero va tenuto:
+casi non basta, perché il numero va tenuto (⚠️ il primo vale solo se il cliente non ha una successiva: §7.14 G):
 
 * la fattura sbagliata sta **sotto** una già inviata;
 * la fattura è stata **scartata dallo SDI**: si rimanda corretta con lo stesso numero e la stessa data.
@@ -84,8 +88,6 @@ Il testo intero è nel brief del recupero, §3 e §6.2.
 
 ## 4. Decisioni aperte di Tid
 
-* **Il gesto dalle righe dei lotti?** Oggi «Recupera numeri» parte dal contatore, nel drawer del registro, e da Tool
-  fatturazione, tab «Recuperi di numeri». Un ingresso dal lotto DEFINITIVA sarebbe una schermata in più.
 * **Le risposte fiscali** (D-4, brief del recupero, §3): le quattro di prassi aspettano la conferma del commercialista,
   senza fermare il lavoro.
 * **La guida dello SDI** (T-4) e **la guida dei legami della fattura**: senza fretta (brief del recupero, §5.1).
@@ -429,6 +431,8 @@ condizione che la sorgente preceda la figlia, e va deciso l'ordine a parità di 
 
 ### 7.13 La revisione del lato BE/FE (2026-12-26, `/verifica`)
 
+> ⚠️ La richiesta alla sessione DB è analizzata nel §7.14 B, che propone una forma più corta.
+
 **Corretti**, ognuno con un test che è rosso col codice di prima:
 
 * **I fondi si saltavano in silenzio.** Senza la configurazione dello step EMESSA la chiusura non ne applicava nessuno e
@@ -470,3 +474,135 @@ quando il salvataggio è rifiutato (l'apertura ha già tolto la sua riga).
 
 **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`): fatturazione, documenti-e-stampe,
 architettura-permessi-e-autorizzazioni, audit-e-tracciabilita, automazione-db, sorgente-polimorfa: coerenti.
+
+### 7.14 L'analisi della sessione DB (2026-12-26)
+
+Fatta leggendo i corpi delle funzioni nella doc generata e il backend. Niente è stato eseguito, e nessun changeSet è scritto:
+dove un difetto è dedotto dal codice, lo si dice.
+
+**A. La correzione guarda avanti nel tempo.** Il fondo del §7.12 è uno di quattro effetti con la stessa causa: una fattura
+vecchia si ricalcola leggendo lo stato di oggi.
+
+| # | Che cosa succede | Forma proposta |
+| --- | --- | --- |
+| A1 | Prende il fondo di una fattura successiva (§7.12, provato) | In `vendite.fn_applica_fondi_fattura`: se la figlia ha già il numero, la sorgente deve precederla per `(data, numero)` |
+| A2 | Perde il fondo che aveva: l'apertura cancella l'atto, e un altro lotto lo rigenera e se lo prende prima della chiusura (dedotto) | Nella stessa funzione: il fondo di una sorgente citata in `contenuto_prima.fondi` di una correzione aperta va solo a quella fattura |
+| A3 | Cambia l'arrotondamento: il «precedente» si legge dal saldo d'ambito di oggi, che contiene le fatture successive (dedotto; si vede solo se l'utility arrotonda sopra il centesimo) | In `vendite.fn_ricalcola_totali_fattura`: con una correzione aperta e lo stesso ambito vale il precedente di `contenuto_prima.testata`, e al saldo si somma solo il nuovo arrotondamento |
+| A4 | Può ricevere un riporto: `pagamenti.fn_conferma_sistemazione` guarda solo `congela_fiscale`, e una fattura in correzione è in bozza (dedotto) | Il verbo rifiuta la destinazione con una correzione aperta |
+
+**L'ordine a parità di data** (domanda del §7.12) lo dà il modello: nel giro normale una sorgente è DEFINITIVA, quindi
+numerata, prima che la figlia lo sia. Con la stessa serie vince il numero più basso. Con serie diverse i numeri non si
+confrontano, e il fondo non si applica: resta `DISPONIBILE` per la fattura dopo. Una figlia senza numero non cambia
+comportamento.
+
+**B. La stampa: la versione al posto dell'ora.** L'ora non serve. Basta l'idea in fondo al punto 3 del §7.13, estesa:
+
+1. `documenti.fn_versione_sorgente(tipo, id)`: per una fattura, quante correzioni e quanti recuperi ha avuto. Le due tracce
+   sono in sola aggiunta, quindi il numero può solo crescere. Per gli altri documenti vale 0.
+2. Il backend la legge **prima** di leggere il documento, e la scrive in una colonna nuova di
+   `documenti.documenti_generati`, protetta come il resto della fotografia.
+3. Un trigger sull'INSERT prende `FOR KEY SHARE` sulla fattura, che si mette in fila col `FOR UPDATE` di apertura e
+   recupero, poi rilegge. Correzione aperta: `E_CORREZIONE_GIA_APERTA`. Versione diversa: un codice nuovo, «il documento è
+   cambiato mentre si stampava».
+
+Copre i punti 2 e 3, compreso il caso fra `now()` e il commit: una correzione non ancora visibile all'inizio dà una versione
+più alta al salvataggio. Se invece la stampa si salva prima, l'apertura aspetta, la trova e la segna superata.
+**Vale anche per il recupero dei numeri**, senza toccarne il verbo.
+
+* La funzione e il trigger leggono da proprietario: un `FOR KEY SHARE` sotto RLS vuole anche la policy di UPDATE.
+* Una versione assente vale 0: le stampe di oggi passano. Fino al rilascio del backend non si ristampano le sole fatture già
+  corrette o recuperate.
+
+**I punti 1 e 4 del §7.13 diventano superflui.** Il punto 4 non troverebbe mai una riga. Il punto 1 ha un costo che là non
+era scritto: `claim_stampe_pending` segna `IN_CORSO` fino a 500 righe insieme, non la sola fattura che si sta stampando.
+Fermerebbe la correzione di tutte fino al loro turno, o per 30 minuti se il worker muore.
+
+**C. Per il team BE/FE**, dopo il DB:
+
+* leggere la versione in `genera_documento` prima della chiave e del contesto, e passarla all'INSERT;
+* ⛔ **la riga di coda che non c'è più ferma il giro.** L'apertura la cancella anche se è `IN_CORSO`. Il render poi viene
+  rifiutato, `marca_stampa_errore` non trova la riga e cade sull'`assert`: l'errore esce da `_lavora_item`, e le altre righe
+  prese restano `IN_CORSO` fino al recupero. Dedotto dal codice, vale già oggi, anche col recupero dei numeri. Riga assente =
+  lavoro ritirato: si registra e si prosegue;
+* policy e frase del codice nuovo.
+
+**D. Decisioni di Tid**
+
+* ✅ **V-8 (Tid, 2026-12-26) — La stampa: la forma B, senza i punti 1 e 4.** Cambia la forma decisa il 2026-12-26.
+* ❌ **Non si fa** (Tid, 2026-12-26), vedi F. **V-9 — Il fondo che la fattura aveva resta riservato a lei (A2)?** Proposta: sì, come le attività (V-2).
+* ❌ **Non si fa** (Tid, 2026-12-26), vedi F. **V-10 — L'arrotondamento precedente resta quello di prima (A3)?** Proposta: sì, o una correzione senza modifiche può dare
+  un totale diverso.
+* ✅ **V-11 (Tid, 2026-12-26) — Un riporto verso una fattura in correzione si rifiuta (A4).** È l'altra faccia di V-3.
+
+**E. Il giro DB, quando Tid dà il via**
+
+* [ ] A1: `vendite.fn_applica_fondi_fattura`
+* [ ] A4: `pagamenti.fn_conferma_sistemazione`
+* [ ] G: il motivo «esiste una successiva» in `script.fn_check_fattura_correggibile`; il rifiuto della numerazione e la
+  segnalazione alla generazione quando il cliente ha una scartata
+* [ ] B: colonna, funzione della versione, trigger, protezione della colonna, codice nuovo
+* [ ] pgTAP: sorgente prima, dopo, stessa data, serie diversa; figlia senza numero; riporto rifiutato;
+  stampa con versione vecchia, assente e giusta, dopo
+  una correzione e dopo un recupero. La gara fra due sessioni si prova a parte sullo scratch
+* [ ] pgTAP dei due blocchi: successiva dello stesso cliente, di un altro, senza numero, dello stesso giorno; scartata con una
+  successiva; numerazione ferma con una scartata, e libera dopo la chiusura della correzione
+* [ ] Le guide: fatturazione (fondo, correzione e i due blocchi), documenti-e-stampe (la stampa rifiutata), gestione-dei-pagamenti (il
+  riporto); la pagina `manual/` di `vendite.fn_applica_fondi_fattura`
+
+**Guide verificate** (`scripts/guide_coinvolte.py --oggetti`): fatturazione e gestione-dei-pagamenti dicono che il fondo va
+alla fattura **successiva**: A1 rende vera la regola, quindi coerenti. Documenti-e-stampe: da aggiornare nel giro.
+Automazione-db e sorgente-polimorfa nominano solo la coda.
+
+> ⚠️ Superata da G: è la fattura nuova a chiudere la vecchia.
+
+**F. Fra un mese e il successivo (Tid, 2026-12-26).** V-9 e V-10 partivano da una premessa sbagliata: quando si emette marzo,
+febbraio non deve più essere modificabile. Al loro posto vale una regola:
+
+* **un cliente non si fattura in un mese nuovo finché ha una fattura di un mese precedente non chiusa**. Si salta quel
+  cliente, con una segnalazione, e non tutta l'azienda;
+* **chiusa** vuol dire consegnata dallo SDI o contabilizzata (`REGISTRATA`, che esiste e ferma già la correzione).
+  «Inviata» non basta: può tornare `SCARTATA`, e quella si corregge;
+* **dentro lo stesso mese non si ferma niente**: la contabilizzazione si fa quasi sempre a fine mese, e la fatturazione deve
+  proseguire.
+
+**Si accende con lo sviluppo SDI / contabilizzazione, non prima**: oggi nessuna funzione scrive `REGISTRATA` o l'esito dello
+SDI, e la regola fermerebbe ogni mese nuovo.
+
+**Rischio accettato, nello stesso mese:** correggendo una fattura che ne ha già una successiva dello stesso cliente, il fondo
+che aveva può essere passato a quella (A2) e l'arrotondamento può cambiare (A3). A1 e A4 valgono anche lì.
+
+**Da fissare in quello sviluppo:** se il mese è quello della data o della competenza; e i primi giorni del mese per la corsia
+immediata, quando il mese prima non è ancora contabilizzato e lo SDI non c'è.
+
+**G. Il blocco «esiste una successiva» (Tid, 2026-12-26).** Una fattura numerata non si corregge più se lo stesso cliente ne ha una numerata
+successiva: si fa la nota di credito. Una successiva senza numero non blocca. È la regola che Tid usava su AS/400.
+
+* **Restringe** il primo caso del §1 («sta sotto una già inviata»), del 2026-12-22: vale solo se quella sopra è di un altro
+  cliente.
+* **Il rischio accettato in F** (A2 e A3) resta in due casi: la scartata, e una successiva non ancora numerata.
+* **Rende inutile la F**: è la fattura nuova a chiudere la vecchia, e nessun cliente va saltato.
+* **Forma**: un motivo in più in `script.fn_check_fattura_correggibile`, riletto sotto i lucchetti dall'apertura.
+
+Le risposte di Tid:
+
+1. **La scartata dallo SDI.** Per il fisco non risulta emessa, e quando arriva lo scarto una successiva c'è quasi sempre.
+   ✅ È la sola eccezione (Tid, 2026-12-26). Il trattamento fiscale va confermato dal commercialista (riga 9).
+2. ✅ **Successiva rispetto a che cosa: allo stesso cliente** (Tid, 2026-12-26). La 100 di Rossi resta correggibile se il
+   registro è andato avanti con altri clienti, e si blocca quando Rossi riceve la 120. Forma: stesso billing account e stesso
+   registro, successiva per `(data, numero)`, quindi anche dello stesso giorno col numero più alto.
+
+**Il blocco «c'è una scartata» (Tid, 2026-12-26).** Finché una scartata non è risolta, la fattura nuova si genera con una
+segnalazione, ma non si numera.
+
+* **Non risolta** = l'ultimo tentativo in `vendite.fatture_sdi` è `SCARTATA`. La chiusura della correzione ne apre uno nuovo,
+  e il blocco cade da solo; se anche quello è scartato, torna.
+* **Dove**: nella numerazione, che è il punto da cui passano tutti; la segnalazione nasce prima, quando la fattura si genera.
+* **Non scatta finché non c'è lo sviluppo SDI**: oggi nessuna funzione scrive `SCARTATA`. Si può costruire subito.
+* **Non copre** le fatture numerate fra l'invio e l'arrivo dello scarto: l'eccezione della scartata resta necessaria.
+
+Le risposte di Tid:
+
+3. ✅ **Chi si ferma**: il solo cliente della scartata (Tid, 2026-12-26). La fattura sta in un lotto, e
+   il lotto si numera insieme: o si risolve lo scarto, o si toglie quella fattura dal lotto col gesto che esiste.
+4. ⏸️ **Con lo sviluppo SDI** (Tid, 2026-12-26). **La scartata che non si può correggere**, perché cambierebbe la testata (S-7): serve un modo per dichiararla risolta, col
+   motivo, o il blocco non cade più. Un gesto con permesso e traccia.

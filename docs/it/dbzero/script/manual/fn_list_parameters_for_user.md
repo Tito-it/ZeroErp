@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_list_parameters_for_user`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,6 +50,18 @@ qualunque ambito, lo scrive solo un super admin, e la UI non lo offre agli altri
 
 ---
 
+### Quanti hanno un valore loro
+
+A chi amministra la lista dice anche per quanti utenti (`utenti_personalizzati`) e per quante categorie
+cliente (`categorie_personalizzate`) il parametro ha un override acceso. Il conteggio è del parametro:
+non cambia con l'utente o la categoria passati.
+
+Sono vuote quando il conteggio è zero, e sempre per chi non è super admin. Conta chi è in sessione, non
+l'utente passato, che può essere un altro. Quanti hanno un'eccezione è la stessa informazione, in numero,
+dell'elenco dei nomi, che il backend riserva a chi amministra.
+
+---
+
 ### Chi la usa
 
 Il backend, per la vista di gestione dei parametri.
@@ -59,6 +71,7 @@ Il backend, per la vista di gestione dei parametri.
 ### Test
 
 * `db/pgtap/script/test-fn-list-parameters-for-user.sql` — la firma, i livelli, il valore risolto uguale a quello della cascata, una riga per parametro.
+* `db/pgtap/script/test-fn-list-parameters-personalizzati-v1.sql` — i due conteggi, chi li legge, e le colonne della lista delle impostazioni.
 * `db/pgtap/config/test-parameters-ammette-override-v1.sql` — la famiglia esposta dalla lista.
 * `db/pgtap/config/test-parameter-overrides-guard-soglia-v1.sql` — la soglia esposta dalla lista.
 
@@ -72,6 +85,7 @@ Il backend, per la vista di gestione dei parametri.
 * 2026-10-25 — entra la famiglia del parametro.
 * 2026-11-09 — esce il livello sessione della cascata; colonne e firma non cambiano.
 * 2026-12-25 — entra `soglia_autorizzazione`, in coda alle colonne.
+* 2026-12-26 — entrano `utenti_personalizzati` e `categorie_personalizzate`, in coda alle colonne.
 
 ---
 

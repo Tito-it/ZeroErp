@@ -98,7 +98,9 @@ load()
       "user_override_id": 42,
       "resolved_value": "5",
       "ammette_override": true,
-      "soglia_autorizzazione": false
+      "soglia_autorizzazione": false,
+      "utenti_personalizzati": 1,
+      "categorie_personalizzate": null
     },
     {
       "code": "VENDITE_MAX_SCONTO_PCT",
@@ -113,7 +115,9 @@ load()
       "user_override_id": null,
       "resolved_value": "5",
       "ammette_override": true,
-      "soglia_autorizzazione": true
+      "soglia_autorizzazione": true,
+      "utenti_personalizzati": null,
+      "categorie_personalizzate": 1
     }
   ],
   "meta": { "request_id": "..." }
@@ -128,6 +132,7 @@ load()
   - `billing_account_id` che non risulta (inesistente o fuori scope): 404 `E_BILLING_ACCOUNT_NOT_FOUND` (dal 2026-11-27, prima `E_ANAG_NOT_FOUND`; dal 2026-10-08; prima la categoria restava NULL senza errore)
   - `ammette_override`: la famiglia del parametro (`config.parameters.ammette_override`, NOT NULL, dal 2026-10-25, [brief-db-parametri-senza-override](../../../dev/work-done/2026/brief-db-parametri-senza-override.md)). Dove e' `false` il parametro vale per tutti: i livelli sono `null` e `resolved_value` e' il default per costruzione, perche' il DB rifiuta ogni override (endpoint 3). La UI non offre la personalizzazione su quelle righe
   - `soglia_autorizzazione`: il parametro è un permesso, e i suoi override li scrive solo chi amministra (dal 2026-12-26). La UI lo apre in sola consultazione a chi non amministra
+  - `utenti_personalizzati` / `categorie_personalizzate` (int o `null`): per quanti utenti e per quante categorie cliente il parametro ha un override acceso (dal 2026-12-26, `20261226-51`). Le valorizza il DB solo quando chi chiama è `SUPER_ADMIN`, qualunque `django_user_id` sia passato; `null` agli altri e quando sono zero. I nomi li dà l'endpoint 5
   - `categoria_cliente_value` / `categoria_cliente_override_id` sono SEMPRE presenti come chiavi nello shape della risposta; restano `null` se la richiesta non ha passato né `categoria_cliente_id` né `billing_account_id`
   - Delega a `script.fn_list_parameters_for_user(p_django_user_id, p_group_ids, p_emittente_fiscale_id, p_categoria_cliente_id)` (firma 4-arg)
 

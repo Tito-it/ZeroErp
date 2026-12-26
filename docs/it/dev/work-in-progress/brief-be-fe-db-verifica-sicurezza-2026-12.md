@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-26
 
-**Riparte il DB** con la richiesta di §6.14 (D-VS-13 e D-VS-14 decise) e due ritocchi alla lista delle impostazioni (righe 4d e 4e); a **Tid** il collaudo della riga 4f. La metà
+**Riparte il BE/FE** con la riga 3h (la richiesta di §6.15). A **Tid** il collaudo a video delle righe 4e e 4f, e il log di nginx (riga 6). Il DB non ha altro da fare. La metà
 BE/FE è scritta e provata (2026-12-26): i quattro test di §6.12, il censimento di §6.13, S-2, B-29 e L-2 (§6.14).
 La metà DB è applicata su dbdev, coi pgTAP verdi e la doc rigenerata.
 Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 2026-12-26.
@@ -21,8 +21,8 @@ Decisioni D-VS-1 … D-VS-10 prese da Tid il 2026-12-25, D-VS-11 … D-VS-14 il 
 | 3d | ✅ | L-1: i quattro test scrivono i registri con la fixture del DB (2026-12-26); entrano in `Tito-dev` insieme al lavoro DB | §6.12 | — |
 | 4 | ✅ | S-2, B-29 e L-2 (D-VS-10), 2026-12-26 | §6.14 | — |
 | 4b | ✅ | a video: il drawer dei parametri, da amministratore e da operatore; tutto a posto (Tid, 2026-12-26) | §6.14 | — |
-| 4d | DB | dal collaudo (Tid, 2026-12-26): nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | — | — |
-| 4e | DB | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni | §6.14 | — |
+| 4d | ✅ | la colonna «Codice» a 420, applicata con la riga 3g (2026-12-26). Dal collaudo di Tid: nella lista delle impostazioni la colonna «Codice» è stretta. In `80_data/sql/ui/lista_colonna.csv`, id 1120 (lista 108, `code`): `larghezza_default` da 220 a **420**, che contiene il codice più lungo (49 caratteri a spaziatura fissa). Nessuna modifica FE: la larghezza la decide il catalogo | §6.15 | — |
+| 4e | Tid | dal collaudo (Tid, 2026-12-26): quanti utenti e quante categorie cliente hanno un valore loro, come due colonne della lista delle impostazioni. `20261226-51` e due CSV applicati, pgTAP verdi, doc rigenerata, commit (2026-12-26): resta la prova a video, da SUPER_ADMIN e da operatore | §6.16 | — |
 | 4f | Tid | a video: nel drawer dei parametri, l'elenco di chi ha un valore suo | §6.14 | — |
 | 4c | ✅ | la `/verifica` in un'altra sessione e il commit della metà BE/FE (2026-12-26) | §6.14 | — |
 | 5 | ✅ | la revisione (`/verifica`) e il commit dei rilievi bassi (2026-12-25) | §4.1 | — |
@@ -880,6 +880,8 @@ dicevano più; lo stesso per le categorie cliente. BE/FE fatto: `GET parameters/
 * due colonne in `ui.lista_colonna`, «Utenti» («Utenti con un valore personale») e «Categorie» («Categorie cliente con un
   valore loro»), dopo «Mio»; non ordinabili, perché la whitelist del BE oggi ha solo `code` e `description`.
 
+✅ Applicato il 2026-12-26: §6.16.
+
 Il BE legge `p.*` e la lista è a catalogo: per mostrarle non serve altro codice. Le chiavi i18n ci sono già:
 `config.impostazioni.col_utenti_personalizzati` e `config.impostazioni.col_categorie_personalizzate`.
 
@@ -975,6 +977,39 @@ stampa di un documento col nome nuovo.
    l'anteprima di una bolla in bozza («ddt-None.pdf»). E un numero con una barra, dal prefisso o dal suffisso del registro, va
    reso adatto a un nome di file.
 5. **La pagina `api_soggetti.md`**, la tabella dei motivi: il codice nuovo, e chi legge i due di oggi.
+
+### 6.16 Quanti hanno un valore loro, nella lista delle impostazioni (2026-12-26): applicato
+
+- [x] changeSet, due CSV, pgTAP, pagine (2026-12-26)
+- [x] prova sullo scratch, in `ROLLBACK` (2026-12-26)
+- [ ] `/verifica-db`, in una sessione nuova: non risulta fatta
+- [x] apply, pgTAP verdi (Tid, 2026-12-26)
+- [x] doc rigenerata, commit (2026-12-26)
+- [ ] a video, da SUPER_ADMIN e da operatore (Tid)
+
+| Che cosa | Dove |
+| --- | --- |
+| `script.fn_list_parameters_for_user` rende in coda `utenti_personalizzati` e `categorie_personalizzate` | `20_code/script/20261226-51` (`DROP` e `CREATE`, parametri invariati) |
+| le colonne «Utenti» e «Categorie» della lista 108, dopo «Mio»: id 1314 e 1315, ordine 72 e 74, non ordinabili | `ui/lista_colonna.csv` |
+| le stesse nel preset di sistema 108, visibili | `ui/lista_preset_colonna.csv` |
+
+* Conta chi è **in sessione**, con `script.fn_is_super_admin`: vuote per gli altri, senza utente e in una sessione di
+  un'altra veste. Zero è vuoto.
+* Le colonne sono a catalogo, uguali per tutti: chi non è SUPER_ADMIN le vede sempre vuote, e può nasconderle dalla sua vista.
+* Una categoria o un utente spenti contano finché il loro override è acceso, come nell'elenco del drawer.
+
+**Guide verificate**: [parametri](../../guide/configurazione-e-gestione-parametri.md), indietro, **aggiornata**;
+[permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §7.2, coerente. Aggiornate la pagina della funzione e
+`api_parameter_settings.md` §2.
+
+**Prove**, sullo scratch da owner, coi due CSV riletti per intero da un upsert simulato. Il test nuovo,
+`script/test-fn-list-parameters-personalizzati-v1`, 9 su 9; tre mutazioni (conteggi per tutti, override spenti contati, l'utente
+passato al posto di quello in sessione) lo fanno rosso. I 49 pgTAP vicini, quelli che nominano la funzione o le tabelle delle
+liste, danno lo stesso esito senza e con questo lavoro. Fra i 46 delle liste, 7 hanno rossi già presenti, da owner. Il rollback ricrea il testo del `20261224-86`. Dopo l'apply i
+pgTAP sono verdi (Tid, 2026-12-26) e le due colonne sono nel catalogo di dbdev. **Non provati**: i test Django (sul server DB manca
+`backend/.env.systemd`), la lista a video.
+
+**Al BE/FE non serve codice.** Le due chiavi i18n ci sono già.
 
 ---
 

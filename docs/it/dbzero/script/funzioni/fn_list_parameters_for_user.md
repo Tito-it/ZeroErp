@@ -13,10 +13,17 @@ CREATE FUNCTION fn_list_parameters_for_user(p_django_user_id integer, p_group_id
 
 ```sql
 CREATE OR REPLACE FUNCTION script.fn_list_parameters_for_user(p_django_user_id integer, p_group_ids integer[] DEFAULT NULL::integer[], p_emittente_fiscale_id bigint DEFAULT NULL::bigint, p_categoria_cliente_id smallint DEFAULT NULL::smallint)
- RETURNS TABLE(code character varying, description text, default_value text, emittente_value text, emittente_override_id bigint, group_value text, user_value text, user_override_id bigint, categoria_cliente_value text, categoria_cliente_override_id bigint, resolved_value text, ammette_override boolean, soglia_autorizzazione boolean)
+ RETURNS TABLE(code character varying, description text, default_value text, emittente_value text, emittente_override_id bigint, group_value text, user_value text, user_override_id bigint, categoria_cliente_value text, categoria_cliente_override_id bigint, resolved_value text, ammette_override boolean, soglia_autorizzazione boolean, utenti_personalizzati integer, categorie_personalizzate integer)
  LANGUAGE plpgsql
  STABLE
 AS $function$
+DECLARE
+    -- Chi e' IN SESSIONE, non p_django_user_id: chi amministra puo'
+    -- chiedere la lista di un altro utente. Senza utente: no.
+    v_vede_conteggi boolean := COALESCE(
+        script.fn_is_super_admin(
+            script.fn_utente_di_sessione('script.fn_list_parameters_for_user')),
+        false);
 BEGIN
     -- Scopo: tutti i parametri di config.parameters con, per ciascun
     -- livello mostrato (emittente, gruppo, utente, categoria_cliente),
@@ -37,6 +44,12 @@ BEGIN
     --
     -- soglia_autorizzazione dice chi scrive gli override: a true solo un
     -- super admin (config.trgfn_parameter_overrides_guard_soglia).
+    --
+    -- utenti_personalizzati e categorie_personalizzate: per quanti
+    -- utenti e quante categorie cliente c'e' un override acceso, chiunque
+    -- sia l'utente passato. Li legge solo il super admin; NULL agli altri,
+    -- e NULL quando sono zero. Un override ha un ambito solo, uno per
+    -- parametro e ambito: contare le righe e' contare gli ambiti.
     --
     -- resolved_value NON ricopia la cascata: la chiede alla sua sede,
     -- script.fn_get_parameter_full, per nome e con i soli ambiti della
@@ -65,7 +78,9 @@ BEGIN
             p_categoria_cliente_id => p_categoria_cliente_id
         ),
         p.ammette_override,
-        p.soglia_autorizzazione
+        p.soglia_autorizzazione,
+        po_num.utenti,
+        po_num.categorie
       FROM config.parameters p
 
       LEFT JOIN config.parameter_overrides po_em
@@ -95,12 +110,20 @@ BEGIN
         AND po_cat.categoria_cliente_id = p_categoria_cliente_id
         AND po_cat.attivo               = true
 
+      LEFT JOIN LATERAL (
+          SELECT NULLIF(count(o.django_user_id), 0)::integer       AS utenti,
+                 NULLIF(count(o.categoria_cliente_id), 0)::integer AS categorie
+            FROM config.parameter_overrides o
+           WHERE o.parameter_id = p.id
+             AND o.attivo       = true
+      ) po_num ON v_vede_conteggi
+
      ORDER BY p.code;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_list_parameters_for_user(p_django_user_id integer, p_group_ids integer[], p_emittente_fiscale_id bigint, p_categoria_cliente_id smallint)
-IS 'Lista tutti i parametri con l''override di ciascun livello mostrato (emittente, gruppo, utente, categoria_cliente), gli id (emittente_override_id, user_override_id, categoria_cliente_override_id) per la DELETE del backend e la famiglia del parametro (ammette_override: dove e'' false il FE non offre l''override) e se il parametro e'' una soglia di autorizzazione (soglia_autorizzazione: a true gli override li scrive solo un super admin). Una riga per parametro per costruzione del modello: ogni override ha esattamente un ambito (chk_parameter_overrides_un_ambito) e ce n''e'' al piu'' uno per parametro e ambito (uq_overrides_full_scope_v6, NULLS NOT DISTINCT). Sui parametri senza override i livelli sono NULL e resolved_value e'' il default per costruzione: i guard trgfn_parameter_overrides_guard_ammette_override e trgfn_parameters_guard_ammette_override impediscono che vi esista un override. resolved_value e'' script.fn_get_parameter_full con gli stessi ambiti (funzione NULL): il valore del runtime, non una sua copia. p_categoria_cliente_id NULL: livello categoria saltato.';
+IS 'Lista tutti i parametri con l''override di ciascun livello mostrato (emittente, gruppo, utente, categoria_cliente), gli id (emittente_override_id, user_override_id, categoria_cliente_override_id) per la DELETE del backend e la famiglia del parametro (ammette_override: dove e'' false il FE non offre l''override) e se il parametro e'' una soglia di autorizzazione (soglia_autorizzazione: a true gli override li scrive solo un super admin). Una riga per parametro per costruzione del modello: ogni override ha esattamente un ambito (chk_parameter_overrides_un_ambito) e ce n''e'' al piu'' uno per parametro e ambito (uq_overrides_full_scope_v6, NULLS NOT DISTINCT). Sui parametri senza override i livelli sono NULL e resolved_value e'' il default per costruzione: i guard trgfn_parameter_overrides_guard_ammette_override e trgfn_parameters_guard_ammette_override impediscono che vi esista un override. resolved_value e'' script.fn_get_parameter_full con gli stessi ambiti (funzione NULL): il valore del runtime, non una sua copia. p_categoria_cliente_id NULL: livello categoria saltato. utenti_personalizzati e categorie_personalizzate: per quanti utenti e per quante categorie cliente il parametro ha un override acceso, qualunque utente e categoria siano passati; valorizzate solo se chi è in sessione è super admin (script.fn_is_super_admin), NULL agli altri e NULL quando sono zero.';
 ```
 
 </div>
