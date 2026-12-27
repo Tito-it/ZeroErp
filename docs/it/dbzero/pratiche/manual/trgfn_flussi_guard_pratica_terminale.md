@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_flussi_guard_pratica_terminale`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,7 @@
 >
 > * [pratiche.flussi](/dbzero/pratiche/tabelle/flussi) — la tabella sorvegliata
 > * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — la pratica padre, di cui si legge lo stato
-> * [config.transizioni_stati_pratiche](/dbzero/config/tabelle/transizioni_stati_pratiche) — la matrice da cui si deriva «terminale»
+> * [config.transizioni_stati_pratiche](/dbzero/config/tabelle/transizioni_stati_pratiche) — la matrice da cui si deriva «terminale», letta da [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi)
 >
 > Approfondimento funzioni:
 >

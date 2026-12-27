@@ -32,6 +32,9 @@ search:
 - [workflow_definizioni](manual/workflow_definizioni.md) — La tabella `pratiche.workflow_definizioni` contiene le edizioni versionate delle definizioni di workflow: una riga è un'edizione del workflow di un tipo di prestazione per uno scope.
 
 ## ⚙️ Funzioni (manuale)
+- [fn_agenda_conteggi](manual/fn_agenda_conteggi.md) — Gli avvisi al login: quante voci dell'agenda ci sono in ogni fascia. Conta le righe di `pratiche.fn_agenda_voci`, quindi il numero in testa e l'elenco sotto non possono dire due cose diverse, nemmeno quando l'elenco è mostrato a pezzi.
+- [fn_agenda_contesto](manual/fn_agenda_contesto.md) — Raccoglie, una volta per lettura, ciò che l'agenda deve sapere di chi guarda: chi è, se può leggere le pratiche, che giorno è e quali soglie valgono. La leggono sia le voci sia i conteggi, quindi non possono partire da premesse diverse.
+- [fn_agenda_voci](manual/fn_agenda_voci.md) — Le cose da fare di chi è collegato, ordinate per data, ognuna con la sua fascia. La coda di lavoro dice «che cosa mi tocca e che cosa posso prendere»; l'agenda dice «che cosa scade, e quando».
 - [fn_arma_storico_riservato](manual/fn_arma_storico_riservato.md) — Mette sulle copie di storico delle pratiche la stessa riservatezza delle tabelle vive: la storia di una pratica riservata la legge solo chi l'ha aperta o un `SUPER_ADMIN`. Copre pratiche, flussi, sospensioni, note e sorgenti collegate.
 - [fn_calcola_tempo_netto_da_a](manual/fn_calcola_tempo_netto_da_a.md) — `pratiche.fn_calcola_tempo_netto_da_a` è un controllo puro che calcola i giorni netti trascorsi fra la fine di un flusso di partenza e la fine di un flusso di arrivo, togliendo i periodi in cui la pratica è stata sospesa.
 - [fn_check_chiusura_pratica](manual/fn_check_chiusura_pratica.md) — `pratiche.fn_check_chiusura_pratica` è un controllo puro che fotografa gli step della pratica ai fini della chiusura: per ogni template attivo della definizione della pratica dice se è stato eseguito, se è ancora percorribile e se blocca la transizione a `CHIUSA`. Non solleva errori.
@@ -120,6 +123,8 @@ search:
 ## 🔍 Views (manuale)
 - [vw_definizioni_drift](manual/vw_definizioni_drift.md) — La vista `pratiche.vw_definizioni_drift` elenca le edizioni forkate in drift: i fork di un emittente il cui preset d'origine ha oggi una pubblicata di versione superiore a quella da cui il fork è nato.
 - [vw_richieste_amministratore](manual/vw_richieste_amministratore.md) — Una riga per richiesta all'amministratore, pronta da mostrare: oggetto, rifiuto, modifica voluta e nota, azienda, richiedente, scadenza, stato, esito e risposta.
+- [vw_stati_flusso_aperti](manual/vw_stati_flusso_aperti.md) — Gli stati in cui uno step è ancora **aperto**: quelli da cui si può ancora uscire. Uno stato che qui non c'è è terminale: lo step è concluso.
+- [vw_stati_pratica_vivi](manual/vw_stati_pratica_vivi.md) — Gli stati in cui una pratica è ancora **viva**: quelli da cui si può ancora uscire. Uno stato che qui non c'è è terminale: la pratica è conclusa e i suoi flussi sono fermi.
 
 ## 📘 Altri contenuti manuali
 - [trigger_business_overview](manual/trigger_business_overview.md) — Questa pagina è la mappa dei trigger che portano la logica di dominio delle pratiche: il giornale di bordo, i guard sui passi e sulle pratiche, la generazione fra pratiche, i tempi e le sospensioni.

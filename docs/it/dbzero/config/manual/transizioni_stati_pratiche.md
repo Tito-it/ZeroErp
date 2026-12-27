@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.transizioni_stati_pratiche`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -10,6 +12,7 @@
 **Funzioni collegate:**
 >
 [pratiche.trgfn_pratiche_guard_transizione](/dbzero/pratiche/manual/trgfn_pratiche_guard_transizione)
+> [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi) — gli stati di una pratica ancora viva, derivati da questa matrice
 
 ---
 ### 🎯 Scopo Principale

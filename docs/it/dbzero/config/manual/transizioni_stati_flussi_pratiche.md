@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.transizioni_stati_flussi_pratiche`
 
+> **Ultimo aggiornamento**: 27 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 **Approfondimento tabelle:**
@@ -10,6 +12,7 @@
 **Funzioni collegate:**
 >
 [pratiche.trgfn_flussi_guard_transizione](/dbzero/pratiche/manual/trgfn_flussi_guard_transizione)
+> [pratiche.vw_stati_flusso_aperti](/dbzero/pratiche/views/vw_stati_flusso_aperti) — gli stati di uno step ancora aperto, derivati da questa matrice
 
 ---
 ### 🎯 Scopo Principale

@@ -132,6 +132,7 @@ Esempi:
 | `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
 | `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
 | `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |
+| `vedi_agenda_reparto`  | pratiche  | Consultazione dell'agenda di tutto il reparto. Nessun profilo la riceve alla nascita |
 
 Le azioni sono righe di `config.azioni_processo`, la sola sede del catalogo:
 non hanno un legame con i permessi di Django (`auth_permission`). Ognuna ha un

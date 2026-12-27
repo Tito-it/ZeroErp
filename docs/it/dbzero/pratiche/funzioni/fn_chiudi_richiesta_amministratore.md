@@ -85,16 +85,7 @@ BEGIN
 
     -- Una richiesta di nessuno diventa di chi la chiude.
     IF v_assegnatario_id IS NULL THEN
-        SELECT ru.id
-          INTO v_risorsa_id
-          FROM anagrafiche.identita_digitali idg
-          JOIN anagrafiche.risorse_umane ru ON ru.soggetto_ruolo_id = idg.soggetto_ruolo_id
-         WHERE idg.auth_user_id = v_utente
-           AND idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
-           AND idg.attivo
-           AND ru.attivo
-         ORDER BY idg.id
-         LIMIT 1;
+        v_risorsa_id := script.fn_get_risorsa_umana_id_for_user(v_utente);
         UPDATE pratiche.flussi f
            SET risorsa_umana_id = v_risorsa_id
          WHERE f.id = v_flusso_id;

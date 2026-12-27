@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_guard_date_validita.md" %}
 # ⚙️ Funzione `trgfn_guard_date_validita`
 
 ```sql

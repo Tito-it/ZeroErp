@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_righe_posizioni_applica.md" %}
 # ⚙️ Funzione `fn_righe_posizioni_applica`
 
 ```sql

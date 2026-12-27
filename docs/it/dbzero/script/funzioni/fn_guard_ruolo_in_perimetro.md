@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_guard_ruolo_in_perimetro.md" %}
 # ⚙️ Funzione `fn_guard_ruolo_in_perimetro`
 
 ```sql

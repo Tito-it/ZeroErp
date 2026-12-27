@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI STATI DI UNA PRATICA ANCORA VIVA, IN UNA SEDE SOLA
+#   Brief: brief-db-agenda-operatore-e-avvisi §5 punto 4, §7.2 riga 10.
+#
+# Una pratica e' viva se il suo stato ha ancora un'uscita attiva. La regola era scritta quattro
+# volte nel database: la coda di lavoro, la lettura delle richieste di tutte le aziende, l'invio
+# di una richiesta, il guard sui flussi di una pratica terminale. L'agenda sarebbe la quinta: le
+# quattro copie si ritirano nella 20261227-64.
+# E' una vista e non una funzione: chi la legge la usa come insieme (stato_id IN ...), e una
+# funzione per riga ripeterebbe la stessa ricerca a ogni pratica (linee-guida-sql §13.2).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-62-create-vw-stati-pratica-vivi-mctit.yaml
+
+  - changeSet:
+      id: 20261227-62-create-vw-stati-pratica-vivi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Gli stati di una pratica ancora viva: quelli con un'uscita attiva. Brief: brief-db-agenda-
+        operatore-e-avvisi §5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE VIEW pratiche.vw_stati_pratica_vivi
+              WITH (security_invoker = true) AS
+              SELECT sp.id AS stato_id,
+                     sp.codice_interno
+                FROM config.stati_pratiche sp
+               WHERE EXISTS (SELECT 1
+                               FROM config.transizioni_stati_pratiche t
+                              WHERE t.stato_da_id = sp.id
+                                AND t.attivo);
+
+              COMMENT ON VIEW pratiche.vw_stati_pratica_vivi IS
+                  'Gli stati di una pratica ancora viva: quelli che hanno almeno una transizione in uscita attiva in config.transizioni_stati_pratiche. Uno stato che non c''e'' e'' terminale: la pratica e'' conclusa e i suoi flussi sono fermi. Nessuno stato e'' scritto per nome. Sede unica della regola: la leggono la coda di lavoro, l''agenda, le richieste all''amministratore e il guard pratiche.trgfn_flussi_guard_pratica_terminale. Si usa come insieme: stato_id IN (SELECT stato_id FROM ...). security_invoker.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS pratiche.vw_stati_pratica_vivi;

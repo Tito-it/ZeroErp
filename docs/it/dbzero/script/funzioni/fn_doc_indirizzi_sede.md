@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_doc_indirizzi_sede.md" %}
 # ⚙️ Funzione `fn_doc_indirizzi_sede`
 
 ```sql

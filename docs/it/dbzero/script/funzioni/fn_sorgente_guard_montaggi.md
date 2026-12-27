@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_sorgente_guard_montaggi.md" %}
 # ⚙️ Funzione `fn_sorgente_guard_montaggi`
 
 ```sql

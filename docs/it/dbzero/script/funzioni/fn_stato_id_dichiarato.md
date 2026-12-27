@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_stato_id_dichiarato.md" %}
 # ⚙️ Funzione `fn_stato_id_dichiarato`
 
 ```sql

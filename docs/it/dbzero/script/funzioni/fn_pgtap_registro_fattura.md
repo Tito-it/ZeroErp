@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_pgtap_registro_fattura.md" %}
 # ⚙️ Funzione `fn_pgtap_registro_fattura`
 
 ```sql

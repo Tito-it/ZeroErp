@@ -22,8 +22,8 @@ AS $function$
 --   qualunque campo operativo).
 -- Regole:
 --   1. "Terminale" = stato pratica senza alcuna transizione di stato
---      in uscita attiva (config.transizioni_stati_pratiche). Nessun
---      id/codice hardcodato: la definizione si auto-mantiene.
+--      in uscita attiva, cioe' fuori da pratiche.vw_stati_pratica_vivi.
+--      Nessun id/codice hardcodato: la definizione si auto-mantiene.
 --   2. Il guard e' su pratiche.flussi: la transizione della pratica
 --      verso lo stato terminale (UPDATE su pratiche.pratiche) non
 --      passa di qui e resta permessa.
@@ -44,9 +44,8 @@ BEGIN
     -- nessun blocco.
     IF EXISTS (
         SELECT 1
-          FROM config.transizioni_stati_pratiche t
-         WHERE t.stato_da_id = v_stato_id
-           AND t.attivo
+          FROM pratiche.vw_stati_pratica_vivi vv
+         WHERE vv.stato_id = v_stato_id
     ) THEN
         RETURN NEW;
     END IF;

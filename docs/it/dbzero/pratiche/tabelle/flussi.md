@@ -42,6 +42,8 @@
 ## 📑 Indici
 | Nome | Definizione |
 |------|-------------|
+| ix_flussi_pratica_id | `CREATE INDEX ix_flussi_pratica_id ON pratiche.flussi USING btree (pratica_id)` |
+| ix_flussi_risorsa_umana_id | `CREATE INDEX ix_flussi_risorsa_umana_id ON pratiche.flussi USING btree (risorsa_umana_id) WHERE (risorsa_umana_id IS NOT NULL)` |
 | pk_pratiche_flussi | `CREATE UNIQUE INDEX pk_pratiche_flussi ON pratiche.flussi USING btree (id)` |
 
 ## 🚨 Trigger

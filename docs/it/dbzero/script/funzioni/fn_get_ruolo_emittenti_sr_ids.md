@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_get_ruolo_emittenti_sr_ids.md" %}
 # ⚙️ Funzione `fn_get_ruolo_emittenti_sr_ids`
 
 ```sql

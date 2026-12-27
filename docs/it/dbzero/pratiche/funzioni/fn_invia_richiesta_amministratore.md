@@ -88,8 +88,7 @@ BEGIN
        AND r.target_chiave = btrim(p_target_chiave)
        AND r.codice_rifiuto = p_codice_rifiuto
        AND r.campo IS NOT DISTINCT FROM v_campo
-       AND EXISTS (SELECT 1 FROM config.transizioni_stati_pratiche t
-                    WHERE t.stato_da_id = p.stato_id AND t.attivo)
+       AND p.stato_id IN (SELECT vv.stato_id FROM pratiche.vw_stati_pratica_vivi vv)
      ORDER BY r.id
      LIMIT 1;
     IF FOUND THEN
