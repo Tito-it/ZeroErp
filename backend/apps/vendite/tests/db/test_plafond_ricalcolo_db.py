@@ -33,7 +33,8 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 6) PlafondRicalcoloDbTests.test_kit — i pezzi si spezzano insieme: ogni meta' dice gli stessi kit,
    e riepilogo, totali, rate e numerazione tornano su importi che non dividono tondo
 7) PlafondRicalcoloDbTests.test_fondo_e_arrotondamento — il fondo gia' applicato resta uno, e il
-   saldo d'ambito resta la somma dei contributi (precedente piu' attuale) delle fatture
+   saldo d'ambito resta la somma dei contributi (precedente piu' attuale) delle fatture; il
+   modello standard stampa le due voci e il totale a pagare (forma 8)
 8) PlafondRicalcoloDbTests.test_rata_impegnata_ferma_il_giro — un incasso sulla rata:
    E_SCADENZE_RATE_IMPEGNATE, e niente di scritto
 9) PlafondRicalcoloDbTests.test_rata_impegnata_e_copertura_piena — l'IVA non cambia: il giro passa
@@ -54,8 +55,10 @@ from unittest.mock import patch
 from django.db import DatabaseError, connection
 
 from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
+from apps.documenti.services.render_service import _render_html_with_jinja
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
 from apps.vendite.db.vendite_repository import VenditeRepository
+from apps.vendite.services.fattura_document_context_builder import FatturaDocumentContextBuilder
 from apps.vendite.services.pipeline_service import run_lotto_pipeline_until_done
 from apps.vendite.services.plafond_fattura_service import PlafondFatturaService
 
@@ -462,6 +465,29 @@ class PlafondRicalcoloDbTests(_BasePlafond):
         assert gruppo is not None
         self.assertEqual(Decimal("250000"), gruppo.rett_prezzo_unitario)
 
+    # Scopo: il modello standard pubblicato legge la forma del builder, e sulla
+    #        carta ogni voce diversa da zero sta accanto al suo importo.
+    def _assert_lo_standard_spiega_il_totale(self, fattura: int) -> None:
+        with patch.object(VenditeRepository, "_add_scope_emittente", autospec=True):
+            ctx = FatturaDocumentContextBuilder().build_context(fattura, auth_user_id=1)
+        html_template, forma = self._una(
+            "SELECT v.html_template, v.versione_contesto"
+            "  FROM documenti.template_documenti_versioni v"
+            "  JOIN documenti.template_documenti t ON t.id = v.template_documento_id"
+            "  JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id"
+            " WHERE t.standard AND s.codice_interno = 'FATTURA'"
+            "   AND t.codice_interno = 'fattura_vendita' AND v.stato = 'PUBBLICATA' AND v.attivo"
+            "   AND v.validita @> script.fn_data_operativa()"
+            " ORDER BY v.versione DESC LIMIT 1", [])
+        self.assertEqual(FatturaDocumentContextBuilder.CONTEXT_VERSION, forma)
+        carta = " ".join(_render_html_with_jinja(html_template, ctx).split())
+        totali = ctx["fattura"]["totali"]
+        for voce, chiave in (("Fondi", "fondi"), ("Arrotondamento", "arrotondamento")):
+            riga = f"<th>{voce}</th> <td>{totali[chiave]} "
+            (self.assertNotIn if totali[chiave] == "0,00" else self.assertIn)(riga, carta)
+        self.assertIn(f"<th>Totale a pagare</th> <td>{totali['a_pagare']} ", carta)
+        self.assertNotIn("<th>Sconto</th>", carta)
+
     def test_fondo_e_arrotondamento(self) -> None:
         self._decimali(0)
         lotto, (prima, seconda) = self._lotto_emesso(
@@ -487,6 +513,8 @@ class PlafondRicalcoloDbTests(_BasePlafond):
                 testata = VenditeRepository().get_fattura_testata(fattura, auth_user_id=1)
             assert testata is not None
             self.assertEqual(c["precedente"] + c["attuale"], testata["arrotondamento"])
+            self.assertEqual(c["fondi"], testata["fondi_tot"])
+            self._assert_lo_standard_spiega_il_totale(fattura)
         self.assertNotEqual(
             Decimal(0), self._scomposizione(seconda)["precedente"], "il riporto e' a vuoto")
         self.assertEqual(Decimal("8.10"), self._scomposizione(prima)["fondi"])

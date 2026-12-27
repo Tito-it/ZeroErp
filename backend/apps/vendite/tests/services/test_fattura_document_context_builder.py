@@ -17,9 +17,11 @@
 #        `ha_periodo`) e la quantita' del kit che puo' essere NULL.
 #        ⭐ Forma 6 dal 2026-10-28: `fattura.origini`, la catena dal DB
 #        (`fn_fattura_origini`) al posto di `fattura.origine`.
+#        ⭐ Forma 8 dal 2026-12-27: `totali.fondi`, e niente `totali.sconto`.
 #
 # Indice test (0..N):
 #   0. build_context_shape_e_campi
+#   0-bis. build_context_fondi_nei_totali (2026-12-27)
 #   1. build_context_righe_propagate
 #   1-bis. build_context_righe_chiavi_di_contratto
 #   1-ter. build_context_kit_porta_i_componenti_dentro (2026-09-30)
@@ -88,6 +90,7 @@ def _testata_row() -> dict[str, Any]:
         "bollo_applicato": False,
         "bollo_importo": None,
         "arrotondamento": "0.40",
+        "fondi_tot": "0",
         "totale_doc": "122.00",
         "totale_a_pagare": "122.40",
         "meta": {"note": "fattura demo"},
@@ -188,15 +191,31 @@ class BuildContextFatturaTests(SimpleTestCase):
         self.assertEqual(cliente["indirizzo"], "Corso Test 12, 00100 Roma RM")
 
         self.assertEqual(ctx["_meta"]["context_code"], "FATTURA")
-        # Forma 6 dal 2026-10-28: la forma 5 (kit coi componenti dentro, i
-        # VALORIZZATI coi numeri loro, le annotazioni di legge, il periodo di
-        # riga) con `origini` al posto di `origine`. Pubblicare/stampare vuole
-        # una versione che la legga.
-        self.assertEqual(ctx["_meta"]["context_version"], 7)
+        # Pubblicare e stampare vogliono una versione di modello che legga
+        # questa forma.
+        self.assertEqual(ctx["_meta"]["context_version"], 8)
         # Nessuna annotazione = lista vuota, non chiave assente (StrictUndefined).
         self.assertEqual(ctx["annotazioni"], [])
         self.assertEqual(ctx["_meta"]["auth_user_id"], 9)
         self.assertEqual(ctx["_meta"]["locale"], "it-IT")
+
+    # 0-bis. Forma 8: i fondi formattati come gli altri importi. Senza fondi e'
+    #        «0,00», il testo con cui il modello decide di non mostrare la voce.
+    #        `sconto` non c'e' piu'. Un repository che non porta i fondi ferma
+    #        la stampa, non la fa uscire senza la voce.
+    def test_build_context_fondi_nei_totali(self) -> None:
+        builder, repo, _ = _builder()
+        totali = builder.build_context(42, auth_user_id=1)["fattura"]["totali"]
+        self.assertEqual(totali["fondi"], "0,00")
+        self.assertNotIn("sconto", totali)
+
+        repo.get_fattura_testata.return_value["fondi_tot"] = "1008.10"
+        totali = builder.build_context(42, auth_user_id=1)["fattura"]["totali"]
+        self.assertEqual(totali["fondi"], "1.008,10")
+
+        del repo.get_fattura_testata.return_value["fondi_tot"]
+        with self.assertRaises(KeyError):
+            builder.build_context(42, auth_user_id=1)
 
     # 1. Le righe del repo passano intatte nel context, con i nomi di CONTRATTO
     #    condivisi con ordini/DDT/preventivi (`quantita`, `importo_riga`).

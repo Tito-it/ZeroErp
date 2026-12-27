@@ -54,7 +54,7 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
       "utility_codice": "GAS", "pagamento_modalita_codice": "BON",
       "imponibile_tot": "1000.00", "imposta_tot": "220.00",
       "bollo_applicato": false, "bollo_importo": null,
-      "arrotondamento": "0.00",
+      "arrotondamento": "0.00", "fondi_tot": "0",
       "totale_doc": "1220.00", "totale_a_pagare": "1220.00",
       "valuta_codice": "EUR", "tasso_cambio": "1.000000"
     },
@@ -101,7 +101,7 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
 ## Regole
 
 `fattura.arrotondamento` è l'arrotondamento precedente più quello attuale (`vendite.fn_contributo_arrotondamento`): ciò che
-separa `totale_doc` più i fondi da `totale_a_pagare`. Col riporto `totale_a_pagare` può essere negativo anche su una fattura.
+separa `totale_doc` più i fondi (`fondi_tot`, la somma di quelli attivi) da `totale_a_pagare`. Col riporto `totale_a_pagare` può essere negativo anche su una fattura.
 
 `correzione` dice se la fattura si può correggere tenendo numero e data: `aperta` è la correzione in corso
 (`id`, `lotto_id`, `motivo`, `aperta_il`, `aperta_da`) o `null`, `motivi` è la risposta di
