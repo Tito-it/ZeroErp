@@ -17,12 +17,15 @@
 #   4. ogni filtro finisce nei params, mai interpolato; i vuoti sono None
 #   5. [DB vero] una lettura reale: JOIN col catalogo, colonne per nome,
 #      `context` dict, `tx_id` stringa
+#   6. la frase si compone DOPO la paginazione, e la pagina tiene l'ordine
+#   7. [DB vero] la frase coi valori, senza valori registrati (None) e senza
+#      valori (elenco vuoto), e nella lingua della sessione
 # ------------------------------------------------------------
 from datetime import date
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.test import SimpleTestCase
 
 from apps.core.db.dbops_repository import (
@@ -30,7 +33,7 @@ from apps.core.db.dbops_repository import (
     DbopsRepository,
     _prefisso_like,
 )
-from apps.core.tests.db_e2e import richiedi_db_provvisto
+from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
 from apps.core.types import ErrorLogRow
 
 # ⚠️ Si sostituisce la `connection` DEL MODULO, non il suo `.cursor`: quello
@@ -118,6 +121,20 @@ class ErrorLogRepositoryComposizioneTests(SimpleTestCase):
         )
 
 
+    # 6. La funzione lavora per riga: agganciata prima del LIMIT, il conteggio
+    #    la eseguirebbe su tutto il registro.
+    @patch(_CONN)
+    def test_la_frase_si_compone_sulla_sola_pagina(self, conn) -> None:
+        cursor = _cursore_vuoto(conn)
+        DbopsRepository().list_error_logs(order_by="codice", order_dir="desc")
+        sql = cursor.execute.call_args_list[0].args[0]
+        pagina, resto = sql.split("LIMIT %s OFFSET %s")
+        self.assertNotIn("fn_messaggio_errore_composto", pagina)
+        self.assertIn("LATERAL script.fn_messaggio_errore_composto(p.codice, p.valori)", resto)
+        self.assertIn("ORDER BY m.codice DESC NULLS LAST, e.id DESC", pagina)
+        self.assertIn("ORDER BY p.codice DESC NULLS LAST, p.id DESC", resto)
+
+
 class ErrorLogRepositoryDbTests(TestCase):
     """Una lettura vera: il JOIN col catalogo e le colonne per nome."""
 
@@ -154,3 +171,41 @@ class ErrorLogRepositoryDbTests(TestCase):
             self.assertTrue(riga["context"] is None or isinstance(riga["context"], dict))
             self.assertTrue(riga["tx_id"] is None or isinstance(riga["tx_id"], str))
             self.assertTrue(riga["codice"].startswith("E_"))
+
+    # 7. Righe costruite: la popolazione del registro non garantisce i tre casi.
+    def test_la_frase_coi_valori_della_riga(self) -> None:
+        apri_transazione_annullata(self)
+        codice, tx_id = "E_PARAMETRO_INVALIDO", "123e4567-e89b-12d3-a456-426614174999"
+        with connection.cursor() as cur:
+            cur.execute("SELECT set_config('myapp.user_language', 'it', true)")
+            cur.execute("SELECT messaggio FROM script.fn_messaggio_errore_riga(%s)", [codice])
+            modello = cur.fetchone()[0]
+            self.assertEqual(modello.count("%s"), 1)
+            for funzione, valori in (("fn_a", ["p_prova"]), ("fn_b", None), ("fn_c", [])):
+                cur.execute(
+                    "INSERT INTO dbops.error_log (area, function_name, messaggio_errore_id, valori, tx_id)"
+                    " SELECT 'vendite', %s, r.id, %s::text[], %s::uuid"
+                    "   FROM script.fn_messaggio_errore_riga(%s) r",
+                    [funzione, valori, tx_id, codice],
+                )
+        righe, totale = DbopsRepository().list_error_logs(
+            tx_id=tx_id, order_by="function_name", order_dir="asc",
+        )
+        self.assertEqual(totale, 3)
+        self.assertEqual([r["function_name"] for r in righe], ["fn_a", "fn_b", "fn_c"])
+        self.assertEqual([r["valori"] for r in righe], [["p_prova"], None, []])
+        self.assertEqual(
+            [r["messaggio"] for r in righe],
+            [modello.replace("%s", "p_prova"), modello, modello],
+        )
+        # La lingua e' quella della sessione, non quella della riga registrata.
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT messaggio, causa, soluzione"
+                "  FROM script.fn_messaggio_errore_composto(%s, %s::text[], 'en')",
+                [codice, ["p_prova"]],
+            )
+            attesa = cur.fetchone()
+            cur.execute("SELECT set_config('myapp.user_language', 'en', true)")
+        riga = DbopsRepository().list_error_logs(tx_id=tx_id, function_name="fn_a")[0][0]
+        self.assertEqual((riga["messaggio"], riga["causa"], riga["soluzione"]), attesa)

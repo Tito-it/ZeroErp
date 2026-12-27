@@ -848,8 +848,8 @@ class ErrorLogListView(AdminAPIView):
         responses={200: inline_serializer(name="ErrorLogListResp", fields={"data": serializers.DictField()})},
     )
     # Scopo: Restituisce via GET l'elenco paginato degli errori tecnici col
-    #        catalogo dei messaggi (codice, classe, frase, causa, soluzione) e
-    #        il `context` com'e'.
+    #        codice, la classe, la frase composta (con causa e soluzione), i
+    #        `valori` che la riempiono e il `context` com'e'.
     # ⭐ `order_dir` assente = `None`: decide il ripiego DESC della data.
     def get(self, request: Request) -> JsonResponse:
         qp = request.query_params

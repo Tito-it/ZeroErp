@@ -12,7 +12,7 @@
 #   2. numera_lotto_non_emessa_raises
 #   3. ristampa_lotto_ok_accoda
 #   4. ristampa_lotto_fuori_scope_o_inesistente_404
-#   5. ristampa_lotto_non_definitiva_raises
+#   5. ristampa_lotto_non_ristampabile_raises
 #   6. esiti_chiede_solo_corsie_fatturazione_e_coda_scoped
 #   7. esiti_filtra_per_competenza_normalizzando_al_primo_del_mese
 #   8. esiti_coda_stampa_filtrata_per_competenza
@@ -92,14 +92,14 @@ class NumeraLottoTests(SimpleTestCase):
 
 class RistampaLottoTests(SimpleTestCase):
 
-    # 3. Lotto DEFINITIVA in scope → accoda le stampe e ritorna il conteggio.
+    # 3. Lotto ristampabile in scope → accoda le stampe e ritorna il conteggio.
+    #    Quali stati lo sono lo dice il DB: `test_lotto_azioni_permesse_db`.
     def test_ristampa_lotto_ok_accoda(self) -> None:
         with patch(_VEN_REPO, autospec=True) as VenRepo, \
              patch(f"{_SVC}.VenditePipelineRepository", autospec=True) as PipeRepo:
             VenRepo.return_value.get_lotto.return_value = {
-                "id": 5, "stato_doc_fiscale_id": 8,  # DEFINITIVA
+                "id": 5, "stato_doc_fiscale_id": 8, "ristampabile": True,
             }
-            PipeRepo.return_value.get_stato_doc_fiscale_id.return_value = 8
             PipeRepo.return_value.accoda_stampe_lotto.return_value = 4
 
             esito = ristampa_lotto(lotto_id=5, auth_user_id=9)
@@ -121,15 +121,14 @@ class RistampaLottoTests(SimpleTestCase):
         self.assertEqual(ctx.exception.code, "E_LOTTO_NON_TROVATO")
         PipeRepo.return_value.accoda_stampe_lotto.assert_not_called()
 
-    # 5. Lotto non DEFINITIVA (es. EMESSA) → gate I-7: niente ristampa (che
+    # 5. Lotto non ristampabile (es. EMESSA) → gate I-7: niente ristampa (che
     #    numererebbe via backstop), niente accoda.
-    def test_ristampa_lotto_non_definitiva_raises(self) -> None:
+    def test_ristampa_lotto_non_ristampabile_raises(self) -> None:
         with patch(_VEN_REPO, autospec=True) as VenRepo, \
              patch(f"{_SVC}.VenditePipelineRepository", autospec=True) as PipeRepo:
             VenRepo.return_value.get_lotto.return_value = {
-                "id": 5, "stato_doc_fiscale_id": 2,  # EMESSA
+                "id": 5, "stato_doc_fiscale_id": 2, "ristampabile": False,
             }
-            PipeRepo.return_value.get_stato_doc_fiscale_id.return_value = 8  # DEFINITIVA
             with self.assertRaises(ServiceError) as ctx:
                 ristampa_lotto(lotto_id=5, auth_user_id=9)
 

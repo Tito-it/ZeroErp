@@ -805,6 +805,15 @@ class DbopsRepository:
             default_desc=True,
             tiebreak="e.id",
         )
+        # Lo stesso ordinamento, sulle colonne della pagina gia' scelta: il
+        # LATERAL non promette di conservarlo.
+        ordinamento_pagina = sql_order_clause(
+            order_by, order_dir,
+            colonne={campo: f"p.{campo}" for campo in ERROR_LOG_SORT_COLUMNS},
+            default="p.occurred_at",
+            default_desc=True,
+            tiebreak="p.id",
+        )
         prefisso = _prefisso_like(function_name.strip()) if function_name and function_name.strip() else None
         # Giorni dell'azienda (BB). Le date arrivano ISO gia' validate dalla
         # view (`_filtri_error_log`, che le tiene stringa per l'export).
@@ -830,18 +839,28 @@ class DbopsRepository:
         ]
         righe, totale = fetch_paged_with_total(
             f"""
-            SELECT e.id, e.occurred_at, e.area, e.function_name,
-                   m.codice, ce.classe, m.messaggio, m.causa, m.soluzione,
-                   e.tx_id::text AS tx_id, e.context,
-                   COUNT(*) OVER () AS total_count
-              FROM dbops.error_log e
-              JOIN config.messaggi_errore m ON m.id = e.messaggio_errore_id
-              -- ⚠️ LEFT: un messaggio il cui codice fosse uscito dal catalogo dei
-              --    codici non deve far sparire la riga dal diario.
-              LEFT JOIN config.codici_errore ce ON ce.codice = m.codice
-             {where_sql}
-             ORDER BY {ordinamento}
-             LIMIT %s OFFSET %s
+            SELECT p.id, p.occurred_at, p.area, p.function_name,
+                   p.codice, p.classe, f.messaggio, f.causa, f.soluzione,
+                   p.valori, p.tx_id::text AS tx_id, p.context,
+                   p.total_count
+              FROM (
+                SELECT e.id, e.occurred_at, e.area, e.function_name,
+                       m.codice, ce.classe, e.valori, e.tx_id, e.context,
+                       COUNT(*) OVER () AS total_count
+                  FROM dbops.error_log e
+                  JOIN config.messaggi_errore m ON m.id = e.messaggio_errore_id
+                  -- ⚠️ LEFT: un messaggio il cui codice fosse uscito dal catalogo dei
+                  --    codici non deve far sparire la riga dal diario.
+                  LEFT JOIN config.codici_errore ce ON ce.codice = m.codice
+                 {where_sql}
+                 ORDER BY {ordinamento}
+                 LIMIT %s OFFSET %s
+              ) p
+              -- ⭐ La frase si compone QUI, sulla sola pagina: la funzione lavora
+              --    per riga, e dentro la sottoquery girerebbe su tutto il
+              --    registro. Rende sempre una riga; la lingua e' della sessione.
+              CROSS JOIN LATERAL script.fn_messaggio_errore_composto(p.codice, p.valori) f
+             ORDER BY {ordinamento_pagina}
             """,  # noqa: S608 — ORDER BY da sql_order_clause su whitelist ERROR_LOG_SORT_COLUMNS, valori come parametri
             [*where_params, limit, offset],
             # Stesso FROM della pagina meno il LEFT JOIN (non cambia il numero).

@@ -228,9 +228,10 @@ parziale degli step già fatti — ed è la ragione per cui l'esito porta
 
 - `POST /api/v1/vendite/fatturazione/lotti/<lotto_id>/ristampa/` · nessun
   `post_permission` (stampa = lettura I-4; gate readonly lato FE)
-- Body: `{}`. Guard scope (404) + guard **DEFINITIVA** (409): accoda in
+- Body: `{}`. Guard scope (404) + guard `ristampabile` (409): il lotto è
+  definitivo o inviato (`script.fn_lotto_ristampabile`). Accoda in
   `vendite.fatture_stampa_coda` una riga per ogni fattura non esclusa; il worker
-  `draina_coda_stampa` le renderizza. **Non numera** (gate DEFINITIVA → il
+  `draina_coda_stampa` le renderizza. **Non numera** (fatture già numerate → il
   backstop del worker non ha nulla da numerare).
 
 ### 6. Esiti giri + stato coda stampa (C-5, sola lettura)
@@ -381,7 +382,7 @@ stato emesso nessun numero), **non** «nessun limite noto». `data_corrente` a
   all'accodamento → `400 E_CODA_SCOPE_OPERATORE_INVALIDO`.
 - **Gate fiscale I-7**: numerazione (atto fiscale) sempre dietro permesso
   `numera_fatture_lotti`, distinto da `genera_fatture_lotti`; la ristampa è gated
-  a **DEFINITIVA** per non numerare mai via backstop.
+  alle **fatture numerate** (`script.fn_lotto_ristampabile`) per non numerare mai via backstop.
 - **La data documento non entra nella chiave di business della coda**: due «Rendi definitive» vivi sullo
   stesso mese e scope restano un doppione anche con date diverse — la dedup
   difende l'**atto fiscale**, non il parametro.
@@ -405,7 +406,7 @@ stato emesso nessun numero), **non** «nessun limite noto». `data_corrente` a
 | `E_JOB_NON_TROVATO`                             | 404  | polling di un job inesistente o di altro scope                                                                                                                                                                                                                                                                                                                                    |
 | `E_LOTTO_NON_TROVATO`                           | 404  | lotto fuori scope/inesistente (numera/ristampa singolo)                                                                                                                                                                                                                                                                                                                           |
 | `E_LOTTO_NON_NUMERABILE`                        | 409  | «Rendi definitive» su lotto non EMESSA                                                                                                                                                                                                                                                                                                                                            |
-| `E_LOTTO_NON_RISTAMPABILE`                      | 409  | ristampa massiva su lotto non DEFINITIVA                                                                                                                                                                                                                                                                                                                                          |
+| `E_LOTTO_NON_RISTAMPABILE`                      | 409  | ristampa massiva su lotto né definitivo né inviato                                                                                                                                                                                                                                                                                                                                      |
 | `E_IDEMPOTENCY_KEY_REQUIRED`                    | 400  | POST senza header `Idempotency-Key`                                                                                                                                                                                                                                                                                                                                               |
 | `E_FATTURA_RETTIFICATA_SENZA_NUMERO` (**937**)  | 409  | numerazione di un documento che rettifica righe di una fattura **senza numero** (o non visibile: il guard è fail-closed sulla RLS)                                                                                                                                                                                                                                                |
 | `E_FATTURA_CLIENTE_DA_RISOLVERE` | 409 | numerazione di una fattura il cui cliente ne ha un'altra scartata dallo SDI (in tutti i registri dell'azienda), o in [correzione](api_correzione_fattura.md) nello stesso registro. Il numero non è consumato; i bersagli sono la fattura da numerare e quelle da risolvere. La bozza lo anticipa con la segnalazione `W_FATTURA_CLIENTE_DA_RISOLVERE`, ritirata quando il numero arriva |

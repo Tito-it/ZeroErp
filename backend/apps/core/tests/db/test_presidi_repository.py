@@ -215,7 +215,7 @@ class PresidiRepositoryGuardieTests(SimpleTestCase):
 
     # 9. ⭐ Il TRASPORTO del testo per chi agisce. Il join e' su `vista` — la
     #    chiave della FK, non l'id, che vale su una macchina sola — e la lingua
-    #    ha la stessa cascata di `script.fn_get_messaggio`: la GUC impostata dal
+    #    ha la stessa cascata di `script.fn_messaggio_errore_riga`: la GUC impostata dal
     #    middleware, poi `it`. ⚠️ SQL letta, non eseguita: che la query GIRI sul
     #    database vero lo prova `test_presidi_catalogo` (e2e).
     def test_il_testo_per_chi_agisce_si_legge_per_vista_con_ripiego_su_it(self) -> None:

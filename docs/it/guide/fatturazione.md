@@ -1692,7 +1692,8 @@ implementazioni «da interfaccia»**: chiamano lo stesso core del batch notturno
 | **Rendi definitive** | `POST /vendite/fatturazione/numera/`             | `numera_fatture_lotti`      | step `DEFINITIVA` sui lotti `EMESSA` del mese: numera **e** accoda la stampa            |
 
 Esiste anche la variante per-lotto `POST /vendite/fatturazione/lotti/<id>/numera/`
-(dal drawer lotto) e la ristampa massiva `.../<id>/ristampa/`.
+(dal drawer lotto) e la ristampa massiva `.../<id>/ristampa/`, ammessa quando le
+fatture del lotto sono numerate: lotto definitivo o inviato.
 
 ⚠️ **L'invio SDI non è esposto dalla dashboard**: il percorso coperto è
 approvazione → fattura → numerazione → stampa.

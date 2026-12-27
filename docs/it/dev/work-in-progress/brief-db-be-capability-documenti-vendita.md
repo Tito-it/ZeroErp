@@ -2,20 +2,22 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: il team BE/FE**, con le due richieste del §1, già pronte lato DB. Il cantiere del §2 è **aperto, non iniziato**:
-aspetta il via di Tid.
+**Riparte: la sessione DB**, con le tre descrizioni di seed (passo 6), che non aspettano nessuno. Il cantiere del §2 è **deciso,
+non iniziato**: parte con le azioni dei documenti d'acquisto (D-CV-3). Il **BE/FE** ha finito le due richieste del §1
+(2026-12-27, §1.3) e riparte solo dopo il passo 4.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | team BE/FE | La ristampa del lotto inviato | §1.1 | — |
-| 2 | team BE/FE | La consultazione degli errori mostra la frase composta e i valori | §1.2 | —, non blocca |
-| 3 | Tid | Il via al cantiere delle azioni dei documenti, e le scelte D-CV-1 … D-CV-3 | §2 | — |
-| 4 | sessione DB | Il building block e le otto funzioni | §2 | 3 |
+| 1 | team BE/FE | ✅ La ristampa del lotto inviato (2026-12-27) | §1.1, §1.3 | — |
+| 2 | team BE/FE | ✅ La consultazione degli errori mostra la frase composta e i valori (2026-12-27) | §1.2, §1.3 | — |
+| 3 | Tid | ✅ Le scelte D-CV-1 … D-CV-3 (2026-12-27) | §2.2 | — |
+| 4 | sessione DB | Il building block e le otto funzioni | §2 | le azioni dei documenti d'acquisto, o un altro lavoro che riapre le otto funzioni |
 | 5 | team BE/FE | I lettori del contratto nuovo, censiti prima di cominciare | §2.3 | 4 |
-| 6 | sessione DB | Archiviazione | — | 1, 2, 5 |
+| 6 | sessione DB | Tre descrizioni di seed rimaste indietro | §1.3 | —, non blocca |
+| 7 | sessione DB | Archiviazione | — | 5, 6 |
 
-**Decisioni aperte di Tid:** il via e D-CV-1 … D-CV-3 (§2.2).
-**Da committare:** niente (2026-12-27).
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente (2026-12-27); il lavoro BE/FE del §1 è su `dev/backend-tid`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-27. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** la chiusura di [brief-db-revisione-script](../work-done/2026/brief-db-revisione-script.md): Q-S-4 (accolta da Tid il 2026-12-20 come
@@ -65,6 +67,20 @@ Il registro degli errori conserva i **valori**, e la frase si compone alla lettu
 7. solo commenti: `apps/core/db/presidi_repository.py` e `apps/core/middleware/user_language_middleware.py` citano
    `fn_get_messaggio` come sede della lingua. La sede è `script.fn_messaggio_errore_riga`.
 
+### 1.3 Che cosa è stato fatto (BE/FE, 2026-12-27)
+
+* **Ristampa.** `ristampabile` della riga di lotto viene da `script.fn_lotto_ristampabile`, e `ristampa_lotto` accetta o rifiuta
+  leggendo quel campo: una lettura sola per il pulsante e per il rifiuto. Il test sul DB vero prova anche il lotto `INVIATA`.
+* **Errori.** Fatti i punti 1-4 e 7. La frase è provata sul DB vero su righe costruite: con un valore, senza valori registrati,
+  con l'elenco vuoto e nella lingua della sessione.
+* **L'export (punto 5): i valori non hanno una colonna loro.** La frase composta li contiene già. Se servisse, la colonna nasce
+  dal seed di `ui.lista_colonna`, quindi dal DB.
+* **Guide:** `Messaggi-di-Errore-e-Generazione-Log` e `fatturazione` erano indietro e sono aggiornate; con loro le tre pagine
+  `docs/it/backend/**/manual/` e il catalogo dei building block.
+* **Al DB, classe C:** tre descrizioni di seed dicono ancora la regola vecchia. In `ui.lista_colonna`, lista 78, `messaggio`
+  («la frase a catalogo»); in `config.codici_errore` e `config.messaggi_errore`, `E_LOTTO_NON_RISTAMPABILE` («lotto non
+  DEFINITIVA», «il lotto non è definitivo»). Dopo il cambio il BE rigenera policy e ripieghi.
+
 ## 2. Il cantiere: le otto funzioni delle azioni
 
 Le azioni che un documento propone (Emetti, Annulla, Chiudi…) le dicono otto funzioni: `script.fn_available_actions_preventivo`,
@@ -93,9 +109,9 @@ I motivi scelti dal nome dell'azione (lotto) e dal codice dello stato (commessa)
 magazzino (cercato il 2026-12-27): la divergenza su quella chiave non risulta visibile sui documenti di vendita. È un duplicato,
 classe C, finché un lettore nuovo non ci conta.
 
-### 2.2 Le scelte per Tid
+### 2.2 Le scelte di Tid (decise il 2026-12-27)
 
-| # | Domanda | Proposta |
+| # | Domanda | Decisione |
 | --- | --- | --- |
 | D-CV-1 | `can_change_state`: conta anche le azioni spente? | **Sì**, come `linee-guida-sql` §12.2: la barra compare proprio per mostrare il pulsante grigio col suo motivo. Cambiano commessa, lotto e preventivo |
 | D-CV-2 | In che ordine escono i motivi? | Uno solo per tutti: prima ciò che vieta l'annullo, poi l'emissione, poi «senza righe». Cambia il reso |

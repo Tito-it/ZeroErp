@@ -34,13 +34,19 @@ class ErrorLogRow(TypedDict):
     occurred_at: str
     area: str
     function_name: str
-    # Dal catalogo (`config.messaggi_errore` + `config.codici_errore`), per JOIN:
-    # la frase e la soluzione A CATALOGO, non ricostruite.
+    # `classe` dal catalogo; `messaggio`, `causa` e `soluzione` composti alla
+    # lettura da `script.fn_messaggio_errore_composto`: i valori della riga, nella
+    # lingua di chi legge, col testo di catalogo di oggi.
     codice: str
     classe: str | None
     messaggio: str
     causa: str | None
     soluzione: str | None
+    # I valori dei segnaposto, nell'ordine della frase (un elemento puo' essere
+    # NULL). ⚠️ `None` = riga nata prima della colonna, valori non registrati;
+    # `[]` = l'errore non ne aveva. Se il testo e' cambiato dopo l'errore sono
+    # la sola prova di che cosa e' successo: si mostrano sempre.
+    valori: list[str | None] | None
     # NOT NULL a DB (`trgfn_tx_id_managed` lo garantisce): e' il ponte verso il
     # giornale di dominio della stessa transazione.
     tx_id: str

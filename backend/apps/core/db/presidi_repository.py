@@ -186,7 +186,7 @@ class ConteggioVariante(TypedDict):
 _IN_ATTESA_DI_CATALOGO: tuple[RigaPresidio, ...] = ()
 
 # ⭐ La lingua del testo si sceglie COME per `config.messaggi_errore`
-#    (`script.fn_get_messaggio`): la GUC che il middleware imposta per richiesta,
+#    (`script.fn_messaggio_errore_riga`): la GUC che il middleware imposta per richiesta,
 #    poi `it`. ⚠️ `NULLIF` perche' il middleware, a fine richiesta, la riporta a
 #    stringa vuota e non la toglie: su una connessione riusata il vuoto vuol dire
 #    «nessuna lingua», non una lingua che si chiama ''.

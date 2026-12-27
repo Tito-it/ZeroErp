@@ -91,9 +91,10 @@ from apps.vendite.types import (
 TESTATA_LOTTI = "vendite.fatturazione_lotti"
 
 # Lo stato fiscale della NUMERAZIONE («Rendi definitive»): l'arrivo del passaggio
-# `numera` del lotto (EMESSA -> DEFINITIVA), la fine della catena che numera e
-# lo stato da cui il lotto si ristampa (`ristampa_lotto`, `ristampabile` della
-# riga). ⚠️ Nessuna colonna del vocabolario lo dice (non e' l'emissione ne'
+# `numera` del lotto (EMESSA -> DEFINITIVA) e la fine della catena che numera.
+# ⛔ Non dice da dove il lotto si ristampa: quello e'
+# `script.fn_lotto_ristampabile` (`ristampabile` della riga).
+# ⚠️ Nessuna colonna del vocabolario lo dice (non e' l'emissione ne'
 # l'annullo): come la `CONFERMATO` del reso, e' lo stato di arrivo di un verbo.
 # Una sede, qui accanto alla testata e per la stessa ragione (il ciclo d'import).
 STATO_DEFINITIVA = "DEFINITIVA"
@@ -773,15 +774,16 @@ class VenditeRepository:
                                '{TESTATA_LOTTI}'::regclass, fl.stato_doc_fiscale_id) ap
                      ORDER BY ap.action_key
                 ) AS azioni_permesse,
-                -- ⭐ SI RISTAMPA? (proposta del kebab): lo STESSO predicato con
-                -- cui `ristampa_lotto` accetta o rifiuta, sulla stessa costante.
+                -- ⭐ SI RISTAMPA? La regola sta nel DB, la stessa della
+                -- capability del dettaglio (`fn_available_actions_lotto`): le
+                -- fatture del lotto sono numerate. Questo campo lo legge il
+                -- kebab per proporla e `ristampa_lotto` per accettarla.
                 -- La ristampa non e' un passaggio di stato (stampare e' leggere,
-                -- I-4), quindi `azioni_permesse` non la porta. Prima il kebab
-                -- confrontava il codice dello stato con un `'DEFINITIVA'` scritto
-                -- nel frontend: una terza copia.
+                -- I-4), quindi `azioni_permesse` non la porta.
+                -- Stato NULL -> false.
                 -- ⚠️ In coda, come impone il mapper posizionale.
-                (sdf.codice_interno = '{STATO_DEFINITIVA}') AS ristampabile
-    """  # noqa: S608 — costanti di modulo STATO_ESECUZIONE_*, TESTATA_LOTTI e STATO_DEFINITIVA letterali
+                script.fn_lotto_ristampabile(fl.stato_doc_fiscale_id) AS ristampabile
+    """  # noqa: S608 — costanti di modulo STATO_ESECUZIONE_* e TESTATA_LOTTI letterali
 
     _LOTTO_JOINS = f"""
             LEFT JOIN config.utilities u

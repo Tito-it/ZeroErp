@@ -4,8 +4,8 @@
 # Doc: Python
 # Scopo: Middleware Django che propaga la lingua preferita del client
 #        come GUC PostgreSQL `myapp.user_language`. La GUC e` letta da
-#        `script.fn_get_messaggio` e `script.fn_log_and_raise_error` per
-#        selezionare la lingua dei messaggi di errore DB (i18n).
+#        `script.fn_messaggio_errore_riga`, da cui passa ogni lettura del
+#        catalogo, per scegliere la lingua dei messaggi di errore (i18n).
 #
 #        Sorgente: header HTTP standard `Accept-Language` inviato dal
 #        client (vue-i18n). Il primo codice ISO-2 supportato vince;
@@ -19,7 +19,7 @@
 #
 #        Nota prefisso: la GUC usa il prefisso legacy `myapp.*`, non il
 #        piu` recente `app.*`. Il DB storicamente legge `myapp.user_language`
-#        in `fn_log_and_raise_error` / `fn_get_messaggio`; allineare in
+#        in `script.fn_messaggio_errore_riga`; allineare in
 #        futuro richiederebbe un rename coordinato DB+BE.
 # ------------------------------------------------------------
 
@@ -55,7 +55,7 @@ SUPPORTED_LANGUAGES: tuple[str, ...] = ("it", "en")
 
 # Scopo: Lingua di default quando header assente o lingua client non supportata.
 #        Coerente con il default di `config.messaggi_errore.lingua` ('it')
-#        e con il fallback hardcoded in `fn_get_messaggio`.
+#        e con il ripiego di `script.fn_messaggio_errore_riga`.
 DEFAULT_LANGUAGE: str = "it"
 
 # Scopo: Nome della GUC PostgreSQL letta dalle funzioni i18n dominio.
