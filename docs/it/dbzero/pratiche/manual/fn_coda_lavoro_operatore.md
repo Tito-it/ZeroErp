@@ -10,7 +10,7 @@
 > * [pratiche.pratiche](/dbzero/pratiche/tabelle/pratiche) — la pratica padre, il suo emittente e il suo assegnatario
 > * [pratiche.competenze_flussi](/dbzero/pratiche/tabelle/competenze_flussi) — chi è competente per un template, e quali template sono riservati ai competenti
 > * [anagrafiche.risorse_umane](/dbzero/anagrafiche/tabelle/risorse_umane) — il reparto anagrafico dell'operatore
-> * [config.transizioni_stati_pratiche](/dbzero/config/tabelle/transizioni_stati_pratiche) — da qui si capisce se una pratica è terminale
+> * [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi) — da qui si capisce se una pratica è terminale
 >
 > Approfondimento funzioni:
 >
@@ -54,8 +54,8 @@ dall'operatore secondo la stessa policy di `pratiche.fn_prendi_in_carico_flusso`
 * ⭐ Nei tre livelli da prendere, gli step che chiedono un profilo
   (`pratiche.template_flussi.profilo_richiesto`) che l'operatore non ha: la presa in carico li rifiuterebbe. La regola è la
   stessa del guard, `pratiche.fn_check_profilo_richiesto`. Uno step già assegnato resta in coda a chi ce l'ha.
-* ⭐ I flussi delle pratiche **terminali**: una pratica è terminale quando il suo stato non ha nessuna
-  transizione in uscita attiva in `config.transizioni_stati_pratiche`. È la stessa definizione del guard
+* ⭐ I flussi delle pratiche **terminali**: una pratica è terminale quando il suo stato non è in
+  `pratiche.vw_stati_pratica_vivi`. È la stessa definizione del guard
   `trgfn_flussi_guard_pratica_terminale`, che ne congela i flussi: non sono lavoro da fare. Nessuno
   stato è scritto per nome.
 
@@ -94,6 +94,8 @@ sua sequenza le dà.
   pratiche ad alta priorità in fondo.
 * 2026-12-27 — fuori dalla coda gli step che chiedono un profilo che l'operatore non ha
   (brief-db-richiesta-all-amministratore).
+* 2026-12-27 — la regola «pratica viva» si legge dalla vista comune, e flussi e pratiche si leggono una volta ciascuna; righe e
+  ordine non cambiano (brief-db-agenda-operatore-e-avvisi).
 
 ---
 

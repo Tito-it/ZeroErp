@@ -45,6 +45,9 @@
 > * [pratiche.fn_genera_pratica_da_flusso](/dbzero/pratiche/funzioni/fn_genera_pratica_da_flusso) — la generazione cross-pratica
 > * [pratiche.fn_calcola_tempo_netto_da_a](/dbzero/pratiche/funzioni/fn_calcola_tempo_netto_da_a) · [pratiche.fn_valuta_tempo_esecuzione_da_a](/dbzero/pratiche/funzioni/fn_valuta_tempo_esecuzione_da_a) — i tempi netti e il semaforo
 > * [pratiche.fn_coda_lavoro_operatore](/dbzero/pratiche/funzioni/fn_coda_lavoro_operatore) · [pratiche.fn_prendi_in_carico_flusso](/dbzero/pratiche/funzioni/fn_prendi_in_carico_flusso) — la coda di lavoro e la presa in carico
+> * [pratiche.fn_agenda_voci](/dbzero/pratiche/funzioni/fn_agenda_voci) · [pratiche.fn_agenda_conteggi](/dbzero/pratiche/funzioni/fn_agenda_conteggi) · [pratiche.fn_agenda_contesto](/dbzero/pratiche/funzioni/fn_agenda_contesto) — l'agenda dell'operatore e gli avvisi al login
+> * [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi) — quando una pratica è ancora viva
+> * [pratiche.vw_stati_flusso_aperti](/dbzero/pratiche/views/vw_stati_flusso_aperti) — quando uno step è ancora aperto
 > * [pratiche.trgfn_pratiche_richiedente_e_riservata](/dbzero/pratiche/funzioni/trgfn_pratiche_richiedente_e_riservata) · [script.fn_scope_pratica_riservata](/dbzero/script/funzioni/fn_scope_pratica_riservata) — chi ha aperto la pratica, e chi la legge
 > * [pratiche.trgfn_flussi_guard_profilo_richiesto](/dbzero/pratiche/funzioni/trgfn_flussi_guard_profilo_richiesto) — lo step riservato a un profilo
 > * [pratiche.fn_check_profilo_richiesto](/dbzero/pratiche/funzioni/fn_check_profilo_richiesto) — la regola che leggono il guard e la coda
@@ -1101,6 +1104,31 @@ Finché nessuno ha cominciato a lavorarla, chi ha chiesto la può ritirare. Salv
 
 ---
 
+## L'agenda dell'operatore
+
+La **coda di lavoro** dice a un operatore che cosa gli tocca e che cosa può prendere. L'**agenda** dice che cosa scade, e quando:
+sono due domande sullo stesso lavoro.
+
+**Che cosa c'è.** Gli step aperti assegnati a chi guarda, le pratiche che ha in carico e che non hanno ancora uno step aperto, e
+le richieste all'amministratore. Una cosa compare una volta sola. Uno step senza una sua scadenza prende quella della pratica.
+
+**Le fasce.** Scadute, oggi, entro 5 giorni, entro 10, oltre, senza data. Le due soglie sono parametri, e ogni azienda può avere
+le sue. Tre gruppi stanno fuori dalle scadenze: le risposte da leggere, le richieste che aspettano un amministratore, e il lavoro
+sospeso. Gli **avvisi al login** sono il numero di voci di ogni fascia.
+
+**Personale o reparto.** Si parte sempre dal proprio lavoro. Chi ha l'azione `vedi_agenda_reparto` può passare a tutto il reparto,
+coi sotto-reparti a ogni livello: vede anche il lavoro che nessuno ha preso. Uno step che non dice il reparto prende quello della
+pratica. Le pratiche riservate restano fuori.
+
+> **Esempio.** Una pratica del reparto Attivazioni scade venerdì, e il suo step «Verifica dati» non ha né un assegnatario né una
+> data. Chi coordina Attivazioni lo trova nella vista del reparto alla data di venerdì, senza un assegnatario. Quando Rossi lo
+> prende in carico, la voce compare anche nell'agenda personale di Rossi.
+
+⚠️ La vista del reparto serve a controllare, non a proteggere: chi può leggere le pratiche dell'azienda legge già gli step dei
+colleghi. E non dà diritti in più.
+
+---
+
 ## Sviluppi aperti
 
 **Il pattern previsto per i dati strutturati dei flussi (`ext_*`).** Nessuna di queste tabelle esiste
@@ -1115,7 +1143,7 @@ tabella di estensione con FK verso `pratiche.flussi(id)`:
 * `pratiche.ext_spedizione` — corriere, tracking, stato consegna
 
 Gli altri pezzi non ancora arrivati in fondo sono le ultime righe della tabella qui sotto
-(handler concreti, endpoint manuale di generazione, agenda operativa).
+(handler concreti, endpoint manuale di generazione, pannello dell'agenda).
 
 ---
 
@@ -1140,7 +1168,7 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
 | Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dalla home si segue, si ritira e si risponde |
-| Agenda attivita'                  | Vista operativa per operatore/reparto    | **Analisi**            | Non ancora progettata                                                                                                                                                |
+| Agenda attivita'                  | Scadenze per operatore e reparto         | **Solo DB**            | Mancano endpoint e pannello in home                                                                                                                                                |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.
 

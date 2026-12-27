@@ -30,7 +30,7 @@
 - [api_pratiche_note](manual/api_pratiche_note.md) — Esporre via HTTP il CRUD note associate a una pratica. Le note sono annotazioni testuali con tipo (GENERALE, INTERNA, CLIENTE, TECNICA, LEGALE) registrate nel giornale automaticamente dal trigger DB.
 - [api_prendi_in_carico](manual/api_prendi_in_carico.md) — Esporre via HTTP la presa in carico di un flusso DA_ESEGUIRE da parte dell'operatore autenticato.
 - [api_regole_generazione](manual/api_regole_generazione.md) — Esporre via HTTP le regole di generazione cross-pratica applicabili a un flusso.
-- [api_richieste_amministratore](manual/api_richieste_amministratore.md) — Esporre via HTTP la richiesta all'amministratore: invio, ritiro, risposta e le due letture.
+- [api_richieste_amministratore](manual/api_richieste_amministratore.md) — Chi è fermato da E_MODIFICA_RISERVATA_AMMINISTRATORE chiede dal software, e un amministratore risponde. Il modello è nella guida Gestione pratiche, «La richiesta all'amministratore».
 
 ## Altri contenuti
 - [generazione_service](manual/generazione_service.md) — Servizio per generazione cross-pratica: regole applicabili, generazione manuale e lookup pratiche generate.

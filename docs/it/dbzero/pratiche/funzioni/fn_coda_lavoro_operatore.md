@@ -42,6 +42,22 @@ competenze_op AS (
      WHERE cf.risorsa_umana_id = p_risorsa_umana_id
        AND cf.attivo = true
 ),
+-- ⛔ Le due tabelle sotto policy si leggono una volta ciascuna: riprese in join
+--   fra loro, la policy si rivaluta per ogni coppia di righe.
+pratiche_vive AS MATERIALIZED (
+    SELECT p.id, p.codice, p.descrizione, p.data_scadenza, p.risorsa_umana_id,
+           p.priorita_id, p.tipo_prestazione_id
+      FROM pratiche.pratiche p
+     WHERE p.emittente_fiscale_id = p_emittente_fiscale_id
+       AND p.stato_id IN (SELECT vv.stato_id FROM pratiche.vw_stati_pratica_vivi vv)
+),
+passi AS MATERIALIZED (
+    SELECT f.id, f.pratica_id, f.template_flusso_id, f.risorsa_umana_id,
+           f.unita_organizzativa_id, f.sequenza, f.data_scadenza, f.stato_id
+      FROM pratiche.flussi f
+     WHERE f.stato_id IN (SELECT sp.id FROM stati_pendenti sp)
+       AND (f.risorsa_umana_id = p_risorsa_umana_id OR f.risorsa_umana_id IS NULL)
+),
 flussi_base AS (
     SELECT
         f.id AS flusso_id,
@@ -55,14 +71,9 @@ flussi_base AS (
         sf.codice         AS stato_codice,
         sf.descrizione    AS stato_descrizione,
         p.risorsa_umana_id AS pratica_risorsa
-    FROM pratiche.flussi f
+    FROM passi f
     JOIN stati_pendenti sf ON sf.id = f.stato_id
-    JOIN pratiche.pratiche p ON p.id = f.pratica_id
-    WHERE p.emittente_fiscale_id = p_emittente_fiscale_id
-      AND EXISTS (
-          SELECT 1 FROM config.transizioni_stati_pratiche t
-           WHERE t.stato_da_id = p.stato_id AND t.attivo
-      )
+    JOIN pratiche_vive p ON p.id = f.pratica_id
 ),
 classificati AS (
     SELECT
@@ -111,7 +122,7 @@ SELECT
     COALESCE(c.flusso_scadenza, p.data_scadenza),
     NULL::text
 FROM classificati c
-JOIN pratiche.pratiche p ON p.id = c.pratica_id
+JOIN pratiche_vive p ON p.id = c.pratica_id
 JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
 JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
 LEFT JOIN pratiche.template_flussi tf ON tf.id = c.template_flusso_id

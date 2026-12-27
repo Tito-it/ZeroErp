@@ -22,8 +22,8 @@ BEGIN
     -- Scopo: le richieste di ogni azienda, per il SUPER_ADMIN, qualunque
     --   azienda abbia scelto. Quelle che aspettano una risposta per scadenza,
     --   le sospese in coda; poi le concluse, se chieste, dalla piu' recente.
-    -- Aspetta una risposta: lo stato della pratica ha ancora un'uscita attiva,
-    --   come in pratiche.fn_coda_lavoro_operatore.
+    -- Aspetta una risposta: la pratica e' ancora viva
+    --   (pratiche.vw_stati_pratica_vivi).
     PERFORM script.fn_guard_super_admin(
         script.fn_utente_di_sessione('pratiche.fn_richieste_amministratore_di_tutte_le_aziende'));
 
@@ -32,10 +32,8 @@ BEGIN
       FROM pratiche.vw_richieste_amministratore v
      CROSS JOIN LATERAL (
            SELECT EXISTS (SELECT 1
-                            FROM config.stati_pratiche sp
-                            JOIN config.transizioni_stati_pratiche t ON t.stato_da_id = sp.id
-                           WHERE sp.codice_interno = v.stato_pratica
-                             AND t.attivo) AS in_attesa) a
+                            FROM pratiche.vw_stati_pratica_vivi vv
+                           WHERE vv.codice_interno = v.stato_pratica) AS in_attesa) a
      WHERE a.in_attesa OR p_anche_chiuse IS TRUE
      ORDER BY a.in_attesa DESC,
               v.aperta DESC,

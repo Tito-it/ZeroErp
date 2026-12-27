@@ -1,0 +1,418 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'AGENDA DELL'OPERATORE E GLI AVVISI AL LOGIN
+#   Brief: brief-db-agenda-operatore-e-avvisi §3 … §5, §7 (Q-AG-1 … Q-AG-8 di Tid, 2026-12-27).
+#
+#   pratiche.fn_agenda_contesto    chi guarda, che cosa puo' leggere, oggi e le due soglie
+#   pratiche.fn_agenda_voci        le voci, ognuna con la sua fascia, gia' in ordine
+#   pratiche.fn_agenda_conteggi    quante per fascia, dalle stesse voci, piu' quelle da prendere
+#
+# La fascia si calcola in un posto solo: il numero in testa e le righe sotto non possono dire due
+# cose diverse. Nessuna tabella e nessun job: una scadenza si calcola quando la si legge.
+# INVOKER: l'azienda la decide la row level security. Fanno eccezione le richieste da chiudere, che
+# il SUPER_ADMIN legge di ogni azienda da pratiche.fn_richieste_amministratore_di_tutte_le_aziende.
+# I CSV dello stesso giro: l'azione vedi_agenda_reparto, i due parametri delle soglie, tre indici.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-66-create-fn-agenda-mctit.yaml
+
+  - changeSet:
+      id: 20261227-66-create-fn-agenda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'agenda dell'operatore: contesto, voci e conteggi per fascia, personale e del reparto. Brief:
+        brief-db-agenda-operatore-e-avvisi §5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.fn_agenda_contesto(
+                  p_vista text DEFAULT 'PERSONALE')  -- una scelta del chiamante: nessuna colonna
+               RETURNS TABLE(
+                  auth_user_id     anagrafiche.identita_digitali.auth_user_id%TYPE,
+                  risorsa_umana_id anagrafiche.risorse_umane.id%TYPE,
+                  di_reparto       boolean,  -- la vista chiesta: nessuna colonna
+                  legge_attivita   boolean,  -- un permesso risolto: nessuna colonna
+                  oggi             date,     -- calcolato: nessuna colonna
+                  giorni_presto    integer,  -- la prima soglia, convertita dal parametro
+                  giorni_prossima  integer)  -- la seconda soglia, mai sotto la prima
+               LANGUAGE plpgsql
+               STABLE
+               ROWS 1
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'pratiche.fn_agenda_contesto';
+                  v_utente    anagrafiche.identita_digitali.auth_user_id%TYPE;
+                  v_emittente anagrafiche.emittenti_fiscali.id%TYPE;
+                  v_presto    integer;
+                  v_prossima  integer;
+              BEGIN
+                  -- Scopo: cio' che l'agenda deve sapere di chi guarda, una volta per
+                  --   lettura: chi e', che cosa puo' leggere, che giorno e', le soglie.
+                  -- L'utente si legge dalla sessione, mai da un parametro.
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  IF v_utente IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PERMESSO_NEGATO',
+                          jsonb_build_object('senza_utente', true),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF (p_vista IN ('PERSONALE', 'REPARTO')) IS NOT TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('campo', 'vista', 'vista', p_vista),
+                          NULL::uuid,
+                          'la vista dell''agenda: personale o del reparto');
+                  END IF;
+                  IF p_vista = 'REPARTO' THEN
+                      PERFORM script.fn_guard_azione(v_utente, 'vedi_agenda_reparto');
+                  END IF;
+
+                  -- Le soglie sono dell'azienda di chi agisce, una coppia per lettura: in
+                  --   «tutti gli emittenti» il livello dell'azienda si salta.
+                  v_emittente := script.fn_resolve_emittente_for_user(v_utente);
+                  v_presto    := script.fn_get_parameter_full('AGENDA_SCADENZA_PRESTO_GG', v_emittente, v_utente)::integer;
+                  v_prossima  := script.fn_get_parameter_full('AGENDA_SCADENZA_PROSSIMA_GG', v_emittente, v_utente)::integer;
+
+                  RETURN QUERY
+                  SELECT v_utente,
+                         script.fn_get_risorsa_umana_id_for_user(v_utente),
+                         p_vista = 'REPARTO',
+                         -- Lo stesso oggetto e lo stesso livello che il backend chiede per aprire
+                         --   una pratica: una voce che non si puo' aprire non si propone.
+                         script.fn_livello_arriva_al_minimo(
+                             script.fn_resolve_livello_oggetto(v_utente, 'pratiche', 'pratica', 'pratiche'),
+                             'LETTURA'::config.livello_accesso),
+                         script.fn_data_operativa(),
+                         v_presto,
+                         -- Una seconda soglia sotto la prima lascia vuota la sua fascia.
+                         greatest(v_prossima, v_presto);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_agenda_contesto(text) IS
+                  'Cio'' che l''agenda sa di chi guarda, una riga per lettura: l''utente della sessione, la sua risorsa umana (NULL se non ne ha una), se la vista e'' quella del reparto, se puo'' leggere le pratiche (livello LETTURA sull''oggetto pratiche.pratica), la data operativa e le due soglie delle fasce. Le soglie sono i parametri AGENDA_SCADENZA_PRESTO_GG e AGENDA_SCADENZA_PROSSIMA_GG, col valore dell''azienda di chi agisce (script.fn_resolve_emittente_for_user), una coppia per tutta la lettura; senza un''azienda vale il default. Una seconda soglia sotto la prima vale quanto la prima. p_vista: PERSONALE o REPARTO, altrimenti E_PARAMETRO_INVALIDO. REPARTO chiede l''azione di processo vedi_agenda_reparto: senza, E_PERMESSO_NEGATO. Senza utente di sessione: E_PERMESSO_NEGATO. La leggono pratiche.fn_agenda_voci e pratiche.fn_agenda_conteggi. STABLE, INVOKER.';
+
+              CREATE FUNCTION pratiche.fn_agenda_voci(
+                  p_vista text DEFAULT 'PERSONALE')  -- una scelta del chiamante: nessuna colonna
+               RETURNS TABLE(
+                  tipo                          text,     -- calcolato: nessuna colonna
+                  fascia                        text,     -- calcolata: nessuna colonna
+                  data_scadenza                 pratiche.pratiche.data_scadenza%TYPE,
+                  giorni_mancanti               integer,  -- calcolato: nessuna colonna
+                  pratica_id                    pratiche.pratiche.id%TYPE,
+                  pratica_codice                pratiche.pratiche.codice%TYPE,
+                  pratica_descrizione           pratiche.pratiche.descrizione%TYPE,
+                  tipo_prestazione_descrizione  pratiche.tipi_prestazione.descrizione%TYPE,
+                  soggetto_id                   anagrafiche.soggetti.id%TYPE,
+                  soggetto_ragione_sociale      anagrafiche.soggetti.ragione_sociale_completa%TYPE,
+                  flusso_id                     pratiche.flussi.id%TYPE,
+                  flusso_descrizione            pratiche.template_flussi.descrizione%TYPE,
+                  stato_codice_interno          config.stati_flussi_pratiche.codice_interno%TYPE,
+                  stato_descrizione             config.stati_flussi_pratiche.descrizione%TYPE,
+                  priorita_codice_interno       config.priorita_pratiche.codice_interno%TYPE,
+                  priorita_descrizione          config.priorita_pratiche.descrizione%TYPE,
+                  emittente_fiscale_id          anagrafiche.emittenti_fiscali.id%TYPE,
+                  emittente_ragione_sociale     anagrafiche.soggetti.ragione_sociale_completa%TYPE,
+                  risorsa_umana_id              anagrafiche.risorse_umane.id%TYPE,
+                  assegnatario                  anagrafiche.soggetti.ragione_sociale_completa%TYPE,
+                  unita_organizzativa_id        config.unita_organizzative.id%TYPE,
+                  reparto                       config.unita_organizzative.descrizione%TYPE,
+                  richiesta                     jsonb)    -- una riga della vista delle richieste: nessuna colonna
+               LANGUAGE plpgsql
+               STABLE
+               ROWS 100
+              AS $function$
+              DECLARE
+                  v_ctx      record;
+                  v_aperti   pratiche.flussi.stato_id%TYPE[];
+                  v_vivi     pratiche.pratiche.stato_id%TYPE[];
+                  v_reparti  config.unita_organizzative.id%TYPE[];
+                  v_persone  anagrafiche.risorse_umane.id%TYPE[];
+                  v_pratiche pratiche.pratiche.id%TYPE[];
+                  v_e_sa     boolean := false;  -- un permesso risolto: nessuna colonna
+              BEGIN
+                  -- Scopo: le voci dell'agenda di chi e' collegato, o del suo reparto coi
+                  --   sotto-reparti, ognuna con la sua fascia, gia' in ordine.
+                  -- Regole:
+                  --   - lo step ha la sua scadenza e il suo reparto o, se mancano, quelli
+                  --     della pratica;
+                  --   - una pratica senza step aperti e' una voce sua; appena ne ha uno
+                  --     valgono gli step;
+                  --   - una richiesta all'amministratore compare solo come richiesta, mai
+                  --     anche come attivita' o pratica di chi l'ha in carico;
+                  --   - nella vista del reparto niente pratiche riservate.
+                  SELECT * INTO STRICT v_ctx FROM pratiche.fn_agenda_contesto(p_vista);
+
+                  SELECT array_agg(va.stato_id) INTO v_aperti
+                    FROM pratiche.vw_stati_flusso_aperti va;
+                  SELECT array_agg(vv.stato_id) INTO v_vivi
+                    FROM pratiche.vw_stati_pratica_vivi vv;
+
+                  IF v_ctx.di_reparto THEN
+                      -- UNION e non UNION ALL: un reparto gia' visitato non torna, e un
+                      --   ciclo nell'albero si ferma.
+                      WITH RECURSIVE albero AS (
+                          SELECT uo.id
+                            FROM config.unita_organizzative uo
+                           WHERE uo.id = script.fn_get_uo_id_for_user(v_ctx.auth_user_id)
+                          UNION
+                          SELECT uo.id
+                            FROM albero a
+                            JOIN config.unita_organizzative uo ON uo.parent_id = a.id
+                      )
+                      SELECT array_agg(a.id) INTO v_reparti FROM albero a;
+                      SELECT array_agg(ru.id) INTO v_persone
+                        FROM anagrafiche.risorse_umane ru
+                       WHERE ru.unita_organizzativa_id = ANY (v_reparti);
+                      v_pratiche := ARRAY(
+                          SELECT p.id FROM pratiche.pratiche p
+                           WHERE v_ctx.legge_attivita
+                             AND p.stato_id = ANY (v_vivi)
+                             AND NOT p.riservata);
+                  ELSE
+                      v_e_sa := script.fn_is_super_admin(v_ctx.auth_user_id);
+                      IF v_ctx.legge_attivita THEN
+                          v_pratiche := ARRAY(
+                              SELECT f.pratica_id FROM pratiche.flussi f
+                               WHERE f.risorsa_umana_id = v_ctx.risorsa_umana_id
+                                 AND f.stato_id = ANY (v_aperti))
+                              || ARRAY(
+                              SELECT p.id FROM pratiche.pratiche p
+                               WHERE p.risorsa_umana_id = v_ctx.risorsa_umana_id
+                                 AND p.stato_id = ANY (v_vivi));
+                      END IF;
+                  END IF;
+
+                  RETURN QUERY
+                  WITH richieste AS (
+                      -- Due rami: la lettura di tutte le aziende rifiuta chi non e'
+                      --   SUPER_ADMIN, e per gli altri non va chiamata.
+                      SELECT 'RICHIESTA_DA_CHIUDERE'::text AS r_tipo, to_jsonb(v) AS r_riga
+                        FROM (SELECT 1 WHERE v_e_sa) si
+                       CROSS JOIN LATERAL pratiche.fn_richieste_amministratore_di_tutte_le_aziende() v
+                      UNION ALL
+                      SELECT CASE WHEN v.risposta_da_leggere THEN 'RISPOSTA_DA_LEGGERE' ELSE 'RICHIESTA_INVIATA' END,
+                             to_jsonb(v)
+                        FROM pratiche.vw_richieste_amministratore v
+                       WHERE NOT v_ctx.di_reparto
+                         AND v.richiedente_auth_user_id = v_ctx.auth_user_id
+                         -- La propria richiesta ancora viva un SUPER_ADMIN l'ha gia' fra quelle
+                         --   da chiudere, anche se lo step ha gia' una risposta.
+                         AND CASE WHEN EXISTS (SELECT 1 FROM pratiche.vw_stati_pratica_vivi vv
+                                                WHERE vv.codice_interno = v.stato_pratica)
+                                  THEN NOT v_e_sa
+                                  ELSE v.risposta_da_leggere
+                             END
+                  ),
+                  -- ⛔ Le tre tabelle sotto policy si leggono una volta sola, dalle chiavi gia'
+                  --   raccolte: riscritte in join fra loro, la policy si rivaluta per ogni
+                  --   coppia di righe.
+                  con_richiesta AS MATERIALIZED (
+                      SELECT r.pratica_id
+                        FROM pratiche.richieste_amministratore r
+                       WHERE r.pratica_id = ANY (v_pratiche)
+                  ),
+                  -- Senza le richieste: ne' come step ne' come pratica.
+                  prat AS MATERIALIZED (
+                      SELECT p.id, p.codice, p.descrizione, p.data_scadenza, p.soggetto_id, p.stato_id,
+                             p.risorsa_umana_id, p.unita_organizzativa_id, p.emittente_fiscale_id,
+                             p.tipo_prestazione_id, p.priorita_id
+                        FROM pratiche.pratiche p
+                       WHERE p.id = ANY (v_pratiche)
+                         AND p.stato_id = ANY (v_vivi)
+                         AND NOT EXISTS (SELECT 1 FROM con_richiesta r WHERE r.pratica_id = p.id)
+                  ),
+                  passi AS MATERIALIZED (
+                      SELECT f.id, f.pratica_id, f.template_flusso_id, f.sequenza, f.data_scadenza,
+                             f.stato_id, f.risorsa_umana_id, f.unita_organizzativa_id
+                        FROM pratiche.flussi f
+                       WHERE f.pratica_id = ANY (v_pratiche)
+                         AND f.stato_id = ANY (v_aperti)
+                  ),
+                  lavoro AS (
+                      SELECT 'ATTIVITA'::text                                                 AS l_tipo,
+                             p.id                                                             AS l_pratica_id,
+                             f.id                                                             AS l_flusso_id,
+                             tf.descrizione                                                   AS l_flusso_descrizione,
+                             f.sequenza                                                       AS l_sequenza,
+                             coalesce(f.data_scadenza, p.data_scadenza)                       AS l_data,
+                             (sf.codice_interno = 'SOSPESO' OR sp.codice_interno = 'SOSPESA') AS l_sospesa,
+                             sf.codice_interno                                                AS l_stato,
+                             sf.descrizione                                                   AS l_stato_descrizione,
+                             f.risorsa_umana_id                                               AS l_risorsa_id,
+                             coalesce(f.unita_organizzativa_id, p.unita_organizzativa_id)     AS l_uo_id
+                        FROM passi f
+                        JOIN prat p ON p.id = f.pratica_id
+                        JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+                        JOIN config.stati_flussi_pratiche sf ON sf.id = f.stato_id
+                        JOIN pratiche.template_flussi tf ON tf.id = f.template_flusso_id
+                       WHERE CASE WHEN v_ctx.di_reparto
+                                  THEN f.risorsa_umana_id = ANY (v_persone)
+                                       OR coalesce(f.unita_organizzativa_id, p.unita_organizzativa_id) = ANY (v_reparti)
+                                  ELSE f.risorsa_umana_id = v_ctx.risorsa_umana_id
+                             END
+                      UNION ALL
+                      SELECT 'PRATICA', p.id, NULL, NULL, 0, p.data_scadenza,
+                             sp.codice_interno = 'SOSPESA', sp.codice_interno, sp.descrizione,
+                             p.risorsa_umana_id, p.unita_organizzativa_id
+                        FROM prat p
+                        JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+                       WHERE CASE WHEN v_ctx.di_reparto
+                                  THEN p.risorsa_umana_id = ANY (v_persone)
+                                       OR p.unita_organizzativa_id = ANY (v_reparti)
+                                  ELSE p.risorsa_umana_id = v_ctx.risorsa_umana_id
+                             END
+                         AND NOT EXISTS (SELECT 1 FROM passi f WHERE f.pratica_id = p.id)
+                  ),
+                  voci AS (
+                      SELECT l.l_tipo AS v_tipo, l.l_data AS v_data, l.l_sospesa AS v_sospesa,
+                             p.id AS v_pratica_id, p.codice AS v_codice, p.descrizione AS v_descrizione,
+                             tp.descrizione AS v_prestazione, p.soggetto_id AS v_soggetto_id,
+                             l.l_flusso_id AS v_flusso_id, l.l_flusso_descrizione AS v_flusso_descrizione,
+                             l.l_sequenza AS v_sequenza, l.l_stato AS v_stato,
+                             l.l_stato_descrizione AS v_stato_descrizione,
+                             pp.codice_interno AS v_priorita, pp.descrizione AS v_priorita_descrizione,
+                             pp.sequenza AS v_priorita_sequenza,
+                             p.emittente_fiscale_id AS v_emittente_id,
+                             se.ragione_sociale_completa AS v_emittente,
+                             l.l_risorsa_id AS v_risorsa_id, l.l_uo_id AS v_uo_id, NULL::jsonb AS v_richiesta
+                        FROM lavoro l
+                        JOIN prat p ON p.id = l.l_pratica_id
+                        JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
+                        JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
+                        JOIN anagrafiche.emittenti_fiscali ef ON ef.id = p.emittente_fiscale_id
+                        JOIN anagrafiche.soggetti_ruoli sre ON sre.id = ef.soggetto_ruolo_id
+                        JOIN anagrafiche.soggetti se ON se.id = sre.soggetto_id
+                      UNION ALL
+                      -- Dalla sola riga della richiesta: la pratica puo' essere di un'azienda
+                      --   che la row level security qui non mostra.
+                      SELECT r.r_tipo, q.data_scadenza,
+                             r.r_tipo = 'RICHIESTA_DA_CHIUDERE'
+                                 AND (NOT q.aperta OR q.stato_flusso = 'SOSPESO'),
+                             q.pratica_id, q.pratica_codice, NULL, NULL, NULL,
+                             q.flusso_id, NULL, 0, q.stato_flusso, sf.descrizione,
+                             NULL, NULL, 0,
+                             q.emittente_fiscale_id, q.emittente_ragione_sociale,
+                             q.in_carico_risorsa_umana_id, NULL, r.r_riga
+                        FROM richieste r
+                       CROSS JOIN LATERAL jsonb_populate_record(
+                                 NULL::pratiche.vw_richieste_amministratore, r.r_riga) q
+                        JOIN config.stati_flussi_pratiche sf ON sf.codice_interno = q.stato_flusso
+                  ),
+                  in_fascia AS (
+                      SELECT v.*,
+                             CASE
+                                 WHEN v.v_tipo = 'RISPOSTA_DA_LEGGERE' THEN 'RISPOSTA'
+                                 WHEN v.v_tipo = 'RICHIESTA_INVIATA'   THEN 'IN_ATTESA'
+                                 WHEN v.v_sospesa                      THEN 'SOSPESA'
+                                 WHEN v.v_data IS NULL                 THEN 'SENZA_DATA'
+                                 WHEN v.v_data < v_ctx.oggi            THEN 'SCADUTA'
+                                 WHEN v.v_data = v_ctx.oggi            THEN 'OGGI'
+                                 WHEN v.v_data <= v_ctx.oggi + v_ctx.giorni_presto   THEN 'PRESTO'
+                                 WHEN v.v_data <= v_ctx.oggi + v_ctx.giorni_prossima THEN 'PROSSIMA'
+                                 ELSE 'OLTRE'
+                             END AS v_fascia
+                        FROM voci v
+                  )
+                  SELECT i.v_tipo, i.v_fascia, i.v_data,
+                         CASE WHEN i.v_tipo <> 'RISPOSTA_DA_LEGGERE' THEN i.v_data - v_ctx.oggi END,
+                         i.v_pratica_id, i.v_codice, i.v_descrizione, i.v_prestazione,
+                         i.v_soggetto_id, so.ragione_sociale_completa,
+                         i.v_flusso_id, i.v_flusso_descrizione, i.v_stato, i.v_stato_descrizione,
+                         i.v_priorita, i.v_priorita_descrizione,
+                         i.v_emittente_id, i.v_emittente,
+                         i.v_risorsa_id, sa.ragione_sociale_completa,
+                         i.v_uo_id, uo.descrizione,
+                         i.v_richiesta
+                    FROM in_fascia i
+                    LEFT JOIN anagrafiche.soggetti so ON so.id = i.v_soggetto_id
+                    LEFT JOIN anagrafiche.risorse_umane ru ON ru.id = i.v_risorsa_id
+                    LEFT JOIN anagrafiche.soggetti sa ON sa.id = ru.soggetto_id
+                    LEFT JOIN config.unita_organizzative uo ON uo.id = i.v_uo_id
+                   ORDER BY CASE i.v_fascia
+                                WHEN 'RISPOSTA'  THEN 1
+                                WHEN 'IN_ATTESA' THEN 3
+                                WHEN 'SOSPESA'   THEN 4
+                                ELSE 2  -- le fasce delle scadenze: le ordina la data
+                            END,
+                            i.v_data NULLS LAST,
+                            i.v_priorita_sequenza DESC,
+                            i.v_pratica_id, i.v_sequenza, i.v_flusso_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_agenda_voci(text) IS
+                  'L''agenda di chi e'' collegato: una riga per voce, gia'' in ordine. tipo: ATTIVITA (uno step aperto), PRATICA (una pratica viva senza step aperti, di chi l''ha in carico), RICHIESTA_DA_CHIUDERE (al SUPER_ADMIN, di ogni azienda), RICHIESTA_INVIATA e RISPOSTA_DA_LEGGERE (a chi ha chiesto). fascia: SCADUTA, OGGI, PRESTO, PROSSIMA, OLTRE, SENZA_DATA per il lavoro da fare a una data; fuori dalle scadenze RISPOSTA, IN_ATTESA (la richiesta tocca ad altri) e SOSPESA (lo step o la sua pratica). Scadenza e reparto sono dello step o, se mancano, della pratica. p_vista PERSONALE: il lavoro assegnato a chi guarda. REPARTO: quello del suo reparto e dei sotto-reparti, a ogni livello, anche non assegnato, piu'' quello delle loro persone; senza pratiche riservate e senza richieste; vuota per chi non ha un reparto. Chi non puo'' leggere le pratiche ha le sole richieste. richiesta: la riga di pratiche.vw_richieste_amministratore, NULL per le altre voci; per una richiesta descrizione, priorita'' e soggetto restano vuoti. Rifiuti: quelli di pratiche.fn_agenda_contesto. La vista del reparto e'' uno strumento di controllo, non una riservatezza: chi legge le pratiche dell''azienda legge gia'' gli step dei colleghi. Il tetto delle righe lo mette chi legge; i conteggi li da'' pratiche.fn_agenda_conteggi. STABLE, INVOKER: l''azienda la decide la row level security.';
+
+              CREATE FUNCTION pratiche.fn_agenda_conteggi(
+                  p_vista text DEFAULT 'PERSONALE')  -- una scelta del chiamante: nessuna colonna
+               RETURNS TABLE(
+                  fascia text,     -- calcolata: nessuna colonna
+                  giorni integer,  -- la soglia della fascia: nessuna colonna
+                  numero bigint)   -- un conteggio: nessuna colonna
+               LANGUAGE plpgsql
+               STABLE
+               ROWS 10
+              AS $function$
+              DECLARE
+                  v_ctx       record;
+                  v_perimetro bigint[];  -- il perimetro calcolato: nessuna colonna
+              BEGIN
+                  -- Scopo: quante voci per fascia, dalle stesse righe dell'agenda. Ogni
+                  --   fascia c'e' sempre, anche a zero.
+                  SELECT * INTO STRICT v_ctx FROM pratiche.fn_agenda_contesto(p_vista);
+
+                  RETURN QUERY
+                  SELECT e.e_fascia, e.e_giorni, count(v.fascia)
+                    FROM (VALUES (1, 'RISPOSTA',   NULL::integer),
+                                 (2, 'SCADUTA',    NULL),
+                                 (3, 'OGGI',       0),
+                                 (4, 'PRESTO',     v_ctx.giorni_presto),
+                                 (5, 'PROSSIMA',   v_ctx.giorni_prossima),
+                                 (6, 'OLTRE',      NULL),
+                                 (7, 'SENZA_DATA', NULL),
+                                 (8, 'IN_ATTESA',  NULL),
+                                 (9, 'SOSPESA',    NULL)) e(e_ordine, e_fascia, e_giorni)
+                    LEFT JOIN pratiche.fn_agenda_voci(p_vista) v ON v.fascia = e.e_fascia
+                   GROUP BY e.e_ordine, e.e_fascia, e.e_giorni
+                   ORDER BY e.e_ordine;
+
+                  -- Quelle da prendere: i criteri sono della coda di lavoro, che risponde
+                  --   per un'azienda alla volta.
+                  IF v_ctx.legge_attivita AND NOT v_ctx.di_reparto THEN
+                      v_perimetro := script.fn_get_emittenti_scope_pk_ids(v_ctx.auth_user_id);
+                      RETURN QUERY
+                      SELECT 'DA_PRENDERE'::text, NULL::integer, count(*)
+                        FROM anagrafiche.emittenti_fiscali ef
+                       CROSS JOIN LATERAL pratiche.fn_coda_lavoro_operatore(v_ctx.risorsa_umana_id, ef.id) c
+                       WHERE script.fn_scope_ef_perimetro(v_perimetro, ef.id)
+                         AND c.livello <> 'ASSEGNATO';
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_agenda_conteggi(text) IS
+                  'Gli avvisi al login: quante voci dell''agenda per fascia, contate sulle righe di pratiche.fn_agenda_voci, nell''ordine in cui si mostrano. Ogni fascia ha la sua riga, anche a zero. giorni: per PRESTO e PROSSIMA la soglia in uso, per OGGI zero, vuoto per le altre. Le scadenze sono SCADUTA, OGGI, PRESTO, PROSSIMA, OLTRE e SENZA_DATA; RISPOSTA, IN_ATTESA e SOSPESA si contano a parte. In fondo, DA_PRENDERE: gli step non assegnati che chi guarda puo'' prendere, coi criteri di pratiche.fn_coda_lavoro_operatore su ogni azienda del suo perimetro; la riga non c''e'' nella vista del reparto ne'' per chi non puo'' leggere le pratiche. Rifiuti: quelli di pratiche.fn_agenda_contesto. STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pratiche.fn_agenda_conteggi(text);
+              DROP FUNCTION IF EXISTS pratiche.fn_agenda_voci(text);
+              DROP FUNCTION IF EXISTS pratiche.fn_agenda_contesto(text);

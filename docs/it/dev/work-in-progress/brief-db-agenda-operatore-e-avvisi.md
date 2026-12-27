@@ -11,22 +11,23 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid**, col via al giro DB. Le decisioni sono prese (§4, §7.1); il giro è quello di §5 corretto da §7.2.
-Niente è costruito.
+**Riparte: il team BE/FE**, con l'endpoint e il pannello in home (§6, §7.5). Il giro DB è chiuso: `20261227-62` … `-66`
+applicati, test verdi, doc auto-generata rigenerata (2026-12-27, §7.6).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | le domande Q-AG-1 … Q-AG-5, decise (Tid, 2026-12-27) | §4 | — |
 | 1-bis | ✅ | la rilettura critica del team DB (2026-12-27) | §7 | — |
 | 1-ter | ✅ | le domande Q-AG-6 … Q-AG-8, decise come proposte (Tid, 2026-12-27) | §7.1 | — |
-| 1-quater | Tid | il via al giro DB | — | — |
-| 2 | team DB | la lettura dell'agenda, personale e del reparto, i conteggi, i pgTAP, la doc | §5, §7.2 | 1-quater |
-| 3 | Tid | apply e doc auto-generata | — | 2 |
-| 4 | team BE/FE | endpoint e pannello in home | §6 | 3 |
+| 1-quater | ✅ | il via al giro DB (Tid, 2026-12-27) | — | — |
+| 2 | ✅ | la lettura dell'agenda, personale e del reparto, i conteggi, i pgTAP, la doc: scritti e provati (2026-12-27) | §7.4 | — |
+| 2-bis | ✅ | `/verifica-db` in una sessione nuova (2026-12-27): tre difetti corretti, un building block in più | §7.6 | — |
+| 3 | ✅ | apply, pgTAP e doc auto-generata (Tid, 2026-12-27) | §7.6 | — |
+| 4 | team BE/FE | endpoint e pannello in home | §6, §7.5 | — |
 | 5 | Tid | il collaudo a video | — | 4 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** la rilettura critica (§7) e questa testata.
+**Da committare:** niente, lato DB.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -39,12 +40,13 @@ Niente è costruito.
   emittente delle liste. L'agenda non lo riceve dal client (§5): non dipende da quel lavoro.
 - `work-done/2026/brief-design-coda-lavoro-mie-attivita`: la coda per assegnazione. Resta com'è (§2).
 
-**Guide**, da `scripts/guide_coinvolte.py` su coda, flussi, pratiche e sospensioni. Esito provvisorio, dalle sezioni lette: lo
-conferma il team DB all'inizio del suo giro.
+**Guide**, da `scripts/guide_coinvolte.py` su coda, flussi, pratiche e sospensioni. Esiti del team DB
+(2026-12-27).
 
-- `gestione-pratiche`: **guida indietro**. Non descrive l'agenda: si aggiunge la sezione nel giro che la costruisce.
-- `architettura-permessi-e-autorizzazioni`: **da leggere** per l'azione di processo nuova (§4.1).
-- `risorse-umane-e-accessi`, `audit-e-tracciabilita`, `uso-di-obsoleto`, `gestione-pratiche-configurazione`: **da leggere**.
+- `gestione-pratiche`: **guida indietro**, aggiornata: la sezione «L'agenda dell'operatore».
+- `architettura-permessi-e-autorizzazioni` (§2.3, §3, §4.2, §7.1): **coerente**; aggiunta la riga dell'azione nuova in §2.3.
+- `risorse-umane-e-accessi`, `audit-e-tracciabilita`, `uso-di-obsoleto`, `gestione-pratiche-configurazione`: lette nelle righe che
+  citano le pratiche e i reparti, **coerenti**.
 
 ---
 
@@ -208,7 +210,7 @@ Accettate come proposte.
 | 9 | C | il rifiuto del DB protegge la vista (§5, punto 1) | è vero per la funzione, non per i dati: chi ha l'area legge già gli step dei colleghi dalle liste. L'azione dà uno strumento, non una riservatezza, e il `COMMENT` lo dice |
 | 10 | C | «pratica viva»: due occorrenze (§5, punto 4) | nel DB sono quattro (coda, richieste di tutte le aziende, invio, `trgfn_flussi_guard_pratica_terminale`), più una nel backend (`richieste_amministratore_repository.py`). Si estrae e si ritirano le quattro del DB nello stesso giro: cambia il corpo della coda, non firma né risultato. Quella del backend è una richiesta al BE/FE |
 | 11 | C | i cicli dei reparti (§5, punto 1) | un guard non c'è. Basta la discesa che non ripassa da un reparto già visto; il guard non entra nel giro |
-| 12 | C | gli indici (§5, punto 5) | confermato: `pratiche.flussi` ha solo la chiave primaria, e le sue FK sono `DA_DECIDERE`. Servono `risorsa_umana_id`, `unita_organizzativa_id` e `pratica_id`, da `fk_index_policy.csv` |
+| 12 | C | gli indici (§5, punto 5) | confermato: `pratiche.flussi` ha solo la chiave primaria, e le sue FK sono `DA_DECIDERE`. Tre indici, da `fk_index_policy.csv`: `flussi.risorsa_umana_id`, `flussi.pratica_id`, `pratiche.risorsa_umana_id`. ⚠️ Non `unita_organizzativa_id`: il reparto si confronta dopo aver scelto fra step e pratica (Q-AG-7), e un indice su una sola colonna non servirebbe |
 
 Il reparto di chi guarda ha già una sede, `script.fn_get_uo_id_for_user`. L'azione si controlla con `script.fn_guard_azione`: nessun codice
 d'errore nuovo.
@@ -219,3 +221,72 @@ d'errore nuovo.
 
 Una funzione sola calcola le voci con la loro fascia, senza tetto. L'elenco e i conteggi leggono tutti e due da lì, quindi non possono
 divergere; il tetto sta solo sull'elenco.
+
+### 7.4 Che cosa è scritto e come è provato (2026-12-27)
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `-62` | `pratiche.vw_stati_pratica_vivi`: quando una pratica è ancora viva, in una sede sola |
+| `-63` | `script.fn_get_risorsa_umana_id_for_user`: la risorsa umana di chi agisce; era scritta dentro la chiusura della richiesta |
+| `-64` | cinque funzioni leggono dalle due sedi comuni. Firme e risultati invariati |
+| `-65` | `pratiche.vw_stati_flusso_aperti`: quando uno step è ancora aperto, in una sede sola; la legge anche `pratiche.fn_pratica_flussi_aperti` |
+| `-66` | `pratiche.fn_agenda_contesto`, `fn_agenda_voci`, `fn_agenda_conteggi` |
+
+Più tre CSV: l'azione `vedi_agenda_reparto` (49), i parametri `AGENDA_SCADENZA_PRESTO_GG` e `AGENDA_SCADENZA_PROSSIMA_GG` (78, 79),
+i tre indici.
+
+**Un difetto trovato provando, e corretto.** Con la row level security attiva la prima stesura impiegava 2,5 secondi per 28
+pratiche, e pochi millisecondi da proprietario: `flussi` e `pratiche` erano rilette in join, e la policy si ricalcolava per ogni coppia
+di righe. Ora ogni tabella si legge una volta. La coda di lavoro aveva lo stesso difetto (da 700 a 50 millisecondi), ed è curata nella
+`-64` perché la home ora la chiama a ogni ritorno. Tempi presi sullo scratch, con policy forzate: dicono la forma, non la durata vera.
+
+**Le prove** (scratch, transazione annullata):
+
+- ⚠️ Conteggi prima della verifica: quelli finali sono in §7.6.
+- `pratiche/test-agenda-operatore-v1`: 29 su 29. Con la row level security forzata su `pratiche` e `flussi` i casi 17 e 18 sono
+  rossi e il file si ferma dopo il 24, perché la forzatura lega anche i verbi `SECURITY DEFINER`;
+- cinque mutazioni del corpo, tutte prese dal test. La prima volta una passava (l'esclusione delle pratiche riservate): aggiunto il caso;
+- la coda nuova e la vecchia rendono le stesse righe nello stesso ordine, sul mondo del test;
+- 80 pgTAP vicini, nessun rosso nuovo; andata e ritorno identici al vivo; i guardrail statici verdi.
+
+**Non provato** (⚠️ aggiornato in §7.6)**:** il test come applicazione (dopo l'apply), i caricatori dei tre CSV (simulati con `INSERT`), il database costruito da zero,
+`pratiche/test-workflow-definizioni-fase0` (comincia fuori dalla transazione, e lo strumento lo rifiuta).
+
+### 7.5 Consegna al BE/FE (dopo l'apply)
+
+| Che cosa | Contratto |
+| --- | --- |
+| Le voci | `SELECT * FROM pratiche.fn_agenda_voci(vista) WITH ORDINALITY … ORDER BY ordinality LIMIT n`; vista `PERSONALE` o `REPARTO` |
+| I conteggi | `SELECT * FROM pratiche.fn_agenda_conteggi(vista)`: una riga per fascia, anche a zero. `giorni` dà il numero dell'etichetta «entro N giorni» |
+
+- **Tipi**: `ATTIVITA`, `PRATICA`, `RICHIESTA_DA_CHIUDERE`, `RICHIESTA_INVIATA`, `RISPOSTA_DA_LEGGERE`. **Fasce**: `RISPOSTA`, `SCADUTA`, `OGGI`, `PRESTO`,
+  `PROSSIMA`, `OLTRE`, `SENZA_DATA`, `IN_ATTESA`, `SOSPESA`; solo nei conteggi, `DA_PRENDERE`. Servono le etichette it e en.
+- **I gesti delle richieste** usano la colonna `richiesta`: ha le stesse chiavi di `pratiche.vw_richieste_amministratore`, che il pannello legge già.
+- **L'endpoint non chiede l'area `pratiche`**: chi non può leggerle riceve le sole richieste, e la riga `DA_PRENDERE` non c'è.
+- **La scelta «Tutto il reparto»** si mostra a chi ha l'azione `vedi_agenda_reparto` **e** un reparto. Senza l'azione il database risponde
+  `E_PERMESSO_NEGATO`. Nessun profilo la riceve alla nascita: la dà Tid dal pannello dei permessi.
+- **Una voce `PRATICA`** non ha un `flusso_id`: il click apre la pratica, senza un passo evidenziato.
+- **Una copia da ritirare**: `richieste_amministratore_repository.py` riscrive la regola «pratica viva»; ora è `pratiche.vw_stati_pratica_vivi`.
+  `get_risorsa_umana_id` può leggere `script.fn_get_risorsa_umana_id_for_user`.
+
+### 7.6 La verifica in una sessione nuova (2026-12-27)
+
+**Tre difetti di classe B, corretti nella `-66`.** Il `SUPER_ADMIN` leggeva numeri sbagliati sulle richieste:
+
+| Caso | Prima | Ora |
+| --- | --- | --- |
+| step sospeso, pratica aperta | fra le scadenze | fra le sospese (§7.2 riga 1) |
+| pratica della richiesta in carico, step annullato | due voci: richiesta e pratica | una, la richiesta |
+| propria richiesta con lo step già completato, pratica ancora viva | due voci: da chiudere e risposta | una, da chiudere |
+
+**Un building block in più** (ok di Tid, 2026-12-27): «step aperto» era alla seconda copia. Nasce `pratiche.vw_stati_flusso_aperti`
+nella `-65`, e le due copie si ritirano; l'agenda è passata alla `-66`.
+
+**Le prove finali** (scratch, transazione annullata): `pratiche/test-agenda-operatore-v1` 34 su 34, coi cinque casi nuovi 30-34.
+
+⚠️ **L'indice `ix_flussi_pratica_id` serve davvero.** Senza, `pratiche.vw_richieste_amministratore` rilegge tutti i flussi sotto policy
+per ogni pratica aperta da chi guarda: l'agenda di un operatore passa da 43 a 385 millisecondi (28 pratiche, policy forzate).
+Arriva dal CSV `fk_index_policy`.
+
+**Dopo l'apply (2026-12-27).** I cinque changeSet, i tre indici, l'azione 49 e i parametri 78 e 79 ci sono su dbdev e sullo scratch.
+I test li ha lanciati Tid: verdi. Del «Non provato» di §7.4 resta il database costruito da zero, che lo prova la CI.
