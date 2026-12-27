@@ -1,8 +1,8 @@
 ### 🔌 L'istanza, il suo PDP e il suo servizio
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
-Tre regole tengono insieme un'istanza, il punto di prelievo su cui sta e i servizi che riceve. Ognuna ha
+Cinque regole tengono insieme un'istanza, il punto di prelievo su cui sta e i servizi che riceve. Ognuna ha
 una funzione che la giudica e i trigger che le passano le righe da giudicare.
 
 | La regola | Chi la giudica | Il rifiuto |
@@ -10,6 +10,8 @@ una funzione che la giudica e i trigger che le passano le righe da giudicare.
 | su un PDP staccato o dismesso non nasce una fornitura | `anagrafiche.fn_guard_pdp_in_servizio` | `E_PDP_FUORI_SERVIZIO` |
 | un'istanza con un cliente non cambia PDP e non lo perde | `anagrafiche.fn_guard_istanza_pdp_con_cliente` | `E_ISTANZA_PDP_CON_CLIENTE` |
 | un'istanza fittizia ha billing account di un solo servizio | `anagrafiche.fn_guard_istanza_fittizia_una_utility` | `E_ISTANZA_FITTIZIA_PIU_UTILITY` |
+| un'istanza ha un solo billing account per servizio | `anagrafiche.fn_guard_istanza_conto_gia_presente` | `E_ISTANZA_CONTO_GIA_PRESENTE` |
+| un PDP ha un solo cliente alla volta | `anagrafiche.fn_guard_pdp_libero_nel_periodo` | `E_PDP_OCCUPATO` |
 
 #### Su un PDP fuori servizio non nasce una fornitura
 
@@ -62,13 +64,28 @@ Il controllo conta anche i billing account di un'altra azienda, che chi scrive n
 coi privilegi del proprietario. Un'istanza vera, o che non esiste, non si giudica. Il rifiuto porta il
 codice dell'istanza.
 
+#### Un'istanza ha un solo billing account per servizio, un PDP un solo cliente alla volta
+
+Le due regole le garantisce un vincolo (`uq_billing_instance_utility`, `ex_clienti_no_overlap_stesso_pdp`), che resta per due
+scritture contemporanee. Prima del vincolo parla un guard, perché chi scrive sappia **quale** riga lo ferma: il billing account
+da indicare, o il cliente che occupa il punto in quei giorni.
+
+* Il billing account si controlla alla nascita, dopo che il soggetto è quello dell'istanza
+  (`anagrafiche.trgfn_billing_account_guard_conto_gia_presente`, campo `istanza_utility_id`).
+* Il punto si controlla quando il cliente nasce, cambia PDP o cambia periodo (`anagrafiche.trgfn_clienti_guard_pdp_libero`). Il
+  campo è `istanza_utility_id`; se cambia solo il periodo, la data che lo cambia.
+
+I guard girano coi privilegi del proprietario: la riga di un'altra azienda ferma come una visibile, ma chi non la vede legge
+solo `E_MODIFICA_RISERVATA_AMMINISTRATORE`. Anche un secondo cliente sullo stesso billing account trova il punto occupato, se i
+periodi si toccano. Dove il punto non c'è lo ferma `uq_clienti_billing_account`.
+
 #### Quando scattano
 
-I tre controlli scattano alla scrittura, non alla conferma: il rifiuto arriva all'istruzione che lo causa.
+I controlli scattano alla scrittura, non alla conferma: il rifiuto arriva all'istruzione che lo causa.
 Sull'istanza, il controllo del PDP con cliente parla subito dopo la forma del codice e le colonne ferme,
 quello del PDP fuori servizio per ultimo prima della scrittura; il controllo del servizio unico viene dopo la
 scrittura, prima del ricalcolo della catena. Sul cliente, il controllo del PDP fuori servizio viene dopo la
-copia del PDP dall'istanza.
+copia del PDP dall'istanza, e quello del PDP occupato subito dopo.
 
 #### I test
 
@@ -80,3 +97,7 @@ copia del PDP dall'istanza.
   utility che non diventa fittizia.
 * `backend/apps/anagrafiche/tests/db/test_istanza_fittizia_una_utility_db.py` — il rifiuto del secondo servizio
   arriva all'operatore come conflitto col suo codice, lungo il percorso della creazione del cliente.
+* `db/pgtap/anagrafiche/test-cliente-chiusura-inclusiva-e-nascita-v1.sql` (6, 14-18) — il PDP occupato: alla nascita e al
+  cambio di data, con la frase e il campo.
+* `db/pgtap/rls/test-rls-rifiuti-altra-azienda-v1.sql` (16-28) — il billing account che c'è già e il PDP occupato, propri e di
+  un'altra azienda.

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_cliente`
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -94,6 +94,10 @@ nato si vede solo dopo il legame all'azienda, che un trigger scrive alla fine de
   quella a cui il conto è già legato.
 * `E_CAMPO_NON_AMMESSO` — una chiave fuori elenco fra i campi del cliente (o del billing account, dal suo verbo).
 * `E_SOGGETTO_RUOLO_NON_TROVATO` — il ruolo a cui il billing account nuovo dovrebbe appartenere non esiste.
+* `E_ISTANZA_CONTO_GIA_PRESENTE` — dal guard del billing account: l'istanza indicata ha già quello della utility.
+* `E_PDP_OCCUPATO` — dal guard del cliente: un altro cliente occupa il punto di prelievo in quel periodo.
+* `E_MODIFICA_RISERVATA_AMMINISTRATORE` — uno dei due casi sopra, quando il conto o il cliente è di un'azienda che chi
+  agisce non vede.
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.sospensioni`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,8 +33,9 @@ flusso. Una riga senza `data_fine` è una sospensione ancora aperta.
   in corso della pratica passano a `SOSPESO`.
 * `flusso_id` valorizzato: la sospensione riguarda solo quel flusso, che deve appartenere alla pratica
   della riga.
-* Chiudere la sospensione, cioè valorizzare `data_fine`, riattiva i flussi: ciascuno torna allo stato che
-  aveva prima, riletto dal giornale.
+* Chiudere la sospensione della pratica, cioè valorizzare `data_fine`, riattiva i flussi: ciascuno torna allo
+  stato che aveva prima, riletto dal giornale. Resta `SOSPESO` il flusso che ha una sospensione sua ancora aperta.
+* Chiudere la sospensione di un singolo flusso non cambia il suo stato: lo cambia chi la chiude.
 
 Apertura e chiusura si registrano nel giornale della pratica.
 

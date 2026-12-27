@@ -39,9 +39,7 @@ class GroupAttivitaKey(TypedDict):
     competenza_dal: str | None
     competenza_al: str | None
     calcolo_qta_padre: str
-    arrotondamento_importi_dec: int
     arrotondamento_quantita_dec: int
-    metodo_arrotondamento_importi: str
     metodo_arrotondamento_quantita: str
     # ── Rettifica (nota di credito) ──────────────────────────────────────────
     # La riga di fattura che questa riga rettifica. `None` su tutto cio' che
@@ -76,7 +74,7 @@ class GroupAttivitaKey(TypedDict):
     # della STESSA riga, cioe' rompere in silenzio l'invariante «due rettifiche
     # della stessa riga restano aggregabili». Quando `vendite.fatture_atti`
     # dara' alla riga di fattura una sede per l'atto, la rettifica lo
-    # copiera' da li' come gia' fa con prezzo, sconto e IVA (N-1).
+    # copiera' da li' come gia' fa con sconto e IVA (N-1).
     contratto_id: int | None
 
 
@@ -424,8 +422,8 @@ class LottoListRow(TypedDict):
     # kebab propone un verbo di stato solo se compare qui. Il permesso, non il
     # verdetto: le precondizioni restano del dettaglio.
     azioni_permesse: list[str]
-    # Si ristampa da qui? Lo stesso predicato del gate di `ristampa_lotto`
-    # (`STATO_DEFINITIVA`): il kebab lo legge invece di confrontare il codice.
+    # Si ristampa da qui? (`script.fn_lotto_ristampabile`: le fatture sono
+    # numerate.) Lo leggono il kebab della lista e il gate di `ristampa_lotto`.
     ristampabile: bool
     data_insert: str | None
     user_insert: str
@@ -512,8 +510,11 @@ class EsclusioneDocumentoDaGiroResult(TypedDict):
     gruppo_escluso: str
     # Bozze pre-fiscali cancellate. Puo' essere 0: un documento caduto al pull
     # una fattura non l'ha mai avuta, e una fattura recuperata e gia' stampata
-    # esce dal lotto vuota invece di cancellarsi (il consuntivo non la conta).
+    # esce dal lotto vuota invece di cancellarsi (`fatture_conservate`).
     fatture_cancellate: int
+    # Fatture uscite dal lotto vuote e NON cancellate: gia' stampate prima di un
+    # recupero dei numeri. 1 qui e 0 sopra e' un'operazione riuscita.
+    fatture_conservate: int
     # Attivita' di commessa tornate NON_EMESSA e quindi rifatturabili.
     attivita_riemesse: int
     # I documenti TRASCINATI dalla cancellazione della bozza condivisa: tornano

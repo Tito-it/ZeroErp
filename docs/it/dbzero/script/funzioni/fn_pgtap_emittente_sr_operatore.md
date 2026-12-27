@@ -37,7 +37,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_pgtap_emittente_sr_operatore()
-IS 'Helper pgTAP: soggetto_ruolo dell''emittente dell''operatore di contesto, per le tabelle a convenzione SR (vendite.commesse, vendite.fatture). Compagna di script.fn_pgtap_emittente_operatore, che risponde per la convenzione emittente_fiscale_id. Rende scrivibile cio'' che l''applicazione scriverebbe: NON e'' una scorciatoia per aggirare la RLS, e una fixture che ha bisogno di un emittente diverso deve cambiare contesto operatore. Brief: brief-db-pgtap-runner-rls-baseline.';
+IS 'Helper pgTAP: il soggetto_ruolo dell''emittente dell''operatore di contesto, per le tabelle che portano emittente_soggetto_ruolo_id (vendite.commesse, vendite.fatture). Compagna di script.fn_pgtap_emittente_operatore, che risponde con l''emittente_fiscale_id. Serve a scrivere cio'' che scriverebbe l''applicazione, non ad aggirare la RLS: una fixture che ha bisogno di un altro emittente cambia contesto operatore. STABLE, INVOKER.';
 ```
 
 </div>

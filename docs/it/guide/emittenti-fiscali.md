@@ -227,7 +227,7 @@ aziende attive in questo stato stanno in `dbops.vw_emittenti_regime_non_conferma
 ### Bollo, arrotondamento e valuta
 
 * **Bollo automatico**, con la sua **soglia**: la soglia si compila solo se il bollo automatico è acceso.
-* **Arrotondamento** degli importi: `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`.
+* **Arrotondamento** del totale a pagare: `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`. Gli importi di riga restano ai centesimi.
 * **Valuta** predefinita dei documenti: una valuta del catalogo (`config.valute`), come quella di un billing account.
 
 I valori proposti alla creazione vengono dai parametri `EMITTENTE_DEFAULT_BOLLO_AUTO`, `EMITTENTE_DEFAULT_BOLLO_SOGLIA`
@@ -334,7 +334,7 @@ un'azienda gestisce un'utility, l'utility resta ammessa per il ruolo `EF` nella 
 (`E_UTILITY_EF_GESTITA`).
 
 Sulla stessa riga il super admin può configurare i **parametri d'importo** dell'azienda per l'utility, tutti
-facoltativi: i decimali degli importi (da 0 a 2), il metodo di arrotondamento, le soglie minima e massima di
+facoltativi: i decimali del totale a pagare (da 0 a 2), il metodo di arrotondamento, le soglie minima e massima di
 fatturazione (tutte e due o nessuna). Senza un valore valgono la policy dell'azienda e i parametri di sistema
 ([anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility)).
 

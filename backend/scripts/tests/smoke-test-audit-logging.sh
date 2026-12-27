@@ -45,6 +45,24 @@ except Exception:
 # La query diretta al DB: il BB `smoke_db_query` (_smoke_db.sh, regola del 2).
 source "$(dirname "${BASH_SOURCE[0]}")/_smoke_db.sh"
 
+# ⛔ Mai confrontare il totale della tabella prima e dopo: `automations_cleanup`
+#    cancella le righe scadute anche a meta' smoke, e il totale scende
+#    (2026-12-27: «10031 → 10030» letto come un record inserito). Si prende
+#    l'ultimo id e si contano solo le righe arrivate dopo, dell'utente degli smoke.
+# Uso: ultimo_id <tabella>  |  righe_nuove <tabella> <id di partenza> [condizione]
+ultimo_id() {
+    smoke_db_query "SELECT coalesce(max(id), 0) FROM $1" | tail -1
+}
+righe_nuove() {
+    smoke_db_query "SELECT count(*) FROM $1 WHERE id > $2 AND auth_user_id = $SMOKE_USER_ID AND ${3:-true}" | tail -1
+}
+
+SMOKE_USER_ID=$(smoke_db_query "SELECT id FROM auth_user WHERE username = '$USERNAME'" | tail -1)
+if [[ -z "$SMOKE_USER_ID" ]]; then
+    echo "Setup fallito: nessun auth_user con username '$USERNAME'" >&2
+    exit 1
+fi
+
 # ================================================================
 echo ""
 echo "========================================="
@@ -56,8 +74,7 @@ echo "========================================="
 echo ""
 echo "-- 0. Login JWT → sessione audit --"
 
-# Conta sessioni prima
-SESS_BEFORE=$(smoke_db_query "SELECT count(*) FROM dbops.sessioni_utente WHERE evento='LOGIN'" | tail -1)
+SESS_DA=$(ultimo_id dbops.sessioni_utente)
 
 # Login vero (-D lo implica): il passo conta il record LOGIN che apre.
 smoke_login -D "${TMPFILE}.hdr"
@@ -67,15 +84,15 @@ log_ok "JWT ottenuto (HTTP 200)"
 
 # Verifica sessione inserita
 sleep 0.5
-SESS_AFTER=$(smoke_db_query "SELECT count(*) FROM dbops.sessioni_utente WHERE evento='LOGIN'" | tail -1)
-if [[ "$SESS_AFTER" -gt "$SESS_BEFORE" ]]; then
-    log_ok "Record LOGIN inserito in sessioni_utente ($SESS_BEFORE → $SESS_AFTER)"
+SESS_NUOVE=$(righe_nuove dbops.sessioni_utente "$SESS_DA" "evento='LOGIN'")
+if [[ "$SESS_NUOVE" -gt 0 ]]; then
+    log_ok "Record LOGIN inserito in sessioni_utente (nuovi: $SESS_NUOVE)"
 else
-    log_fail "Nessun record LOGIN inserito in sessioni_utente ($SESS_BEFORE → $SESS_AFTER)"
+    log_fail "Nessun record LOGIN inserito in sessioni_utente (dopo l'id $SESS_DA)"
 fi
 
 # Verifica jti popolato nell'ultimo record
-LAST_JTI=$(smoke_db_query "SELECT jti FROM dbops.sessioni_utente WHERE evento='LOGIN' ORDER BY data_insert DESC LIMIT 1" | tail -1)
+LAST_JTI=$(smoke_db_query "SELECT jti FROM dbops.sessioni_utente WHERE evento='LOGIN' AND id > $SESS_DA AND auth_user_id = $SMOKE_USER_ID ORDER BY id DESC LIMIT 1" | tail -1)
 if [[ -n "$LAST_JTI" && "$LAST_JTI" != "None" ]]; then
     log_ok "jti popolato nell'ultimo record LOGIN: ${LAST_JTI:0:20}..."
 else
@@ -86,7 +103,7 @@ fi
 echo ""
 echo "-- 1. Token refresh → sessione audit --"
 
-SESS_BEFORE_R=$(smoke_db_query "SELECT count(*) FROM dbops.sessioni_utente WHERE evento='REFRESH'" | tail -1)
+SESS_DA_R=$(ultimo_id dbops.sessioni_utente)
 
 curl_refresh "$REFRESH" -s -w '\n%{http_code}' -D "${TMPFILE}.hdr" -X POST \
     "${BASE_URL}/api/v1/admin/token/refresh/" > "$TMPFILE" 2>/dev/null
@@ -103,18 +120,18 @@ else
 fi
 
 sleep 0.5
-SESS_AFTER_R=$(smoke_db_query "SELECT count(*) FROM dbops.sessioni_utente WHERE evento='REFRESH'" | tail -1)
-if [[ "$SESS_AFTER_R" -gt "$SESS_BEFORE_R" ]]; then
-    log_ok "Record REFRESH inserito in sessioni_utente ($SESS_BEFORE_R → $SESS_AFTER_R)"
+SESS_NUOVE_R=$(righe_nuove dbops.sessioni_utente "$SESS_DA_R" "evento='REFRESH'")
+if [[ "$SESS_NUOVE_R" -gt 0 ]]; then
+    log_ok "Record REFRESH inserito in sessioni_utente (nuovi: $SESS_NUOVE_R)"
 else
-    log_fail "Nessun record REFRESH inserito ($SESS_BEFORE_R → $SESS_AFTER_R)"
+    log_fail "Nessun record REFRESH inserito (dopo l'id $SESS_DA_R)"
 fi
 
 # --- 2. Request log → verifica record ---
 echo ""
 echo "-- 2. Request log → verifica record --"
 
-RL_BEFORE=$(smoke_db_query "SELECT count(*) FROM dbops.request_log" | tail -1)
+RL_DA=$(ultimo_id dbops.request_log)
 
 # Facciamo una API call autenticata
 curl -s -w '\n%{http_code}' \
@@ -129,11 +146,11 @@ else
 fi
 
 sleep 0.5
-RL_AFTER=$(smoke_db_query "SELECT count(*) FROM dbops.request_log" | tail -1)
-if [[ "$RL_AFTER" -gt "$RL_BEFORE" ]]; then
-    log_ok "Record inserito in request_log ($RL_BEFORE → $RL_AFTER)"
+RL_NUOVE=$(righe_nuove dbops.request_log "$RL_DA" "path = '/api/v1/core/lookup/codici/'")
+if [[ "$RL_NUOVE" -gt 0 ]]; then
+    log_ok "Record inserito in request_log (nuovi: $RL_NUOVE)"
 else
-    log_fail "Nessun record inserito in request_log ($RL_BEFORE → $RL_AFTER)"
+    log_fail "Nessun record inserito in request_log (dopo l'id $RL_DA)"
 fi
 
 # Verifica contenuto ultimo record
@@ -164,7 +181,7 @@ fi
 echo ""
 echo "-- 4. Login fallito → nessun record --"
 
-SESS_BEFORE_F=$(smoke_db_query "SELECT count(*) FROM dbops.sessioni_utente" | tail -1)
+SESS_DA_F=$(ultimo_id dbops.sessioni_utente)
 
 # login esplicito: il passo prova proprio il RIFIUTO del login (401) e che non
 # apra sessioni; smoke_login uscirebbe al primo errore.
@@ -181,18 +198,18 @@ else
 fi
 
 sleep 0.5
-SESS_AFTER_F=$(smoke_db_query "SELECT count(*) FROM dbops.sessioni_utente" | tail -1)
-if [[ "$SESS_AFTER_F" == "$SESS_BEFORE_F" ]]; then
-    log_ok "Nessun record sessione per login fallito ($SESS_BEFORE_F = $SESS_AFTER_F)"
+SESS_NUOVE_F=$(righe_nuove dbops.sessioni_utente "$SESS_DA_F")
+if [[ "$SESS_NUOVE_F" == "0" ]]; then
+    log_ok "Nessun record sessione per login fallito"
 else
-    log_fail "Record sessione inserito per login fallito ($SESS_BEFORE_F → $SESS_AFTER_F)"
+    log_fail "Record sessione inserito per login fallito (nuovi: $SESS_NUOVE_F)"
 fi
 
 # --- 5. Request log error_code ---
 echo ""
 echo "-- 5. Request log → error_code su errore --"
 
-RL_BEFORE_E=$(smoke_db_query "SELECT count(*) FROM dbops.request_log WHERE error_code IS NOT NULL" | tail -1)
+RL_DA_E=$(ultimo_id dbops.request_log)
 
 # Facciamo una chiamata che genera errore con error_code
 curl -s -w '\n%{http_code}' \
@@ -207,13 +224,13 @@ else
 fi
 
 sleep 0.5
-RL_AFTER_E=$(smoke_db_query "SELECT count(*) FROM dbops.request_log WHERE error_code IS NOT NULL" | tail -1)
-if [[ "$RL_AFTER_E" -gt "$RL_BEFORE_E" ]]; then
-    log_ok "Record con error_code inserito in request_log ($RL_BEFORE_E → $RL_AFTER_E)"
-    LAST_EC=$(smoke_db_query "SELECT error_code FROM dbops.request_log WHERE error_code IS NOT NULL ORDER BY data_insert DESC LIMIT 1" | tail -1)
+RL_NUOVE_E=$(righe_nuove dbops.request_log "$RL_DA_E" "error_code IS NOT NULL")
+if [[ "$RL_NUOVE_E" -gt 0 ]]; then
+    log_ok "Record con error_code inserito in request_log (nuovi: $RL_NUOVE_E)"
+    LAST_EC=$(smoke_db_query "SELECT error_code FROM dbops.request_log WHERE error_code IS NOT NULL AND id > $RL_DA_E AND auth_user_id = $SMOKE_USER_ID ORDER BY id DESC LIMIT 1" | tail -1)
     log_info "Ultimo error_code: $LAST_EC"
 else
-    log_fail "Nessun record con error_code ($RL_BEFORE_E → $RL_AFTER_E)"
+    log_fail "Nessun record con error_code (dopo l'id $RL_DA_E)"
 fi
 
 # ================================================================

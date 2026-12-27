@@ -1,0 +1,44 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.recuperi_numeri: la dichiarazione che nessun cliente ha piu' una copia
+#   Brief: brief-db-be-residui-fattura-numerata, §6.1 e §8.3 (D-RF-6, Tid 2026-12-27).
+#   Vera solo se la dichiarazione era richiesta, cioe' se un PDF era uscito. Nessun CHECK
+#   contro gli avvisi: i recuperi gia' fatti avevano il solo avviso, e la traccia e' in
+#   sola aggiunta. Chi dichiara e' auth_user_id.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261227-10-alter-recuperi-numeri-dichiarata-nessuna-copia-mctit.yaml
+
+  - changeSet:
+      id: 20261227-10-alter-recuperi-numeri-dichiarata-nessuna-copia
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La colonna dichiarata_nessuna_copia sulla traccia dei recuperi di numeri.
+        Brief: brief-db-be-residui-fattura-numerata, §6.1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.recuperi_numeri
+                  ADD COLUMN dichiarata_nessuna_copia boolean NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN vendite.recuperi_numeri.dichiarata_nessuna_copia IS
+                  'Vero se chi ha fatto il recupero (auth_user_id) ha dichiarato che nessun cliente ha piu'' una copia delle fatture liberate: non e'' stata consegnata, oppure e'' stata eliminata. Si dichiara solo quando il PDF di una fattura era uscito dal sistema (avviso PDF_USCITO); altrimenti e'' falso, e vuol dire «non richiesta».';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.recuperi_numeri DROP COLUMN IF EXISTS dichiarata_nessuna_copia;

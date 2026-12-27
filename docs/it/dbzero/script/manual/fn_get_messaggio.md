@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_messaggio`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,7 +10,8 @@
 >
 > Approfondimento funzioni:
 >
-> * [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error) — la usa per la frase dell'errore che solleva
+> * [script.fn_messaggio_errore_composto](/dbzero/script/funzioni/fn_messaggio_errore_composto) — la funzione da cui passa: dà anche causa e soluzione, e accetta più valori
+> * [script.fn_messaggio_errore_riga](/dbzero/script/funzioni/fn_messaggio_errore_riga) — la lingua e il ripiego
 >
 > Guide:
 >
@@ -21,13 +22,14 @@
 ### 🎯 Scopo Principale
 
 Restituisce il testo di un codice del catalogo dei messaggi nella lingua richiesta, con ripiego
-sull'italiano. Non fallisce mai: per un codice assente restituisce un segnaposto che lo nomina.
+sull'italiano. Non fallisce mai: per un codice assente restituisce un segnaposto che lo nomina. È la forma
+breve di `script.fn_messaggio_errore_composto`, per chi vuole il solo testo.
 
 ---
 
 ### La lingua: tre livelli e un ripiego
 
-La lingua si sceglie così, la prima che c'è:
+La regola sta in `script.fn_messaggio_errore_riga`. La lingua si sceglie così, la prima che c'è:
 
 1. la lingua passata alla chiamata;
 2. la lingua della sessione, `myapp.user_language`, che il backend imposta a ogni richiesta;
@@ -57,12 +59,13 @@ catalogo.
 
 ---
 
-### ⚠️ Che cosa oggi non copre
+### Il valore del segnaposto
 
-* Il valore singolo per un segnaposto, che la funzione sostituisce nel testo quando lo riceve, oggi non
-  lo passa nessuno: i due chiamanti, `script.fn_log_and_raise_error` e
-  `vendite.fn_ddt_riga_componenti_preview`, chiedono il testo grezzo. I valori di un errore sollevato
-  li sostituisce `script.fn_log_and_raise_error`, che ne accetta più d'uno.
+Con un valore, il segnaposto si riempie; senza, il testo esce com'è scritto nel catalogo. Se il testo vuole
+più valori di quello passato, esce il modello intero, non un errore.
+
+⚠️ Il valore oggi non lo passa nessuno: il solo chiamante, `vendite.fn_ddt_riga_componenti_preview`, chiede
+il testo grezzo. La frase di un errore sollevato la compone `script.fn_messaggio_errore_composto`.
 
 ---
 
@@ -70,6 +73,8 @@ catalogo.
 
 * `db/pgtap/script/test-fn-get-messaggio-fallback-lingua.sql` — la cascata delle lingue e il ripiego
   sull'italiano.
+* `db/pgtap/script/test-registro-errori-conserva-i-valori-v1.sql` — test 14: con meno valori dei segnaposto
+  rende il modello.
 * `db/pgtap/config/test-codici-errore-obsoleto-dal.sql` — un codice ritirato si risolve ancora.
 * `db/pgtap/config/test-codici-errore-identita.sql` — la legge per verificare il testo di un codice.
 
@@ -79,6 +84,8 @@ catalogo.
 
 * 2026-04-23 — nasce il ripiego sull'italiano, e la funzione diventa `STABLE`: prima era dichiarata
   `IMMUTABLE`.
+* 2026-12-26 — lingua e composizione passano nei due building block; con meno valori dei segnaposto non
+  solleva più.
 
 ---
 

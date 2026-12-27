@@ -209,7 +209,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    98,
+    100,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -519,7 +519,10 @@ SELECT is(
     --   e lo sollevano con l'helper: anagrafiche.trgfn_soggetti_guard_ruoli_accesi (-70),
     --   catalogo.trgfn_uom_guard_listini_attivi (-73), i tre fn_guard_istanza_* (-74),
     --   anagrafiche.trgfn_psp_guard_enti_incasso_attivi (-75).
-    'le novantotto funzioni bonificate chiamano l''helper');
+    -- ⭐ 2026-12-26 (stesso brief, §8): da 98 a 100. Due siti NUOVI nati sull'helper, davanti a
+    --   due vincoli: anagrafiche.fn_guard_istanza_conto_gia_presente (-86) e
+    --   anagrafiche.fn_guard_pdp_libero_nel_periodo (-87).
+    'le cento funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. Il testimone pgtap_codice_letterale
 --    (in testa al file) solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

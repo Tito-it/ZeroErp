@@ -650,7 +650,7 @@ un marcatore di revisione (`rev`), l'id di un changeSet, l'hash di un commit.
   (dal `20261111-18`) non le porta, in nessuno schema. Ferma il debito **nuovo**; il pregresso non
   blocca. Un'eccezione vera si dichiara in testa al file: `# comment-al-presente: ammesso — <perché>`.
 * `db/pgtap/dbops/test-comment-al-presente-v1.sql`, sul database vivo: nessun COMMENT degli schemi
-  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `magazzino` e `pagamenti`), degli oggetti fuori
+  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `pagamenti` e `script`), degli oggetti fuori
   schema riscritti con loro, né di quelli che `dbops.fn_storico_arma_scope` scrive sulle shadow di
   `storico`, le porta. Uno schema entra nella lista del file quando la sua famiglia è riscritta: il
   presidio è uno, col perimetro in elenco, non un file per schema. ⚠️ Lo schema di un trigger e di una
@@ -3673,7 +3673,7 @@ Segnala il reso.»*
 nome come `…_ALTRI_EMITTENTI` dice già ciò che la frase tace. La check passa il motivo completo a
 `script.fn_motivo_fuori_perimetro`, che lo rende intero al solo SUPER_ADMIN e ai processi, e generico
 agli altri ([Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §6.5). I motivi
-nati prima si allineano con `brief-db-be-fe-messaggi-cross-azienda`.
+nati prima sono allineati dal 2026-12-26.
 
 ⚠️ Vale la pena sapere **quando scatta davvero**: una policy che pretende
 la veste `OPERATORE` rende **zero** ogni lettura senza `app.ruolo_applicativo`, quindi il motivo si accende su *tutte* le righe. Il caso più probabile non

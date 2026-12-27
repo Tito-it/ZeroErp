@@ -1,0 +1,199 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# RIATTIVARE LA PRATICA NON RIATTIVA I FLUSSI SOSPESI DA SOLI
+#   pratiche.trgfn_sospensioni_riattiva()
+#   Alla chiusura della sospensione di una pratica la funzione riportava allo
+#   stato precedente OGNI flusso SOSPESO della pratica, anche quello sospeso
+#   per conto suo: il flusso ripartiva e la sua sospensione restava aperta,
+#   senza fine. Ora chi ha una sospensione propria aperta resta SOSPESO.
+#   Il montaggio (trg_sospensioni_z90_propaga_riattivazione_upd) non cambia.
+#   Nel DECLARE v_stato_precedente_id prende il %TYPE della colonna.
+#   Corpo di partenza: il vivo (doc auto-generata; unica revisione
+#   20260306-14). Rollback = quel corpo e il COMMENT vivo.
+#   Difetto letto il 2026-12-27 (gestione-pratiche-come-procedere §3).
+#   Presidio: db/pgtap/pratiche/test-sospensioni-riattiva-flusso-sospeso-da-solo-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-18-update-trgfn-sospensioni-riattiva-flusso-sospeso-da-solo-mctit.yaml
+
+  - changeSet:
+      id: 20261227-18-update-trgfn-sospensioni-riattiva-flusso-sospeso-da-solo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        trgfn_sospensioni_riattiva: un flusso con una sospensione propria aperta resta SOSPESO.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc
+               WHERE oid = to_regprocedure('pratiche.trgfn_sospensioni_riattiva()')
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_riattiva()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: ripristina gli stati precedenti alla riattivazione.
+              -- Solo per sospensioni a livello pratica (flusso_id IS NULL).
+              -- I flussi SOSPESO tornano allo stato che avevano prima della sospensione
+              -- (recuperato dal giornale). La pratica torna ad APERTA.
+              -- Un flusso con una sospensione SUA ancora aperta resta SOSPESO: si
+              -- riattiva per conto suo, e lo stato lo cambia chi chiude quella.
+              DECLARE
+                  v_stato_aperta_id config.stati_pratiche.id%TYPE;
+                  v_stato_sospeso_id config.stati_flussi_pratiche.id%TYPE;
+                  v_flusso RECORD;
+                  v_stato_precedente_id config.stati_flussi_pratiche.id%TYPE;
+              BEGIN
+                  -- Solo quando data_fine passa da NULL a valorizzata (chiusura sospensione)
+                  IF OLD.data_fine IS NOT NULL OR NEW.data_fine IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Solo sospensioni a livello pratica
+                  IF NEW.flusso_id IS NOT NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Recupera ID stato APERTA per la pratica
+                  SELECT id INTO v_stato_aperta_id
+                  FROM config.stati_pratiche WHERE codice_interno = 'APERTA';
+
+                  -- Recupera ID stato SOSPESO per i flussi
+                  SELECT id INTO v_stato_sospeso_id
+                  FROM config.stati_flussi_pratiche WHERE codice_interno = 'SOSPESO';
+
+                  -- Ripristina la pratica ad APERTA
+                  UPDATE pratiche.pratiche
+                  SET stato_id = v_stato_aperta_id
+                  WHERE id = NEW.pratica_id;
+
+                  -- Ripristina ogni flusso SOSPESO al suo stato precedente, tranne chi
+                  -- ha una sospensione propria ancora aperta
+                  FOR v_flusso IN
+                      SELECT f.id
+                      FROM pratiche.flussi f
+                      WHERE f.pratica_id = NEW.pratica_id
+                        AND f.stato_id = v_stato_sospeso_id
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM pratiche.sospensioni s
+                            WHERE s.flusso_id = f.id
+                              AND s.data_fine IS NULL
+                        )
+                  LOOP
+                      -- Cerca lo stato precedente nel giornale (ultimo FLUSSO_STATO_CAMBIATO
+                      -- prima della sospensione, con stato_nuovo = SOSPESO)
+                      -- Il giornale tiene l'id in un jsonb: il cast lo riporta a intero.
+                      SELECT (g.dettaglio->>'stato_precedente_id')::INTEGER
+                      INTO v_stato_precedente_id
+                      FROM pratiche.giornale g
+                      WHERE g.flusso_id = v_flusso.id
+                        AND g.azione = 'FLUSSO_STATO_CAMBIATO'
+                        AND (g.dettaglio->>'stato_nuovo_id')::INTEGER = v_stato_sospeso_id
+                      ORDER BY g.data_insert DESC
+                      LIMIT 1;
+
+                      IF v_stato_precedente_id IS NOT NULL THEN
+                          UPDATE pratiche.flussi
+                          SET stato_id = v_stato_precedente_id
+                          WHERE id = v_flusso.id;
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_sospensioni_riattiva()
+              IS 'Trigger AFTER UPDATE su pratiche.sospensioni: quando si chiude la sospensione di una pratica (data_fine da vuota a valorizzata, flusso_id nullo) riporta la pratica ad APERTA e ogni suo flusso SOSPESO allo stato che aveva prima, letto dal giornale (ultimo FLUSSO_STATO_CAMBIATO verso SOSPESO). Un flusso che ha una sospensione propria ancora aperta resta SOSPESO: si riattiva per conto suo. Un flusso senza quel passaggio nel giornale resta SOSPESO. La chiusura della sospensione di un singolo flusso qui non muove niente: lo stato del flusso lo cambia chi la chiude. Presidio: db/pgtap/pratiche/test-sospensioni-riattiva-flusso-sospeso-da-solo-v1.sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.trgfn_sospensioni_riattiva()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- Scopo: ripristina gli stati precedenti alla riattivazione.
+              -- Solo per sospensioni a livello pratica (flusso_id IS NULL).
+              -- I flussi SOSPESO tornano allo stato che avevano prima della sospensione
+              -- (recuperato dal giornale). La pratica torna ad APERTA.
+              DECLARE
+                  v_stato_aperta_id config.stati_pratiche.id%TYPE;
+                  v_stato_sospeso_id config.stati_flussi_pratiche.id%TYPE;
+                  v_flusso RECORD;
+                  v_stato_precedente_id INTEGER;
+              BEGIN
+                  -- Solo quando data_fine passa da NULL a valorizzata (chiusura sospensione)
+                  IF OLD.data_fine IS NOT NULL OR NEW.data_fine IS NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Solo sospensioni a livello pratica
+                  IF NEW.flusso_id IS NOT NULL THEN
+                      RETURN NEW;
+                  END IF;
+
+                  -- Recupera ID stato APERTA per la pratica
+                  SELECT id INTO v_stato_aperta_id
+                  FROM config.stati_pratiche WHERE codice_interno = 'APERTA';
+
+                  -- Recupera ID stato SOSPESO per i flussi
+                  SELECT id INTO v_stato_sospeso_id
+                  FROM config.stati_flussi_pratiche WHERE codice_interno = 'SOSPESO';
+
+                  -- Ripristina la pratica ad APERTA
+                  UPDATE pratiche.pratiche
+                  SET stato_id = v_stato_aperta_id
+                  WHERE id = NEW.pratica_id;
+
+                  -- Ripristina ogni flusso SOSPESO al suo stato precedente
+                  FOR v_flusso IN
+                      SELECT f.id
+                      FROM pratiche.flussi f
+                      WHERE f.pratica_id = NEW.pratica_id
+                        AND f.stato_id = v_stato_sospeso_id
+                  LOOP
+                      -- Cerca lo stato precedente nel giornale (ultimo FLUSSO_STATO_CAMBIATO
+                      -- prima della sospensione, con stato_nuovo = SOSPESO)
+                      SELECT (g.dettaglio->>'stato_precedente_id')::INTEGER
+                      INTO v_stato_precedente_id
+                      FROM pratiche.giornale g
+                      WHERE g.flusso_id = v_flusso.id
+                        AND g.azione = 'FLUSSO_STATO_CAMBIATO'
+                        AND (g.dettaglio->>'stato_nuovo_id')::INTEGER = v_stato_sospeso_id
+                      ORDER BY g.data_insert DESC
+                      LIMIT 1;
+
+                      IF v_stato_precedente_id IS NOT NULL THEN
+                          UPDATE pratiche.flussi
+                          SET stato_id = v_stato_precedente_id
+                          WHERE id = v_flusso.id;
+                      END IF;
+                  END LOOP;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_sospensioni_riattiva()
+              IS 'AFTER UPDATE OF data_fine: ripristina stati flussi e pratica alla riattivazione.';

@@ -250,6 +250,7 @@ sono le sue trappole. Le guide, raggruppate per area:
   [contratti](guide/gestione-contratti.md) · [ordini](guide/gestione-ordini.md) ·
   [DDT](guide/gestione-ddt.md) · [fatturazione](guide/fatturazione.md) ·
   [cruscotti fatturazione](guide/cruscotti-fatturazione.md) ·
+  [i legami della fattura](guide/legami-della-fattura.md) ·
   [commesse](guide/gestione-commesse.md) · [listini](guide/gestione-listini.md)
 - **Regole trasversali ai documenti** — [numerazione: come nasce un numero o un
   codice](guide/numerazione-documenti-e-codici.md) ·

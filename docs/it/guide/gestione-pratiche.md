@@ -1,6 +1,6 @@
 # Guida — Gestione Pratiche e Workflow
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -321,7 +321,7 @@ DA_ESEGUIRE --> IN_CORSO --> COMPLETATO (con esito)
 
 <!-- -->
 
-> **Nota**: la macchina a stati e' implementata come **rigida** nel DB tramite la tabella `config.transizioni_stati_pratiche` / `config.transizioni_stati_flussi_pratiche` e trigger di validazione. Le transizioni non ammesse vengono rifiutate dal DB. La sospensione temporanea (con data di riattivazione e job pgAgent) e' implementata: il flusso SOSPESO torna al suo stato precedente alla riattivazione manuale o automatica.
+> **Nota**: la macchina a stati e' implementata come **rigida** nel DB tramite la tabella `config.transizioni_stati_pratiche` / `config.transizioni_stati_flussi_pratiche` e trigger di validazione. Le transizioni non ammesse vengono rifiutate dal DB. La sospensione temporanea e' implementata: alla riattivazione della pratica, che e' manuale, il flusso SOSPESO torna al suo stato precedente.
 
 ---
 
@@ -359,7 +359,7 @@ Una **sospensione** rappresenta un periodo in cui una pratica o un flusso sono f
 | `flusso_id`                   | NULL = sospensione sull'intera pratica, NOT NULL = sospensione su singolo flusso |
 | `data_inizio`                 | Inizio del fermo (impostato automaticamente a NOW())                             |
 | `data_fine`                   | Fine del fermo (NULL = sospensione attiva, impostata a NOW() alla riattivazione) |
-| `data_riattivazione_prevista` | Data oltre la quale il job pgAgent riattiva automaticamente                      |
+| `data_riattivazione_prevista` | Data prevista dall'operatore: oggi non fa scattare niente                        |
 | `motivo`                      | Motivazione obbligatoria (testo libero)                                          |
 
 ### Sospensione pratica vs sospensione flusso
@@ -405,7 +405,7 @@ Sospensione creata:
   data_riattivazione_prevista: 20 marzo
 ```
 
-Alla riattivazione (manuale o automatica via pgAgent il 20 marzo):
+Alla riattivazione, che l'operatore fa il 20 marzo:
 
 ```text
 Dopo la riattivazione:
@@ -444,11 +444,13 @@ Sospensione creata:
 
 La pratica resta APERTA. Eventuali altri flussi nuovi possono essere creati e avviati normalmente. Solo il flusso sospeso e' bloccato.
 
-### Riattivazione automatica via pgAgent
+Le due sospensioni non si confondono. Se la pratica viene sospesa e poi riattivata mentre il flusso #458 e' ancora sospeso per conto suo, gli altri flussi tornano allo stato di prima e il #458 resta SOSPESO: lo riattiva solo la chiusura della sua sospensione.
 
-Se la sospensione ha una `data_riattivazione_prevista`, il job pgAgent controlla periodicamente (ogni ora o ogni giorno, a seconda della configurazione) se esistono sospensioni con data prevista scaduta. Se ne trova, le chiude automaticamente e ripristina gli stati.
+### La data di riattivazione prevista
 
-Questo evita che una pratica resti dimenticata in stato SOSPESA: alla scadenza prevista torna attiva e l'operatore riceve la notifica nella sua agenda.
+La `data_riattivazione_prevista` e' una previsione dell'operatore. Oggi nessun processo la legge: alla scadenza la sospensione resta aperta, e la riattiva solo un operatore.
+
+⚠️ Una pratica puo' quindi restare SOSPESA oltre la data prevista, senza un avviso.
 
 ---
 
@@ -1097,7 +1099,7 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Tabella `pratiche.calcoli_tempo`  | Calcolo tempi netti da/a                 | **DB + Backend + API** | Trigger automatico + endpoint GET con stato_tempo                                                                                                                    |
 | `fn_calcola_tempo_netto_da_a`     | Calcolo giorni netti                     | **DB + Backend + API** | Usata internamente da `fn_valuta_tempo_esecuzione_da_a`                                                                                                              |
 | `fn_valuta_tempo_esecuzione_da_a` | Semaforo OK/WARNING/CRITICO/SFORATO      | **DB + Backend + API** | Consumata dall'endpoint calcoli-tempo per il semaforo UI                                                                                                             |
-| Riattivazione automatica          | Job pgAgent per riattivazione a scadenza | **DB + job pgAgent**   |                                                                                                                                                                      |
+| Riattivazione automatica          | Riattivazione alla data prevista         | **Non esiste**         |                                                                                                                                                                      |
 | Macchina a stati rigida           | Transizioni validate da trigger DB       | **DB**                 | Enforced su tutte le operazioni, non richiede backend dedicato                                                                                                       |
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |

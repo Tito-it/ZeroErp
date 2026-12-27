@@ -3,8 +3,9 @@
 ## Scopo
 
 Esporre via HTTP, ai tecnici, il registro degli errori: **quale funzione ha
-sollevato quale codice, quando, in quale transazione** — con la frase, la
-causa e la soluzione **a catalogo** e gli appunti (`context`) **com'erano**.
+sollevato quale codice, quando, in quale transazione** — con la frase
+**composta** nella lingua di chi legge, la causa, la soluzione, i **valori** e
+gli appunti (`context`) **com'erano**.
 È il pezzo **E** del piano BE/FE dell'osservabilità
 ([piano-be-fe-osservabilita-pallino-e-superfici](../../../dev/work-done/2026/piano-be-fe-osservabilita-pallino-e-superfici.md) §4),
 l'altra metà del Passo B di [analisi-osservabilita-log](../../../dev/work-done/2026/analisi-osservabilita-log.md).
@@ -62,21 +63,31 @@ Envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione
   "function_name": "fn_escludi_documento_da_giro",
   "codice": "E_PARAMETRO_INVALIDO",
   "classe": "DATO_ERRATO",
-  "messaggio": "Parametro non valido: %s",
+  "messaggio": "Parametro non valido: p_motivo",
   "causa": "Un parametro obbligatorio e' nullo o ha un valore non ammesso.",
   "soluzione": "Verificare i parametri passati alla funzione.",
+  "valori": ["p_motivo"],
   "tx_id": "01a0b8d6-6151-7e64-813a-a007a9873b29",
   "context": {"parametro": "p_motivo"}
 }
 ```
 
-- `codice`, `messaggio`, `causa`, `soluzione` arrivano dal catalogo
-  (`config.messaggi_errore`, JOIN sull'id della riga); **`classe`** da
+- `codice` arriva dal catalogo (`config.messaggi_errore`, JOIN sull'id della
+  riga); **`classe`** da
   `config.codici_errore` (LEFT JOIN sul codice): è il dato che distingue un
   **guasto** (`TECNICO`) da un **rifiuto legittimo** — la domanda che il
   registro, letto da solo, non sapeva fare.
-- ⚠️ `messaggio` è la frase **a catalogo**, coi suoi `%s`: i valori con cui è
-  stata composta non sono nel registro. Non si ricostruisce.
+- ⭐ `messaggio`, `causa` e `soluzione` si compongono **alla lettura**
+  (`script.fn_messaggio_errore_composto`, dal 2026-12-27): i valori della riga,
+  nella lingua della sessione (`Accept-Language`) e col testo di catalogo di
+  oggi, non del giorno dell'errore. La funzione si aggancia **dopo** la
+  paginazione: lavora per riga, e prima del `LIMIT` girerebbe su tutto il registro.
+- `valori`: i valori dei segnaposto, nell'ordine della frase. **`null`** = non
+  registrati (righe nate prima della colonna, 2026-12-26: la frase resta coi suoi
+  `%s`); **`[]`** = l'errore non ne aveva, o lo ha scritto il backend, che non li
+  passa. ⚠️ Vanno mostrati sempre: se il testo del catalogo è cambiato dopo
+  l'errore, la frase può metterli in un posto che non è il loro.
+- L'export non ha una colonna `valori`: la frase composta li contiene già.
 - ⚠️ **`context` si espone com'è.** Sono gli appunti del tecnico e «non va
   ripulito o riscritto per renderlo presentabile» (vincolo del Passo A): un
   tentativo di renderlo leggibile è il loop che il vincolo esiste per spezzare.
@@ -111,6 +122,7 @@ Envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione
 
 - `dbops.error_log` (+ i quattro indici di lettura del `20260919-06`)
 - `config.messaggi_errore`, `config.codici_errore`
+- `script.fn_messaggio_errore_composto`
 - `ui.lista_definizione` / `ui.lista_colonna` / `ui.lista_preset*` — lista
   `dbops.error_log` (id 78, colonne 875-884, seed CSV `80_data/sql/ui/`)
 
@@ -121,7 +133,7 @@ del gruppo Strumenti → Diagnostica, accanto ad Audit Log ed Email log; fino al
 2026-10-06 stava in Amm. software): `<ListaConfigurabile codice="dbops.error_log">`,
 store `amministrazione/stores/errorLog.js` (`createListaStore`, `userScoped`),
 toolbar con i sei filtri, export. Kebab di riga: **Dettaglio**
-(`ErrorLogDettaglioDrawer` — testata, frase/causa/soluzione, `context` reso dal
+(`ErrorLogDettaglioDrawer` — testata, frase/causa/soluzione, i valori, `context` reso dal
 BB `JsonBlocco`), **Giornale di questa transazione** (deep-link
 `/vendite/giornale?tx_id=…`, visibile se l'area vendite è raggiungibile: è
 un'offerta, non una promessa), **Copia tx_id**. Il deep-link in ingresso
@@ -132,10 +144,12 @@ attraversa qualunque data.
 
 - `apps/amm_software/tests/api/test_error_log_api.py` (6): porta, rotte,
   normalizzazione dei filtri, `400` su uuid/data malformati, envelope.
-- `apps/core/tests/db/test_dbops_error_log_repository.py` (6): whitelist e
+- `apps/core/tests/db/test_dbops_error_log_repository.py` (8): whitelist e
   ripiego dell'ordinamento, escape del prefisso `LIKE`, valori nei `params`;
   **una lettura vera** sul DB provvisto (`ZEROERP_TEST_DB_E2E=1`) che
-  attraversa ogni filtro della whitelist e verifica il JOIN col catalogo.
+  attraversa ogni filtro della whitelist e verifica il JOIN col catalogo, e la
+  frase composta su righe costruite (valori, `null`, `[]`, lingua di sessione).
+- `ErrorLogDettaglioDrawer.spec.js`: i valori sempre a video, `null` distinto da `[]`.
 - I presidi trasversali delle liste (`test_liste_configurabili_seed`,
   `test_perimetro_emittente_copertura`, `test_export_lista_codice_pari`).
 

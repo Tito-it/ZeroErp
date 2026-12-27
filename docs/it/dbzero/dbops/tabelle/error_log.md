@@ -16,6 +16,7 @@
 | context | jsonb | NO | '{}'::jsonb |
 | tx_id | uuid | NO |  |
 | cleanup_at | timestamp with time zone | YES |  |
+| valori | text[] | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

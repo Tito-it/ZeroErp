@@ -46,7 +46,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_guard_date_validita()
-IS 'Building block: il guard della regola del PERIODO — valido_al non precede valido_dal — per ogni tabella con la coppia di date. Solleva E_DATA_AL_MINORE_DAL (DATO_ERRATO) con campo valido_al, e giudica solo quando le due date ci sono entrambe (la semantica dei CHECK). ⭐ Lo monta l''automazione DATE_VALIDITA (dbops.fn_run_automations_date_validita) sulla sola presenza delle due colonne, BEFORE INSERT OR UPDATE OF valido_dal, valido_al: i BEFORE girano prima del calcolo di `validita` generata, che altrimenti rifiuterebbe per primo con la frase tecnica del daterange (22000). ⚠️ I CHECK sulle date restano: sono la regola dichiarata e l''ultima difesa. Brief: brief-db-guard-date-validita.md';
+IS 'Building block: il guard della regola del periodo, valido_al non precede valido_dal, per ogni tabella con la coppia di date. Solleva E_DATA_AL_MINORE_DAL col campo valido_al, e giudica solo quando le due date ci sono entrambe, come i CHECK. Lo monta l''automazione DATE_VALIDITA (dbops.fn_run_automations_date_validita) sulla sola presenza delle due colonne, BEFORE INSERT OR UPDATE OF valido_dal, valido_al: i trigger BEFORE girano prima del calcolo della colonna generata validita, che altrimenti rifiuterebbe per prima con la frase tecnica dell''intervallo. I CHECK sulle date restano: sono la regola dichiarata e l''ultima difesa.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_parametri_importo_utility`
 
-> **Ultimo aggiornamento**: 28 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,6 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — il ricalcolo dei totali della fattura
-> * [vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga) — i parametri di una riga di fattura
 > * [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — le utility di un billing account
 
 ---
@@ -21,8 +20,8 @@
 ### 🎯 Scopo Principale
 
 `anagrafiche.fn_parametri_importo_utility` dice i parametri d'importo effettivi di un'azienda per una utility:
-con quanti decimali e con quale metodo si arrotondano gli importi delle sue fatture, e le soglie della fattura
-minima. È il punto unico: chi ha bisogno di questi parametri li chiede qui.
+con quanti decimali e con quale metodo si arrotonda il totale a pagare delle sue fatture, e le soglie della fattura
+minima. Gli importi di riga non dipendono da questi parametri: sono sempre ai centesimi. È il punto unico: chi ha bisogno di questi parametri li chiede qui.
 
 ---
 
@@ -52,8 +51,6 @@ direbbe che manca l'utility, cioè la causa sbagliata.
 ### Chi la legge
 
 * `vendite.fn_ricalcola_totali_fattura`: una fattura si chiude anche senza la riga dell'azienda;
-* `vendite.fn_parametri_importo_riga`: per le righe di fattura senza regole dell'articolo, e solo quando
-  l'azienda è nota (un'azienda `NULL` lì è «non lo so», e la riga risponde `NULL` senza chiamare questa);
 * `anagrafiche.fn_lookup_utilities_per_ba`: le utility di un billing account mostrano i parametri effettivi.
 
 ---
@@ -62,17 +59,13 @@ direbbe che manca l'utility, cioè la causa sbagliata.
 
 * `E_PARAMETRO_INVALIDO` — il ruolo non è un emittente, o manca.
 
-⚠️ Con il rifiuto la funzione ha due istruzioni, e non si espande più dentro chi la chiama: in
-`vendite.fn_parametri_importo_riga`, per una riga senza regole dell'articolo, le chiamate sono due, una per
-valore.
-
 ---
 
 ### Test
 
 * `db/pgtap/vendite/test-parametri-importo-utility-v1.sql` — i valori di sistema senza la riga, le soglie vuote,
-  la policy dell'azienda per il metodo, la riga che vince, l'utility inesistente; il ricalcolo della fattura e i
-  parametri di riga che li usano; il ruolo che non è un emittente, e nessun ruolo (test 13 e 14).
+  la policy dell'azienda per il metodo, la riga che vince, l'utility inesistente; il ricalcolo della fattura che li usa,
+  e la riga che non li segue; il ruolo che non è un emittente, e nessun ruolo (test 13 e 14).
 
 ---
 

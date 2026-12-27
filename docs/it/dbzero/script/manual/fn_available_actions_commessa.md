@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_available_actions_commessa`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -68,7 +68,6 @@ Restituisce `NULL` se la commessa non si legge: il «non trovato» lo dà il bac
 
 * `can_change_state` conta le sole azioni accese, mentre la regola delle capability chiede di contare anche quelle spente, perché la barra compaia col pulsante grigio e il suo motivo. Le capability dell'ordine, della bolla, del contratto, dell'offerta e del reso contano anche quelle spente: con lo stesso caso, la barra della commessa sparisce dove quella dell'ordine resta.
 * Le azioni non portano `reason` e `reason_key`, il primo motivo, che le altre capability di vendita (tranne il lotto) emettono accanto a `reasons`.
-* La destinazione di chiusura si riconosce dal codice `CHIUSA` scritto nel corpo: il vocabolario non marca la chiusura con una colonna sua, perché `chiude_commessa` vale anche per l'annullo.
 
 ---
 
@@ -83,6 +82,7 @@ Restituisce `NULL` se la commessa non si legge: il «non trovato» lo dà il bac
 ### Note di migrazione
 
 * 2026-06-16 — nasce, sul modello della capability dell'ordine, senza azioni applicative.
+* 2026-12-27 — la chiusura si riconosce da `chiude_commessa`, dopo l'annullo (`is_abortito`), e non più dal codice dello stato.
 * 2026-07-24 — `enabled` e `reasons` su chiusura e annullo, dalle check pure del guard.
 * 2026-08-04 — l'ingresso nello stato pronto da fatturare diventa un'azione manuale, coi suoi motivi.
 * 2026-08-06 — entra la descrizione leggibile della destinazione.

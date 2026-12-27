@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Policy di visibilità/calcolo/arrotondamenti per articolo
+> Le regole di fatturazione di un articolo, una riga per articolo: come si calcola la quantita' del padre di un kit, e con quanti decimali e quale metodo si arrotondano le quantita'. Gli importi di riga non dipendono da qui: sono sempre ai centesimi.
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |
@@ -11,9 +11,7 @@
 | id | bigint | NO |  |
 | articolo_id | uuid | NO |  |
 | calcolo_qta_padre | character varying(28) | NO | 'fissa'::character varying |
-| arrotondamento_importi_dec | smallint | NO | 2 |
 | arrotondamento_quantita_dec | smallint | NO | 3 |
-| metodo_arrotondamento_importi | character varying(12) | NO | 'HALF_UP'::character varying |
 | metodo_arrotondamento_quantita | character varying(12) | NO | 'HALF_UP'::character varying |
 | meta | jsonb | YES | '{}'::jsonb |
 | user_insert | text | NO | CURRENT_USER |
@@ -26,9 +24,7 @@
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_regole_calcolo_qta_padre |  |
-| CHECK | chk_regole_decimali_importi |  |
 | CHECK | chk_regole_decimali_quantita |  |
-| CHECK | chk_regole_metodo_arrotondamento_importi |  |
 | CHECK | chk_regole_metodo_arrotondamento_quantita |  |
 | FOREIGN KEY | fk_articolo_regole_fatturazione_articoli | articolo_id |
 | PRIMARY KEY | pk_articolo_regole_fatturazione | id |

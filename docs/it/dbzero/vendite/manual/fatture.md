@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -119,10 +119,10 @@ Colonna `canale_origine` di tipo `config.canale_origine` (ENUM
 
   * **Bollo**: `bollo_applicato`, `bollo_importo`.
   * **Fondi fattura**: `fatture_fondi_fattura` (somma per `totale_a_pagare`).
-  * **Arrotondamenti**: `arrotondamento_precedente` / `arrotondamento_attuale`.
+  * **Arrotondamenti**: `arrotondamento_precedente` è il riporto delle altre fatture dell'ambito, `arrotondamento_attuale` è ciò che serve a rendere tondo il totale a pagare. La loro somma è il contributo della fattura al saldo dell'ambito (`vendite.fn_contributo_arrotondamento`).
   * **Totale a pagare**: `totale_a_pagare` (totale_doc + arrotondamenti + fondi).
   * **Saldo ambito**: l’origine del saldo tecnico e` `vendite.fatture_arrotondamenti_scope`
-    (ambito: BA, utility, tipo documento, emittente, valuta).
+    (ambito: BA, utility, tipo documento, emittente, valuta, termine e modalità di pagamento).
 
 > Suggerimento: calcolare e salvare anche gli importi nelle 2 valute (valuta documento & di conto) se richiesto dal reporting.
 
@@ -157,8 +157,8 @@ Non è una chiave d'idempotenza: non c'è un vincolo unico sulla provenienza del
 * **Allineamento valute**: fissare `tasso_cambio` al momento dell’emissione e non modificarlo successivamente (se serve, storicizza variazioni in `meta`).
 * **Totali**: ricalcolare da righe e riepiloghi IVA prima della numerazione; tracciare `arrotondamento_attuale`.
 * **Totale a pagare**: include fondi fattura e arrotondamenti, non solo imponibile+imposta.
-* **Arrotondamenti**: usare `vendite.fn_get_arrotondamento_scope()` e
-  `vendite.fn_set_arrotondamento_scope()` per gestire il saldo tecnico per ambito.
+* **Arrotondamenti**: il saldo per ambito lo tiene `vendite.fn_ricalcola_totali_fattura()`, che blocca la riga
+  d'ambito prima di leggerla. Le funzioni di lettura e scrittura del saldo non la bloccano: non si chiamano da sole.
 
 ---
 

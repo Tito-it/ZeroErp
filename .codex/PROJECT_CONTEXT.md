@@ -8,8 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-25, alla chiusura di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: `20261224-55 … -63` e due CSV applicati da Tid, scratch ricostruito da zero, pgTAP verdi, doc rigenerata, committato su richiesta di Tid; `script.fn_trova_indirizzo` cerca prima il tipo e poi il livello, `script.fn_resolve_indirizzo_slot` applica il ripiego dello slot, la fattura accetta il domicilio fiscale, il dettaglio della ricerca mostra la sede delle società, ritirate `fn_get_indirizzo`, `fn_get_indirizzo_by_soggetto` e `fn_get_indirizzi_by_ruolo`; al BE uno smoke da adeguare, non bloccante; riparte Tid col via a Q-S-17 e le due domande di Q-S-11: `brief-db-revisione-script` §5.6 e §5.7).
-> Ultima revisione: 2026-12-25, dopo l'analisi di Q-S-6 (revisione dello schema `script`, la catena unica dell'indirizzo: storia riletta, lettori censiti, due controesempi provati sullo scratch in `ROLLBACK`; **niente scritto nel database**; riparte Tid con D-IN-1 … D-IN-4: `brief-db-revisione-script` §5.7).
+> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, sono in `work-done/2026/brief-db-be-capability-documenti-vendita.md`, archiviato; il cantiere delle azioni dei documenti di vendita è passato a `brief-db-acquisti-allineamento-tabelle` §8-bis.
 
 ## Identità del Progetto
 
@@ -180,8 +179,8 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   in pausa).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
   (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
-  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); le funzioni in un
-  secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
+  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); poi il building
+  block delle azioni dei documenti, con le otto funzioni di vendita (§8-bis); le funzioni d'acquisto in un secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo
   del **fornitore privato** (ricevuta o nota compenso, ritenuta d'acconto, F24, CU; l'indirizzo fiscale chiesto dal
@@ -203,19 +202,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 > Una voce dice che cos'è, dove sta e **che cosa resta**. I giri fatti, coi numeri dei changeSet, stanno nel brief.
 
-**In corso**
-
-- 📝 **Revisione dello schema `script`** (`work-in-progress/brief-db-revisione-script.md`; i rapporti delle nove aree in
-  `brief-db-revisione-script-censimento.md`, i giri chiusi in `work-done/2026/brief-db-revisione-script-storia.md`): la
-  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Restano: Q-S-17, il registro
-  errori, che aspetta il via; il giro dei metadati (fase 6); due richieste non bloccanti al BE (§7);
-  due domande a Tid nate da Q-S-11 (§5.6).
-- 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
-  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
-  due CSV (§4.1). Il BE/FE di §5 è chiuso. Riparte il DB con §7 (classe B, D-MC-4: il `SUPER_ADMIN`
-  chiude un legame di distinta coi prezzi di tutti gli emittenti, restando sul suo), poi con §6: due vincoli senza un guard che li
-  spieghi, e una frase del catalogo.
-
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
 - ⏳ **Incassi**: distinte, abbinamento, registrazione, sistemazioni, con un operatore
@@ -228,19 +214,30 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   ritirato il 2026-12-04: va riallineato sulla veste `CLIENTE` prima di eseguirlo.
 - ⏳ **Listini e prezzi**: i kit, la richiesta e l'approvazione di un prezzo, la sola lettura, i prezzi bloccati
   (`work-in-progress/collaudo-in-app-listini-e-prezzi.md`).
-- ⏳ **Titoli IVA**: la nota di credito che rende il plafond
+- ⏳ **Titoli IVA**: la nota di credito che rende il plafond; in più il cambio di natura col titolo di un'altra azienda (§7-bis)
   (`work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`).
 
 **Fermi o non iniziati**
 
-- 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): il conto delle fatture
-  uscite vuote, le testate sganciate dal lotto, le risposte del commercialista, le prove che mancano. Il recupero dei numeri e
-  la correzione sono chiusi. Niente di bloccante. Riparte il DB. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
-  l'invio SDI non scrive `INVIATA`.
+- ⭐ **L'ordine dei prossimi sviluppi** (`work-in-progress/a-roadmap-2026.md`, Tid 2026-12-27): prima il primo
+  blocco della gestione operativa (richiesta all'amministratore, agenda dell'operatore, avvisi al login), poi il
+  negozio dell'area clienti, la privacy per ultima. Il cantiere principale non è ordinato da quella pagina.
+
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
-  (`work-done/2026/brief-db-accessi-area-clienti.md`). L'analisi resta aperta per D-M6, che aspetta il cantiere del
-  negozio, e per la riscrittura della guida multi-face.
+  (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
+  Restano il collaudo a video, la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al
+  privato, senza brief, e la doc manuale del DB ancora sulle due vesti (§5.2). Il negozio ne è uscito: voce qui sotto.
+- 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
+  (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
+  dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
+  non costruito. Aspetta il via di Tid al primo lotto, il catalogo col prezzo del cliente. Aperte due decisioni
+  di Tid sull'import (D-N7, D-N8, §7), che toccano anche `sviluppo-listini-da-flussi` e `listini-fornitori`:
+  non fermano il primo lotto.
+- 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
+  fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
+  coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano
+  solo il collaudo a video delle pratiche.
 - 📝 **Fornitore, venditore e distributore per azienda**
   (`work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md`): una riga per azienda come il reseller
   (D-R-27, D-R-28 di Tid). Non iniziato.
@@ -248,8 +245,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   conto padre a video, le azioni di permesso del cliente. Non iniziato.
 - **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il milestone della
   pratica avanza sullo stato del documento anche per offerta, contratto e ordine, in quest'ordine. Il cantiere
-  pratiche è fermo: alla ripresa Tid sceglie fra questa direzione e il secondo consumatore non-vendite
-  (`work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
+  pratiche è fermo, e alla ripresa viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
+  (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
   leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.
@@ -314,6 +311,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su tre tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
 - **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`**: il contatore `tentativi` può scendere; il tempo riservato alla conferma non ha un tetto; le prove come applicazione non fatte; la mail proposta dopo l'emissione non ha un test suo in quattro drawer
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`**: le sequenze dei codici automatici; due registri della stessa azienda senza prefisso né suffisso
+- **Residui di `work-done/2026/brief-db-revisione-script.md`**: il rapporto di lavoro in corso; la sorgente di una tabella; la grammatica della segment key; i presidi deboli
+- **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative

@@ -33,11 +33,10 @@ Indice test eseguiti:
 18) FattureRigheServiceRobustezzaTests.test_ordinamento_per_prezzo_e_numerico
 19) FattureRigheServiceRettificaTests.test_rettifiche_di_righe_diverse_non_si_fondono
 20) FattureRigheServiceRettificaTests.test_rettifiche_della_stessa_riga_di_fattura_si_sommano
-21) FattureRigheServiceRettificaTests.test_prezzo_sconto_iva_copiati_dalla_riga_di_fattura
+21) FattureRigheServiceRettificaTests.test_sconto_e_iva_dalla_riga_di_fattura_prezzo_dall_attivita
 22) FattureRigheServiceRettificaTests.test_sconto_arriva_solo_dalla_riga_di_fattura
 23) FattureRigheServiceRettificaTests.test_riga_rettificata_id_scritto_sulla_riga
 24) FattureRigheServiceRettificaTests.test_rettifica_senza_puntatore_solleva
-25) FattureRigheServiceRettificaTests.test_prezzo_mancante_sulla_riga_rettificata_solleva
 26) FattureRigheServiceRettificaTests.test_riga_normale_non_porta_sconto_ne_puntatore
 27) FattureRigheServiceRettificaTests.test_riga_nr_stabile_fra_due_generazioni
 28) FattureRigheServiceRettificaTests.test_array_nuovi_allineati_agli_altri
@@ -116,9 +115,9 @@ class _RepoMock:
         # iva per attivita_id: consente di far divergere la riga padre kit.
         self._iva = iva or {}
         # rettifiche per attivita_id: dict con la riga di fattura rettificata e
-        # i tre valori COPIATI da quella riga (prezzo, sconto, iva). Sono
-        # deliberatamente DIVERSI da quelli dell'attivita' nei test, perche' e'
-        # l'unico modo di distinguere «li ha copiati» da «ha usato i suoi».
+        # sconto e iva COPIATI da quella riga: iva deliberatamente DIVERSA da
+        # quella del risolutore, o non si distinguerebbe chi ha vinto. `prezzo`
+        # e' quello che il verbo dell'accredito ha scritto sull'attivita'.
         self._rettifiche = rettifiche or {}
         # contratto per attivita_id: l'ATTO a cui l'attivita' appartiene.
         # Assente = `None`, che e' il caso di tutto cio' che nasce fuori da un
@@ -140,19 +139,16 @@ class _RepoMock:
             uom_id=3,
             prezzo_unitario=(
                 self._prezzi[attivita_id] if attivita_id in self._prezzi
-                else Decimal("10.50")
+                else rett.get("prezzo", Decimal("10.50"))
             ),
             competenza_dal=self._competenza(attivita_id)[0],
             competenza_al=self._competenza(attivita_id)[1],
             data_attivita=self._competenza(attivita_id)[2],
             calcolo_qta_padre="fissa",
-            arrotondamento_importi_dec=2,
             arrotondamento_quantita_dec=3,
-            metodo_arrotondamento_importi="HALF_UP",
             metodo_arrotondamento_quantita="HALF_UP",
             tipo_movimento=rett.get("tipo_movimento", "NORMALE"),
             fattura_riga_rettificata_id=rett.get("riga_id"),
-            rett_prezzo_unitario=rett.get("prezzo"),
             rett_sconto_percentuale=rett.get("sconto"),
             rett_iva_id=rett.get("iva"),
             contratto_id=self._contratti.get(attivita_id),
@@ -732,20 +728,19 @@ class FattureRigheServiceRobustezzaTests(SimpleTestCase):
 
 
 # Scopo: attività di RETTIFICA (nota di credito). La quantità è NEGATIVA a
-# monte (D-NC-2: il segno sta nel numero, non in un'etichetta da tradurre) e i
-# valori della riga di fattura rettificata sono DIVERSI da quelli dell'attività
-# — è l'unico modo di distinguere «li ha copiati dal documento» da «ha usato i
-# suoi», visto che in esercizio i due coincidono per costruzione.
+# monte (D-NC-2: il segno sta nel numero, non in un'etichetta da tradurre).
+# Sconto, IVA e periodo sono della riga di fattura rettificata; `prezzo` è quello
+# dell'attività, scritto dal verbo dell'accredito.
 def _rettifica(riga_fattura_id, prezzo="12.00", sconto="5.00", iva=4,
                dal=date(2025, 12, 1), al=date(2025, 12, 31)):
     return {
         "tipo_movimento": "RETTIFICA",
         "riga_id": riga_fattura_id,
-        "prezzo": None if prezzo is None else Decimal(prezzo),
+        "prezzo": Decimal(prezzo),
         "sconto": None if sconto is None else Decimal(sconto),
         "iva": iva,
         # Il periodo della riga rettificata: diverso da quello dell'attivita'
-        # (gennaio), per la stessa ragione dei tre valori sopra.
+        # (gennaio), o non si distinguerebbe chi ha vinto.
         "dal": dal,
         "al": al,
     }
@@ -792,10 +787,10 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
         self.assertEqual(repo.last_kwargs["righe_rettificate"], [7001])
 
     # Scopo: N-1 — «la nota di credito non può differire da quanto fatturato».
-    # Prezzo, sconto e IVA arrivano dalla RIGA DI FATTURA, non dall'attività:
-    # qui l'attività dice 10.50 / iva 22, la riga rettificata dice 12.00 /
-    # sconto 5 / iva 4, e a vincere deve essere la seconda.
-    def test_prezzo_sconto_iva_copiati_dalla_riga_di_fattura(self):
+    # Sconto e IVA arrivano dalla RIGA DI FATTURA, non dal risolutore. Il prezzo
+    # è quello dell'attività: lo ha copiato dal documento il verbo dell'accredito,
+    # che sceglie fra prezzo della riga e prezzo concordato.
+    def test_sconto_e_iva_dalla_riga_di_fattura_prezzo_dall_attivita(self):
         repo = _RepoMock(
             attivita=[_attivita_base(11, quantita="-2.0")],
             rettifiche={11: _rettifica(7001, prezzo="12.00", sconto="5.00", iva=4)},
@@ -805,11 +800,9 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
         self.assertEqual(repo.last_kwargs["righe_sconti"], [Decimal("5.00")])
         self.assertEqual(repo.last_kwargs["righe_iva_ids"], [4])
 
-    # Scopo: lo sconto è l'unico dei tre che sull'attività NON esiste affatto —
-    # la catena `commesse_attivita`/`attivita_fatturabili` non ha la colonna.
-    # Se la lettura dalla riga di fattura sparisse, questo test è l'unico che se
-    # ne accorgerebbe: gli altri due valori tornerebbero comunque giusti, perché
-    # in esercizio coincidono.
+    # Scopo: lo sconto sull'attività NON esiste affatto — la catena
+    # `commesse_attivita`/`attivita_fatturabili` non ha la colonna: lo porta solo
+    # la riga di fattura.
     def test_sconto_arriva_solo_dalla_riga_di_fattura(self):
         repo = _RepoMock(
             attivita=[_attivita_base(11, quantita="-1.0")],
@@ -843,9 +836,9 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
         self.assertIn("11", exc.exception.detail)
 
     # Scopo: 🔴 il verso opposto della stessa coppia. Un puntatore alla riga
-    # rettificata SENZA l'etichetta RETTIFICA farebbe copiare prezzo, sconto e
-    # IVA dal documento su una riga che si dichiara normale — e nessuno saprebbe
-    # perché quel prezzo non è quello dell'attività. Il cartellino e il puntatore
+    # rettificata SENZA l'etichetta RETTIFICA farebbe copiare sconto e IVA
+    # dal documento su una riga che si dichiara normale — e nessuno saprebbe da
+    # dove arrivano. Il cartellino e il puntatore
     # sono una coppia, e il guard deve essere simmetrico: la madre li scrive
     # sempre insieme, quindi se arrivano scompagnati la catena si è rotta a monte.
     def test_puntatore_senza_etichetta_solleva(self):
@@ -858,19 +851,6 @@ class FattureRigheServiceRettificaTests(SimpleTestCase):
             _genera(repo)
         self.assertEqual(exc.exception.code, "E_GROUP_ATTIVITA_INVALID_DATA")
         self.assertIn("11", exc.exception.detail)
-
-    # Scopo: il prezzo che si guarda è quello EFFETTIVO. Su una rettifica
-    # l'attività può avere il suo prezzo valorizzato e la riga di fattura no:
-    # guardare `gi.prezzo_unitario` lascerebbe passare proprio il caso che il
-    # guard esiste per fermare, e l'INSERT cadrebbe su un NOT NULL anonimo.
-    def test_prezzo_mancante_sulla_riga_rettificata_solleva(self):
-        repo = _RepoMock(
-            attivita=[_attivita_base(11, quantita="-1.0")],
-            rettifiche={11: _rettifica(7001, prezzo=None)},
-        )
-        with self.assertRaises(ServiceError) as exc:
-            _genera(repo)
-        self.assertEqual(exc.exception.code, "E_GROUP_ATTIVITA_INVALID_DATA")
 
     # Scopo: NON-regressione, ed è il test che protegge tutte le fatture del
     # mondo. Una riga normale non porta né sconto né puntatore: lo sconto resta

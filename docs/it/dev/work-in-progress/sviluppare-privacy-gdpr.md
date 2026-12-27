@@ -1,7 +1,8 @@
 # ZeroERP — Gestione privacy (GDPR)
 
 > Documento di sviluppo generale — **bozza da approfondire sul DB reale**
-> Stato: da progettare · Creato: 05-12-2026 · Rivisto: 21-12-2026 (P-14: i ruoli per emittente)
+> Stato: da progettare · Creato: 05-12-2026 · Rivisto: 27-12-2026 (il posto nella roadmap)
+> **Il posto nell'ordine degli sviluppi** (Tid, 27-12-2026): la privacy è il **passo 3** della [roadmap](a-roadmap-2026.md), l'ultimo come costruzione. Si possono anticipare l'analisi sul DB reale (§8) e il lotto 1 (§6); i lotti sui clienti devono esserci prima che il negozio dell'area clienti apra a clienti privati veri.
 > I nomi di tabelle, schemi e funzioni sono **proposte**: vanno verificati e adattati allo schema effettivo (vedi §8, piano di analisi per Codex).
 
 ---

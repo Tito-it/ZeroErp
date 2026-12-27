@@ -1,0 +1,120 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ISTANZA HA GIA' IL CONTO DI QUELLA UTILITY
+#   Brief: brief-db-be-fe-messaggi-cross-azienda §6 punto 1.
+#
+# Lo diceva solo il vincolo uq_billing_instance_utility, e la frase la componeva il backend:
+# «indicarlo», anche quando il conto e' di un'altra azienda e chi legge non lo puo' indicare. Il
+# guard lo dice prima, col codice del conto a chi lo vede e col motivo generico agli altri. Il
+# vincolo resta, per due scritture contemporanee.
+#
+# La fase: a20, dopo la coerenza del soggetto (a20_guard_soggetto_coerenza_istanza): su un'istanza
+# di un altro soggetto il conto che c'e' gia' non e' quello da indicare.
+# Solo INSERT: la coppia non cambia (E_BA_ISTANZA_IMMUTABILE).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261226-86-create-guard-istanza-conto-gia-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261226-86-create-guard-istanza-conto-gia-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fn_guard_istanza_conto_gia_presente e il suo trigger: il billing account gia' presente sull'istanza per quella utility.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION anagrafiche.fn_guard_istanza_conto_gia_presente(
+                  p_istanza_utility_id anagrafiche.billing_account.istanza_utility_id%TYPE,
+                  p_utility_id         anagrafiche.billing_account.utility_id%TYPE)
+              RETURNS void
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ba_id     anagrafiche.billing_account.id%TYPE;
+                  v_ba_codice anagrafiche.billing_account.codice%TYPE;
+                  v_istanza   anagrafiche.istanze_utilities.codice%TYPE;
+                  v_motivo    jsonb;  -- un motivo: nessuna colonna
+              BEGIN
+                  -- Scopo: un'istanza ha un solo billing account per utility. Lo dice prima di
+                  --   uq_billing_instance_utility, che resta per le scritture contemporanee.
+                  -- SECURITY DEFINER: il conto di un'altra azienda, invisibile sotto la RLS,
+                  --   occupa la coppia come uno visibile.
+                  SELECT ba.id, ba.codice, iu.codice
+                    INTO v_ba_id, v_ba_codice, v_istanza
+                    FROM anagrafiche.billing_account ba
+                    JOIN anagrafiche.istanze_utilities iu ON iu.id = ba.istanza_utility_id
+                   WHERE ba.istanza_utility_id = p_istanza_utility_id
+                     AND ba.utility_id = p_utility_id;
+                  IF NOT FOUND THEN
+                      RETURN;
+                  END IF;
+
+                  v_motivo := jsonb_build_object(
+                      'codice',    'E_ISTANZA_CONTO_GIA_PRESENTE',
+                      'dettaglio', jsonb_build_object(
+                          'campo',              'istanza_utility_id',
+                          'istanza_utility_id', p_istanza_utility_id,
+                          'utility_id',         p_utility_id,
+                          'billing_account_id', v_ba_id),
+                      'valori',    jsonb_build_array(v_istanza, v_ba_codice));
+                  -- Che il conto c'e' lo legge chi lo vede.
+                  IF NOT script.fn_scope_ef_via(
+                                     script.fn_utente_di_sessione('anagrafiche.fn_guard_istanza_conto_gia_presente'), 'soggetto_ruolo',
+                                     script.fn_get_ba_emittente_sr_id_installazione(v_ba_id)) THEN
+                      v_motivo := script.fn_motivo_fuori_perimetro(v_motivo);
+                  END IF;
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'anagrafiche',
+                      'anagrafiche.fn_guard_istanza_conto_gia_presente',
+                      jsonb_build_array(v_motivo),
+                      'istanza_utility_id',
+                      NULL::uuid);
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_conto_gia_presente(anagrafiche.billing_account.istanza_utility_id%TYPE, anagrafiche.billing_account.utility_id%TYPE) IS
+                'Guard: un''istanza ha un solo billing account per utility. Se la coppia ne ha già uno solleva E_ISTANZA_CONTO_GIA_PRESENTE sul campo istanza_utility_id, coi codici dell''istanza e del conto da indicare; se il conto è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Parla prima del vincolo uq_billing_instance_utility, che resta per due scritture contemporanee. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo chiama anagrafiche.trgfn_billing_account_guard_conto_gia_presente.';
+
+              REVOKE ALL ON FUNCTION anagrafiche.fn_guard_istanza_conto_gia_presente(anagrafiche.billing_account.istanza_utility_id%TYPE, anagrafiche.billing_account.utility_id%TYPE) FROM PUBLIC;
+              GRANT EXECUTE ON FUNCTION anagrafiche.fn_guard_istanza_conto_gia_presente(anagrafiche.billing_account.istanza_utility_id%TYPE, anagrafiche.billing_account.utility_id%TYPE) TO zeroerp_app;
+
+              CREATE FUNCTION anagrafiche.trgfn_billing_account_guard_conto_gia_presente()
+              RETURNS trigger
+              LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  PERFORM anagrafiche.fn_guard_istanza_conto_gia_presente(NEW.istanza_utility_id, NEW.utility_id);
+                  RETURN NEW;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_billing_account_guard_conto_gia_presente() IS
+                'Trigger BEFORE INSERT su anagrafiche.billing_account: delega ad anagrafiche.fn_guard_istanza_conto_gia_presente (E_ISTANZA_CONTO_GIA_PRESENTE). Dopo la coerenza fra il soggetto del conto e quello dell''istanza: su un''istanza di un altro soggetto parla quella. Solo INSERT: la coppia (istanza, utility) del billing account non cambia (E_BA_ISTANZA_IMMUTABILE).';
+
+              CREATE TRIGGER trg_billing_account_a20_guard_un_conto_per_utility_ins
+                  BEFORE INSERT ON anagrafiche.billing_account
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_billing_account_guard_conto_gia_presente();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER trg_billing_account_a20_guard_un_conto_per_utility_ins ON anagrafiche.billing_account;
+              DROP FUNCTION anagrafiche.trgfn_billing_account_guard_conto_gia_presente();
+              DROP FUNCTION anagrafiche.fn_guard_istanza_conto_gia_presente(anagrafiche.billing_account.istanza_utility_id%TYPE, anagrafiche.billing_account.utility_id%TYPE);

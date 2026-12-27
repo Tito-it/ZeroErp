@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.messaggi_errore`
 
-> **Ultimo aggiornamento**: 13 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 > 👀 **Vedi anche**
 >
@@ -11,7 +11,9 @@ Approfondimento tabelle:
 >
 Approfondimenti funzioni:   
 >
-[script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio)  
+[script.fn_messaggio_errore_composto](/dbzero/script/funzioni/fn_messaggio_errore_composto)    
+> [script.fn_messaggio_errore_riga](/dbzero/script/funzioni/fn_messaggio_errore_riga)    
+> [script.fn_get_messaggio](/dbzero/script/funzioni/fn_get_messaggio)  
 
 La tabella **`config.messaggi_errore`** è il **catalogo centralizzato** dei testi applicativi (errori, avvisi, messaggi informativi) con supporto per internazionalizzazione (i18n). Ogni record definisce un messaggio univoco, differenziato per codice e lingua, corredato di causa e suggerimenti di soluzione.
 
@@ -19,7 +21,7 @@ La tabella **`config.messaggi_errore`** è il **catalogo centralizzato** dei tes
 ### 🎯 Scopo Principale
 * **Centralizzare i messaggi**: evitare hard‑coding nei sorgenti SQL, trigger o procedure.
 * **Supporto multilingua**: gestire versioni localizzate tramite il campo `lingua` (es. `it`, `en`).
-* **Placeholder dinamici**: usare `%s` nel campo `messaggio`, sostituiti a runtime dalla funzione `script.fn_get_messaggio` con valori contestuali.
+* **Placeholder dinamici**: usare `%s` nel campo `messaggio`, sostituiti a runtime dalla funzione `script.fn_messaggio_errore_composto` con valori contestuali.
 * **Collegamento ai log**: tabelle come `dbops.error_log` e `dbops.audit_log` fanno riferimento a `config.messaggi_errore` per arricchire i record di log con testi coerenti.
 
 ---
@@ -56,19 +58,21 @@ La tabella **`config.messaggi_errore`** è il **catalogo centralizzato** dei tes
    ```sql
    SELECT e.id,
           me.codice,
-          me.messaggio,
+          c.messaggio,
+          e.valori,
           e.context
      FROM dbops.error_log e
      JOIN config.messaggi_errore me
-       ON e.messaggio_errore_id = me.id;
+       ON e.messaggio_errore_id = me.id
+    CROSS JOIN LATERAL script.fn_messaggio_errore_composto(me.codice, e.valori) c
+    WHERE e.tx_id = :tx_id;
    ```
-2. **Uso in audit\_log o procedure**
+2. **Uso in una procedura**
 
    ```sql
    -- Recupera e formatta un messaggio con placeholder
-   SELECT script.fn_get_messaggio(
-     'ERR001', 'it', ARRAY[e.order_id::text]
-   );
+   SELECT messaggio, causa, soluzione
+     FROM script.fn_messaggio_errore_composto('ERR001', ARRAY['ORD-12'], 'it');
    ```
 3. **Inserimento di un nuovo messaggio**
 

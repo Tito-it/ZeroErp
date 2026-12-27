@@ -54,7 +54,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_sblocca_credenziale(p_auth_user_id integer)
-IS 'Toglie il blocco dell''amministratore da una credenziale: e'' l''unica strada, perche'' il blocco non scade e il reset password non lo toglie (D-B3). Prima riga script.fn_guard_super_admin(app.current_user_id) (D-B1). Non tocca i tentativi (fallimenti consecutivi e righe di provenienza: li azzerano un accesso riuscito o un reset). Idempotente: senza blocco, o senza riga, non fa niente. Credenziale inesistente -> E_CREDENZIALE_NON_TROVATA. SECURITY DEFINER del PROPRIETARIO, non di un superuser, search_path bloccato. Brief: brief-db-blocco-login-per-credenziale §3.3.';
+IS 'Toglie il blocco dell''amministratore da una credenziale. E'' l''unica strada: il blocco non scade e il reset della password non lo toglie. Prima riga script.fn_guard_super_admin. Non tocca i tentativi falliti ne'' le righe di provenienza: li azzera un accesso riuscito o un reset. Idempotente: senza blocco, o senza riga, non fa niente. Id NULL o <= 0 -> E_AUTH_CHIAMATA_NON_VALIDA; credenziale inesistente -> E_CREDENZIALE_NON_TROVATA. SECURITY DEFINER del proprietario, non di un superuser, search_path bloccato.';
 ```
 
 </div>

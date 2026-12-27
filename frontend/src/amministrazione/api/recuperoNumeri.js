@@ -45,8 +45,9 @@ export function getRecuperoInsieme(registroId, { anno, serie, numero_da }) {
 }
 
 // POST …/ — il gesto. `payload`: { anno, serie, numero_da, motivo,
-// fatture_attese }, dove `fatture_attese` sono i `fatture_ids` dell'insieme
-// che l'operatore ha davanti.
+// fatture_attese, dichiarata_nessuna_copia }, dove `fatture_attese` sono i
+// `fatture_ids` dell'insieme che l'operatore ha davanti, e la dichiarazione
+// serve quando un PDF è già uscito.
 // ⚠️ `config` porta l'`Idempotency-Key` del GESTO (`useChiaveGesto`).
 export function recuperaNumeri(registroId, payload, config = {}) {
   return api.post(`${base(registroId)}/`, payload, config)

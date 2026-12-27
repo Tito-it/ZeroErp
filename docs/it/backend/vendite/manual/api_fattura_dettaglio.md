@@ -54,7 +54,7 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
       "utility_codice": "GAS", "pagamento_modalita_codice": "BON",
       "imponibile_tot": "1000.00", "imposta_tot": "220.00",
       "bollo_applicato": false, "bollo_importo": null,
-      "arrotondamento_attuale": "0.00",
+      "arrotondamento": "0.00", "fondi_tot": "0",
       "totale_doc": "1220.00", "totale_a_pagare": "1220.00",
       "valuta_codice": "EUR", "tasso_cambio": "1.000000"
     },
@@ -99,6 +99,9 @@ service `get_fattura_dettaglio` (`apps.vendite.services.vendite_service`).
 - `404`: `E_FATTURA_NON_TROVATA` — inesistente **oppure fuori scope emittente**
 
 ## Regole
+
+`fattura.arrotondamento` è l'arrotondamento precedente più quello attuale (`vendite.fn_contributo_arrotondamento`): ciò che
+separa `totale_doc` più i fondi (`fondi_tot`, la somma di quelli attivi) da `totale_a_pagare`. Col riporto `totale_a_pagare` può essere negativo anche su una fattura.
 
 `correzione` dice se la fattura si può correggere tenendo numero e data: `aperta` è la correzione in corso
 (`id`, `lotto_id`, `motivo`, `aperta_il`, `aperta_da`) o `null`, `motivi` è la risposta di
@@ -264,7 +267,9 @@ lotto** e sta nella traccia dei recuperi (`vendite.recuperi_numeri_fatture`): è
 lotto non ha ritrovato. Una fattura recuperata e ancora nel suo lotto dà `null`, perché si rigenera da lì.
 
 Il `FatturaDrawer` lo dice in testa: senza, mostrerebbe una fattura vuota senza spiegare perché. Lettore:
-`VenditeRepository.get_fattura_uscita_dal_lotto`, dopo il cancello della testata.
+`VenditeRepository.get_fattura_uscita_dal_lotto`, dopo il cancello della testata. La regola la dà la colonna
+`uscita_dal_lotto` di `vendite.vw_fatture_lista`, la stessa della [lista](api_fatture_list.md): il lettore aggiunge solo
+il numero e la data di prima.
 
 ### `contatori` — i badge senza un secondo round-trip
 

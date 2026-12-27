@@ -33,7 +33,7 @@ SELECT split_part(p_segment_key, ':', 1);
 $function$
 
 COMMENT ON FUNCTION script.fn_segment_key_sorgente(p_segment_key character varying)
-IS 'Il documento da cui viene una riga di commessa, letto dalla chiave: il codice della sorgente (o MAN). Dalla chiave e non da sorgente_tipo_id perche'' rettifiche e oneri non hanno sorgente per progetto (L2e-2 = (a)). LANGUAGE sql IMMUTABLE senza SET: si espande in linea. Brief: brief-db-grammatica-unica-documenti §13.3.';
+IS 'Il tipo di documento da cui viene una riga di commessa, letto dalla segment_key: il codice della sorgente, o MAN per una riga scritta a mano. Si legge dalla chiave e non da sorgente_tipo_id, perche'' rettifiche e oneri non hanno una sorgente. IMMUTABLE e senza SET, perche'' il pianificatore la espanda nel chiamante.';
 ```
 
 </div>

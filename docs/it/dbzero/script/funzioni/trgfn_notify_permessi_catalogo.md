@@ -29,7 +29,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_notify_permessi_catalogo()
-IS 'Trigger function generica dei trigger z90 AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE FOR EACH STATEMENT sulle tabelle del catalogo permessi (config.azioni_processo, aree_funzionali, area_model_overrides, profili_accesso, profili_accesso_aree, profili_accesso_azioni, profili_accesso_bindings): chiama script.fn_notify_permessi_catalogo(TG_TABLE_SCHEMA.TG_TABLE_NAME), cioe'' NOTIFY permessi_catalogo al commit, e il backend svuota la cache permessi di tutti. Scatta anche su un''istruzione a zero righe: un avviso in piu'', innocuo. Nessun argomento di trigger. INVOKER. Brief: brief-db-permessi-catalogo-notify-cache R2.';
+IS 'Trigger function dei trigger z90 AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE FOR EACH STATEMENT sulle tabelle del catalogo permessi (config.azioni_processo, aree_funzionali, area_model_overrides, profili_accesso, profili_accesso_aree, profili_accesso_azioni, profili_accesso_bindings): chiama script.fn_notify_permessi_catalogo col nome della tabella, e al commit il backend svuota la cache dei permessi di tutti. Scatta anche su un''istruzione a zero righe: un avviso in piu'', innocuo. Nessun argomento di trigger. INVOKER.';
 ```
 
 </div>

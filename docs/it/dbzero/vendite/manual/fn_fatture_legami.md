@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_fatture_legami`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -63,6 +63,9 @@ La regola non è scritta nella funzione: viene da `chi_disfa` del vocabolario.
 Dove il record del legame ha uno stato, la funzione lo riporta come testo: il codice del suo vocabolario di stato, o
 la sua colonna di stato. Per il numero e per l'arrotondamento, che stanno sulla fattura, è lo stato fiscale della
 fattura. Dove il record non ha uno stato, il campo è vuoto.
+
+Il legame `ARROTONDAMENTO` c'è quando il contributo della fattura al saldo del suo ambito, arrotondamento
+precedente più attuale, non è zero: cioè quando svuotarla ha qualcosa da stornare.
 
 ---
 

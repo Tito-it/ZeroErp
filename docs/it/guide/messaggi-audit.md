@@ -1,6 +1,6 @@
 # Guida — Sistema di Audit Logging
 
-> **Ultimo aggiornamento**: 7 novembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -305,6 +305,7 @@ erDiagram
         bigint messaggio_errore_id FK
         jsonb context
         uuid tx_id
+        text_array valori
     }
 
     automation_rules_tbl ||--o{ audit_log : "produce record"

@@ -100,6 +100,32 @@ export function lottoNumerabile(row) {
   return row?.stato_doc_fiscale_codice === 'EMESSA'
 }
 
+// Scopo: ⭐ I DOCUMENTI CHE TORNANO DAVVERO «DA EMETTERE» dopo una corsa di
+//        uscite — l'insieme, non la somma dei conteggi per riga.
+//
+// 🔴 Sommare `n_gruppi_riaperti` mente in due modi, ed è il difetto che questa
+//    funzione chiude. Due documenti che condividono una bozza si nominano A
+//    VICENDA come trascinati: togliendoli ENTRAMBI nella stessa corsa la somma
+//    dice «2 documenti tornati da emettere» mentre in coda non ne torna
+//    NESSUNO — sono usciti tutti e due. E lo stesso terzo documento trascinato
+//    da due uscite diverse verrebbe contato due volte.
+// ⚠️ Nessun errore, solo un numero più grande del vero in un messaggio che
+//    l'operatore usa per decidere se il mese è a posto.
+//
+// ⭐ È ANCHE LA RAGIONE PER CUI IL BACKEND MANDA LE CHIAVI e non solo il
+//    conteggio: un numero da solo non si può né deduplicare né sottrarre. Le
+//    chiavi arrivano perché la conferma possa NOMINARE i trascinati; questo è
+//    il secondo consumatore della stessa scelta.
+function contaRiaperti(usciti) {
+  const usciteDelGiro = new Set(usciti.map((u) => u.gruppo_escluso))
+  const riaperti = new Set()
+  usciti.forEach((u) => (u.gruppi_riaperti ?? []).forEach((chiave) => {
+    // Chi è uscito lui stesso non «torna da emettere»: è fuori dal giro.
+    if (!usciteDelGiro.has(chiave)) riaperti.add(chiave)
+  }))
+  return [...riaperti]
+}
+
 export function useLottoAzioni({ onDone } = {}) {
   const { t, te } = useI18n()
   const { execute, loading } = useApiHandler()
@@ -128,6 +154,49 @@ export function useLottoAzioni({ onDone } = {}) {
   function conConservate(esito, res, chiave) {
     const n = res?.fatture_conservate ?? 0
     return n > 0 ? `${esito} ${t(chiave, { n })}` : esito
+  }
+
+  // Scopo: l'esito di «togli la fattura» dal lotto. Una fattura recuperata e
+  //   gia' stampata non si cancella: esce dal lotto, vuota
+  //   (`fatture_conservate`), e il messaggio lo dice.
+  function testoEliminazioneFattura(res) {
+    const chiave = res?.fatture_conservate
+      ? 'vendite.lotti.reset_fattura_esito_conservata'
+      : 'vendite.lotti.reset_fattura_esito'
+    return t(chiave, {
+      attivita: res?.updated_attivita ?? 0,
+      riemesse: res?.riemesse_attivita ?? 0,
+    })
+  }
+
+  // Scopo: il consuntivo di «togli dal giro», per l'esito pieno e per quello
+  //   parziale: le conseguenze delle uscite riuscite sono le stesse, e chi
+  //   legge un rifiuto deve sapere anche che cosa è già andato via.
+  // ⚠️ Bozze e fatture conservate si SOMMANO, i documenti riaperti NO: una
+  //   fattura esce dal lotto una volta sola, mentre lo stesso documento può
+  //   essere nominato «riaperto» da due uscite della stessa corsa.
+  // ⚠️ Del rifiuto si dice il MOTIVO del primo: su una selezione omogenea è il
+  //   motivo di tutti.
+  function testoEsclusione(res) {
+    const usciti = res?.usciti ?? []
+    const falliti = res?.falliti ?? []
+    const somma = (campo) => usciti.reduce((tot, u) => tot + (u[campo] ?? 0), 0)
+    const frasi = []
+    if (usciti.length || !falliti.length) {
+      frasi.push(conConservate(t('vendite.lotti.gruppo_escludi_esito', {
+        n: res?.ok ?? 0,
+        fatture: somma('fatture_cancellate'),
+        riaperti: contaRiaperti(usciti).length,
+      }), { fatture_conservate: somma('fatture_conservate') }, 'vendite.lotti.reset_esito_conservate'))
+    }
+    if (falliti.length) {
+      frasi.push(t('vendite.lotti.gruppo_escludi_non_usciti', {
+        ko: falliti.length,
+        totale: res?.totale ?? 0,
+        motivo: falliti[0]?.messaggio || falliti[0]?.codice || '',
+      }))
+    }
+    return frasi.join(' ')
   }
 
   // Un verbo = chiamata + testi di conferma + esito. `danger` porta con sé la
@@ -500,5 +569,7 @@ function verdettoRunner(res) {
     verbiPipeline,
     verbiPlausibili,
     azioniRiga,
+    testoEliminazioneFattura,
+    testoEsclusione,
   }
 }

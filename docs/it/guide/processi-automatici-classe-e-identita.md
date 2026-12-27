@@ -1,6 +1,6 @@
 # Guida — I lavori automatici: che natura hanno e per conto di chi girano
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > Destinatari: chiunque debba capire, aggiungere o controllare un lavoro che il
 > sistema fa da solo — sviluppatori, analisti, e chi guarda se stanotte è andato
@@ -218,7 +218,7 @@ accesi su *questo* host: oggi ogni sveglia accesa lo e' ovunque, e la
 fatturazione automatica e' spenta per decisione di prodotto (senza contratto).
 
 ⭐ **E chi guarda il guardiano?** Il digest segnala tutti gli altri; se muore lui,
-nessuno manda il messaggio che lo dice. Da quel giorno un job pgAgent —
+nessuno manda il messaggio che lo dice. Per questo un job pgAgent —
 [guardiano_digest](/dbzero/dbops/funzioni/fn_guardiano_digest), che vive dentro il
 database e non muore con systemd — legge ogni ora lo stato del digest e, se e'
 `MUTO`, mette in coda un lavoro che il drenatore esegue spedendo una mail. Il
@@ -226,7 +226,6 @@ digest guarda il guardiano, il guardiano guarda il digest.
 
 Chi mette in servizio una macchina esegue comunque
 `sudo backend/bin/install-timers.sh`, che legge `sveglie.json` ed e' idempotente.
-Il perche' per esteso: `docs/it/dev/work-done/2026/brief-db-quattro-processi-senza-presidio.md` §10.
 
 
 ## 5. Per conto di chi lavora

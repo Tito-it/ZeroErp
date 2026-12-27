@@ -29,7 +29,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_identita_super_admin_senza_scadenza(p_identita_id bigint)
-IS 'L''identita'' e'' un SUPER_ADMIN che non scade? true se ha un binding SUPER_ADMIN attivo verso un profilo attivo, e'' OPERATORE e utilizzabile oggi (script.fn_veste_utilizzabile), non ha data di fine ne'' sulla veste ne'' sul rapporto (risorsa umana dello stesso soggetto_ruolo), e la sua credenziale non e'' bloccata dall''amministratore. Building block dell''anti-lockout (decisione di Tid del 2026-10-07: resta sempre almeno un amministratore senza scadenza, perche'' il calendario non scrive e nessun guard lo ferma): lo leggono fn_check_almeno_un_super_admin_attivo e fn_check_ultimo_super_admin_attivo. Brief: brief-db-veste-utilizzabile.';
+IS 'L''identita'' e'' un SUPER_ADMIN che non scade? true se ha un binding SUPER_ADMIN attivo verso un profilo attivo, e'' una veste OPERATORE utilizzabile oggi (script.fn_veste_utilizzabile), non ha data di fine ne'' sulla veste ne'' sul rapporto (la risorsa umana dello stesso soggetto_ruolo), e la sua credenziale non e'' bloccata. Building block dell''anti-lockout: resta sempre almeno un amministratore senza scadenza, perche'' una data che arriva non scrive niente e nessun guard la ferma. Lo leggono script.fn_check_almeno_un_super_admin_attivo e script.fn_check_ultimo_super_admin_attivo. STABLE, INVOKER.';
 ```
 
 </div>

@@ -39,6 +39,12 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    §13.8: la fattura gia' stampata si conta fra le conservate, dai tre verbi
 11) RecuperoNumeriDbTests.test_il_recupero_dopo_il_controllo_ferma_la_stampa —
    il worker ha gia' controllato la riga e numerato: niente PDF della bozza vuota
+12) RecuperoNumeriDbTests.test_col_pdf_uscito_serve_la_dichiarazione — D-RF-6: un PDF
+   scaricato da' l'avviso, senza dichiarazione E_RECUPERO_COPIA_NON_DICHIARATA, con la
+   dichiarazione il recupero riesce e la traccia la porta
+13) RecuperoNumeriDbTests.test_la_lista_nasconde_la_testata_uscita_dal_lotto — D-RF-10:
+   ancora nel lotto si vede; uscita, la lista la nasconde e la conta, l'interruttore la
+   mostra col segno, e la scheda dice il numero che portava
 """
 from __future__ import annotations
 
@@ -62,9 +68,11 @@ from apps.documenti.services.document_generation_service import (
     DocumentGenerationService,
 )
 from apps.documenti.tests.db._stampa import giudica_la_stampa_al_commit
+from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
 from apps.vendite.db.recupero_numeri_repository import RECUPERI_ORDER_COLS
 from apps.vendite.db.registri_repository import RegistriRepository
+from apps.vendite.db.vendite_repository import VenditeRepository
 from apps.vendite.services.recupero_numeri_service import (
     AZIONE_RECUPERA_NUMERI,
     RecuperoNumeriService,
@@ -73,7 +81,7 @@ from apps.vendite.services.stampa_coda_drainer_service import draina_coda_stampa
 
 _VERBO = (
     "vendite.fn_recupera_numeri_fatture"
-    "(bigint, smallint, character varying, bigint, text, bigint[])"
+    "(bigint, smallint, character varying, bigint, text, bigint[], boolean)"
 )
 _ID_INESISTENTE = 9_000_000_000_000
 
@@ -105,6 +113,7 @@ class RecuperoNumeriDbTests(unittest.TestCase):
                 "  FROM dbops.fn_pgtap_crea_mondo_cliente('BE recupero numeri')"
             )
             self.utente, cliente, self.emittente_sr, self.emittente = cur.fetchone()
+            self.cliente = cliente
             apri_contesto_su(cur, self.utente)
             cur.execute(
                 "SELECT fattura_id, registro_id, tipo_doc_fiscale_id"
@@ -296,6 +305,43 @@ class RecuperoNumeriDbTests(unittest.TestCase):
             "E_RECUPERO_INSIEME_CAMBIATO",
         )
 
+    def test_col_pdf_uscito_serve_la_dichiarazione(self) -> None:
+        self._concedi_azione()
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_stampa('FATTURA', %s, NULL, %s)",
+                [self.fattura, self.emittente],
+            )
+            cur.execute(
+                "INSERT INTO documenti.documenti_generati_eventi"
+                " (documento_generato_id, evento_tipo, user_id, esito)"
+                " SELECT d.id, 'SCARICATO', %s, 'OK'"
+                "   FROM documenti.documenti_generati d"
+                "   JOIN config.sorgenti s ON s.id = d.sorgente_tipo_id"
+                "  WHERE s.codice_interno = 'FATTURA' AND d.sorgente_id = %s",
+                [self.utente, self.fattura],
+            )
+            self.assertEqual(cur.rowcount, 1)
+            apri_contesto_su(cur, self.utente)
+        insieme = self.service.insieme(
+            self.registro, [self.emittente_sr],
+            anno=self.anno, serie=self.serie, numero_da=self.numero,
+        )
+        # Il codice che la schermata legge per chiedere la dichiarazione.
+        self.assertEqual([a["avviso"] for a in insieme["avvisi"]], ["PDF_USCITO"])
+
+        self._rifiutato(self._corpo(), "E_RECUPERO_COPIA_NON_DICHIARATA")
+        self._rifiutato(
+            self._corpo(dichiarata_nessuna_copia=False), "E_RECUPERO_COPIA_NON_DICHIARATA")
+
+        esito = self._recupera(self._corpo(dichiarata_nessuna_copia=True))
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dichiarata_nessuna_copia FROM vendite.recuperi_numeri WHERE id = %s",
+                [esito["recupero_id"]],
+            )
+            self.assertIs(cur.fetchone()[0], True)
+
     def test_senza_l_azione_rifiuta_il_verbo(self) -> None:
         self._rifiutato(self._corpo(), "E_PERMESSO_NEGATO")
 
@@ -376,7 +422,9 @@ class RecuperoNumeriDbTests(unittest.TestCase):
 
     # ── Le fatture che il reset non cancella (§13.8) ──
 
-    def test_dopo_il_recupero_il_reset_dice_le_conservate(self) -> None:
+    # Scopo: la fattura stampata e recuperata, ancora nel suo lotto, con un
+    #        operatore che puo' toglierla.
+    def _stampa_e_recupera(self) -> None:
         with connection.cursor() as cur:
             cur.execute(
                 "SELECT dbops.fn_pgtap_crea_stampa('FATTURA', %s, NULL, %s)",
@@ -392,6 +440,41 @@ class RecuperoNumeriDbTests(unittest.TestCase):
             )
             apri_contesto_su(cur, self.utente)
 
+    # ── La lista delle fatture e la testata uscita dal lotto (D-RF-10) ──
+
+    def test_la_lista_nasconde_la_testata_uscita_dal_lotto(self) -> None:
+        repo, scheda = FattureRepository(), VenditeRepository()
+        filtri: dict[str, Any] = {
+            "billing_account_id": self.cliente, "auth_user_id": self.utente,
+        }
+
+        def lista(**altri: Any) -> dict[int, dict[str, Any]]:
+            righe, totale = repo.list_fatture(limit=50, offset=0, **filtri, **altri)
+            self.assertEqual(totale, len(righe))
+            return {r["id"]: r for r in righe}
+
+        self._stampa_e_recupera()
+        # Vuota e senza numero, ma ancora nel lotto: si rigenera, e si vede.
+        self.assertIn(self.fattura, lista())
+        self.assertEqual(repo.count_uscite_dal_lotto(**filtri), 0)
+        self.assertIsNone(scheda.get_fattura_uscita_dal_lotto(self.fattura))
+
+        with connection.cursor() as cur, self._nella_unita_di_lavoro(cur):
+            VenditePipelineRepository().elimina_fattura_da_lotto(self.lotto, self.fattura)
+
+        self.assertNotIn(self.fattura, lista())
+        self.assertEqual(repo.count_uscite_dal_lotto(**filtri), 1)
+        # Il conteggio segue gli altri filtri della lista.
+        self.assertEqual(
+            repo.count_uscite_dal_lotto(**filtri, natura_doc_codice="NOTA_CREDITO"), 0)
+        mostrate = lista(includi_uscite_dal_lotto=True)
+        self.assertIs(mostrate[self.fattura]["uscita_dal_lotto"], True)
+        uscita = scheda.get_fattura_uscita_dal_lotto(self.fattura)
+        assert uscita is not None
+        self.assertIn(str(self.numero), uscita["numero_documento"])
+
+    def test_dopo_il_recupero_il_reset_dice_le_conservate(self) -> None:
+        self._stampa_e_recupera()
         repo = VenditePipelineRepository()
         for nome, chiama, nel_lotto in (
             ("annulla", lambda: repo.annulla_lotto_da_draft(self.lotto), 0),

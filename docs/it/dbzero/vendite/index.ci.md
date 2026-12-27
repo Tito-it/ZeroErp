@@ -12,7 +12,7 @@ search:
 - [articoli_gruppi](manual/articoli_gruppi.md) — (latest review 13-01-26) * Consentire la **classificazione gerarchica** degli articoli in gruppi omogenei. * Facilitare **statistiche e analisi di vendita** per categoria. * Supportare **criteri di stampa e raggruppamento** nei documenti fiscali e gestionali. * In modo pratico il gruppo può rappresentare un totalizzatore simile a quello di conto contabile. 
 - [articoli_spesa](manual/articoli_spesa.md) — (latest review 14-01-26) * Definire un **catalogo centralizzato** delle voci di spesa utilizzabili in fatturazione. * Abilitare **riepiloghi e totalizzazioni** per voce di spesa nei documenti (es. bolletta, fattura). * Offrire un **testo di stampa** specifico per la voce di spesa, distinto dalla descrizione interna    **L'utilizzo della descrizione come testo di stampa può essere più utile nel mondo Utilities.Resta sempre la possibilità di utilizzo come totalizzatore aggiuntivo/alternativo al gruppo.**
 - [articoli_tipologie](manual/articoli_tipologie.md) — (latest review 14-01-26) * Classificare gli articoli secondo **tipologie funzionali** (es. materia prima, servizi, accessori). * Distinguere tra **descrizione estesa** e **descrizione breve**, per gestire contesti documentali differenti. * Fornire uno strumento di aggregazione per reportistica e controlli gestionali.
-- [articolo_regole_fatturazione](manual/articolo_regole_fatturazione.md) — (latest review 21-01-2026) Questa tabella definisce, **per ciascun articolo**, le regole di business che governano:
+- [articolo_regole_fatturazione](manual/articolo_regole_fatturazione.md) — Questa tabella definisce, **per ciascun articolo**, le regole di business che governano:
 - [attivita_consumi](manual/attivita_consumi.md) — (latest review 24-01-2026) `vendite.attivita_consumi` rappresenta la **testata consumi** per utilities, con totalizzatori e periodi di riferimento. E` il punto di aggregazione per dettagli futuri (fasce, minimi, tipologie energia, ecc.) e puo` essere collegata alla fattura in emissione.
 - [attivita_fatturabili](manual/attivita_fatturabili.md) — `vendite.attivita_fatturabili` è il **registro centrale delle prestazioni/attività da fatturare** (time & material, canoni, una‑tantum, letture/consumi valorizzati, import batch, ecc.). Ogni riga rappresenta **una voce fatturabile** riferita a un *articolo/servizio*, a una *istanza tecnica/utility* e, opzionalmente, a un *billing account*. Queste righe sono **pre‑documentali**: quando il ciclo di fatturazione le preleva, diventano **righe di fattura** (`vendite.fatture_righe`).
 - [commesse](manual/commesse.md) — (latest review 26-02-2026)   `vendite.commesse` e` la testata di governo del ciclo operativo `sorgente -> commessa -> commesse_attivita -> attivita_fatturabili`.
@@ -40,7 +40,7 @@ search:
 - [fatturazione_pipeline](manual/fatturazione_pipeline.md) — (latest review 24-11-2026)   La tabella **`vendite.fatturazione_pipeline`** descrive la **pipeline configurabile** dei processi di fatturazione.   Ogni riga rappresenta uno **step** logico (coerente con gli stati lotto definiti in `config.stati_doc_fiscale`, limitati alla parte *lotti*), e definisce:
 - [fatturazione_pipeline_task_policy](manual/fatturazione_pipeline_task_policy.md) — La tabella `vendite.fatturazione_pipeline_task_policy` definisce le regole operative per ciascun task della pipeline fatturazione.
 - [fatture](manual/fatture.md) — `vendite.fatture` rappresenta la **testata del documento fiscale di vendita**. Gestisce **identità fiscale (registro/anno/serie/numero)**, **stato e tipo documento**, **intestatari economici** (BA, emittente, reseller), **valuta e pagamento**, **totali** e **metadati**. È il **punto di aggregazione** delle righe (`vendite.fatture_righe`) e dei riepiloghi IVA.
-- [fatture_arrotondamenti_scope](manual/fatture_arrotondamenti_scope.md) — (latest review 10-02-2026)   `vendite.fatture_arrotondamenti_scope` memorizza il **saldo tecnico** degli arrotondamenti per **ambito di fatturazione**. Serve a produrre arrotondamenti deterministici e riproducibili tra fatture e note/storni, evitando scostamenti cumulativi nel tempo.
+- [fatture_arrotondamenti_scope](manual/fatture_arrotondamenti_scope.md) — `vendite.fatture_arrotondamenti_scope` tiene, per ogni **ambito di fatturazione**, quanto le sue fatture hanno chiesto in più o in meno del dovuto per effetto dell'arrotondamento del totale a pagare. La fattura successiva lo compensa, così lo scarto non si accumula.
 - [fatture_atti](manual/fatture_atti.md) — `vendite.fatture_atti` registra **a quale atto si riferisce una fattura**: il contratto da cui nasce, con il suo numero, la sua data e i tre codici che una pubblica amministrazione richiede — **CIG**, **CUP** e **codice commessa**.
 - [fatture_fondi_fattura](manual/fatture_fondi_fattura.md) — (latest review 10-02-2026)   `vendite.fatture_fondi_fattura` registra i **fondi fattura** collegati a una fattura (addebiti/accrediti, canone RAI, ecc.). I fondi sono **separati** dalle righe standard e contribuiscono al `totale_a_pagare`.
 - [fatture_fondi_fattura_source](manual/fatture_fondi_fattura_source.md) — (latest review 15-08-2026)   `vendite.fatture_fondi_fattura_source` registra la **sorgente** dei fondi fattura derivati da documenti precedenti. Serve a garantire idempotenza e selezione deterministica dei fondi disponibili per l’addebito/accredito.
@@ -87,7 +87,7 @@ search:
 - [registri_fatturazione](manual/registri_fatturazione.md) — (latest review 26-01-2026) `vendite.registri_fatturazione` definisce i **sezionali di numerazione**: serie, regole di reset, politica della data e collegamento all'emittente fiscale. Ogni documento numerato si aggancia a un registro, che ne governa numerazione e perimetro.
 - [registri_fatturazione_progressivi](manual/registri_fatturazione_progressivi.md) — (latest review 22-12-2026) `vendite.registri_fatturazione_progressivi` memorizza i **progressivi di numerazione** per ciascun registro, anno e serie. E` la base per l’assegnazione del numero documento in fase di emissione.
 - [resi](manual/resi.md) — La testata del **reso di vendita**: il documento che registra il rientro di merce da una bolla consegnata. Il reso è un **ibrido** — le sue righe possono essere *a credito* (verso una nota di credito) o *per ri-consegna* (merce da rifare e rispedire, con una bolla di riconsegna che nasce dal reso).
-- [resi_righe](manual/resi_righe.md) — (rev 2026-07-13)
+- [resi_righe](manual/resi_righe.md) — Righe del reso: **cosa** rientra e con **quale intento**, riga per riga. Ogni riga linka la riga DDT sorgente ed è tipizzata come *a credito* o *per ri-consegna*.
 - [resi_righe_accrediti](manual/resi_righe_accrediti.md)
 - [resi_righe_riconsegne](manual/resi_righe_riconsegne.md) — (rev 2026-07-13)
 - [resi_righe_rientri](manual/resi_righe_rientri.md) — **Che cosa torna, fisicamente, con una riga di reso.** Un rientro dice: *di questa riga di reso, questa quantità, di quel prelievo della bolla d'origine, in questa ubicazione*.
@@ -157,6 +157,7 @@ search:
 - [fn_contratto_riga_componenti_preview](manual/fn_contratto_riga_componenti_preview.md)
 - [fn_contratto_righe_preview](manual/fn_contratto_righe_preview.md)
 - [fn_contratto_sovrapposto](manual/fn_contratto_sovrapposto.md) — `vendite.fn_contratto_sovrapposto(...)` risponde a una sola domanda, **senza modificare nulla**: *«per questo cliente/utility e in questo periodo esiste già un contratto attivo?»*. È il **rilevamento** del meccanismo generico di successione contratti (il "chiudi il vecchio e apri il nuovo").
+- [fn_contributo_arrotondamento](manual/fn_contributo_arrotondamento.md) — Dice quanto una fattura ha chiesto in più o in meno del dovuto per effetto dell'arrotondamento: precedente più attuale. È positivo se ha chiesto di più, negativo se ha chiesto di meno; un importo vuoto vale zero.
 - [fn_coppie_fattura_scoperte](manual/fn_coppie_fattura_scoperte.md) — (18-10-2026 — R-BE-14, decisioni D-14a … D-14d di Tid, `brief-db-processi-accensione-per-ambiente` §6.14)
 - [fn_crea_famiglia_documento](manual/fn_crea_famiglia_documento.md) — *(rev 2026-09-01 — funzione nata il 2026-09-01)*
 - [fn_crea_revisione_offerta](manual/fn_crea_revisione_offerta.md) — (rev 2026-05-25; ultima revisione 2026-12-01)
@@ -202,7 +203,7 @@ search:
 - [fn_genera_scadenze_fattura](manual/fn_genera_scadenze_fattura.md) — (latest review 02-08-2026)
 - [fn_genera_scadenze_lotto](manual/fn_genera_scadenze_lotto.md) — (latest review 02-08-2026)
 - [fn_get_anno_registro](manual/fn_get_anno_registro.md) — (latest review 26-01-2026) La funzione **`vendite.fn_get_anno_registro`** calcola l’anno di riferimento per la numerazione dei registri con `reset_policy = ANNUALE`.
-- [fn_get_arrotondamento_scope](manual/fn_get_arrotondamento_scope.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_get_arrotondamento_scope()`** restituisce il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione (BA, utility, tipo documento, emittente, valuta). Se l'ambito non esiste, ritorna `0`.
+- [fn_get_arrotondamento_scope](manual/fn_get_arrotondamento_scope.md) — La funzione **`vendite.fn_get_arrotondamento_scope()`** restituisce il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione (BA, utility, tipo documento, emittente, valuta, termine e modalità di pagamento). Se l'ambito non esiste, ritorna `0`.
 - [fn_get_commessa_stato](manual/fn_get_commessa_stato.md) — (latest review 26-02-2026)   Restituisce in una singola query lo stato operativo di una commessa:
 - [fn_get_contratto_attivo](manual/fn_get_contratto_attivo.md) — (latest review 30-08-2026)
 - [fn_get_data_minima_numerabile_lotto](manual/fn_get_data_minima_numerabile_lotto.md) — **Da quale data in poi TUTTE le fatture non ancora numerate di questo lotto possono prendere un numero.**
@@ -271,7 +272,6 @@ search:
 - [fn_ordine_riga_componenti_init](manual/fn_ordine_riga_componenti_init.md)
 - [fn_ordine_riga_componenti_preview](manual/fn_ordine_riga_componenti_preview.md)
 - [fn_ordine_riga_qta_riconsegna](manual/fn_ordine_riga_qta_riconsegna.md) — (rev 2026-07-26)
-- [fn_parametri_importo_riga](manual/fn_parametri_importo_riga.md)
 - [fn_partite_merce](manual/fn_partite_merce.md) — `vendite.fn_partite_merce` è **il conto della merce** — lo stesso di [`vw_partite_merce`](/dbzero/vendite/views/vw_partite_merce), che ne è la proiezione senza filtro — calcolato **per i documenti che si chiedono**, non per tutti.
 - [fn_popola_fatture_rettifiche](manual/fn_popola_fatture_rettifiche.md) — (rev 2026-08-18)
 - [fn_porta_reset_lotto_aperta](manual/fn_porta_reset_lotto_aperta.md) — Risponde a una domanda sola: **la porta del reset del lotto è aperta per chi sta scrivendo su questa tabella?** La leggono le sette funzioni di trigger che la pulizia di un lotto attraversa.
@@ -282,7 +282,7 @@ search:
 - [fn_preventivo_proietta_stato_smistamento](manual/fn_preventivo_proietta_stato_smistamento.md) — Lo stato di un preventivo accettato dice **se è stato smistato**. Ogni riga va da una parte sola: la merce nell'ordine, i servizi in commessa.
 - [fn_preventivo_riga_componenti_init](manual/fn_preventivo_riga_componenti_init.md)
 - [fn_preventivo_riga_componenti_preview](manual/fn_preventivo_riga_componenti_preview.md)
-- [fn_prezzi_legame_fuori_perimetro_conta](manual/fn_prezzi_legame_fuori_perimetro_conta.md) — Quanti prezzi bundle di un legame di distinta vanno oltre una data di fine **in listini che chi agisce non vede**. È il complemento di `vendite.fn_prezzi_legame_oltre_la_fine`, che rende i prezzi nel perimetro.
+- [fn_prezzi_legame_fuori_perimetro_conta](manual/fn_prezzi_legame_fuori_perimetro_conta.md) — Quanti prezzi bundle di un legame di distinta vanno oltre una data di fine **in listini che chi agisce non legge**. È il complemento di `vendite.fn_prezzi_legame_oltre_la_fine`, e si calcola per differenza: tutti i prezzi, meno quelli che lei rende. Chi legge che cosa si decide quindi in un posto solo. Al `SUPER_ADMIN`, che li legge tutti, risponde zero.
 - [fn_prezzi_legame_oltre_la_fine](manual/fn_prezzi_legame_oltre_la_fine.md) — Dice **quali prezzi bundle di un legame di distinta vanno oltre una data di fine**, cioè quelli che una chiusura del legame a quella data tocca, e che cosa ne fa la chiusura. Lo leggono la check e il guard della distinta, il verbo di chiusura e la finestra di conferma.
 - [fn_prezzo_listino_a_periodicita](manual/fn_prezzo_listino_a_periodicita.md)
 - [fn_programma_chiusura_versione_listino](manual/fn_programma_chiusura_versione_listino.md)
@@ -330,7 +330,7 @@ search:
 - [fn_saldo_sorgente_fondo](manual/fn_saldo_sorgente_fondo.md) — Risponde a una domanda sola: **«quanto regge ancora questa fattura sorgente, tolto ciò che questo fondo le ha già dato?»**
 - [fn_segna_esito_gruppo_lotto](manual/fn_segna_esito_gruppo_lotto.md) — (latest review 2026-09-08)
 - [fn_select_attivita_fatturabili](manual/fn_select_attivita_fatturabili.md) — La funzione **`vendite.fn_select_attivita_fatturabili()`** seleziona le righe **eleggibili** per la fatturazione e, se richiesto, le **locka** in modo atomico.
-- [fn_set_arrotondamento_scope](manual/fn_set_arrotondamento_scope.md) — (latest review 10-02-2026)   La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert) il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
+- [fn_set_arrotondamento_scope](manual/fn_set_arrotondamento_scope.md) — La funzione **`vendite.fn_set_arrotondamento_scope()`** imposta (upsert) il **saldo tecnico** degli arrotondamenti per l'ambito di fatturazione.
 - [fn_set_runtime_task_run_esito](manual/fn_set_runtime_task_run_esito.md) — Helper condiviso per applicare l'esito runtime di un task-run nei domini `LOTTO` e `ATTIVITA_FATTURABILI`.
 - [fn_situazione_merce_ordine](manual/fn_situazione_merce_ordine.md) — (latest review 2026-11-03)
 - [fn_snapshot_fattura_lotto](manual/fn_snapshot_fattura_lotto.md) — (latest review 26-12-2026)

@@ -21,9 +21,15 @@
 //    conferma. Se nel frattempo i prezzi sono spariti si legge ZERO, e la
 //    conferma ripete SENZA dichiarazione: il legame senza prezzi il DB lo
 //    chiude al primo colpo.
-// ⛔ Arrivano solo i prezzi che chi agisce vede (dal 2026-12-26). Quelli di
-//    un'altra azienda fermano la chiusura con `E_MODIFICA_RISERVATA_AMMINISTRATORE`,
-//    senza dire che ci sono (architettura-permessi-e-autorizzazioni §6.5).
+// ⛔ A un operatore arrivano solo i prezzi della sua azienda (dal 2026-12-26).
+//    Quelli di un'altra fermano la chiusura con
+//    `E_MODIFICA_RISERVATA_AMMINISTRATORE`, senza dire che ci sono
+//    (architettura-permessi-e-autorizzazioni §6.5).
+// ⭐ Al `SUPER_ADMIN` arrivano i prezzi di TUTTE le aziende, anche con
+//    un'azienda di lavoro scelta: la distinta e' comune, e il legame lo chiude
+//    lui (D-MC-4 di brief-db-be-fe-messaggi-cross-azienda). Per questo ogni
+//    riga dice l'azienda del suo listino: il codice del listino non basta a
+//    distinguerle. Il numero dichiarato le conta tutte, come il verbo.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Message from 'primevue/message'
@@ -71,10 +77,11 @@ watch(() => props.domanda, async (domanda) => {
 const righe = computed(() => dati.value?.righe ?? [])
 const senzaPrezzi = computed(() => dati.value != null && dati.value.prezzi === 0)
 
-// Scopo: la riga di un prezzo: listino e versione (con lo stato), periodo,
-//        prezzo del componente e quanto pesa su un kit.
+// Scopo: la riga di un prezzo: l'azienda del listino, listino e versione (con
+//        lo stato), periodo, prezzo del componente e quanto pesa su un kit.
 function descrizione(r) {
   return t('catalogo.chiusura_prezzi.riga', {
+    emittente: r.emittente_ragione_sociale,
     listino: r.listino_codice,
     versione: r.codice_versione,
     stato: etichettaStatoVersioneListino(t, te, r.stato_visibile),

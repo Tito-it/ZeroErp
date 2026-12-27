@@ -20,8 +20,15 @@
 //    ma il frontend resta cieco ai codici: un gesto rifiutato dice che ciò che
 //    l'operatore aveva davanti non vale più come base della conferma, quindi
 //    la domanda si rifà e la conferma si chiede di nuovo. Fa eccezione il
-//    rifiuto che nomina un campo (`campiErrati`: il motivo): lì la situazione
-//    non è cambiata, e il dialog del motivo resta aperto.
+//    rifiuto sul MOTIVO (`campiErrati`): lì la situazione non è cambiata, e il
+//    dialog del motivo resta aperto.
+// ⚠️ Solo il motivo, non «un campo qualsiasi»: anche la dichiarazione mancante
+//    nomina il suo, ma dice che un PDF è uscito DOPO la domanda. Si rilegge, e
+//    la rilettura mostra la casella.
+//
+// ⭐ LA DICHIARAZIONE SULLE COPIE (D-RF-6): con un PDF uscito non si conferma
+//    finché l'operatore non dichiara che nessun cliente ne ha più una copia. Vale
+//    per l'insieme che ha davanti: a ogni lettura dell'insieme si azzera.
 //
 // ⚠️ `numero_da` che parte col gesto è quello dell'INSIEME, non quello del
 //    punto cliccato: a metà di un lotto il database scende al suo primo
@@ -29,6 +36,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
 import Message from 'primevue/message'
 import Tag from 'primevue/tag'
 
@@ -38,12 +46,13 @@ import { useActionPermission } from '../../core/composables/useActionPermission'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
+import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { displayDate } from '../../core/utils/date'
 import { formatCurrency, formatFatturaNumero } from '../../core/utils/format'
 import { labelOrCode } from '../../core/utils/i18nLabel'
 import { getRecuperoInsieme, getRecuperoPunti, recuperaNumeri } from '../api/recuperoNumeri'
-import { AZIONE_RECUPERA_NUMERI_FATTURE } from '../constants'
+import { AVVISO_RECUPERO_PDF_USCITO, AZIONE_RECUPERA_NUMERI_FATTURE } from '../constants'
 import { etichettaContatore as nomeContatore } from '../etichettaContatore'
 
 const props = defineProps({
@@ -73,6 +82,7 @@ const testata = ref(null)
 const punti = ref([])
 const insieme = ref(null)
 const motivoVisibile = ref(false)
+const dichiarata = ref(false)
 // La domanda è stata rifatta dopo un rifiuto: si dice, e si riconferma.
 const riletto = ref(false)
 
@@ -80,8 +90,12 @@ const contatore = computed(() => ({ anno: props.anno, serie: props.serie || '' }
 
 // Solo chi ha l'azione, e non in sola lettura, vede il pulsante che libera.
 const puoAgire = computed(() => puoRecuperare.value && !isReadonly.value)
+const serveDichiarazione = computed(() =>
+  (insieme.value?.avvisi ?? []).some((a) => a.avviso === AVVISO_RECUPERO_PDF_USCITO),
+)
 const confermabile = computed(() =>
-  Boolean(insieme.value?.liberabile) && !leggendoInsieme.value && !leggendoPunti.value,
+  Boolean(insieme.value?.liberabile) && !leggendoInsieme.value && !leggendoPunti.value
+  && (!serveDichiarazione.value || dichiarata.value),
 )
 
 const titolo = computed(() =>
@@ -130,6 +144,7 @@ async function caricaPunti() {
 async function scegli(numeroDa) {
   const mia = fvInsieme.tag()
   insieme.value = null
+  dichiarata.value = false
   const res = await leggiInsieme(
     () => getRecuperoInsieme(props.registroId, { ...contatore.value, numero_da: numeroDa }),
     { silent: true },
@@ -161,6 +176,7 @@ async function conferma(motivo) {
     numero_da: insieme.value.numero_da,
     motivo,
     fatture_attese: insieme.value.fatture_ids,
+    dichiarata_nessuna_copia: serveDichiarazione.value && dichiarata.value,
   }
   const res = await esegui(
     () => gesto.invia(corpo, (config) => recuperaNumeri(props.registroId, corpo, config)),
@@ -175,8 +191,8 @@ async function conferma(motivo) {
     emit('update:visible', false)
     return
   }
-  // Il rifiuto nomina un campo: si corregge lì, niente è cambiato.
-  if (campiErrati.value.length) return
+  // Il rifiuto è sul motivo: si corregge lì, niente è cambiato.
+  if (campiErrati.value.includes('motivo')) return
   motivoVisibile.value = false
   await rileggi()
 }
@@ -190,6 +206,7 @@ watch(
     testata.value = null
     punti.value = []
     insieme.value = null
+    dichiarata.value = false
     riletto.value = false
     motivoVisibile.value = false
     gesto.azzera()
@@ -197,10 +214,18 @@ watch(
   },
   { immediate: true },
 )
+
+// D-14: uscire con la dichiarazione segnata chiede (AppDialog `conferma-uscita`).
+// Conta solo mentre serve: senza la casella a video non c'è niente da perdere.
+const fotografia = useFotografiaDialog(
+  () => ({ dichiarata: serveDichiarazione.value && dichiarata.value }),
+  { visibile: () => props.visible },
+)
 </script>
 
 <template>
   <AppDialog
+    :conferma-uscita="fotografia.chiudiConConferma"
     :visible="visible"
     :header="titolo"
     width="lg"
@@ -294,6 +319,17 @@ watch(
       >
         {{ fraseAvviso(a) }}
       </Message>
+      <!-- Solo a chi può liberare i numeri: agli altri non serve dichiarare. -->
+      <div
+        v-if="serveDichiarazione && insieme.liberabile && puoAgire"
+        class="form-field form-field-inline"
+        data-test="dichiarazione"
+      >
+        <Checkbox v-model="dichiarata" binary input-id="recupero-nessuna-copia" :disabled="recuperando" />
+        <label for="recupero-nessuna-copia">
+          {{ t('amministrazione.registri_numerazione.recupero.dichiara_nessuna_copia') }}
+        </label>
+      </div>
 
       <h5>{{ t('amministrazione.registri_numerazione.sezione_contatori') }}</h5>
       <table class="app-mini-table" data-test="contatori">

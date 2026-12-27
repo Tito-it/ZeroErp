@@ -34,13 +34,11 @@
 --   di D7: prima tipo documento ed emittente si leggevano dall'ultimo lotto
 --   del DB).
 --
--- ⛔ QUELLO CHE QUESTO FILE NON PROVA, E VA DETTO: il TRASCINAMENTO positivo —
---   escludere un documento la cui bozza copre anche altri, e vedere gli altri
---   tornare a PENDING. Richiede fatture, righe, attivita' fatturabili e
---   commesse: una fixture piu' grande della cosa da provare. Il test 16 copre
---   il verso costruibile (senza bozza non si trascina nessuno); il verso
---   positivo e' stato collaudato sul database vero in transazione annullata
---   (brief §9-bis) ed e' un debito dichiarato.
+-- ⚠️ Il TRASCINAMENTO positivo — escludere un documento la cui bozza copre anche
+--   altri, e vedere gli altri tornare a PENDING — non e' qui: lo provano i test
+--   21-23 di vendite/test-annulla-lotto-dopo-recupero-v1, che hanno gia' fatture,
+--   righe e attivita'. Il test 17 copre l'altro verso: senza bozza non si
+--   trascina nessuno.
 -- ------------------------------------------------------------
 
 BEGIN;

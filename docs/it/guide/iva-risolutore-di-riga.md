@@ -1,6 +1,6 @@
 # Guida — Il risolutore IVA di riga
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori backend/frontend, DBA.
 >
@@ -223,6 +223,23 @@ sconto va al titolo per intero. Nel registro: +600 e −100, cioè 500 consumati
 * Per questo il risolutore, nel consumo, non guarda il residuo: una riga negativa
   più in basso può restituire capienza a quelle prima, e solo chi vede tutta la
   fattura lo sa.
+
+### ⭐ Ogni metà vale esattamente la sua quota
+
+La riga spezzata tiene il suo prezzo e divide la quantità. Se il prezzo unitario è alto (da circa 10.000 in su) i
+sei decimali della quantità non bastano a dire un centesimo: allora si corregge di poco il **prezzo** della metà che
+non torna, così l'importo in fattura è quello scritto nel registro.
+
+* Esempio: 10 pezzi da 250.000, coperti 1.000.000,01. La fattura esce con 4 pezzi a 250.000,0025 al titolo e 6 a
+  249.999,998333 all'ordinaria.
+* Più la quota coperta è piccola, più il prezzo si può spostare. La riga ricorda il prezzo **concordato**, e la nota
+  di credito che ne rende una parte usa quello. Se la rende per intero usa il prezzo della riga, così l'importo torna.
+
+### ⭐ Il reso di una riga spezzata va su tutte e due le metà
+
+I pezzi non si distinguono: se ne tornano 5 su 10, e 4 erano al titolo, la nota di credito ne rende 2 con l'IVA del
+titolo e 3 all'ordinaria, la stessa proporzione della fattura. Ogni metà è una riga della nota, con la riga di fattura
+che rettifica, e solo la prima restituisce plafond. Quando tornano tutti i pezzi, le due metà si chiudono esatte.
 
 ### ⭐ La nota di credito restituisce il plafond
 

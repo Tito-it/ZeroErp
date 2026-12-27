@@ -12,6 +12,10 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-27, dopo (chiuso `brief-db-be-residui-fattura-numerata`: passa qui il suo collaudo a video).
+>
+> Ultima revisione: 2026-12-27 (chiuso `brief-db-revisione-script`: i suoi quattro residui di classe C passano qui).
+>
 > Ultima revisione: 2026-12-25 (dei residui dei presidi si chiude la postura in sola lettura di `dbops.presidi`: passa
 > all'archivio; resta D-4); 2026-12-24 (dei residui di `brief-db-revisione-magazzino` si chiude la voce dei COMMENT con la
 > marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*`: passa all'archivio; ne restano tre); il
@@ -82,7 +86,9 @@
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
 - **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [Tid, poi BE/FE] (dalla chiusura, 2026-12-12,
   §0 «La chiusura»): **D-M6** (il negozio: chi lo vede, a che cosa si lega la ricevuta) resta in
-  `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
+  `work-in-progress/analisi-modello-area-clienti.md` §7. Chi lo vede è deciso (Tid, 2026-12-27, D-N1 in
+  `work-in-progress/analisi-negozio-area-clienti.md` §2, dove sta tutto il negozio dallo scorporo dello stesso
+  giorno); la ricevuta resta aperta, fuori dal pilota; il **collaudo a
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
   I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
   2026-12-14 (archivio del registro).
@@ -509,8 +515,8 @@
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
   §3.4). La fattura numerata e non inviata non è qui: il recupero dei numeri è
   chiuso (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`), e così la strada A
-  (`work-done/2026/brief-db-be-correzione-fattura-numerata.md`); i residui stanno in
-  `work-in-progress/brief-db-be-residui-fattura-numerata.md`. Restano due decisioni di Tid:
+  (`work-done/2026/brief-db-be-correzione-fattura-numerata.md`); i loro residui sono
+  chiusi in `work-done/2026/brief-db-be-residui-fattura-numerata.md`. Restano due decisioni di Tid:
   - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
     abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
     vanno presidiate, e come;
@@ -529,6 +535,30 @@
     del lotto G; il job vero (`send_pending_emails`) che chiude l'esito di una mail di reparto;
   - **la mail proposta dopo l'emissione non ha un test suo in quattro drawer** [FE] (§7-septies): `EmailDopoEmissione`
     è provato nel suo spec e nel drawer del preventivo; offerta, contratto, ordine e bolla no.
+
+- **Residui di `work-done/2026/brief-db-revisione-script.md`** [DB] (ereditati il 2026-12-27 dalla chiusura; tutti di classe C:
+  si fanno quando un lavoro tocca quell'oggetto. Le azioni dei documenti di vendita stanno in
+  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` §8-bis):
+  - **il rapporto di lavoro in corso alla data operativa** (A1-1, §3.3): la stessa condizione in `script.fn_veste_utilizzabile`
+    e in `script.fn_get_uo_id_for_user`, che la ripete per la veste tecnica. Un building block comune;
+  - **la sorgente di una tabella** (C1-1, §3.3): `script.trgfn_doc_stato_iniziale`, `script.trgfn_doc_stato_solo_dal_verbo` e
+    `script.trgfn_doc_guard_emittente_ba` cercano in `config.sorgenti` la riga della propria tabella, ma `target_table` non è
+    unica. Il building block aspetta che si decida il suo modello;
+  - **la grammatica della segment key non sta in nessuna guida** (§8.2), solo nella pagina di `script.fn_segment_key`;
+  - **presidi deboli** (§8.3): il caso 25 del pgTAP del prezzo in attesa sui contratti si salta quando manca un componente in
+    attesa; `script.fn_sorgente_provenienza` e `script.fn_get_catasto_source_by_istanza` non hanno un pgTAP proprio.
+
+- **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`** [Tid] (ereditati il 2026-12-27 dalla chiusura): il collaudo a
+  video. Il codice è provato dai test, non a schermo:
+  - **le testate uscite dal lotto** (§2.2): nella lista delle fatture non si vedono, l'interruttore «Mostra uscite dal lotto» dice quante
+    sono e le mostra col segno; l'export segue la videata;
+  - **«escludi dal giro»** su una fattura recuperata e già stampata (§1.2): il messaggio dice quante fatture sono uscite vuote;
+  - **la voce «Arrotondamento»** e il totale a pagare nella scheda della fattura (§4.8);
+  - **il reso di una riga spezzata dal plafond** (§9.2, 4c-2): la nota rende tutte le parti, al loro prezzo se il reso è intero, a
+    quello concordato se è parziale;
+  - **il recupero con un PDF già uscito** (§9.2, 6b): la casella della dichiarazione, e la conferma spenta finché non è segnata.
+
+  ⚠️ Nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA` (parte dello sviluppo SDI).
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

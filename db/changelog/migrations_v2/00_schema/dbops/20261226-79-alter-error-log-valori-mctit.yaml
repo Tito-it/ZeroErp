@@ -1,0 +1,58 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# dbops.error_log: la riga conserva i valori del messaggio
+#   Brief: brief-db-revisione-script §5.8, Q-S-17 (Tid, 2026-12-20; D-VR-1, 2026-12-26).
+#
+# PERCHE'
+#   Il registro conserva l'id del messaggio e non la frase: la frase si ricompone alla
+#   lettura, nella lingua di chi legge. Senza i valori non si puo' ricomporre, e chi
+#   consulta vede i segnaposto. Una colonna sua, e non una chiave del contesto: il contesto
+#   lo scrive chi solleva, e una chiave aggiunta potrebbe scontrarsi con una delle sue.
+#
+# NULL e elenco vuoto dicono due cose diverse: la riga nata prima della colonna, di cui i
+#   valori non si sanno, e l'errore senza valori. Quindi niente DEFAULT e niente bonifica.
+# I privilegi stanno sulla tabella intera (zeroerp_app, zeroerp_log): nessun GRANT.
+# La colonna la scrive 20261226-84.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/dbops/20261226-79-alter-error-log-valori-mctit.yaml
+
+  - changeSet:
+      id: 20261226-79-alter-error-log-valori
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.error_log.valori: i valori passati per comporre il messaggio. Brief: brief-db-
+        revisione-script §5.8 (Q-S-17, D-VR-1).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_attribute
+              WHERE attrelid = to_regclass('dbops.error_log') AND attname = 'valori' AND NOT attisdropped
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.error_log ADD COLUMN valori text[];
+
+              COMMENT ON COLUMN dbops.error_log.valori IS
+                  'I valori che riempiono i segnaposto del messaggio, nell''ordine della frase: con script.fn_messaggio_errore_composto se ne ricompone il testo nella lingua di chi legge. Elenco vuoto = errore senza valori; NULL = riga registrata senza questa informazione. Per un codice fuori catalogo la riga punta a E_MESSAGGIO_NON_DEFINITO, e il primo valore e'' il codice originale.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE dbops.error_log DROP COLUMN IF EXISTS valori;

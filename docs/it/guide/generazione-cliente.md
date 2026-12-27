@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -44,6 +44,8 @@
 > * [anagrafiche.trgfn_istanze_utilities_guard_pdp_con_cliente](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_pdp_con_cliente) — il trigger che lo chiede
 > * [anagrafiche.trgfn_istanze_utilities_guard_clienti_chiave](/dbzero/anagrafiche/funzioni/trgfn_istanze_utilities_guard_clienti_chiave) — l'istanza che entra o esce dalle fittizie porta i suoi clienti dentro o fuori dalla regola del cliente manuale
 > * [anagrafiche.fn_guard_istanza_fittizia_una_utility](/dbzero/anagrafiche/funzioni/fn_guard_istanza_fittizia_una_utility) — un'istanza fittizia ha una utility sola: dal billing account che nasce e dall'istanza che diventa fittizia
+> * [anagrafiche.fn_guard_istanza_conto_gia_presente](/dbzero/anagrafiche/funzioni/fn_guard_istanza_conto_gia_presente) — un'istanza ha un solo billing account per utility
+> * [anagrafiche.fn_guard_pdp_libero_nel_periodo](/dbzero/anagrafiche/funzioni/fn_guard_pdp_libero_nel_periodo) — un punto di prelievo ha un solo cliente alla volta
 > * [script.fn_disdetta_cliente](/dbzero/script/funzioni/fn_disdetta_cliente) — la cessazione senza subentro
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato a un'azienda
 > * [anagrafiche.trgfn_billing_account_guard_normalize](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_normalize) — il padre del billing account
@@ -359,7 +361,7 @@ Per il flusso completo dei trigger di clonazione e tutti i dettagli: [Il catasto
 
 ### Regola fondamentale: un cliente per PDP in ogni giorno
 
-Su ciascun PDP i periodi dei clienti non si sovrappongono: in un dato giorno il PDP ha **al massimo un cliente**. Lo impone il vincolo di esclusione `ex_clienti_no_overlap_stesso_pdp` su `(pdp_id, periodo)`. Un cliente annullato non ha periodo, e non conta.
+Su ciascun PDP i periodi dei clienti non si sovrappongono: in un dato giorno il PDP ha **al massimo un cliente**. Lo dice [`fn_guard_pdp_libero_nel_periodo`](/dbzero/anagrafiche/funzioni/fn_guard_pdp_libero_nel_periodo) (`E_PDP_OCCUPATO`, col conto del cliente che c'è; il motivo generico se è di un'altra azienda), e lo garantisce il vincolo di esclusione `ex_clienti_no_overlap_stesso_pdp` su `(pdp_id, periodo)`. Un cliente annullato non ha periodo, e non conta.
 
 **Attenzione**: il vincolo opera **per PDP**, non per indirizzo. Sullo stesso indirizzo possono coesistere clienti attivi di utility diverse. Esempio: un appartamento puo avere contemporaneamente un cliente GAS attivo e un cliente ENERGIA attivo, perche sono due PDP distinti.
 
@@ -588,6 +590,7 @@ rifiutata prima di ogni altro trigger (`E_BA_NON_SI_CANCELLA`).
 | [`trgfn_billing_account_guard_albero_reseller`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_albero_reseller) (`trg_billing_account_z95_guard_albero_reseller_ins_upd`) | AFTER INSERT, UPDATE OF `parent_account_id`, `reseller_id` | Padre e figli con lo stesso reseller, nei due versi (`E_ALBERO_RESELLER_MISTO`) |
 | [`trgfn_guard_ba_reseller_azienda`](/dbzero/anagrafiche/funzioni/trgfn_guard_ba_reseller_azienda) (`trg_billing_account_z96_guard_reseller_azienda_ins_upd`, e sul collegamento d'azienda `trg_emittenti_fiscali_billing_account_z96_reseller_azienda_iu`) | AFTER INSERT, UPDATE OF `reseller_id`, alla conferma; sul collegamento, al cambio d'azienda | Il reseller è dell'azienda del BA (`E_BA_RESELLER_ALTRA_AZIENDA`) |
 | [`trgfn_billing_account_guard_fittizia_una_utility`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_fittizia_una_utility) (`trg_billing_account_z95_guard_fittizia_una_utility_ins`) | AFTER INSERT | Su un'istanza fittizia non nasce il billing account di una seconda utility (`E_ISTANZA_FITTIZIA_PIU_UTILITY`) |
+| [`trgfn_billing_account_guard_conto_gia_presente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_conto_gia_presente) (`trg_billing_account_a20_guard_un_conto_per_utility_ins`) | BEFORE INSERT, dopo la coerenza del soggetto | Un'istanza ha un solo BA per utility (`E_ISTANZA_CONTO_GIA_PRESENTE`, col codice di quello da indicare) |
 | [`trgfn_billing_account_guard_istanza_emittente`](/dbzero/anagrafiche/funzioni/trgfn_billing_account_guard_istanza_emittente) | AFTER INSERT | I BA di un'istanza sono di un solo emittente (`E_ISTANZA_EMITTENTI_DIVERSI`) |
 
 #### Sul collegamento all'azienda (`anagrafiche.emittenti_fiscali_billing_account`)
@@ -609,6 +612,7 @@ Dei trigger del collegamento, quello che tocca i clienti:
 | [`trgfn_clienti_sync_pdp`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_pdp) | BEFORE INSERT/UPDATE | Copia `pdp_id` dall'istanza |
 | [`trgfn_clienti_sync_utility_from_ba`](/dbzero/anagrafiche/funzioni/trgfn_clienti_sync_utility_from_ba) | BEFORE INSERT/UPDATE | Ruolo e utility dal BA (via [`script.fn_cliente_dal_billing_account`](/dbzero/script/funzioni/fn_cliente_dal_billing_account)); PDP obbligatorio se la utility lo richiede, e della stessa utility |
 | [`trgfn_clienti_guard_pdp_in_servizio`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_in_servizio) | BEFORE INSERT/UPDATE (fase z20, dopo `sync_pdp`) | Il cliente non nasce, non cambia PDP e non si attiva su un PDP staccato o dismesso (`E_PDP_FUORI_SERVIZIO`) |
+| [`trgfn_clienti_guard_pdp_libero`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_pdp_libero) | BEFORE INSERT/UPDATE (fase z30, dopo il PDP in servizio) | Il cliente non nasce, non cambia PDP e non cambia periodo su un PDP che un altro cliente occupa in quei giorni (`E_PDP_OCCUPATO`) |
 | [`trgfn_clienti_ricalcola_catena_istanze`](/dbzero/anagrafiche/funzioni/trgfn_clienti_ricalcola_catena_istanze) | AFTER INSERT; AFTER UPDATE se cambiano data di attivazione o stato; AFTER DELETE | Ricalcola la catena dei subentri a cui il cliente appartiene (sotto, «Catena trigger del subentro»). Non scatta sul PDP: è la copia di quello dell'istanza, e lo ricalcola il trigger dell'istanza |
 | `dbops.trgfn_child_requires_active_parent` | AFTER INSERT/UPDATE, alla conferma | Il PDP e il termine di pagamento del cliente sono attivi |
 | [`trgfn_clienti_guard_chiave_unica`](/dbzero/anagrafiche/funzioni/trgfn_clienti_guard_chiave_unica) | AFTER INSERT/UPDATE, alla conferma | Un cliente manuale per soggetto, servizio e azienda (`E_CLIENTE_STESSA_CHIAVE`) |

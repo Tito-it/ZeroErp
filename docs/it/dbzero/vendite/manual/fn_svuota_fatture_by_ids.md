@@ -39,6 +39,10 @@ legami fra loro si giudicano sul gruppo intero.
 
 ### Chi la chiama
 
+Le fatture si bloccano per prime, poi l'ambito dell'arrotondamento: lo stesso ordine del ricalcolo dei totali, così
+un ricalcolo in corso finisce prima che se ne legga il contributo. Dal saldo esce il contributo intero, precedente
+più attuale.
+
 È **riservata al proprietario**: l'applicazione non la può eseguire. Non chiede permessi e non guarda il
 perimetro: ci arriva solo chi è già passato da un verbo. Accende la porta del reset mentre lavora e la spegne
 prima di uscire.

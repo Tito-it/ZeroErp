@@ -1,0 +1,111 @@
+# Brief DB + BE/FE — Le azioni dei documenti di vendita: un contratto solo, e due richieste ereditate
+
+## ✅ Chiuso e archiviato — 2026-12-27
+
+**Riparte: nessuno, da qui.** Le due richieste ereditate sono fatte, DB e BE/FE. Il cantiere delle otto funzioni è in
+[brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) §8-bis (Tid, 2026-12-27).
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | team BE/FE | ✅ La ristampa del lotto inviato (2026-12-27) | §1.1, §1.3 | — |
+| 2 | team BE/FE | ✅ La consultazione degli errori mostra la frase composta e i valori (2026-12-27) | §1.2, §1.3 | — |
+| 3 | Tid | ✅ Le scelte D-CV-1 … D-CV-3 (2026-12-27) | brief acquisti, §8-bis.2 | — |
+| 4 | — | Il building block e le otto funzioni: spostato (2026-12-27) | brief acquisti, §8-bis | — |
+| 5 | — | I lettori del contratto nuovo: spostato (2026-12-27) | brief acquisti, §8-bis.3 | — |
+| 6 | sessione DB, poi Tid | ✅ Tre descrizioni di seed rimaste indietro: applicate, test verdi, doc rigenerata (Tid, 2026-12-27) | §1.4 | — |
+| 7 | team BE | ✅ Policy e ripieghi dei messaggi allineati (2026-12-27) | §1.4 | — |
+| 8 | sessione DB | ✅ Archiviazione, chiesta da Tid, che segue la CI (2026-12-27) | — | — |
+
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** niente.
+
+> **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-27. **A chi:** Tid, team DB, team BE/FE.
+> **Origine:** la chiusura di [brief-db-revisione-script](brief-db-revisione-script.md): Q-S-4 (accolta da Tid il 2026-12-20 come
+> cantiere a sé, in un brief nuovo alla chiusura) e le due richieste al BE/FE che quel brief lascia aperte (C1-3 e Q-S-17).
+> **Brief vicini:** [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) porta il cantiere delle
+> azioni dei documenti, con le guide da verificare (§8-bis).
+
+## 1. Le due richieste ereditate
+
+### 1.1 La ristampa del lotto inviato (C1-3)
+
+**La decisione** (Tid, 2026-12-26): la ristampa massiva resta anche sul lotto `INVIATA`, che ha le stesse fatture numerate del
+`DEFINITIVA`. Il DB è applicato (`20261226-95`, `-96`): la regola sta in `script.fn_lotto_ristampabile(stato_doc_fiscale_id)`.
+⚠️ Finché il BE non segue, sul lotto inviato il pulsante del dettaglio compare e il servizio rifiuta con
+`E_LOTTO_NON_RISTAMPABILE`.
+
+1. `backend/apps/vendite/db/vendite_repository.py`: `ristampabile` della lista da
+   `script.fn_lotto_ristampabile(fl.stato_doc_fiscale_id)`, al posto del confronto con `STATO_DEFINITIVA`;
+2. `backend/apps/vendite/services/pipeline_service.py`, `ristampa_lotto`: il rifiuto dallo stesso predicato, non da
+   `_get_lotto_in_stato(DEFINITIVA)`; restano la visibilità del lotto (404) e il codice `E_LOTTO_NON_RISTAMPABILE`;
+3. i test `test_lotto_azioni_permesse_db.py` (il 5 oggi si aspetta la sola `DEFINITIVA`) e
+   `test_numerazione_esiti_service.py`; la descrizione di `ApiFatturazioneRistampaLotto` in `views.py`;
+4. frontend: niente nella logica, legge già `ristampabile` e le azioni del dettaglio.
+
+### 1.2 La consultazione degli errori (Q-S-17)
+
+Il registro degli errori conserva i **valori**, e la frase si compone alla lettura, nella lingua di chi legge. Il DB è applicato
+(`20261226-79 … -84`). Senza queste modifiche la consultazione resta com'è, coi `%s` a video.
+
+1. `backend/apps/core/db/dbops_repository.py`, `list_error_logs`: `messaggio`, `causa` e `soluzione` vengono da
+   `script.fn_messaggio_errore_composto(m.codice, e.valori)`, in `CROSS JOIN LATERAL`, e si aggiunge `e.valori`. La lingua è
+   quella di sessione, che il middleware imposta già. ⚠️ La funzione si aggancia **dopo** la paginazione (la pagina in una
+   sottoquery con `ORDER BY` e `LIMIT`, poi il `LATERAL`, poi lo stesso `ORDER BY`): agganciata prima, il conteggio la
+   eseguirebbe su tutto il registro. Filtri, conteggio di ripiego e `codice` restano com'erano;
+2. `backend/apps/core/types.py`, `ErrorLogRow`: `valori`, un elenco di testi o `None`;
+3. i test `test_dbops_error_log_repository.py` e `test_error_log_api.py`; la pagina
+   `docs/it/backend/amm-software/manual/api_error_log.md`;
+4. `frontend/src/amministrazione/components/ErrorLogDettaglioDrawer.vue`: i valori **sempre** accanto alla frase, con `None`
+   («non registrati») distinto dall'elenco vuoto («nessuno»); le chiavi in `it.json` e `en.json`;
+5. l'export passa da `list_error_logs` e segue da sé; decidere se il file porta anche i valori (deciso di no, §1.4);
+6. niente su `error_manager.py`: continua a passare un elenco vuoto;
+7. solo commenti: `apps/core/db/presidi_repository.py` e `apps/core/middleware/user_language_middleware.py` citano
+   `fn_get_messaggio` come sede della lingua. La sede è `script.fn_messaggio_errore_riga`.
+
+### 1.3 Che cosa è stato fatto (BE/FE, 2026-12-27)
+
+* **Ristampa.** `ristampabile` della riga di lotto viene da `script.fn_lotto_ristampabile`, e `ristampa_lotto` accetta o rifiuta
+  leggendo quel campo: una lettura sola per il pulsante e per il rifiuto. Il test sul DB vero prova anche il lotto `INVIATA`.
+* **Errori.** Fatti i punti 1-4 e 7. La frase è provata sul DB vero su righe costruite: con un valore, senza valori registrati,
+  con l'elenco vuoto e nella lingua della sessione.
+* **L'export (punto 5): i valori non hanno una colonna loro.** La frase composta li contiene già. Se servisse, la colonna nasce
+  dal seed di `ui.lista_colonna`, quindi dal DB.
+* **Guide:** `Messaggi-di-Errore-e-Generazione-Log` e `fatturazione` erano indietro e sono aggiornate; con loro le tre pagine
+  `docs/it/backend/**/manual/` e il catalogo dei building block.
+* **Al DB, classe C:** tre descrizioni di seed dicono ancora la regola vecchia. In `ui.lista_colonna`, lista 78, `messaggio`
+  («la frase a catalogo»); in `config.codici_errore` e `config.messaggi_errore`, `E_LOTTO_NON_RISTAMPABILE` («lotto non
+  DEFINITIVA», «il lotto non è definitivo»). Dopo il cambio il BE rigenera policy e ripieghi.
+
+### 1.4 Le tre descrizioni di seed (DB, 2026-12-27)
+
+Cambiate nel CSV, senza changeSet: le riallinea il mirror (`linee-guida-sql` §11.2). Applicate da Tid il 2026-12-27, test verdi. Nessun oggetto cambia
+comportamento, sono testi.
+
+| Dove | Riga | Che cosa dice ora |
+| --- | --- | --- |
+| `80_data/sql/ui/lista_colonna.csv` | id 880, lista 78, `messaggio`, colonna `etichetta_estesa` | la frase composta coi suoi valori, nella lingua di chi legge |
+| `80_data/sql/config/codici_errore.csv` | `E_LOTTO_NON_RISTAMPABILE`, colonna `note` | il rifiuto vale per il lotto senza fatture numerate, e nomina `script.fn_lotto_ristampabile` |
+| `80_data/sql/config/messaggi_errore.csv` | `E_LOTTO_NON_RISTAMPABILE`, `it`, colonna `messaggio` | «Il lotto non ha fatture numerate: la ristampa massiva si fa dopo «Rendi definitive».» |
+
+Le due frasi dicono la regola (fatture numerate) e non l'elenco degli stati: restano vere se il vocabolario ne aggiunge uno.
+Controllato dopo l'ultima scrittura: numero dei campi su ogni riga dei tre file, nessun ritorno carrello, una riga cambiata per
+file.
+
+**Al BE:** rigenerare `backend/apps/core/services/error_messages_fallback.py` (porta ancora la frase vecchia di
+`E_LOTTO_NON_RISTAMPABILE`) e `error_policies_generated.py`. Nessun test pgTAP e nessuno script legge i due testi.
+
+✅ **Fatto (BE, 2026-12-27).** Policy rigenerate; la frase nuova è nel ripiego e anche in `ristampa_lotto`
+(`pipeline_service.py`), che portava una copia di quella vecchia. La rigenerazione ha portato anche
+`E_RECUPERO_COPIA_NON_DICHIARATA`, di `brief-db-be-residui-fattura-numerata`: qui ha avuto il solo ripiego.
+
+**Deciso (Tid, 2026-12-27): l'export degli errori non porta una colonna coi valori.** Chiude il punto 5 del §1.2. La frase
+composta li contiene già, e chi indaga un errore li trova separati nel dettaglio a video, con «non registrati» distinto da
+«nessuno». Limite accettato: se il modello della frase cambia dopo l'errore, il file mostra i valori vecchi nella frase nuova.
+Si riapre se il file deve valere da solo, per chi non ha accesso al programma: i valori restano nel registro, quindi la colonna
+si può aggiungere anche dopo.
+
+## 2. Il cantiere delle otto funzioni: spostato
+
+⚠️ Spostato il 2026-12-27 (Tid) in [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) §8-bis, con
+le divergenze, le scelte D-CV-1 … D-CV-3 e il percorso: si fa dopo le tabelle d'acquisto e prima delle loro funzioni. Qui non
+resta niente da fare.

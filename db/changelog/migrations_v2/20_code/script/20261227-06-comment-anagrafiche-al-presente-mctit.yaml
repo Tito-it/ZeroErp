@@ -1,0 +1,81 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# script, le anagrafiche: 7 COMMENT riscritti al presente
+#   Brief: brief-db-revisione-script §5.10, fase 6.
+#
+# Portavano nomi di brief, revisioni, id di changeSet e sigle di decisione, o non dicevano che
+#   cosa fa la funzione. Riletti uno per uno sul corpo: cambia solo il COMMENT.
+#   Corretti: fn_disdetta_cliente (il PDP non cambia), fn_check_codice_fiscale_coerente (i
+#   lettori). fn_norm_via non aveva un COMMENT, fn_indirizzi_obbligatori_mancanti aveva solo
+#   la storia.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261227-06-comment-anagrafiche-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261227-06-comment-anagrafiche-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        7 COMMENT di script, le anagrafiche, descrivono l'oggetto e non la sua storia. Brief: brief-db-
+        revisione-script §5.10 (fase 6).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_check_codice_fiscale_coerente(p_codice_fiscale text, p_cognome text, p_nome text, p_data_nascita date, p_sesso character, p_comune_id integer) IS
+                'Check pura: i motivi per cui un codice fiscale italiano di persona non corrisponde ai dati; [] = coerente. Si confronta solo il dato presente, con le parti attese di script.fn_codice_fiscale_cognome, _nome, _data, _luogo e l''omocodia sciolta (L … V = 0 … 9 nelle posizioni delle cifre). In ordine: E_CF_INCOERENTE_COGNOME, E_CF_INCOERENTE_NOME, E_CF_INCOERENTE_DATA_NASCITA (anno, mese, giorno a meno di 40), E_CF_INCOERENTE_SESSO (giorno oltre 40 = F; solo col sesso M o F), E_CF_INCOERENTE_LUOGO_NASCITA (solo se il codice letto e'' il codice catastale di un comune o di uno stato a catalogo: un comune soppresso non si giudica). Dettaglio: il campo del dato, il codice atteso e quello letto. Valori: il codice fiscale e il dato (il sesso: solo il codice). Un codice che non e'' di sedici lettere e cifre: [] (la forma e'' di script.fn_valida_codice_fiscale). Stato e natura li decide chi chiama: anagrafiche.trgfn_soggetti_guard_cf_coerente, che vale per ogni scrittura del soggetto, e il backend, che avvisa nel form. STABLE, INVOKER.';
+
+              COMMENT ON FUNCTION script.fn_cliente_dal_billing_account(p_billing_account_id bigint, p_soggetto_ruolo_id bigint, p_utility_id integer, p_documento text, p_colonna_ruolo text, p_tx_id uuid, OUT soggetto_ruolo_id bigint, OUT utility_id integer) IS
+                'Building block: il ruolo del cliente e la utility di un documento sono copie di cio'' che dice il suo billing account. Dato il billing account e le due copie proposte (NULL = non detta), rende (soggetto_ruolo_id, utility_id) del billing account: le scrive se mancano, e solleva E_DOC_CLIENTE_DIVERSO_DA_BA se dissentono (valori: documento, «il cliente» o «la utility», codice del billing account; nel contesto campo = p_colonna_ruolo o utility_id). Billing account NULL: rende le copie come sono (documento senza cliente). Non trovato, o invisibile sotto RLS: E_CODICE. Quando chiamarlo lo decide il chiamante: solo alla nascita, o anche al cambio di billing account in bozza. Lo chiamano anagrafiche.trgfn_clienti_sync_utility_from_ba, vendite.trgfn_ordini_normalize e vendite.trgfn_ddt_normalize. La rete sotto sono le chiavi esterne composite verso anagrafiche.billing_account (id, soggetto_ruolo_id, utility_id). VOLATILE perche'' solleva. INVOKER.';
+
+              COMMENT ON FUNCTION script.fn_disdetta_cliente(p_cliente_id bigint, p_data_cessazione date) IS
+                'Verbo: la cessazione di un cliente senza subentro (disdetta). Scrive data_chiusura e lo stato CH, e ritorna l''id del cliente. Da quale stato si chiude lo decide il grafo config.transizioni_stati_cliente, col guard anagrafiche.trgfn_clienti_guard_stato_date; il periodo e lo storico li aggiornano i trigger. Lo stato del PDP non cambia. Il billing account resta per le fatture finali e i conguagli e non si riattiva: chi torna apre una catena nuova. Argomenti mancanti: E_PARAMETRO_INVALIDO; cliente inesistente: E_CLIENTE_NON_TROVATO; data prima dell''attivazione: E_DATA_CESSAZIONE_INVALIDA; stato CH assente dal catalogo: E_CONFIG_MANCANTE. INVOKER.';
+
+              COMMENT ON FUNCTION script.fn_get_ba_id_da_coppia(p_istanza_utility_id bigint, p_utility_id integer) IS
+                'Il billing account della coppia (istanza_utility_id, utility_id): al massimo uno (uq_billing_instance_utility), NULL se la coppia non ne ha. E'' una domanda di fatto, non di permesso. SECURITY DEFINER del proprietario, non di un superuser, search_path bloccato: billing_account e'' sotto RLS, e una lettura dalla policy di una tabella figlia rieseguirebbe per ogni riga la policy del billing account. Il permesso resta a chi chiama: la policy rls_istanze_dati_precontrattuali_ef_whitelist lo chiede a script.fn_scope_ef_perimetro. La legge anche dbops.fn_storico_risolvi_scope. ⚠️ Conta sulla RLS abilitata e non forzata. STABLE, COST 5000.';
+
+              COMMENT ON FUNCTION script.fn_indirizzi_obbligatori_mancanti(p_ambito character varying, p_tipi_presenti integer[]) IS
+                'I tipi di indirizzo obbligatori che a un documento mancano: i codici (config.tipi_indirizzi.codice_interno), in ordine, di cio'' che config.tipi_indirizzi_allowed dichiara attivo e obbligatorio per p_ambito e che non sta in p_tipi_presenti (id dei tipi gia'' sul documento; NULL = nessuno). Array vuoto = non manca niente. p_ambito e'' il codice della sorgente del documento (DDT_VENDITA, FATTURA, …); un ambito senza dichiarazioni non chiede niente. La leggono script.fn_check_ddt_emittibile, vendite.trgfn_fatture_guard_uscita_draft e vendite.fn_snapshot_indirizzi_fattura. Non solleva. STABLE, INVOKER.';
+
+              COMMENT ON FUNCTION script.fn_norm_via(p_topo text, p_via text) IS
+                'La forma normalizzata di una via: il tipo di strada e la denominazione uniti da uno spazio e passati da script.fn_norm_testo. NULL vale vuoto. La scrive config.trgfn_stradario_generale_normalize in config.stradario_generale.indirizzo_normalizzato, dove la cercano le ricerche delle vie. IMMUTABLE.';
+
+              COMMENT ON FUNCTION script.fn_valida_partita_iva(piva text) IS
+                'Validazione formale di una partita IVA italiana: true se sono undici cifre e l''ultima e'' il carattere di controllo delle prime dieci; altrimenti false, anche su NULL. Non toglie spazi ne'' il prefisso IT, e non dice se la partita IVA esiste. La chiama script.fn_validate_cf_piva_it. Non solleva. IMMUTABLE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_check_codice_fiscale_coerente(p_codice_fiscale text, p_cognome text, p_nome text, p_data_nascita date, p_sesso character, p_comune_id integer) IS
+                'Check PURA: i motivi per cui un codice fiscale italiano di persona non corrisponde ai dati; [] = coerente. Si confronta solo il dato presente, con le parti attese di script.fn_codice_fiscale_cognome, _nome, _data, _luogo e l''omocodia sciolta (L … V = 0 … 9 nelle posizioni delle cifre). In ordine: E_CF_INCOERENTE_COGNOME, E_CF_INCOERENTE_NOME, E_CF_INCOERENTE_DATA_NASCITA (anno, mese, giorno a meno di 40), E_CF_INCOERENTE_SESSO (giorno oltre 40 = F; solo col sesso M o F), E_CF_INCOERENTE_LUOGO_NASCITA (solo se il codice letto e'' il codice catastale di un comune o di uno stato a catalogo: un comune soppresso non si giudica). Dettaglio: il campo del dato, il codice atteso e quello letto. Valori: il codice fiscale e il dato (il sesso: solo il codice). Un codice che non e'' di sedici lettere e cifre: [] (la forma e'' di script.fn_valida_codice_fiscale). Stato e natura li decide chi chiama. La leggono anagrafiche.trgfn_soggetti_guard_cf_coerente e il verbo dell''iscrizione.';
+
+              COMMENT ON FUNCTION script.fn_cliente_dal_billing_account(p_billing_account_id bigint, p_soggetto_ruolo_id bigint, p_utility_id integer, p_documento text, p_colonna_ruolo text, p_tx_id uuid, OUT soggetto_ruolo_id bigint, OUT utility_id integer) IS
+                'Building block (2026-10-10, brief-db-esecutivi-ba-coppia §10.2 domanda 2): il ruolo del cliente e la utility di un documento sono COPIE di cio'' che il suo billing account dice. Dato il BA e le due copie proposte (NULL = non detta), rende (soggetto_ruolo_id, utility_id) del BA: le scrive se mancano, E_DOC_CLIENTE_DIVERSO_DA_BA se dissentono (VARIADIC: documento, «il cliente» | «la utility», codice del BA; nel contesto campo = p_colonna_ruolo o utility_id). BA NULL: rende le copie come sono (documento senza cliente). BA non trovato o invisibile sotto RLS: E_CODICE. QUANDO chiamarlo lo decide il chiamante (solo INSERT, o anche il cambio di BA in bozza). Volatile: solleva. Regola del 2: ritira le tre copie in anagrafiche.trgfn_clienti_sync_utility_from_ba, vendite.trgfn_ordini_normalize, vendite.trgfn_ddt_normalize. Rete sotto: le FK composte verso anagrafiche.billing_account (id, soggetto_ruolo_id, utility_id).';
+
+              COMMENT ON FUNCTION script.fn_disdetta_cliente(p_cliente_id bigint, p_data_cessazione date) IS
+                'Cessazione cliente senza subentro (disdetta): data_chiusura e stato CH. Da quale stato si chiude lo decide il grafo config.transizioni_stati_cliente (guard anagrafiche.trgfn_clienti_guard_stato_date: AT, SF, SC; rev 2026-10-14, prima solo AT). I trigger aggiornano periodo, PDP e storico. Il billing account resta per fatture finali e conguagli e non si riattiva: chi torna apre una catena nuova (C-5). Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+
+              COMMENT ON FUNCTION script.fn_get_ba_id_da_coppia(p_istanza_utility_id bigint, p_utility_id integer) IS
+                'Il billing account della coppia (istanza_utility_id, utility_id): al massimo uno (uq_billing_instance_utility), NULL se la coppia non porta a nessun BA. Domanda di FATTO, non di permesso: SECURITY DEFINER del PROPRIETARIO, non di un superuser, perche'' billing_account e'' sotto RLS e una lettura dalla policy di un figlio rieseguirebbe per ogni riga la policy del BA. Il permesso resta a chi chiama: la policy rls_istanze_dati_precontrattuali_ef_whitelist lo chiede a script.fn_scope_ef_perimetro col perimetro calcolato una volta per istruzione (linee-guida-sql §10.3). Dipende dalla RLS non forzata. search_path bloccato. Rev 2026-10-21 (20261021-24, P-3 di brief-db-perimetro-una-volta-famiglie-residue).';
+
+              COMMENT ON FUNCTION script.fn_indirizzi_obbligatori_mancanti(p_ambito character varying, p_tipi_presenti integer[]) IS
+                'Rev 2026-10-20 (20261020-51, brief-db-grammatica-unica-documenti 2d, G-6): p_ambito e'' il codice della sorgente del documento, ancorato a config.tipi_indirizzi_allowed.ambito%TYPE.';
+
+              COMMENT ON FUNCTION script.fn_norm_via(p_topo text, p_via text) IS
+                NULL;
+
+              COMMENT ON FUNCTION script.fn_valida_partita_iva(piva text) IS
+                E'Validazione formale partita IVA italiana. \n  Restituisce TRUE se la partita IVA supera il controllo del carattere finale (check digit),\n   altrimenti FALSE.';

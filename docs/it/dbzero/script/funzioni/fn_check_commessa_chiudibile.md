@@ -83,7 +83,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_commessa_chiudibile(p_commessa_id bigint)
-IS 'Funzione PURA (fn_check_*): motivi ostativi alla chiusura di una commessa. Ritorna [] se chiudibile, altrimenti array di {codice, reason, reason_key, dettaglio}. Motivo unico: esistono righe APPROVATA+NON_EMESSA (codice 559) — quelle che fn_list_commesse_emittibili avrebbe raccolto, e CHIUSA e'' terminale/irreversibile. Speculare al guard di INGRESSO ->PRONTA_FATTURAZIONE (E_COMMESSA_NESSUNA_RIGA_APPROVATA). Rende sicuro l''arco IN_ESECUZIONE->CHIUSA. Sorgente UNICA condivisa da vendite.trgfn_commesse_guard_transizione (solleva) e script.fn_available_actions_commessa (espone enabled/reasons). rev 2026-07-24.';
+IS 'Check pura: i motivi che impediscono di chiudere una commessa; [] se si puo'', altrimenti {codice, reason, reason_key, dettaglio, valori}. Motivo unico, E_COMMESSA_CHIUSURA_CON_RIGHE_PENDENTI: la commessa ha righe approvate e non ancora emesse, che la fatturazione avrebbe raccolto, e la chiusura e'' irreversibile. La leggono vendite.trgfn_commesse_guard_transizione, che la solleva, e script.fn_available_actions_commessa, che la espone. Id NULL o <= 0: E_PARAMETRO_INVALIDO. STABLE, INVOKER.';
 ```
 
 </div>

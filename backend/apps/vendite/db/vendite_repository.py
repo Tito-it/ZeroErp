@@ -91,9 +91,10 @@ from apps.vendite.types import (
 TESTATA_LOTTI = "vendite.fatturazione_lotti"
 
 # Lo stato fiscale della NUMERAZIONE («Rendi definitive»): l'arrivo del passaggio
-# `numera` del lotto (EMESSA -> DEFINITIVA), la fine della catena che numera e
-# lo stato da cui il lotto si ristampa (`ristampa_lotto`, `ristampabile` della
-# riga). ⚠️ Nessuna colonna del vocabolario lo dice (non e' l'emissione ne'
+# `numera` del lotto (EMESSA -> DEFINITIVA) e la fine della catena che numera.
+# ⛔ Non dice da dove il lotto si ristampa: quello e'
+# `script.fn_lotto_ristampabile` (`ristampabile` della riga).
+# ⚠️ Nessuna colonna del vocabolario lo dice (non e' l'emissione ne'
 # l'annullo): come la `CONFERMATO` del reso, e' lo stato di arrivo di un verbo.
 # Una sede, qui accanto alla testata e per la stessa ragione (il ciclo d'import).
 STATO_DEFINITIVA = "DEFINITIVA"
@@ -773,15 +774,16 @@ class VenditeRepository:
                                '{TESTATA_LOTTI}'::regclass, fl.stato_doc_fiscale_id) ap
                      ORDER BY ap.action_key
                 ) AS azioni_permesse,
-                -- ⭐ SI RISTAMPA? (proposta del kebab): lo STESSO predicato con
-                -- cui `ristampa_lotto` accetta o rifiuta, sulla stessa costante.
+                -- ⭐ SI RISTAMPA? La regola sta nel DB, la stessa della
+                -- capability del dettaglio (`fn_available_actions_lotto`): le
+                -- fatture del lotto sono numerate. Questo campo lo legge il
+                -- kebab per proporla e `ristampa_lotto` per accettarla.
                 -- La ristampa non e' un passaggio di stato (stampare e' leggere,
-                -- I-4), quindi `azioni_permesse` non la porta. Prima il kebab
-                -- confrontava il codice dello stato con un `'DEFINITIVA'` scritto
-                -- nel frontend: una terza copia.
+                -- I-4), quindi `azioni_permesse` non la porta.
+                -- Stato NULL -> false.
                 -- ⚠️ In coda, come impone il mapper posizionale.
-                (sdf.codice_interno = '{STATO_DEFINITIVA}') AS ristampabile
-    """  # noqa: S608 — costanti di modulo STATO_ESECUZIONE_*, TESTATA_LOTTI e STATO_DEFINITIVA letterali
+                script.fn_lotto_ristampabile(fl.stato_doc_fiscale_id) AS ristampabile
+    """  # noqa: S608 — costanti di modulo STATO_ESECUZIONE_* e TESTATA_LOTTI letterali
 
     _LOTTO_JOINS = f"""
             LEFT JOIN config.utilities u
@@ -4572,7 +4574,14 @@ class VenditeRepository:
                 f.imposta_tot,
                 f.bollo_applicato,
                 f.bollo_importo,
-                f.arrotondamento_attuale,
+                -- Precedente piu' attuale (D-RF-4): cio' che separa documento
+                -- piu' fondi dal totale a pagare. La somma la fa il DB.
+                vendite.fn_contributo_arrotondamento(
+                    f.arrotondamento_precedente, f.arrotondamento_attuale
+                )                            AS arrotondamento,
+                -- L'altra parte della differenza: i fondi attivi (0 se non ce ne
+                -- sono). La stampa in forma 8 li mostra (D-RF-9).
+                vendite.fn_get_totale_fondi_fattura(f.id) AS fondi_tot,
                 f.totale_doc,
                 f.totale_a_pagare,
                 f.data_contabilizzazione,
@@ -4953,9 +4962,10 @@ class VenditeRepository:
     #        non-inviata, K-15): la testata che la rigenerazione del lotto non
     #        ha ritrovato. Risponde l'ULTIMO recupero, col numero e la data che
     #        la fattura portava.
-    # ⭐ Tutte le condizioni insieme: senza numero, senza righe, senza lotto, e
-    #    nella traccia dei recuperi. Una fattura recuperata e ancora nel suo
-    #    lotto si rigenera da se', e qui non risponde.
+    # ⭐ Se la fattura e' uscita dal lotto lo dice la vista della lista
+    #    (`uscita_dal_lotto`), sede unica della regola: qui non si ricalcola.
+    #    Una fattura recuperata e ancora nel suo lotto si rigenera da se', e
+    #    qui non risponde.
     # ⚠️ La traccia nomina la fattura per id, senza chiave esterna: si legge
     #    DOPO il cancello della testata, come gli altri satelliti.
     def get_fattura_uscita_dal_lotto(self, fattura_id: int) -> dict[str, Any] | None:
@@ -4965,14 +4975,10 @@ class VenditeRepository:
                    vendite.fn_numero_documento_fattura(rf.numero, rf.serie)
                                             AS numero_documento,
                    rf.data                  AS data_documento
-              FROM vendite.fatture f
-              JOIN vendite.recuperi_numeri_fatture rf ON rf.fattura_id = f.id
-             WHERE f.id = %s
-               AND f.numero IS NULL
-               AND NOT EXISTS (SELECT 1 FROM vendite.fatturazione_lotti_fatture lf
-                                WHERE lf.fattura_id = f.id)
-               AND NOT EXISTS (SELECT 1 FROM vendite.fatture_righe r
-                                WHERE r.fattura_id = f.id)
+              FROM vendite.vw_fatture_lista v
+              JOIN vendite.recuperi_numeri_fatture rf ON rf.fattura_id = v.id
+             WHERE v.id = %s
+               AND v.uscita_dal_lotto
              ORDER BY rf.id DESC
              LIMIT 1
         """

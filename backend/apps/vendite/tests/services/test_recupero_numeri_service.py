@@ -17,6 +17,7 @@ Indice test eseguiti:
 4) RecuperoNumeriServiceTests.test_l_elenco_non_si_riordina_e_non_si_deduplica
 5) RecuperoNumeriServiceTests.test_corpi_rifiutati_col_campo
 6) RecuperoNumeriServiceTests.test_il_gesto_non_legge_il_registro — perimetro al verbo
+7) RecuperoNumeriServiceTests.test_la_dichiarazione_arriva_al_verbo — assente = non dichiarata
 """
 from __future__ import annotations
 
@@ -52,6 +53,7 @@ class RecuperoNumeriServiceTests(TestCase):
         self.repo.recupera.assert_called_once_with(
             registro_id=7, anno=2026, serie="VX2", numero_da=109,
             motivo="Lotto da rifare", fatture_attese=[3, 1],
+            dichiarata_nessuna_copia=False,
         )
 
     def test_serie_assente_e_il_contatore_senza_serie(self) -> None:
@@ -67,6 +69,13 @@ class RecuperoNumeriServiceTests(TestCase):
         self.service.recupera(7, corpo)
         self.assertIsNone(self.repo.recupera.call_args.kwargs["motivo"])
 
+    def test_la_dichiarazione_arriva_al_verbo(self) -> None:
+        for valore, atteso in ((True, True), (False, False), (None, False)):
+            with self.subTest(valore=valore):
+                self.service.recupera(7, _corpo(dichiarata_nessuna_copia=valore))
+                self.assertIs(
+                    self.repo.recupera.call_args.kwargs["dichiarata_nessuna_copia"], atteso)
+
     def test_l_elenco_non_si_riordina_e_non_si_deduplica(self) -> None:
         self.service.recupera(7, _corpo(fatture_attese=[5, 2, 5]))
         self.assertEqual(self.repo.recupera.call_args.kwargs["fatture_attese"], [5, 2, 5])
@@ -79,6 +88,7 @@ class RecuperoNumeriServiceTests(TestCase):
             ("fatture_attese", None), ("fatture_attese", []), ("fatture_attese", "1,2"),
             ("fatture_attese", [1, "2"]), ("fatture_attese", [1, 0]),
             ("fatture_attese", [True]),
+            ("dichiarata_nessuna_copia", "true"), ("dichiarata_nessuna_copia", 1),
         ]
         for campo, valore in casi:
             with self.subTest(campo=campo, valore=valore):

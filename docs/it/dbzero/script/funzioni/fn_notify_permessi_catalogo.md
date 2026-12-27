@@ -40,7 +40,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_notify_permessi_catalogo(p_tabella text)
-IS 'Emette NOTIFY sul canale permessi_catalogo con payload JSON {"tabella": p_tabella}: il listener del backend (processo listen_permessi) svuota la cache permessi di tutti (invalidate_all). Transazionale: parte al commit, non su rollback, payload identici della stessa transazione fusi in uno. Sede unica del nome del canale lato DB. Due consumatori: script.trgfn_notify_permessi_catalogo (trigger z90 per istruzione sulle sette tabelle del catalogo permessi) e la LEVA MANUALE SELECT script.fn_notify_permessi_catalogo(''manuale'') dopo una correzione fuori dall''app su una tabella che il trigger non copre (es. anagrafiche.identita_digitali, user_override_*). p_tabella NULL o vuoto -> E_PARAMETRO_INVALIDO. VOLATILE, INVOKER. Brief: brief-db-permessi-catalogo-notify-cache R1.';
+IS 'Emette NOTIFY sul canale permessi_catalogo con payload JSON {"tabella": p_tabella}: il listener del backend (processo listen_permessi) svuota la cache dei permessi di tutti. Transazionale: parte al commit, non su rollback, e i payload identici della stessa transazione si fondono in uno. Sede unica del nome del canale lato DB. La chiama script.trgfn_notify_permessi_catalogo, dai trigger sulle tabelle del catalogo permessi; a mano, SELECT script.fn_notify_permessi_catalogo(''manuale'') dopo una correzione fuori dall''applicazione su una tabella senza quel trigger (per esempio anagrafiche.identita_digitali o config.user_override_aree). p_tabella NULL o vuoto -> E_PARAMETRO_INVALIDO. VOLATILE, INVOKER.';
 ```
 
 </div>

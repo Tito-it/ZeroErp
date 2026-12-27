@@ -23,7 +23,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_natura_e_merce(p_natura_vendita_id bigint)
-IS 'Building block: la natura di vendita e'' MERCE, cioe'' va all''ordine (config.nature_vendita.destinazione_tipo = ''ORDINE_VENDITA''). Vero/falso; NULL se la natura e'' NULL o non esiste (decide il chiamante). Si chiede sulla natura CONGELATA della riga (A-4), non sull''articolo. Su ordine e bolla «non merce» = onere: l''ammissione (script.fn_check_articolo_riga_su_contesto) lascia entrare solo merce e articoli-onere; se ne entrasse un altro servizio, chi filtra con questo BB va rivisto. Sede unica del predicato (regola del 2): lo usano l''ammissione, catalogo.trgfn_articoli_guard_onere_natura, vendite.vw_preventivi_righe_smistabili_ordine e i lettori di quantita'' di ordine e bolla. BEGIN ATOMIC (linee-guida-sql §5c). brief-db-addebito-trasporto-ordine §8.1.';
+IS 'Building block: la natura di vendita e'' merce, cioe'' va all''ordine (config.nature_vendita.destinazione_tipo = ''ORDINE_VENDITA'')? NULL se la natura e'' NULL o non esiste: decide il chiamante. Si chiede sulla natura scritta sulla riga, non su quella dell''articolo di oggi. Su ordine e bolla «non merce» vuol dire onere: l''ammissione (script.fn_check_articolo_riga_su_contesto) lascia entrare solo merce e articoli-onere. ⚠️ Se ne entrasse un altro servizio, chi filtra con questa funzione va rivisto. Sede unica del predicato per l''ammissione, i guard dell''onere, le check di ordine, bolla e reso e i lettori delle quantita''. BEGIN ATOMIC, STABLE.';
 ```
 
 </div>

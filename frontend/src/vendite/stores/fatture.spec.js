@@ -14,6 +14,9 @@
 //     suo filtro (il banner torna con la lista ristretta)
 //  3. il criterio uscito dai filtri spegne il banner
 //  4. un filtro data rimesso: il banner resta, senza «senza limite di data»
+//  5. le uscite dal lotto: nascoste e contate di norma, l'interruttore le chiede
+//     al backend, non conta come filtro attivo, e un collegamento lo spegne
+//  6. tolti i filtri la lista si svuota, e il numero dell'interruttore con lei
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,6 +27,8 @@ import { useTabsStore } from '../../stores/tabs'
 import { autoResetPlugin } from '../../core/pinia-plugins/auto-reset'
 import { nellaScheda } from '../../core/stores/storeDellaScheda'
 import { useFattureStore } from './fatture'
+import { listFatture } from '../api/fatture'
+import { segnoFiltri } from '../../core/utils/segnoFiltri'
 
 // Tutti gli export che lo store importa: il modulo vero caricherebbe il
 // client HTTP.
@@ -89,5 +94,42 @@ describe('store fatture — il collegamento d\'arrivo', () => {
     store.filters.data_da = null
     store.filters.data_a = '2026-06-30'
     expect(store.collegamentoSenzaLimiteData).toBe(false)
+  })
+
+  it('5) le uscite dal lotto: nascoste e contate, mostrate a richiesta', async () => {
+    const store = fattureDi(apri())
+    const segno = () => segnoFiltri(
+      store.filters, store.chiaviFiltro, store.filtriDefault, store.filtriNeutri,
+    ).conteggio
+    listFatture.mockResolvedValueOnce({
+      data: { data: { results: [], count: 0, uscite_dal_lotto_count: 2 } },
+    })
+    await store.fetchList()
+    expect(listFatture.mock.lastCall[0]).not.toHaveProperty('uscite_dal_lotto')
+    expect(store.usciteDalLottoCount).toBe(2)
+    const spento = segno()
+
+    store.filters.uscite_dal_lotto = true
+    await store.fetchList()
+    expect(listFatture.mock.lastCall[0].uscite_dal_lotto).toBe(true)
+    // L'export parte dagli stessi parametri.
+    expect(store.paramsFiltro().uscite_dal_lotto).toBe(true)
+    expect(segno()).toBe(spento)
+
+    await store.applicaCollegamento({ billingAccountId: 12, etichetta: 'Rossi' })
+    expect(listFatture.mock.lastCall[0]).not.toHaveProperty('uscite_dal_lotto')
+  })
+  it('6) tolti i filtri la lista si svuota, e il numero con lei', async () => {
+    const store = fattureDi(apri())
+    listFatture.mockResolvedValueOnce({
+      data: { data: { results: [], count: 0, uscite_dal_lotto_count: 2 } },
+    })
+    await store.fetchList()
+    expect(store.usciteDalLottoCount).toBe(2)
+
+    store.filters.data_da = null
+    await store.fetchList()
+    expect(store.hasSearched).toBe(false)
+    expect(store.usciteDalLottoCount).toBe(0)
   })
 })

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_fatture_recupero_avvisi`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -22,8 +22,8 @@
 
 ### 🎯 Scopo Principale
 
-Dice che cosa l'operatore deve sapere prima di confermare il recupero di un gruppo di fatture. Un avviso non ferma:
-informa. La decisione resta a chi conferma.
+Dice che cosa l'operatore deve sapere prima di confermare il recupero di un gruppo di fatture. Questa funzione non
+ferma niente. ⚠️ Con il primo avviso, però, il verbo `vendite.fn_recupera_numeri_fatture` pretende una dichiarazione.
 
 ---
 
@@ -31,7 +31,9 @@ informa. La decisione resta a chi conferma.
 
 1. **Il PDF è già uscito** (`PDF_USCITO`). Il documento di una fattura è stato scaricato, oppure spedito per posta
    elettronica con esito buono. Qualcuno può averlo in mano col numero che si sta per liberare. Un invio fallito non
-   conta.
+   conta. Non conta nemmeno l'uscita precedente a un recupero della stessa fattura, letta dalla sua traccia
+   (`vendite.recuperi_numeri_fatture`): portava un numero già liberato. Una stampa superata solo da una correzione
+   conta, perché porta ancora il numero della fattura.
 2. **Il plafond resterebbe sopra il tetto** (`PLAFOND_SOPRA_IL_TETTO`). Il recupero toglie i movimenti di plafond
    delle fatture del gruppo, consumi e restituzioni. Se fra questi c'è la restituzione di una nota di credito,
    l'utilizzato risale: l'avviso scatta quando, tolti i movimenti, supererebbe il plafond del titolo. Un titolo senza
@@ -53,6 +55,8 @@ Un avviso non ha un codice d'errore, perché non si solleva mai.
 
 * `vendite/test-recupero-fatture-domanda-v1.sql` — l'invio per posta fallito non avvisa, il PDF scaricato sì, e non
   diventa un motivo.
+* `vendite/test-recupera-numeri-fatture-v1.sql` — l'uscita di prima di un recupero non conta, quella di dopo sì, e così
+  quella di una stampa superata da una correzione.
 
 ⚠️ L'avviso sul plafond non ha ancora un caso costruito: manca la fixture di un titolo coi suoi movimenti.
 

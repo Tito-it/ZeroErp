@@ -41,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_inizio_giorno_operativo(p_giorno date)
-IS 'L''ISTANTE in cui comincia il giorno p_giorno nel fuso dell''azienda (script.fn_fuso_operativo). ⭐ Confine dei filtri per giorno su colonne timestamptz: col >= fn_inizio_giorno_operativo(da) AND col < fn_inizio_giorno_operativo(a + 1), con la funzione sui confini e non sulla colonna, cosi'' il predicato resta servito dall''indice. ⛔ Sostituisce `%s::date` confrontato con un timestamptz, che da'' la mezzanotte nel fuso della SESSIONE (dal backend: UTC) e mette nel giorno sbagliato cio'' che succede fra la mezzanotte dell''azienda e quella della sessione. Ai cambi d''ora il giorno ha 23 o 25 ore e il confine li segue. NULL -> NULL (filtri opzionali). Fail-loud sul fuso ereditato da fn_fuso_operativo. Brief: brief-be-db-fe-un-solo-fuso-aziendale D-2 (20261009-42).';
+IS 'L''istante in cui comincia il giorno p_giorno nel fuso dell''azienda (script.fn_fuso_operativo). E'' il confine dei filtri per giorno su una colonna timestamptz: col >= inizio(da) AND col < inizio(a + 1), con la funzione sui confini e non sulla colonna, cosi'' il filtro usa l''indice. ⛔ Si usa al posto di una data confrontata con un timestamptz, che da'' la mezzanotte nel fuso della sessione. Ai cambi d''ora il giorno ha 23 o 25 ore, e il confine li segue. NULL -> NULL, per i filtri facoltativi. Fuso non configurato: E_CONFIG_MANCANTE. STABLE, INVOKER.';
 ```
 
 </div>

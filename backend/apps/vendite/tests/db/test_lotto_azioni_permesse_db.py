@@ -20,7 +20,7 @@ Indice test eseguiti:
 2) test_emessa_con_concessione — EMESSA con numera_fatture_lotti: numera, riporta_a_draft
 3) test_draft_senza_concessioni — DRAFT: annulla (riga senza azione, decide il livello)
 4) test_lista_porta_lo_stesso — la riga di `list_lotti` dice quanto il dettaglio
-5) test_ristampabile_solo_da_definitiva — `ristampabile`: vero sul lotto DEFINITIVA, falso altrove
+5) test_ristampabile_con_le_fatture_numerate — `ristampabile`: vero sul lotto DEFINITIVA e INVIATA, falso altrove
 """
 from __future__ import annotations
 
@@ -96,16 +96,18 @@ class LottoAzioniPermesseDbTests(unittest.TestCase):
         self.assertEqual(per_id.get(self.draft_id), ["annulla"])
 
     # `ristampabile` (la ristampa non e' un passaggio, quindi non sta in
-    # `azioni_permesse`): lo stesso stato del gate di `ristampa_lotto`.
-    def test_ristampabile_solo_da_definitiva(self) -> None:
+    # `azioni_permesse`): e' il campo che legge il gate di `ristampa_lotto`.
+    def test_ristampabile_con_le_fatture_numerate(self) -> None:
         with connection.cursor() as cur:
             cur.execute(
                 "SELECT lotto_id FROM dbops.fn_pgtap_crea_lotto('azioni permesse be definitivo', %s)",
                 [STATO_DEFINITIVA],
             )
             definitivo_id = cur.fetchone()[0]
+            cur.execute("SELECT lotto_id FROM dbops.fn_pgtap_crea_lotto('azioni permesse be inviato', 'INVIATA')")
+            inviato_id = cur.fetchone()[0]
         for lotto_id, atteso in (
-            (definitivo_id, True), (self.emesso_id, False), (self.draft_id, False),
+            (definitivo_id, True), (inviato_id, True), (self.emesso_id, False), (self.draft_id, False),
         ):
             with self.subTest(lotto_id=lotto_id):
                 riga = self.repo.get_lotto(lotto_id=lotto_id, auth_user_id=utente_di_sessione(function_name=__name__))

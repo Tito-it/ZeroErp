@@ -33,7 +33,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_indirizzi_obbligatori_mancanti(p_ambito character varying, p_tipi_presenti integer[])
-IS 'Rev 2026-10-20 (20261020-51, brief-db-grammatica-unica-documenti 2d, G-6): p_ambito e'' il codice della sorgente del documento, ancorato a config.tipi_indirizzi_allowed.ambito%TYPE.';
+IS 'I tipi di indirizzo obbligatori che a un documento mancano: i codici (config.tipi_indirizzi.codice_interno), in ordine, di cio'' che config.tipi_indirizzi_allowed dichiara attivo e obbligatorio per p_ambito e che non sta in p_tipi_presenti (id dei tipi gia'' sul documento; NULL = nessuno). Array vuoto = non manca niente. p_ambito e'' il codice della sorgente del documento (DDT_VENDITA, FATTURA, …); un ambito senza dichiarazioni non chiede niente. La leggono script.fn_check_ddt_emittibile, vendite.trgfn_fatture_guard_uscita_draft e vendite.fn_snapshot_indirizzi_fattura. Non solleva. STABLE, INVOKER.';
 ```
 
 </div>

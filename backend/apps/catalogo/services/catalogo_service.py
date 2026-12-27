@@ -1524,10 +1524,13 @@ _CAMPO_PREZZI_CONFERMATI = "prezzi_confermati"
 #        tocca, per la finestra di conferma: le righe del lettore del DB e il
 #        loro numero (`prezzi`), che e' cio' che la conferma dichiara.
 # ⚠️ `prezzi` conta TUTTE le righe, come `legami` dell'annullo. Il verbo conta
-#    le sole CHIUDE e TOGLIE, ma una riga BLOCCA o fuori perimetro gli fa
-#    rifiutare la chiusura PRIMA del confronto: quando la conferma serve, i due
-#    numeri coincidono. Scegliere qui quali esiti contare sarebbe una copia
-#    della regola del verbo.
+#    le sole CHIUDE e TOGLIE, ma una riga BLOCCA gli fa rifiutare la chiusura
+#    PRIMA del confronto: quando la conferma serve, i due numeri coincidono.
+#    Scegliere qui quali esiti contare sarebbe una copia della regola del verbo.
+# ⭐ Le righe sono quelle che il lettore del DB da' a chi chiama: a un
+#    operatore le sole della sua azienda (un prezzo di altri ferma la chiusura
+#    prima, senza dirsi), al `SUPER_ADMIN` quelle di tutte le aziende, che il
+#    verbo conta e chiude allo stesso modo (D-MC-4, 2026-12-26).
 def fn_get_chiusura_componente(
     articolo_id: UUID | str, componente_id: UUID | str, params: dict[str, Any],
 ) -> dict[str, Any]:

@@ -64,7 +64,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_totp_consuma_recovery(p_auth_user_id integer, p_codice_hash text)
-IS 'Consuma un codice di recupero del secondo fattore (monouso): toglie l''HASH (lo calcola il backend dal codice digitato) dal mazzo e restituisce quanti codici restano, in UNA istruzione a riga bloccata — due login con lo stesso codice, uno solo passa. Hash assente -> E_TOTP_RECOVERY_NON_VALIDO; device assente o non confermato -> E_TOTP_DEVICE_ASSENTE; id o hash vuoti -> E_AUTH_CHIAMATA_NON_VALIDA. Nessuno agisce: si chiama prima del login e il backend la chiama solo dopo la password. SECURITY DEFINER del PROPRIETARIO, search_path bloccato. Brief: brief-db-secondo-fattore-totp §3.';
+IS 'Consuma un codice di recupero del secondo fattore, monouso: toglie dal mazzo l''hash, calcolato dal backend dal codice digitato, e restituisce quanti codici restano. Un''istruzione sola a riga bloccata: di due login con lo stesso codice ne passa uno. Hash assente dal mazzo -> E_TOTP_RECOVERY_NON_VALIDO; device assente o non confermato -> E_TOTP_DEVICE_ASSENTE; id o hash vuoti -> E_AUTH_CHIAMATA_NON_VALIDA. Nessun guard su chi agisce, dichiarato: si chiama prima del login, e il backend la chiama solo dopo la password. SECURITY DEFINER del proprietario, non di un superuser, search_path bloccato.';
 ```
 
 </div>

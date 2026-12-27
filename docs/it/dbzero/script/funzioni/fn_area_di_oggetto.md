@@ -35,7 +35,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_area_di_oggetto(p_app_label character varying, p_model_name character varying)
-IS 'Check pura: la chiave dell''area (schema_db) a cui appartiene un oggetto (app_label, model_name). L''override di config.area_model_overrides se c''e'', altrimenti app_label (area = schema). Un''area non a catalogo si restituisce com''e'': decide fn_resolve_livello_area, che non concede niente. E'' la sede della regola che il backend scrive in PermissionResolver.get_area_schema_db (stessa query): il backend e'' chiamato a passare da qui. La chiama script.fn_guard_livello. STABLE, INVOKER. Brief: brief-db-pannello-config-verbo-generico, sezione 3.2.';
+IS 'La chiave dell''area (schema_db) a cui appartiene un oggetto (app_label, model_name): l''eccezione di config.area_model_overrides se c''e'', altrimenti app_label (area = schema). Un''area non a catalogo si restituisce com''e'': decide script.fn_resolve_livello_area, che non concede niente. Sede unica della regola: la leggono script.fn_guard_livello, script.fn_get_permessi_effettivi_oggetti e il backend. Non solleva. STABLE, INVOKER.';
 ```
 
 </div>

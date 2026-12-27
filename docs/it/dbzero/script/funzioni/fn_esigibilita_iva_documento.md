@@ -57,7 +57,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_esigibilita_iva_documento(p_emittente_fiscale_id bigint, p_billing_account_id bigint, p_iva_id integer, p_regime_fiscale_rf character varying)
-IS 'Le parti di un documento di vendita per la regola dell''esigibilita'' (script.fn_esigibilita_iva): il regime per cassa dell''emittente (o quello CONGELATO che il chiamante passa in p_regime_fiscale_rf: la fattura lo prende dallo snapshot dell''intestazione, cosi'' righe e testata dicono lo stesso regime, D-8; quale regime vale lo decide script.fn_regime_fiscale_documento) e scissione e partita IVA del cliente dal billing account. Una catena sola per fattura, preventivi, ordini e DDT (regola del 2). SECURITY INVOKER: un cliente che chi chiama non vede diventa «non noto» e la coppia esce NULL/NULL. Brief: brief-db-esigibilita-iva-per-cassa-emittente.';
+IS 'Esigibilita'' IVA e split_payment di una riga di documento: trova le parti e applica script.fn_esigibilita_iva. Il regime dell''emittente lo da'' script.fn_regime_fiscale_documento: quello congelato che il chiamante passa in p_regime_fiscale_rf, come fa la fattura con lo snapshot dell''intestazione, o quello vivo. Scissione e partita IVA vengono dal cliente del billing account. Una catena sola per fattura, preventivi, ordini e bolle: la leggono vendite.fn_esigibilita_iva_fattura, vendite.fn_ricalcola_riepilogo_iva_preventivo, vendite.vw_ordini_riepilogo_iva_dettaglio e vendite.vw_ddt_riepilogo_iva_dettaglio. INVOKER: un cliente che chi chiama non vede diventa «non noto», e la coppia esce NULL/NULL. STABLE.';
 ```
 
 </div>

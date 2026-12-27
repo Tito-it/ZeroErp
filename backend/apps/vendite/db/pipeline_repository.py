@@ -108,6 +108,11 @@ def _valore_summary(chiave: str, valore: Any) -> bool | int:
 # questa costante per scrivere/leggere il valore, evitando stringa magica duplicata.
 LOTTO_META_KEY_FATTURAZIONE_IMMEDIATA = "fatturazione_immediata"
 
+# Chiave di `fatture_righe.meta`: il prezzo CONCORDATO di una riga spezzata dal
+# plafond il cui `prezzo_unitario` e' stato corretto (D-RF-7). La scrive
+# `PlafondFatturaService`, la legge `vendite.fn_accredita_riga_reso`.
+META_PREZZO_CONCORDATO = "prezzo_unitario_concordato"
+
 
 @dataclass(frozen=True)
 class LottoContext:
@@ -153,9 +158,7 @@ class GroupAttivitaInput:
     competenza_al: date | None
     data_attivita: date
     calcolo_qta_padre: str
-    arrotondamento_importi_dec: int
     arrotondamento_quantita_dec: int
-    metodo_arrotondamento_importi: str
     metodo_arrotondamento_quantita: str
     # ── Rettifica (nota di credito) ──────────────────────────────────────────
     # `tipo_movimento` e' il CARTELLINO: dice cos'e' la riga (NORMALE, ONERE,
@@ -163,13 +166,12 @@ class GroupAttivitaInput:
     # NEGATIVA a monte (D-NC-2): qui non si cambia nessun segno.
     tipo_movimento: str = TIPO_MOVIMENTO_NORMALE
     fattura_riga_rettificata_id: int | None = None
-    # I tre valori COPIATI dalla riga di fattura rettificata. Non sono i valori
-    # dell'attivita': su una rettifica il prezzo e' quello con cui la merce e'
-    # stata fatturata, letto dal DOCUMENTO e mai ricalcolato (N-1). Oggi
-    # coincidono con quelli dell'attivita' per costruzione — ed e' precisamente
-    # il motivo per cui prendere i secondi non darebbe nessun sintomo finche'
-    # non divergono.
-    rett_prezzo_unitario: Decimal | None = None
+    # Sconto e IVA COPIATI dalla riga di fattura rettificata, mai ricalcolati
+    # (N-1): l'attivita' non li ha.
+    # ⛔ Il PREZZO invece e' `prezzo_unitario`, quello dell'attivita': lo copia
+    #    dalla riga il verbo `vendite.fn_accredita_riga_reso`, che sa se la riga
+    #    e' resa per intero (prezzo della riga) o in parte (prezzo concordato).
+    #    Da qui la differenza non si vede.
     rett_sconto_percentuale: Decimal | None = None
     rett_iva_id: int | None = None
     # Il periodo della riga rettificata: la nota di credito lo copia come
@@ -357,24 +359,14 @@ _GROUP_ATTIVITA_SELECT = """
                     a.competenza_al,
                     a.data_attivita,
                     COALESCE(r.calcolo_qta_padre, 'fissa') AS calcolo_qta_padre,
-                    -- ⭐ Decimali e metodo dell'IMPORTO dal BB del DB
-                    --    `vendite.fn_parametri_importo_riga` (brief-db-modelli-
-                    --    documento-standard §10.9 R-3): la regola dell'articolo,
-                    --    se no i parametri effettivi dell'emittente per l'utility
-                    --    della fattura — la stessa catena del trigger della riga
-                    --    e del ricalcolo dei totali. ⛔ Fino al 2026-10-21 qui
-                    --    c'erano i letterali `COALESCE(…, 2)` / `'HALF_UP'`: un
-                    --    emittente con parametri suoi raggruppava a 2 decimali e
-                    --    il DB arrotondava la riga coi suoi.
-                    --    Le QUANTITA' restano qui (3 / HALF_UP): e' la copia unica.
-                    pi.arrotondamento_importi_dec,
+                    -- ⛔ Solo le QUANTITA' (3 / HALF_UP, copia unica): l'importo di
+                    --    riga e' sempre ai centesimi e lo scrive il trigger del
+                    --    DB, nessuna configurazione lo cambia (D-RF-1).
                     COALESCE(r.arrotondamento_quantita_dec, 3) AS arrotondamento_quantita_dec,
-                    pi.metodo_arrotondamento_importi,
                     COALESCE(r.metodo_arrotondamento_quantita, 'HALF_UP')
                         AS metodo_arrotondamento_quantita,
                     a.tipo_movimento,
                     a.fattura_riga_rettificata_id,
-                    fr.prezzo_unitario     AS rett_prezzo_unitario,
                     fr.sconto_percentuale  AS rett_sconto_percentuale,
                     fr.iva_id              AS rett_iva_id,
                     -- L'ATTO a cui l'attivita' appartiene. Sta qui e non in un
@@ -391,23 +383,13 @@ _GROUP_ATTIVITA_SELECT = """
                 LEFT JOIN vendite.articolo_regole_fatturazione r
                   ON r.articolo_id = a.articolo_id
                 -- La riga di fattura RETTIFICATA: e' da qui che una nota di
-                -- credito prende prezzo, sconto e IVA (N-1, mai ricalcolati).
+                -- credito prende sconto, IVA e periodo (N-1, mai ricalcolati).
+                -- ⛔ Non il prezzo: l'ha gia' deciso il verbo dell'accredito, ed
+                -- e' `a.prezzo_unitario`.
                 -- LEFT perche' il puntatore e' NULL su tutto cio' che non e'
                 -- una rettifica, cioe' sul caso normale.
                 LEFT JOIN vendite.fatture_righe fr
                   ON fr.id = a.fattura_riga_rettificata_id
-                -- Emittente e utility della FATTURA che l'attivita' produrra':
-                -- dal resolver che usa la chiave della testata
-                -- (`fn_build_fattura_key`), col BA della riga — non ricopiati
-                -- qui. Il tipo di documento non serve per questi due anelli
-                -- (NULL: il resolver non solleva, lascia il registro vuoto).
-                LEFT JOIN LATERAL vendite.fn_resolve_registro_documento(
-                    p_billing_account_id_riga => a.billing_account_id,
-                    p_tipo_doc_fiscale_id     => NULL
-                ) rr ON true
-                LEFT JOIN LATERAL vendite.fn_parametri_importo_riga(
-                    a.articolo_id, rr.emittente_soggetto_ruolo_id, rr.utility_id
-                ) pi ON true
 """
 
 
@@ -435,18 +417,6 @@ def _note_di_riga_attivita(valore: Any) -> tuple[NotaDiRigaAttivita, ...]:
 # Scopo: Costruisce un `GroupAttivitaInput` da una riga di `_GROUP_ATTIVITA_SELECT`.
 #        Unico mapping: le due letture non possono divergere.
 def _group_attivita_input_da_row(row: tuple[Any, ...]) -> GroupAttivitaInput:
-    # ⚠️ Decimali e metodo dell'importo NULL = il BB non ha da dove prenderli:
-    #    niente regole dell'articolo e nessuna utility risolta (il BA della riga
-    #    non visibile sotto RLS). Come il trigger della riga, non si indovina:
-    #    E_CONFIG_MANCANTE, invece del `int(None)` che sarebbe un 500 muto.
-    ErrorManager.require(
-        row[9] is not None and row[11] is not None,
-        code="E_CONFIG_MANCANTE",
-        message="Parametri di arrotondamento dell'importo non risolti per l'attivita'.",
-        detail=f"attivita_id={row[0]} articolo_id={row[1]}",
-        context={"attivita_id": row[0]},
-        function_name="vendite.pipeline_repository._group_attivita_input_da_row",
-    )
     return GroupAttivitaInput(
         attivita_id=int(row[0]),
         # ⚠️ `str`, non `int`: e' un UUID (catalogo.articoli.id).
@@ -458,18 +428,15 @@ def _group_attivita_input_da_row(row: tuple[Any, ...]) -> GroupAttivitaInput:
         competenza_al=row[6],
         data_attivita=row[7],
         calcolo_qta_padre=row[8],
-        arrotondamento_importi_dec=int(row[9]),
-        arrotondamento_quantita_dec=int(row[10]),
-        metodo_arrotondamento_importi=row[11],
-        metodo_arrotondamento_quantita=row[12],
-        tipo_movimento=row[13] or TIPO_MOVIMENTO_NORMALE,
-        fattura_riga_rettificata_id=None if row[14] is None else int(row[14]),
-        rett_prezzo_unitario=row[15],
-        rett_sconto_percentuale=row[16],
-        rett_iva_id=None if row[17] is None else int(row[17]),
-        contratto_id=None if row[18] is None else int(row[18]),
-        rett_competenza_dal=row[19],
-        rett_competenza_al=row[20],
+        arrotondamento_quantita_dec=int(row[9]),
+        metodo_arrotondamento_quantita=row[10],
+        tipo_movimento=row[11] or TIPO_MOVIMENTO_NORMALE,
+        fattura_riga_rettificata_id=None if row[12] is None else int(row[12]),
+        rett_sconto_percentuale=row[13],
+        rett_iva_id=None if row[14] is None else int(row[14]),
+        contratto_id=None if row[15] is None else int(row[15]),
+        rett_competenza_dal=row[16],
+        rett_competenza_al=row[17],
     )
 
 
@@ -2110,6 +2077,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
         *,
         riga_capofila_id: int,
         qta: Decimal,
+        prezzo_unitario: Decimal | None = None,
         iva_id: int | None,
         kit_qta: Decimal | None,
         meta: dict[str, Any] | None,
@@ -2127,7 +2095,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 )
                 -- `riga_nr` lo assegna il DB in coda alla fattura (D-RD-26).
                 SELECT c.fattura_id, c.articolo_id, c.descrizione, c.uom_id,
-                       %s, c.prezzo_unitario, c.sconto_percentuale, %s,
+                       %s, COALESCE(%s::numeric, c.prezzo_unitario),
+                       c.sconto_percentuale, %s,
                        c.dest_billing_account_id, c.id,
                        -- La parte e' la stessa riga spezzata per IVA: stesso
                        -- periodo della capofila.
@@ -2141,8 +2110,8 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                  WHERE c.id = %s
                 RETURNING id
                 """,
-                [qta, iva_id, kit_qta, self._to_jsonb_param(meta),
-                 riga_capofila_id],
+                [qta, prezzo_unitario, iva_id, kit_qta,
+                 self._to_jsonb_param(meta), riga_capofila_id],
             )
             row = cursor.fetchone()
             assert row is not None
@@ -2158,11 +2127,14 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
     # ⭐ `kit_qta` si scrive sempre (R-BE-P4): su un componente spezzato e' la
     #    quota di kit della capofila, su una copertura piena il valore di
     #    prima, su una riga sciolta `None` (era gia' NULL).
+    # ⭐ `prezzo_unitario` None = resta il suo: lo cambia solo la spezzatura che
+    #    non torna con la sola quantita' (D-RF-7).
     def aggiorna_capofila_plafond(
         self,
         *,
         riga_id: int,
         qta: Decimal,
+        prezzo_unitario: Decimal | None = None,
         iva_id: int | None,
         kit_qta: Decimal | None,
         meta: dict[str, Any] | None,
@@ -2172,12 +2144,14 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
                 """
                 UPDATE vendite.fatture_righe
                    SET qta = %s,
+                       prezzo_unitario = COALESCE(%s::numeric, prezzo_unitario),
                        iva_id = %s,
                        kit_qta = %s,
                        meta = %s::jsonb
                  WHERE id = %s
                 """,
-                [qta, iva_id, kit_qta, self._to_jsonb_param(meta), riga_id],
+                [qta, prezzo_unitario, iva_id, kit_qta,
+                 self._to_jsonb_param(meta), riga_id],
             )
 
     # Scopo: Riepilogo IVA e totali di UNA fattura, dalle sue righe
@@ -3560,6 +3534,7 @@ class VenditePipelineRepository(EventLogRepositoryMixin):
             "lotto_id": int(payload["lotto_id"]),
             "gruppo_escluso": str(payload["gruppo_escluso"]),
             "fatture_cancellate": int(payload.get("fatture_cancellate") or 0),
+            "fatture_conservate": int(payload.get("fatture_conservate") or 0),
             "attivita_riemesse": int(payload.get("attivita_riemesse") or 0),
             # ⚠️ `list(...)` e non il valore com'e': psycopg adatta il jsonb a
             #    liste Python, ma un `null` a catalogo diventerebbe `None` e il

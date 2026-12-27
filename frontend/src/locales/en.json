@@ -634,13 +634,13 @@
       "area": "Area",
       "arrotondamento_decimali": "Rounding decimals",
       "arrotondamento_metodo": "Rounding method",
-      "arrotondamento_importi_dec": "Amount decimals",
+      "arrotondamento_importi_dec": "Amount due decimals",
       "citato_in_fattura": "Cited on invoice",
       "controparte_selector": "Counterparty selector",
       "data_selector": "Date selector",
       "emittente_selector": "Issuer selector",
       "natura_richiesta": "Requires the party type",
-      "metodo_arrotondamento_importi": "Amount rounding",
+      "metodo_arrotondamento_importi": "Amount due rounding",
       "assoggettamento_id": "VAT liability",
       "attende_sorgente_tipo_id": "Waits for source document of type",
       "attivo": "Active",
@@ -1286,6 +1286,7 @@
         "sezione_fatture": "Invoices losing their number ({n})",
         "libera": "Free the numbers",
         "motivo": "Reason for the recovery",
+        "dichiara_nessuna_copia": "I declare that no customer still has a copy of these invoices: it was never delivered, or it has been deleted.",
         "motivo_aiuto": "It is kept in the recovery trail, with who did it and the numbers freed.",
         "conferma": "You are about to remove the number from {fatture} invoice(s) and take {lotti} batch(es) back to draft: the counter restarts from number {numero}. This cannot be undone.",
         "fatto": "Numbers freed: {fatture} invoice(s), the counter restarts from number {numero}.",
@@ -1843,7 +1844,9 @@
       "ut_col_soglia_min": "Min threshold",
       "ut_col_soglia_max": "Max threshold",
       "ut_col_dec": "Dec.",
+      "ut_col_dec_hint": "Decimals of the invoice amount due. Lines are always rounded to the cent.",
       "ut_col_metodo": "Method",
+      "ut_col_metodo_hint": "How the invoice amount due is rounded. Lines are always rounded to the cent.",
       "ut_action_attiva": "Activate",
       "ut_action_modifica": "Edit parameters",
       "ut_action_reset": "Remove parameters",
@@ -2049,6 +2052,9 @@
       "tx_id_copiato": "tx_id copied to clipboard",
       "tx_id_non_copiato": "Could not copy to clipboard",
       "dettaglio_titolo": "Error {codice}",
+      "dettaglio_valori": "Message values",
+      "dettaglio_valori_nessuno": "None",
+      "dettaglio_valori_non_registrati": "Not recorded",
       "dettaglio_context": "Context (technical notes)",
       "dettaglio_context_vuoto": "No context recorded"
     },
@@ -2402,13 +2408,13 @@
         "iva_discordante": "Its VAT rate differs from the kit's: components carry the parent's VAT."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "It has bundle prices in other companies' price lists: clear the working company selection, then close the link.",
+        "prezzi_altre_aziende": "It has bundle prices in other companies' price lists: an administrator closes the link, seeing and confirming the prices of every company.",
         "prezzi_dopo_la_fine": "It has bundle prices in active price lists that start after this date: the link can be closed from their start at the earliest."
       }
     },
     "chiusura_prezzi": {
       "prezzi": "Bundle prices affected by the closing",
-      "riga": "Price list {listino}, version {versione} ({stato}) · from {dal} to {al} · {prezzo}, on the kit {kit}",
+      "riga": "{emittente} · Price list {listino}, version {versione} ({stato}) · from {dal} to {al} · {prezzo}, on the kit {kit}",
       "senza_fine": "no end",
       "esito_chiude": "closes on the same date",
       "esito_toglie": "is removed (draft)",
@@ -3509,10 +3515,13 @@
       "col_data_insert": "Created",
       "col_creato_da": "Created by",
       "col_data": "Document date",
+      "col_uscita_dal_lotto": "Out of batch",
       "search_placeholder": "Search number, customer, tax ID…",
       "filtro_stato": "Status",
       "filtro_natura": "Nature",
       "filtro_utility": "Utility",
+      "filtro_uscite_dal_lotto": "Show drafts out of batch",
+      "filtro_uscite_dal_lotto_hint": "Empty drafts left outside every batch after a number recovery",
       "natura_fattura": "Invoice",
       "natura_nota_credito": "Credit note",
       "natura_nota_debito": "Debit note",
@@ -3561,7 +3570,7 @@
         "legami_fermano": "Cannot correct: the invoice has links that prevent it ({1})."
       },
       "recupero_avviso": {
-        "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a copy carrying a number about to be released is out there.",
+        "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a number held by a customer cannot be reused. If no customer still has a copy, declare it below; otherwise these numbers cannot be recovered.",
         "plafond_sopra_il_tetto": "Without these invoices, {0} allowance title(s) would remain above their ceiling."
       }
     },
@@ -4019,7 +4028,7 @@
       "gruppo_escludi_esito": "{n} documents removed from the run: {fatture} drafts deleted, {riaperti} documents back to be issued.",
       "gruppo_escludi_n": "Remove from run ({n})",
       "gruppo_escludi_testo_n": "The {n} selected documents leave this run, so the batch can carry on with the remaining ones. They return to the accrual period with their anomaly and will be invoiced in a later run.",
-      "gruppo_escludi_parziale": "{ok} of {totale} documents removed from the run. The others did not go through: {motivo}",
+      "gruppo_escludi_non_usciti": "Documents still in the run: {ko} of {totale}. Reason: {motivo}",
       "gruppo_commesse_multi_tooltip": "This document feeds more than one job: there is no single one to open."
     },
     "numerazione_data": {
@@ -7059,7 +7068,7 @@
         "cliente_pa": "The chosen nature cannot be a Public Administration: set «Public Administration client» back to No.",
         "split_payment": "The chosen nature does not allow split payment: set «Split payment» back to No.",
         "titoli_iva": "The chosen nature does not allow {titoli} VAT exemption declarations still in force: close them first (end-of-validity date).",
-        "titoli_iva_altri_emittenti": "The chosen nature does not allow {titoli} VAT exemption declarations in force with other companies, not visible with the selected working company: clear the company selection and close them first (end-of-validity date).",
+        "titoli_iva_altri_emittenti": "The chosen nature does not allow {titoli} VAT exemption declarations in force with other companies, not visible with the selected working company: select the company they were submitted to, close them (end-of-validity date), then come back to this company and change the nature.",
         "dati_societari": "The chosen nature has no company data: delete it before the change.",
         "indirizzi": "The chosen nature does not allow {indirizzi} addresses of the party: delete them before the change.",
         "indirizzi_ruolo": "The chosen nature does not allow {indirizzi} addresses of the {ruolo} role: delete them from the role before the change.",

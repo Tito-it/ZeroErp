@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_billing_account`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -97,6 +97,7 @@ Gira coi permessi di chi chiama.
 * `E_CAMPO_NON_AMMESSO` — una chiave fuori elenco, nei campi del billing account o dell'istanza.
 * `E_BA_RESELLER_ALTRA_AZIENDA` — al COMMIT, dal guard dell'azienda: il reseller è di un'altra azienda.
 * `E_SOGGETTO_RUOLO_NON_TROVATO` — il ruolo non esiste.
+* `E_ISTANZA_CONTO_GIA_PRESENTE` — dal guard della nascita: l'istanza indicata ha già il billing account di quella utility.
 
 ---
 

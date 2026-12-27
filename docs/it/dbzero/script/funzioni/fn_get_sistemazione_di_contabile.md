@@ -60,7 +60,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_get_sistemazione_di_contabile(p_contabile_id bigint)
-IS 'Dice se una distinta contabile e'' nata da un atto di sistemazione, e quale: un id, fuori dalla row security. ⭐ Esiste perche'' girando il verso del legame (D15-e) la domanda e'' passata da «guarda una colonna della riga» a «leggi un''altra tabella» — e pagamenti.sistemazioni ha la RLS. 🔴 Il varco che chiude e'' raggiungibile: la contabile di una compensazione e'' una distinta INTERNA, e quelle sono visibili a tutti gli operatori — quindi un operatore di un''altra azienda potrebbe agganciarla a un proprio lotto di fatturazione, e un guard che leggesse l''atto sotto RLS non vedrebbe niente e tacerebbe. ⚠️ Non allarga niente: chi chiede scopre solo che quella distinta e'' impegnata. ⚠️ Dipende dalla RLS abilitata e NON forzata.';
+IS 'L''id della sistemazione da cui e'' nata una distinta contabile, letto fuori dalla RLS; NULL se la distinta non viene da una sistemazione, o con un id NULL. pagamenti.sistemazioni ha la RLS, mentre la distinta di una compensazione e'' interna e la vedono tutti gli operatori: chi lavora per un''altra azienda potrebbe agganciarla a un suo lotto di fatturazione, e un guard che leggesse sotto RLS non se ne accorgerebbe. Non allarga il perimetro: chi chiede scopre solo che quella distinta e'' impegnata. La chiama pagamenti.trgfn_vendite_contabili_lotti_guard_sistemazione. ⚠️ Conta sulla RLS abilitata e non forzata. SECURITY DEFINER, search_path bloccato. STABLE.';
 ```
 
 </div>

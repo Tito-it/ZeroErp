@@ -3,6 +3,18 @@
 **Stato:** WIP — bozza di lavoro
 **Autore:** Michele Carlo
 **Progetto:** ZeroERP
+**Ultimo aggiornamento:** 27 dicembre 2026 (la nota qui sotto; il resto è del 17 aprile 2026)
+
+> ⚠️ **Da leggere insieme al negozio (2026-12-27).** Il negozio dell'area clienti è deciso nelle linee in
+> [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md). Due cose di questo documento
+> ne sono toccate:
+>
+> - gli **scenari 1 e 3** (l'ordine di un cliente identificato nasce confermato, senza area di appoggio) sono
+>   coerenti con la decisione D-N4. La **nota dello scenario 3** sull'approvazione sopra una soglia è superata:
+>   l'ordine nato dal carrello nasce confermato e nessun operatore lo approva. I nomi di tabelle e stati negli
+>   esempi (`vendite.ordine`, `DA_APPROVARE`) sono d'esempio, non quelli del database;
+> - le **quattro domande** di «Come decidere in pratica» sono il criterio di una decisione aperta di là (D-N8,
+>   §7, di Tid): se l'import delle estrazioni Excel del negozio passa da anteprima e conferma.
 
 ---
 

@@ -364,23 +364,24 @@ const campiDocumento = computed(() => {
 // ripetono qui — sono già il footer di quadratura di `RiepilogoIvaTable`.
 // Restano bollo e arrotondamento (solo se valorizzati: sono rettifiche, non
 // voci fisse del documento) e le due righe forti di totale.
-// ⚠️ `totale_doc` NON è la somma del riepilogo IVA: include bollo e
-// arrotondamento. È il numero della testata, l'unico autorevole.
+// ⚠️ `totale_doc` NON è la somma del riepilogo IVA: include il bollo. È il
+// numero della testata, l'unico autorevole.
+// ⭐ L'arrotondamento sta FRA i due totali: riguarda il solo totale a pagare
+// (D-RF-4). È già precedente più attuale, dal backend: qui non si somma.
 const campiTotali = computed(() => {
   const f = fattura.value ?? {}
-  const arrotondamento = Number(f.arrotondamento_attuale ?? 0)
   return [
     {
       labelKey: 'vendite.fatture.bollo',
       importo: f.bollo_importo,
       visible: f.bollo_applicato === true,
     },
+    { labelKey: 'vendite.fatture.totale_doc', importo: f.totale_doc, forte: true },
     {
       labelKey: 'vendite.fatture.arrotondamento',
-      importo: f.arrotondamento_attuale,
-      visible: arrotondamento !== 0,
+      importo: f.arrotondamento,
+      visible: Number(f.arrotondamento ?? 0) !== 0,
     },
-    { labelKey: 'vendite.fatture.totale_doc', importo: f.totale_doc, forte: true },
     { labelKey: 'vendite.fatture.totale_a_pagare', importo: f.totale_a_pagare, forte: true },
   ].filter((c) => c.visible !== false)
 })
@@ -754,9 +755,10 @@ const drawerActions = computed(() => [
              Lettura pura da fatture_riepiloghi_iva: nessun ricalcolo qui. -->
         <RiepilogoIvaTable :items="riepilogoIva" show-subtitle />
 
-        <!-- Chiusura del documento: bollo/arrotondamento se ci sono, poi i
-             due totali. `totale_doc` e `totale_a_pagare` entrambi perché
-             divergono quando ci sono fondi/acconti applicati, e mostrarne uno
+        <!-- Chiusura del documento: il bollo se c'è, poi i due totali con
+             l'arrotondamento in mezzo. `totale_doc` e `totale_a_pagare`
+             entrambi perché divergono quando ci sono fondi/acconti applicati
+             o un arrotondamento, e mostrarne uno
              solo lascia l'operatore senza spiegazione. Placeholder '—' sugli
              importi assenti: NULL non è zero, e su un documento fiscale uno
              zero inventato è un'informazione falsa. -->

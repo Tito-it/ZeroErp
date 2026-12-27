@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -26,6 +26,8 @@
 > * [vendite.fn_resolve_termini_pagamento](/dbzero/vendite/funzioni/fn_resolve_termini_pagamento) — termine e modalità di pagamento della fattura
 > * [vendite.fn_genera_scadenze_fattura](/dbzero/vendite/funzioni/fn_genera_scadenze_fattura) — il piano rate della fattura
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — i totali della fattura, e se è di minimo
+> * [vendite.trgfn_fatture_righe_importo](/dbzero/vendite/funzioni/trgfn_fatture_righe_importo) — l'importo di riga, sempre ai centesimi
+> * [vendite.fn_contributo_arrotondamento](/dbzero/vendite/funzioni/fn_contributo_arrotondamento) · [vendite.fatture_arrotondamenti_scope](/dbzero/vendite/tabelle/fatture_arrotondamenti_scope) — il riporto dell'arrotondamento fra fatture
 > * [vendite.fn_genera_fondi_fattura_source](/dbzero/vendite/funzioni/fn_genera_fondi_fattura_source) · [vendite.fn_fondo_fattura_proponibile](/dbzero/vendite/funzioni/fn_fondo_fattura_proponibile) — la nascita dei fondi delle fatture di minimo
 > * [vendite.fn_reset_fondi_fattura](/dbzero/vendite/funzioni/fn_reset_fondi_fattura) — i fondi della fattura al reset del lotto
 > * [vendite.fn_annulla_lotto_da_draft](/dbzero/vendite/funzioni/fn_annulla_lotto_da_draft) — «annulla lotto»: il lotto pre-fiscale si demolisce e si chiude
@@ -40,6 +42,7 @@
 > * [script.fn_check_registro_recuperabile](/dbzero/script/funzioni/fn_check_registro_recuperabile) — per quali registri vale il recupero
 > * [script.fn_check_fatture_recuperabili](/dbzero/script/funzioni/fn_check_fatture_recuperabili) · [script.fn_check_fatture_recupero_avvisi](/dbzero/script/funzioni/fn_check_fatture_recupero_avvisi) — che cosa ferma il recupero, e che cosa avvisa soltanto
 > * [vendite.recuperi_numeri](/dbzero/vendite/tabelle/recuperi_numeri) · [vendite.recuperi_numeri_fatture](/dbzero/vendite/tabelle/recuperi_numeri_fatture) — la traccia dei recuperi: quali numeri sono stati liberati, da chi e perché; l'elenco è [vendite.vw_recuperi_numeri](/dbzero/vendite/views/vw_recuperi_numeri)
+> * [vendite.vw_fatture_lista](/dbzero/vendite/views/vw_fatture_lista) — la lista delle fatture, col segno delle testate uscite dal lotto
 > * [vendite.fn_apri_correzione_fattura](/dbzero/vendite/funzioni/fn_apri_correzione_fattura) · [vendite.fn_correzione_riprendi_attivita](/dbzero/vendite/funzioni/fn_correzione_riprendi_attivita) · [vendite.fn_chiudi_correzione_fattura](/dbzero/vendite/funzioni/fn_chiudi_correzione_fattura) — correggere una fattura numerata tenendo numero e data
 > * [script.fn_check_fattura_correggibile](/dbzero/script/funzioni/fn_check_fattura_correggibile) — che cosa ferma una correzione
 > * [vendite.correzioni_fatture](/dbzero/vendite/tabelle/correzioni_fatture) · [vendite.correzioni_fatture_attivita](/dbzero/vendite/tabelle/correzioni_fatture_attivita) — la traccia delle correzioni, e le attività riservate
@@ -54,6 +57,7 @@
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
 > * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — la fattura è emessa dall'azienda del suo cliente, come ogni documento di vendita
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — un cliente con documenti, anche in bozza, non cambia azienda
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — il verbo dell'accredito: scrive le rettifiche di un reso e ne decide il prezzo
 > * [vendite.fn_build_fattura_key](/dbzero/vendite/funzioni/fn_build_fattura_key) — la chiave con cui le attività finiscono sulla stessa fattura, reseller compreso
 >
 > **Vedi anche** — API e service backend:
@@ -68,6 +72,7 @@
 > * [Termini di pagamento](/guide/termini-di-pagamento) — il piano rate della fattura
 > * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — il fondo fattura visto dagli incassi
 > * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le stesse operazioni viste dall'operatore
+> * [I legami della fattura e i passaggi fra documenti](/guide/legami-della-fattura) — che cosa trattiene una fattura e come si disfa, da dove viene e dove è arrivata
 > * [Le righe del documento](/guide/righe-del-documento) — descrizione e note di riga dal documento alla fattura
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore dei registri**: la numerazione fiscale non è un meccanismo della fattura, è quello condiviso con ordini, DDT, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga, e dove il plafond di un titolo si consuma davvero
@@ -767,7 +772,9 @@ dopo il recupero fermano l'annullo come prima.
 
 Le altre due vie seguono la stessa regola, ognuna a modo suo. **Riporta in lavorazione** svuota quella fattura e la
 **lascia nel lotto**, perché il lotto resta vivo: la rigenerazione la riempie di nuovo. **Togli la fattura dal lotto** la
-svuota e la fa **uscire**, come l'annullo; se però nel lotto c'è una sua nota di credito, si ferma.
+svuota e la fa **uscire**, come l'annullo; se però nel lotto c'è una sua nota di credito, si ferma. **Escludi il
+documento dal giro** toglie le bozze del documento con lo stesso gesto, e quindi con la stessa regola: il suo esito dice
+quante si sono cancellate e quante sono uscite vuote.
 
 **Vincoli:**
 
@@ -857,7 +864,8 @@ legami e, per ognuno, come si disfa.
 * Chi aggiunge un collegamento nuovo verso la fattura aggiunge il suo tipo: il vocabolario è l'unico
   posto in cui sta scritto come si disfa.
 
-L'elenco dei tipi e la regola di ognuno stanno nella scheda di
+La regola per intero, con che cosa fare legame per legame, è nella guida
+[I legami della fattura](/guide/legami-della-fattura); l'elenco dei tipi nella scheda di
 [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura). Per una fattura sola si leggono a video
 nella sua scheda «Legami»: prima ciò che la trattiene, poi il resto, e per ognuno come si disfa.
 
@@ -894,8 +902,14 @@ non fermano, perché è il recupero a disfarli.
 Ferma anche la sequenza che non si legge per intero: se chi chiede non vede tutte le fatture della coda, la
 risposta è no. Non si decide su ciò che non si vede.
 
-**Che cosa avvisa e non ferma.** Il PDF già scaricato o spedito per posta, e il plafond che, tolti i movimenti delle
-fatture, resterebbe sopra il tetto. Li legge l'operatore prima di confermare.
+**Che cosa avvisa e non ferma.** Il plafond che, tolti i movimenti delle fatture, resterebbe sopra il tetto. Lo legge
+l'operatore prima di confermare.
+
+**Il PDF già uscito chiede una dichiarazione.** Un numero la cui fattura è in mano a un cliente non si può riusare. Se
+un PDF è stato scaricato o spedito per posta, chi conferma dichiara che nessun cliente ne ha più una copia: non è stata
+consegnata, oppure è stata eliminata. Senza la dichiarazione il recupero è rifiutato
+(`E_RECUPERO_COPIA_NON_DICHIARATA`); se non si può dichiarare, i numeri non si recuperano. Una copia di cui si è già
+risposto in un recupero precedente non si chiede di nuovo.
 
 Quando il registro ha cambiato politica di azzeramento, un contatore libera solo i numeri che ha dato lui: quelli
 sotto il suo punto di ripartenza appartengono alla numerazione di prima.
@@ -919,8 +933,8 @@ ordina e si esporta. Le righe sono di sola lettura, e chi vede più aziende ne s
 
 #### Il gesto: che cosa fa il recupero
 
-Chi conferma manda il contatore, il numero di partenza, il **motivo** (obbligatorio) e l'**elenco delle fatture
-che ha visto** nella domanda. Il database rifà la domanda a righe bloccate, ed è quella risposta che vale.
+Chi conferma manda il contatore, il numero di partenza, il **motivo** (obbligatorio), l'**elenco delle fatture
+che ha visto** nella domanda e, se un PDF è uscito, la dichiarazione sulle copie. Il database rifà la domanda a righe bloccate, ed è quella risposta che vale.
 
 * **Se nel frattempo l'insieme è cambiato, non si fa niente.** Fra la domanda e la conferma un altro lotto può
   aver numerato sullo stesso registro: la coda si è allungata. Il recupero rifiuta («le fatture da liberare sono
@@ -929,7 +943,7 @@ che ha visto** nella domanda. Il database rifà la domanda a righe bloccate, ed 
 
 Quando riesce:
 
-1. scrive la traccia, con i movimenti di plafond copiati per intero;
+1. scrive la traccia, con la dichiarazione e i movimenti di plafond copiati per intero;
 2. segna **superato** il PDF di ogni fattura liberata, una volta sola. Il PDF resta, con la sua storia: porta un
    numero che non è più di quella fattura;
 3. cancella i tentativi SDI ancora da inviare, che portano nel tracciato il numero vecchio;
@@ -948,7 +962,9 @@ non sia più da fatturare. La sua testata resta vuota, e una fattura senza righe
 Quando il lotto lascia la bozza, le testate rimaste vuote **escono dal lotto** da sole
 (`LOTTO_TESTATE_SGANCIATE` nel giornale). Lo stesso succede alla fattura già stampata quando il
 lotto recuperato si annulla, o quando la si toglie dal lotto. Restano fatture in bozza, vuote, fuori da ogni lotto, e la loro scheda lo
-dice in testa, col numero che portavano e il giorno del recupero. Vale solo per i
+dice in testa, col numero che portavano e il giorno del recupero. Nessuno le chiude: sono la traccia di un documento
+che può essere già uscito. La lista delle fatture di norma le nasconde e dice quante sono; l'interruttore «Mostra uscite dal lotto»
+le riporta a video col segno «Uscita dal lotto», così si distinguono da una bozza da finire. Vale solo per i
 lotti passati da un recupero: in un lotto qualunque una testata vuota è un difetto, e ferma la numerazione.
 
 **Le porte.** Togliere un numero, far scendere un contatore e cancellare un movimento di plafond sono tre cose
@@ -1281,48 +1297,71 @@ fattura diverse non si fondono mai, nemmeno con articolo, prezzo e competenza
 identici. È la condizione per cui il legame riga↔riga resta 1:1 e la nota di
 credito può dire *quale* riga corregge.
 
-E su una rettifica **prezzo, sconto e IVA non vengono dall'attività**: si
-leggono dalla **riga di fattura rettificata** e non si ricalcolano mai (una nota
-di credito non può differire da quanto è stato fatturato).
+E su una rettifica **niente si ricalcola**: una nota di credito non può differire
+da quanto è stato fatturato.
 
-> ⚠️ **Oggi i due valori coincidono per costruzione**, ed è precisamente il
-> motivo per cui prendere quello dell'attività non darebbe **nessun sintomo**:
-> si vedrebbe solo il giorno in cui divergono, su documenti già emessi. Lo
-> sconto poi sull'attività non c'è affatto — la catena
-> `commesse_attivita`/`attivita_fatturabili` non ha la colonna.
+* **Sconto, IVA e periodo** si leggono dalla **riga di fattura rettificata**.
+* Il **prezzo** è quello dell'**attività**: lo ha copiato dal documento il verbo
+  dell'accredito, e da lì non si cambia più. È il prezzo della riga quando la riga è
+  resa per intero; quando è resa in parte, e il plafond ne aveva corretto il prezzo, è
+  quello concordato ([il risolutore IVA di riga](/guide/iva-risolutore-di-riga)). Quanta
+  riga si rende lo sa solo il verbo.
 
 Il cartellino `tipo_movimento = RETTIFICA` e il puntatore
 `fattura_riga_rettificata_id` sono una **coppia**, e il guard in
 `FattureRigheService` è simmetrico sui due versi: cartellino senza puntatore →
-la riga nascerebbe gemella di nessuna, con prezzo e sconto presi da un'attività
-che non li ha; puntatore senza cartellino → il prezzo verrebbe copiato dal
-documento su una riga che si dichiara normale, e nessuno saprebbe perché quel
-prezzo non è quello dell'attività.
+la riga nascerebbe gemella di nessuna, senza lo sconto e l'IVA del documento che
+corregge; puntatore senza cartellino → sconto e IVA verrebbero copiati dal
+documento su una riga che si dichiara normale, e nessuno saprebbe da dove arrivano.
 
 ### Come si calcola l'importo
 
 Lo calcola il **database**, con un trigger, a ogni scrittura:
 
 ```text
-imponibile_riga = arrotonda(qta × prezzo × (1 − sconto/100), decimali, metodo)
+imponibile_riga = qta × prezzo × (1 − sconto/100), ai centesimi
 ```
 
-dove decimali e metodo vengono dalle regole **dell'articolo**
-(`vendite.articolo_regole_fatturazione`) se l'articolo ne ha; altrimenti dai parametri
-dell'azienda per l'utility della fattura, con i valori di sistema dell'utility dove l'azienda
-non li personalizza. Senza regole dell'articolo e senza utility la riga è rifiutata
-(`E_CONFIG_MANCANTE`): non c'è un valore di riserva fisso. La scelta sta in un posto solo,
-[vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga);
-l'arrotondamento lo applica `script.fn_arrotonda_importo`, unico punto in cui vive la regola
-(i metodi sono `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`; un metodo sconosciuto è un errore). Una
-regola d'articolo nuova nasce con 2 decimali e `HALF_UP`, se non si dice altro.
+L'importo di riga è **sempre a 2 decimali**, col metodo commerciale (`HALF_UP`): né i parametri
+dell'azienda né le regole dell'articolo lo cambiano. Lo stesso vale per imponibile e imposta del
+riepilogo IVA e per il totale del documento. L'arrotondamento lo applica `script.fn_arrotonda_importo`,
+unico punto in cui vive la regola (i metodi sono `UP`, `DOWN`, `HALF_UP`, `HALF_DOWN`; un metodo
+sconosciuto è un errore).
 
 **Due arrotondamenti diversi, da non confondere**:
 
 | Cosa                | Configurazione                                        | Chi lo applica                                                   |
 | ------------------- | ----------------------------------------------------- | ---------------------------------------------------------------- |
-| Importo di **riga** | `articolo_regole_fatturazione` (per articolo), altrimenti i parametri dell'azienda per l'utility | trigger sulla riga                                               |
-| **Totale a pagare** | `emittenti_fiscali_utilities` (per emittente-utility) | `fn_ricalcola_totali_fattura`, con saldo riportato fra documenti |
+| Importo di **riga** | nessuna: 2 decimali, `HALF_UP`                        | trigger sulla riga                                               |
+| **Totale a pagare** | i parametri dell'azienda per l'utility, da 0 a 2 decimali | `fn_ricalcola_totali_fattura`, con lo scarto riportato fra documenti |
+
+#### Il riporto dell'arrotondamento
+
+Quando l'azienda chiede importi tondi, ogni fattura chiede un po' più o un po' meno del dovuto. Lo scarto
+non si perde e non si accumula: passa alla fattura successiva dello stesso **ambito**, cioè stesso conto,
+utility, tipo di documento, azienda, valuta e condizioni di pagamento.
+
+* ciò che le altre fatture hanno chiesto **in meno** si aggiunge, ciò che hanno chiesto **in più** si toglie:
+  è l'arrotondamento **precedente**;
+* il risultato si arrotonda, e la differenza è l'arrotondamento **attuale**;
+* la somma dei due è il **contributo** della fattura al saldo dell'ambito.
+
+Esempio, a 0 decimali, tre fatture da 10,30:
+
+| Fattura | Precedente | Attuale | Totale a pagare | Saldo dell'ambito |
+| --- | --- | --- | --- | --- |
+| prima | 0,00 | −0,30 | 10 | −0,30 |
+| seconda | +0,30 | +0,40 | 11 | +0,40 |
+| terza | −0,40 | +0,10 | 10 | +0,10 |
+
+Dopo ogni fattura lo scarto resta entro mezza unità coi metodi `HALF_UP` e `HALF_DOWN`, sotto una unità con
+`UP` e `DOWN`.
+
+⚠️ Il riporto può portare **sotto zero** il totale a pagare di una fattura molto piccola. Cambia solo ciò che
+il cliente deve: il totale del documento resta com'è, e il documento resta una fattura. Il piano rate è
+quello di un credito, una rata sola.
+
+Una fattura che si svuota (pulizia, recupero, correzione) toglie dal saldo il suo contributo.
 
 ⚠️ `arrotondamento_quantita_dec` si applica alla quantità della **singola
 attività**, mai alla quantità aggregata di una riga: arrotondare la somma
@@ -1664,7 +1703,8 @@ implementazioni «da interfaccia»**: chiamano lo stesso core del batch notturno
 | **Rendi definitive** | `POST /vendite/fatturazione/numera/`             | `numera_fatture_lotti`      | step `DEFINITIVA` sui lotti `EMESSA` del mese: numera **e** accoda la stampa            |
 
 Esiste anche la variante per-lotto `POST /vendite/fatturazione/lotti/<id>/numera/`
-(dal drawer lotto) e la ristampa massiva `.../<id>/ristampa/`.
+(dal drawer lotto) e la ristampa massiva `.../<id>/ristampa/`, ammessa quando le
+fatture del lotto sono numerate: lotto definitivo o inviato.
 
 ⚠️ **L'invio SDI non è esposto dalla dashboard**: il percorso coperto è
 approvazione → fattura → numerazione → stampa.

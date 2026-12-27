@@ -24,7 +24,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_conti_soggetto_ruolo_azienda(p_soggetto_ruolo_id bigint, p_emittente_soggetto_ruolo_id bigint)
-IS 'I conti (anagrafiche.billing_account) di un soggetto-ruolo con un''azienda, in ordine di id; un array vuoto se non ce ne sono, o se uno dei due argomenti e'' vuoto. L''azienda di un conto la dice script.fn_get_ba_emittente_sr_id_installazione. E'' la sede unica della domanda: la leggono il controllo «la veste CLIENTE ha un conto con la sua azienda» (anagrafiche.trgfn_identita_digitali_guard_conto_azienda) e il perimetro della veste CLIENTE. SECURITY DEFINER: risponde senza la RLS di chi la chiama, e rende solo gli id.';
+IS 'I conti (anagrafiche.billing_account) di un soggetto-ruolo con un''azienda, in ordine di id; un array vuoto se non ce ne sono, o se uno dei due argomenti e'' vuoto. L''azienda di un conto la dice script.fn_get_ba_emittente_sr_id_installazione. Sede unica della domanda: la leggono i due guard «la veste CLIENTE ha un conto con la sua azienda» (anagrafiche.trgfn_identita_digitali_guard_conto_azienda, sulla veste, e anagrafiche.trgfn_efba_guard_vesti_accese_conto, sul conto) e il perimetro della veste CLIENTE (script.fn_get_identita_ba_perimetro). SECURITY DEFINER, search_path bloccato: risponde senza la RLS di chi la chiama, e rende solo gli id. BEGIN ATOMIC, STABLE.';
 ```
 
 </div>

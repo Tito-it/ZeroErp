@@ -47,6 +47,7 @@ def _riga(**override) -> dict:
         "id": 1, "occurred_at": "2026-09-19T10:00:00+02:00", "area": "vendite",
         "function_name": "fn_get_lotto", "codice": "E_PARAMETRO_INVALIDO",
         "classe": "DATO_ERRATO", "messaggio": "m", "causa": None, "soluzione": None,
+        "valori": ["p_lotto_id"],
         "tx_id": _TX, "context": {"parametro": "p_lotto_id", "valore": -1},
     }
     return {**base, **override}
@@ -127,3 +128,4 @@ class ErrorLogApiTests(JwtMockedApiTest):
         self.assertEqual(data["count"], 1)
         self.assertEqual(data["results"][0]["context"], {"parametro": "p_lotto_id", "valore": -1})
         self.assertEqual(data["results"][0]["classe"], "DATO_ERRATO")
+        self.assertEqual(data["results"][0]["valori"], ["p_lotto_id"])

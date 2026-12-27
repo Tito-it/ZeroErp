@@ -191,6 +191,9 @@ class RecuperoNumeriRepository:
     # ⛔ `fatture_attese` e' l'elenco che l'operatore HA VISTO: non si
     #    ricalcola qui «per comodita'». Se sotto i lucchetti l'insieme e' un
     #    altro, il verbo rifiuta con `E_RECUPERO_INSIEME_CAMBIATO`.
+    # ⛔ `dichiarata_nessuna_copia` e' una dichiarazione dell'OPERATORE (D-RF-6),
+    #    senza un default qui: serve quando un PDF e' uscito, e a dire se serviva
+    #    e' il verbo (`E_RECUPERO_COPIA_NON_DICHIARATA`).
     def recupera(
         self,
         *,
@@ -200,13 +203,15 @@ class RecuperoNumeriRepository:
         numero_da: int,
         motivo: str | None,
         fatture_attese: list[int],
+        dichiarata_nessuna_copia: bool,
     ) -> dict[str, Any]:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT recupero_id, numero_da, lotti_ids, fatture_ids, contatori, avvisi"
                 "  FROM vendite.fn_recupera_numeri_fatture("
-                "       %s, %s::smallint, %s, %s, %s, %s::bigint[])",
-                [registro_id, anno, serie, numero_da, motivo, fatture_attese],
+                "       %s, %s::smallint, %s, %s, %s, %s::bigint[], %s)",
+                [registro_id, anno, serie, numero_da, motivo, fatture_attese,
+                 dichiarata_nessuna_copia],
             )
             riga = row_to_dict(cursor)
         # Un verbo risponde o solleva.

@@ -21,7 +21,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.uuid_nil()
-IS 'Restituisce l’UUID nil (all-zeros) come helper per usi in trigger e funzioni';
+IS 'L''UUID di soli zeri, che vuol dire «nessun identificativo». Lo usano dbops.trgfn_tx_id_managed e dbops.fn_get_or_create_session_tx_id per riconoscere un tx_id non assegnato. IMMUTABLE.';
 ```
 
 </div>

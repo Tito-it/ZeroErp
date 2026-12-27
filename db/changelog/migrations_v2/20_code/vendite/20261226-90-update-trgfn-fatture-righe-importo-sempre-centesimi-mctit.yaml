@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.trgfn_fatture_righe_importo: l'importo di riga e' sempre ai centesimi
+#   Brief: brief-db-be-residui-fattura-numerata, §4.3 (D-RF-1 di Tid, 2026-12-26).
+#   Revoca R-3 (20261021-14 e -15): ne' i parametri dell'emittente ne' la regola
+#   dell'articolo decidono i decimali di una riga. L'arrotondamento configurabile vale
+#   solo sul totale a pagare, dove lo scarto si riporta; su una riga i centesimi tolti
+#   uscivano dall'imponibile e nessun riporto li vedeva.
+# Garanzia ritirata: la riga non rifiuta piu' la fattura senza utility
+#   (E_CONFIG_MANCANTE). La fattura si ferma al ricalcolo dei totali, con lo stesso
+#   codice.
+# vendite.fn_parametri_importo_riga resta finche' la legge il backend: qui cambia il
+#   solo COMMENT, con quelli delle sette colonne che descrivevano la regola di prima. Corpo di partenza: 20261021-15, uguale al vivo il 2026-12-26.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261226-90-update-trgfn-fatture-righe-importo-sempre-centesimi-mctit.yaml
+
+  - changeSet:
+      id: 20261226-90-update-trgfn-fatture-righe-importo-sempre-centesimi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'importo di riga di una fattura si arrotonda sempre a 2 decimali, HALF_UP, senza leggere la
+        configurazione. Brief: brief-db-be-residui-fattura-numerata, §4.3 (D-RF-1).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_fatture_righe_importo()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: l'importo di riga esiste sempre ed e' coerente con quantita',
+              --        prezzo e sconto della riga stessa.
+              -- Regole: sempre ai centesimi, col metodo commerciale. Nessuna
+              --         configurazione lo cambia: l'arrotondamento configurabile vale solo
+              --         sul totale a pagare (vendite.fn_ricalcola_totali_fattura), dove lo
+              --         scarto si riporta sulla fattura successiva.
+              BEGIN
+                  NEW.imponibile_riga := script.fn_arrotonda_importo(
+                      script.fn_imponibile_riga(NEW.qta, NEW.prezzo_unitario, NEW.sconto_percentuale),
+                      2,
+                      'HALF_UP'
+                  );
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.trgfn_fatture_righe_importo() IS
+                  'Calcola vendite.fatture_righe.imponibile_riga a ogni INSERT e UPDATE: l''imponibile pieno di script.fn_imponibile_riga (quantita'' per prezzo, meno lo sconto), arrotondato ai centesimi con HALF_UP da script.fn_arrotonda_importo. Decimali e metodo sono fissi: ne'' i parametri dell''emittente ne'' le regole dell''articolo li cambiano. L''arrotondamento configurabile vale solo sul totale a pagare. Un valore passato da chi scrive viene sovrascritto. Non tocca la quantita'': il suo arrotondamento e'' una regola della singola attivita'', a monte.';
+
+              COMMENT ON FUNCTION vendite.fn_parametri_importo_riga(
+                  vendite.articolo_regole_fatturazione.articolo_id%TYPE,
+                  vendite.fatture.emittente_soggetto_ruolo_id%TYPE,
+                  vendite.fatture.utility_id%TYPE) IS
+                  'In ritiro: non decide l''importo di nessuna riga. L''importo di una riga di fattura e'' sempre ai centesimi (vendite.trgfn_fatture_righe_importo). La legge ancora il backend, nel gruppo delle attivita'' fatturabili. Risponde la regola dell''articolo (vendite.articolo_regole_fatturazione) se c''e'', altrimenti i parametri effettivi dell''emittente per l''utility della fattura (anagrafiche.fn_parametri_importo_utility). Sempre una riga; NULL senza regole dell''articolo e senza utility, o senza emittente. Un ruolo che non e'' un emittente, senza regola, solleva E_PARAMETRO_INVALIDO dalla funzione dell''emittente.';
+
+              COMMENT ON COLUMN vendite.fatture_righe.imponibile_riga IS
+                  'Imponibile di riga: quantita'' per prezzo, meno lo sconto, ai centesimi con HALF_UP. Lo calcola vendite.trgfn_fatture_righe_importo a ogni INSERT e UPDATE, e un valore passato da chi scrive viene sovrascritto. Nessuna configurazione ne cambia i decimali: l''arrotondamento configurabile vale solo sul totale a pagare (vendite.fn_ricalcola_totali_fattura).';
+
+              COMMENT ON COLUMN vendite.articolo_regole_fatturazione.arrotondamento_importi_dec IS
+                  'In ritiro: decimali d''importo per articolo (da 0 a 6), che non decidono l''importo di nessuna riga di fattura. La riga e'' sempre ai centesimi (vendite.trgfn_fatture_righe_importo). La legge solo vendite.fn_parametri_importo_riga.';
+
+              COMMENT ON COLUMN vendite.articolo_regole_fatturazione.metodo_arrotondamento_importi IS
+                  'In ritiro: metodo d''importo per articolo (UP, DOWN, HALF_UP, HALF_DOWN), che non decide l''importo di nessuna riga di fattura. La riga e'' sempre ai centesimi con HALF_UP (vendite.trgfn_fatture_righe_importo). La legge solo vendite.fn_parametri_importo_riga.';
+
+              COMMENT ON COLUMN config.utilities.arrotondamento_importi_dec IS
+                  'Decimali con cui si arrotonda il totale a pagare delle fatture di questa utility: il valore di sistema. Un''azienda lo cambia per se'' con la sua riga di anagrafiche.emittenti_fiscali_utilities. I parametri effettivi li dice anagrafiche.fn_parametri_importo_utility. Gli importi di riga sono sempre ai centesimi.';
+
+              COMMENT ON COLUMN config.utilities.metodo_arrotondamento_importi IS
+                  'Metodo con cui si arrotonda il totale a pagare delle fatture di questa utility (vocabolario di script.fn_arrotonda_importo: UP, DOWN, HALF_UP, HALF_DOWN): il valore di sistema. Un''azienda lo cambia per se'' con la sua riga di anagrafiche.emittenti_fiscali_utilities. I parametri effettivi li dice anagrafiche.fn_parametri_importo_utility.';
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.arrotondamento_importi_dec IS
+                  'I decimali a cui l''azienda arrotonda il totale a pagare delle fatture di questa utility (da 0 a 2). NULL: quelli di sistema dell''utility (config.utilities.arrotondamento_importi_dec). Gli importi di riga sono sempre ai centesimi.';
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.metodo_arrotondamento_importi IS
+                  'Il metodo con cui l''azienda arrotonda il totale a pagare delle fatture di questa utility (UP, DOWN, HALF_UP, HALF_DOWN). NULL: la policy generale dell''emittente (emittenti_fiscali.rounding_policy), poi quello di sistema dell''utility.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Forward-only: il corpo di prima e' nel changeSet indicato in testata.
+              SELECT 1;

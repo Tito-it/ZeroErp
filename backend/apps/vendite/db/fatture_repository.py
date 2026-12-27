@@ -29,6 +29,7 @@ from django.db import connection
 from apps.core.api.constants import MAX_LIMIT
 from apps.core.db._helpers import (
     colonne_identita,
+    conta_con_perimetro,
     limiti_pagina,
     RicercaFull,
     add_ricerca_full_condition,
@@ -131,46 +132,24 @@ class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
     _righe_ordinamento = _ORDER_COLS_RIGHE_FATTURA
     _righe_ricerca = _RICERCA_RIGHE_FATTURA
 
-    # Scopo: elenco fatture paginato, filtrato e ordinato.
-    #
-    # ⚠️ `data_da`/`data_al` filtrano la DATA DEL DOCUMENTO, non la competenza
-    #    della commessa che l'ha generato — ed è tutto il punto della lista.
-    # ⚠️ Lo scope emittente si SOMMA alla RLS, non la sostituisce: la vista è
-    #    `security_invoker` e `vendite.fatture` ha la sua policy, quindi il
-    #    filtro applicativo è difesa in profondità (api.md §Scope emittente).
-    # Risultato: tuple (righe, conteggio totale).
-    def list_fatture(
-        self,
+    # Scopo: le condizioni della lista, una sede sola per la pagina e per il
+    #        conteggio di cio' che la pagina nasconde.
+    # `uscite_dal_lotto`: None = tutte, False = senza le testate uscite dal
+    # lotto (la lista di norma, D-RF-10), True = solo quelle (il conteggio).
+    @staticmethod
+    def _condizioni_lista(
         *,
-        stato_codice: str | None = None,
-        billing_account_id: int | None = None,
-        id_fiscale: str | None = None,
-        utility_id: int | None = None,
-        natura_doc_codice: str | None = None,
-        data_da: date | None = None,
-        data_al: date | None = None,
-        search: str | None = None,
+        stato_codice: str | None,
+        billing_account_id: int | None,
+        id_fiscale: str | None,
+        utility_id: int | None,
+        natura_doc_codice: str | None,
+        data_da: date | None,
+        data_al: date | None,
+        search: str | None,
         auth_user_id: int | None,
-        limit: int,
-        offset: int,
-        order_by: str = "data",
-        order_dir: str = "desc",
-        max_limit: int = MAX_LIMIT,
-    ) -> tuple[list[dict[str, Any]], int]:
-        # NULL = valore MINIMO (lo mette `sql_order_clause`): `numero` è NULL su
-        # tutte le fatture non ancora numerate, e i default PostgreSQL le
-        # manderebbero IN CIMA proprio ordinando dal più recente.
-        ordinamento = sql_order_clause(
-            order_by, order_dir,
-            colonne=_ORDER_COLS_FATTURE,
-            default=_ORDER_COLS_FATTURE["data"],
-            tiebreak="v.id",
-            default_desc=True,
-        )
-        # La pagina si ferma al cap; l'export chiede di più per poter RILEVARE
-        # il superamento invece di troncare in silenzio.
-        safe_limit, safe_offset = limiti_pagina(limit, offset, tetto=max_limit)
-
+        uscite_dal_lotto: bool | None,
+    ) -> tuple[list[str], list[Any]]:
         conditions: list[str] = []
         params: list[Any] = []
 
@@ -207,6 +186,9 @@ class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
         if data_al is not None:
             conditions.append("v.data <= %s")
             params.append(data_al)
+        # La regola «uscita dal lotto» sta nella vista: qui si legge la colonna.
+        if uscite_dal_lotto is not None:
+            conditions.append("v.uscita_dal_lotto" if uscite_dal_lotto else "NOT v.uscita_dal_lotto")
         add_ricerca_full_condition(conditions, params, search, _RICERCA_FATTURE)
 
         add_emittente_scope_condition(
@@ -215,7 +197,61 @@ class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
             column="v.emittente_fiscale_id",
             convention="pk",
         )
+        return conditions, params
 
+    # Scopo: elenco fatture paginato, filtrato e ordinato.
+    #
+    # ⚠️ `data_da`/`data_al` filtrano la DATA DEL DOCUMENTO, non la competenza
+    #    della commessa che l'ha generato — ed è tutto il punto della lista.
+    # ⚠️ Lo scope emittente si SOMMA alla RLS, non la sostituisce: la vista è
+    #    `security_invoker` e `vendite.fatture` ha la sua policy, quindi il
+    #    filtro applicativo è difesa in profondità (api.md §Scope emittente).
+    # Risultato: tuple (righe, conteggio totale).
+    def list_fatture(
+        self,
+        *,
+        stato_codice: str | None = None,
+        billing_account_id: int | None = None,
+        id_fiscale: str | None = None,
+        utility_id: int | None = None,
+        natura_doc_codice: str | None = None,
+        data_da: date | None = None,
+        data_al: date | None = None,
+        search: str | None = None,
+        auth_user_id: int | None,
+        limit: int,
+        offset: int,
+        order_by: str = "data",
+        order_dir: str = "desc",
+        max_limit: int = MAX_LIMIT,
+        includi_uscite_dal_lotto: bool = False,
+    ) -> tuple[list[dict[str, Any]], int]:
+        # NULL = valore MINIMO (lo mette `sql_order_clause`): `numero` è NULL su
+        # tutte le fatture non ancora numerate, e i default PostgreSQL le
+        # manderebbero IN CIMA proprio ordinando dal più recente.
+        ordinamento = sql_order_clause(
+            order_by, order_dir,
+            colonne=_ORDER_COLS_FATTURE,
+            default=_ORDER_COLS_FATTURE["data"],
+            tiebreak="v.id",
+            default_desc=True,
+        )
+        # La pagina si ferma al cap; l'export chiede di più per poter RILEVARE
+        # il superamento invece di troncare in silenzio.
+        safe_limit, safe_offset = limiti_pagina(limit, offset, tetto=max_limit)
+
+        conditions, params = self._condizioni_lista(
+            stato_codice=stato_codice,
+            billing_account_id=billing_account_id,
+            id_fiscale=id_fiscale,
+            utility_id=utility_id,
+            natura_doc_codice=natura_doc_codice,
+            data_da=data_da,
+            data_al=data_al,
+            search=search,
+            auth_user_id=auth_user_id,
+            uscite_dal_lotto=None if includi_uscite_dal_lotto else False,
+        )
         where = "WHERE " + " AND ".join(conditions) if conditions else ""
 
         count_sql = f"SELECT COUNT(*) FROM vendite.vw_fatture_lista v {where}"  # noqa: S608
@@ -246,3 +282,34 @@ class FattureRepository(NoteDiRigaPaginaMixin, RigheListaCompletaMixin):
         #    dichiara `legge_lineage`, e pratica e fase arrivano dalla vista
         #    (BE14 di brief-db-revisione-ui, deciso da Tid il 2026-11-22).
         return results, total_count
+
+    # Scopo: quante testate USCITE DAL LOTTO la lista sta nascondendo, a parita'
+    #        di filtri e di perimetro. Il numero va accanto all'interruttore
+    #        che le mostra. Non si ricava dalla lista, che le ha gia' escluse:
+    #        e' il caso del BB `conta_con_perimetro`.
+    def count_uscite_dal_lotto(
+        self,
+        *,
+        stato_codice: str | None = None,
+        billing_account_id: int | None = None,
+        id_fiscale: str | None = None,
+        utility_id: int | None = None,
+        natura_doc_codice: str | None = None,
+        data_da: date | None = None,
+        data_al: date | None = None,
+        search: str | None = None,
+        auth_user_id: int | None,
+    ) -> int:
+        conditions, params = self._condizioni_lista(
+            stato_codice=stato_codice,
+            billing_account_id=billing_account_id,
+            id_fiscale=id_fiscale,
+            utility_id=utility_id,
+            natura_doc_codice=natura_doc_codice,
+            data_da=data_da,
+            data_al=data_al,
+            search=search,
+            auth_user_id=auth_user_id,
+            uscite_dal_lotto=True,
+        )
+        return conta_con_perimetro("FROM vendite.vw_fatture_lista v", conditions, params)

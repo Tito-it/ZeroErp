@@ -35,10 +35,10 @@ ogni azienda, ma tiene separati quelli nel perimetro di chi chiude dagli altri.
 1. **`E_BOM_CHIUSURA_PRIMA_DEI_PREZZI`** — un prezzo di una versione non in bozza comincia dopo la fine: non si
    accorcia e non si cancella. Valori: componente, kit, prima fine ammessa, cioè l'inizio più tardo di quei
    prezzi; il dettaglio la porta anche come data (`valido_al_min`). È il motivo che chi chiude può togliere, e parla per primo.
-2. **`E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`** — il legame ha prezzi da chiudere in listini che chi chiude non vede.
+2. **`E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE`** — il legame ha prezzi da chiudere in listini che chi chiude non legge.
    La distinta è comune a tutte le aziende, i listini no: chi non può toccare un listino non lo tocca nemmeno dalla
    distinta. Passa da `script.fn_motivo_fuori_perimetro`: un operatore legge `E_MODIFICA_RISERVATA_AMMINISTRATORE`; componente, kit e numero di prezzi
-   li leggono il SUPER_ADMIN che ha scelto un'azienda di lavoro e i processi.
+   li leggono i processi. Il `SUPER_ADMIN` non lo riceve: legge i prezzi di tutte le aziende, e li conferma.
 
 Legame assente o data vuota: nessun motivo.
 
@@ -54,14 +54,14 @@ Legame assente o data vuota: nessun motivo.
 ### Test
 
 * `db/pgtap/catalogo/test-chiudi-legame-con-prezzi-v1.sql` — nessun motivo, la prima fine ammessa, i prezzi di
-  un'altra azienda.
+  un'altra azienda, il `SUPER_ADMIN` (25, 30) e un processo (31).
 
 ---
 
 ### Note di migrazione
 
 * 2026-11-09 — nasce con il verbo di chiusura del legame.
-* 2026-12-26 — il motivo sui prezzi di altre aziende va in coda ed è generico per chi non li vede.
+* 2026-12-26 — il motivo sui prezzi di altre aziende va in coda ed è generico per chi non li vede; il `SUPER_ADMIN` non lo riceve più.
 
 ---
 

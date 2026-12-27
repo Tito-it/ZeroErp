@@ -27,7 +27,7 @@
 
 ### I COMMENT con la marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*` — uscita il 2026-12-24
 
-Chiusa dalla sessione DB il 2026-12-24, col passo 3 di Q-S-1 di `work-in-progress/brief-db-revisione-script.md`
+Chiusa dalla sessione DB il 2026-12-24, col passo 3 di Q-S-1 di `work-done/2026/brief-db-revisione-script.md`
 (§5.4). Dei sei adattatori della voce, cinque erano ritirati dal 2026-12-21 (`20261221-30`) e `lotto` dal passo 1
 (`20261223-85`); dell'intera famiglia resta `script.fn_scope_ef_whitelist_via_efba`, e il suo COMMENT è riscritto al
 presente da `20261224-17`. Era un residuo di `work-done/2026/brief-db-revisione-magazzino.md`. Il testo com'era:
@@ -36,7 +36,7 @@ presente da `20261224-17`. Era un residuo di `work-done/2026/brief-db-revisione-
     `inventario`, `lotto`, `rettifica`, `trasferimento`): cominciano con «⭐ rev 2026-10-18 (20261018-…)», contro
     linee-guida-sql §5d; lo schema `script` non è nell'elenco del presidio `dbops/test-comment-al-presente-v1` (§18).
     Dal 2026-12-21 cinque sono ritirati (`20261221-30`) e resta `lotto`; la voce è entrata in
-    `work-in-progress/brief-db-revisione-script.md` e si toglie alla sua chiusura.
+    `work-done/2026/brief-db-revisione-script.md` e si toglie alla sua chiusura.
     Team DB.
 
 ### Le pagine `manual/` e le copie della fixture della stampa, residui della mail del documento stampato — uscite il 2026-12-22
@@ -81,7 +81,7 @@ auto-generata.
 ### Il prefisso accorciato, cinque tabelle su otto — uscite il 2026-12-21
 
 Dai residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`. `20261221-39` (revisione dello schema
-`script`, D-7, `work-in-progress/brief-db-revisione-script.md` §4.4, committato in `d97340618`) rinomina col nome
+`script`, D-7, `work-done/2026/brief-db-revisione-script.md` §4.4, committato in `d97340618`) rinomina col nome
 intero della tabella i trigger di `offerte_eccezioni`, `prevrighe_comp`, `ordrighe_comp`, `ddtrighe_comp` e
 `contrighe_comp`. Nel registro restano `tfhe`, `listrighe_comp` e `stiva_movimenti`.
 

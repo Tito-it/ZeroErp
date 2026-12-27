@@ -88,6 +88,12 @@
 #        riga `note_prima`/`note_dopo` (`_note_di_stampa`). Una versione che
 #        le stampa su dati senza note stamperebbe in silenzio senza, ed e' per
 #        questo una forma nuova (Q-LD-5).
+#
+#        ⭐ FORMA 8 dal 2026-12-27 (brief-db-be-residui-fattura-numerata
+#        §8.2, D-RF-9): `fattura.totali.fondi`, che con l'arrotondamento
+#        spiega la differenza fra totale del documento e totale a pagare;
+#        via `fattura.totali.sconto`, sempre vuoto (la fattura non ha uno
+#        sconto di testata: lo sconto e' di riga).
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -125,7 +131,7 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
 
     CODE = SORGENTE_FATTURA
     # La forma dei dati prodotti: sede unica (vedi DocumentContextBuilder).
-    CONTEXT_VERSION = 7
+    CONTEXT_VERSION = 8
 
     # Scopo: Iniezione opzionale dei repository per testabilità (mock). In
     #        runtime il default va benissimo: l'istanza è singleton di processo
@@ -148,7 +154,7 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
     #         3. righe (primo livello, kit coi componenti dentro) + riepilogo
     #            IVA (tabella reale fatture_riepiloghi_iva) + annotazioni di
     #            legge (decise dal DB) + origini (catena dal DB);
-    #         4. compone la shape della forma `CONTEXT_VERSION` (7).
+    #         4. compone la shape della forma `CONTEXT_VERSION`.
     def build_context(
         self,
         sorgente_id: int,
@@ -297,9 +303,12 @@ class FatturaDocumentContextBuilder(DocumentContextBuilder):
                 "imposta": format_importo(testata.get("imposta_tot"), campo="imposta_tot"),
                 # alias `iva` (nome usato dal template) dell'imposta totale
                 "iva": format_importo(testata.get("imposta_tot"), campo="imposta_tot"),
-                "sconto": format_importo(testata.get("sconto_tot"), campo="sconto_tot"),
                 "bollo": format_importo(testata.get("bollo_importo"), campo="bollo_importo"),
-                "arrotondamento": format_importo(testata.get("arrotondamento_attuale"), campo="arrotondamento_attuale"),
+                "arrotondamento": format_importo(testata.get("arrotondamento"), campo="arrotondamento"),
+                # ⛔ Lettura STRETTA: con `.get` un campo sparito darebbe None, che
+                #    il modello legge come «nessun fondo», e la carta mostrerebbe
+                #    due totali diversi senza dire perche'.
+                "fondi": format_importo(testata["fondi_tot"], campo="fondi_tot"),
                 "documento": format_importo(testata.get("totale_doc"), campo="totale_doc"),
                 "a_pagare": format_importo(testata.get("totale_a_pagare"), campo="totale_a_pagare"),
                 "valuta_codice": testata.get("valuta_codice"),

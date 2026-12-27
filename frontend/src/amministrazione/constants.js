@@ -54,7 +54,7 @@ export function buildLivelloOptions(t) {
 // statico /amm-software/lookup/rounding-modes/ via wrapper riusabile
 // EmittenteRoundingModeSelect. Single source of truth lato BE in
 // amm_software_service._ROUNDING_MODE_VALIDI_EMITTENTE.
-// Range dei decimali degli importi di una utility: lo specchio del CHECK
+// Range dei decimali del totale a pagare di una utility: lo specchio del CHECK
 // `chk_emittenti_fiscali_utilities_arrotondamento_dec` (0..2, come
 // `chk_utilities_arrotondamento_importi_dec` sulla tabella madre).
 // 🔴 Fino al 2026-10-31 qui c'era MAX 6 col commento «allineato al CHECK»: il
@@ -139,6 +139,11 @@ export const REGISTRO_CIFRE_MAX = 18
 // ⚠️ Sta qui e non in `vendite/constants.js`: la schermata vive nel drawer del
 //    registro, e `amministrazione -> vendite` non e' un arco ammesso.
 export const AZIONE_RECUPERA_NUMERI_FATTURE = 'recupera_numeri_fatture'
+
+// L'avviso della domanda di recupero che chiede una dichiarazione
+// dell'operatore (`script.fn_check_fatture_recupero_avvisi`, D-RF-6): un PDF è
+// uscito dal sistema. Il rifiuto senza dichiarazione è comunque del database.
+export const AVVISO_RECUPERO_PDF_USCITO = 'PDF_USCITO'
 
 // Le tre schede dell'area «Accessi» (brief-db-be-fe-area-accessi, A-1/A-2):
 // una PARTIZIONE delle credenziali — ognuna sta in una scheda sola, decisa dal

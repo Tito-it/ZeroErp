@@ -37,7 +37,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_data_operativa()
-IS 'La data di oggi NEL FUSO DELL''AZIENDA (config.parameters.SYSTEM_FUSO_ORARIO), non in quello della sessione. ⛔ Sostituisce current_date: current_date segue il fuso della SESSIONE, e le sessioni non hanno tutte lo stesso fuso (Django in UTC, psql e pgAgent nel fuso del server) — lo stesso oggetto dava due date diverse secondo il canale, e ogni documento nato fra mezzanotte e le 02:00 locali portava la data del giorno prima (misurato 2026-08-25: 7 fatture su 18 sfasate). ⭐ Rev 2026-10-09 (20261009-41, brief-be-db-fe-un-solo-fuso-aziendale D-1): il fuso non lo legge piu'' da se'': lo chiede a script.fn_fuso_operativo, sede unica della lettura (default NUDO, mai fn_get_parameter_full) e del fail-loud (assente, vuoto, non riconosciuto -> E_CONFIG_MANCANTE; la validita'' del nome la decide il registro config.parameter_fk_surrogate alla scrittura). Nessun ripiego a UTC o a current_date. ℹ️ STABLE perche'' now() e'' l''istante di inizio transazione.';
+IS 'La data di oggi nel fuso dell''azienda (script.fn_fuso_operativo), non in quello della sessione. ⛔ Si usa al posto di current_date, che segue il fuso della sessione: le sessioni del backend, di psql e di pgAgent non hanno lo stesso, e un documento nato poco dopo la mezzanotte porterebbe la data del giorno prima. Fuso assente o non riconosciuto: E_CONFIG_MANCANTE, mai un ripiego a UTC o a current_date. STABLE: now() e'' l''istante di inizio transazione. INVOKER.';
 ```
 
 </div>

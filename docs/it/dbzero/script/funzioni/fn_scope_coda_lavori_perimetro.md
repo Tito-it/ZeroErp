@@ -35,7 +35,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_scope_coda_lavori_perimetro(p_super_admin boolean, p_processo boolean, p_perimetro bigint[], p_run_as text, p_emittente_fiscale_id bigint)
-IS 'La regola di visibilita'' di dbops.coda_lavori, con le tre risposte su chi guarda gia'' calcolate dalla policy una volta per istruzione: super admin (script.fn_is_super_admin), identita'' tecnica viva del drenatore (script.fn_scope_identita_processo con draina_coda_lavori) e perimetro emittenti (script.fn_get_emittenti_scope_pk_ids). OPERATORE: l''azienda del lavoro e'' nel perimetro (script.fn_scope_ef_perimetro; perimetro NULL = tutte). SISTEMA: super admin o drenatore. Altro run_as: false. Il drenatore vede i lavori OPERATORE solo col perimetro del suo utente tecnico, un''azienda alla volta. Pura, non legge tabelle (linee-guida-sql §10.3).';
+IS 'La regola di visibilita'' di dbops.coda_lavori, con le tre risposte su chi guarda gia'' calcolate dalla policy una volta per istruzione: super admin (script.fn_is_super_admin), identita'' tecnica viva del drenatore (script.fn_scope_identita_processo con draina_coda_lavori) e perimetro delle aziende (script.fn_get_emittenti_scope_pk_ids). OPERATORE: l''azienda del lavoro e'' nel perimetro (script.fn_scope_ef_perimetro; perimetro NULL = tutte). SISTEMA: super admin o drenatore. Altro run_as: false. Il drenatore vede i lavori OPERATORE solo col perimetro del suo utente tecnico, un''azienda alla volta. Pura, non legge tabelle. IMMUTABLE.';
 ```
 
 </div>

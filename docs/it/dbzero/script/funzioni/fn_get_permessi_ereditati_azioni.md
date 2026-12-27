@@ -29,7 +29,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_get_permessi_ereditati_azioni(p_auth_user_id integer)
-IS 'L''ereditato delle azioni di processo di un operatore: per ogni azione coperta da almeno un profilo della veste OPERATORE, l''abilitazione del profilo di priorita'' piu'' bassa (AD_HOC 1, REPARTO 2, PORTALE 3) e il profilo che la da'' (id, tipo, descrizione). Azione assente = nessun profilo la copre: vale negata, e lo decide il chiamante. Niente override, niente super admin. Sede UNICA del passo 4 di script.fn_check_azione_processo e script.fn_get_user_actions_map (che la chiamano) e delle azioni «ereditate» del pannello permessi (backend). Gemella di script.fn_get_permessi_ereditati_aree. BEGIN ATOMIC, INVOKER, STABLE. Brief: brief-db-pgtap-permessi-ereditati (D-1, D-2, D-3).';
+IS 'L''ereditato delle azioni di processo di un operatore: per ogni azione coperta da almeno un profilo della veste OPERATORE, l''abilitazione del profilo di priorita'' piu'' bassa (AD_HOC 1, REPARTO 2, PORTALE 3) e il profilo che la da'' (id, tipo, descrizione). Azione assente = nessun profilo la copre: vale negata, e lo decide il chiamante. Niente override, niente super admin. Sede unica: la leggono script.fn_get_permessi_effettivi_azioni, da cui passano i resolver, e le azioni «ereditate» del pannello permessi (backend). Gemella di script.fn_get_permessi_ereditati_aree. BEGIN ATOMIC, INVOKER, STABLE.';
 ```
 
 </div>

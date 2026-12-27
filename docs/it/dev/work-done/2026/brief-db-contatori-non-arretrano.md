@@ -17,14 +17,14 @@
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-21; analisi critica e revisione il 2026-12-22 (§2, §3, §4
 > riscritte per sostituzione, le parti superate marcate ⚠️). **A chi:** Tid e team DB.
 > **Origine:** la verifica critica di `20261221-40` … `-42` (le cifre in aumento,
-> [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) §8.1). Lì la domanda era se un numero già consegnato
+> [brief-db-revisione-script](brief-db-revisione-script.md) §8.1). Lì la domanda era se un numero già consegnato
 > possa tornare: la risposta è nel §6.7 della guida, «un contatore non torna mai indietro», ma la garanzia la dà il
 > motore e non la tabella (§2).
 > **Brief vicini verificati** (2026-12-21):
 >
-> * [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md): §8.1, le cifre in aumento. Non tocca i contatori, ed è
+> * [brief-db-revisione-script](brief-db-revisione-script.md): §8.1, le cifre in aumento. Non tocca i contatori, ed è
 >   una revisione dello schema `script`, mentre il guard sta in `vendite`. Lì resta un rimando a questo brief.
-> * [brief-db-revisione-script-censimento](../../work-in-progress/brief-db-revisione-script-censimento.md): nomina `last_numero` solo come
+> * [brief-db-revisione-script-censimento](brief-db-revisione-script-censimento.md): nomina `last_numero` solo come
 >   predicato delle due check dei registri, che leggono e non scrivono.
 > * Archiviati, letti per la storia delle decisioni:
 >   [brief-db-prefisso-sul-registro-e-allineamento-contatori](brief-db-prefisso-sul-registro-e-allineamento-contatori.md)

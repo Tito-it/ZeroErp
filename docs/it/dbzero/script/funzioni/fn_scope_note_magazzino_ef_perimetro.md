@@ -44,7 +44,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_scope_note_magazzino_ef_perimetro(p_perimetro bigint[], p_target_tipo character varying, p_target_id bigint)
-IS 'Smistatore di scope per il padre partizionato magazzino.note, veste OPERATORE: la nota sta nel perimetro? Il perimetro lo passa la policy, calcolato una volta per istruzione da script.fn_get_emittenti_scope_pk_ids in una sottoquery non correlata (InitPlan); per riga resta l''emittente, da script.fn_resolve_emittente_fiscale_id con lo stesso modo della partizione (nelle partizioni delle righe target_id è la testata), confrontato da script.fn_scope_ef_perimetro (linee-guida-sql §10.3). ELSE false: un target_tipo non gestito rende quelle note invisibili, non pubbliche, anche al super admin; che ogni confine di partizione abbia il suo ramo lo presidia rls/test-rls-magazzino-perimetro-v1. Stampo: script.fn_scope_note_ef_perimetro (vendite).';
+IS 'Smistatore di scope per il padre partizionato magazzino.note, veste OPERATORE: la nota sta nel perimetro? Il perimetro lo passa la policy, calcolato una volta per istruzione da script.fn_get_emittenti_scope_pk_ids in una sottoquery non correlata; per riga resta l''azienda, da script.fn_resolve_emittente_fiscale_id con lo stesso modo della partizione (nelle partizioni delle righe target_id è la testata), confrontata da script.fn_scope_ef_perimetro. ⛔ ELSE false: un target_tipo non gestito rende quelle note invisibili, non pubbliche, anche al super admin; che ogni confine di partizione abbia il suo ramo lo presidia rls/test-rls-magazzino-perimetro-v1. Gemello: script.fn_scope_note_ef_perimetro (vendite). STABLE, COST 5000.';
 ```
 
 </div>

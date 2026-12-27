@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.fatture_righe`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -139,11 +139,7 @@ Obiettivi principali:
 `trg_fatture_righe_a20_importo_ins_upd`, a ogni `INSERT` e `UPDATE`:
 
 ```text
-imponibile_riga = arrotonda(
-      qta × prezzo_unitario × (1 − COALESCE(sconto_percentuale,0)/100),
-      decimali,   ← vendite.articolo_regole_fatturazione.arrotondamento_importi_dec   (default 2)
-      metodo      ← vendite.articolo_regole_fatturazione.metodo_arrotondamento_importi (default HALF_UP)
-  )
+imponibile_riga = qta × prezzo_unitario × (1 − COALESCE(sconto_percentuale,0)/100), a 2 decimali HALF_UP
 ```
 
 **Le regole che tengono in piedi il calcolo**, e cosa succede se saltano:
@@ -152,8 +148,7 @@ imponibile_riga = arrotonda(
 |---|---|---|
 | L'importo lo calcola il DB, mai chi scrive la riga | trigger `a20` | importi arbitrari dall'esterno — è il difetto d'origine |
 | L'arrotondamento avviene **una sola volta**, sul risultato | la formula: arrotonda il totale, mai gli addendi | scarti da doppio arrotondamento |
-| Decimali e metodo vengono dalle regole **dell'articolo** | trigger + `script.fn_arrotonda_importo` | la fattura ignora la configurazione |
-| Un metodo non riconosciuto **solleva** | `script.fn_arrotonda_importo` | default silenzioso: importo sbagliato che sembra giusto |
+| La riga è **sempre ai centesimi**: nessuna configurazione la cambia | trigger `a20` | i centesimi tolti escono dall'imponibile, e nessun riporto li vede |
 | La somma delle quantità aggregate è **esatta** | `numeric(18,6)` su addendi a 6 decimali | perdita di precisione a monte dell'importo |
 | Oltre `EMESSA` non si tocca nulla | guard `a10` | una fattura emessa cambia valore dopo l'emissione |
 
@@ -168,7 +163,7 @@ da zero), `DOWN` (avvicina a zero), `HALF_UP`, `HALF_DOWN`.
 ⚠️ **Non confondere con l'arrotondamento del TOTALE A PAGARE**, che segue la
 configurazione **emittente-utility** in `fn_ricalcola_totali_fattura` e ha un
 saldo riportato fra documenti. Sono **due regole distinte**: quella di riga è
-per articolo, quella del totale è per emittente.
+fissa, quella del totale è per emittente e utility.
 
 **Conseguenza attesa, non un difetto**: con le righe arrotondate al centesimo,
 `fatture_riepiloghi_iva.arrotondamento` risulta **sempre zero** — se le righe

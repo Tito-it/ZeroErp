@@ -38,10 +38,10 @@ Non resta debito: per D-PN-2 l'ordine d'acquisto prende il progressivo in
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-24, su richiesta di Tid. **A chi:** Tid e team DB.
 > **Origine:** l'avviso lasciato dal giro delle cifre in aumento
-> ([brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) §7, changeSet `20261221-41`, `-42`): dopo un aumento
+> ([brief-db-revisione-script](brief-db-revisione-script.md) §7, changeSet `20261221-41`, `-42`): dopo un aumento
 > lo stesso registro consegna numeri di lunghezze diverse. Il censimento dei lettori è stato fatto il 2026-12-24.
 > **Brief vicini verificati:**
-> [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) ha fatto nascere l'avviso ma è la revisione dello
+> [brief-db-revisione-script](brief-db-revisione-script.md) ha fatto nascere l'avviso ma è la revisione dello
 > schema `script`: questo lavoro aggiunge un fatto ai documenti di `vendite` e `pagamenti`, e lì resta un rimando.
 > [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md) tocca il numero della sola
 > fattura, che è già un numero (§2) e non è nel perimetro.

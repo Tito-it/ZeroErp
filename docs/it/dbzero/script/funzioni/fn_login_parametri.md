@@ -57,7 +57,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_login_parametri()
-IS 'I parametri del login in una lettura sola (regola del 2: la usano fn_check_blocco_login e fn_registra_tentativo_login): login_max_tentativi_falliti e login_blocco_minuti (freno sulla coppia credenziale + provenienza), login_tetto_credenziale, login_attesa_base_secondi e login_attesa_max_secondi (attesa crescente sulla credenziale). Default NUDO di config.parameters, non la cascata di override: la protezione del login non si personalizza, e prima del login l''utente non e'' noto. Fail-loud: un parametro assente, vuoto o non intero positivo solleva E_CONFIG_MANCANTE (script.fn_intero_positivo_da_testo, la regola unica), mai un ripiego nel codice. Brief: brief-db-blocco-login-per-credenziale §2.4, brief-be-verifica-documentazione-api §I.11.0.';
+IS 'I parametri del login in una lettura sola: login_max_tentativi_falliti e login_blocco_minuti (freno sulla coppia chiave + provenienza), login_tetto_credenziale, login_attesa_base_secondi e login_attesa_max_secondi (attesa crescente sulla chiave). Legge il default di config.parameters, non la cascata di override: la protezione del login non si personalizza, e prima del login l''utente non e'' noto. Un parametro assente, vuoto o non intero positivo -> E_CONFIG_MANCANTE (script.fn_intero_positivo_da_testo), mai un ripiego nel codice. La usano script.fn_check_blocco_login e script.fn_registra_tentativo_login. STABLE, INVOKER.';
 ```
 
 </div>

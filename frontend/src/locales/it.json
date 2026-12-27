@@ -634,13 +634,13 @@
       "area": "Area",
       "arrotondamento_decimali": "Decimali di arrotondamento",
       "arrotondamento_metodo": "Metodo di arrotondamento",
-      "arrotondamento_importi_dec": "Decimali degli importi",
+      "arrotondamento_importi_dec": "Decimali del totale a pagare",
       "citato_in_fattura": "Citato in fattura",
       "controparte_selector": "Selettore controparte",
       "data_selector": "Selettore data",
       "emittente_selector": "Selettore emittente",
       "natura_richiesta": "Richiede la natura del soggetto",
-      "metodo_arrotondamento_importi": "Arrotondamento degli importi",
+      "metodo_arrotondamento_importi": "Arrotondamento del totale a pagare",
       "assoggettamento_id": "Assoggettamento IVA",
       "attende_sorgente_tipo_id": "Attende documento sorgente di tipo",
       "attivo": "Attivo",
@@ -1286,6 +1286,7 @@
         "sezione_fatture": "Fatture che perdono il numero ({n})",
         "libera": "Libera i numeri",
         "motivo": "Motivo del recupero",
+        "dichiara_nessuna_copia": "Dichiaro che nessun cliente ha più una copia di queste fatture: non è stata consegnata, oppure è stata eliminata.",
         "motivo_aiuto": "Resta nella traccia del recupero, insieme a chi lo ha fatto e ai numeri liberati.",
         "conferma": "Stai per togliere il numero a {fatture} fattura/e e riportare in bozza {lotti} lotto/i: il contatore riparte dal numero {numero}. L'operazione non si annulla.",
         "fatto": "Numeri liberati: {fatture} fattura/e, il contatore riparte dal numero {numero}.",
@@ -1843,7 +1844,9 @@
       "ut_col_soglia_min": "Soglia min",
       "ut_col_soglia_max": "Soglia max",
       "ut_col_dec": "Dec.",
+      "ut_col_dec_hint": "Decimali del totale a pagare delle fatture. Le righe restano sempre ai centesimi.",
       "ut_col_metodo": "Metodo",
+      "ut_col_metodo_hint": "Come si arrotonda il totale a pagare delle fatture. Le righe restano sempre ai centesimi.",
       "ut_action_attiva": "Attiva",
       "ut_action_modifica": "Modifica parametri",
       "ut_action_reset": "Togli i parametri",
@@ -2049,6 +2052,9 @@
       "tx_id_copiato": "tx_id copiato negli appunti",
       "tx_id_non_copiato": "Impossibile copiare negli appunti",
       "dettaglio_titolo": "Errore {codice}",
+      "dettaglio_valori": "Valori della frase",
+      "dettaglio_valori_nessuno": "Nessuno",
+      "dettaglio_valori_non_registrati": "Non registrati",
       "dettaglio_context": "Contesto (appunti tecnici)",
       "dettaglio_context_vuoto": "Nessun contesto registrato"
     },
@@ -2402,13 +2408,13 @@
         "iva_discordante": "Ha un'aliquota IVA diversa dal kit: i componenti hanno l'IVA del padre."
       },
       "azione_reason": {
-        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende: togli la scelta dell'azienda di lavoro, poi chiudi il legame.",
+        "prezzi_altre_aziende": "Ha prezzi bundle in listini di altre aziende: il legame lo chiude un amministratore, che vede e conferma i prezzi di tutte le aziende.",
         "prezzi_dopo_la_fine": "Ha prezzi bundle in listini già attivi che cominciano dopo questa data: il legame si chiude al più presto dal loro inizio."
       }
     },
     "chiusura_prezzi": {
       "prezzi": "Prezzi bundle che la chiusura tocca",
-      "riga": "Listino {listino}, versione {versione} ({stato}) · dal {dal} al {al} · {prezzo}, sul kit {kit}",
+      "riga": "{emittente} · Listino {listino}, versione {versione} ({stato}) · dal {dal} al {al} · {prezzo}, sul kit {kit}",
       "senza_fine": "senza fine",
       "esito_chiude": "si chiude alla stessa data",
       "esito_toglie": "si toglie (bozza)",
@@ -3509,10 +3515,13 @@
       "col_data_insert": "Creazione",
       "col_creato_da": "Creato da",
       "col_data": "Data documento",
+      "col_uscita_dal_lotto": "Uscita dal lotto",
       "search_placeholder": "Cerca numero, cliente, id fiscale…",
       "filtro_stato": "Stato",
       "filtro_natura": "Natura",
       "filtro_utility": "Utility",
+      "filtro_uscite_dal_lotto": "Mostra uscite dal lotto",
+      "filtro_uscite_dal_lotto_hint": "Bozze vuote rimaste fuori da ogni lotto dopo un recupero dei numeri",
       "natura_fattura": "Fattura",
       "natura_nota_credito": "Nota di credito",
       "natura_nota_debito": "Nota di debito",
@@ -3561,7 +3570,7 @@
         "legami_fermano": "Non si può correggere: la fattura ha legami che lo impediscono ({1})."
       },
       "recupero_avviso": {
-        "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): fuori c'è una copia con un numero che si sta per liberare.",
+        "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): un numero in mano a un cliente non si può riusare. Se nessun cliente ne ha più una copia, dichiaralo qui sotto; altrimenti questi numeri non si recuperano.",
         "plafond_sopra_il_tetto": "Tolte queste fatture, {0} titolo/i di plafond resterebbero sopra il tetto."
       }
     },
@@ -4019,7 +4028,7 @@
       "gruppo_escludi_esito": "Tolti dal giro {n} documenti: {fatture} bozze cancellate, {riaperti} documenti tornati da emettere.",
       "gruppo_escludi_n": "Togli dal giro ({n})",
       "gruppo_escludi_testo_n": "I {n} documenti selezionati escono da questo giro: il lotto potrà ripartire con quelli che restano. Tornano in competenza con la loro anomalia e si fatturano in un giro successivo.",
-      "gruppo_escludi_parziale": "Tolti dal giro {ok} documenti su {totale}. I restanti non sono passati: {motivo}",
+      "gruppo_escludi_non_usciti": "Documenti rimasti nel giro: {ko} su {totale}. Motivo: {motivo}",
       "gruppo_commesse_multi_tooltip": "Questo documento alimenta più di una commessa: non ce n’è una sola da aprire."
     },
     "numerazione_data": {
@@ -7059,7 +7068,7 @@
         "cliente_pa": "La natura scelta non può essere una Pubblica Amministrazione: «Cliente PA» va riportato a No.",
         "split_payment": "La natura scelta non ammette la scissione dei pagamenti: «Split payment» va riportato a No.",
         "titoli_iva": "La natura scelta non ammette {titoli} titoli IVA ancora in vigore: vanno chiusi prima del cambio (data di fine validità).",
-        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che con l'azienda di lavoro scelta non si vedono: togli la scelta dell'azienda e chiudili prima (data di fine validità).",
+        "titoli_iva_altri_emittenti": "La natura scelta non ammette {titoli} titoli IVA in vigore presentati ad altre aziende, che con l'azienda di lavoro scelta non si vedono: scegli l'azienda a cui sono stati presentati, chiudili (data di fine validità), poi torna a questa azienda e cambia la natura.",
         "dati_societari": "La natura scelta non ha dati societari: vanno eliminati prima del cambio.",
         "indirizzi": "La natura scelta non ammette {indirizzi} indirizzi del soggetto: vanno eliminati prima del cambio.",
         "indirizzi_ruolo": "La natura scelta non ammette {indirizzi} indirizzi del ruolo {ruolo}: vanno eliminati dal ruolo prima del cambio.",

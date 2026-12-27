@@ -184,6 +184,14 @@ class ApiRecuperoNumeri(DomainAPIView):
                     "E_RECUPERO_INSIEME_CAMBIATO, si rilegge e si conferma di nuovo."
                 ),
             ),
+            "dichiarata_nessuna_copia": serializers.BooleanField(
+                required=False, default=False,
+                help_text=(
+                    "L'operatore dichiara che nessun cliente ha più una copia delle fatture. "
+                    "Serve quando gli `avvisi` portano PDF_USCITO: senza, "
+                    "E_RECUPERO_COPIA_NON_DICHIARATA. Resta nella traccia."
+                ),
+            ),
         }),
         responses={200: inline_serializer(
             name="VenditeRecuperoNumeriResp",

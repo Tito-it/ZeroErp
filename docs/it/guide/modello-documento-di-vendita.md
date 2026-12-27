@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -422,40 +422,23 @@ possono sbagliarla in un altro modo.
 
 ## 10. A che punto è ogni documento
 
-Stato al 27 ottobre 2026. ✅ = segue la regola; ❌ = non ancora, con che cosa fa oggi. La riga di un
-documento cambia quando quel documento viene portato al modello (§11). Bolla e reso sono stati portati
-il 25 ottobre 2026, database e backend (403 dalla riga del passaggio, emissione solo da «Emetti»). Il
-preventivo è stato portato lo stesso giorno lato database; il backend lo segue (il 403 dalla riga del
-passaggio e l'emissione letta dal vocabolario). L'ordine è stato portato lo stesso giorno lato database;
-il backend lo segue (la conferma e il cambio di stato dal verbo, il 403 dalla riga del passaggio, il
-ritiro della conferma senza «Emetti»). Il contratto è stato portato il 26 ottobre 2026 lato database;
-il backend lo segue (l'attivazione e la cessazione dai verbi, il 403 dalla riga del passaggio, la
-cessazione programmata decisa dal database). L'offerta è stata portata il 26 ottobre 2026 lato database;
-il backend la segue (l'emissione, l'esito e l'annullo dai verbi, il 403 dalla riga del passaggio, la
-motivazione chiesta dal database, la conferma dei legami all'annullo di una revisione). La commessa è stata
-portata il 26 ottobre 2026 lato database; il backend la segue (il 403 dalla riga del passaggio, la firma
-nuova del verbo). La fattura, col suo lotto, è stata portata il 27 ottobre 2026 lato database; il backend
-la segue (il 403 dalla riga del passaggio su «numera» e «riporta in bozza», il giro della pipeline dai
-verbi invece che con gli `UPDATE`, lo stato del job senza la sua copia delle regole). La versione di
-listino è stata portata il 28 ottobre 2026 lato database; il backend non la segue ancora: finché non
-chiama il verbo dell'attivazione, l'attivazione dall'applicazione è rifiutata dalla porta.
+✅ = segue la regola; ❌ = non ancora, con che cosa fa oggi. La riga di un documento cambia quando quel
+documento viene portato al modello (§11). I documenti di vendita, la fattura col suo lotto e la versione di
+listino sono sul modello, nel database e nel backend: gli stati cambiano dai verbi, il permesso si legge dalla
+riga del passaggio. Restano da portare i documenti d'acquisto.
 
 | Documento | Nasce in bozza (§3) | Matrice in tabella (§4) | Verbo di stato (§5) | Azione sul passaggio (§6) | Emissione (§7) | Annullo (§8) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Preventivo | ✅ | ✅ | ✅ `fn_cambia_stato_preventivo` sul verbo comune, con la porta; ACCETTATO ↔ EVASO dalla proiezione dello smistamento; EMESSO → SCADUTO dal job delle scadenze (`fn_chiudi_preventivi_scaduti`, dal 2026-10-31) | ✅ `emetti_preventivo` su emissione e annullo dell'emesso e dell'accettato (backend allineato il 2026-10-25: il 403 dalla riga del passaggio) | ✅ solo da «Emetti»; le righe sul passaggio, nel guard | ✅ `fn_annulla_preventivo` → verbo di stato |
+| Preventivo | ✅ | ✅ | ✅ `fn_cambia_stato_preventivo` sul verbo comune, con la porta; ACCETTATO ↔ EVASO dalla proiezione dello smistamento; EMESSO → SCADUTO dal job delle scadenze (`fn_chiudi_preventivi_scaduti`) | ✅ `emetti_preventivo` su emissione e annullo dell'emesso e dell'accettato | ✅ solo da «Emetti»; le righe sul passaggio, nel guard | ✅ `fn_annulla_preventivo` → verbo di stato |
 | Offerta | ✅ | ✅ (tabella `config.stati_doc_offerte_transizioni`: il nome fuori serie è una divergenza dichiarata, nessuna regola dipende dal nome) | ✅ `fn_cambia_stato_offerta` sul verbo comune, con la porta, e con la motivazione obbligatoria dove la riga del passaggio la chiede (rifiuto, annulli), e ammessa solo lì; il superamento e il ritorno della revisione precedente dalla proiezione delle revisioni vive | ✅ `emetti_offerta` sull'emissione e sull'annullo dell'accettata | ✅ solo da «Emetti». ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_offerta` → verbo di stato; prima ciò che vieta (un contratto o un ordine vivo, `fn_check_offerta_annullabile`), poi la conferma: la revisione precedente che torna emessa è un legame |
 | Contratto | ✅ | ✅ | ✅ `fn_cambia_stato_contratto` sul verbo comune, con la porta; la cessazione con la sua data da `fn_cessa_contratto` (oggi: cessa; futura: programmata), quella per scadenza da `fn_cessa_contratti_scaduti` | ✅ `emetti_contratto` sull'attivazione e sulla cessazione | ✅ solo da «Emetti». ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_contratto` → verbo di stato |
-| Ordine | ✅ | ✅ | ✅ `fn_cambia_stato_ordine` sul verbo comune, con la porta; l'evasione (confermato ↔ parzialmente evaso ↔ evaso) dalla proiezione delle bolle | ✅ `emetti_ordine` sulla conferma e sull'annullo del confermato | ✅ solo da «Emetti» (la conferma senza PDF è ritirata dal 2026-10-25). ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_ordine` → verbo di stato |
+| Ordine | ✅ | ✅ | ✅ `fn_cambia_stato_ordine` sul verbo comune, con la porta; l'evasione (confermato ↔ parzialmente evaso ↔ evaso) dalla proiezione delle bolle | ✅ `emetti_ordine` sulla conferma e sull'annullo del confermato | ✅ solo da «Emetti». ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_ordine` → verbo di stato |
 | DDT | ✅ | ✅ | ✅ `fn_cambia_stato_ddt` sul verbo comune, con la porta | ✅ `emetti_ddt` sulla riga di emissione e annullo dell'emesso; `registra_magazzino` nel verbo, per l'operazione di magazzino | ✅ solo da «Emetti»: il cambio stato generico rifiuta emesso | ✅ `fn_annulla_ddt` → verbo di stato |
 | Reso | ✅ | ✅ | ✅ `fn_conferma_reso`, `fn_annulla_reso` sul verbo comune, con la porta | ✅ `conferma_reso` sulla riga di conferma e annullo del confermato | — la conferma fa da emissione | ✅ `fn_annulla_reso` → verbo comune; prima ciò che vieta (una ri-spedizione, un accredito, la merce rientrata già ripartita, `fn_check_reso_annullabile`), la stessa check che spegne il pulsante |
 | Commessa | ✅ | ✅ (tabella in `vendite`, non in `config`) | ✅ `fn_cambia_stato_commessa` sul verbo comune, con la porta; il passaggio a pronta della push dalla proiezione `fn_commessa_proietta_stato_emittibile` | ✅ `cambia_stato_commessa` su «rendi pronta», «riapri», «chiudi» e sull'annullo di una commessa non in bozza | — nasce dalla push | ✅ `fn_annulla_commessa` → verbo di stato |
 | Fattura (col lotto) | ✅ | ✅ (`config.stati_doc_fiscale_transizioni`, con passaggi solo del lotto e solo della fattura singola) | ✅ il lotto `fn_cambia_stato_lotto` (passaggi manuali) e `fn_lotto_proietta_stato_step` (il giro), la fattura `fn_fattura_proietta_stato`, con la porta su entrambi | ✅ `numera_fatture_lotti` su «numera» e «riporta in bozza»; l'annullo della bozza senza azione | — la pipeline (numera) | — la nota di credito; prima della numerazione, «togli dal lotto»; il lotto in bozza si annulla |
 | Versione di listino | ✅ | ✅ (`config.transizioni_stati_listino_versioni`) | ✅ `fn_attiva_versione_listino` sul verbo comune, con la porta: chiude anche le versioni precedenti che si sovrappongono; che una versione sia futura, in vigore o finita lo dicono le date (`fn_listino_versione_stato_visibile`), non uno stato | ✅ `attiva_listino` su «Attiva» | — l'attivazione mette i prezzi in uso; la versione non si stampa | — non si annulla: in bozza si elimina, attivata si chiude con la fine validità; una finita si riapre solo se è l'ultima del listino |
 | Ordine e DDT d'acquisto | ✅ | ❌ nessun guard di transizione | ❌ | ❌ | ❌ | ❌ |
-
-Le azioni a catalogo che nessuno usava — `genera_fattura`, `approva_fattura`, `emetti_fattura` — sono
-ritirate col giro della fattura, insieme a `reset_lotto_draft` («riporta in bozza» chiede
-`numera_fatture_lotti`).
 
 **La revisione di offerta e preventivo** si dice in due modi, ed è una scelta: l'offerta mette la
 revisione precedente nello stato *superata* (e la riporta a *emessa* se l'ultima revisione viva si
@@ -487,15 +470,5 @@ applicata dal guard a ogni scrittura.
   il suo lavoro e scrive al backend che cosa si è rotto e come si ripara.
 
 ---
-
-## 12. Da dove vengono le regole
-
-Le decisioni, con la data e le alternative scartate, stanno nel brief del cantiere:
-[brief-modello-documento-vendita](../dev/work-done/2026/brief-modello-documento-vendita.md) — M-1 …
-M-6 (verbo, emissione, permesso, azioni, matrici, nascita), N-1 … N-3 e P-1 … P-3 (lo stato
-iniziale). Il permesso nel verbo viene da
-[brief-db-permesso-nel-verbo-di-scrittura](../dev/work-done/2026/brief-db-permesso-nel-verbo-di-scrittura.md);
-l'annullo con legami da
-[brief-db-annullo-documento-con-legami](../dev/work-done/2026/brief-db-annullo-documento-con-legami.md).
 
 {% include-markdown "signature-core.md" %}

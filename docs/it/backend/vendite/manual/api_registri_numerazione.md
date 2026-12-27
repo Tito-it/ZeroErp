@@ -56,12 +56,17 @@ sono l'unica via per cui un contatore scende. Contratto: `brief-db-fattura-numer
 - Il corpo del gesto: `anno`, `serie`, `numero_da`, `motivo`, `fatture_attese` (i `fatture_ids`
   dell'insieme che l'operatore ha confermato, senza riordino). Il service rifiuta la sola forma
   (400 `E_VENDITE_VALIDATION`); il motivo vuoto lo rifiuta il verbo.
+- ⭐ **`dichiarata_nessuna_copia`** (booleano, facoltativo, assente = `false`): l'operatore dichiara che nessun cliente ha
+  più una copia di quelle fatture. Serve quando gli `avvisi` dell'insieme portano `PDF_USCITO`; senza, il verbo rifiuta con
+  `E_RECUPERO_COPIA_NON_DICHIARATA`. ⚠️ Può succedere anche se la domanda mostrata non aveva l'avviso, perché il PDF è
+  uscito dopo: si rilegge l'insieme e si chiede la dichiarazione. Resta nella traccia, con chi l'ha fatta.
 - La `serie` è un pezzo della chiave del contatore: letture e gesto la passano com'è, spazi
   compresi; assente o vuota è il contatore senza serie.
 - Rifiuti del verbo: `E_PERMESSO_NEGATO`, `E_RECUPERO_MOTIVO_OBBLIGATORIO`,
   `E_RECUPERO_CONTATORE_NON_TROVATO`, `E_RECUPERO_REGISTRO_NON_DI_FATTURE`,
   `E_RECUPERO_SEQUENZA_NON_INTERA` (chi chiama non vede tutte le fatture della coda),
-  `E_RECUPERO_INSIEME_CAMBIATO` (si rilegge la domanda e si conferma di nuovo), e il primo
+  `E_RECUPERO_INSIEME_CAMBIATO` (si rilegge la domanda e si conferma di nuovo),
+  `E_RECUPERO_COPIA_NON_DICHIARATA` (un PDF è uscito e manca la dichiarazione), e il primo
   motivo della domanda.
 - Le due letture sollevano `E_RECUPERO_CONTATORE_NON_TROVATO` e
   `E_RECUPERO_REGISTRO_NON_DI_FATTURE`. Gli altri impedimenti non sono errori: escono con
@@ -179,7 +184,7 @@ lista delle attive c'è eccome.
 | `apps/vendite/tests/services/test_registri_service.py` | Le due tuple per verbo, la normalizzazione del payload, i neutri fiscali, `reset_policy` (crea/non modifica, vuoto → default) |
 | `apps/vendite/tests/api/test_recupero_numeri_api.py` | Le tre rotte del recupero: parametri, idempotenza, JWT, l'azione dichiarata, 403 senza azione, le letture col solo livello di lettura. La lista dei recuperi e il suo export: parametri inoltrati, formato non valido, stesso `lista_codice` |
 | `apps/vendite/tests/services/test_recupero_numeri_service.py` | La forma del corpo del gesto: che cosa si rifiuta col campo, che cosa viaggia com'è |
-| `apps/vendite/tests/db/test_recupero_numeri_db.py` | Sul database provvisto: le firme vere, la forma della domanda, il gesto riuscito, tre rifiuti del verbo, il registro fuori perimetro. La lista dopo un recupero: la riga, ogni ordinamento nei due versi, la ricerca colonna per colonna, il rifiuto senza utente |
+| `apps/vendite/tests/db/test_recupero_numeri_db.py` | Sul database provvisto: le firme vere, la forma della domanda, il gesto riuscito, i rifiuti del verbo, la dichiarazione quando un PDF è uscito, il registro fuori perimetro. La lista dopo un recupero: la riga, ogni ordinamento nei due versi, la ricerca colonna per colonna, il rifiuto senza utente |
 
 ⚠️ **BUCO DICHIARATO (verificato il 2026-09-08): non esiste un
 `test_registri_api.py`.** Le rotte dei registri non hanno copertura a livello
