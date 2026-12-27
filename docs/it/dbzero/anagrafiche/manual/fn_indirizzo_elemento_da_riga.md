@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_indirizzo_elemento_da_riga`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 
 `anagrafiche.fn_indirizzo_elemento_da_riga` ricostruisce, dalle colonne di un indirizzo salvato, l'elemento che le
 madri degli indirizzi sanno scrivere, senza il tipo. È il primo passo di ogni copia: il verbo ci aggiunge il tipo, e la
-singolare scrive la riga nuova.
+singolare scrive la riga nuova. `anagrafiche.fn_crea_cliente` la usa per confrontare due indirizzi nella stessa forma.
 
 ---
 

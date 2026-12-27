@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_stati_cliente_chiusi`
 
-> **Ultimo aggiornamento**: 14 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,6 +28,8 @@ fatturato. Da uno stato chiuso il cliente non si riapre: va solo a «chiuso e fa
   pretende la data di chiusura;
 * il guard della data di chiusura ferma (`anagrafiche.trgfn_clienti_guard_data_chiusura_ferma`), per cui da uno
   stato chiuso quella data non cambia più;
+* la madre del cliente (`anagrafiche.fn_crea_cliente`), che non scrive su una fornitura chiusa l'indirizzo dato per tutte e non conta un
+  cliente chiuso fra quelli che dividono l'istanza;
 * la fixture dei test `dbops.fn_pgtap_crea_cliente`, che dà a un cliente chiuso le date che lo stato pretende.
 
 ---
@@ -48,6 +50,8 @@ clienti.
 
 * `db/pgtap/anagrafiche/test-cliente-manuale-chiave-unica-v1.sql` — il chiuso che pretende la data, il chiuso
   che non torna attivo, la data di chiusura ferma (18, 18b).
+* `db/pgtap/anagrafiche/test-fn-crea-cliente-v1.sql` — l'indirizzo per tutte le forniture: l'attivo con la chiusura futura sì,
+  il chiuso no (27-ter-bis).
 
 ---
 

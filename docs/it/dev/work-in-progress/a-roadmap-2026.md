@@ -63,10 +63,9 @@ prendere impegni.
 - **Il negozio rende solo quando il cliente può ordinare.** Il primo lotto da solo è un catalogo in sola
   lettura con dati caricati a mano. La parte più incerta è l'import, che dipende da D-N8.
 - **La privacy è la più lunga e la più rischiosa.** Il suo lotto 2 (anonimizzazione su storico, audit e
-  righe temporali; cessazione per emittente) poggia sui ruoli per azienda, che per fornitore, venditore e
-  distributore non ci sono ancora
-  (due brief, divisi il 2026-12-27: [il fornitore](brief-db-fornitore-per-azienda.md), col giro DB
-  applicato, e [venditore e distributore](brief-db-venditore-distributore-per-azienda.md), non iniziato).
+  righe temporali; cessazione per emittente) poggia sui ruoli per azienda, che per venditore e
+  distributore non ci sono ancora ([brief](brief-db-venditore-distributore-per-azienda.md), non iniziato). Il fornitore è
+  per azienda dal 2026-12-27 ([brief chiuso](../work-done/2026/brief-db-fornitore-per-azienda.md)).
 
 ## 4. I tre passi
 

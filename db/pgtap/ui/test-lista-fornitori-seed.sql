@@ -6,23 +6,24 @@
 -- Scope: verifica che migration 20260524-11/12 + aggiornamenti CSV
 --        abbiano prodotto lo stato atteso nel DB.
 --
--- Indice test (1..14):
+-- Indice test (1..15):
 --   1.  Vista vw_fornitori_dettaglio ha id_fiscale_univoco_cf_piva
 --   2.  Lista anagrafiche.fornitori presente in lista_definizione
 --   3.  vista_sql della lista = vw_fornitori_dettaglio
---   4.  Esattamente 10 colonne attive nel catalogo fornitori
+--   4.  Esattamente 11 colonne attive nel catalogo fornitori
 --   5.  Colonna id_fiscale ha campo_sorgente = id_fiscale_univoco_cf_piva
 --   6.  Colonne con tipo_dato='boolean' hanno formato='yesno' (solo ritenuta_acconto)
 --   7.  Preset fornitori_default presente e acceso
 --   8.  Preset fornitori_default: pagina_dimensione NULL (lo standard dell'uso), ambito=sistema
---   9.  Esattamente 7 colonne nel preset fornitori_default
---   10. Tutte le 7 colonne del preset hanno visibile=true
+--   9.  Esattamente 8 colonne nel preset fornitori_default
+--   10. Tutte le 8 colonne del preset hanno visibile=true
 --   11. Colonna codice ha fissata=true nel preset
 --   12. Il preset mostra id_fiscale (CF/PIVA unificato), NON codice_fiscale
 --   13. Le tre colonne dei doppioni del soggetto (pec_email, canale_fe,
 --       split_payment) non sono nel catalogo, nemmeno spente (20261121-01)
 --   14. La colonna regime_fiscale legge regime_fiscale_rf, il codice RF della
 --       vista (20261121-03/-05)
+--   15. Il bollino multi-emittente e' acceso, e il preset mostra l'azienda di ogni riga
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -41,7 +42,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(14);
+SELECT plan(15);
 
 -- =========================================================
 -- 1. Vista vw_fornitori_dettaglio ha id_fiscale_univoco_cf_piva
@@ -80,7 +81,7 @@ SELECT is(
 );
 
 -- =========================================================
--- 4. Esattamente 10 colonne attive nel catalogo fornitori
+-- 4. Esattamente 11 colonne attive nel catalogo fornitori
 -- =========================================================
 SELECT is(
     (
@@ -103,8 +104,9 @@ SELECT is(
     -- Da 13 a 10 il 2026-11-21 (20261121-01): escono pec_email, canale_fe e
     --    split_payment, doppioni del soggetto (brief-db-fornitore-doppioni-
     --    del-soggetto, giro A).
-    10,
-    '4. Catalogo fornitori: esattamente 10 colonne attive (id_fiscale unisce CF e P.IVA)'
+    -- Da 10 a 11 il 2026-12-27: entra emittente_fiscale, l'azienda del fornitore.
+    11,
+    '4. Catalogo fornitori: esattamente 11 colonne attive (id_fiscale unisce CF e P.IVA)'
 );
 
 -- =========================================================
@@ -174,7 +176,7 @@ SELECT ok(
 );
 
 -- =========================================================
--- 9. Esattamente 7 colonne nel preset fornitori_default
+-- 9. Esattamente 8 colonne nel preset fornitori_default
 -- =========================================================
 SELECT is(
     (
@@ -185,12 +187,12 @@ SELECT is(
          WHERE ld.codice  = 'anagrafiche.fornitori'
            AND lp.codice  = 'fornitori_default'
     ),
-    7,
-    '9. Preset fornitori_default: esattamente 7 colonne'
+    8,
+    '9. Preset fornitori_default: esattamente 8 colonne'
 );
 
 -- =========================================================
--- 10. Tutte le 7 colonne del preset hanno visibile=true
+-- 10. Tutte le 8 colonne del preset hanno visibile=true
 -- =========================================================
 SELECT is(
     (
@@ -202,8 +204,8 @@ SELECT is(
            AND lp.codice    = 'fornitori_default'
            AND lpc.visibile = TRUE
     ),
-    7,
-    '10. Tutte le 7 colonne del preset hanno visibile=true'
+    8,
+    '10. Tutte le 8 colonne del preset hanno visibile=true'
 );
 
 -- =========================================================
@@ -283,6 +285,22 @@ SELECT is(
     ),
     'regime_fiscale_rf',
     '14. Colonna regime_fiscale: campo_sorgente = regime_fiscale_rf'
+);
+
+-- =========================================================
+-- 15. Il bollino multi-emittente, con l'azienda a video nel preset
+-- =========================================================
+SELECT is(
+    (
+        SELECT format('%s|%s|%s', ld.multi_emittente, lc.campo_sorgente, lpc.visibile)
+          FROM ui.lista_definizione ld
+          JOIN ui.lista_colonna lc ON lc.lista_id = ld.id AND lc.codice = 'emittente_fiscale' AND lc.attivo
+          JOIN ui.lista_preset lp ON lp.lista_id = ld.id AND lp.codice = 'fornitori_default'
+          JOIN ui.lista_preset_colonna lpc ON lpc.preset_id = lp.id AND lpc.colonna_id = lc.id
+         WHERE ld.codice = 'anagrafiche.fornitori'
+    ),
+    't|emittente_ragione_sociale|t',
+    '15. Lista fornitori: bollino multi-emittente, e l''azienda visibile nel preset'
 );
 
 SELECT * FROM finish();

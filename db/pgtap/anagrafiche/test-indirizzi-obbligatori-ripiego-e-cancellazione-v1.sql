@@ -297,6 +297,9 @@ SELECT lives_ok('SET CONSTRAINTS ALL IMMEDIATE',
 -- legale, ammette il domicilio fiscale; la societa' li ammette tutti e due.
 SELECT pg_temp.matrice_ruolo('FO', 'DOMFISC', false, NULL);
 SELECT pg_temp.matrice_ruolo('FO', 'SEDELEG', true, 'DOMFISC');
+-- La fatturazione obbligatoria, col ripiego sede legale: la seconda riga del requisito
+-- (nel seed per il fornitore e' facoltativa, dal 2026-12-27).
+SELECT pg_temp.matrice_ruolo('FO', 'FATT', true, 'SEDELEG');
 
 SELECT is(pg_temp.requisito('FO', pg_temp.natura('SC')),
           'SEDELEG>DOMFISC,FATT>SEDELEG',

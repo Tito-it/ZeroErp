@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -229,7 +229,9 @@ chiamata sola:
 * crea il cliente coi campi ricevuti: se non si indica uno stato, il cliente nasce **attivo**
   dalla data operativa; con uno stato, le date le porta chi chiama, e le controlla il guard
   degli stati;
-* aggiunge il contatto e gli indirizzi del ruolo, se ci sono.
+* aggiunge il contatto del ruolo e gli indirizzi, se ci sono. Se il soggetto era gia cliente, vanno
+  sulla fornitura nuova oppure, a scelta, su tutte quelle con la stessa azienda
+  ([Gestione degli indirizzi](/guide/gestione-degli-indirizzi)).
 
 Una chiave che il verbo non conosce viene rifiutata (`E_CAMPO_NON_AMMESSO`). Il subentro non
 fa parte del verbo: la chiusura del cliente precedente e

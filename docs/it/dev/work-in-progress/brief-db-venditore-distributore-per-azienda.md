@@ -24,10 +24,10 @@
 > D-R-28 (Tid, 2026-12-19) rimandano questi ruoli «al momento opportuno», in un brief nuovo (§7.5 di quel brief).
 > ⚠️ **Fino al 2026-12-27 questo brief si chiamava `brief-db-fornitore-venditore-distributore-per-azienda`** e
 > comprendeva il fornitore. Tid lo ha diviso: il fornitore, con D-R-27, D-R-21, D-R-23 e le vecchie Q-2 e Q-3, è in
-> [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md), e si fa per primo.
+> [brief-db-fornitore-per-azienda](../work-done/2026/brief-db-fornitore-per-azienda.md), chiuso il 2026-12-27.
 > **Brief vicini verificati** (2026-12-21; riletti il 2026-12-27):
 >
-> * [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md): il terzo ruolo di D-R-16. Stesso modello,
+> * [brief-db-fornitore-per-azienda](../work-done/2026/brief-db-fornitore-per-azienda.md): il terzo ruolo di D-R-16. Stesso modello,
 >   oggetti diversi; chi parte per secondo ricopia anche da lì.
 > * [analisi-ruolo-agente](analisi-ruolo-agente.md): l'agente sull'ordine di vendita, cioè il ruolo venditore. È
 >   complementare: lì si decide come si gestisce un agente, qui di quale azienda è. Se fondere i due lavori lo decide Tid (Q-1).

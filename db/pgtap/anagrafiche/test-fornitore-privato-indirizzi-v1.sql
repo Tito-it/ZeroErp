@@ -35,7 +35,7 @@
 --   14) la ditta individuale ha la sede legale sul ruolo (ammessa)
 --   i picker
 --   15) sul ruolo salvato del privato: la sede legale spenta col codice della singolare
---   16) sul tipo di ruolo, col privato: sede legale spenta, fatturazione obbligatoria
+--   16) sul tipo di ruolo, col privato: sede legale spenta, fatturazione ammessa e facoltativa
 --   17) sul tipo di ruolo, soggetto non ancora scelto: la sede legale ammessa
 --   18) sul tipo di ruolo, soggetto che non c'e': nessuna riga
 --   l'auto-clone (SEDEOP obbligatorio costruito)
@@ -146,7 +146,7 @@ SET CONSTRAINTS ALL DEFERRED;
 
 -- I tre fornitori, dal verbo del flusso Fornitori: il privato con la sola
 -- fatturazione, la ditta con fatturazione e sede legale, la societa' con la
--- sola sede legale (la fatturazione la clona il verbo).
+-- sola sede legale (nessun tipo e' obbligatorio: il verbo non clona niente).
 CREATE TEMP TABLE _f ON COMMIT DROP AS
 SELECT (SELECT soggetto_ruolo_id FROM anagrafiche.fn_crea_fornitore(
             s.pr, '{}'::jsonb, NULL,
@@ -315,9 +315,9 @@ SELECT results_eq(
               WHERE ti.codice_interno IN ('FATT', 'SEDELEG')
               ORDER BY ti.codice_interno$$,
            (SELECT fo FROM _ref), (SELECT pr FROM _s)),
-    $$VALUES ('FATT'::text, true, true, NULL::text),
+    $$VALUES ('FATT'::text, true, false, NULL::text),
              ('SEDELEG'::text, false, false, 'TIPO_NON_AMMESSO_DALLA_NATURA'::text)$$,
-    '16) sul tipo di ruolo, col privato: sede legale spenta, fatturazione obbligatoria');
+    '16) sul tipo di ruolo, col privato: sede legale spenta, fatturazione ammessa e facoltativa');
 
 SELECT is(
     (SELECT p.ammesso
