@@ -6661,6 +6661,8 @@
       "tab_asset": "Document assets"
     },
     "tipi_entita": {
+      "psp": "PSP",
+      "istanza_utility": "Service instance",
       "fattura": "Invoice",
       "commessa": "Job",
       "lotto": "Batch",
@@ -7403,6 +7405,49 @@
     }
   },
   "core": {
+    "richiesta_amministratore": {
+      "chiedi": "Ask the administrator",
+      "spiegazione": "The request goes to the administrators with the item you were stopped on. You will find the answer on the home page.",
+      "nota": "What you need",
+      "nota_aiuto": "Write the change you wanted to make and why.",
+      "scadenza": "Needed by",
+      "scadenza_aiuto": "Without a date, the request is due today.",
+      "invia": "Send request",
+      "inviata": "Request sent to the administrator.",
+      "gia_aperta": "You already had an open request for the same reason: it is still waiting for an answer.",
+      "titolo_mie": "Your requests to the administrator",
+      "titolo_da_chiudere": "Requests to answer",
+      "in_attesa": "Waiting",
+      "in_carico": "Taken on",
+      "sospesa": "Suspended",
+      "scaduta": "Overdue",
+      "da_chi": "{chi}, for {azienda}",
+      "entro": "Due by {data}",
+      "prendi": "Take on",
+      "presa": "Request taken on.",
+      "rispondi": "Answer",
+      "risposta": "Answer",
+      "risposta_inviata": "Answer sent.",
+      "esito": "Outcome",
+      "esiti": {
+        "ESEGUITA": "Done",
+        "SBLOCCATA": "Unblocked",
+        "RIFIUTATA": "Rejected"
+      },
+      "esiti_aiuto": {
+        "ESEGUITA": "You made the change yourself.",
+        "SBLOCCATA": "You removed what was blocking it: the requester can try again.",
+        "RIFIUTATA": "The change will not be made."
+      },
+      "avviso_altre_aziende": "The requester will read the answer: do not name other companies.",
+      "passa_azienda": "Switch to {nome}",
+      "segna_letta": "Mark as read",
+      "ritira": "Withdraw request",
+      "ritira_conferma": "The request will be cancelled. You can send another one.",
+      "ritirata": "Request withdrawn.",
+      "errore_lettura": "The requests could not be read: the list may be out of date.",
+      "mostra_altre": "Show more"
+    },
     "documento_drawer": {
       "caricamento_fallito": "The document could not be opened. Reload the page and try again."
     },

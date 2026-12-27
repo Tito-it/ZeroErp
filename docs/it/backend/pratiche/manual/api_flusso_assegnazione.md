@@ -50,6 +50,7 @@ service):
 - `400`: `flusso_id` non valido (`E_INVALID_ID`)
 - `400`: il flusso non appartiene alla pratica dell'URL (`E_FLUSSO_OWNERSHIP`)
 - `401`: JWT mancante o non valido
+- `403`: lo step è riservato a un profilo che l'operatore scelto non ha (`E_FLUSSI_PROFILO_RICHIESTO`, NON_PERMESSO)
 - `404`: flusso non trovato (`E_FLUSSO_NOT_FOUND`)
 
 ## Regole

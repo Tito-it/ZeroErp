@@ -6,7 +6,7 @@
 //
 //        Cambiare emittente cambia cio' che si vede in TUTTA l'applicazione,
 //        quindi il componente:
-//          1. chiede conferma, dichiarando che le schede aperte si chiudono —
+//          1. chiede conferma (`useCambioEmittente`), dichiarando che le schede aperte si chiudono —
 //             e se ce ne sono di modificate lo dice con il loro numero, perche'
 //             «perderai le modifiche» senza sapere quante non aiuta a decidere;
 //          2. delega allo store, che sostituisce i token e riparte dal boot.
@@ -19,19 +19,16 @@ import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from 'primevue/select'
 import { useAuthStore } from '../../stores/auth'
-import { useTabsStore } from '../../stores/tabs'
-import { useConfirmAction } from '../composables/useConfirmAction'
 import { useApiHandler } from '../composables/useApiHandler'
+import { useCambioEmittente } from '../composables/useCambioEmittente'
 import { listEmittentiSelezionabili } from '../api/emittenteAttivo'
 
 const { t } = useI18n()
 const auth = useAuthStore()
-const tabs = useTabsStore()
-const { confirmAction } = useConfirmAction()
 const { execute } = useApiHandler()
 
 const opzioni = ref([])
-const inCorso = ref(false)
+const { inCorso, chiediCambio } = useCambioEmittente()
 
 // Valore sentinella della voce «Tutti gli emittenti». Non e' un id: il BE
 // riceve `null` e rimuove il claim. Un id finto (0, -1) sarebbe finito prima o
@@ -58,43 +55,10 @@ onMounted(async () => {
   if (esito !== null) opzioni.value = esito
 })
 
-// Scopo: conferma e applica il cambio. Il messaggio nomina l'emittente di
-//        destinazione: «confermi?» da solo non dice cosa si sta per fare.
 function onCambio(nuovoValore) {
   if (nuovoValore === valoreCorrente.value) return
-  const versoGlobale = nuovoValore === TUTTI
-  const destinazione = versoGlobale
-    ? t('core.emittente_attivo.tutti')
-    : (voci.value.find(v => v.value === nuovoValore)?.label ?? '')
-  const schedeSporche = tabs.hasDirtyTabs()
-    ? tabs.tabs.filter(x => x.dirty).length
-    : 0
-
-  confirmAction({
-    header: t('core.emittente_attivo.conferma_titolo'),
-    message: [
-      versoGlobale
-        ? t('core.emittente_attivo.conferma_globale')
-        : t('core.emittente_attivo.conferma_emittente', { nome: destinazione }),
-      schedeSporche > 0
-        ? t('core.emittente_attivo.conferma_schede_modificate', { n: schedeSporche })
-        : t('core.emittente_attivo.conferma_schede')
-    ].join(' '),
-    onAccept: async () => {
-      inCorso.value = true
-      try {
-        // Via `execute`, non chiamata nuda: dentro `onAccept` un reject
-        // muore silenzioso (memoria feedback_useconfirmaction_destructuring)
-        // e l'utente vedrebbe la combo tornare indietro senza spiegazione.
-        await execute(
-          () => auth.cambiaEmittenteAttivo(versoGlobale ? null : nuovoValore),
-          { errorMessage: t('core.emittente_attivo.cambio_errore') }
-        )
-      } finally {
-        inCorso.value = false
-      }
-    }
-  })
+  if (nuovoValore === TUTTI) chiediCambio(null)
+  else chiediCambio(nuovoValore, voci.value.find(v => v.value === nuovoValore)?.label ?? '')
 }
 </script>
 

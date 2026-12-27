@@ -415,6 +415,14 @@ class PraticheRepository:
         """  # noqa: S608 — SET dalla whitelist locale allowed_fields, valori come parametri
         with connection.cursor() as cursor:
             cursor.execute(sql, params)
+            # Zero righe = nessuna modifica, e va detto: chi ha aperto una
+            # pratica riservata la legge ma non la modifica (RLS), e senza
+            # questo controllo riceverebbe un 200 su una scrittura mai avvenuta.
+            ErrorManager.require(
+                cursor.rowcount > 0,
+                code="E_PRATICA_NOT_FOUND",
+                message=f"Pratica {pratica_id} non trovata",
+            )
 
     # Scopo: Aggiorna lo stato di una pratica tramite codice_interno dello stato.
     # Risolve lo stato prima dell'UPDATE per evitare SET NULL su colonna NOT NULL.

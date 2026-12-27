@@ -201,6 +201,28 @@ const DESTINAZIONI = Object.freeze({
     // La voce «Soggetti» del menu anagrafiche porta questo segno.
     icona: NAV_ICONS.ANAGRAFICHE,
   },
+  PSP: {
+    area: READONLY_DOMAINS.PAGAMENTI,
+    forma: FORME_ID.INTERO,
+    rotta: { name: 'pagamenti-psp', queryKey: 'open' },
+    etichettaKey: 'config.tipi_entita.psp',
+    icona: NAV_ICONS.PSP,
+  },
+  // L'istanza non ha una schermata sua: si apre la scheda del suo soggetto
+  // (Tid, 2026-12-27). `traduciId` va dall'id del bersaglio a quello della
+  // rotta, al momento del gesto. ⚠️ Import dinamico: questa mappa la leggono
+  // anche moduli che non devono tirarsi dietro il client HTTP.
+  ISTANZA_UTILITY: {
+    area: READONLY_DOMAINS.ANAGRAFICHE,
+    forma: FORME_ID.INTERO,
+    rotta: { name: 'anagrafiche-soggetti', queryKey: 'open' },
+    traduciId: async (id) => {
+      const { getIstanzaUtilityLookupById } = await import('./apiCore')
+      return (await getIstanzaUtilityLookupById(id)).data?.data?.soggetto_id ?? null
+    },
+    etichettaKey: 'config.tipi_entita.istanza_utility',
+    icona: NAV_ICONS.ANAGRAFICHE,
+  },
   // ⛔ I tipi del catalogo che NON sono qui non sono una svista: nessuna
   //    schermata li apre dal solo id. `TASK_RUN` (serve al giornale degli
   //    eventi, non al bersaglio); ASSET, ARTICOLO_COMPONENTE, LISTINO_VERSIONE
@@ -335,6 +357,7 @@ export function risolviBersaglio(bersaglio, authStore) {
     etichettaKey: destinazione.etichettaKey,
     drawer: destinazione.drawer ?? null,
     rotta: destinazione.rotta ?? null,
+    traduciId: destinazione.traduciId ?? null,
   }
 }
 

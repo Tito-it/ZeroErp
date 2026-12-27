@@ -80,7 +80,6 @@ class CreaRichiestaApprovazioneTests(TestCase):
                 "limite_pct": "15",
                 "kind_label": "Sconto",
             },
-            auth_user_id=42,
         )
 
         self.assertEqual(pratica_id, 12345)
@@ -117,7 +116,6 @@ class CreaRichiestaApprovazioneTests(TestCase):
                 prezzo_resolver=None,
                 prezzo_manuale=Decimal("100"),
                 violazione={"tipo_violazione": "SCONTO"},
-                auth_user_id=42,
             )
         self.assertEqual(ctx.exception.code, "E_APPROVAZIONE_PREZZO_NON_AMMESSA")
 

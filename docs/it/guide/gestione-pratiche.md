@@ -1078,10 +1078,11 @@ Un operatore fermato da una regola che rimanda a un amministratore (per esempio 
 un'altra azienda, [Permessi](/guide/architettura-permessi-e-autorizzazioni) §6.5) chiede dal software. La richiesta
 è una **pratica interna**, con un solo step: la risposta.
 
-1. **Invio.** Nasce dall'oggetto su cui è avvenuto il rifiuto, con la modifica voluta e una nota. È dell'azienda di chi
+1. **Invio.** Dal messaggio d'errore, «Chiedi all'amministratore». Porta l'oggetto su cui è avvenuto il rifiuto e una nota,
+   dove chi chiede scrive la modifica voluta. È dell'azienda di chi
    chiede e scade il giorno stesso, salvo una data indicata. Chiedere due volte la stessa cosa riporta alla richiesta
    già aperta.
-2. **Arrivo.** La vedono tutti i `SUPER_ADMIN`, qualunque azienda abbiano scelto. Chi la prende in carico lo segnala agli
+2. **Arrivo.** La vedono nella home tutti i `SUPER_ADMIN`, qualunque azienda abbiano scelto. Chi la prende in carico lo segnala agli
    altri, ma non la blocca: può chiuderla chiunque di loro.
 3. **Lavoro.** Dentro l'azienda della richiesta, l'amministratore apre l'oggetto, riprova la modifica e legge il motivo
    completo, che all'operatore non è stato detto.
@@ -1138,7 +1139,7 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Macchina a stati rigida           | Transizioni validate da trigger DB       | **DB**                 | Enforced su tutte le operazioni, non richiede backend dedicato                                                                                                       |
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
-| Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB**                 | Verbi, letture e riservatezza pronti; mancano endpoint e interfaccia |
+| Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dalla home si segue, si ritira e si risponde |
 | Agenda attivita'                  | Vista operativa per operatore/reparto    | **Analisi**            | Non ancora progettata                                                                                                                                                |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.

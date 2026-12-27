@@ -11,7 +11,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: BE/FE**, col giro 2 (§6), a cominciare dal censimento. Il giro 1 (DB) è applicato, coi pgTAP verdi (§7.5, §7.6).
+**Riparte: Tid**, col commit del giro 2 e poi il collaudo a video (giro 3). Il giro 2 (BE/FE) è scritto e provato (§7.7).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -21,12 +21,12 @@
 | 4 | ✅ | la rilettura critica e le domande Q-RA-5 … Q-RA-8, decise come proposte (Tid, 2026-12-27) | §7 | — |
 | 5 | ✅ | giro 1: struttura, riservatezza, verbi, `bersaglio`, seed; `20261227-37` … `-59`, scritti e provati (2026-12-27) | §7.5, §7.6 | — |
 | 6 | ✅ | `/verifica-db`, apply di `20261227-37` … `-59`, pgTAP verdi, doc rigenerata (Tid, 2026-12-27) | §7.5, §7.6 | — |
-| 7 | BE/FE | giro 2: censimento, endpoint, pulsante, pannello in home | §6 | — |
+| 7 | ✅ | giro 2: censimento, endpoint, pulsante, pannello in home (2026-12-27) | §7.7 | — |
 | 8 | Tid | giro 3: il collaudo a video, pratiche e richiesta insieme | §7.3 | 7 |
 | 9 | Tid | l'archiviazione in `work-done/` | — | 8 |
 
 **Decisioni aperte di Tid:** nessuna (Q-RA-9 decisa il 2026-12-27, §7.6).
-**Da committare:** niente.
+**Da committare:** il giro 2, su `dev/backend-tid`.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -395,16 +395,16 @@ I passi sono nell'ordine di scrittura. Ognuno si prova sullo scratch prima di pa
 
 #### Giro 2 — BE/FE, un solo giro
 
-- [ ] il censimento dei lettori, qui sopra: se chiede qualcosa al DB, torna tutto insieme prima di cominciare
-- [ ] gli endpoint dei quattro verbi e delle due letture; quelli dell'operatore non chiedono l'area `pratiche`
-- [ ] il pulsante «Chiedi all'amministratore» nel toast comune, acceso da `E_MODIFICA_RISERVATA_AMMINISTRATORE` con un `bersaglio`;
+- [x] il censimento dei lettori, qui sopra: se chiede qualcosa al DB, torna tutto insieme prima di cominciare
+- [x] gli endpoint dei quattro verbi e delle due letture; quelli dell'operatore non chiedono l'area `pratiche`
+- [x] il pulsante «Chiedi all'amministratore» nel toast comune, acceso da `E_MODIFICA_RISERVATA_AMMINISTRATORE` con un `bersaglio`;
       apre un dialogo con nota e scadenza
-- [ ] in `frontend/src/core/bersagli.js` le destinazioni di PSP e istanza, che oggi mancano: servono all'amministratore per aprire
+- [x] in `frontend/src/core/bersagli.js` le destinazioni di PSP e istanza, che oggi mancano: servono all'amministratore per aprire
       l'oggetto
-- [ ] il pannello in home: per l'operatore le sue richieste e le risposte non lette; per l'amministratore quelle da chiudere, col
+- [x] il pannello in home: per l'operatore le sue richieste e le risposte non lette; per l'amministratore quelle da chiudere, col
       passaggio all'azienda della richiesta all'apertura
-- [ ] la chiusura coi tre esiti, e l'avviso che la risposta la leggerà l'operatore e non deve nominare altre aziende
-- [ ] via la chiave `richiedente_auth_user_id` dal `meta` dell'approvazione prezzo
+- [x] la chiusura coi tre esiti, e l'avviso che la risposta la leggerà l'operatore e non deve nominare altre aziende
+- [x] via la chiave `richiedente_auth_user_id` dal `meta` dell'approvazione prezzo
 
 Il brief del perimetro emittente lato Python non è più legato a questo: la coda che condivide quel parametro non cambia.
 
@@ -504,3 +504,56 @@ la presa in carico lo rifiutava con `E_FLUSSI_PROFILO_RICHIESTO`. Scritto in `20
 Supera il punto 4 di §7.1, «`fn_coda_lavoro_operatore` non si tocca», che valeva per la coda su più aziende.
 Prove: `pratiche/test-coda-profilo-richiesto-v1` (5), rosso senza la `-59`; verdi gli altri tre pgTAP della coda e quello
 dell'eleggibilità; andata e ritorno di `-37` … `-54` e `-59` identici al vivo.
+
+### 7.7 Il giro 2: che cosa è scritto e come è provato (2026-12-27)
+
+**Il censimento.** Nessuna richiesta torna al DB.
+
+| Lettore | Esito |
+| --- | --- |
+| `PraticheRepository.update_pratica` (modifica e assegnazione della pratica) | **adeguato**: non guardava le righe toccate, e chi ha chiesto riceveva un 200 senza che fosse cambiato niente. Ora è `E_PRATICA_NOT_FOUND` |
+| cambio di stato di pratica e flussi, assegnazione del flusso, sospensioni, note, allegati | non dipendono: zero righe era già un «non trovato» |
+| completamento manuale dello step | non dipende: l'esito è `DOMINIO`, e `require_completamento_operatore_ammesso` lo rifiuta |
+| liste, conteggi, giornale, dashboard, strumenti dell'assistente AI | non dipendono: filtra la RLS, e vedere meno righe è il risultato voluto |
+
+**Che cosa c'è.**
+
+- **Backend**: `api/views_richieste_amministratore.py`, il suo service e il suo repository. Contratto in
+  `docs/it/backend/pratiche/manual/api_richieste_amministratore.md`.
+- **Frontend**, in `src/core`: il pulsante nel toast comune (`richiestaAmministratore.js`), i due dialog, il pannello in home
+  (`RichiesteAmministratorePanel`), le destinazioni di `PSP` e `ISTANZA_UTILITY`. Il cambio di azienda con la conferma è ora un
+  building block, `useCambioEmittente`, usato anche dalla combo in alto.
+- Via `richiedente_auth_user_id` dal `meta` dell'approvazione prezzo, e il parametro `auth_user_id` che serviva solo a quello.
+
+**Le scelte (Tid, 2026-12-27).**
+
+- «Apri» su un'istanza porta alla scheda del suo soggetto: l'istanza non ha una schermata sua.
+- La **modifica voluta** resta vuota: chi chiede la scrive nella nota. L'endpoint non accetta la chiave.
+- L'editor dei workflow non mostra `riservata` e `profilo_richiesto`: la copia di un'edizione le conserva.
+
+**Da sapere al collaudo.**
+
+- Passare all'azienda di una richiesta ricarica l'applicazione, che riparte dalla home: la richiesta è lì, coi gesti accesi.
+- Il pannello non è una lista a catalogo: ha «Mostra altre», fino a 200 righe, senza ricerca né export. Farne una lista chiede
+  una riga in `ui.liste_def` al team DB.
+- Una richiesta la cui pratica viene annullata da un amministratore, invece che chiusa con una risposta, esce dall'elenco di chi
+  l'ha mandata senza un avviso.
+
+**Le prove.** Sul DB vero, in transazione annullata: il giro intero, il ritiro, i rifiuti col campo, la lettura di tutte le
+aziende, la scrittura negata a chi ha chiesto, e un rifiuto vero (la partita IVA del soggetto di un'altra azienda) che arriva al
+client col bersaglio e diventa una richiesta. Più i test degli endpoint, dei dialog, del pannello e del pulsante. **Non provato:**
+niente è stato visto a video.
+
+### 7.8 La verifica del giro 2 (`/verifica`, 2026-12-27)
+
+| Classe | Dove | Difetto | Correzione |
+| --- | --- | --- | --- |
+| B | `RichiesteAmministratorePanel` | dopo una risposta rifiutata («non è aperta: ricaricare l'elenco») l'elenco restava vecchio, e il pannello non ha un modo per ricaricarlo | si rilegge alla chiusura del dialog, qualunque sia l'esito; via l'evento `chiusa`, che non serve più |
+| C | `RichiesteAmministratorePanel` | una pratica senza scadenza (la colonna è nullable) mostrava «Entro il» senza data | la riga non compare |
+| C | `api_richieste_amministratore` | chi non è `SUPER_ADMIN` riceve `E_ACCESSO_RISERVATO_ADMIN`, non `E_PERMESSO_NEGATO`; la colonna `ordinality` non era detta | pagina corretta |
+| C | `api_pratica_assegnazione`, `api_pratica_detail`, `api_flusso_assegnazione` | mancavano il `404` di chi legge la pratica e non la modifica, e il `403` `E_FLUSSI_PROFILO_RICHIESTO` | pagine aggiornate |
+
+I due difetti del pannello hanno un test, rosso col codice di prima. **Guide verificate:** `gestione-pratiche` e
+`architettura-permessi-e-autorizzazioni` §6.5, aggiornate dal giro 2, **coerenti** col codice; `audit-e-tracciabilita`,
+`risorse-umane-e-accessi` e `uso-di-obsoleto` non descrivono la richiesta. Le rotte e i corpi della pagina API corrispondono allo
+schema OpenAPI generato.

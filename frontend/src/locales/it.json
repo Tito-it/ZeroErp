@@ -6661,6 +6661,8 @@
       "tab_asset": "Asset documentali"
     },
     "tipi_entita": {
+      "psp": "PSP",
+      "istanza_utility": "Istanza di servizio",
       "fattura": "Fattura",
       "commessa": "Commessa",
       "lotto": "Lotto",
@@ -7403,6 +7405,49 @@
     }
   },
   "core": {
+    "richiesta_amministratore": {
+      "chiedi": "Chiedi all'amministratore",
+      "spiegazione": "La richiesta arriva agli amministratori con l'oggetto su cui sei stato fermato. La risposta la trovi nella home.",
+      "nota": "Che cosa ti serve",
+      "nota_aiuto": "Scrivi la modifica che volevi fare e perché.",
+      "scadenza": "Entro quando",
+      "scadenza_aiuto": "Senza una data, la richiesta scade oggi.",
+      "invia": "Invia la richiesta",
+      "inviata": "Richiesta inviata all'amministratore.",
+      "gia_aperta": "Avevi già una richiesta aperta per lo stesso motivo: è quella, in attesa di risposta.",
+      "titolo_mie": "Le tue richieste all'amministratore",
+      "titolo_da_chiudere": "Richieste da chiudere",
+      "in_attesa": "In attesa",
+      "in_carico": "In carico",
+      "sospesa": "Sospesa",
+      "scaduta": "Scaduta",
+      "da_chi": "{chi}, per {azienda}",
+      "entro": "Entro il {data}",
+      "prendi": "Prendi in carico",
+      "presa": "Richiesta presa in carico.",
+      "rispondi": "Rispondi",
+      "risposta": "Risposta",
+      "risposta_inviata": "Risposta inviata.",
+      "esito": "Esito",
+      "esiti": {
+        "ESEGUITA": "Eseguita",
+        "SBLOCCATA": "Sbloccata",
+        "RIFIUTATA": "Rifiutata"
+      },
+      "esiti_aiuto": {
+        "ESEGUITA": "Hai fatto tu la modifica.",
+        "SBLOCCATA": "Hai tolto ciò che la fermava: chi ha chiesto può riprovare.",
+        "RIFIUTATA": "La modifica non si fa."
+      },
+      "avviso_altre_aziende": "La risposta la legge chi ha chiesto: non nominare altre aziende.",
+      "passa_azienda": "Passa a {nome}",
+      "segna_letta": "Segna come letta",
+      "ritira": "Ritira la richiesta",
+      "ritira_conferma": "La richiesta viene annullata. Potrai mandarne un'altra.",
+      "ritirata": "Richiesta ritirata.",
+      "errore_lettura": "Non è stato possibile leggere le richieste: l'elenco può non essere aggiornato.",
+      "mostra_altre": "Mostra altre"
+    },
     "documento_drawer": {
       "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."
     },

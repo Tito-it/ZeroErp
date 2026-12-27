@@ -14,13 +14,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: BE/FE, col suo giro della richiesta all'amministratore (riga 1): il giro DB è applicato.** Il collaudo a video delle pratiche non lo
+**Riparte: Tid, col collaudo a video (riga 2): la richiesta all'amministratore è scritta, DB e BE/FE.** Il collaudo a video delle pratiche non lo
 blocca più: si fa alla fine, insieme a quello della richiesta (Tid, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | BE/FE | Passo 1: la richiesta all'amministratore | [brief](brief-db-richiesta-all-amministratore.md) §6 | — |
-| 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) | 1 |
+| 1 | ✅ | Passo 1: la richiesta all'amministratore, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
+| 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
 | 3 | da definire | Passo 1: l'agenda dell'operatore e gli avvisi al login | [analisi](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6 | 2 |
 | 4 | sessione DB, poi BE/FE | Passo 2: il negozio, fasi 1 … 3 | [analisi](analisi-negozio-area-clienti.md) §0 | il via di Tid; D-N7 e D-N8 prima dell'import |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |

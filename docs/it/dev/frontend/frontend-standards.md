@@ -3825,6 +3825,13 @@ riga. Il toast è il caso facile.
 (`config.tipi_entita.etichetta_key`): qui si ripete quella chiave, non se ne
 inventa una — è lo stesso patto dei tre livelli già descritto sopra.
 
+**Se la schermata vuole un altro id** (l'istanza si apre dalla scheda del suo soggetto), la
+destinazione dichiara `traduciId`, che lo risolve al momento del gesto; se non lo trova si
+arriva alla lista.
+
+**«Chiedi all'amministratore»** segue i bersagli nello stesso toast, sul rifiuto
+`E_MODIFICA_RISERVATA_AMMINISTRATORE` (`core/richiestaAmministratore.js`).
+
 ⚠️ **Oggi `TASK_RUN` non è raggiungibile**, ed è deliberato: è a catalogo perché
 serve al giornale degli eventi, e nessuna schermata mostra un giro per id.
 

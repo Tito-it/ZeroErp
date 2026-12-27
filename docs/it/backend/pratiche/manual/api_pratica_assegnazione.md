@@ -26,6 +26,8 @@ Endpoint di scrittura che delega a `pratiche_service.assegna_pratica`. Aggiorna 
 
 - `400`: `pratica_id` non valido (`E_INVALID_ID`)
 - `401`: JWT mancante o non valido
+- `404`: pratica non trovata, o non modificabile da chi chiama (`E_PRATICA_NOT_FOUND`): chi ha aperto una pratica riservata
+  la legge ma non la assegna
 
 ## Regole
 

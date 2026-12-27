@@ -12,6 +12,7 @@ import Toast from 'primevue/toast'
 import Button from 'primevue/button'
 import ConfirmDialog from 'primevue/confirmdialog'
 import DocumentoDrawerHost from './core/components/DocumentoDrawerHost.vue'
+import RichiestaAmministratoreDialog from './core/components/RichiestaAmministratoreDialog.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DIALOG_CHROME } from './core/constants'
@@ -99,6 +100,9 @@ function eseguiAzione(azione, chiudi) {
       </div>
     </template>
   </Toast>
+
+  <!-- «Chiedi all'amministratore»: lo apre il toast qui sopra. -->
+  <RichiestaAmministratoreDialog />
 
   <!-- La ConfirmDialog globale (unica: `useConfirmAction` e' l'unico che la
        apre). ⚠️ `closable` sta QUI e non nel composable: PrimeVue 4 non la
