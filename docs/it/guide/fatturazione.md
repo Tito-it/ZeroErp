@@ -963,8 +963,8 @@ Quando il lotto lascia la bozza, le testate rimaste vuote **escono dal lotto** d
 (`LOTTO_TESTATE_SGANCIATE` nel giornale). Lo stesso succede alla fattura già stampata quando il
 lotto recuperato si annulla, o quando la si toglie dal lotto. Restano fatture in bozza, vuote, fuori da ogni lotto, e la loro scheda lo
 dice in testa, col numero che portavano e il giorno del recupero. Nessuno le chiude: sono la traccia di un documento
-che può essere già uscito. La vista della lista delle fatture le segna con `uscita_dal_lotto`, così si distinguono da una
-bozza da finire. Vale solo per i
+che può essere già uscito. La lista delle fatture di norma le nasconde e dice quante sono; l'interruttore «Mostra uscite dal lotto»
+le riporta a video col segno «Uscita dal lotto», così si distinguono da una bozza da finire. Vale solo per i
 lotti passati da un recupero: in un lotto qualunque una testata vuota è un difetto, e ferma la numerazione.
 
 **Le porte.** Togliere un numero, far scendere un contatore e cancellare un movimento di plafond sono tre cose

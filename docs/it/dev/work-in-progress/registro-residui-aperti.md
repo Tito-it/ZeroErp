@@ -12,6 +12,8 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-27, dopo (chiuso `brief-db-be-residui-fattura-numerata`: passa qui il suo collaudo a video).
+>
 > Ultima revisione: 2026-12-27 (chiuso `brief-db-revisione-script`: i suoi quattro residui di classe C passano qui).
 >
 > Ultima revisione: 2026-12-25 (dei residui dei presidi si chiude la postura in sola lettura di `dbops.presidi`: passa
@@ -513,8 +515,8 @@
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`** [DB] (ereditati il 2026-12-22 dalla chiusura,
   §3.4). La fattura numerata e non inviata non è qui: il recupero dei numeri è
   chiuso (`work-done/2026/brief-db-fattura-numerata-non-inviata.md`), e così la strada A
-  (`work-done/2026/brief-db-be-correzione-fattura-numerata.md`); i residui stanno in
-  `work-in-progress/brief-db-be-residui-fattura-numerata.md`. Restano due decisioni di Tid:
+  (`work-done/2026/brief-db-be-correzione-fattura-numerata.md`); i loro residui sono
+  chiusi in `work-done/2026/brief-db-be-residui-fattura-numerata.md`. Restano due decisioni di Tid:
   - **le sequenze dei codici automatici** (`config.sistema_codici`, `script.fn_generate_codice`): un `setval` le
     abbassa come un `UPDATE` abbassava un contatore, ma non sono righe e un trigger non le vede. Da decidere se
     vanno presidiate, e come;
@@ -545,6 +547,18 @@
   - **la grammatica della segment key non sta in nessuna guida** (§8.2), solo nella pagina di `script.fn_segment_key`;
   - **presidi deboli** (§8.3): il caso 25 del pgTAP del prezzo in attesa sui contratti si salta quando manca un componente in
     attesa; `script.fn_sorgente_provenienza` e `script.fn_get_catasto_source_by_istanza` non hanno un pgTAP proprio.
+
+- **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`** [Tid] (ereditati il 2026-12-27 dalla chiusura): il collaudo a
+  video. Il codice è provato dai test, non a schermo:
+  - **le testate uscite dal lotto** (§2.2): nella lista delle fatture non si vedono, l'interruttore «Mostra uscite dal lotto» dice quante
+    sono e le mostra col segno; l'export segue la videata;
+  - **«escludi dal giro»** su una fattura recuperata e già stampata (§1.2): il messaggio dice quante fatture sono uscite vuote;
+  - **la voce «Arrotondamento»** e il totale a pagare nella scheda della fattura (§4.8);
+  - **il reso di una riga spezzata dal plafond** (§9.2, 4c-2): la nota rende tutte le parti, al loro prezzo se il reso è intero, a
+    quello concordato se è parziale;
+  - **il recupero con un PDF già uscito** (§9.2, 6b): la casella della dichiarazione, e la conferma spenta finché non è segnata.
+
+  ⚠️ Nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA` (parte dello sviluppo SDI).
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

@@ -7,7 +7,7 @@ numeri» e i tre reset dopo un recupero, ha eseguito i pgTAP come applicazione (
 Alla chiusura le suite intere sono verdi: vitest (333 file, 2156 test) e Django, lanciata da Tid.
 Ciò che resta, cioè la strada A e i residui, continua in
 [brief-db-be-correzione-fattura-numerata](brief-db-be-correzione-fattura-numerata.md), chiuso il 2026-12-26, e poi in
-[brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md). Le caselle
+[brief-db-be-residui-fattura-numerata](brief-db-be-residui-fattura-numerata.md). Le caselle
 ancora vuote del §5 e le voci del §5.1 si seguono lì. Il racconto dei giri chiusi è nell'archivio
 [brief-db-fattura-numerata-non-inviata-storia](brief-db-fattura-numerata-non-inviata-storia.md), con la stessa numerazione dei paragrafi.
 

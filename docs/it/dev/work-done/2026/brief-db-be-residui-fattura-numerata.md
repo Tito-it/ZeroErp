@@ -1,17 +1,22 @@
 # Brief DB + BE/FE — I residui della fattura numerata (recupero e correzione)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27, il segno in lista è applicato (§2.1)
+## ✅ Chiuso il 2026-12-27
 
-**Riparte: il team BE/FE**, col filtro e il segno nella lista delle fatture (2b, §2.2). Il DB è applicato (2a, §2.1). La forma 8 della stampa
-(4e), la dichiarazione nel recupero (6b) e il prezzo della nota di credito (4c-2) sono chiusi (2026-12-27); la 4c-2 è
-passata da `/verifica`. Dopo il riavvio del backend la 6b e la 4c-2 sono da provare a video. Niente da committare.
+**Chiuso su richiesta di Tid.** Tutti i passi sono fatti; l'ultimo è il filtro delle testate uscite dal lotto nella lista delle fatture
+(2b, §2.2). Alla chiusura: Django è verde sul database vero (8364 test, uno saltato e un fallimento atteso) e vitest pure
+(339 file, 2210 test). I pgTAP li ha eseguiti Tid dopo ogni apply; la loro suite intera non è stata rilanciata, perché l'ultimo giro non
+tocca il database.
+Resta il collaudo a video di cinque passi, con che cosa guardare, nel
+[registro dei residui](../../work-in-progress/registro-residui-aperti.md). Un difetto trovato lì apre un brief nuovo. Ciò che aspetta lo
+SDI è parte dello sviluppo SDI. Il giro 2b è passato da `/verifica` (2026-12-27): il numero dell'interruttore si azzera quando la lista si
+svuota.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | ~~1a~~ | ✅ Tid | apply di `20261226-78`, pgTAP verdi, doc rigenerata (2026-12-26) | §1.1 | — |
 | ~~1b~~ | ✅ BE/FE | `fatture_conservate` nell'esito di «escludi dal giro», e la frase (2026-12-26, non provato a video) | §1.2 | — |
 | ~~2a~~ | ✅ DB, Tid | le testate uscite dal lotto: il segno nella vista della lista (D-RF-10); apply di `20261227-19` e dei due CSV, pgTAP verdi, doc rigenerata (2026-12-27) | §2.1 | — |
-| 2b | BE/FE | la lista le nasconde di norma, il filtro le mostra | §2.2 | — |
+| ~~2b~~ | ✅ BE/FE | la lista le nasconde di norma, il filtro le mostra col segno, e dice quante ne nasconde (2026-12-27, non provato a video) | §2.2 | — |
 | ~~3a~~ | ✅ FE | il messaggio di «togli la fattura» ha il suo spec (2026-12-27) | §3 | — |
 | ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | — |
 | ~~4b-1~~ | ✅ Tid | apply di `20261226-89 … -94` e del CSV dei legami, pgTAP verdi, doc rigenerata (2026-12-27) | §4.7 | — |
@@ -29,14 +34,14 @@ passata da `/verifica`. Dopo il riavvio del backend la 6b e la 4c-2 sono da prov
 **Decisioni aperte di Tid:** nessuna. D-RF-8 e D-RF-9 sono in §8, D-RF-10 in §2.
 
 > **Origine:** la chiusura di
-> [brief-db-be-correzione-fattura-numerata](../work-done/2026/brief-db-be-correzione-fattura-numerata.md), che portava anche
-> i residui di [brief-db-fattura-numerata-non-inviata](../work-done/2026/brief-db-fattura-numerata-non-inviata.md) (qui
+> [brief-db-be-correzione-fattura-numerata](brief-db-be-correzione-fattura-numerata.md), che portava anche
+> i residui di [brief-db-fattura-numerata-non-inviata](brief-db-fattura-numerata-non-inviata.md) (qui
 > «brief del recupero»).
 > **Brief vicini verificati** (2026-12-26): nessuno in `work-in-progress/` tratta il recupero dei numeri, la correzione o le
 > fatture uscite dal lotto. Ciò che è dello sviluppo SDI non sta qui: è nel §7.19 del brief della correzione.
-> **Guide verificate** (2026-12-26, riga 1): [fatturazione](../../guide/fatturazione.md) era indietro, non diceva che cosa fa
+> **Guide verificate** (2026-12-26, riga 1): [fatturazione](../../../guide/fatturazione.md) era indietro, non diceva che cosa fa
 > «escludi dal giro» su una fattura recuperata e già stampata: aggiornata.
-> [cruscotti-fatturazione](../../guide/cruscotti-fatturazione.md) §7.6 coerente. Nessuna contraddetta.
+> [cruscotti-fatturazione](../../../guide/cruscotti-fatturazione.md) §7.6 coerente. Nessuna contraddetta.
 
 ## 1. La fattura tolta dal lotto che esce vuota
 
@@ -105,7 +110,7 @@ dell'operatore, che aggiunge uno stato e un verbo per un documento vuoto.
   nascoste direbbe «No» su ogni riga. Non è ordinabile né filtrabile dalla colonna: il filtro è quello del §2.2. Si esporta.
 * [x] pgTAP, un caso per ogni condizione che manca: `vendite/test-annulla-lotto-dopo-recupero-v1` da 24 a 27 (uscita dal lotto; ancora nel
   lotto; con una riga; con un numero) e `vendite/test-vw-fatture-lista` da 11 a 12 (bozza mai recuperata).
-* [x] La guida [fatturazione](../../guide/fatturazione.md), «La testata che la rigenerazione non ritrova». Era indietro, non contraddetta.
+* [x] La guida [fatturazione](../../../guide/fatturazione.md), «La testata che la rigenerazione non ritrova». Era indietro, non contraddetta.
   `audit-e-tracciabilita` e `automazione-db` nominano la sola tabella dei recuperi, che non cambia: coerenti.
 * [x] Apply di `20261227-19` e dei due CSV, pgTAP verdi, doc rigenerata (Tid, 2026-12-27).
 
@@ -113,17 +118,22 @@ dell'operatore, che aggiunge uno stato e un verbo per un documento vuoto.
 `test-colonne-lineage-liste`, `test-rls-viste-security-invoker` e `test-comment-al-presente`. Le due righe di seed sono provate con un
 `INSERT` equivalente, non col caricatore di Liquibase.
 
-### 2.2 La richiesta al BE/FE
+### 2.2 Il lato BE/FE (✅ 2026-12-27)
 
-* [ ] `FattureRepository.list_fatture`: di norma `NOT v.uscita_dal_lotto`; un filtro le mostra. Il conteggio e l'export seguono lo stesso
-  filtro. ⚠️ `SELECT v.*` porta già la colonna nella riga: basta la condizione.
-* [ ] La lista delle fatture: il filtro, e il segno come `Tag` accanto a quello di `in_correzione` (`FattureSearchTable.vue`). Il `Tag`
-  si vede sempre, la colonna solo se accesa.
-* [ ] `it.json` e `en.json`: l'etichetta della colonna, `vendite.fatture.col_uscita_dal_lotto`. ⛔ Finché manca,
-  `check_i18n_keys` è rosso (provato il 2026-12-27), quindi anche la CI: va insieme al giro DB o subito dopo.
-* [ ] `VenditeRepository.get_fattura_uscita_dal_lotto`: le tre condizioni ricopiate diventano `v.uscita_dal_lotto` da
-  `vendite.vw_fatture_lista`; il join coi recuperi resta, per il numero e la data che la fattura portava.
-* [ ] I test dei due repository, e la pagina `manual/` dell'endpoint della lista.
+* [x] `FattureRepository`: di norma `NOT v.uscita_dal_lotto`; `?uscite_dal_lotto=true` le mostra. L'export segue lo stesso filtro. Le
+  condizioni stanno in una sede sola, `_condizioni_lista`, che serve la pagina e il conteggio.
+* [x] **In più rispetto alla richiesta**: la risposta porta `uscite_dal_lotto_count`, quante ne nasconde a parità degli altri filtri. Lo
+  chiede il building block `FiltroToggle` per ogni interruttore che allarga una lista: senza numero, «nessuna» e «tre nascoste» si leggono
+  uguali. È la forma dei lotti annullati (`conta_con_perimetro`).
+* [x] La lista: l'interruttore «Mostra uscite dal lotto (N)» e il `Tag` accanto a quello di `in_correzione`. Acceso non conta come filtro
+  attivo, perché allarga; un collegamento da soggetti o clienti lo spegne, come gli altri filtri.
+* [x] `it.json` e `en.json`: l'etichetta della colonna e i due testi dell'interruttore. `check_i18n_keys` è verde.
+* [x] `VenditeRepository.get_fattura_uscita_dal_lotto` legge `v.uscita_dal_lotto`: le tre condizioni ricopiate non ci sono più.
+* [x] I test, le due pagine API (lista e dettaglio) e la guida [fatturazione](../../../guide/fatturazione.md), che non parlava del filtro.
+
+**Provato** sul database vero (`test_recupero_numeri_db`): recuperata e ancora nel lotto si vede; tolta dal lotto è nascosta e contata, il
+conteggio segue gli altri filtri, l'interruttore la mostra col segno e la scheda dice il numero che portava. Con le sostituzioni: la view,
+l'export e lo store. **Non provato**: il giro a video.
 
 ## 3. Una rifinitura del frontend
 
@@ -203,7 +213,7 @@ riporto non li vede.
   lettori, e così nell'ombra di `storico`. Le due colonne delle **quantità** non cambiano.
 * [x] (2026-12-26) pgTAP: `vendite/test-parametri-importo-utility-v1`, `vendite/test-articolo-regole-fatturazione`,
   `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`. Un caso nuovo: emittente a 0 decimali, riga ai centesimi, totale intero.
-* [x] (2026-12-26) Guide: [fatturazione](../../guide/fatturazione.md), la tabella «Due arrotondamenti diversi» e il paragrafo prima; le pagine
+* [x] (2026-12-26) Guide: [fatturazione](../../../guide/fatturazione.md), la tabella «Due arrotondamenti diversi» e il paragrafo prima; le pagine
   `manual/` che nominano la funzione.
 
 **Lato BE, dopo il primo punto del DB**
@@ -299,10 +309,10 @@ PostgreSQL ne annulla uno, senza importi sbagliati.
 2. BE/FE: via i due parametri d'importo, la voce «Arrotondamento», i test di §4.3 e §4.4.
 3. DB, secondo giro: via `vendite.fn_parametri_importo_riga` e, con D-RF-5, le due colonne.
 
-**Guide** (2026-12-26, tutte aggiornate o rilette): [fatturazione](../../guide/fatturazione.md) è contraddetta sull'importo di riga: è il cambio di modello già
-deciso con D-RF-1, aggiornata. [emittenti-fiscali](../../guide/emittenti-fiscali.md) era indietro (i parametri valgono sul totale a
-pagare), aggiornata. [gestione-dei-pagamenti](../../guide/gestione-dei-pagamenti.md) e
-[architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) nominano solo la funzione dei
+**Guide** (2026-12-26, tutte aggiornate o rilette): [fatturazione](../../../guide/fatturazione.md) è contraddetta sull'importo di riga: è il cambio di modello già
+deciso con D-RF-1, aggiornata. [emittenti-fiscali](../../../guide/emittenti-fiscali.md) era indietro (i parametri valgono sul totale a
+pagare), aggiornata. [gestione-dei-pagamenti](../../../guide/gestione-dei-pagamenti.md) e
+[architettura-permessi-e-autorizzazioni](../../../guide/architettura-permessi-e-autorizzazioni.md) nominano solo la funzione dei
 totali: coerenti.
 
 ### 4.7 Il primo giro DB (✅ scritto il 2026-12-26, applicato il 2026-12-27)
@@ -415,7 +425,7 @@ del database.
   è diverso dal totale documento. ⚠️ Nel contesto gli importi sono **testi già formattati** (`"0,00"`), non numeri. ⚠️ Anche i **fondi** separano i due totali, e il contesto di stampa non li porta: per dirli serve prima il BE.
 * [x] (2026-12-27, §9) **DB, deciso (Tid, 2026-12-27)**: nella stessa revisione del modello si toglie la voce **sconto**, che stampa sempre «-».
   `vendite.fatture` non ha uno sconto di testata, e `totali.sconto` è sempre vuoto. Lo sconto di riga resta.
-* [ ] ⚠️ È una forma nuova dei dati: §8.2. **BE, dopo il DB**: via `totali.sconto` da `fattura_document_context_builder.py`. ⛔ Non prima: il motore rifiuta una chiave
+* [x] (2026-12-27, §9.2) ⚠️ È una forma nuova dei dati: §8.2. **BE, dopo il DB**: via `totali.sconto` da `fattura_document_context_builder.py`. ⛔ Non prima: il motore rifiuta una chiave
   mancante, e la stampa si fermerebbe. Prima si cerca chi la legge ancora fra le versioni di modello in uso, comprese quelle
   personalizzate delle aziende.
 
@@ -509,12 +519,12 @@ conferma esplicita, non un divieto. ✅ Forma decisa da Tid il 2026-12-27.
   suo. La dichiarazione resta nella traccia del recupero, con chi l'ha fatta.
 * [x] (2026-12-27, §9.2) **BE/FE**, dopo il DB: il campo nel payload e la casella in `RecuperoNumeriDialog.vue`, solo quando c'è l'avviso; policy e ripiego
   del codice nuovo; il testo di `recupero_avviso.pdf_uscito`.
-* [x] (2026-12-27, §9) La guida [fatturazione](../../guide/fatturazione.md), «Che cosa avvisa e non ferma», nel giro DB.
+* [x] (2026-12-27, §9) La guida [fatturazione](../../../guide/fatturazione.md), «Che cosa avvisa e non ferma», nel giro DB.
 
 ## 7. Due guide
 
 * [x] (2026-12-27) La guida dei legami della fattura e dei passaggi fra documenti:
-  [legami-della-fattura](../../guide/legami-della-fattura.md). In `fatturazione` resta il paragrafo breve, col rimando.
+  [legami-della-fattura](../../../guide/legami-della-fattura.md). In `fatturazione` resta il paragrafo breve, col rimando.
 * La guida dello SDI (T-4) si scrive con lo sviluppo dell'invio (parte dello sviluppo SDI; Tid, 2026-12-27): oggi le regole stanno in
   `fatturazione`.
 
@@ -587,8 +597,8 @@ La frase «un avviso non ferma» sta anche nel COMMENT e nella pagina di `script
 
 ### 8.5 Guide e ordine
 
-**Guide** (`guide_coinvolte.py`): [fatturazione](../../guide/fatturazione.md) contraddetta da §6.1, cambio già deciso (D-RF-6), si aggiorna nel
-giro; [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) non dice come si rende una riga spezzata: si completa con D-RF-8.
+**Guide** (`guide_coinvolte.py`): [fatturazione](../../../guide/fatturazione.md) contraddetta da §6.1, cambio già deciso (D-RF-6), si aggiorna nel
+giro; [iva-risolutore-di-riga](../../../guide/iva-risolutore-di-riga.md) non dice come si rende una riga spezzata: si completa con D-RF-8.
 
 **Ordine proposto**: 4b-3 e 6b subito; poi 4d con 4e (forma 8); la 4c-2 per ultima, perché è la più grande e aspetta la risposta fiscale.
 

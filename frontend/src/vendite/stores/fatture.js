@@ -51,6 +51,9 @@ export const useFattureStore = storeDellaScheda('vendite-fatture', (id) => defin
   // mese): regola unica di progetto, non ricalcolata qui.
   const defaultDataDa = defaultFiltroDataDaString()
 
+  // Quante testate uscite dal lotto ha nascosto l'ultima pagina letta.
+  const usciteNascoste = ref(0)
+
   // Lista con guardia empty-state standard: `data_da` col default standard
   // conta come filtro attivo (`gateKeys`), quindi la lista si popola al mount.
   // ⚠️ `id_fiscale` e' nei `gateKeys` e non basta il resto: arrivando dal
@@ -59,6 +62,7 @@ export const useFattureStore = storeDellaScheda('vendite-fatture', (id) => defin
   //    attivi» — cioe' non verrebbe caricato affatto.
   const lista = useListaStoreCore({
     fetchPage: listFatture,
+    onPayload: (payload) => { usciteNascoste.value = payload.uscite_dal_lotto_count ?? 0 },
     filterDefaults: {
       stato_codice_interno: null,
       billing_account_id: null,
@@ -71,9 +75,14 @@ export const useFattureStore = storeDellaScheda('vendite-fatture', (id) => defin
       // ⭐ Il filtro proprio del documento fiscale: separa cio' che incassi
       // (FATTURA) da cio' che restituisci (NOTA_CREDITO).
       natura_doc_codice: null,
+      // Le bozze vuote uscite dal lotto dopo un recupero dei numeri: nascoste
+      // di norma (`null`), `true` le mostra (D-RF-10).
+      uscite_dal_lotto: null,
       data_da: defaultDataDa,
       data_a: null,
     },
+    // Acceso allarga la lista: non conta come filtro attivo.
+    filtriNeutri: { uscite_dal_lotto: true },
     gateKeys: [
       'stato_codice_interno', 'billing_account_id', 'id_fiscale', 'utility_id',
       'data_da', 'data_a',
@@ -82,7 +91,12 @@ export const useFattureStore = storeDellaScheda('vendite-fatture', (id) => defin
     // il ripiego del verso segue.
     orderDirDefault: 'desc',
   })
-  const { filters, fetchList } = lista
+  const { filters, fetchList, hasSearched } = lista
+
+  // Il numero dell'interruttore che le mostra. ⚠️ Zero a lista svuotata senza
+  // interrogare il backend (tolti i filtri): il numero di prima descriverebbe
+  // una lista che non c'e' piu'.
+  const usciteDalLottoCount = computed(() => (hasSearched.value ? usciteNascoste.value : 0))
 
   // ⭐ IL COLLEGAMENTO D'ARRIVO sta nello STORE, accanto al filtro che porta
   //    (2026-12-08): `{ idFiscale }` oppure `{ billingAccountId, etichetta }`.
@@ -129,6 +143,7 @@ export const useFattureStore = storeDellaScheda('vendite-fatture', (id) => defin
     filters.value.search = ''
     filters.value.stato_codice_interno = null
     filters.value.natura_doc_codice = null
+    filters.value.uscite_dal_lotto = null
     filters.value.data_da = null
     filters.value.data_a = null
     filters.value.offset = 0
@@ -150,6 +165,7 @@ export const useFattureStore = storeDellaScheda('vendite-fatture', (id) => defin
     // Lista: TUTTO il core, non un sottoinsieme (`fetchSospesa` e
     // `erroreCaricamento` li leggono i BB di pagina con un guard `in store`).
     ...lista,
+    usciteDalLottoCount,
     collegamento, collegamentoAttivo, collegamentoSenzaLimiteData,
     applicaCollegamento, rimuoviCollegamento,
   }

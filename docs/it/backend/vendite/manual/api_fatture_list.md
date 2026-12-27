@@ -50,6 +50,9 @@ non è una dimenticanza.
   - `id_fiscale` (string) — codice fiscale / partita IVA, **confronto esatto**
   - `utility_id` (int)
   - `data_da` / `data_a` (date ISO) — **data del DOCUMENTO**
+  - `uscite_dal_lotto` (bool, default `false`) — `true` mostra anche le bozze
+    vuote **uscite dal lotto** dopo un recupero dei numeri. Di norma sono
+    nascoste, nella lista e nell'export, e la risposta dice quante sono
   - `limit` (int, default `25`, max `200`) · `offset` (int, default `0`): fuori
     limiti (`limit` fuori da 1..200, `offset` negativo) o non interi → 400
     `E_VALIDATION_INPUT` (il fuori limite dal 2026-10-21; prima si riportava nei
@@ -70,6 +73,15 @@ verrebbe intercettato prima della view.
 
 Envelope standard `success_response(pagina_con_totale(...))`: `count` e
 `results` ([api.md §Paginazione](../../../dev/api.md)).
+
+Accanto a `results` c'è `uscite_dal_lotto_count`: quante bozze uscite dal lotto
+gli altri filtri lasciano fuori dall'elenco. Vale `0` con `uscite_dal_lotto=true`,
+perché allora non c'è niente di nascosto. Senza questo numero, «nessuna» e «tre
+nascoste» si leggerebbero uguali.
+
+Il segno di ogni riga è `uscita_dal_lotto`, una colonna della vista: la regola sta
+solo lì, e la leggono il filtro, il conteggio e
+[la scheda](api_fattura_dettaglio.md).
 
 Ogni riga è **la riga della vista** (`SELECT v.*`) più `in_correzione`: vero se la
 fattura ha una [correzione aperta](api_correzione_fattura.md), cioè è in bozza e
@@ -92,7 +104,8 @@ si legge dal drawer (`/vendite/fatture/<id>/passaggi/`).
 Errori:
 - `400 E_VENDITE_VALIDATION` — stato o natura fuori vocabolario
 - `400 E_VALIDATION_INPUT` — filtro malformato (`billing_account_id`/`utility_id`
-  non interi, `data_da`/`data_a` non ISO)
+  non interi, `data_da`/`data_a` non ISO, `uscite_dal_lotto` diverso da
+  `true`/`false`)
 - `403` — permesso modello `("vendite", "fattura")` mancante
 - `422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` — la lista è `multi_emittente = f`:
   chi ha più emittenti nello scope e non ne ha scelto uno riceve il rifiuto del
@@ -144,10 +157,10 @@ senza cancello.
 
 ## Dipendenze DB
 
-- `vendite.vw_fatture_lista` (changeSet `20260824-15`, pgTAP
-  `db/pgtap/vendite/test-vw-fatture-lista.sql`)
+- `vendite.vw_fatture_lista` (changeSet `20260824-15`; `uscita_dal_lotto` dal
+  `20261227-19`; pgTAP `db/pgtap/vendite/test-vw-fatture-lista.sql`)
 - ~~`config.sorgenti` (LEFT JOIN per `frontiera_tipo_codice`)~~ — non piu': la vista porta il codice (`20260829-02`)
-- `ui.lista_definizione` **48** `vendite.fatture` — 22 colonne, preset
+- `ui.lista_definizione` **48** `vendite.fatture` — colonne nel seed, preset
   `fatture_default` (ordinamento `data desc`, pagina 25), `multi_emittente = f`
 
 ## Note per il frontend
