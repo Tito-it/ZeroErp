@@ -2,21 +2,22 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: nessuno.** Il cantiere pratiche è fermo; alla ripresa Tid sceglie la direzione (§5.4) e fa il collaudo a
+**Riparte: nessuno.** Il cantiere pratiche è fermo; la direzione è decisa, in ampiezza (§5.4); alla ripresa Tid fa il collaudo a
 video (§2).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 |---|---|---|---|---|
 | 1 | Tid | collaudo a video delle pratiche (il giro UI reale, mai fatto) | §2 | la ripresa del cantiere |
-| 2 | Tid | la direzione: in profondità (OFFERTA, poi CONTRATTO/ORDINE) o in ampiezza (Fase F, secondo consumatore) | §5.4 | — |
-| 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine`; più i due del 2026-12-27 (riattivazione, ordine della coda) | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
+| 2 | ✅ | la direzione: **in ampiezza**, con la richiesta all'amministratore come secondo consumatore (Tid, 2026-12-27); offerta, contratto e ordine vengono dopo | §5.4 | — |
+| 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine` | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
+| 3-bis | ✅ | i due difetti del 2026-12-27 (riattivazione, ordine della coda): `20261227-17` e `-18` applicati, pgTAP verdi (Tid, 2026-12-27) | [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md) §3 | — |
 | 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
 | 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
 | 6 | team BE | il perimetro emittente letto anche lato Python: tre anomalie di forma, nessun buco (le RLS reggono), mezza giornata | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) §4 | la ripresa del cantiere (Tid, 2026-09-21) |
 | 7 | Tid | collaudo a video dell'editor delle definizioni: i sei tab e il rientro nell'editor (punti 3 e 4 del C-4 di PrimeVue) | §2 | la ripresa del cantiere (Tid, 2026-12-14) |
 
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
-abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3); profondità o ampiezza (§5.4);
+abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3);
 se l'emittente della lista pratiche resta obbligatorio per il FE (brief perimetro emittente, §4.3 del brief).
 **Da committare:** niente.
 
@@ -173,8 +174,9 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
     `pratiche.fn_copia_definizione` (oggi eseguibile da PUBLIC, mentre `fn_fork_definizione` che la usa è
     riservata all'app) e la cancellazione della pagina `pratiche/manual/trgfn_sospensioni_giornale`, che descrive
     una funzione che nel DB non c'è.
-- **Due difetti letti nel codice il 2026-12-27** (verifica di
-  [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md); non provati in transazione):
+- ✅ **Due difetti letti nel codice il 2026-12-27**, corretti lo stesso giorno: `20261227-17` (ordine della coda) e
+  `20261227-18` (riattivazione), applicati. Prove e pgTAP in
+  [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md) §3. Com'erano:
   - ⚠️ **riattivare la pratica riattiva anche i flussi sospesi da soli** (classe B):
     `pratiche.trgfn_sospensioni_riattiva` riporta allo stato precedente ogni flusso `SOSPESO` della pratica, senza
     guardare se ha una sospensione sua ancora aperta. Il flusso riparte e quella sospensione resta senza fine;
@@ -317,6 +319,10 @@ Anello3 **Fase F** = **secondo consumatore non-vendite** (assistenza/ticketing �
 stabile" provandolo su un dominio diverso da vendite. Da scegliere in base alle
 priorità di business: estensione **in profondità** (vendite: offerta/contratto) vs
 **in ampiezza** (nuovo dominio).
+
+> ✅ **Deciso (Tid, 2026-12-27): in ampiezza.** Il secondo consumatore è la richiesta all'amministratore
+> ([brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md) §5, Q-RA-3). Offerta, contratto e
+> ordine restano dopo; il ticketing resta una bozza.
 
 ---
 

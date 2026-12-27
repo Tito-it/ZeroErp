@@ -1,31 +1,32 @@
 # Brief DB + BE/FE — I residui della fattura numerata (recupero e correzione)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27, righe 1, 4 e 4b-2 chiuse: riparte il DB
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, il giro DB è applicato (§9)
 
-**Riparte: il DB**, con le righe 4d (§4.10) e 6b (§6.1), che non aspettano niente, la 4b-3 (§4.9) e la 4c-2 (§4.11) quando il BE/FE è pushato, e la 3b
-(§3) quando Tid ha visto la lista. Il BE/FE riparte dopo, con la 4e e la casella della 6b.
+**Riparte: il BE/FE**, con la forma 8 della stampa (4e, §9.2). ⚠️ **È urgente**: il modello standard è già in forma 8, e la fattura
+standard non si stampa finché il backend non ci passa. Poi, senza ordine, la dichiarazione nel recupero (6b) e il prezzo della nota di
+credito (4c-2). Dopo la 4e Tid lancia lo script delle copie. La 3b (§3) aspetta che Tid abbia visto la lista.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | ~~1a~~ | ✅ Tid | apply di `20261226-78`, pgTAP verdi, doc rigenerata (2026-12-26) | §1.1 | — |
-| ~~1b~~ | ✅ BE/FE | `fatture_conservate` nell'esito di «escludi dal giro», e la frase (2026-12-26, non provato a video) | §1.2 | il commit |
+| ~~1b~~ | ✅ BE/FE | `fatture_conservate` nell'esito di «escludi dal giro», e la frase (2026-12-26, non provato a video) | §1.2 | — |
 | 2 | Tid, poi DB e BE/FE | le testate sganciate dal lotto: chi le vede e chi le chiude | §2 | la decisione |
-| ~~3a~~ | ✅ FE | il messaggio di «togli la fattura» ha il suo spec (2026-12-27) | §3 | il commit |
+| ~~3a~~ | ✅ FE | il messaggio di «togli la fattura» ha il suo spec (2026-12-27) | §3 | — |
 | 3b | Tid, poi DB | il bollino multi-emittente dei recuperi: è un campo del seed, non del frontend | §3 | la lista vista su dati veri |
-| ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | il commit |
+| ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | — |
 | ~~4b-1~~ | ✅ Tid | apply di `20261226-89 … -94` e del CSV dei legami, pgTAP verdi, doc rigenerata (2026-12-27) | §4.7 | — |
-| ~~4b-2~~ | ✅ BE/FE | via i parametri d'importo della riga, la voce «Arrotondamento», i test (2026-12-27, non provato a video) | §4.8 | il commit |
-| 4b-3 | DB | il ritiro di `vendite.fn_parametri_importo_riga` e delle due colonne d'importo (D-RF-5) | §4.9 | il push di 4b-2 |
-| ~~4c-1~~ | ✅ BE | D-RF-7: la spezzatura del plafond coi prezzi alti corregge il prezzo (2026-12-27) | §4.11 | il commit |
-| 4c-2 | DB | il reso copia il prezzo concordato, non quello corretto | §4.11 | il push di 4c-1 |
-| 4d | DB | il modello standard della fattura: dentro «Arrotondamento» e «Totale a pagare», via «Sconto» (✅ deciso, Tid 2026-12-27) | §4.10 | — |
-| 4e | BE | via `totali.sconto` dal contesto di stampa; la riga del fondo che spiega il totale a pagare | §4.10 | 4d applicata |
+| ~~4b-2~~ | ✅ BE/FE | via i parametri d'importo della riga, la voce «Arrotondamento», i test (2026-12-27, non provato a video) | §4.8 | — |
+| ~~4b-3~~ | ✅ DB, Tid | il ritiro di `vendite.fn_parametri_importo_riga` e delle due colonne d'importo (D-RF-5): applicato (2026-12-27) | §4.9, §8.4, §9 | — |
+| ~~4c-1~~ | ✅ BE | D-RF-7: la spezzatura del plafond coi prezzi alti corregge il prezzo (2026-12-27) | §4.11 | — |
+| 4c-2 | ✅ DB, poi BE | il reso di una riga spezzata dal plafond: IVA e quantità di tutte le parti (applicato, 2026-12-27); resta il prezzo, nel backend | §4.11, §8.1, §9.2 | — |
+| ~~4d~~ | ✅ DB, Tid | il modello standard della fattura: dentro «Arrotondamento» e «Totale a pagare», via «Sconto»: applicato (2026-12-27) | §4.10, §8.2, §9 | — |
+| 4e | ⚠️ BE, poi Tid | la forma 8 del contesto di stampa; poi lo script delle copie | §9.2 | — |
 | ~~5~~ | ✅ sessione DB | la gara fra due sessioni vere: eseguita il 2026-12-26, nessun difetto | §5 | — |
 | ~~6a~~ | ✅ Tid | le risposte fiscali (2026-12-27) | §6 | — |
-| 6b | DB, poi BE/FE | D-RF-6: il recupero con un PDF già uscito chiede la dichiarazione dell'operatore (✅ deciso, Tid 2026-12-27) | §6.1 | — |
+| 6b | ✅ DB, poi BE/FE | D-RF-6: il recupero con un PDF già uscito chiede la dichiarazione dell'operatore. Il DB è applicato (2026-12-27); fino al campo nel payload quel recupero è rifiutato | §6.1, §8.3, §9.2 | — |
 | 7 | Tid | la guida dello SDI e quella dei legami della fattura | §7 | senza fretta |
 
-**Decisioni aperte di Tid:** le righe 2, 3b e 7. Il lavoro BE/FE del 2026-12-27 è da committare.
+**Decisioni aperte di Tid:** le righe 2, 3b e 7. D-RF-8 e D-RF-9 sono decise (§8).
 
 > **Origine:** la chiusura di
 > [brief-db-be-correzione-fattura-numerata](../work-done/2026/brief-db-be-correzione-fattura-numerata.md), che portava anche
@@ -166,8 +167,8 @@ riporto non li vede.
 
 * [x] (2026-12-26) `vendite.trgfn_fatture_righe_importo`: 2 decimali e `HALF_UP`, senza leggere la configurazione. Cade anche il suo
   `E_CONFIG_MANCANTE` sulla fattura senza utility: la garanzia ritirata va censita.
-* [ ] (secondo giro, §4.9) `vendite.fn_parametri_importo_riga`: non ha più ragione di esistere. ⚠️ La legge anche il backend: si toglie **dopo** di lui.
-* [ ] (secondo giro, §4.9) `vendite.articolo_regole_fatturazione`: `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` restano senza
+* [x] (2026-12-27, §9) `vendite.fn_parametri_importo_riga`: non ha più ragione di esistere. ⚠️ La legge anche il backend: si toglie **dopo** di lui.
+* [x] (2026-12-27, §9) `vendite.articolo_regole_fatturazione`: `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` restano senza
   lettori, e così nell'ombra di `storico`. Le due colonne delle **quantità** non cambiano.
 * [x] (2026-12-26) pgTAP: `vendite/test-parametri-importo-utility-v1`, `vendite/test-articolo-regole-fatturazione`,
   `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`. Un caso nuovo: emittente a 0 decimali, riga ai centesimi, totale intero.
@@ -364,11 +365,11 @@ Sostituisce le liste «Lato BE» di §4.3 e «Lato BE/FE» di §4.4.
 
 ### 4.9 Il secondo giro DB, dopo il BE
 
-* [ ] `DROP` di `vendite.fn_parametri_importo_riga`, coi test 21-24 di `vendite/test-parametri-importo-utility-v1` e le sue pagine.
-* [ ] Via `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` da `vendite.articolo_regole_fatturazione` e dall'ombra di
+* [x] (2026-12-27, §9) `DROP` di `vendite.fn_parametri_importo_riga`, coi test 21-24 di `vendite/test-parametri-importo-utility-v1` e le sue pagine.
+* [x] (2026-12-27, §9) ⚠️ L'ombra non ha queste colonne: §8.4. Via `arrotondamento_importi_dec` e `metodo_arrotondamento_importi` da `vendite.articolo_regole_fatturazione` e dall'ombra di
   `storico`, col test 5 di `vendite/test-articolo-regole-fatturazione`. Prima si cerca nelle fasi `80_data` e `90_end` chi le
   nomina (`80_data/changelog/20260721-10`).
-* [ ] Due fixture scrivono quelle colonne per provare che non contano, e vanno adattate prima del `DROP`: il test 11 di
+* [x] (2026-12-27, §9) Due fixture scrivono quelle colonne per provare che non contano, e vanno adattate prima del `DROP`: il test 11 di
   `vendite/test-parametri-importo-utility-v1` e il 22 di `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`.
 
 ### 4.10 Il modello standard della fattura non spiega il totale a pagare (trovato il 2026-12-27)
@@ -379,11 +380,11 @@ sconto, IVA e totale documento. **Non stampa né l'arrotondamento né il totale 
 somma non è il totale stampato, e il cliente non legge perché. D-RF-4 chiede la voce in stampa: per il modello standard è un seed
 del database.
 
-* [ ] **DB, deciso (Tid, 2026-12-27)**: le due voci nel modello standard, «Arrotondamento» quando non è zero e «Totale a pagare» quando
+* [x] (2026-12-27, §9) **DB, deciso (Tid, 2026-12-27)**: le due voci nel modello standard, «Arrotondamento» quando non è zero e «Totale a pagare» quando
   è diverso dal totale documento. ⚠️ Nel contesto gli importi sono **testi già formattati** (`"0,00"`), non numeri. ⚠️ Anche i **fondi** separano i due totali, e il contesto di stampa non li porta: per dirli serve prima il BE.
-* [ ] **DB, deciso (Tid, 2026-12-27)**: nella stessa revisione del modello si toglie la voce **sconto**, che stampa sempre «-».
+* [x] (2026-12-27, §9) **DB, deciso (Tid, 2026-12-27)**: nella stessa revisione del modello si toglie la voce **sconto**, che stampa sempre «-».
   `vendite.fatture` non ha uno sconto di testata, e `totali.sconto` è sempre vuoto. Lo sconto di riga resta.
-* [ ] **BE, dopo il DB**: via `totali.sconto` da `fattura_document_context_builder.py`. ⛔ Non prima: il motore rifiuta una chiave
+* [ ] ⚠️ È una forma nuova dei dati: §8.2. **BE, dopo il DB**: via `totali.sconto` da `fattura_document_context_builder.py`. ⛔ Non prima: il motore rifiuta una chiave
   mancante, e la stampa si fermerebbe. Prima si cerca chi la legge ancora fra le versioni di modello in uso, comprese quelle
   personalizzate delle aziende.
 
@@ -410,7 +411,9 @@ dalla merce alla nota di credito.
 
 **Lato DB**
 
-* [ ] `vendite.fn_accredita_riga_reso` copia `fatture_righe.prezzo_unitario` sull'attività di rettifica (N-1). Deve copiare
+⚠️ Corretto da §8.1: la nota di credito di una riga spezzata non esce giusta, e il prezzo viene dopo.
+
+* [x] (2026-12-27, §9) `vendite.fn_accredita_riga_reso` copia `fatture_righe.prezzo_unitario` sull'attività di rettifica (N-1). Deve copiare
   `COALESCE((fr.meta->>'prezzo_unitario_concordato')::numeric, fr.prezzo_unitario)`. La nota di credito esce già giusta, perché il
   prezzo lo decide il backend: fino ad allora è l'attività di commessa a portare il prezzo corretto. Un pgTAP col reso di una riga spezzata.
 
@@ -470,13 +473,171 @@ dichiarazione, e senza non si fa.
 Il programma sa che il PDF è uscito dal sistema, non se è arrivato al cliente: lo sa l'operatore. Quindi è una
 conferma esplicita, non un divieto. ✅ Forma decisa da Tid il 2026-12-27.
 
-* [ ] **DB**: `vendite.fn_recupera_numeri_fatture` riceve la dichiarazione «nessun cliente ha più una
+* [x] (2026-12-27, §9) **DB**: `vendite.fn_recupera_numeri_fatture` riceve la dichiarazione «nessun cliente ha più una
   copia: non è stata consegnata, oppure è stata eliminata». Se l'insieme ha `pdf_uscito` e la dichiarazione manca, rifiuta con un codice
   suo. La dichiarazione resta nella traccia del recupero, con chi l'ha fatta.
 * [ ] **BE/FE**, dopo il DB: il campo nel payload e la casella in `RecuperoNumeriDialog.vue`, solo quando c'è l'avviso; policy e ripiego
   del codice nuovo; il testo di `recupero_avviso.pdf_uscito`.
-* [ ] La guida [fatturazione](../../guide/fatturazione.md), «Che cosa avvisa e non ferma», nel giro DB.
+* [x] (2026-12-27, §9) La guida [fatturazione](../../guide/fatturazione.md), «Che cosa avvisa e non ferma», nel giro DB.
 
 ## 7. Due guide
 
 La guida dello SDI (T-4) e quella dei legami della fattura, con la lineage: brief del recupero, §5.1.
+
+## 8. Analisi critica del giro DB, prima di scrivere (2026-12-27)
+
+Fatta leggendo i corpi delle funzioni (doc auto-generata), i seed e il backend. **Niente è stato provato sul database.**
+
+### 8.1 Il reso di una riga spezzata dal plafond è sbagliato, non solo nel prezzo (classe A)
+
+Vale per ogni riga spezzata, non solo coi prezzi alti, e c'era già prima di D-RF-7. L'attività fatturabile resta legata alla sola
+**capofila**: la spezzatura le toglie quantità e crea la parte all'ordinaria, ma nessuno lega l'attività alla parte.
+`vendite.fn_accredita_riga_reso` prende la quantità dall'attività (tutti i pezzi) e rettifica la capofila. Con 10 pezzi, 4 al titolo e 6
+al 22%:
+
+| Reso | Che cosa succede |
+| --- | --- |
+| fino a 4 pezzi | la nota esce tutta con l'IVA del titolo: nessuna quota al 22%, e il plafond torna tutto |
+| da 5 a 10 pezzi | rifiutato: `vendite.trgfn_resi_accrediti_guard` confronta coi 4 della capofila (`E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA`). Il reso intero non si accredita |
+
+Quindi §4.11 («la nota di credito esce già giusta») vale per il prezzo, non per la nota. Il test del backend non lo vede: legge il prezzo di
+una rettifica costruita a mano e non passa dal reso.
+
+* ✅ **D-RF-8 (Tid, 2026-12-27)**: un reso parziale si divide fra le parti **in proporzione**, con la stessa frazione della fattura. I pezzi
+  non si distinguono, e un kit resta coerente perché i componenti hanno già la stessa frazione. Scartate: prima la parte all'ordinaria,
+  prima quella al titolo. Resta consigliata la conferma del commercialista; non ferma il lavoro.
+* Il lavoro: una rettifica per ogni parte, ognuna con la sua riga di fattura, la sua IVA e il suo tetto. La chiave `#RET:` oggi dà un segmento
+  per componente, e due parti dello stesso componente si scontrerebbero.
+* Il prezzo si decide dopo. Una parte resa per intero deve rendere il suo importo esatto, cioè il prezzo **corretto**; il concordato serve
+  solo se è resa in parte. Il `COALESCE` di §4.11 da solo sbaglierebbe di un centesimo il primo caso.
+* Il `COALESCE` esiste già nel backend (`_GROUP_ATTIVITA_SELECT`): la seconda copia chiede una funzione DB letta da tutti e due, come
+  `vendite.fn_contributo_arrotondamento`.
+* Censimento chiuso: fuori da qui il prezzo di `fatture_righe` lo leggono, lato DB, solo il trigger dell'importo, le due viste delle righe e
+  una fixture.
+
+### 8.2 Togliere `totali.sconto` è una forma nuova dei dati (classe B)
+
+Il builder è alla forma 7, e togliere o aggiungere una chiave è sempre stata una forma nuova (6 e 7). Con la forma 8 il motore rifiuta ogni
+modello alla 7 (`E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`). Il piano di §4.10 (DB alla 7, poi BE) chiede quindi **due** revisioni del modello
+standard. In più la 4d da sola lascia senza spiegazione il caso dei fondi: il cliente legge due totali diversi e nessun motivo.
+
+* ✅ **D-RF-9 (Tid, 2026-12-27)**: **un salto solo alla forma 8**. Il DB pubblica una versione senza sconto, con «Fondi», «Arrotondamento» e
+  «Totale a pagare»; il BE porta insieme `CONTEXT_VERSION = 8`, `totali.fondi` e via `totali.sconto`. Fra i due passi la fattura standard non
+  si stampa (409, nessun PDF sbagliato), come il 2026-12-09.
+* Le copie degli emittenti alla forma 7 smettono di stampare: serve uno script una tantum, come `sql-una-tantum-copie-note-di-stampa.sql`.
+* Le voci si mostrano se almeno una fra fondi e arrotondamento non è zero, non se i due totali sono diversi: possono compensarsi.
+* pgTAP da rivedere: `documenti/test-template-standard-fattura-forma-6-v1`, `documenti/test-template-standard-note-di-stampa-v1`. Da
+  aggiornare la pagina `template_fattura_contratto.md`.
+
+### 8.3 La dichiarazione nel recupero (§6.1): si può fare, con cinque precisazioni
+
+* Il parametro va in coda con `DEFAULT false`, con `DROP` e `CREATE`. Il backend chiama coi sei argomenti e continua a funzionare, ma fino
+  alla casella ogni recupero con un PDF uscito è rifiutato.
+* Il test 2 di `vendite/test-recupera-numeri-fatture-v1` cerca la firma esatta: va aggiornato. Nessun changeSet di `90_end` la nomina.
+* `PDF_USCITO` conta anche le stampe già superate da un **recupero precedente**, che portano un numero già liberato: l'operatore
+  dichiarerebbe due volte la stessa copia. Si escludono quelle; restano quelle superate da una **correzione**, che portano ancora il numero.
+  ⚠️ Precisato dalla verifica (§9.1): la stampa corretta **e poi** recuperata non conta più.
+* La traccia (`vendite.recuperi_numeri`) è di sola aggiunta: serve una colonna booleana con default `false`, vera solo se la dichiarazione era
+  richiesta. Niente `CHECK` contro gli avvisi: i recuperi già fatti non la portano. Chi dichiara è già in `auth_user_id`.
+* Il PDF può uscire fra la domanda e la conferma: al codice nuovo il frontend rilegge la domanda e mostra la casella. Va nella richiesta al FE.
+
+La frase «un avviso non ferma» sta anche nel COMMENT e nella pagina di `script.fn_check_fatture_recupero_avvisi`: si aggiornano insieme.
+
+### 8.4 Il ritiro della funzione e delle colonne (§4.9): si può fare
+
+* `storico.articolo_regole_fatturazione` **non ha** le due colonne: conserva la riga in `snapshot` (jsonb). Lì non c'è niente da togliere.
+* Nessun lettore resta: il backend non chiama più la funzione, che è l'unico oggetto del DB a leggere le due colonne. Si toglie prima lei.
+* In `80_data` il seed `20260721-10` carica il solo `articolo_id`, e nessun changeSet di `80_data` o `90_end` nomina le colonne: il `DROP`
+  può stare in `00_schema`, con un numero dopo quello della funzione.
+* Da aggiornare anche le pagine `manual/` di `emittenti_fiscali_utilities` e `fn_parametri_importo_utility`, che nominano la funzione.
+
+### 8.5 Guide e ordine
+
+**Guide** (`guide_coinvolte.py`): [fatturazione](../../guide/fatturazione.md) contraddetta da §6.1, cambio già deciso (D-RF-6), si aggiorna nel
+giro; [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) non dice come si rende una riga spezzata: si completa con D-RF-8.
+
+**Ordine proposto**: 4b-3 e 6b subito; poi 4d con 4e (forma 8); la 4c-2 per ultima, perché è la più grande e aspetta la risposta fiscale.
+
+## 9. Il secondo giro DB (✅ scritto e applicato il 2026-12-27)
+
+### 9.1 Che cosa si è applicato
+
+* [x] (2026-12-27) Apply di `20261227-08 … -16` e dei due CSV, pgTAP verdi, doc rigenerata (Tid).
+* [ ] Lo script delle copie, dopo la forma 8 del backend (Tid).
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20_code/vendite/20261227-08` | via `vendite.fn_parametri_importo_riga` (4b-3) |
+| `00_schema/vendite/20261227-09` | via le due colonne d'importo di `vendite.articolo_regole_fatturazione` (4b-3) |
+| `00_schema/vendite/20261227-10` | `vendite.recuperi_numeri.dichiarata_nessuna_copia` (6b) |
+| `20_code/script/20261227-11` | `PDF_USCITO` non conta le uscite di prima di un recupero della stessa fattura, lette dalla sua traccia (6b) |
+| `20_code/vendite/20261227-12` | il recupero con un PDF uscito pretende la dichiarazione (6b) |
+| `80_data/changelog/20261227-13` | lo standard della fattura in forma 8 (4d) |
+| `20_code/vendite/20261227-14`, `-15` | il tetto del documento conta tutte le parti di una riga spezzata (4c-2) |
+| `20_code/vendite/20261227-16` | il reso si divide fra le parti in proporzione, e il verbo decide il prezzo (4c-2) |
+| `codici_errore.csv`, `messaggi_errore.csv` | `E_RECUPERO_COPIA_NON_DICHIARATA` |
+
+**Un difetto in più, trovato e corretto nel `-16`** (classe B): il generatore fonde in una riga di fattura le attività uguali di più bolle, e il
+verbo contava «già accreditato» per riga di fattura. Accreditata la prima bolla, il reso della seconda era rifiutato
+(`E_ACCREDITO_QUOTA_NON_COPERTA`). Ora si conta per attività.
+
+**Limite dichiarato**: su un kit la quota di ogni parte si arrotonda ai decimali che lasciano esatta la quantità dei componenti. Con un
+coefficiente a 3 decimali la quota ne ha 3; con uno a 6 decimali si va al kit intero, e la proporzione è approssimata.
+
+**Garanzie ritirate**: «ogni accredito di una riga di reso sta sulla capofila» e «un `#RET` per unità consumata». Lettori lato DB censiti:
+`vendite.fn_resi_riga_accreditato_partita` (somma per `gruppo`: ogni parte ha il suo), `vendite.fn_af_merce_per_riga` (somma per
+`#RET`), l'annullo dell'accredito e la sua capability (lavorano sull'insieme della riga di reso), la restituzione del plafond (legge il
+movimento della riga rettificata: solo la capofila ne ha). Nessuno da adeguare.
+
+**Provato** (`scripts/prova_changeset.py`, sullo scratch, da proprietario, in transazione annullata)
+
+* Test nuovi: `vendite/test-accredita-riga-spezzata-plafond-v1` 11 su 11; `documenti/test-template-standard-fattura-forma-8-v1` 4 su 4.
+  Cambiati: `vendite/test-recupera-numeri-fatture-v1` (31 test, tre nuovi), `vendite/test-parametri-importo-utility-v1` (20, tolti i
+  quattro della funzione ritirata), `vendite/test-articolo-regole-fatturazione`, `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`,
+  `documenti/test-template-standard-note-di-stampa-v1`.
+* I pgTAP di resi, accrediti, partite di merce, lineage e modelli di stampa: nessuna regressione. Restano rossi solo da proprietario i tre
+  delle porte del recupero (8-10) e i test di perimetro. `dbops/test-definer-senza-public-v1` è rosso nella sola prova: il `PUBLIC` lo
+  toglie il loop dei grant al migrate.
+* Il riquadro dei totali reso con Jinja in quattro casi: niente, solo fondi, solo arrotondamento, fondi e arrotondamento che si compensano.
+* Lo script delle copie, su una copia costruita: una versione nuova, forma 8.
+
+**`/verifica-db`** (2026-12-27): un difetto, corretto nel `-11` prima dell'apply. L'esclusione delle copie vecchie leggeva l'evento
+`SUPERATO` del recupero, ma una stampa già superata da una **correzione** non ne prende un secondo: al recupero successivo la
+dichiarazione sarebbe stata chiesta di nuovo per la stessa copia. Ora la legge da `vendite.recuperi_numeri_fatture`. Il caso è nel test
+28 di `vendite/test-recupera-numeri-fatture-v1`, rosso prima della correzione. I corpi riscritti sono uguali al vivo, salvo le
+modifiche dichiarate.
+
+**Guide verificate** (2026-12-27, sugli oggetti del §9): `fatturazione` e `iva-risolutore-di-riga` aggiornate nel giro;
+`audit-e-tracciabilita`, `automazione-db`, `documenti-e-stampe` e `storicizzazione-tabelle` coerenti.
+
+**Non provato**: il database da zero, il giro del backend.
+
+**Dopo la 4e**: su dbdev due copie di emittenti (modelli 77 e 2527, misura del 2026-12-27) sono alla forma 7, col riquadro dei totali uguale
+allo standard. Le porta alla 8 `scripts/sql/una-tantum/sql-una-tantum-copie-fattura-forma-8.sql`, **dopo** il riavvio del backend.
+
+### 9.2 La richiesta al BE/FE
+
+**La forma 8 della stampa (4e)**, per prima
+
+* [ ] `fattura_document_context_builder.py`: `CONTEXT_VERSION = 8`; `totali.fondi`, formattato come gli altri importi (`"0,00"` se non ce ne
+  sono); via `totali.sconto`. La somma la fa il DB: `vendite.fn_get_totale_fondi_fattura`, da leggere in `get_fattura_testata`.
+* [ ] `docs/it/backend/vendite/manual/template_fattura_contratto.md` e i test del builder.
+* [ ] Poi Tid lancia lo script delle copie.
+
+**La dichiarazione nel recupero (6b)**
+
+* [ ] `recupero_numeri_repository.py` (`recupera`) e il payload: il settimo argomento, `p_dichiarata_nessuna_copia`.
+* [ ] `RecuperoNumeriDialog.vue`: la casella quando fra gli avvisi c'è `PDF_USCITO`, e la conferma spenta finché non è segnata.
+  ⚠️ Il PDF può uscire fra la domanda e la conferma: su `E_RECUPERO_COPIA_NON_DICHIARATA` si rilegge la domanda e si mostra la casella.
+* [ ] Policy e testo di ripiego del codice nuovo (il file generato), e `recupero_avviso.pdf_uscito` in `it.json` e `en.json`.
+
+**Il prezzo della nota di credito (4c-2)**
+
+* [ ] `_GROUP_ATTIVITA_SELECT`: su una rettifica il prezzo è quello dell'**attività** (`a.prezzo_unitario`), non più il `COALESCE` sul
+  `meta` della riga. Lo decide il verbo: quello della riga se è resa per intero, il concordato se in parte. Il prezzo di una rettifica è
+  immutabile. Fino ad allora un reso intero coi prezzi corretti può sbagliare di un centesimo; niente si ferma.
+  Prima si verifica che nessun altro percorso scriva una rettifica con `fattura_riga_rettificata_id`.
+* [ ] `test_plafond_ricalcolo_db.py`, `test_la_nota_di_credito_legge_il_prezzo_concordato`: passa dal verbo, `vendite.fn_accredita_riga_reso`,
+  invece di costruire la rettifica a mano.
+* [ ] Censire i lettori di `vendite.resi_righe_accrediti` e dell'esito del verbo che contano su «una rettifica per riga di fattura del
+  reso»: una riga spezzata ne dà due.

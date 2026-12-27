@@ -2,25 +2,28 @@
 
 > Anello esterno al nucleo pratiche
 > Documento di analisi — non implementativo
-> 05-03-2026 (rev. stato 2026-06-29)
+> 05-03-2026 (ultima revisione 2026-12-27)
 
 ---
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid**, che decide D-AO-4 … D-AO-6 (§10.9) e quando riaprire il cantiere pratiche; poi il DB, col brief della richiesta
-all'amministratore (§10).
+**Riparte: nessuno, qui.** La richiesta all'amministratore (§10) prosegue nel suo brief,
+[brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md). Questa analisi resta aperta per il resto
+dell'agenda (§2 … §6). Le decisioni D-AO-1 … D-AO-7 sono prese.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | la richiesta all'amministratore: modello e D-AO-1 … D-AO-3 decisi (Tid, 2026-12-27) | §10 | — |
 | 1-bis | ✅ | la verifica critica dell'analisi (2026-12-27): §1 … §9 corretti, §10 completato | §10.9 | — |
-| 2 | Tid | le tre decisioni aperte, e quando si parte: il cantiere pratiche è fermo | §10.9, §10.7 | — |
-| 3 | DB | il brief, separato da questa analisi: tipo di pratica col suo step, dati della richiesta, coda e presa in carico dell'amministratore, avvisi con «letto» | §10.5 | 2 |
+| 1-ter | ✅ | l'analisi critica (2026-12-27): D-AO-7 decisa, le richieste convergono sulla pratica; due errori di fatto corretti | §10.10 | — |
+| 1-quater | ✅ | D-AO-4 … D-AO-6 decise come proposte (Tid, 2026-12-27) | §10.9 | — |
+| 2 | ✅ | il via al brief e ai due difetti della coda (Tid, 2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) | — |
+| 3 | DB | le capacità del motore e la richiesta: nel brief, dopo il collaudo a video delle pratiche | [brief](brief-db-richiesta-all-amministratore.md) §4 | il collaudo |
 | 4 | BE/FE | il pulsante accanto al rifiuto, la chiusura con la risposta, il pannello in home | §10.5 | 3 |
 | 5 | da definire | il resto dell'agenda: rinvii, assenze, viste del responsabile e della direzione | §2 … §6 | 4 |
 
-**Decisioni aperte di Tid:** D-AO-4, D-AO-5, D-AO-6 (§10.9); quando si parte.
+**Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
 
 ---
@@ -231,7 +234,8 @@ Se la pratica intera viene sospesa (tabella `sospensione`), tutti i flussi attiv
 
 La sospensione singola del flusso invece e indipendente: puoi sospendere un flusso specifico mentre la pratica resta attiva.
 
-> ⚠️ **Oggi non è così quando si riattiva la pratica** (letto nel codice, non provato, 2026-12-27):
+> ✅ **Corretto il 2026-12-27** con `20261227-18`, applicato: un flusso con una sospensione propria aperta resta `SOSPESO`
+> ([brief](brief-db-richiesta-all-amministratore.md) §3). Com'era:
 > `pratiche.trgfn_sospensioni_riattiva` riporta allo stato precedente **tutti** i flussi sospesi, anche quelli sospesi da soli, e la
 > loro sospensione resta aperta. Il difetto è in [come procedere](gestione-pratiche-come-procedere.md) §3.
 
@@ -490,7 +494,7 @@ Il rifiuto non dice all'operatore che c'entra un'altra azienda, e la richiesta n
 | Presa in carico (`pratiche.fn_prendi_in_carico_flusso`) | un flusso senza reparto e senza competenze lo prende chiunque | per questo tipo, solo un `SUPER_ADMIN`, controllato dal DB; e come si rilascia se chi l'ha presa è assente |
 | Step | coda e presa in carico lavorano sui **flussi**, e `crea_pratica` non ne crea | la definizione del tipo con il suo step, e il flusso che nasce con la richiesta |
 | Richiedente | `pratiche.pratiche` ha solo `user_insert`, un testo; l'approvazione prezzo lo tiene in `meta` | una colonna vera: da lì dipende chi legge la risposta |
-| Motivo ricalcolato | natura, identificativo fiscale e legame di distinta hanno una `fn_check_*`; PSP e unità di misura solo un trigger che rifiuta | la modifica voluta strutturata; una check dove manca, o la chiusura a mano |
+| Motivo ricalcolato | ⚠️ corretto il 2026-12-27 (§10.10): i lettori di `script.fn_motivo_fuori_perimetro` sono undici. Una `fn_check_*` ce l'hanno natura, identificativo fiscale, legame di distinta e l'emittente dei conti dell'istanza; gli altri sette rifiutano e basta (PSP, unità di misura, spegnimento del soggetto, tre guard dell'istanza, punto di prelievo occupato) | la modifica voluta strutturata; una check dove manca, o la chiusura a mano |
 | Chiusura col salvataggio | nessun salvataggio sa di partire da una richiesta | ogni salvataggio coinvolto riceve la richiesta e la chiude nella sua transazione |
 | Accesso | coda e presa in carico chiedono l'area `pratiche` | l'operatore invia e legge le **proprie** richieste anche senza quell'area |
 | Avvisi | non esistono | la risposta con «letto / non letto»: è la `avvisi_operatore` di §7.2 |
@@ -509,14 +513,16 @@ pratiche, ed è una coda per assegnazione.
 
 ### 10.7 Il posto nel cantiere pratiche
 
-Il cantiere è fermo, e aspetta la scelta fra profondità e ampiezza
-([come procedere](gestione-pratiche-come-procedere.md) §5.4). La richiesta all'amministratore può essere il secondo consumatore
-non-vendite, cioè l'ampiezza: è un processo corto, e prova il motore fuori dalle vendite. La scelta resta di Tid.
+Il cantiere è fermo. Fra profondità e ampiezza ([come procedere](gestione-pratiche-come-procedere.md) §5.4) Tid ha scelto
+l'ampiezza il 2026-12-27: la richiesta all'amministratore è il secondo consumatore non-vendite. È un processo corto, e prova
+il motore fuori dalle vendite.
 
 ### 10.8 Vicini e guide
 
 **Brief vicini verificati (2026-12-27):** i messaggi cross azienda (archiviato il 2026-12-27: porta solo un rimando);
-`gestione-pratiche-come-procedere` (il motore, §10.7); `crm-ticketing-pratiche` (le richieste dei **clienti**, con uno schema
+`gestione-pratiche-come-procedere` (il motore, §10.7); `brief-be-pratiche-perimetro-emittente-lato-python` (differito alla
+riapertura del cantiere: tocca il parametro emittente delle liste, lo stesso che D-AO-5 cambia; aggiunto il 2026-12-27);
+`crm-ticketing-pratiche` (le richieste dei **clienti**, con uno schema
 suo: non copre quelle interne); `work-done/2026/brief-design-coda-lavoro-mie-attivita` (la coda per assegnazione).
 
 **Guide verificate (2026-12-27):** `gestione-pratiche`, **coerente** (un processo unitario è una pratica, e si estende per
@@ -526,13 +532,59 @@ di tutte le aziende (D-AO-5); `sorgente-polimorfa`, **contraddetta** se l'oggett
 le pratiche, senza contrasti: `risorse-umane-e-accessi`, `audit-e-tracciabilita`, `uso-di-obsoleto`. **Da leggere col brief
 DB:** `gestione-pratiche-configurazione`. `pratiche.fn_coda_lavoro_operatore` e `pratiche.fn_prendi_in_carico_flusso` non sono citate da nessuna guida.
 
-### 10.9 Le decisioni aperte (verifica del 2026-12-27)
+### 10.9 Le decisioni D-AO-4 … D-AO-6 (Tid, 2026-12-27)
 
-| # | Domanda | Proposta |
+Decise come proposte, lette alla luce di D-AO-7 (§10.10). Le precisazioni sono sotto la tabella.
+
+| # | Domanda | Decisione |
 | --- | --- | --- |
 | D-AO-4 | Dove stanno i dati della richiesta | una tabella 1:1 con la pratica: richiedente, tipo e chiave dell'oggetto, operazione, modifica voluta. `pratiche_sorgenti` e `config.sorgenti` restano ai documenti. Da decidere insieme: se una richiesta aperta impedisce di cancellare l'oggetto (proposta: no) |
 | D-AO-5 | Come il `SUPER_ADMIN` vede le richieste di tutte le aziende | una lettura riservata a lui, qualunque azienda abbia scelto; aprire una richiesta porta sull'azienda di chi l'ha fatta. È la **seconda eccezione** a «con un'azienda scelta si lavora solo su quella» (guida permessi §7.1, ramo 2; la prima è D-MC-4, 2026-12-26). Presa in carico e chiusura restano dentro l'azienda aperta |
 | D-AO-6 | Chi legge richiesta e risposta nell'azienda | solo chi ha chiesto e i `SUPER_ADMIN`, non tutta l'area `pratiche` |
+
+- **D-AO-4.** Nella tabella 1:1 stanno l'oggetto e la modifica voluta. ⚠️ Il **richiedente** no: è una colonna di
+  `pratiche.pratiche`, perché serve a tutte le richieste di D-AO-7. Una richiesta aperta **non** impedisce di cancellare l'oggetto.
+- **D-AO-5.** Decisa la seconda eccezione a «con un'azienda scelta si lavora solo su quella». La guida dei permessi (§6.5, §7.1)
+  si aggiorna nel giro che la costruisce, non prima: una guida descrive lo stato attuale.
+- **D-AO-6.** La lettura ristretta **si sceglie per tipo di pratica**: vale per la richiesta all'amministratore; il rinvio resta
+  leggibile al reparto. La applica il DB, e copre anche note e giornale. Quale lettura hanno approvazione prezzo e
+  riallocazione si dice nel brief di ciascuna.
+
+### 10.10 L'analisi critica e D-AO-7 (2026-12-27)
+
+**D-AO-7 (Tid, 2026-12-27): le richieste «a chi può decidere» convergono tutte sulla pratica.** Sono quattro: l'approvazione
+prezzo (esiste: senza step, con una coda sua, il richiedente in `meta`), la richiesta all'amministratore (§10), l'approvazione
+del rinvio (§4.2) e la proposta di riallocazione (§6.3). Conferma §10.2 e ne allarga il perimetro: D-AO-1 parlava dei soli
+rifiuti.
+
+**Conseguenza: ciò che la richiesta chiede al motore si costruisce come capacità del motore, non come eccezione «per questo
+tipo».** Le usano tutte e quattro.
+
+| Capacità | Oggi | Decisione collegata |
+| --- | --- | --- |
+| Coda su più aziende | `fn_coda_lavoro_operatore` filtra una sola azienda: in «tutti gli emittenti» è vuota, anche se la RLS mostrerebbe tutto | D-AO-5. I casi sono due: «tutti gli emittenti» non è un'eccezione al modello; lo è solo l'amministratore con un'azienda scelta |
+| Presa in carico per ruolo | per reparto o per competenza | regola derivata dal ruolo (Tid, 2026-12-27, nel brief). Scartato lo skill-lock di `competenze_flussi`, che esiste ma chiede un reparto e ripete l'elenco degli amministratori |
+| Lettura per richiedente | le policy di `pratiche` e dei satelliti sono per azienda (dal brief BE del 2026-11-25, da rileggere sul catalogo) | D-AO-6, decisa: per tipo di pratica, applicata dal DB, anche su giornale e note |
+| Accesso senza l'area `pratiche` | coda e presa in carico la chiedono | — |
+| Oggetto che non è un documento | `pratiche_sorgenti` aggancia solo `config.sorgenti` | D-AO-4 |
+| Richiedente | `user_insert`, un testo; l'approvazione prezzo lo tiene in `meta` | ⚠️ con D-AO-7 è la seconda occorrenza: una colonna di `pratiche.pratiche`, non della tabella 1:1 di D-AO-4. L'approvazione prezzo ci passa nello stesso giro |
+
+**Da rivedere nel brief, proposte dell'analisi (non decise):**
+
+- **La chiusura automatica esce dal primo giro.** Per chiudere col salvataggio serve un verbo, non una check: c'è solo per la
+  distinta, natura e identificativo fiscale passano da un `UPDATE` diretto. Bastano tre esiti a mano: eseguita, sbloccata
+  (l'operatore riprova: tolto il dato che ferma, il rifiuto sparisce anche per lui, guida permessi §6.5), rifiutata. Esegue
+  l'amministratore solo nel caso D-MC-4. La «modifica voluta» si riduce ai parametri che servono a ricalcolare il motivo.
+- **Il responsabile di reparto non è nel modello.** `config.unita_organizzative` ha il padre, non un responsabile, un vice o una
+  direzione. Ci poggiano §2.3, §3.3, §3.4, §4.2 e §6.3: va aggiunto a §7.2 prima di costruire quelle parti.
+- **Il tipo di assenza** (§6.2): `MALATTIA` è un dato sanitario. All'agenda basta «assente dal … al».
+- **Due misure d'urgenza** (§2.2 e `formule_tempo`): va detto quale comanda quando non concordano.
+- **Avvisi** (§3, §7.2): le scadenze si calcolano alla lettura, senza tabella né job; la tabella col «letto» serve solo agli
+  eventi (risposta, riassegnazione).
+- **Rinvio** (§4): quale data si scrive quando il flusso eredita la scadenza dalla pratica.
+- **Minori:** tre criteri di «pratica viva» fra §8.1, §8.3 e la coda; §2.4 mostra i flussi sospesi, §8.1 li esclude.
+
+Non verificato sui vincoli: che ogni `SUPER_ADMIN` abbia una risorsa umana, da cui dipende l'assegnazione del flusso.
 
 ---
 

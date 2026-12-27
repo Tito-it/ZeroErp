@@ -8,7 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, e il cantiere delle azioni dei documenti di vendita, deciso e rimandato ai documenti d'acquisto, sono in `brief-db-be-capability-documenti-vendita`.
+> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, sono in `brief-db-be-capability-documenti-vendita`; il cantiere delle azioni dei documenti di vendita è passato a `brief-db-acquisti-allineamento-tabelle` §8-bis.
 
 ## Identità del Progetto
 
@@ -179,8 +179,8 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   in pausa).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
   (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
-  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); le funzioni in un
-  secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
+  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); poi il building
+  block delle azioni dei documenti, con le otto funzioni di vendita (§8-bis); le funzioni d'acquisto in un secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo
   del **fornitore privato** (ricevuta o nota compenso, ritenuta d'acconto, F24, CU; l'indirizzo fiscale chiesto dal
@@ -204,9 +204,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 **In corso**
 
-- 📝 **Le azioni dei documenti di vendita: un contratto solo** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
-  le due richieste al BE/FE (la ristampa del lotto inviato, la consultazione degli errori) sono fatte. Il cantiere sulle otto
-  funzioni è deciso (Tid, 2026-12-27) e parte con le azioni dei documenti d'acquisto: prima il building block, poi quelle.
+- 📝 **La ristampa del lotto inviato e la consultazione degli errori** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
+  fatte, e il DB è applicato. Restano i ripieghi dei messaggi da rigenerare nel BE, poi si archivia. Il
+  cantiere delle azioni dei documenti è passato agli acquisti (`brief-db-acquisti-allineamento-tabelle` §8-bis).
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
@@ -226,15 +226,19 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
-  il bollino della lista dei recuperi, il recupero con una copia già dal cliente (§6.1). Il plafond coi prezzi alti è corretto nel backend, resta il reso lato DB (§4.11). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
+  il bollino della lista dei recuperi, il recupero con una copia già dal cliente (§6.1). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
   Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7), il BE/FE
-  è scritto (§4.8); riparte il DB col ritiro della funzione e delle due colonne (§4.9). Decise le voci del modello di stampa, le fa il DB (§4.10). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Riparte il BE/FE (§9.2), ⚠️ subito: la fattura standard non si stampa finché il backend non passa alla forma 8. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
   (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
   L'analisi resta aperta per D-M6, che aspetta il cantiere del negozio, per D-M9 (b), il secondo fattore proposto al
   privato, senza brief, e per la doc manuale del DB ancora sulle due vesti (§5.2).
+- 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
+  fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
+  coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano
+  solo il collaudo a video delle pratiche.
 - 📝 **Fornitore, venditore e distributore per azienda**
   (`work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md`): una riga per azienda come il reseller
   (D-R-27, D-R-28 di Tid). Non iniziato.
@@ -242,8 +246,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   conto padre a video, le azioni di permesso del cliente. Non iniziato.
 - **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il milestone della
   pratica avanza sullo stato del documento anche per offerta, contratto e ordine, in quest'ordine. Il cantiere
-  pratiche è fermo: alla ripresa Tid sceglie fra questa direzione e il secondo consumatore non-vendite
-  (`work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
+  pratiche è fermo, e alla ripresa viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
+  (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
   leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.

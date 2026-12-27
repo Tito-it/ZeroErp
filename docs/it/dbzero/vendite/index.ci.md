@@ -272,7 +272,6 @@ search:
 - [fn_ordine_riga_componenti_init](manual/fn_ordine_riga_componenti_init.md)
 - [fn_ordine_riga_componenti_preview](manual/fn_ordine_riga_componenti_preview.md)
 - [fn_ordine_riga_qta_riconsegna](manual/fn_ordine_riga_qta_riconsegna.md) — (rev 2026-07-26)
-- [fn_parametri_importo_riga](manual/fn_parametri_importo_riga.md)
 - [fn_partite_merce](manual/fn_partite_merce.md) — `vendite.fn_partite_merce` è **il conto della merce** — lo stesso di [`vw_partite_merce`](/dbzero/vendite/views/vw_partite_merce), che ne è la proiezione senza filtro — calcolato **per i documenti che si chiedono**, non per tutti.
 - [fn_popola_fatture_rettifiche](manual/fn_popola_fatture_rettifiche.md) — (rev 2026-08-18)
 - [fn_porta_reset_lotto_aperta](manual/fn_porta_reset_lotto_aperta.md) — Risponde a una domanda sola: **la porta del reset del lotto è aperta per chi sta scrivendo su questa tabella?** La leggono le sette funzioni di trigger che la pulizia di un lotto attraversa.

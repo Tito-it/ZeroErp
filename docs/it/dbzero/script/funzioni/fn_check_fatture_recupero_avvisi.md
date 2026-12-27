@@ -19,8 +19,8 @@ CREATE OR REPLACE FUNCTION script.fn_check_fatture_recupero_avvisi(p_fatture_ids
 AS $function$
 -- Scopo: dire che cosa l'operatore deve SAPERE prima di recuperare
 --   queste fatture. Funzione PURA: nessun raise di dominio, nessuna
---   scrittura. Un avviso non ferma: chi ferma e'
---   script.fn_check_fatture_recuperabili.
+--   scrittura. Chi ferma e' script.fn_check_fatture_recuperabili. ⚠️ Con
+--   PDF_USCITO il verbo pretende la dichiarazione dell'operatore.
 -- Ritorna: [] oppure un array di {avviso, avviso_key, dettaglio,
 --   valori}, piu' `fatture` (gli id) per il PDF e `titoli` per il
 --   plafond.
@@ -45,6 +45,11 @@ BEGIN
     -- AVVISO 1 — il PDF e' gia' uscito dal sistema.
     -- Lo dicono gli eventi del documento generato: scaricato, o
     -- spedito per mail con esito buono.
+    -- ⭐ Non conta un'uscita precedente a un recupero della fattura: il
+    --   file portava il numero di allora, e della copia si e' gia'
+    --   risposto. Lo dice la traccia e non l'evento SUPERATO: la stampa
+    --   superata prima da una CORREZIONE non ne prende un secondo. Senza
+    --   un recupero in mezzo quella stampa conta: porta ancora il numero.
     SELECT count(*), jsonb_agg(x.fattura_id ORDER BY x.fattura_id)
       INTO v_quanti, v_dettagli
       FROM (SELECT DISTINCT dg.sorgente_id AS fattura_id
@@ -57,7 +62,12 @@ BEGIN
                              FROM documenti.documenti_generati_eventi e
                             WHERE e.documento_generato_id = dg.id
                               AND e.evento_tipo IN ('SCARICATO', 'INVIATO_EMAIL')
-                              AND e.esito <> 'KO')) x;
+                              AND e.esito <> 'KO'
+                              AND NOT EXISTS (
+                                  SELECT 1
+                                    FROM vendite.recuperi_numeri_fatture rf
+                                   WHERE rf.fattura_id = dg.sorgente_id
+                                     AND rf.data_insert >= e.evento_at))) x;
 
     IF v_quanti > 0 THEN
         v_avvisi := v_avvisi || jsonb_build_object(
@@ -104,7 +114,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_fatture_recupero_avvisi(p_fatture_ids bigint[])
-IS 'Funzione pura: gli avvisi del recupero di un gruppo di fatture, cioe'' cio'' che l''operatore deve sapere prima di confermare e che non ferma la procedura. Ritorna [] oppure un array di {avviso, avviso_key, dettaglio, valori}. Due avvisi: PDF_USCITO, il documento generato di una fattura e'' gia'' uscito dal sistema, perche'' ha un evento SCARICATO o INVIATO_EMAIL con esito diverso da KO in documenti.documenti_generati_eventi (chiave fatture: gli id); PLAFOND_SOPRA_IL_TETTO, un titolo IVA resterebbe sopra il suo plafond una volta tolti i movimenti delle fatture del gruppo, che il recupero cancella tutti, consumi e restituzioni (chiave titoli: titolo, plafond, utilizzato di oggi e di dopo). Un titolo senza plafond non da'' avviso. Non ha codici d''errore: un avviso non si solleva. I motivi che fermano sono di script.fn_check_fatture_recuperabili. Array nullo, vuoto o di soli NULL: []. SECURITY INVOKER: legge sotto la RLS di chi chiama.';
+IS 'Funzione pura: gli avvisi del recupero di un gruppo di fatture, cioe'' cio'' che l''operatore deve sapere prima di confermare. Ritorna [] oppure un array di {avviso, avviso_key, dettaglio, valori}. Due avvisi: PDF_USCITO, il documento generato di una fattura e'' gia'' uscito dal sistema, perche'' ha un evento SCARICATO o INVIATO_EMAIL con esito diverso da KO in documenti.documenti_generati_eventi (chiave fatture: gli id); non conta l''uscita precedente a un recupero della stessa fattura (vendite.recuperi_numeri_fatture), perche'' portava un numero gia'' liberato, mentre quella di una stampa superata solo da una correzione conta. Con questo avviso il verbo vendite.fn_recupera_numeri_fatture pretende la dichiarazione che nessun cliente ha piu'' una copia; PLAFOND_SOPRA_IL_TETTO, un titolo IVA resterebbe sopra il suo plafond una volta tolti i movimenti delle fatture del gruppo, che il recupero cancella tutti, consumi e restituzioni (chiave titoli: titolo, plafond, utilizzato di oggi e di dopo). Un titolo senza plafond non da'' avviso. Non ha codici d''errore: un avviso non si solleva. I motivi che fermano sono di script.fn_check_fatture_recuperabili. Array nullo, vuoto o di soli NULL: []. SECURITY INVOKER: legge sotto la RLS di chi chiama.';
 ```
 
 </div>

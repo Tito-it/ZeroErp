@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_recupera_numeri_fatture`
 
 ```sql
-CREATE FUNCTION fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint, p_serie character varying, p_numero_da bigint, p_motivo text, p_fatture_attese bigint[])
+CREATE FUNCTION fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint, p_serie character varying, p_numero_da bigint, p_motivo text, p_fatture_attese bigint[], p_dichiarata_nessuna_copia boolean)
 ```
 
 > 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION vendite.fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint, p_serie character varying, p_numero_da bigint, p_motivo text, p_fatture_attese bigint[])
+CREATE OR REPLACE FUNCTION vendite.fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint, p_serie character varying, p_numero_da bigint, p_motivo text, p_fatture_attese bigint[], p_dichiarata_nessuna_copia boolean DEFAULT false)
  RETURNS TABLE(recupero_id bigint, numero_da bigint, lotti_ids bigint[], fatture_ids bigint[], contatori jsonb, avvisi jsonb)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -33,6 +33,8 @@ DECLARE
     v_id             bigint;
     v_contatore      record;
     v_serie          vendite.registri_fatturazione_progressivi.serie%TYPE;
+    -- L'avviso PDF_USCITO dell'insieme: un elemento di `avvisi`, o NULL.
+    v_pdf_uscito     jsonb;
 BEGIN
     -- =========================================================
     -- Scopo: la procedura di recupero dei numeri di fattura.
@@ -222,6 +224,28 @@ BEGIN
             cardinality(v_ins.fatture_ids)::text);
     END IF;
 
+    -- ══ La copia dal cliente (D-RF-6) ════════════════════════════
+    -- Un numero la cui fattura e' in mano al cliente non si rida'. Il
+    -- programma sa che il PDF e' uscito, non se il cliente lo ha: lo
+    -- dichiara l'operatore. Qui, sugli avvisi letti sotto i lucchetti:
+    -- il PDF puo' essere uscito dopo la domanda mostrata a video.
+    SELECT a.a
+      INTO v_pdf_uscito
+      FROM jsonb_array_elements(v_ins.avvisi) AS a(a)
+     WHERE a.a ->> 'avviso' = 'PDF_USCITO'
+     LIMIT 1;
+
+    IF v_pdf_uscito IS NOT NULL AND p_dichiarata_nessuna_copia IS NOT TRUE THEN
+        PERFORM script.fn_log_and_raise_error(
+            'vendite', 'fn_recupera_numeri_fatture',
+            'E_RECUPERO_COPIA_NON_DICHIARATA',
+            jsonb_build_object(
+                'campo',   'dichiarata_nessuna_copia',
+                'fatture', v_pdf_uscito -> 'fatture'),
+            NULL::uuid,
+            v_pdf_uscito ->> 'dettaglio');
+    END IF;
+
     -- ══ 1. La traccia, a dati intatti (C-3) ══════════════════════
     -- I movimenti di plafond si copiano interi: dopo, il registro
     -- non li ha piu'.
@@ -232,10 +256,13 @@ BEGIN
 
     INSERT INTO vendite.recuperi_numeri AS rn
            (emittente_soggetto_ruolo_id, registro_id, contatore_anno, serie,
-            numero_da, motivo, auth_user_id, contatori, avvisi, plafond_movimenti)
+            numero_da, motivo, auth_user_id, contatori, avvisi, plafond_movimenti,
+            dichiarata_nessuna_copia)
     VALUES (v_emittente, p_registro_id, p_anno, p_serie,
             v_ins.numero_da, btrim(p_motivo), v_utente,
-            v_ins.contatori, v_ins.avvisi, v_plafond)
+            v_ins.contatori, v_ins.avvisi, v_plafond,
+            -- vera solo se era richiesta
+            v_pdf_uscito IS NOT NULL)
     RETURNING rn.id INTO v_recupero_id;
 
     -- Una riga per fattura NUMERATA, col contatore nella cui fascia
@@ -377,8 +404,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION vendite.fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint, p_serie character varying, p_numero_da bigint, p_motivo text, p_fatture_attese bigint[])
-IS 'Verbo SECURITY DEFINER della procedura di recupero dei numeri di fattura: libera i numeri di una coda di fatture mai partite verso lo SDI, dal numero di partenza all''ultimo consegnato, su lotti interi. Argomenti: registro, anno del contatore (0 per il continuo), serie, numero di partenza, motivo (obbligatorio, E_RECUPERO_MOTIVO_OBBLIGATORIO) e l''elenco delle fatture che la domanda ha mostrato all''operatore. Chiede l''azione recupera_numeri_fatture (script.fn_guard_azione). Che cosa si puo'' liberare lo dice la domanda vendite.fn_recupero_fatture_insieme, letta due volte: la prima per sapere che cosa bloccare, la seconda sotto i lucchetti, ed e'' quella che vale; se non e'' liberabile solleva il primo motivo. Lucchetti nell''ordine della numerazione: lotti, fatture (FOR UPDATE, che ferma anche un tentativo SDI nuovo) e tentativi SDI, poi vendite.fn_blocca_sequenza_progressivo su ogni sequenza dell''insieme. Legge da proprietario: il perimetro di chi chiama lo controlla su registro, lotti e fatture (fuori: E_RECUPERO_CONTATORE_NON_TROVATO o E_RECUPERO_SEQUENZA_NON_INTERA, le risposte della domanda). Se l''insieme sotto i lucchetti non e'' quello atteso: E_RECUPERO_INSIEME_CAMBIATO. Poi, in una transazione: scrive la traccia in vendite.recuperi_numeri e vendite.recuperi_numeri_fatture (contatori, avvisi, movimenti di plafond copiati); segna SUPERATO i documenti generati delle fatture che non lo sono gia'' secondo documenti.fn_documento_generato_superato (una stampa superata da un recupero precedente non prende un secondo evento); cancella i tentativi SDI da inviare coi loro eventi; dalla porta vendite.fn_porta_recupero_numeri_aperta cancella i movimenti di plafond (dal piu'' negativo), toglie il numero e fa scendere contatori e ultima data; riporta le fatture a bozze vuote con vendite.fn_riporta_fatture_in_bozza (le testate restano nel lotto); riapre i lotti in bozza con vendite.fn_lotto_riapri_in_bozza, evento LOTTO_NUMERI_RECUPERATI. Spegne all''ingresso le GUC delle porte. Ritorna l''id del recupero, il numero di partenza effettivo, lotti, fatture, contatori (prima e dopo) e avvisi.';
+COMMENT ON FUNCTION vendite.fn_recupera_numeri_fatture(p_registro_id bigint, p_anno smallint, p_serie character varying, p_numero_da bigint, p_motivo text, p_fatture_attese bigint[], p_dichiarata_nessuna_copia boolean)
+IS 'Verbo SECURITY DEFINER della procedura di recupero dei numeri di fattura: libera i numeri di una coda di fatture mai partite verso lo SDI, dal numero di partenza all''ultimo consegnato, su lotti interi. Argomenti: registro, anno del contatore (0 per il continuo), serie, numero di partenza, motivo (obbligatorio, E_RECUPERO_MOTIVO_OBBLIGATORIO) e l''elenco delle fatture che la domanda ha mostrato all''operatore; in coda la dichiarazione che nessun cliente ha piu'' una copia delle fatture (non consegnata, oppure eliminata), falsa se non si passa. Chiede l''azione recupera_numeri_fatture (script.fn_guard_azione). Che cosa si puo'' liberare lo dice la domanda vendite.fn_recupero_fatture_insieme, letta due volte: la prima per sapere che cosa bloccare, la seconda sotto i lucchetti, ed e'' quella che vale; se non e'' liberabile solleva il primo motivo. Lucchetti nell''ordine della numerazione: lotti, fatture (FOR UPDATE, che ferma anche un tentativo SDI nuovo) e tentativi SDI, poi vendite.fn_blocca_sequenza_progressivo su ogni sequenza dell''insieme. Legge da proprietario: il perimetro di chi chiama lo controlla su registro, lotti e fatture (fuori: E_RECUPERO_CONTATORE_NON_TROVATO o E_RECUPERO_SEQUENZA_NON_INTERA, le risposte della domanda). Se l''insieme sotto i lucchetti non e'' quello atteso: E_RECUPERO_INSIEME_CAMBIATO. Se il PDF di una fattura e'' uscito dal sistema (avviso PDF_USCITO, letto sotto i lucchetti) e la dichiarazione manca: E_RECUPERO_COPIA_NON_DICHIARATA. Poi, in una transazione: scrive la traccia in vendite.recuperi_numeri e vendite.recuperi_numeri_fatture (contatori, avvisi, dichiarazione, movimenti di plafond copiati); segna SUPERATO i documenti generati delle fatture che non lo sono gia'' secondo documenti.fn_documento_generato_superato (una stampa superata da un recupero precedente non prende un secondo evento); cancella i tentativi SDI da inviare coi loro eventi; dalla porta vendite.fn_porta_recupero_numeri_aperta cancella i movimenti di plafond (dal piu'' negativo), toglie il numero e fa scendere contatori e ultima data; riporta le fatture a bozze vuote con vendite.fn_riporta_fatture_in_bozza (le testate restano nel lotto); riapre i lotti in bozza con vendite.fn_lotto_riapri_in_bozza, evento LOTTO_NUMERI_RECUPERATI. Spegne all''ingresso le GUC delle porte. Ritorna l''id del recupero, il numero di partenza effettivo, lotti, fatture, contatori (prima e dopo) e avvisi.';
 ```
 
 </div>

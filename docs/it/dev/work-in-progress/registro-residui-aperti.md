@@ -533,8 +533,8 @@
     è provato nel suo spec e nel drawer del preventivo; offerta, contratto, ordine e bolla no.
 
 - **Residui di `work-done/2026/brief-db-revisione-script.md`** [DB] (ereditati il 2026-12-27 dalla chiusura; tutti di classe C:
-  si fanno quando un lavoro tocca quell'oggetto. Le azioni dei documenti di vendita hanno il loro brief,
-  `work-in-progress/brief-db-be-capability-documenti-vendita.md`):
+  si fanno quando un lavoro tocca quell'oggetto. Le azioni dei documenti di vendita stanno in
+  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` §8-bis):
   - **il rapporto di lavoro in corso alla data operativa** (A1-1, §3.3): la stessa condizione in `script.fn_veste_utilizzabile`
     e in `script.fn_get_uo_id_for_user`, che la ripete per la veste tecnica. Un building block comune;
   - **la sorgente di una tabella** (C1-1, §3.3): `script.trgfn_doc_stato_iniziale`, `script.trgfn_doc_stato_solo_dal_verbo` e

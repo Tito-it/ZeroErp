@@ -330,7 +330,6 @@ search:
 - [fn_ordine_riga_qta_riconsegna](funzioni/fn_ordine_riga_qta_riconsegna.md) — (rev 2026-07-26)
 - [fn_ordine_riga_spedita](funzioni/fn_ordine_riga_spedita.md)
 - [fn_origine_prezzo_ammessa](funzioni/fn_origine_prezzo_ammessa.md)
-- [fn_parametri_importo_riga](funzioni/fn_parametri_importo_riga.md)
 - [fn_partite_merce](funzioni/fn_partite_merce.md) — `vendite.fn_partite_merce` è **il conto della merce** — lo stesso di [`vw_partite_merce`](/dbzero/vendite/views/vw_partite_merce), che ne è la proiezione senza filtro — calcolato **per i documenti che si chiedono**, non per tutti.
 - [fn_popola_fatture_rettifiche](funzioni/fn_popola_fatture_rettifiche.md) — (rev 2026-08-18)
 - [fn_porta_correzione_fattura_aperta](funzioni/fn_porta_correzione_fattura_aperta.md)

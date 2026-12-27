@@ -13,7 +13,6 @@
 > Approfondimento funzioni:
 >
 > * [vendite.fn_ricalcola_totali_fattura](/dbzero/vendite/funzioni/fn_ricalcola_totali_fattura) — il ricalcolo dei totali della fattura
-> * [vendite.fn_parametri_importo_riga](/dbzero/vendite/funzioni/fn_parametri_importo_riga) — in ritiro: i parametri d'importo per articolo
 > * [anagrafiche.fn_lookup_utilities_per_ba](/dbzero/anagrafiche/funzioni/fn_lookup_utilities_per_ba) — le utility di un billing account
 
 ---
@@ -52,8 +51,6 @@ direbbe che manca l'utility, cioè la causa sbagliata.
 ### Chi la legge
 
 * `vendite.fn_ricalcola_totali_fattura`: una fattura si chiude anche senza la riga dell'azienda;
-* `vendite.fn_parametri_importo_riga`, in ritiro: per gli articoli senza regole, e solo quando
-  l'azienda è nota (un'azienda `NULL` lì è «non lo so», e la riga risponde `NULL` senza chiamare questa);
 * `anagrafiche.fn_lookup_utilities_per_ba`: le utility di un billing account mostrano i parametri effettivi.
 
 ---
@@ -61,10 +58,6 @@ direbbe che manca l'utility, cioè la causa sbagliata.
 ### Codici errore
 
 * `E_PARAMETRO_INVALIDO` — il ruolo non è un emittente, o manca.
-
-⚠️ Con il rifiuto la funzione ha due istruzioni, e non si espande più dentro chi la chiama: in
-`vendite.fn_parametri_importo_riga`, per un articolo senza regole, le chiamate sono due, una per
-valore.
 
 ---
 

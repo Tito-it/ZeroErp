@@ -158,6 +158,27 @@ riga per riga — è un criterio di **consumo**: quale riga di fattura si tocca 
 prima. *«In proporzione»* è stata scartata perché inventerebbe un prezzo medio
 che in fattura non esiste.
 
+#### ⭐ La riga che il plafond ha coperto in parte
+
+Una riga coperta in parte da una dichiarazione d'intento sta in fattura su **due** righe: la capofila, con l'IVA del
+titolo, e la parte, all'ordinaria. L'attività fatturabile punta alla sola capofila, ma la merce sta su tutte e due.
+Il reso si divide fra loro **in proporzione** alle quantità: una rettifica per parte, ognuna con la sua riga di fattura
+e il suo `#RET:<n>`.
+
+```text
+10 pezzi, 4 al titolo e 6 all'ordinaria. Reso di 5:
+  #RET:1   capofila   −2
+  #RET:2   parte      −3
+```
+
+* Su più resi la proporzione si tiene in **cumulata**: quando tornano tutti i pezzi, ogni parte si chiude esatta.
+* **Il prezzo.** Coi prezzi alti il plafond corregge di poco il prezzo di una parte, e quello concordato resta in
+  `meta.prezzo_unitario_concordato`. Una riga resa per intero usa il prezzo che porta, così rende il suo importo; resa
+  in parte usa il concordato.
+* Su un kit ogni parte è un kit intero, con la stessa quota padre su tutti i componenti.
+  ⚠️ La quota si arrotonda ai decimali che lasciano esatta la quantità dei componenti: con un coefficiente a 3
+  decimali, 3. Serve al conto della merce, che altrimenti direbbe la partita non misurabile.
+
 #### Il kit: nessuna scelta da fare
 
 Le unità si raggruppano per `kit_key` (il segmento privato del suffisso `#CMP:`)
@@ -252,6 +273,14 @@ tabella alla data dell'attività
 
 ---
 
+### «Già accreditato» si conta per attività
+
+Il generatore fonde in una riga di fattura le attività uguali di più bolle. Quanto è già stato accreditato si conta
+quindi per **attività** (`meta.segmento_origine` del ponte), non per riga di fattura: l'accredito della prima bolla non
+consuma i pezzi della seconda.
+
+---
+
 ### I due tetti, e perché non stanno nello stesso posto
 
 ```text
@@ -311,7 +340,7 @@ consumo LIFO tocca due righe di fattura o quando l'articolo è composito.
 |---|---|
 | `accredito_id` | la riga di `vendite.resi_righe_accrediti` scritta |
 | `commessa_attivita_id` | la rettifica creata in commessa |
-| `fattura_riga_rettificata_id` | la riga di fattura da cui si è copiato il prezzo |
+| `fattura_riga_rettificata_id` | la riga di fattura da cui si è copiato il prezzo: su una riga spezzata dal plafond, la capofila o la parte |
 | `qta` | quantità nell'unità della riga di fattura |
 | `qta_partita` | la stessa quota in unità di merce |
 

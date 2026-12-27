@@ -10,7 +10,7 @@
 -- 2) Inserimento regola per articolo (1:1)
 -- 3) FK su articolo_id inesistente
 -- 4) Check calcolo_qta_padre
--- 5) Check decimali importi
+-- 5) Nessun parametro d'importo: la riga e' sempre ai centesimi
 -- 6) Unicità articolo_id
 --
 -- Nota: il caso "Check visibilita_componenti" è stato rimosso il 2026-07-28
@@ -150,17 +150,16 @@ SELECT throws_ok(
 );
 
 -- ============================================================
--- 5) Check decimali importi
+-- 5) Nessun parametro d'importo: la riga e' sempre ai centesimi
 -- ============================================================
-SELECT throws_ok(
-    $$
-    UPDATE vendite.articolo_regole_fatturazione
-       SET arrotondamento_importi_dec = 7
-     WHERE id = (SELECT id FROM tmp_regola);
-    $$,
-    '23514',
-    NULL,
-    'Check decimali importi fuori range'
+SELECT is(
+    (SELECT string_agg(a.attname, ',' ORDER BY a.attname)
+       FROM pg_attribute a
+      WHERE a.attrelid = 'vendite.articolo_regole_fatturazione'::regclass
+        AND a.attname LIKE '%arrotondamento%'
+        AND NOT a.attisdropped),
+    'arrotondamento_quantita_dec,metodo_arrotondamento_quantita',
+    'La regola dell''articolo arrotonda le quantità e non gli importi'
 );
 
 -- ============================================================

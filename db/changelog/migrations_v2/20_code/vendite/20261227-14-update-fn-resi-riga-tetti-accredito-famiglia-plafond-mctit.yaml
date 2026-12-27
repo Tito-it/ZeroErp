@@ -1,0 +1,116 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_resi_riga_tetti_accredito: i pezzi di una riga spezzata sono la somma delle parti
+#   Brief: brief-db-be-residui-fattura-numerata, §8.1 (D-RF-8, Tid 2026-12-27).
+#   Una riga che il plafond copre in parte diventa due righe di fattura. Il tetto del
+#   documento guardava la sola capofila: con 10 pezzi, 4 al titolo, un reso di 5 era
+#   rifiutato (E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA).
+#   Colonna nuova in coda, righe_fattura: gli id su cui il guard (20261227-15) somma gli
+#   accrediti. RETURNS TABLE cambia: DROP e CREATE. La prima colonna non cambia. Si
+#   ripetono SECURITY DEFINER, search_path e plan_cache_mode (20261011-42).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261227-14-update-fn-resi-riga-tetti-accredito-famiglia-plafond-mctit.yaml
+
+  - changeSet:
+      id: 20261227-14-update-fn-resi-riga-tetti-accredito-famiglia-plafond
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il tetto del documento di un accredito conta tutte le parti di una riga spezzata dal plafond.
+        Brief: brief-db-be-residui-fattura-numerata, §8.1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Il RETURNS TABLE cresce di una colonna: DROP e CREATE, una sola firma per nome.
+              DROP FUNCTION IF EXISTS vendite.fn_resi_riga_tetti_accredito(
+                  vendite.resi_righe.id%TYPE, vendite.fatture_righe.id%TYPE);
+
+              CREATE FUNCTION vendite.fn_resi_riga_tetti_accredito(
+                  -- ⚠️ Tipi ANCORATI con %TYPE, firma e RETURNS TABLE comprese
+                  --    (linee-guida-sql §5b).
+                  p_resi_riga_id    vendite.resi_righe.id%TYPE,
+                  p_fattura_riga_id vendite.fatture_righe.id%TYPE
+              )
+               RETURNS TABLE(accredito_dovuto vendite.resi_righe_accrediti.qta_partita%TYPE,
+                             qta_riga_fattura vendite.fatture_righe.qta%TYPE,
+                             -- array esplicito: gli id di vendite.fatture_righe
+                             righe_fattura    bigint[])
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path = pg_catalog, pg_temp
+               -- Si perde a ogni CREATE che non la ripete (script/test-plan-cache-mode-piano-generico-v1).
+               SET plan_cache_mode = force_generic_plan
+              AS $function$
+              -- Scopo: i due tetti dell'accredito, letti SOPRA la RLS.
+              --   - accredito_dovuto: quanti pezzi (in unita' di MERCE, cioe'
+              --     unita' padre) il conto della merce dichiara accreditabili
+              --     per questa riga di reso. Lo consuma la madre, che verifica
+              --     l'uguaglianza di D-NC-6;
+              --   - qta_riga_fattura: quanti pezzi ha fatturato la riga di
+              --     fattura che si sta rettificando. Lo consuma il guard del
+              --     ponte, come tetto del DOCUMENTO.
+              -- ⚠️ SECURITY DEFINER perche' i chiamanti sono un guard e una
+              --   madre: sotto RLS una riga fuori perimetro si legge come «non
+              --   c'e'», e un tetto letto zero smette di dire la verita'. Il
+              --   search_path e' fissato perche' una SECURITY DEFINER senza e'
+              --   dirottabile.
+              -- ⚠️ Zero e non NULL sull'assenza: e' il valore fail-closed. Una
+              --   riga fuori dalla coda ha accredito dovuto 0, e qualunque
+              --   quantita' positiva lo supera.
+              -- ⭐ rev 2026-09-21 (D14 giro 2, D3): la coda si legge PER
+              --   DOCUMENTO — fn_resi_da_accreditare col seme del DDT della
+              --   riga resa — e non piu' dalla vista, che e' la coda di TUTTI
+              --   e qui veniva pagata a ogni riga scritta sul ponte. Dentro
+              --   questa DEFINER la funzione (INVOKER) gira come l'owner: sopra
+              --   la RLS, com'era la vista. COALESCE a '{}' se la riga non
+              --   c'e': un array NULL sarebbe «tutta la coda».
+              -- ⭐ La riga di fattura e' la sua FAMIGLIA: una riga che il plafond ha
+              --   coperto in parte sta su due (la capofila col titolo, la parte
+              --   all'ordinaria), e i pezzi fatturati sono la somma. righe_fattura
+              --   porta gli id: chi somma gli accrediti li somma su tutte.
+              WITH famiglia AS (
+                  SELECT fr.id, fr.qta
+                    FROM vendite.fatture_righe k
+                    JOIN vendite.fatture_righe fr
+                      ON fr.id = COALESCE(k.riga_capofila_id, k.id)
+                      OR fr.riga_capofila_id = COALESCE(k.riga_capofila_id, k.id)
+                   WHERE k.id = p_fattura_riga_id
+              )
+              SELECT
+                  COALESCE((SELECT sum(q.accredito_dovuto)
+                              FROM vendite.fn_resi_da_accreditare(
+                                       COALESCE((SELECT ARRAY[dr.ddt_id]
+                                                   FROM vendite.resi_righe rr
+                                                   JOIN vendite.ddt_righe dr ON dr.id = rr.ddt_riga_id
+                                                  WHERE rr.id = p_resi_riga_id),
+                                                '{}'::bigint[]),
+                                       NULL::bigint[]) q
+                             WHERE q.resi_riga_id = p_resi_riga_id), 0)::numeric,
+                  COALESCE((SELECT sum(f.qta) FROM famiglia f), 0)::numeric,
+                  COALESCE((SELECT array_agg(f.id ORDER BY f.id) FROM famiglia f), '{}'::bigint[]);
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_resi_riga_tetti_accredito(
+                  vendite.resi_righe.id%TYPE, vendite.fatture_righe.id%TYPE) IS
+                  'I due tetti dell''accredito di una riga di reso, letti sopra la RLS. accredito_dovuto: i pezzi, in unita'' padre, che il conto della merce dichiara accreditabili, dalla coda del DDT della riga resa (vendite.fn_resi_da_accreditare). qta_riga_fattura: i pezzi, in unita'' di riga, che la riga di fattura ha fatturato; una riga che il plafond ha coperto in parte vale con la sua altra parte (riga_capofila_id), e righe_fattura porta gli id di tutte. SECURITY DEFINER perche'' la legge un guard (vendite.trgfn_resi_accrediti_guard): sotto RLS una riga fuori perimetro si leggerebbe come assente, e il tetto mentirebbe. Sull''assenza 0 e un elenco vuoto, il valore che rifiuta. Le due misure hanno unita'' diverse: su un articolo composito tre righe di documento valgono una unita'' di merce.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Forward-only: per tornare indietro si scrive un changeSet nuovo.
+              SELECT 1;

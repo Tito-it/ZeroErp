@@ -34,6 +34,7 @@ DECLARE
     -- segue la colonna che la riempie.
     v_qta_riga   vendite.fatture_righe.qta%TYPE;
     v_gia_riga   vendite.resi_righe_accrediti.qta%TYPE;
+    v_righe      vendite.fatture_righe.id%TYPE[];
 BEGIN
     -- 0) qta > 0 (difesa oltre al CHECK).
     IF NEW.qta IS NULL OR NEW.qta <= 0 THEN
@@ -49,22 +50,26 @@ BEGIN
         NULL::uuid, NEW.qta_partita::text);
     END IF;
 
-    -- 1) Lock: la riga di reso padre e il gruppo di accrediti
-    --    della stessa riga di fattura. Serializza due resi
-    --    DIVERSI che accreditano la stessa riga di fattura in
-    --    momenti diversi — che e' il caso che il tetto del
-    --    documento esiste per fermare. Nessun advisory lock: il
-    --    FOR UPDATE basta, come nelle due sorelle.
+    -- 1) Lock sulla riga di reso padre.
     PERFORM 1 FROM vendite.resi_righe WHERE id = NEW.resi_riga_id FOR UPDATE;
-    PERFORM 1 FROM vendite.resi_righe_accrediti a
-      WHERE a.fattura_riga_rettificata_id = NEW.fattura_riga_rettificata_id
-      FOR UPDATE;
 
-    -- 2) Il tetto, letto sopra la RLS (vedi nota in testa).
-    SELECT t.qta_riga_fattura
-      INTO v_qta_riga
+    -- 2) Il tetto, letto sopra la RLS (vedi nota in testa), con le
+    --    righe di fattura che lo compongono: una riga spezzata dal
+    --    plafond ha due parti, e i pezzi sono la somma.
+    SELECT t.qta_riga_fattura, t.righe_fattura
+      INTO v_qta_riga, v_righe
       FROM vendite.fn_resi_riga_tetti_accredito(
                NEW.resi_riga_id, NEW.fattura_riga_rettificata_id) t;
+
+    --    Lock sugli accrediti delle stesse righe di fattura. Serializza
+    --    due resi DIVERSI che accreditano la stessa riga in momenti
+    --    diversi — che e' il caso che il tetto del documento esiste per
+    --    fermare. Nessun advisory lock: il FOR UPDATE basta, come nelle
+    --    due sorelle.
+    PERFORM 1 FROM vendite.resi_righe_accrediti a
+      WHERE a.fattura_riga_rettificata_id = ANY (v_righe)
+      ORDER BY a.id
+      FOR UPDATE;
 
     -- 3) TETTO DEL DOCUMENTO. La stessa riga di fattura puo'
     --    essere accreditata da RESI DIVERSI in momenti diversi:
@@ -73,7 +78,7 @@ BEGIN
     SELECT COALESCE(SUM(a.qta), 0)
       INTO v_gia_riga
       FROM vendite.resi_righe_accrediti a
-     WHERE a.fattura_riga_rettificata_id = NEW.fattura_riga_rettificata_id
+     WHERE a.fattura_riga_rettificata_id = ANY (v_righe)
        AND (TG_OP <> 'UPDATE' OR a.id <> NEW.id);
 
     IF v_gia_riga + NEW.qta > v_qta_riga THEN
@@ -94,7 +99,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_resi_accrediti_guard()
-IS 'Guard del ponte accrediti: il tetto del DOCUMENTO — Sigma qta per riga di FATTURA <= qta della riga (E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA). E'' il limite che parla la lingua del documento invece che della merce, e prima non esisteva: l''unico tetto all''accredito era il conto della merce. Si legge da vendite.fn_resi_riga_tetti_accredito, che e'' SECURITY DEFINER perche'' sotto RLS una riga fuori perimetro si legge come «non c''e''». ⚠️ Il tetto della MERCE NON sta qui, e non e'' una dimenticanza: si misura in unita'' PADRE, e su un articolo composito tre righe di ponte valgono UNA unita'' di merce — sommarle riga per riga direbbe «3» dove la merce dice «1» e rifiuterebbe il secondo componente di un accredito legittimo (e'' il primo caso reale della coda: la riga di reso 24, kit a tre componenti). Lo tiene vendite.fn_accredita_riga_reso come UGUAGLIANZA (D-NC-6, l''accredito e'' sempre pieno), che e'' anche piu'' forte di una disuguaglianza e costa lo stesso. Lock: FOR UPDATE sulla riga di reso padre e sul gruppo della riga di fattura, come nelle due sorelle; nessun advisory lock. rev 2026-08-18.';
+IS 'Guard del ponte accrediti: il tetto del DOCUMENTO. La somma degli accrediti di una riga di fattura non supera i pezzi che ha fatturato (E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA); una riga che il plafond ha coperto in parte conta insieme alla sua altra parte. Tetto e righe li dice vendite.fn_resi_riga_tetti_accredito, SECURITY DEFINER perche'' sotto RLS una riga fuori perimetro si legge come assente. Il tetto della MERCE non sta qui: si misura in unita'' padre, e su un articolo composito tre righe di ponte valgono una unita'' di merce; lo tiene vendite.fn_accredita_riga_reso come uguaglianza. Lock: FOR UPDATE sulla riga di reso e sugli accrediti delle stesse righe di fattura.';
 ```
 
 </div>

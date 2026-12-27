@@ -467,7 +467,7 @@ E_KIT_QUANTITA_DISOMOGENEE,it,Componenti dello stesso kit con quantita diverse: 
 E_LISTINO_RIGA_COMP_BOM_INCOERENTE,it,Prezzo bundle riferito a un componente non presente nella distinta base del padre composito.,670,NULL,NULL
 E_LOGOUT_NO_TOKEN,it,Token di refresh richiesto per il logout.,671,NULL,NULL
 E_LOTTO_NON_NUMERABILE,it,Il lotto non e` in stato EMESSA: numerazione non applicabile.,672,NULL,NULL
-E_LOTTO_NON_RISTAMPABILE,it,Il lotto non e` definitivo: la ristampa massiva richiede fatture numerate (Rendi definitive).,673,NULL,NULL
+E_LOTTO_NON_RISTAMPABILE,it,Il lotto non ha fatture numerate: la ristampa massiva si fa dopo «Rendi definitive».,673,NULL,NULL
 E_NOTA_CHECK_VIOLATION,it,"Valore non ammesso per anchor_tipo, posizione, seq o testo.",674,NULL,NULL
 E_NOTA_DUPLICATO,it,Nota gia' esistente (violato vincolo di univocita').,675,NULL,NULL
 E_NOTA_FK,it,"Riferimento non valido: stile, lingua o riga non esistenti.",676,NULL,NULL
@@ -1497,3 +1497,4 @@ E_FATTURA_CLIENTE_DA_RISOLVERE,it,La fattura non si puo' numerare: il cliente ha
 E_DOCUMENTI_SORGENTE_CAMBIATA,it,Il documento e' cambiato mentre si stampava: la stampa non e' stata salvata.,1778,"Fra l'inizio della stampa e il salvataggio la fattura e' stata corretta, o il suo numero e' stato recuperato. Il PDF avrebbe il contenuto di prima.",Stampare di nuovo il documento.
 E_ISTANZA_CONTO_GIA_PRESENTE,it,L'istanza %s ha già il billing account %s per questa utility.,1779,Un'istanza ha un solo billing account per ogni utility.,Indicare il billing account esistente invece di crearne uno nuovo.
 E_PDP_OCCUPATO,it,Il punto di prelievo %s è già del cliente con billing account %s nello stesso periodo.,1780,Un punto di prelievo ha un solo cliente alla volta: i periodi di due clienti sullo stesso punto non si sovrappongono.,"Chiudere prima il cliente presente, scegliere una data fuori dal suo periodo, oppure usare un altro punto di prelievo."
+E_RECUPERO_COPIA_NON_DICHIARATA,it,Il PDF di %s fattura/e è già uscito dal sistema: serve la dichiarazione che nessun cliente ne ha più una copia.,1781,"Un numero la cui fattura è in mano a un cliente non si può riusare. Il programma sa che il PDF è stato scaricato o spedito, non se il cliente lo ha ricevuto.","Verificare che le fatture non siano state consegnate, oppure che i clienti abbiano eliminato la loro copia, e confermare la dichiarazione. Se non è possibile, i numeri non si recuperano."

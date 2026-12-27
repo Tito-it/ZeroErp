@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.recuperi_numeri`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,6 +46,9 @@ volte?». Dice da quale punto si è partiti, chi l'ha fatto, perché, e com'eran
 * **Il punto di partenza**: registro, anno del contatore (`0` per la numerazione continua), serie e primo numero
   liberato.
 * **Chi e perché**: la credenziale di chi ha lanciato il recupero e il motivo che ha scritto. Il motivo è obbligatorio.
+* **La dichiarazione** (`dichiarata_nessuna_copia`): vera se un PDF era uscito dal sistema e chi ha lanciato il recupero
+  ha dichiarato che nessun cliente ne ha più una copia. Falsa vuol dire «non richiesta». Un recupero fatto prima del
+  27 dicembre 2026 può avere l'avviso del PDF uscito e la dichiarazione falsa: allora non si chiedeva.
 * **Tre fotografie del momento**, in `jsonb`:
   * `contatori` — ogni contatore toccato, col numero e la data di prima e di dopo. Un recupero può toccarne più di
     uno: un lotto numera su più registri e serie, e si libera intero;
@@ -55,7 +58,6 @@ volte?». Dice da quale punto si è partiti, chi l'ha fatto, perché, e com'eran
 
 ---
 
-### ⚠️ Stato
+### Chi la scrive
 
-La tabella esiste e nessuno la scrive ancora: il gesto che libera i numeri non è stato costruito. Oggi della
-procedura c'è la domanda.
+Il solo verbo [`vendite.fn_recupera_numeri_fatture`](/dbzero/vendite/funzioni/fn_recupera_numeri_fatture).
