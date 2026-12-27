@@ -84,7 +84,8 @@
     pretende già, molte fixture pgTAP inseriscono fatture senza. Di Tid.
 - **Residui di `work-done/2026/brief-db-accessi-area-clienti.md`** [Tid, poi BE/FE] (dalla chiusura, 2026-12-12,
   §0 «La chiusura»): **D-M6** (il negozio: chi lo vede, a che cosa si lega la ricevuta) resta in
-  `work-in-progress/analisi-modello-area-clienti.md` §7, che aspetta il cantiere del negozio; il **collaudo a
+  `work-in-progress/analisi-modello-area-clienti.md` §7. Chi lo vede è deciso (Tid, 2026-12-27, §10 della stessa
+  analisi, col resto del negozio); la ricevuta resta aperta, fuori dal pilota; il **collaudo a
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
   I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
   2026-12-14 (archivio del registro).

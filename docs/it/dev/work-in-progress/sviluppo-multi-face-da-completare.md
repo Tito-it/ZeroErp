@@ -32,7 +32,8 @@
 >   *oggi* che cosa è scoperto e perché.
 >
 > I riferimenti `§x.y` puntano alle sezioni dei doc di origine. **Aggiornato:
-> 2026-12-18** (il debito RLS del reseller; lo stato del resto letto dal catalogo di
+> 2026-12-27** (riletto contro il catalogo per il negozio: le note datate ai §0, §1.4, §2.4, §2.8, §3 e §4).
+> Prima: **2026-12-18** (il debito RLS del reseller; lo stato del resto letto dal catalogo di
 > PostgreSQL di `dbdev` e dal codice il 2026-09-12, non a memoria).
 
 ---
@@ -70,6 +71,13 @@
 > **Nota 2026-11-04**: il ruolo `zeroerp_batch_fatturazione` della riga «Ruoli batch» è **ritirato
 > dal 2026-10-15** e non esiste più; il suo nome sopravvive solo nell'elenco delle porte dichiarate
 > di [dbops.vw_processi_che_bypassano](/dbzero/dbops/views/vw_processi_che_bypassano).
+
+> ⚠️ **Nota 2026-12-27** (letto da `pg_class` e `pg_policy` di `dbdev`, fatto datato): la riga
+> `POLICY_INERTE` della tabella è superata per `shop.ricevute`, che ha la RLS **accesa** dal
+> `20260912-42`. Con la policy scritta e la RLS spenta restano `acquisti.ordini` e `acquisti.ddt`. Anche i
+> nomi del paragrafo qui sotto sono quelli di settembre: la veste del cliente è una sola, `CLIENTE`
+> (2026-12-04), e le policy `*_shop` non ci sono più. I nomi di oggi stanno nella
+> [guida multi-face](../../guide/architettura-multi-face-auth.md) §6.1.
 
 ⭐ **Le branch portale/shop NON sono dry-run.** Sulle tabelle accese, le policy
 `*_ba_ownership` (CLIENTE_PORTALE), `*_cliente_ownership` (CLIENTE_PORTALE),
@@ -174,6 +182,9 @@ cantiere:
 >
 > Il 2026-12-18 la riga di `resellers_billing_account` esce col ritiro della tabella: il
 > reseller diventa una colonna del billing account (brief-db-reseller). Le righe sono quattro.
+>
+> **2026-12-27**: `shop.ricevute` è uscita dal registro perché la RLS è accesa (`20260912-42`), non
+> per una decisione del cantiere shop: la riga della tabella qui sopra non vale più.
 
 E due lavori adiacenti, **non** di questo cantiere ma che lo toccano:
 
@@ -263,6 +274,9 @@ il 2026-09-11**.
 - [ ] **Shop**: `catalogo` (pubblico) + `{sku}`, `carrello`, `checkout`
       (SHOP_CUSTOMER), `ordini`. Branch `SHOP_CUSTOMER` accese su BA, clienti,
       ordini + satelliti, note; `shop.ricevute` da accendere nello stesso gesto.
+      ⚠️ Superata nei nomi e in un fatto (2026-12-27): la veste è `CLIENTE`, e `shop.ricevute` è
+      già accesa. Che cosa manca al negozio, tabella per tabella, sta in
+      [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §10.
 - [ ] Export PDF fattura per il portale: il motore documentale e la **ristampa
       fedele** (`GET .../documenti/<id>/ristampa/`, 6 domini) esistono lato
       operatore — la decisione è se il portale riusa quella rotta sotto
@@ -340,7 +354,9 @@ il 2026-09-11**.
       `guc_reference.md`, `parametri-personalizzati-(GUC).md`.
 - [x] `api.md` con i namespace `/api/portale/*` e `/api/shop/*` (base view e
       permission class dedicate).
-- [ ] La nota «Aggiornamento giugno 2026 — RLS a due velocità» in
+- [x] ⚠️ Chiusa (riletto il 2026-12-27): la guida non ha più quella nota né la parola
+      «dormienti»; lo stato è al suo §12. Il testo qui sotto resta come storia.
+      La nota «Aggiornamento giugno 2026 — RLS a due velocità» in
       `architettura-multi-face-auth.md` **§14** («Stato portale e shop») dice
       ancora «branch portale/shop dry-run/dormienti»: va riscritta come in §0
       qui — *armate, senza consumatore*; dormienti solo le tre `POLICY_INERTE`.
@@ -380,6 +396,10 @@ visibilità la decide il soggetto, non il canale. Quindi:
 
 - [ ] **3.1 Catalogo shop**: flag `vendibile_shop` vs listino dedicato; pricing
       B2C (iva inclusa?); controllo stock real-time?
+      ⚠️ **Decisa in parte** (Tid, 2026-12-27): «vendibile» sta in una tabella per azienda, non
+      in un flag dell'articolo né nel listino. Il nome `vendibile_shop` non esiste nel database né
+      nel codice. Le decisioni sono in [analisi-modello-area-clienti](analisi-modello-area-clienti.md)
+      §10.2; restano aperti i prezzi IVA inclusa e la giacenza.
 - [ ] **3.2 Checkout**: ricevuta non-fiscale (`shop.ricevute`) vs fattura con CF a
       scelta; integrazione `pagamenti` (il giro incassi esiste dal 2026-08-28:
       distinte, abbinamento, registrazione); resi/rimborsi (oggi fuori modello).
@@ -454,7 +474,8 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
 4. **Portale fornitore** → dopo il cantiere `acquisti` (colonna emittente su
    `acquisti.ordini`/`ddt`, branch operatore, `ENABLE`).
 5. **Shop** → prima le decisioni §3, poi Stage D con `shop.ricevute` accesa
-   nello stesso gesto; il self-register (§2.3) e l'hardening (§2.5) vivono lì.
+   nello stesso gesto (⚠️ è già accesa, e il negozio si progetta in
+   [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §10: 2026-12-27); il self-register (§2.3) e l'hardening (§2.5) vivono lì.
 
 > ⚠️ **Riletto il 2026-12-06.** I punti 1, 2 e 5 parlano di «portale cliente» e
 > «shop» come due cose: dalle decisioni del 2026-11-25 sono **una porta clienti**,
@@ -474,6 +495,7 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-27 | Riletto contro il catalogo per il negozio: `shop.ricevute` è accesa (§0, §1.4, §2.4, §4); i nomi delle vesti e delle policy di settembre sono marcati; §2.8 la nota della guida non c'è più; §3.1 decisa in parte, col rimando all'analisi dell'area clienti §10 |
 | 2026-05-30 | Prima stesura: piano per accendere la RLS «dopo le API portale» |
 | 2026-12-06 | Riletto contro l'area clienti: §2.3 la registrazione del solo shop superata dall'iscrizione; §2.6 il pulsante «Attiva shop» non c'è più nel FE e il drawer degli accessi dalle liste (da `sviluppo-portale-shop` §1.6.7, archiviato); §3 la 3.2 decisa da M-2 nella parte sul documento; §3.6 D-R6 e D-R3 chiuse; §4 una porta clienti; §1.4 il registro del debito oggi ha cinque righe |
 | 2026-12-03 | §3.6: R-1 rivista da D-IS-3 (l'anagrafica nasce alla conferma) |

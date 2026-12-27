@@ -1,10 +1,15 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid, col collaudo a video (riga 1).** Il modello è deciso e costruito su DB, backend e frontend; nessun
-team ha un giro aperto su questa analisi. Resta aperta per ciò che la tabella elenca: il collaudo, D-M9 (b), che non
-ha ancora un brief, la doc manuale del DB e D-M6, che aspetta il cantiere del negozio.
+**Riparte: Tid, col via al primo lotto del negozio (riga 4) e col collaudo a video (riga 1).** Il modello degli
+accessi è deciso e costruito su DB, backend e frontend. Il negozio è verificato e deciso nelle linee (§10), non
+costruito: nessun team ha un giro aperto.
+
+⭐ **2026-12-27** (sessione DB, su richiesta di Tid): verifica in sola lettura di ciò che esiste per il negozio e
+sei decisioni di Tid (D-N1 … D-N6), al §10. La prima metà di D-M6 è chiusa da D-N1. Lo stesso giorno Tid conferma
+la lettura di D-N1, decide come nasce l'ordine dal carrello (§10.4-bis), precisa D-N4 (l'ordine nato dal carrello nasce **confermato**, non in bozza) e porta la
+logica di D-N5 anche su D-N2 (§10.4). Le decisioni del negozio sono tutte prese.
 
 ⭐ **2026-12-26** (sessione BE/FE, su richiesta di Tid): l'analisi è riletta contro il repo e **ripulita di ciò che è
 chiuso**. Tid conferma che la guida multi-face è sul modello nuovo: la sua riscrittura non è più un passo. Le righe
@@ -16,11 +21,14 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 1 | Tid | Il collaudo a video dell'area clienti: la porta, l'invito, l'ingresso «per chi», l'iscrizione da sé (§5-bis del copione), il secondo fattore di chi entra per un'azienda (§4-bis). Al 2026-12-26 è **da eseguire** | [copione](collaudo-in-app-accessi-clienti-invito-e-porta.md) | — |
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
-| 4 | Tid | **D-M6**: chi vede il negozio, e a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | il cantiere del negozio |
-| 5 | chi chiude | Archiviazione in `work-done/` | — | 1 … 4 |
+| 4 | Tid | **Il negozio**: il via al primo lotto (§10.5). Le decisioni sono prese | §10 | — |
+| 5 | sessione DB, poi team BE/FE | Il primo lotto del negozio: il catalogo in sola lettura col prezzo del cliente | §10.5 | 4, e il via di Tid |
+| 6 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
+| 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
-**Decisioni aperte di Tid:** D-M6 (§7).
-**Da committare:** la revisione del 2026-12-26: questa pagina e la voce dell'area clienti in `.codex/PROJECT_CONTEXT.md`.
+**Decisioni aperte di Tid:** la seconda metà di D-M6 (§7).
+**Da committare:** la revisione del 2026-12-27: questa pagina, `sviluppo-multi-face-da-completare.md`, la guida
+`gestione-ordini.md` e la voce dell'area clienti in `.codex/PROJECT_CONTEXT.md`.
 
 ## 0. Il piano da percorrere
 
@@ -35,7 +43,7 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
   - [x] Il secondo fattore obbligatorio per chi entra per un'azienda (D-M5) — 2026-12-18,
     [brief-db-secondo-fattore-vesti-aziendali](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md)
   - [ ] Il secondo fattore proposto con forza al privato, secondo D-M9 (b) — non costruito, senza brief
-  - [ ] Il negozio come funzione dell'area clienti (quando si costruisce)
+  - [ ] Il negozio come funzione dell'area clienti: verificato e deciso nelle linee il 2026-12-27 (§10), da costruire
 - **Fase 3 — Doc e collaudo**
   - [x] La guida multi-face sul modello nuovo, le altre guide coi loro esiti (§6) — confermato da Tid il 2026-12-26
   - [ ] La doc manuale del DB (§5.2)
@@ -280,7 +288,7 @@ verificate». Qui lo stato al 2026-12-26.
 | --- | --- | --- |
 | D-M4 | Il nome della veste cliente unica: si tiene `CLIENTE_PORTALE` o si rinomina? | ✅ **Tid, 2026-11-25: si rinomina, `CLIENTE`** |
 | D-M5 | Il secondo fattore è obbligatorio per chi entra per un'azienda? | ✅ **Tid, 2026-11-25: sì.** Il secondo fattore è della credenziale: chi ha anche una veste aziendale lo usa sempre. Per i privati: D-M9. ✅ **Costruita** (2026-12-18, [brief DB](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md)): sul soggetto della veste e non sul profilo (la veste `CLIENTE` è una sola per privati e aziende), il motivo `SOGGETTO` di `script.fn_totp_obbligatorio` |
-| D-M6 | Il negozio lo vedono tutti i clienti dell'area, o solo quelli abilitati? E la ricevuta a che cosa si lega, se non a un conto del canale shop? | ⏳ **aperta**: da decidere col cantiere del negozio. Il modello qui non lo blocca |
+| D-M6 | Il negozio lo vedono tutti i clienti dell'area, o solo quelli abilitati? E la ricevuta a che cosa si lega, se non a un conto del canale shop? | 🟡 **Tid, 2026-12-27, la prima metà: lo vedono tutti i clienti che si iscrivono** (D-N1, §10.2). ⏳ La seconda, la ricevuta, resta aperta: le ricevute sono fuori dal pilota |
 | D-M7 | Un'azienda può avere più referenti con accesso (più vesti accese sullo stesso cliente)? | ✅ **Tid, 2026-11-25: sì.** Costruita |
 | D-M8 | La stessa generalizzazione (un referente per più soggetti) vale per la porta dei fornitori? | ✅ **Tid, 2026-11-25: sì**, con lo stesso indice; la porta resta separata |
 | D-M9 | **L'accesso sicuro dei privati.** Il secondo fattore lo si impone anche a loro, o si offre l'accesso con Google, Microsoft, Apple? | ✅ **Tid, 2026-11-28: come proposto.** La proposta: il privato sceglie fra (a) un provider, e allora la sicurezza dell'accesso è del provider (secondo fattore, passkey) e l'email è già verificata, senza la nostra email di conferma; (b) email e password, col secondo fattore **proposto con forza ma non imposto**. Diventa obbligatorio se un giorno si salvano metodi di pagamento. Per le aziende il nostro secondo fattore resta obbligatorio anche dopo il provider (Q-9 del piano OAuth, proposta di aprile). Fatti a sostegno: il pagamento con carta lo conferma la banca (3-D Secure) e i dati della carta non passano da ZeroErp, quindi l'account privato rubato espone dati personali, non pagamenti. L'accesso con Google chiede una dipendenza nuova (`django-allauth`, ok di Tid) e la verifica delle condizioni del provider. ⏳ **Non costruita**: (a) è il piano OAuth, (b) non ha un brief |
@@ -302,8 +310,165 @@ Tutte recepite; restano qui perché i documenti archiviati rimandano a questa se
 ## 9. Rischi ancora aperti
 
 - **La regola fiscale** del §3.4, da confermare dal commercialista prima del checkout.
-- **Il negozio.** Le sue API di dominio non sono costruite, e finché D-M6 non è decisa la ricevuta resta legata al
-  canale: ciò che si costruisse oggi sulla ricevuta o sulla porta shop si rifarebbe.
+- **Il negozio.** Le sue API di dominio non sono costruite, e finché la seconda metà di D-M6 non è decisa la
+  ricevuta resta legata al canale: ciò che si costruisse oggi sulla ricevuta o sulla porta shop si rifarebbe. Il
+  resto del negozio non ne dipende (§10).
+- **Le tabelle senza RLS** che il negozio leggerebbe (§10.3, S-4): finché non c'è una rotta, difende il permesso.
+
+## 10. Il negozio del pilota — verifica e decisioni del 2026-12-27
+
+> **Chi scrive:** sessione DB, 2026-12-27, su richiesta di Tid. **Che cos'è:** la verifica in sola lettura di ciò
+> che esiste per un negozio dentro l'area clienti, e le decisioni che Tid ha preso leggendola. Niente è costruito.
+> **Il caso che l'ha mossa:** un'azienda che tiene il proprio gestionale e fornisce estrazioni Excel di articoli,
+> clienti e listini. Il percorso: import, catalogo col prezzo del cliente, carrello, ordine, esportazione Excel.
+> Fuori perimetro: pagamento online, ricevute, resi, multilingua.
+> **Come è stata fatta:** documenti e codice letti, e sole `SELECT` sul catalogo di PostgreSQL di `dbdev`
+> (`pg_class`, `pg_policy`, `pg_proc`, `pg_index`). Sono letture della **struttura**, non conteggi.
+
+### 10.1 Che cosa c'è e che cosa manca
+
+| Passo | Stato | Che cosa dice il software |
+| --- | --- | --- |
+| Import di articoli, clienti, listini | manca | nessuna tabella di appoggio e nessun verbo di caricamento; nel backend `openpyxl` serve al solo export delle liste |
+| Catalogo per il cliente | manca | le rotte di `catalogo` sono dell'operatore; `portale/` e `shop/` hanno la sola attivazione, e nessuna view usa `PortaleAPIView` o `ShopAPIView` |
+| Prezzo del cliente | manca | il resolver c'è, ma un cliente non lo può usare (§10.3, S-1) |
+| Carrello | manca | nessuna tabella |
+| Ordine dall'area clienti | manca | il cliente legge i suoi ordini e non ne può scrivere (§10.3, S-2) |
+| Conferma dell'operatore | c'è | `DRAFT → CONFERMATO` da «Emetti», con l'azione `emetti_ordine` |
+| Esportazione Excel | c'è | l'export delle liste configurabili, ordini compresi. Non verificato se la forma basta al gestionale di origine |
+| Isolamento del cliente | c'è, dove c'è una policy | ordini e satelliti, fatture, billing account, clienti, contatti, indirizzi, `shop.ricevute`: RLS accesa, ramo `CLIENTE` in sola lettura. I test: `rls/test-rls-cliente-perimetro-ordini-v1`, `rls/test-rls-cliente-perimetro-azienda-v1`, `rls/test-rls-clienti` (casi 8-11), `rls/test-rls-ordini-multipolicy`, `rls/test-rls-figli-del-ruolo-v1` |
+| Il cliente «da completare» | c'è | `anagrafiche.soggetti.da_verificare`: ferma la fattura e la ricevuta, non l'ordine |
+
+### 10.2 Le decisioni di Tid — 2026-12-27
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-N1 | Chi vede il negozio (la prima metà di D-M6) | **Tutti i clienti che hanno un accesso all'area**, iscritti da sé o invitati da un operatore: nessuna abilitazione a parte |
+| D-N2 | Dove sta «vendibile» | **In una tabella per azienda**, non sull'articolo e non nel listino, **con la logica di D-N5**: la riga senza azienda vale per tutte, quella con l'azienda vale per quella. L'articolo resta comune a tutte le aziende |
+| D-N3 | Il prezzo che manca | L'articolo **si vede**, e il cliente può **chiedere il prezzo**. Non è ordinabile finché il prezzo non gli è mostrato |
+| D-N4 | Carrello e ordine | Il carrello sta **fuori dagli ordini, in una tabella sua**. Quando il cliente lo conferma nasce l'ordine, **già confermato**: non è mai una bozza. Confermare il carrello è confermare l'ordine, e nessun operatore lo approva |
+| D-N5 | La chiave dell'import | Una **tabella** che lega il codice del gestionale di origine alla riga di ZeroErp, con l'azienda facoltativa: senza azienda la riga vale per tutte, con l'azienda vale per quella. La riga senza azienda è il ripiego |
+| D-N6 | Il cliente da completare | **Può ordinare.** Si fermano l'invio della merce e la fattura, finché un operatore non lo verifica |
+
+Che cosa revocano o completano:
+
+- D-N1 chiude la prima metà di **D-M6**. La seconda (a che cosa si lega la ricevuta) resta aperta: le ricevute
+  sono fuori dal perimetro del pilota.
+- D-N2 chiude la 3.1 di [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3 nella parte
+  sul catalogo. Il nome `vendibile_shop` che quel documento usa non esiste nel database né nel codice.
+- D-N6 **estende** la regola del [soggetto da verificare](../../dbzero/anagrafiche/_soggetto-da-verificare.md),
+  che oggi dice «l'ordine si accetta, si ferma solo il documento fiscale»: si aggiunge l'uscita della merce.
+  È un cambio di modello, deciso qui. La nota si aggiorna quando il freno è costruito.
+
+- D-N4 **revoca il passo «confermata da un operatore»** della richiesta di partenza, e apre una seconda strada
+  d'emissione dell'ordine. La [guida del modello](../../guide/modello-documento-di-vendita.md) dice che un
+  documento «si emette solo da Emetti»: è un cambio di modello, deciso qui, e la guida si aggiorna quando il
+  verbo è costruito.
+
+Le tre letture mie sono chiuse da Tid lo stesso giorno (§10.4).
+
+### 10.3 I problemi che sono del software
+
+Ciascuno è letto dalla struttura: vale finché la struttura non cambia, qualunque dato ci sia.
+
+| # | Classe | Il problema | Dove si legge | Che cosa chiede |
+| --- | --- | --- | --- | --- |
+| S-1 | B | **Un cliente non può avere un prezzo.** Il resolver gira coi diritti di chi chiama, e listini, versioni, righe, matrice categoria-listino e contratti hanno la sola policy dell'operatore: chiamato da una veste `CLIENTE` non trova nessun listino | `vendite.fn_resolve_prezzo_listino_v2_esito` (`SECURITY INVOKER`); `rls_listini_ef_whitelist` e le sue sorelle | una porta di lettura del prezzo che ricava il conto **dalla veste**. ⛔ Mai un conto passato dalla richiesta: sarebbe il prezzo di un altro cliente a chi lo chiede (classe A) |
+| S-2 | B | **Un cliente non può scrivere un ordine.** Le sue policy su `vendite.ordini` e sulle righe sono `FOR SELECT`, e gli ordini li creano solo lo smistamento del preventivo e la conversione dell'offerta | `rls_ordini_cliente_ownership`; `vendite.fn_push_preventivo_a_ordine`, `vendite.fn_genera_ordine_da_offerta` | ✅ **Tid, 2026-12-27**: il cliente fa nascere un ordine **solo dal carrello**, con un verbo solo (§10.4-bis). Le tabelle degli ordini restano in sola lettura per lui: nessuna policy di scrittura |
+| S-3 | B | **L'ordine non può nascere accettato.** Ogni testata nasce nello stato iniziale, e chi la vuole più avanti la porta avanti coi passaggi della matrice nella stessa transazione. Il passaggio a `CONFERMATO` chiede l'azione `emetti_ordine`, che un cliente non ha | `script.trgfn_doc_stato_iniziale`; `config.transizioni_stati_ordini` | ✅ **Tid, 2026-12-27**: lo stesso verbo crea la bozza, copia le righe e la porta a `CONFERMATO` **nella stessa transazione** (§10.4-bis). L'eccezione sta sul **permesso** del passaggio, non sullo stato di nascita |
+| S-4 | A | **Tabelle senza RLS che l'area clienti leggerebbe**: `anagrafiche.soggetti`, tutto `catalogo`, `vendite.promo_articoli`, `anagrafiche.categorie_clienti`. Oggi il cliente è fermato solo dal permesso dell'API, che gli chiude ogni rotta di dominio. Una rotta del negozio che leggesse `soggetti` senza filtro mostrerebbe i dati fiscali degli altri clienti | `pg_class.relrowsecurity` falso sulle quattro | le rotte del negozio non leggono `soggetti`; per il catalogo decide D-N2 (la tabella per azienda è il filtro) |
+| S-5 | B | **Il cliente da verificare riceve la merce.** Il segno lo leggono l'emissione della fattura, la nascita della ricevuta e il cruscotto della competenza. Nessun verbo della bolla lo legge | i lettori di `da_verificare` in `pg_proc`: `script.fn_check_fattura_emettibile`, `shop.trgfn_ricevute_guard_soggetto_da_verificare`, `vendite.vw_dash_competenza_gruppi` | un freno sull'uscita della merce (D-N6), sulla stessa sede del freno della fattura |
+| S-6 | B | **L'import non ha una chiave di ricarico.** L'articolo ha il solo `codice`, unico; il cliente ha `codice_cliente_importato`, facoltativo, con un indice **non** unico e nessun lettore; il soggetto è unico per stato e identificativo fiscale | `uq_articoli_codice`, `ix_clienti_cd_importato`, `uq_soggetto_idstato_id_fiscale_univoco` | la tabella di D-N5. Con lei si decide che cosa diventa `codice_cliente_importato` |
+| S-7 | C | **L'ordine nasce numerato**, e una bozza scartata lascia un buco nel registro. È la differenza già dichiarata rispetto al modello del documento, dove il numero nasce all'emissione. Col carrello fuori dagli ordini (D-N4) un carrello abbandonato non consuma numeri | `vendite.trgfn_ordini_gen_numero` | niente per il pilota |
+| S-8 | C | **I resti dello shop.** La porta `/api/v1/shop/token/` è montata con quattro rotte e non fa entrare nessuno (`RUOLI_SHOP` vuoto); il frontend ne tiene i percorsi fra le costanti. Il guard `shop.trgfn_ricevute_guard_ba_canale` è acceso e pretende un conto del canale `SHOP`; nessuna funzione scrive `shop.ricevute` | `backend/zeroerp_backend/urls.py`, `frontend/src/core/constants.js` | niente per il pilota; si decidono con la seconda metà di D-M6 |
+
+Mancano, senza essere un difetto: la tabella del carrello, la tabella «vendibile per azienda», la richiesta del
+prezzo dal cliente. Per quest'ultima c'è un vicino da guardare prima di progettare, la richiesta e l'approvazione
+di un prezzo fra operatori ([gestione-listini](../../guide/gestione-listini.md) §6.2): non verificato se si adatta.
+
+### 10.4 Le tre letture, confermate
+
+1. **D-N1, «che si iscrivono».** ✅ **Confermata da Tid, 2026-12-27**: ogni cliente che ha un accesso all'area,
+   iscritto da sé o invitato.
+2. **D-N4, «già accettato».** ✅ **Precisata da Tid, 2026-12-27**: l'ordine nasce **confermato**, senza
+   operatore. Lo stato è `CONFERMATO`: nel vocabolario degli ordini è quello dell'emissione, e uno stato
+   «accettato» non c'è. Che cosa ne segue, tutto da costruire:
+   - l'ordine confermato **non si modifica** (solo la data di consegna promessa): l'operatore che trova un errore
+     lo annulla, con `emetti_ordine`, e non lo corregge;
+   - il **PDF** della conferma d'ordine oggi lo produce la rotta «Emetti» del backend: la conferma del carrello
+     lo deve produrre allo stesso modo, o l'ordine resta confermato senza stampa;
+   - ogni riga arriva col **prezzo risolto**: è la regola di D-N3 (senza prezzo mostrato non si ordina), e il
+     verbo la fa valere, non la pagina;
+   - il cliente **da verificare** ottiene un ordine confermato (D-N6): il freno sta sulla merce e sulla fattura;
+   - il **numero** nasce con l'ordine, come oggi (S-7), e non ci sono bozze scartate a lasciare buchi.
+3. **D-N5, a che cosa si applica.** ✅ **Decisa da Tid, 2026-12-27**: la stessa logica vale per la chiave
+   dell'import **e** per la tabella «vendibile» di D-N2. Per «vendibile» ne segue una cosa da progettare: se la
+   riga senza azienda mette l'articolo in vetrina ovunque, un'azienda che non lo vuole ha bisogno di una riga sua
+   che dica **no**. La tabella porta quindi il sì o il no, non la sola presenza della riga, e la riga dell'azienda
+   vince su quella generale. Chi può scrivere la riga generale, che decide per tutte le aziende, è da dire nel
+   brief del primo lotto.
+
+Non verificato: il resolver **eseguito** da una sessione cliente (S-1 è letto dal testo delle policy); il guard
+del perimetro dell'emittente all'inserimento di un ordine sotto una veste cliente; che cosa vede a video un
+cliente dopo il login; se la creazione di un cliente si può ripetere senza errore.
+
+### 10.4-bis Il carrello e l'ordine: come si costruisce (Tid, 2026-12-27)
+
+**Deciso.** Il carrello resta una tabella sua. Il cliente lo conferma, e **un verbo solo** fa tutto, in una
+transazione: crea la testata dell'ordine in bozza, copia le righe del carrello, porta l'ordine a `CONFERMATO`.
+La bozza non la vede nessuno. È l'unica strada con cui un cliente fa nascere un ordine, e chiude S-2 e S-3
+insieme.
+
+**L'eccezione è sul permesso, in un punto solo.** Il verbo di stato dell'ordine
+(`vendite.fn_cambia_stato_ordine`) chiede oggi due cose che un cliente non ha: l'azione `emetti_ordine` sul
+passaggio `DRAFT → CONFERMATO`, e l'ordine nel perimetro dell'operatore (fuori perimetro: `E_ORD_NOT_FOUND`).
+Lì si aggiunge la regola del cliente: chi conferma è la veste `CLIENTE`, dal suo carrello, per un conto del suo
+perimetro. Ogni altro controllo resta com'è, e l'ordine nato dal carrello li passa tutti: almeno una riga,
+aliquote, prezzi autorizzati (`vendite.trgfn_ordini_guard_transizione`).
+
+Due strade scartate, da non riprovare:
+
+- ⛔ **L'ordine che nasce già confermato, come eccezione per il carrello.** La testata nasce prima delle righe:
+  nata confermata, il blocco delle righe fuori bozza (`vendite.trgfn_doc_righe_lock_fuori_bozza`) le rifiuta
+  tutte, e l'ordine resta confermato e vuoto. In più i controlli della conferma non scattano. L'eccezione andrebbe
+  aperta in tre punti comuni a tutti i documenti (la nascita, il blocco delle righe, il guard del passaggio) invece
+  che in uno. È il caso che la [guida del modello](../../guide/modello-documento-di-vendita.md) §3 porta per la bolla.
+- ⛔ **Il carrello come ordine in bozza, senza tabella nuova.** Ripensato e scartato lo stesso giorno. Oltre ai
+  numeri bruciati e alle bozze abbandonate che restano annullate nell'elenco degli ordini: la riga d'ordine
+  pretende un prezzo, e l'articolo che aspetta il prezzo non potrebbe stare nel carrello (contro D-N3); il
+  prezzo si ferma al giorno in cui la riga entra; il cliente scriverebbe direttamente su testata, righe,
+  componenti e indirizzi dell'ordine; l'operatore troverebbe i carrelli fra le sue bozze; un carrello aperto in
+  un anno e confermato nel successivo porterebbe il numero del primo.
+
+Che cosa costa la tabella a parte: il riepilogo prima della conferma (prezzi, IVA, componenti dei kit) richiama
+le funzioni di prezzo e di IVA per articolo, senza un ordine sotto. Sono chiamabili per riga; non si riscrive
+nessuna regola.
+
+### 10.5 Il primo lotto
+
+Il più piccolo che si collauda: **il catalogo in sola lettura col prezzo del cliente**, per un cliente invitato,
+coi dati caricati a mano.
+
+- DB: la tabella «vendibile», per azienda e col ripiego generale (D-N2, §10.4 punto 3), e la porta di lettura del prezzo (S-1), col suo pgTAP a due
+  clienti che hanno prezzi diversi sullo stesso articolo;
+- BE: una rotta di catalogo sotto `PortaleAPIView`, la prima che usa quella base;
+- FE: una pagina.
+
+Poi, in quest'ordine: l'import con la sua tabella (D-N5, S-6); il carrello e il verbo dell'ordine (D-N4, S-2,
+S-3); il freno sulla merce (D-N6, S-5); la richiesta del prezzo (D-N3).
+
+**Guide verificate** (2026-12-27):
+
+| Guida / nota | Esito |
+| --- | --- |
+| [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §5, §6, §7, §12 | coerente: dice che le API di dominio di portale e shop non ci sono |
+| [gestione-ordini](../../guide/gestione-ordini.md) | **guida indietro**, corretta in questo giro: il §4.2 diceva che «Emetti» produce il numero, mentre l'ordine nasce numerato (§1, §6.3) |
+| [gestione-listini](../../guide/gestione-listini.md) §3, §10 | coerente: il resolver vi è descritto per l'operatore |
+| [`_soggetto-da-verificare`](../../dbzero/anagrafiche/_soggetto-da-verificare.md) | **D-N6 la estende**: cambio di modello deciso da Tid, la nota si aggiorna col freno |
+
+Le altre guide che nominano gli oggetti del negozio (`scripts/guide_coinvolte.py` ne restituisce ventisei) si
+leggono all'apertura di ciascun lotto.
+
 
 ---
 {% include-markdown "signature-core.md" %}

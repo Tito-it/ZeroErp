@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -437,8 +437,9 @@ DRAFT ──(conferma)──▶ CONFERMATO ◀──(bolle)──▶ PARZIALMENT
 ```
 
 - **DRAFT → CONFERMATO** (*conferma*): è l'**emissione** dell'ordine e si fa solo da
-  «Emetti», che produce numero e PDF insieme. Richiede **almeno una riga** e l'azione
-  `emetti_ordine`.
+  «Emetti», che produce il PDF. Il numero l'ordine lo ha già dalla nascita (§1): è la
+  differenza dichiarata rispetto al modello, dove numero e PDF nascono insieme. Richiede
+  **almeno una riga** e l'azione `emetti_ordine`.
 - **DRAFT → ANNULLATO** (*annulla*): sempre consentito — una bozza non ha nulla da
   evadere.
 - **CONFERMATO ↔ PARZIALMENTE_EVASO ↔ EVASO** (*automatiche*): le muove il database
