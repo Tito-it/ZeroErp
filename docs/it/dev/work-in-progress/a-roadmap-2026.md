@@ -22,7 +22,7 @@ blocca più: si fa alla fine, insieme a quello della richiesta (Tid, 2026-12-27)
 | 1 | ✅ | Passo 1: la richiesta all'amministratore, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
 | 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
 | 3 | da definire | Passo 1: l'agenda dell'operatore e gli avvisi al login | [analisi](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6 | 2 |
-| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, fasi 1 … 3 | [analisi](analisi-negozio-area-clienti.md) §0 | il via di Tid; D-N7 e D-N8 prima dell'import |
+| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, in due giri | [brief](brief-negozio-area-clienti.md) | il via di Tid; per l'import, un file del gestionale di origine |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |
 
 **Decisioni aperte di Tid:** nessuna su questa pagina. Quelle di ogni sviluppo stanno nel suo documento.
@@ -82,17 +82,16 @@ entra nel modello il responsabile di reparto (§10.10 dell'analisi).
 
 ### Passo 2 — Il negozio dell'area clienti
 
-Il piano a spunta è in [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §0.
+Il piano a spunta è in [brief-negozio-area-clienti](brief-negozio-area-clienti.md); il modello nell'[analisi](analisi-negozio-area-clienti.md).
 
-- [ ] Fase 1: il catalogo col prezzo del cliente
-- [ ] D-N7 e D-N8 (Tid), poi fase 2: l'import
-- [ ] Fase 3: il carrello e l'ordine
-- [ ] Fasi 4 … 6: il freno sulla merce, la richiesta del prezzo, guide e collaudo
+- [ ] Giro 1: tutta la vendita, dal catalogo all'ordine e alla richiesta del prezzo
+- [ ] Giro 2: l'import e l'esportazione
+- [ ] Guide e collaudo
 
 Due eccezioni all'ordine, tutte e due di Tid:
 
 - **se il pilota ha un cliente che aspetta**, il negozio passa davanti al passo 1;
-- **il lotto DB della fase 1 può partire durante il collaudo delle pratiche**: non tocca gli stessi oggetti.
+- **il giro DB 1 può partire durante il collaudo delle pratiche**: non tocca gli stessi oggetti.
 
 ### Passo 3 — La privacy
 
