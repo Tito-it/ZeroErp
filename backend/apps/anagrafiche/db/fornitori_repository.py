@@ -40,6 +40,8 @@ _FORNITORI_ORDER_COLS: dict[str, str] = {
     "id_fiscale_univoco_cf_piva": "v.id_fiscale_univoco_cf_piva",
     "stato_descrizione": "v.stato_descrizione",
     "modalita_pagamento_desc": "v.modalita_pagamento_desc",
+    # L'azienda della riga: il fornitore e' una riga per soggetto e azienda.
+    "emittente_ragione_sociale": "v.emittente_ragione_sociale",
     "data_insert": "v.data_insert",
     "data_update": "v.data_update",
 }
@@ -123,6 +125,7 @@ class FornitoriRepository:
                    v.regime_fiscale_rf,
                    v.rating,
                    v.qualifica_scadenza,
+                   v.emittente_ragione_sociale,
                    v.data_insert,
                    v.data_update,
                    COUNT(*) OVER () AS total_count
@@ -143,6 +146,8 @@ class FornitoriRepository:
                    f.attivo,
                    f.soggetto_ruolo_id,
                    f.stato_fornitore_id,
+                   -- L'azienda della riga (una per soggetto e azienda)
+                   s_ef.ragione_sociale_completa AS emittente_ragione_sociale,
                    -- Soggetto
                    s.id                   AS soggetto_id,
                    s.ragione_sociale_completa,
@@ -178,6 +183,8 @@ class FornitoriRepository:
               FROM anagrafiche.fornitori f
               JOIN anagrafiche.soggetti_ruoli sr ON sr.id = f.soggetto_ruolo_id
               JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
+              JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = f.emittente_soggetto_ruolo_id
+              JOIN anagrafiche.soggetti s_ef        ON s_ef.id  = sr_ef.soggetto_id
               LEFT JOIN config.stati_fornitore sf ON sf.id = f.stato_fornitore_id
               LEFT JOIN config.valute v           ON v.id  = f.valuta_id
               LEFT JOIN config.modalita_pagamento mp ON mp.id = f.modalita_pagamento_id

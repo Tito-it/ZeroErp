@@ -34,6 +34,17 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 4) ScritturaClientiFornitoriDbTests.test_update_cliente_chiave_estranea_la_rifiuta_la_madre
    la PATCH con una chiave estranea arriva alla fn madre, che risponde
    E_CAMPO_NON_AMMESSO e non scrive la categoria; senza l'estranea passa (2026-12-01).
+5) ScritturaClientiFornitoriDbTests.test_fornitore_una_riga_per_azienda
+   lo stesso soggetto fornitore di due aziende: due righe sullo stesso ruolo; ogni
+   operatore vede in lista e in dettaglio la sua, con la ragione sociale della sua
+   azienda, e quella dell'altra e' un 404; la seconda per la stessa azienda e'
+   E_ANAG_DUPLICATO con la frase dell'azienda (brief-db-fornitore-per-azienda).
+6) ScritturaClientiFornitoriDbTests.test_etichette_e_ruolo_di_un_altra_azienda
+   le etichette di un soggetto (lista e scheda): fornitore e reseller di A si vedono da A
+   e non da B, il vettore da tutti e due, senza restrizioni tutte; alla nascita B sa che
+   il ruolo c'e' gia' (`ruolo_gia_presente`: gli indirizzi sono comuni).
+7) ScritturaClientiFornitoriDbTests.test_form_defaults_valuta_dell_azienda
+   la valuta proposta per un fornitore nuovo e' quella dell'azienda di chi agisce.
 """
 from __future__ import annotations
 
@@ -42,7 +53,15 @@ import unittest
 from django.db import DatabaseError, connection, transaction
 
 from apps.core.services.db_error_fields import db_error_code
-from apps.core.tests.db_e2e import Annulla, apri_contesto_operatore, apri_operatore_costruito, richiedi_db_provvisto
+from apps.core.services.service_errors import ServiceError
+from apps.core.tests.db_e2e import (
+    Annulla,
+    apri_contesto_operatore,
+    apri_contesto_su,
+    apri_operatore_costruito,
+    richiedi_db_provvisto,
+    richiedi_ruolo_soggetto_a_rls,
+)
 
 
 class ScritturaClientiFornitoriDbTests(unittest.TestCase):
@@ -294,6 +313,129 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                     [esito["billing_account_id"]],
                 )
                 self.assertEqual(cur.fetchone()[0], categoria_id)
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 5. Il fornitore e' una riga per soggetto e azienda (D-R-27): il caso si
+    #    costruisce con due operatori di due aziende sullo stesso soggetto.
+    def test_fornitore_una_riga_per_azienda(self):
+        from apps.anagrafiche.services.fornitori_service import FornitoriService
+
+        richiedi_ruolo_soggetto_a_rls("anagrafiche.fornitori")
+        svc = FornitoriService()
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                # I due operatori PRIMA: il builder richiude i vincoli
+                # differiti, e il fornitore qui nasce senza indirizzi.
+                operatore_b = apri_operatore_costruito(cur, sigla="SFB")
+                apri_operatore_costruito(cur, sigla="SFA")
+                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Fornitore scrdue')")
+                soggetto_id = str(cur.fetchone()[0])
+                cur.execute("SET CONSTRAINTS ALL DEFERRED")
+                di_a = svc.crea_fornitore({"soggetto_id": soggetto_id})
+                azienda_a = svc.get_fornitore(di_a["id"])["emittente_ragione_sociale"]
+                self.assertTrue(azienda_a)
+
+                with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+                    svc.crea_fornitore({"soggetto_id": soggetto_id})
+                self.assertEqual(ctx.exception.code, "E_ANAG_DUPLICATO")
+                self.assertIn("azienda su cui lavori", ctx.exception.message)
+
+                apri_contesto_su(cur, operatore_b)
+                di_b = svc.crea_fornitore({"soggetto_id": soggetto_id})
+                self.assertNotEqual(di_b["id"], di_a["id"])
+                self.assertEqual(di_b["soggetto_ruolo_id"], di_a["soggetto_ruolo_id"])
+
+                righe, _ = svc.list_fornitori(
+                    search="scrdue", order_by="emittente_ragione_sociale", order_dir="asc",
+                )
+                self.assertEqual([r["id"] for r in righe], [di_b["id"]])
+                azienda_b = righe[0]["emittente_ragione_sociale"]
+                self.assertNotEqual(azienda_b, azienda_a)
+                self.assertEqual(
+                    svc.get_fornitore(di_b["id"])["emittente_ragione_sociale"], azienda_b,
+                )
+                with self.assertRaises(ServiceError) as ctx:
+                    svc.get_fornitore(di_a["id"])
+                self.assertEqual(ctx.exception.code, "E_ANAG_NOT_FOUND")
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 6. Il ruolo e' comune, la riga e' dell'azienda: l'etichetta si mostra a chi
+    #    vede la riga, e la nascita sa lo stesso che il ruolo c'e'.
+    def test_etichette_e_ruolo_di_un_altra_azienda(self):
+        from apps.anagrafiche.db.soggetti_repository import SoggettiRepository
+        from apps.anagrafiche.services.fornitori_service import FornitoriService
+        from apps.anagrafiche.services.specializzazioni_service import (
+            SPEC_RESELLER,
+            SPEC_VETTORE,
+            SpecializzazioniService,
+        )
+        from apps.core.db.lookup_repository import LookupRepository
+
+        richiedi_ruolo_soggetto_a_rls("anagrafiche.fornitori")
+        richiedi_ruolo_soggetto_a_rls("anagrafiche.resellers")
+        repo = SoggettiRepository()
+
+        def etichette(cur, operatore: int) -> set[str]:
+            cur.execute("SELECT script.fn_get_emittenti_scope_sr_ids(%s)", [operatore])
+            perimetro = cur.fetchone()[0]
+            self.assertTrue(perimetro)
+            righe, _ = repo.list_soggetti(emittente_ids=perimetro, search="scrper")
+            self.assertEqual(len(righe), 1)
+            in_lista = {r["codice"] for r in righe[0]["ruoli"]}
+            scheda = repo.get_soggetto_ruoli(soggetto_id, perimetro)
+            self.assertEqual({r["ruolo_codice_interno"] for r in scheda}, in_lista)
+            return in_lista
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                operatore_b = apri_operatore_costruito(cur, sigla="SPB")
+                operatore_a = apri_operatore_costruito(cur, sigla="SPA")
+                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Soggetto scrper')")
+                soggetto_id = str(cur.fetchone()[0])
+                cur.execute("SET CONSTRAINTS ALL DEFERRED")
+                self.assertFalse(LookupRepository().ruolo_gia_presente("FO", soggetto_id))
+                FornitoriService().crea_fornitore({"soggetto_id": soggetto_id})
+                for spec in (SPEC_RESELLER, SPEC_VETTORE):
+                    SpecializzazioniService(spec).crea(
+                        {"soggetto_id": soggetto_id, "descrizione": spec.nome},
+                    )
+                self.assertEqual(etichette(cur, operatore_a), {"FO", "RE", "VT"})
+
+                apri_contesto_su(cur, operatore_b)
+                self.assertEqual(etichette(cur, operatore_b), {"VT"})
+                self.assertTrue(LookupRepository().ruolo_gia_presente("FO", soggetto_id))
+                self.assertTrue(LookupRepository().ruolo_gia_presente("RE", soggetto_id))
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 7. La proposta segue l'azienda: la valuta si costruisce diversa da quella
+    #    del gestore, o il ripiego darebbe lo stesso numero.
+    def test_form_defaults_valuta_dell_azienda(self):
+        from apps.anagrafiche.services.fornitori_service import FornitoriService
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                operatore = apri_operatore_costruito(cur, sigla="SFV")
+                cur.execute(
+                    "UPDATE anagrafiche.emittenti_fiscali ef"
+                    "   SET valuta_id = (SELECT v.id FROM config.valute v"
+                    "                     WHERE v.id NOT IN"
+                    "                           (SELECT g.valuta_id FROM anagrafiche.gestori g"
+                    "                             WHERE g.valuta_id IS NOT NULL)"
+                    "                     ORDER BY v.id LIMIT 1)"
+                    " WHERE ef.soggetto_ruolo_id = ANY(script.fn_get_emittenti_scope_sr_ids(%s))"
+                    " RETURNING ef.valuta_id",
+                    [operatore],
+                )
+                (attesa,) = cur.fetchone()
+                self.assertIsNotNone(attesa, "serve una valuta diversa da quella dei gestori")
+                proposta = FornitoriService().form_defaults(auth_user_id=operatore)
+                self.assertEqual(proposta["valuta_id"], attesa)
                 raise Annulla
         except Annulla:
             pass

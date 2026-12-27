@@ -71,8 +71,8 @@ _RICERCA_SOGGETTI = RicercaFull(
     "anagrafiche.soggetti", ("ragione_sociale_completa", "id_fiscale_univoco_cf_piva"),
 )
 
-# Scopo: clausola scope emittente sul ruolo CL (regola del 2: usata da
-#        list_soggetti, get_soggetto_ruoli e search_ruoli_lookup). Un ruolo CL
+# Scopo: clausola scope emittente sul ruolo CL (regola del 2: usata dalle
+#        etichette qui sotto e da search_ruoli_lookup). Un ruolo CL
 #        e' visibile a un operatore scoped solo se il soggetto ha un cliente il
 #        cui BA e' visibile per i suoi emittenti. Richiede alias `sr`
 #        (soggetti_ruoli) e `tr` (tipi_ruoli) nel contesto chiamante.
@@ -106,6 +106,30 @@ _RUOLO_CL_SCOPE_SQL = """(
                               %s::bigint[], script.fn_get_ba_emittente_sr_id(ba.id))
                  )
                )"""
+
+# Scopo: i ruoli che si MOSTRANO come etichette di un soggetto (lista e scheda):
+#        il ruolo CL con la clausola qui sopra, e i ruoli che sono una riga per
+#        azienda, il fornitore e il reseller, solo a chi vede una loro riga
+#        (Tid, 2026-12-27, brief-db-fornitore-per-azienda §9.6): l'etichetta non
+#        dice a un'azienda da chi compra un'altra. Stessi alias e parametri.
+#        La riga la dice `vw_soggetti_ruoli_stato` (security_invoker: vale la
+#        RLS di fornitori e reseller): `attivo` NULL = non c'e' o non si vede.
+# ⛔ Non nei lookup dei ruoli (pratica, destinatario del DDT): li' il ruolo si
+#    sceglie, e gli altri ruoli si vedono da ogni emittente (guida
+#    soggetti-e-ruoli-anagrafici).
+_RUOLO_ETICHETTA_SCOPE_SQL = f"""(
+                 {_RUOLO_CL_SCOPE_SQL}
+                 AND (
+                     %s::bigint[] IS NULL
+                     OR tr.codice_interno NOT IN ('FO', 'RE')
+                     OR EXISTS (
+                         SELECT 1
+                           FROM anagrafiche.vw_soggetti_ruoli_stato st
+                          WHERE st.soggetto_ruolo_id = sr.id
+                            AND st.attivo IS NOT NULL
+                     )
+                 )
+               )"""  # noqa: S608 — solo costanti del modulo, valori come parametri
 
 # Scopo: il soggetto non e' quello di un processo automatico (regola del 2:
 #        lista e dettaglio dei soggetti). Senza natura, si mostra per
@@ -291,9 +315,9 @@ class SoggettiRepository:
             default=_SOGGETTI_ORDER_COLS["ragione_sociale_completa"],
             tiebreak="s.id",
         )
-        # ⚠️ I due parametri dello scope dei ruoli stanno nella SELECT (la
+        # ⚠️ I tre parametri dello scope dei ruoli stanno nella SELECT (la
         #    subquery dei badge), quindi PRIMA di quelli del WHERE.
-        params: list[Any] = [emittente_ids, emittente_ids]
+        params: list[Any] = [emittente_ids, emittente_ids, emittente_ids]
         conditions: list[str] = [
             "(%s::bigint IS NULL OR s.tipo_soggetto_dettaglio_id = %s)",
             "(%s::boolean IS NULL OR s.da_verificare = %s)",
@@ -322,7 +346,7 @@ class SoggettiRepository:
                     FROM anagrafiche.soggetti_ruoli sr
                     JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
                    WHERE sr.soggetto_id = s.id
-                     AND {_RUOLO_CL_SCOPE_SQL}
+                     AND {_RUOLO_ETICHETTA_SCOPE_SQL}
                    ) AS ruoli,
                    COUNT(*) OVER () AS total_count
               FROM anagrafiche.soggetti s
@@ -1135,7 +1159,7 @@ class SoggettiRepository:
     # =================================================================
 
     # Scopo: Lista ruoli assegnati a un soggetto, con filtro scope emittente
-    #        sul ruolo CL (stessa logica a 3 livelli di list_soggetti).
+    #        sui ruoli CL, FO e RE (le etichette di list_soggetti).
     def get_soggetto_ruoli(
         self, soggetto_id: str, emittente_ids: list[int] | None,
     ) -> list[dict[str, Any]]:
@@ -1146,11 +1170,11 @@ class SoggettiRepository:
               FROM anagrafiche.soggetti_ruoli sr
               JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
              WHERE sr.soggetto_id = %s::uuid
-               AND {_RUOLO_CL_SCOPE_SQL}
+               AND {_RUOLO_ETICHETTA_SCOPE_SQL}
              ORDER BY tr.descrizione
         """  # noqa: S608
         with connection.cursor() as cursor:
-            cursor.execute(sql, [soggetto_id, emittente_ids, emittente_ids])
+            cursor.execute(sql, [soggetto_id, emittente_ids, emittente_ids, emittente_ids])
             return rows_to_list(cursor)
 
     # Scopo: Il ruolo esiste, e chi e' in sessione puo' vederne i figli

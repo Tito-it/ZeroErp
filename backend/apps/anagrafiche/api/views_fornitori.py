@@ -101,6 +101,25 @@ class FornitoriView(DomainAPIView):
         return handle_post_json(request, handler=FornitoriService().crea_fornitore)
 
 
+class FornitoriFormDefaultsView(DomainAPIView):
+    """GET dei valori che il form di un fornitore nuovo propone."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "fornitore")
+
+    @extend_schema(
+        responses={200: inline_serializer(name="FornitoreFormDefaultsResp", fields={
+            "data": inline_serializer(name="FornitoreFormDefaults", fields={
+                "valuta_id": serializers.IntegerField(allow_null=True),
+                "valuta_codice": serializers.CharField(allow_null=True),
+                "valuta_descrizione": serializers.CharField(allow_null=True),
+            }),
+        })},
+    )
+    # Scopo: la valuta proposta (vedi `FornitoriService.form_defaults`).
+    def get(self, request: Request) -> JsonResponse:
+        return success_response(FornitoriService().form_defaults(auth_user_id=request.user.id))
+
+
 # =================================================================
 # Fornitore dettaglio
 # =================================================================

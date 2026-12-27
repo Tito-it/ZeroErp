@@ -111,6 +111,9 @@ const nessunaNaturaAmmessa = computed(() => tipiAmmessiIds.value?.length === 0)
 
 // Scopo: i soggetti trovati, ciascuno col giudizio sul ruolo: natura di
 //        dettaglio non ammessa (non si sceglie) e ruolo gia' presente (avviso).
+// ⚠️ «Gia' presente» per chi guarda: il backend rende i soli ruoli che si
+//    vedono (il fornitore e il reseller di un'altra azienda no). Fino al
+//    2026-12-27 il fornitore di un'altra azienda risultava «gia' registrato».
 // ⭐ Calcolato, non scritto all'arrivo della ricerca: se la ricerca torna
 //    prima della config, il giudizio si rifa' quando la config arriva. Fino
 //    al 2026-12-21 restava quello dato a config assente, cioe' tutti spenti.
