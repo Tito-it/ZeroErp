@@ -63,6 +63,7 @@
 | ix_pratiche_billing_account_id_istanza_utility_id | `CREATE INDEX ix_pratiche_billing_account_id_istanza_utility_id ON pratiche.pratiche USING btree (billing_account_id, istanza_utility_id) WHERE (billing_account_id IS NOT NULL)` |
 | ix_pratiche_emittente_fiscale_id | `CREATE INDEX ix_pratiche_emittente_fiscale_id ON pratiche.pratiche USING btree (emittente_fiscale_id)` |
 | ix_pratiche_istanza_utility_id | `CREATE INDEX ix_pratiche_istanza_utility_id ON pratiche.pratiche USING btree (istanza_utility_id) WHERE (istanza_utility_id IS NOT NULL)` |
+| ix_pratiche_richiedente_auth_user_id | `CREATE INDEX ix_pratiche_richiedente_auth_user_id ON pratiche.pratiche USING btree (richiedente_auth_user_id) WHERE (richiedente_auth_user_id IS NOT NULL)` |
 | ix_pratiche_soggetto_ruolo_id | `CREATE INDEX ix_pratiche_soggetto_ruolo_id ON pratiche.pratiche USING btree (soggetto_ruolo_id) WHERE (soggetto_ruolo_id IS NOT NULL)` |
 | pk_pratiche_pratiche | `CREATE UNIQUE INDEX pk_pratiche_pratiche ON pratiche.pratiche USING btree (id)` |
 | uq_pratiche_flusso_origine_tipo | `CREATE UNIQUE INDEX uq_pratiche_flusso_origine_tipo ON pratiche.pratiche USING btree (flusso_origine_id, tipo_prestazione_id) WHERE (flusso_origine_id IS NOT NULL)` |

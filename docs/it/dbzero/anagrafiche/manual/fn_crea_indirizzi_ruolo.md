@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_indirizzi_ruolo`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,7 +34,7 @@ il builder dei ruoli dei test.
 
 ### ⭐ La copia del primo negli obbligatori
 
-Ogni ruolo ha i suoi indirizzi **obbligatori**: per il cliente e per il fornitore, la fatturazione. Se chi crea il ruolo
+Ogni ruolo ha i suoi indirizzi **obbligatori**: per il cliente, la fatturazione; il fornitore non ne ha. Se chi crea il ruolo
 ne indica uno solo, gli obbligatori che mancano davvero ricevono una **copia del primo**: lo stesso indirizzo, col
 tipo cambiato, una per tipo.
 
@@ -59,7 +59,8 @@ da cui si leggono gli obbligatori.
 
 * **Ogni indirizzo passa dalla grammatica** di `anagrafiche.fn_indirizzo_elemento` (le tre forme, il tipo per id o per
   codice interno) e lo scrive la singolare, `anagrafiche.fn_crea_indirizzo_ruolo`, coi suoi controlli sul tipo.
-* **Un tipo che il ruolo ha già si salta**: niente doppioni, nemmeno da una seconda chiamata. Conta solo l'indirizzo del
+* **Un tipo che il ruolo ha già si salta**, anche se l'indirizzo è diverso: niente doppioni, nemmeno da una seconda
+  chiamata. Chi può ricevere un indirizzo diverso lo guarda prima, come `anagrafiche.fn_crea_cliente`. Conta solo l'indirizzo del
   ruolo, senza istanza: lo stesso tipo su un servizio del ruolo non fa saltare quello del ruolo.
 * **L'istanza non si accetta**: la plurale scrive gli indirizzi del ruolo, e un elemento con `istanza_utility_id` si
   rifiuta come chiave estranea. L'indirizzo di un'istanza si scrive con la singolare.

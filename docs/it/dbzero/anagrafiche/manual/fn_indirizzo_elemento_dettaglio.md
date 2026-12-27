@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_indirizzo_elemento_dettaglio`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,8 @@
 
 `anagrafiche.fn_indirizzo_elemento_dettaglio` dice quale dettaglio (l'indirizzo normalizzato) porta un elemento già
 letto da `anagrafiche.fn_indirizzo_elemento`: nessuno, quello indicato, o quello della via e del civico, trovato o
-creato. Lo chiamano le due singolari, nel momento in cui scrivono la riga.
+creato. Lo chiamano le due singolari, nel momento in cui scrivono la riga, e `anagrafiche.fn_crea_cliente`, per confrontare
+l'indirizzo con quello che la fornitura usa già.
 
 ---
 
@@ -50,7 +51,9 @@ via si scrive come riga libera, e lo giudica il guard della forma
 l'indirizzo libero del catalogo. Una via nuova incompleta la rifiuta `anagrafiche.fn_create_indirizzo`, col campo che
 manca.
 
-Si chiama solo per le righe che si scrivono davvero: una plurale che salta un tipo già presente non risolve la sua via.
+Le plurali la chiamano solo per le righe che si scrivono davvero: un tipo già presente si salta senza risolvere la sua via.
+`anagrafiche.fn_crea_cliente` la risolve invece prima di sapere se scrive: una via nuova, se l'indirizzo è uguale, era già in
+archivio.
 
 ---
 

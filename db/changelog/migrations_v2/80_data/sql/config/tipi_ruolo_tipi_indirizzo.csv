@@ -1,6 +1,6 @@
 id,tipo_ruolo_id,tipo_indirizzo_id,obbligatorio,valido_dal,valido_al,attivo,meta,user_insert,user_update,data_insert,data_update,fallback_tipo_indirizzo_id
 1,1,8,t,,,t,{},titodb,titodb,2025-11-30 12:28:09.854477+01,2026-01-16 17:38:32.395873+01,2
-2,2,8,t,,,t,{},titodb,titodb,2025-11-30 12:28:09.854477+01,2026-01-16 17:38:32.395873+01,3
+2,2,8,f,,,t,{},titodb,titodb,2025-11-30 12:28:09.854477+01,2026-01-16 17:38:32.395873+01,3
 3,3,4,f,,,t,{},titodb,titodb,2025-11-30 12:28:09.854477+01,2026-01-16 17:38:32.395873+01,3
 4,2,7,f,,,t,{},titodb,titodb,2025-11-30 12:28:09.854477+01,2026-01-16 17:38:32.395873+01,3
 5,2,5,f,,,t,{},titodb,titodb,2025-11-30 12:28:09.854477+01,2026-01-16 17:38:32.395873+01,3

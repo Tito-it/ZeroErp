@@ -7,7 +7,7 @@
 -- Catalogo assert (6/6)
 --  1) Esiste almeno uno stato in config.stati
 --  2) Esiste almeno un tipo_contatto in config.tipi_contatti
---  3) Esiste almeno una regola obbligatoria attiva in config.tipi_ruolo_tipi_indirizzo
+--  3) Il fornitore ammette la fatturazione: ogni caso rende obbligatoria quella riga
 --  4) Inserimento soggetti_ruoli senza indirizzo obbligatorio: consentito prima del check deferred
 --  5) Guard deferred su soggetti_ruoli: blocco a SET CONSTRAINTS ALL IMMEDIATE se manca indirizzo obbligatorio
 --  6) Guard deferred su soggetti_ruoli: passa con indirizzo obbligatorio presente
@@ -66,7 +66,9 @@ FROM config.tipi_ruolo_tipi_indirizzo m
 -- Rev 2026-12-26 (20261226-17): il fornitore. Il guard e' lo stesso per ogni ruolo; un ruolo
 --   cliente senza conto e' di nessuna azienda, e un operatore non ne scrive gli indirizzi.
 WHERE m.tipo_ruolo_id = (SELECT tr.id FROM config.tipi_ruoli tr WHERE tr.codice_interno = 'FO')
-  AND m.obbligatorio = TRUE
+  -- Rev 2026-12-27 (brief-db-fornitore-per-azienda §9.8): nessun tipo e' piu' obbligatorio per il
+  --   fornitore. Che la riga sia obbligatoria lo costruisce ogni caso, nella sua transazione.
+  AND m.tipo_indirizzo_id = (SELECT ti.id FROM config.tipi_indirizzi ti WHERE ti.codice_interno = 'FATT')
   AND m.attivo = TRUE
   AND (
     m.valido_dal IS NULL
@@ -84,7 +86,7 @@ SELECT ok(
       SELECT count(*)
       FROM tmp_regola_ruolo_required
     ) = 1,
-    'Esiste almeno una regola obbligatoria attiva in config.tipi_ruolo_tipi_indirizzo'
+    'Il fornitore ammette la fatturazione in config.tipi_ruolo_tipi_indirizzo'
   );
 -- Rev 2026-11-18 (brief-db-fornitore-privato-indirizzi §15): via lo stradario
 --   e l'upsert su anagrafiche.indirizzi_dettaglio che stavano qui. Erano fuori
@@ -99,6 +101,11 @@ BEGIN;
 
 -- Contesto applicativo, dentro il caso (vedi la nota in testa).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Il requisito del caso: la fatturazione obbligatoria per il fornitore.
+UPDATE config.tipi_ruolo_tipi_indirizzo m
+   SET obbligatorio = true
+  FROM tmp_regola_ruolo_required r
+ WHERE m.tipo_ruolo_id = r.tipo_ruolo_id AND m.tipo_indirizzo_id = r.tipo_indirizzo_id;
 -- ⚠️ E LA FINESTRA DIFFERITA SI RIAPRE, DICHIARANDOLO. La riga di contesto,
 --   quando COSTRUISCE il mondo (database ricostruito), esce con i vincoli
 --   IMMEDIATE come ogni helper: questo caso invece si regge sulla finestra
@@ -140,6 +147,11 @@ BEGIN;
 
 -- Contesto applicativo, dentro il caso (vedi la nota in testa).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Il requisito del caso: la fatturazione obbligatoria per il fornitore.
+UPDATE config.tipi_ruolo_tipi_indirizzo m
+   SET obbligatorio = true
+  FROM tmp_regola_ruolo_required r
+ WHERE m.tipo_ruolo_id = r.tipo_ruolo_id AND m.tipo_indirizzo_id = r.tipo_indirizzo_id;
 -- ⚠️ E LA FINESTRA DIFFERITA SI RIAPRE, DICHIARANDOLO. La riga di contesto,
 --   quando COSTRUISCE il mondo (database ricostruito), esce con i vincoli
 --   IMMEDIATE come ogni helper: questo caso invece si regge sulla finestra

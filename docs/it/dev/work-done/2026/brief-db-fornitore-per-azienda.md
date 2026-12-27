@@ -4,10 +4,13 @@
 >
 > **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-27
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, chiuso
 
-**Riparte: la sessione DB**, con le quattro richieste raccolte nel §9.11, poi la chiusura (§7.4). Il giro DB è applicato; il giro
-BE/FE è collaudato a video da Tid, verificato e committato su `dev/backend-tid` (§9, 2026-12-27).
+**Nessuno: il brief è chiuso e archiviato il 2026-12-27.** I due giri DB sono applicati, coi test verdi e la doc auto-generata
+rigenerata (Tid, 2026-12-27); il giro BE/FE del §9 è collaudato e committato.
+
+**Il residuo:** la richiesta al BE/FE del secondo giro (§10.5) è in
+[brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore](../../work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -20,27 +23,31 @@ BE/FE è collaudato a video da Tid, verificato e committato su `dev/backend-tid`
 | 5-bis | ✅ | `/verifica` del giro BE/FE: codice senza difetti, quattro pagine corrette (2026-12-27) | §9.5 | — |
 | 6 | ✅ | Collaudo a video (Tid, 2026-12-27); da lì le correzioni dei §9.6, §9.7 e §9.10 | §9.3 | — |
 | 6-bis | ✅ | `/verifica` sulle correzioni nate dal collaudo, e il commit (Tid, 2026-12-27) | §9.6 … §9.10 | — |
-| 7 | sessione DB | Le quattro richieste: colonna e bollino della lista, azienda nel dettaglio della ricerca, fatturazione non obbligatoria sul fornitore, indirizzo del secondo cliente | §9.11 | — |
-| 8 | sessione DB | La chiusura e l'archiviazione | §7.4 | 7 |
+| 7 | ✅ | Le quattro richieste del §9.11, scritte e provate in ROLLBACK, con pagine e guide (2026-12-27) | §10 | — |
+| 8 | ✅ | `/verifica-db` su questo giro: un difetto corretto, uno da decidere (2026-12-27) | §10.8 | — |
+| 8-bis | ✅ | D-F-8 decisa (a) e costruita in `20261227-60` (2026-12-27) | §10.8 | — |
+| 9 | ✅ | Apply di `20261227-60` e `-61` e dei quattro CSV, pgTAP verdi, doc auto-generata rigenerata (Tid, 2026-12-27) | §10.1 | — |
+| 10 | ✅ | La richiesta al BE/FE passa al suo brief (2026-12-27) | §10.5 | — |
+| 11 | ✅ | L'archiviazione (2026-12-27) | — | — |
 
 **Decisioni aperte di Tid:** nessuna. **Da committare:** niente.
 
 > **Origine:** Tid, 2026-12-27. Questo lavoro stava in un brief unico con venditore e distributore, residuo di
-> [brief-db-reseller](../work-done/2026/brief-db-reseller.md) (chiuso il 2026-12-21). Tid lo ha diviso: il fornitore
+> [brief-db-reseller](brief-db-reseller.md) (chiuso il 2026-12-21). Tid lo ha diviso: il fornitore
 > si fa per primo e da solo, perché ha già una tabella e dei lettori, e prepara il cantiere acquisti. Venditore e
-> distributore restano in [brief-db-venditore-distributore-per-azienda](brief-db-venditore-distributore-per-azienda.md).
+> distributore restano in [brief-db-venditore-distributore-per-azienda](../../work-in-progress/brief-db-venditore-distributore-per-azienda.md).
 >
 > **Brief vicini verificati** (2026-12-27):
 >
-> * [brief-db-venditore-distributore-per-azienda](brief-db-venditore-distributore-per-azienda.md): gli altri due
+> * [brief-db-venditore-distributore-per-azienda](../../work-in-progress/brief-db-venditore-distributore-per-azienda.md): gli altri due
 >   ruoli di D-R-16. Stesso modello, oggetti diversi: non tocca `anagrafiche.fornitori`.
-> * [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md): i documenti d'acquisto, che
+> * [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md): i documenti d'acquisto, che
 >   nominano il fornitore. Il guard «il fornitore è dell'azienda del documento» è un requisito di quel cantiere
 >   (D-R-21). I documenti punteranno alla riga del fornitore (D-F-1): la Q1 di quel brief è riscritta di conseguenza
 >   (2026-12-27), e il suo giro viene dopo questo.
-> * [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md): il documento unico del cantiere
+> * [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md): il documento unico del cantiere
 >   acquisti. Da rileggere all'analisi nelle righe che parlano del fornitore.
-> * [sviluppare-privacy-gdpr](sviluppare-privacy-gdpr.md) P-14: conta sui ruoli per azienda, che oggi sono il cliente
+> * [sviluppare-privacy-gdpr](../../work-in-progress/sviluppare-privacy-gdpr.md) P-14: conta sui ruoli per azienda, che oggi sono il cliente
 >   e il reseller.
 > * `work-done/2026/brief-db-fornitore-privato-indirizzi` §7: il documento passivo del fornitore privato, da
 >   progettare. Non cambia di chi è la riga.
@@ -81,7 +88,12 @@ Il dettaglio è nel §7.
 
 **La chiusura** (§7.4)
 
-* [ ] colonna dell'azienda e bollino della lista; archiviazione
+* [x] le quattro richieste del §9.11, scritte e provate (§10, 2026-12-27)
+* [x] `/verifica-db` (§10.8, 2026-12-27)
+* [x] D-F-8 decisa e costruita (§10.8, 2026-12-27)
+* [x] apply, test verdi, doc rigenerata (Tid, 2026-12-27)
+* [x] la richiesta al BE/FE passa a un brief suo (§10.5, 2026-12-27)
+* [x] archiviazione (2026-12-27)
 
 ---
 
@@ -232,7 +244,7 @@ Che cosa **non** si taglia: il pgTAP rosso prima del codice, la prova sullo scra
 `/verifica-db` prima del commit.
 
 **Il perimetro è il solo fornitore** (Tid, 2026-12-27). I documenti d'acquisto e le azioni dei documenti stanno nel
-[brief degli acquisti](brief-db-acquisti-allineamento-tabelle.md): questo giro non tocca nessun documento, né di acquisto
+[brief degli acquisti](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md): questo giro non tocca nessun documento, né di acquisto
 né di vendita.
 
 ### 7.2 Il giro DB
@@ -301,7 +313,7 @@ La richiesta:
 * **I documenti d'acquisto**: tutto nel loro brief. L'unico legame è D-F-1: quando quel brief farà le sue tabelle,
   ordine e DDT punteranno a `fornitori(id)`, quindi viene dopo questo.
 * **Venditore e distributore**: il loro brief aspetta l'analisi dell'agente.
-* **I listini dei fornitori** ([listini-fornitori](listini-fornitori.md)): non costruiti. ⚠️ Lì `fornitore_id` punta già a
+* **I listini dei fornitori** ([listini-fornitori](../../work-in-progress/listini-fornitori.md)): non costruiti. ⚠️ Lì `fornitore_id` punta già a
   `fornitori(id)`: con questo brief vuol dire «il fornitore di quell'azienda», quindi legami con gli articoli e listini
   diventano per azienda. Va detto quando si apre quel lavoro.
 
@@ -476,7 +488,7 @@ fornitore non si emette fattura.
   già soddisfa il requisito, ma il form segna obbligatoria la fatturazione. Il privato non ammette la sede legale, e per lui la
   fatturazione è l'unica strada.
 * **Decisione che si rivede:** la proposta (C) di
-  [brief-db-fornitore-privato-indirizzi](../work-done/2026/brief-db-fornitore-privato-indirizzi.md) §8.3-bis (Tid, 2026-11-16),
+  [brief-db-fornitore-privato-indirizzi](brief-db-fornitore-privato-indirizzi.md) §8.3-bis (Tid, 2026-11-16),
   nella parte «`FATT` resta obbligatorio come per il cliente».
 * ✅ **Decisa** (Tid, 2026-12-27): riga 2 non obbligatoria, e nessun altro tipo obbligatorio al suo posto. La sede legale (o il domicilio fiscale
   del privato) è già obbligatoria **sul soggetto**, e chi cerca un indirizzo ripiega dal ruolo al soggetto. Rendere obbligatoria
@@ -523,3 +535,116 @@ non chiede gli indirizzi se il ruolo c'è già (§9.7). Nessuna richiesta in pi�
 
 Restano due differenze volute: il reseller si ritira con una data, e non ha valuta né condizioni di pagamento. Gli indirizzi
 obbligatori di ciascun ruolo sono configurazione (`config.tipi_ruolo_tipi_indirizzo`).
+
+## 10. Il secondo giro DB: le quattro richieste (2026-12-27)
+
+### 10.1 Che cosa cambia
+
+| # (§9.11) | Dove | Che cosa |
+| --- | --- | --- |
+| 1 | `ui/lista_colonna.csv` (id 1317), `ui/lista_preset_colonna.csv`, `ui/lista_definizione.csv` (id 3) | la colonna «Azienda» della lista 3, ordinabile e visibile nel preset standard, come quella dei reseller; il bollino `multi_emittente` acceso |
+| 2 | `20261227-61`, `script.fn_get_search_detail` | le righe `FO` portano `emittente_soggetto_ruolo_id` ed `emittente_ragione_sociale`, in ordine di azienda e codice. Le chiavi di prima non cambiano |
+| 3 | `config/tipi_ruolo_tipi_indirizzo.csv` (riga 2) | `FO` × `FATT` non obbligatoria; resta ammessa |
+| 4 | `20261227-60`, `anagrafiche.fn_crea_cliente` (è del **cliente**, non del fornitore) | l'indirizzo di chi è già cliente va sulla fornitura che nasce o, a scelta, su tutte quelle con la stessa azienda (§10.4) |
+
+### 10.2 Il punto 4, nei casi che la decisione non nominava
+
+* **Il confronto** è con l'indirizzo che la fornitura userebbe: il suo, se l'istanza esisteva già e ne ha uno, altrimenti quello
+  del ruolo, se il ruolo non ha conti con un'altra azienda (§10.4). Uguale vuol dire lo stesso civico normalizzato, o gli stessi campi dell'indirizzo libero.
+* **Un'istanza esistente con un suo indirizzo diverso:** `E_INDIRIZZO_RUOLO_TIPO_GIA_PRESENTE`. Prima si perdeva anche questo.
+* **I chiamanti di `fn_crea_cliente`:** l'iscrizione (`fn_applica_conferma_iscrizione`) passa un elenco vuoto, quindi non cambia; il
+  provisioning e i builder dei test creano un cliente per soggetto o non passano un indirizzo diverso; le pratiche non la chiamano.
+* **Gli altri chiamanti di `fn_crea_indirizzi_ruolo`:** `fn_crea_specializzazione_ruolo` (fornitore, reseller, vettore, PSP) scrive su
+  un ruolo senza forniture, e per i primi due se ne occupa il drawer (§9.7). Il salto dei tipi presenti resta la sua regola.
+
+### 10.3 Garanzie ritirate
+
+**«Un ruolo fornitore ha un indirizzo di fatturazione».**
+
+| Lettore | Esito |
+| --- | --- |
+| `anagrafiche.fn_applica_conferma_iscrizione` | non ne dipende: legge `FATT` del soggetto, per il ruolo cliente |
+| `anagrafiche.fn_provisiona_dati_di_sviluppo` | non ne dipende: scrive un `FATT` esplicito, che resta ammesso |
+| `script.fn_trova_indirizzo` e chi la usa | non ne dipende: cerca un elenco di tipi e scende sul soggetto |
+| guard, copia e picker degli obbligatori | leggono la matrice: seguono il dato |
+| nessun'altra funzione o vista nomina `FATT` (censite dal catalogo, 2026-12-27) | — |
+
+### 10.4 D-F-7: gli indirizzi di chi è già cliente (Tid, 2026-12-27)
+
+**Il caso:** Mario è cliente per il gas, col solo domicilio fiscale; attiva la luce con una fatturazione in un'altra via. Scritta sul
+ruolo, spostava anche le fatture del gas, senza un avviso. Il §9.9 parlava solo dei tipi che il ruolo ha già.
+
+✅ **Decisa** (Tid, 2026-12-27):
+
+1. se il soggetto è già cliente, l'indirizzo vale solo per la fornitura nuova;
+2. mentre lo si scrive, l'interfaccia avvisa che ci sono altre forniture e chiede se vale per tutte;
+3. **tutto resta dentro la stessa azienda**: «per tutte» non tocca mai le forniture con un'altra.
+
+Perciò «per tutte» non scrive sul ruolo, che è comune alle aziende, ma su ogni fornitura non chiusa con quella azienda. «Chiusa»
+lo dice lo stato del cliente (`anagrafiche.fn_stati_cliente_chiusi`), non la data di chiusura (§10.8). La scelta
+arriva dal BE nell'elemento dell'indirizzo, con la chiave `tutte_le_forniture`; la firma della funzione non cambia. Il primo
+cliente scrive sul ruolo come prima, e gli obbligatori del ruolo restano soddisfatti.
+
+⚠️ **Resta com'era:** la prima fornitura usa l'indirizzo del ruolo, che un'altra azienda con lo stesso cliente può modificare
+dalla sua scheda. È il modello di oggi (indirizzi del ruolo comuni), e questo giro non lo cambia.
+
+### 10.5 La richiesta al BE/FE, dopo l'apply
+
+Spostata il 2026-12-27 in [brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore](../../work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md): la colonna dell'azienda nella ricerca, l'avviso sull'indirizzo di
+chi è già cliente, i test Django che si saltano da soli, i censimenti dei lettori.
+
+### 10.6 Le guide e le note
+
+| Documento | Esito |
+| --- | --- |
+| `gestione-degli-indirizzi` | **guida indietro**, aggiornata (R5 sul fornitore; l'indirizzo della fornitura nuova) |
+| `generazione-cliente` | **guida indietro**, aggiornata |
+| `configurazione-liste` §11.6 | **coerente**: il bollino si accende con la colonna dell'azienda |
+| `soggetti-e-ruoli-anagrafici`, `gestione-delle-istanze-utility` | **coerenti** nelle righe sugli indirizzi |
+| note `_indirizzi-obbligatori`, `_tipo-indirizzo-ammesso`, `_indirizzo-libero-o-dettaglio` | **coerenti** |
+
+### 10.7 Le prove
+
+Sullo scratch, da proprietario, in transazione annullata; i CSV sono simulati con le stesse righe.
+
+* **Andata e ritorno** dei due changeSet: funzioni e `COMMENT` tornano com'erano.
+* **I casi del punto 4** e della D-F-7 in `test-fn-crea-cliente-v1` (25-30): rossi senza il changeSet, verdi con. L'azienda nella ricerca in
+  `test-fornitore-per-azienda-v1` (10-bis); bollino, colonna e preset in `test-lista-fornitori-seed` (4, 9, 10, 15).
+* **357 pgTAP vicini**, senza e con l'estratto. I rossi nuovi venivano tutti dal cambio dei dati, e i test sono adeguati e
+  riprovati. Quattro contavano sulla fatturazione obbligatoria del seed: ora la riga la costruisce il test
+  (`…-ripiego-e-cancellazione-v1`, `…-resolved-derivate-codice-interno-v1`, `test-fn-crea-fornitore-v1`,
+  `test-fn-crea-indirizzi-ruolo-v1`; gli ultimi due sarebbero rimasti verdi senza esercitare la copia).
+* Dopo la D-F-7 la funzione è cambiata: ricorsi i 50 pgTAP che la usano o ne usano i building block, nessun rosso nuovo.
+  «Per tutte» è provata da proprietario: come operatore, sotto la row level security, si vede dopo l'apply.
+* `test-soggetti-ruoli-indirizzi-required` ha due transazioni, e lo strumento non lo accetta: provato a mano, verde.
+* **Upsert intero** di tre dei quattro CSV, annullato: nessuna riga rifiutata, nessun bollino senza colonna. Non fatto per
+  `lista_preset_colonna`, di cui è provata la sola riga nuova.
+* **Non provato:** `test-workflow-definizioni-fase0` (non comincia con `BEGIN`; lo strumento lo rifiuta);
+  `test-search-soggetti-universale`, `test-clienti-garanzia-tipo-catalogo-v1` e `test-porta-override-permessi-v1` si
+  interrompono da proprietario anche senza l'estratto. Come applicazione, e coi CSV caricati da Liquibase, si vede dopo l'apply.
+
+### 10.8 La verifica del giro (`/verifica-db`, 2026-12-27)
+
+**Corretto in `20261227-60`** (classe A): «per tutte» sceglieva le forniture con `data_chiusura IS NULL`. Un cliente ancora attivo con la
+chiusura futura restava fuori senza un avviso, e le sue ultime fatture andavano al vecchio indirizzo. Ora decide lo stato, con
+`anagrafiche.fn_stati_cliente_chiusi`. Il caso è in `test-fn-crea-cliente-v1` (27-ter-bis). Allineati i `COMMENT` e le pagine dei quattro
+building block che elencano chi li usa.
+
+✅ **D-F-8, decisa la (a) (Tid, 2026-12-27; classe A): una seconda utility sulla stessa istanza.** Un'istanza può avere più utility, e un indirizzo della
+fornitura è dell'**istanza**: vale per tutte. Provato: gas sull'istanza I, che usa l'indirizzo del ruolo; si aggiunge la luce sulla stessa
+I (`p_istanza_utility_id`) con un'altra fatturazione, senza `tutte_le_forniture`. L'indirizzo si scrive su I, e anche il gas cambia
+indirizzo senza un avviso: è il danno che la D-F-7 voleva togliere. Il drawer oggi non manda un'istanza esistente; l'API la accetta
+(`clienti_service.py`, parametro previsto per le pratiche).
+
+* **(a) scelta:** se l'istanza ha già un altro cliente non chiuso e l'indirizzo è diverso da quello in uso, senza `tutte_le_forniture` la
+  chiamata si rifiuta con `E_INDIRIZZO_RUOLO_TIPO_GIA_PRESENTE`, come già succede se l'istanza ha un indirizzo suo (§10.2);
+* **(b) scartata:** si accetta che «la fornitura» sia l'istanza intera: la funzione resta com'è, e lo dicono la guida e l'avviso a video.
+
+Costruita in `20261227-60`, coi casi 31-33 di `test-fn-crea-cliente-v1`. Si rifiuta anche un tipo che nessuno aveva: il primo cliente
+passerebbe comunque a quello. ⚠️ In quel solo caso la frase («Il ruolo ha già un indirizzo…») non è esatta. Un indirizzo uguale
+a quello del ruolo passa sempre.
+
+**Guide verificate:** gli esiti del §10.6 sono confermati; in più `_indirizzi-obbligatori` e `config/manual/tipi_ruolo_tipi_indirizzo`,
+rilette sul fornitore, sono **coerenti**.
+
+**Le prove:** 22 pgTAP con i due changeSet e i CSV simulati, nessun rosso nuovo; andata e ritorno di funzioni e `COMMENT`.
