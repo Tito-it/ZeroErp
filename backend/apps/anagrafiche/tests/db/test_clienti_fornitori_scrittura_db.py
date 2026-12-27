@@ -45,6 +45,11 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    il ruolo c'e' gia' (`ruolo_gia_presente`: gli indirizzi sono comuni).
 7) ScritturaClientiFornitoriDbTests.test_form_defaults_valuta_dell_azienda
    la valuta proposta per un fornitore nuovo e' quella dell'azienda di chi agisce.
+8) ScritturaClientiFornitoriDbTests.test_altre_forniture_e_indirizzo_per_tutte
+   sotto la RLS, soggetto gia' cliente di due aziende: le altre forniture sono le sole non
+   chiuse dell'azienda di lavoro, anche per il super amministratore; «solo per questa» non
+   tocca le altre, «per tutte» le cambia, mai quelle dell'altra azienda ne' la chiusa
+   (D-F-7 di brief-db-fornitore-per-azienda, 2026-12-27).
 """
 from __future__ import annotations
 
@@ -52,6 +57,7 @@ import unittest
 
 from django.db import DatabaseError, connection, transaction
 
+from apps.anagrafiche.tests.db._matrice_indirizzi import imposta_matrice
 from apps.core.services.db_error_fields import db_error_code
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
@@ -59,6 +65,7 @@ from apps.core.tests.db_e2e import (
     apri_contesto_operatore,
     apri_contesto_su,
     apri_operatore_costruito,
+    apri_super_admin_costruito,
     richiedi_db_provvisto,
     richiedi_ruolo_soggetto_a_rls,
 )
@@ -226,12 +233,19 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                 stato = cur.fetchone()
                 if stato is None:
                     self.skipTest("Nessuno stato senza catalogo dei comuni.")
+                # Il requisito lo scrive il test (il seed al fornitore non ne
+                # chiede, dal 2026-12-27): due tipi, e la natura del privato
+                # (`PR`, quella del builder) ne ammette uno solo.
+                imposta_matrice("ruolo", "FO", "FATT", True)
+                imposta_matrice("ruolo", "FO", "SEDELEG", True)
+                imposta_matrice("natura", "PR", "FATT", False)
+                imposta_matrice("natura", "PR", "SEDELEG", None)
                 obbligatori = sorted(
                     r["codice_interno"]
                     for r in LookupRepository().list_tipi_indirizzo_proponibili_tipo_ruolo("FO", soggetto_id)
                     if r["obbligatorio"]
                 )
-                self.assertTrue(obbligatori, "il ruolo FO del privato non chiede nessun indirizzo")
+                self.assertEqual(["FATT"], obbligatori)
 
                 cur.execute("SET CONSTRAINTS ALL DEFERRED")
                 esito = FornitoriService().crea_fornitore({
@@ -436,6 +450,120 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
                 self.assertIsNotNone(attesa, "serve una valuta diversa da quella dei gestori")
                 proposta = FornitoriService().form_defaults(auth_user_id=operatore)
                 self.assertEqual(proposta["valuta_id"], attesa)
+                raise Annulla
+        except Annulla:
+            pass
+
+    # 8. I pgTAP provano `tutte_le_forniture` da proprietario: qui come
+    #    l'applicazione, con due aziende che non si vedono.
+    def test_altre_forniture_e_indirizzo_per_tutte(self):
+        from apps.anagrafiche.services.clienti_service import ClientiService
+
+        richiedi_ruolo_soggetto_a_rls("anagrafiche.clienti")
+        svc = ClientiService()
+
+        try:
+            with transaction.atomic(), connection.cursor() as cur:
+                operatore_b = apri_operatore_costruito(cur, sigla="ALB")
+                operatore_a = apri_operatore_costruito(cur, sigla="ALA")
+                cur.execute("SELECT script.fn_resolve_emittente_for_user(%s)", [operatore_a])
+                (azienda_a,) = cur.fetchone()
+                cur.execute("SELECT id FROM config.utilities WHERE NOT richiede_pdp ORDER BY id LIMIT 2")
+                utilities = [r[0] for r in cur.fetchall()]
+                self.assertEqual(len(utilities), 2, "servono due utility senza PDP")
+                cur.execute("SELECT id FROM anagrafiche.categorie_clienti ORDER BY id LIMIT 1")
+                (categoria_id,) = cur.fetchone()
+                cur.execute("SELECT id FROM config.stati WHERE NOT catalogo_comuni_completo ORDER BY id LIMIT 1")
+                (stato_id,) = cur.fetchone()
+                cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Cliente altre forniture')")
+                soggetto_id = str(cur.fetchone()[0])
+                cur.execute("SET CONSTRAINTS ALL DEFERRED")
+
+                def crea(utility_id: int, via: str, **extra) -> dict:
+                    return svc.crea_cliente({
+                        "soggetto_id": soggetto_id, "utility_id": utility_id,
+                        "ba_categoria_cliente_id": categoria_id,
+                        "indirizzi": [{
+                            "tipo_indirizzo_codice_interno": "FATT", "indirizzo_libero": via,
+                            "stato_id": stato_id, "locality": "Prova", "postal_code": "AL1", **extra,
+                        }],
+                    })
+
+                # L'indirizzo che la fornitura usa: il suo, poi quello del ruolo.
+                def via(esito: dict) -> str:
+                    cur.execute(
+                        "SELECT i.indirizzo_libero FROM anagrafiche.indirizzi i"
+                        "  JOIN config.tipi_indirizzi ti ON ti.id = i.tipo_indirizzo_id"
+                        " WHERE i.soggetto_ruolo_id = %s AND ti.codice_interno = 'FATT'"
+                        "   AND (i.istanza_utility_id = %s OR i.istanza_utility_id IS NULL)"
+                        " ORDER BY i.istanza_utility_id NULLS LAST LIMIT 1",
+                        [esito["soggetto_ruolo_id"], esito["istanza_utility_id"]],
+                    )
+                    return cur.fetchone()[0]
+
+                def altre() -> list[int]:
+                    return sorted(r["cliente_id"] for r in svc.list_altre_forniture(soggetto_id))
+
+                # Mai cliente: niente da chiedere.
+                self.assertEqual(altre(), [])
+                a1 = crea(utilities[0], "Via Uno 1")
+                self.assertEqual(altre(), [a1["id"]])
+
+                # Un'altra azienda: la fornitura di A non c'e', e resta com'era.
+                apri_contesto_su(cur, operatore_b)
+                self.assertEqual(altre(), [])
+                b1 = crea(utilities[0], "Via Bi 1")
+                self.assertEqual(altre(), [b1["id"]])
+
+                # Una chiusa non si nomina e non si cambia: decide lo stato.
+                apri_contesto_su(cur, operatore_a)
+                # (Periodo passato: nello stesso, la chiave del cliente si ripete.)
+                cur.execute(
+                    "SELECT c.cliente_id, c.istanza_utility_id, c.soggetto_ruolo_id"
+                    "  FROM anagrafiche.fn_crea_cliente("
+                    "       p_soggetto_id := %s::uuid, p_utility_id := %s,"
+                    "       p_campi := jsonb_build_object("
+                    "           'stato_cliente_id', (SELECT id FROM config.stati_cliente WHERE codice_interno = 'CH'),"
+                    "           'data_attivazione', script.fn_data_operativa() - 60,"
+                    "           'data_chiusura', script.fn_data_operativa() - 30),"
+                    "       p_billing_account := jsonb_build_object('categoria_cliente_id', %s::bigint)) c",
+                    [soggetto_id, utilities[0], categoria_id],
+                )
+                chiusa = dict(zip(("id", "istanza_utility_id", "soggetto_ruolo_id"), cur.fetchone(), strict=True))
+                self.assertEqual(altre(), [a1["id"]])
+
+                # Il super amministratore in «Tutti gli emittenti» vede le tre
+                # forniture, ma nessuna e' dell'azienda della nascita (la
+                # predefinita); scelta A, la domanda e' sulle sole di A.
+                apri_super_admin_costruito(cur, etichetta="altre-forniture")
+                cur.execute("SET CONSTRAINTS ALL DEFERRED")
+                cur.execute("SELECT set_config('app.current_emittente_id', '', true)")
+                cur.execute(
+                    "SELECT count(*) FROM anagrafiche.vw_clienti_lista WHERE soggetto_id = %s::uuid",
+                    [soggetto_id],
+                )
+                self.assertEqual(cur.fetchone()[0], 3)
+                self.assertEqual(altre(), [])
+                cur.execute("SELECT set_config('app.current_emittente_id', %s, true)", [str(azienda_a)])
+                self.assertEqual(altre(), [a1["id"]])
+                cur.execute("SELECT set_config('app.current_emittente_id', '', true)")
+                apri_contesto_su(cur, operatore_a)
+
+                # «Solo per questa», il predefinito: le altre restano. La
+                # seconda utility si riusa sotto: il passo si annulla.
+                with self.assertRaises(Annulla), transaction.atomic():
+                    a2 = crea(utilities[1], "Via Due 2")
+                    self.assertEqual((via(a1), via(a2)), ("Via Uno 1", "Via Due 2"))
+                    raise Annulla
+
+                # «Per tutte»: la nuova e quella aperta, non la chiusa.
+                a2 = crea(utilities[1], "Via Tre 3", tutte_le_forniture=True)
+                self.assertEqual(
+                    (via(a1), via(a2), via(chiusa)), ("Via Tre 3", "Via Tre 3", "Via Uno 1"),
+                )
+                apri_contesto_su(cur, operatore_b)
+                self.assertEqual(via(b1), "Via Bi 1")
+                cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
                 raise Annulla
         except Annulla:
             pass

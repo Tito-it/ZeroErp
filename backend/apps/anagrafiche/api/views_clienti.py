@@ -22,14 +22,18 @@ from apps.core.api.payload_validators import (
     parse_list_params,
     qp_bool_optional,
     qp_int_optional,
+    qp_uuid_optional,
 )
 from apps.core.api.success_responses import success_response
 from apps.core.services.permissions_resolver import PermissionResolver
+from apps.anagrafiche.api.schema_indirizzo import campi_indirizzo_madre
+from apps.anagrafiche.error_codes import E_ANAG_VALIDAZIONE
 from apps.anagrafiche.oggetti_permesso import FIGLI_DELLA_NASCITA
 from apps.anagrafiche.services.clienti_service import ClientiService
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
 from apps.ui.services.lista_export_service import EXPORT_MAX_ROWS
-from apps.core.services.list_helpers import pagina_con_totale
+from apps.core.services.error_manager import ErrorManager
+from apps.core.services.list_helpers import collezione_completa, pagina_con_totale
 
 
 # =================================================================
@@ -94,6 +98,16 @@ class ClientiView(DomainAPIView):
             "modalita_pagamento_id": serializers.IntegerField(required=False),
             "ba_fatturazione_ordini": serializers.CharField(required=False),
             "ba_parent_account_id": serializers.IntegerField(required=False),
+            "indirizzi": serializers.ListField(required=False, child=inline_serializer(
+                name="ClienteCreateIndirizzo", fields=campi_indirizzo_madre(
+                    tutte_le_forniture=serializers.BooleanField(
+                        required=False,
+                        help_text="Se il soggetto e' gia' cliente: `true` scrive l'indirizzo su ogni "
+                                  "sua fornitura non chiusa con la stessa azienda; assente o `false`, "
+                                  "sulla sola fornitura nuova.",
+                    ),
+                ),
+            )),
         }),
         responses={200: inline_serializer(name="ClienteCreateResp", fields={"data": serializers.DictField()})},
     )
@@ -136,6 +150,31 @@ class ClientiFormDefaultsView(DomainAPIView):
     #        DEFAULT della colonna (vedi `ClientiService.form_defaults`).
     def get(self, request: Request) -> JsonResponse:
         return success_response(ClientiService().form_defaults())
+
+
+# =================================================================
+# Cliente nuovo: le forniture che il soggetto ha gia'
+# =================================================================
+
+class ClientiAltreFornitureView(DomainAPIView):
+    """GET delle forniture non chiuse che un soggetto ha gia' con l'azienda di lavoro."""
+    area_funzionale = "anagrafiche"
+    model_permission = ("anagrafiche", "cliente")
+
+    @extend_schema(
+        parameters=[OpenApiParameter(name="soggetto_id", type=str, required=True)],
+        responses={200: inline_serializer(name="ClienteAltreFornitureResp", fields={"data": serializers.DictField()})},
+    )
+    # Scopo: il form di un cliente nuovo chiede se l'indirizzo vale anche per
+    #        queste (vedi `ClientiRepository.list_altre_forniture`).
+    def get(self, request: Request) -> JsonResponse:
+        soggetto_id = qp_uuid_optional(request.query_params.get("soggetto_id"), "soggetto_id")
+        ErrorManager.require(
+            soggetto_id is not None, code=E_ANAG_VALIDAZIONE,
+            message="soggetto_id obbligatorio.", context={"field": "soggetto_id"},
+        )
+        assert soggetto_id is not None
+        return success_response(collezione_completa(ClientiService().list_altre_forniture(soggetto_id)))
 
 
 # =================================================================

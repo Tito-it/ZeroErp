@@ -25,7 +25,7 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 4) RuoloPickerDbTests.test_il_tipo_creato_si_spegne_col_motivo — lo stesso sul ruolo,
    `E_INDIRIZZO_RUOLO_TIPO_GIA_PRESENTE`
 5) RuoloPickerDbTests.test_il_tipo_di_ruolo_marca_gli_obbligatori — il picker del tipo di ruolo
-   segna obbligatori le righe obbligatorie della matrice (seed: contratto) e le ammette
+   segna obbligatori le righe obbligatorie della matrice (una la scrive il test) e le ammette
 6) RuoloPickerDbTests.test_codice_di_ruolo_sconosciuto — elenco vuoto, non «tutti ammessi»
 7) RuoloPickerDbTests.test_ruolo_inesistente — 404 `E_ANAG_NOT_FOUND`
 8) RuoloPickerDbTests.test_tipo_di_ruolo_inesistente — per id: elenco vuoto (Q-2)
@@ -45,6 +45,7 @@ import uuid
 
 from django.db import connection, transaction
 
+from apps.anagrafiche.tests.db._matrice_indirizzi import imposta_matrice
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import apri_contesto_operatore, apri_transazione_annullata, richiedi_db_provvisto
 
@@ -220,6 +221,8 @@ class RuoloPickerDbTests(_Mondo):
     def test_il_tipo_di_ruolo_marca_gli_obbligatori(self):
         from apps.core.db.lookup_repository import LookupRepository
 
+        # Il requisito lo scrive il test: il seed al fornitore non ne chiede.
+        imposta_matrice("ruolo", "FO", "FATT", True)
         with connection.cursor() as cur:
             cur.execute(
                 """
@@ -232,8 +235,7 @@ class RuoloPickerDbTests(_Mondo):
                 """
             )
             obbligatori = {r[0] for r in cur.fetchall()}
-        if not obbligatori:
-            self.skipTest("La matrice del ruolo FO non ha tipi obbligatori.")
+        self.assertIn("FATT", obbligatori)
         righe = LookupRepository().list_tipi_indirizzo_proponibili_tipo_ruolo("FO")
         self.assertEqual(obbligatori, {r["codice_interno"] for r in righe if r["obbligatorio"]})
         self.assertTrue(all(r["ammesso"] for r in righe if r["obbligatorio"]))

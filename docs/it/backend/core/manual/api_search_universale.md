@@ -73,7 +73,8 @@ Output JSONB `{tipo_ruolo, righe}` con struttura variabile per tipo ruolo. `tipo
 e' il `codice_interno` del tipo ruolo (`CL`, `FO`, ...). Tutti i tipi includono indirizzo e
 comune risolti con logica specifica:
 
-- **CL** (cliente): l'indirizzo dell'istanza; se manca, il primo fra residenza, sede legale e domicilio fiscale
+- **CL** (cliente): l'indirizzo fisico dell'istanza (`indirizzo_dettaglio_id`); se manca, il primo fra residenza,
+  sede legale e domicilio fiscale, del ruolo o del soggetto. Un indirizzo scritto sulla sola fornitura non compare
 - **FO** (fornitore): il primo fra sede operativa, residenza, sede legale e domicilio fiscale
 - **Generico**: il primo fra residenza, sede legale e domicilio fiscale
 
@@ -82,7 +83,7 @@ Campi di ogni riga per ramo:
 | Ramo | Campi |
 |---|---|
 | `CL` | `cliente_id`, `soggetto_ruolo_id`, `codice` (billing account), `istanza_codice`, `istanza_id`, `utility_id`, `utility_codice_interno`, `utility_codice`, `utility_descrizione`, `stato_cliente_id`, `stato_codice_interno`, `stato_descrizione`, `stato_macro`, `indirizzo`, `comune`, `data_attivazione`, `data_sospensione`, `data_riattivazione`, `data_chiusura` |
-| `FO` | `fornitore_id`, `soggetto_ruolo_id`, `codice`, `attivo`, `stato_descrizione` (`ATTIVO`/`INATTIVO`), `indirizzo`, `comune` |
+| `FO` | `fornitore_id`, `soggetto_ruolo_id`, `codice`, `emittente_soggetto_ruolo_id`, `emittente_ragione_sociale` (l'azienda della riga, a video nella colonna «Azienda»), `attivo`, `stato_descrizione` (`ATTIVO`/`INATTIVO`), `indirizzo`, `comune` |
 | altri | una riga con `soggetto_ruolo_id`, `soggetto_id`, `indirizzo`, `comune`; in piu' `entita_detail` a livello radice (da `fn_get_entita_ruolo_detail`) |
 
 **«Non c'e'» e lista vuota sono due risposte diverse** (contratto deciso da Tid il

@@ -20,6 +20,8 @@ Indice test eseguiti:
  7) test_reseller_post_errore_del_service — il rifiuto del verbo esce nell'envelope d'errore
  8) test_reseller_post_chiede_modifica — la POST del reseller chiede `change` sul cliente,
     come il PATCH, non `add` (/verifica 2026-12-19); il picker chiede `view`
+ 9) test_altre_forniture_envelope_e_soggetto_obbligatorio — GET altre-forniture: collezione
+    intera; senza soggetto, o con un uuid non valido, 400 (2026-12-27)
 """
 
 import json
@@ -89,6 +91,24 @@ class TestClientiPatchApi(JwtMockedApiTest):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["data"], {"garanzia_tipo": "F"})
         mock_svc_cls.return_value.get_cliente.assert_not_called()
+
+    @patch(_AUTH, return_value=(Mock(), None))
+    @patch(_SVC)
+    def test_altre_forniture_envelope_e_soggetto_obbligatorio(self, mock_svc_cls, _auth):
+        """GET /anagrafiche/clienti/altre-forniture/ — la collezione, e il soggetto richiesto."""
+        url = "/api/v1/anagrafiche/clienti/altre-forniture/"
+        soggetto = "7b1f0c1e-3c55-4a8e-9a55-0a4c5a1d2e3f"
+        righe = [{"cliente_id": 7, "utility_descrizione": "Gas"}]
+        leggi = mock_svc_cls.return_value.list_altre_forniture
+        leggi.return_value = righe
+        resp = self.client.get(url, {"soggetto_id": soggetto})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["data"], {"count": 1, "results": righe})
+        leggi.assert_called_once_with(soggetto)
+        for parametri in ({}, {"soggetto_id": ""}, {"soggetto_id": "abc"}):
+            with self.subTest(parametri=parametri):
+                self.assertEqual(self.client.get(url, parametri).status_code, 400)
+        leggi.assert_called_once()
 
     @patch(_AUTH, return_value=(Mock(), None))
     @patch(_SVC)

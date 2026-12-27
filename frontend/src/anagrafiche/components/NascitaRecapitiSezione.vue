@@ -47,12 +47,15 @@ const { t } = useI18n()
   <Message v-if="props.nascita.ruoloGiaPresente.value" severity="info" :closable="false">
     {{ t('anagrafiche.nascita.recapiti_comuni') }}
   </Message>
+  <!-- Quello che chi monta chiede sull'indirizzo prima di scriverlo (il
+       cliente: se vale anche per le altre forniture). -->
+  <slot name="prima-indirizzo" />
   <!-- ⚠️ `.value`: `legameIndirizzo` e' un `computed` DENTRO la prop
        `nascita`, e il template non spacchetta i ref annidati. Senza, il form
        riceveva le chiavi del ref e la sezione indirizzi spariva (fino al
        2026-12-01; spec di questo componente). -->
   <IndirizzoSoggettoForm
-    v-else
+    v-if="!props.nascita.ruoloGiaPresente.value"
     v-bind="props.nascita.legameIndirizzo.value"
     :campi-errati="props.campiErrati"
   />
