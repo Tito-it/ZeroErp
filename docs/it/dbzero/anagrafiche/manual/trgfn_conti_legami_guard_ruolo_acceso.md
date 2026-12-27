@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_conti_legami_guard_ruolo_acceso`
 
-> **Ultimo aggiornamento**: 29 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,7 +37,9 @@ cambia (`E_CONTO_LEGAME_IMMUTABILE`). L'acceso lo legge da `anagrafiche.vw_sogge
   sempre, anche coi legami chiusi.
 * Un ruolo che non esiste lo rifiuta la chiave esterna, col suo messaggio.
 
-Gira coi permessi di chi scrive: le tabelle lette dalla vista non hanno la row level security.
+È `SECURITY DEFINER`: il fornitore e il reseller hanno una riga per azienda sotto row level security, e coi permessi di
+chi scrive il ruolo acceso solo presso un'altra azienda sembrerebbe spento. I conti sono del ruolo, comuni a tutte le
+aziende: basta che il ruolo sia acceso presso una.
 
 ---
 
@@ -53,6 +55,8 @@ Gira coi permessi di chi scrive: le tabelle lette dalla vista non hanno la row l
 * `db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql` — il legame su un vettore spento e su un ruolo vettore senza
   vettore è rifiutato; su un vettore acceso, un ruolo senza specializzazione e un'azienda ritirata nasce; il vettore
   col legame si spegne, e il legame resta modificabile.
+* `db/pgtap/anagrafiche/test-fornitore-per-azienda-v1.sql` — il conto si lega al ruolo del fornitore acceso solo presso
+  un'altra azienda.
 
 ---
 

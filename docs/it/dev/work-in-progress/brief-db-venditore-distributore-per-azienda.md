@@ -1,6 +1,9 @@
-# Brief DB — Fornitore, venditore e distributore: una riga per azienda
+# Brief DB — Venditore e distributore: una riga per azienda
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-21
+> **Aperto il** 2026-12-21 · **Ultima revisione:** 2026-12-27 (Tid: il fornitore esce in un brief suo; questo si
+> rinomina e tiene venditore e distributore)
+
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: Tid**, quando vuole aprire lo sviluppo. **Aperto, non iniziato.**
 
@@ -14,37 +17,32 @@
 | 6 | team BE/FE | La richiesta al BE | — | 5 |
 | 7 | sessione DB | Archiviazione in `work-done/` | — | 6 |
 
-**Decisioni aperte di Tid:** quelle del §4, dopo l'analisi. **Da committare:** niente.
+**Decisioni aperte di Tid:** quelle del §4, dopo l'analisi. **Da committare:** la divisione del brief (2026-12-27).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-21. **A chi:** Tid e team DB.
 > **Origine:** il residuo di [brief-db-reseller](../work-done/2026/brief-db-reseller.md), chiuso il 2026-12-21. D-R-27 e
-> D-R-28 (Tid, 2026-12-19) rimandano questi tre ruoli «al momento opportuno», in un brief nuovo (§7.5 di quel brief).
-> **Brief vicini verificati** (2026-12-21):
+> D-R-28 (Tid, 2026-12-19) rimandano questi ruoli «al momento opportuno», in un brief nuovo (§7.5 di quel brief).
+> ⚠️ **Fino al 2026-12-27 questo brief si chiamava `brief-db-fornitore-venditore-distributore-per-azienda`** e
+> comprendeva il fornitore. Tid lo ha diviso: il fornitore, con D-R-27, D-R-21, D-R-23 e le vecchie Q-2 e Q-3, è in
+> [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md), e si fa per primo.
+> **Brief vicini verificati** (2026-12-21; riletti il 2026-12-27):
 >
+> * [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md): il terzo ruolo di D-R-16. Stesso modello,
+>   oggetti diversi; chi parte per secondo ricopia anche da lì.
 > * [analisi-ruolo-agente](analisi-ruolo-agente.md): l'agente sull'ordine di vendita, cioè il ruolo venditore. È
 >   complementare: lì si decide come si gestisce un agente, qui di quale azienda è. Se fondere i due lavori lo decide Tid (Q-1).
-> * [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md): i documenti d'acquisto, che
->   nominano il fornitore. Il guard sul documento è un requisito di quel cantiere (D-R-21).
 > * [sviluppare-privacy-gdpr](sviluppare-privacy-gdpr.md) P-14: conta sui ruoli per azienda, che oggi sono il cliente e il reseller.
 >
-> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti` su `anagrafiche.fornitori`, `anagrafiche.soggetti_ruoli`,
-> `config.tipi_ruoli`, `vendite.ordini`, 2026-12-21): otto guide (`automazione-db`, `soggetti-e-ruoli-anagrafici`,
-> `architettura-multi-face-auth`, `fatturazione`, `generazione-cliente`, `gestione-dei-contatti`, `gestione-ordini`,
-> `risorse-umane-e-accessi`) e due note (`_guard-di-ruolo`, `_soggetto-acceso`). ⚠️ Trovate, non ancora lette: l'esito
-> di ciascuna si scrive all'analisi (passo 2), rilanciando lo script.
+> **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 2026-12-21, quando il perimetro comprendeva il
+> fornitore): otto guide e due note. ⚠️ Trovate, non lette, e il perimetro è cambiato: lo script si rilancia
+> all'analisi (passo 2) su `anagrafiche.soggetti_ruoli`, `config.tipi_ruoli`, `vendite.ordini`, e lì si scrive l'esito
+> di ciascuna.
 
 ## 1. Le decisioni già prese (Tid, 2026-12-19)
 
-* **D-R-16** — fornitore (`FO`), venditore (`VE`) e distributore (`DI`) sono ruoli per azienda, come il reseller. Non
+* **D-R-16** — venditore (`VE`) e distributore (`DI`) sono ruoli per azienda, come il reseller e il fornitore. Non
   lo sono vettore, PSP, istituto di credito e cliente (l'azienda del cliente è quella del billing account, D-R-13).
-* **D-R-27 (a)** — anche il fornitore è una riga per azienda: codice, condizioni di pagamento, rating, stato e
-  qualifica sono di quell'azienda.
 * **D-R-28 (c)** — venditore e distributore, che oggi non hanno una specializzazione, ne prendono una per azienda.
-* **D-R-21** — il guard «il fornitore è dell'azienda del documento» è un requisito del cantiere acquisti, che prima deve
-  dare l'azienda ai suoi documenti. La veste `FORNITORE_PORTALE` resta com'è.
-* **D-R-23** — quattro viste passano a `security_invoker`: `anagrafiche.vw_fornitori_dettaglio`,
-  `vw_soggetti_ruoli_dettaglio`, `vw_conti_bancari_per_ruolo`, `vw_indirizzi_resolved_base`. ⚠️ Decisa quando la policy
-  doveva stare su `soggetti_ruoli`: all'analisi si rilegge quali servono ancora.
 
 ⛔ **Decisioni cadute, da non riprendere:** il collegamento generico ruolo–azienda, il flag su `config.tipi_ruoli` e la
 policy su `soggetti_ruoli` (D-R-10, D-R-11, D-R-12, D-R-17, D-R-18, D-R-20, D-R-24) cadono con D-R-25. L'azienda sta
@@ -62,20 +60,24 @@ tutte le aziende.
 
 | Tipo | Specializzazione | Chi lo nomina |
 | --- | --- | --- |
-| `FO` | `anagrafiche.fornitori`, senza row security | `acquisti.ordini.soggetto_ruolo_id`, `acquisti.ddt.mittente_soggetto_ruolo_id`; il conto del ruolo; la veste `FORNITORE_PORTALE`; `fn_check_fornitore_attivo`, `fn_guard_fornitore_attivo` |
 | `VE` | nessuna | `vendite.ordini.agente_soggetto_ruolo_id` (l'agente) e `vendite.vw_ordini_lista` |
 | `DI` | nessuna | nessuno |
 
 * `VE` e `DI` non hanno una madre: nascono da `script.fn_get_or_create_soggetto_ruolo`.
 * **Un difetto di oggi:** nessun guard dice che l'agente dell'ordine è un ruolo `VE`: passa qualunque ruolo (§7.5 di quel
-  brief, buco 6). Il guard sull'ordine controlla il tipo e l'azienda insieme.
-* **I guard del soggetto** censiti nel §7.5 di quel brief (buco 5) si rileggono: `fornitori`, una volta sotto policy, è
-  letta anche da loro.
+  brief, buco 6). Il guard sull'ordine controlla il tipo e l'azienda insieme. Il controllo sul solo **tipo** non
+  dipende dalla specializzazione: si può chiudere prima, come correzione a sé, se Tid lo chiede.
+* **Il venditore non si gestisce**: non c'è modo di creare, scegliere o validare un agente
+  ([analisi-ruolo-agente](analisi-ruolo-agente.md) §0). Una riga per azienda senza quella gestione è una tabella che
+  nessuno scrive: pesa su Q-1.
+* **Il distributore non ha lettori.** La specializzazione è decisa (D-R-28); quando costruirla è la Q-5.
 
 ## 4. Le domande per l'analisi
 
+I numeri restano quelli del brief d'origine. Q-2 e Q-3 riguardavano il fornitore e sono passate al suo brief (Q-F1,
+Q-F2).
+
 * **Q-1** — Il venditore si fa qui o insieme ad [analisi-ruolo-agente](analisi-ruolo-agente.md)?
-* **Q-2** — I documenti d'acquisto puntano al ruolo o alla riga del fornitore, come il billing account col reseller
-  (`reseller_id`)? Si decide col cantiere acquisti.
-* **Q-3** — I fornitori già nati: a quale azienda vanno?
 * **Q-4** — Quali campi ha la specializzazione di venditore e distributore, oltre a codice, azienda, attivo e ritiro?
+* **Q-5** (2026-12-27) — Il distributore si costruisce insieme al venditore, o quando nasce il primo oggetto che lo
+  nomina?

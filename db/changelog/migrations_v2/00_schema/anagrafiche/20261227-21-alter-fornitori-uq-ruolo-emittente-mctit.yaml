@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN FORNITORE PER RUOLO E AZIENDA
+#   Brief: brief-db-fornitore-per-azienda §7.2 (D-R-27 di Tid, 2026-12-19).
+#
+# uq_fornitori_soggetto_ruolo_id (una riga per ruolo) diventa
+#   uq_fornitori_ruolo_emittente (una riga per ruolo e azienda). La seconda riga per la
+#   stessa azienda esce dal vincolo, che il backend traduce per nome: il nome nuovo e'
+#   nella richiesta al BE (§7.3).
+# Il codice resta unico in assoluto, uno per riga (uq_fornitori_codice, D-F-3).
+# Nessuna FK punta a fornitori(soggetto_ruolo_id): i documenti d'acquisto punteranno
+#   alla riga (D-F-1).
+#
+# Rollback: torna l'unicita' per ruolo (fallisce, com'e' giusto, se un ruolo ha gia'
+#   due righe).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261227-21-alter-fornitori-uq-ruolo-emittente-mctit.yaml
+
+  - changeSet:
+      id: 20261227-21-alter-fornitori-uq-ruolo-emittente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fornitori: uq_fornitori_soggetto_ruolo_id lascia il posto a
+        uq_fornitori_ruolo_emittente (soggetto_ruolo_id, emittente_soggetto_ruolo_id). Brief: brief-
+        db-fornitore-per-azienda §7.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.fornitori
+                DROP CONSTRAINT uq_fornitori_soggetto_ruolo_id;
+
+              ALTER TABLE anagrafiche.fornitori
+                ADD CONSTRAINT uq_fornitori_ruolo_emittente
+                    UNIQUE (soggetto_ruolo_id, emittente_soggetto_ruolo_id);
+
+              COMMENT ON CONSTRAINT uq_fornitori_ruolo_emittente ON anagrafiche.fornitori IS
+                'Un fornitore per ruolo FO e azienda: lo stesso soggetto ha una riga per ogni azienda che compra da lui.';
+
+              COMMENT ON COLUMN anagrafiche.fornitori.soggetto_ruolo_id IS
+                'Il ruolo FO del soggetto, lo stesso per tutte le aziende che comprano da lui: una riga per ruolo e azienda (uq_fornitori_ruolo_emittente). Non si cambia: E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE.';
+
+              COMMENT ON COLUMN anagrafiche.fornitori.codice IS
+                'Il codice del fornitore presso la sua azienda: unico fra i fornitori di tutte le aziende (uq_fornitori_codice). Se manca lo genera il database da config.sistema_codici. Non si cambia: E_CODICE_NON_MODIFICABILE.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.fornitori
+                DROP CONSTRAINT IF EXISTS uq_fornitori_ruolo_emittente;
+              ALTER TABLE anagrafiche.fornitori
+                ADD CONSTRAINT uq_fornitori_soggetto_ruolo_id UNIQUE (soggetto_ruolo_id);
+              COMMENT ON CONSTRAINT uq_fornitori_soggetto_ruolo_id ON anagrafiche.fornitori IS
+                'Un fornitore per ogni soggetto_ruolo.';
+              COMMENT ON COLUMN anagrafiche.fornitori.soggetto_ruolo_id IS
+                'Il ruolo FO del soggetto, uno per fornitore. Non si cambia: E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE.';
+              COMMENT ON COLUMN anagrafiche.fornitori.codice IS
+                'Codice interno fornitore (univoco)';

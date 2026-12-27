@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_check_fornitore_attivo`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -35,8 +35,9 @@ ordini rispondono tutti falso, senza dire quale dei motivi.
 
 ### Chi la usa
 
-Nessun oggetto del database la chiama: è a disposizione di chi scrive i flussi del ciclo passivo. Gira coi
-permessi di chi la chiama; i fornitori non hanno visibilità per azienda.
+Nessun oggetto del database la chiama: è a disposizione di chi scrive i flussi del ciclo passivo. Prende la riga del fornitore, cioè
+il fornitore di un'azienda. Gira coi permessi di chi la chiama, sotto la visibilità per azienda dei fornitori: per il
+fornitore di un'azienda che chi chiama non vede risponde falso.
 
 ---
 

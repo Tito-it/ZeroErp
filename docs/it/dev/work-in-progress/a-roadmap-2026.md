@@ -64,7 +64,8 @@ prendere impegni.
 - **La privacy è la più lunga e la più rischiosa.** Il suo lotto 2 (anonimizzazione su storico, audit e
   righe temporali; cessazione per emittente) poggia sui ruoli per azienda, che per fornitore, venditore e
   distributore non ci sono ancora
-  ([brief](brief-db-fornitore-venditore-distributore-per-azienda.md), non iniziato).
+  (due brief, divisi il 2026-12-27: [il fornitore](brief-db-fornitore-per-azienda.md), col giro DB
+  applicato, e [venditore e distributore](brief-db-venditore-distributore-per-azienda.md), non iniziato).
 
 ## 4. I tre passi
 

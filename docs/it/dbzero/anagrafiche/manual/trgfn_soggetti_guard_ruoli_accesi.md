@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_ruoli_accesi`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,7 @@
 >
 > * [anagrafiche.soggetti](/dbzero/anagrafiche/tabelle/soggetti) — la tabella su cui è montato, e il suo `attivo`
 > * [config.tipi_ruoli](/dbzero/config/tabelle/tipi_ruoli) — i nomi dei ruoli nella frase
-> * [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — il ruolo per azienda, sotto row level security
+> * [anagrafiche.fornitori](/dbzero/anagrafiche/tabelle/fornitori), [anagrafiche.resellers](/dbzero/anagrafiche/tabelle/resellers) — i ruoli con una riga per azienda, sotto row level security
 >
 > Approfondimento viste:
 >
@@ -16,6 +16,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [anagrafiche.fn_ruolo_per_azienda_visibile_a_chi_agisce](/dbzero/anagrafiche/funzioni/fn_ruolo_per_azienda_visibile_a_chi_agisce) — se la frase può nominare il fornitore o il reseller
 > * [anagrafiche.trgfn_specializzazione_guard_soggetto_acceso](/dbzero/anagrafiche/funzioni/trgfn_specializzazione_guard_soggetto_acceso) — l'altro lato della regola
 > * [dbops.trgfn_prevent_deactivate_if_children](/dbzero/dbops/funzioni/trgfn_prevent_deactivate_if_children) — gli altri blocchi dello spegnimento
 >
@@ -44,10 +45,10 @@ legge il soggetto: mentre il soggetto si spegne, la risposta sui ruoli non cambi
 
 ### ⚠️ Vede i ruoli di tutte le aziende
 
-La funzione è `SECURITY DEFINER`. La vista dei ruoli gira coi permessi di chi la legge, e il reseller è una riga
-per azienda sotto row level security: l'operatore di un'azienda non vede il reseller acceso dell'altra sullo
-stesso soggetto. Con i permessi di chi spegne, il ruolo gli risulterebbe spento e il soggetto si spegnerebbe
-sotto il reseller dell'altra azienda. Il guard legge come il proprietario, che la policy non filtra: il soggetto
+La funzione è `SECURITY DEFINER`. La vista dei ruoli gira coi permessi di chi la legge, e il fornitore e il
+reseller hanno una riga per azienda sotto row level security: l'operatore di un'azienda non vede quelli accesi
+dell'altra sullo stesso soggetto. Con i permessi di chi spegne, il ruolo gli risulterebbe spento e il soggetto si spegnerebbe
+sotto il fornitore o il reseller dell'altra azienda. Il guard legge come il proprietario, che la policy non filtra: il soggetto
 è di tutte le aziende, e il suo spegnimento le guarda tutte.
 
 ---
@@ -57,7 +58,7 @@ sotto il reseller dell'altra azienda. Il guard legge come il proprietario, che l
 Il rifiuto porta il numero dei ruoli accesi e i loro nomi, in ordine e senza ripetizioni: chi spegne sa quale
 ruolo spegnere prima. Il campo nel contesto è `attivo`.
 
-Contano solo i ruoli che chi spegne vede: non il cliente di un'altra azienda, né il reseller acceso solo presso altre. Quando
+Contano solo i ruoli che chi spegne vede: non il cliente di un'altra azienda, né il fornitore o il reseller acceso solo presso altre. Quando
 restano accesi solo quelli, lo spegnimento si ferma lo stesso, ma il motivo passa da
 [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): un operatore legge `E_MODIFICA_RISERVATA_AMMINISTRATORE`, il SUPER_ADMIN e un processo il motivo completo.
 

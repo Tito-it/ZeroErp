@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL FORNITORE LO VEDE L'OPERATORE DELLA SUA AZIENDA, E IL FORNITORE STESSO
+#   Brief: brief-db-fornitore-per-azienda §7.2 (D-R-27 di Tid, 2026-12-19; D-F-4 del 2026-12-27).
+#
+# anagrafiche.fornitori entra in row level security, con due policy:
+#   - rls_fornitori_ef_whitelist: la veste OPERATORE legge e scrive le righe delle
+#     aziende del suo perimetro, nella forma di anagrafiche.resellers;
+#   - rls_fornitori_self_ownership: la veste FORNITORE_PORTALE legge, e non scrive,
+#     tutte le righe del proprio ruolo. La veste non ha un'azienda (D-R-21): il
+#     fornitore di due aziende le vede tutte e due (D-F-4). E' la forma delle policy
+#     di acquisti.ordini e acquisti.ddt.
+# Nessun'altra veste lo vede. Il proprietario non e' filtrato e FORCE resta spento
+#   (linee guida SQL §10.5): i guard DEFINER vedono tutte le righe.
+# Lo storico passa al modo SR sulla stessa colonna (storico_scope_policy.csv).
+#
+# Rollback: la RLS si spegne e le policy si tolgono.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261227-22-enable-rls-fornitori-mctit.yaml
+
+  - changeSet:
+      id: 20261227-22-enable-rls-fornitori
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.fornitori in row level security: la riga la vede e la scrive l'operatore della sua
+        azienda (rls_fornitori_ef_whitelist), la legge il fornitore dal portale
+        (rls_fornitori_self_ownership). Brief: brief-db-fornitore-per-azienda §7.2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid = 'anagrafiche.fornitori'::regclass
+                 AND c.relrowsecurity;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_fornitori_ef_whitelist ON anagrafiche.fornitori
+                  FOR ALL
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.fornitori.rls_fornitori_ef_whitelist'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.fornitori.rls_fornitori_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id))
+                  WITH CHECK (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.fornitori.rls_fornitori_ef_whitelist'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('anagrafiche.fornitori.rls_fornitori_ef_whitelist'::text))),
+                              emittente_soggetto_ruolo_id));
+
+              CREATE POLICY rls_fornitori_self_ownership ON anagrafiche.fornitori
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.fornitori.rls_fornitori_self_ownership'::text) = 'FORNITORE_PORTALE'::config.ruolo_applicativo)
+                      AND script.fn_scope_sr_perimetro(
+                              (SELECT script.fn_get_identita_sr_perimetro(
+                                          script.fn_identita_di_sessione('anagrafiche.fornitori.rls_fornitori_self_ownership'::text),
+                                          ARRAY['FORNITORE_PORTALE'::config.ruolo_applicativo])),
+                              soggetto_ruolo_id));
+
+              ALTER TABLE anagrafiche.fornitori ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_fornitori_ef_whitelist ON anagrafiche.fornitori IS
+                  'Il fornitore e'' di un''azienda: la sessione OPERATORE lo vede e lo scrive se l''azienda della riga '
+                  '(emittente_soggetto_ruolo_id) e'' nel suo perimetro (script.fn_get_emittenti_scope_sr_ids, calcolato '
+                  'una volta per istruzione; il SUPER_ADMIN le ha tutte, l''azienda di lavoro le restringe).';
+
+              COMMENT ON POLICY rls_fornitori_self_ownership ON anagrafiche.fornitori IS
+                  'Il fornitore che entra dal portale (veste FORNITORE_PORTALE utilizzabile) legge tutte le righe del suo ruolo, '
+                  'una per ogni azienda che compra da lui: la veste non ha un''azienda. Sola lettura.';
+
+              COMMENT ON TABLE anagrafiche.fornitori IS
+                  'Il fornitore: la specializzazione del ruolo FO di un soggetto per un''azienda. Lo stesso soggetto ha una riga per ogni azienda che compra da lui (uq_fornitori_ruolo_emittente). Porta il codice (unico; se manca lo genera il database), lo stato operativo (stato_fornitore_id, config.stati_fornitore), la base commerciale (valuta, modalita'' e termine di pagamento), la ritenuta d''acconto, il regime fiscale e la qualifica (rating, scadenza): sono tutti di quell''azienda. Split payment e instradamento FE sono del soggetto; contatti, indirizzi e conti sono del ruolo, comuni a tutte le aziende. Ne'' il soggetto del ruolo (E_SPECIALIZZAZIONE_SOGGETTO_IMMUTABILE) ne'' l''azienda (E_COLONNA_NON_MODIFICABILE) cambiano. La vede e la scrive l''operatore della sua azienda (rls_fornitori_ef_whitelist); il fornitore, dal portale, legge le sue (rls_fornitori_self_ownership). Nasce da anagrafiche.fn_crea_fornitore, per l''azienda di chi la crea.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.fornitori DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_fornitori_self_ownership ON anagrafiche.fornitori;
+              DROP POLICY IF EXISTS rls_fornitori_ef_whitelist ON anagrafiche.fornitori;
+              COMMENT ON TABLE anagrafiche.fornitori IS
+                  'Il fornitore: la specializzazione del ruolo FO di un soggetto, una per ruolo (uq_fornitori_soggetto_ruolo_id). Porta il codice (unico; se manca lo genera il database), lo stato operativo (stato_fornitore_id, config.stati_fornitore), la base commerciale (valuta, modalita'' e termine di pagamento), la ritenuta d''acconto, il regime fiscale e la qualifica (rating, scadenza). Split payment e instradamento FE sono del soggetto. Nasce da anagrafiche.fn_crea_fornitore.';

@@ -43,8 +43,8 @@ BEGIN
     --   - la vista non legge il soggetto: la risposta non cambia mentre il
     --     soggetto si spegne;
     --   - un ruolo acceso: E_SOGGETTO_RUOLI_ACCESI, coi ruoli nella frase;
-    --   - il cliente di un'altra azienda, o il reseller acceso solo presso
-    --     altre, ferma lo stesso, ma chi non lo vede non legge quale.
+    --   - il cliente di un'altra azienda, o il reseller o il fornitore
+    --     acceso solo presso altre, ferma lo stesso, ma chi non lo vede non legge quale.
     --   Il trigger scatta solo da acceso a spento (WHEN del montaggio).
     -- =========================================================
     -- Prima i ruoli che chi agisce vede; se restano accesi solo altri,
@@ -55,16 +55,8 @@ BEGIN
            string_agg(DISTINCT x.nome, ', ' ORDER BY x.nome) FILTER (WHERE NOT x.visibile)
       INTO v_n, v_ruoli, v_fuori_n, v_fuori_ruoli
       FROM (SELECT tr.descrizione AS nome,
-                   CASE WHEN st.codice_interno = 'RE' THEN
-                            script.fn_ruolo_applicativo_di_sessione(v_chi) IS NULL
-                            OR EXISTS (
-                                SELECT 1
-                                  FROM anagrafiche.resellers r
-                                 WHERE r.soggetto_ruolo_id = st.soggetto_ruolo_id
-                                   AND r.attivo
-                                   AND script.fn_scope_ef_via(
-                                           script.fn_utente_di_sessione(v_chi),
-                                           'soggetto_ruolo', r.emittente_soggetto_ruolo_id))
+                   CASE WHEN st.codice_interno IN ('FO', 'RE') THEN
+                            anagrafiche.fn_ruolo_per_azienda_visibile_a_chi_agisce(st.soggetto_ruolo_id)
                         ELSE script.fn_ruolo_visibile_a_chi_agisce(st.soggetto_ruolo_id)
                    END AS visibile
               FROM anagrafiche.vw_soggetti_ruoli_stato st
@@ -98,7 +90,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
-IS 'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il reseller ne ha una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli fra quelli che chi agisce vede. Quando restano accesi solo ruoli che non vede (il cliente di un''altra azienda, il reseller acceso solo presso altre) il motivo passa da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller chi spegne il soggetto non vedrebbe il reseller acceso di un''altra azienda.';
+IS 'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il fornitore e il reseller ne hanno una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli fra quelli che chi agisce vede. Quando restano accesi solo ruoli che non vede (il cliente di un''altra azienda, il reseller o il fornitore acceso solo presso altre) il motivo passa da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller e del fornitore chi spegne il soggetto non vedrebbe quelli accesi di un''altra azienda.';
 ```
 
 </div>

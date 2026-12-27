@@ -102,7 +102,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_guard_fornitore_attivo(p_fornitore_id bigint)
-IS 'Guard fail-fast: verifica che il fornitore sia attivo e il suo stato operativo non blocchi ordini/DDT. Raise via fn_log_and_raise_error se non valido.';
+IS 'Verifica che il fornitore (la riga di un''azienda) sia attivo e che il suo stato non blocchi gli ordini; altrimenti solleva, un codice per motivo: E_FORNITORE_ID_INVALIDO, E_FORNITORE_NON_TROVATO, E_FORNITORE_NON_ATTIVO, E_FORNITORE_BLOCCATO. INVOKER: legge sotto la row level security di anagrafiche.fornitori, e per il fornitore di un''azienda che chi chiama non vede solleva E_FORNITORE_NON_TROVATO.';
 ```
 
 </div>
