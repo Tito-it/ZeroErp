@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.fn_chiudi_legame_distinta`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -78,6 +78,13 @@ L'ordine dei passi:
 5. I prezzi, poi il legame. I guard della distinta parlano come sempre (fine già passata, fine prima di ieri).
 
 Un legame **senza prezzi** da toccare chiede solo il permesso sul catalogo, e nessuna conferma.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio il kit che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

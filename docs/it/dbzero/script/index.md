@@ -356,6 +356,8 @@ search:
 - [fn_scope_note_cliente_perimetro](funzioni/fn_scope_note_cliente_perimetro.md) — Lo smistatore delle note di vendita per la veste `CLIENTE`: la nota è appesa a un documento di un conto della veste che guarda?
 - [fn_scope_note_ef_perimetro](funzioni/fn_scope_note_ef_perimetro.md) — Lo smistatore delle note di vendita per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
 - [fn_scope_note_magazzino_ef_perimetro](funzioni/fn_scope_note_magazzino_ef_perimetro.md) — Lo smistatore delle note di magazzino per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
+- [fn_scope_pratica_riservata](funzioni/fn_scope_pratica_riservata.md) — La regola di chi vede una pratica riservata: chi l'ha aperta e il `SUPER_ADMIN`. Una pratica non riservata passa sempre. La usano le policy di `pratiche.pratiche`, accanto a quella dell'azienda: tolgono righe, non ne aggiungono.
+- [fn_scope_pratica_riservata_via](funzioni/fn_scope_pratica_riservata_via.md) — La regola di `script.fn_scope_pratica_riservata` per una riga che appartiene a una pratica: note, allegati, giornale, sospensioni, flussi, e le loro copie di storico. La pratica la trova lei, dalla chiave.
 - [fn_scope_ruolo_perimetro](funzioni/fn_scope_ruolo_perimetro.md)
 - [fn_scope_sr_perimetro](funzioni/fn_scope_sr_perimetro.md) — Il confronto delle policy del fornitore: il soggetto della riga è quello della veste che guarda?
 - [fn_scrivi_riga_da_jsonb](funzioni/fn_scrivi_riga_da_jsonb.md) — Scrive una riga di una tabella con le sole colonne presenti nei dati ricevuti come oggetto: le altre restano al loro default in inserimento, o com'erano in modifica.

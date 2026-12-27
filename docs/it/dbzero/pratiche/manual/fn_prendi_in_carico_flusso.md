@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_prendi_in_carico_flusso`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -69,6 +69,10 @@ prendere.
 livello competenza, il B al livello reparto. ⚠️ Il caso C nella coda è più stretto: il lavoro libero lo
 propone solo all'operatore della pratica, mentre la presa in carico lo ammette per chiunque.
 
+⛔ **Uno step può chiedere un profilo.** Oltre alla policy, se lo step dichiara un profilo
+(`pratiche.template_flussi.profilo_richiesto`) lo ha in carico solo chi ce l'ha. Non lo controlla questa funzione, ma
+`pratiche.trgfn_flussi_guard_profilo_richiesto` sulla riga del flusso, che vale anche per l'assegnazione fatta da un altro.
+
 Il reparto scritto sulla riga di competenza non entra nella decisione: conta la coppia template e
 operatore.
 
@@ -98,6 +102,7 @@ l'interfaccia.
 * `E_FLUSSI_GIA_ASSEGNATO` — il flusso è già di un altro operatore.
 * `E_FLUSSI_COMPETENZA_MANCANTE` — casi A e D, operatore senza competenza attiva.
 * `E_FLUSSI_PRESA_NON_ELIGIBILE` — caso B, operatore fuori dal reparto del flusso.
+* `E_FLUSSI_PROFILO_RICHIESTO` — lo step chiede un profilo che l'operatore non ha.
 * `E_QUERY_FAILED` — l'assegnazione non ha aggiornato esattamente una riga.
 
 ---

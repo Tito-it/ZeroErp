@@ -1,0 +1,330 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA CODA DI LAVORO NON PROPONE UNO STEP CHE L'OPERATORE NON PUO' PRENDERE
+#   Brief: brief-db-richiesta-all-amministratore §7.6 (Q-RA-9 di Tid, 2026-12-27).
+#
+# Uno step puo' chiedere un profilo (pratiche.template_flussi.profilo_richiesto), e il guard
+# sull'assegnatario (20261227-42) rifiuta chi non ce l'ha. Su una pratica non riservata la coda
+# lo proponeva lo stesso, per competenza, reparto o pratica in carico. Ora legge la stessa
+# check del guard. Un flusso gia' assegnato resta in coda: e' lavoro di chi ce l'ha.
+# Corpo di partenza: il vivo (20261227-17). Cambia una condizione del WHERE; firma, colonne,
+# ordine e proprieta' invariati, quindi CREATE OR REPLACE.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-59-update-fn-coda-lavoro-operatore-profilo-richiesto-mctit.yaml
+
+  - changeSet:
+      id: 20261227-59-update-fn-coda-lavoro-operatore-profilo-richiesto
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        fn_coda_lavoro_operatore: fuori dalla coda gli step che chiedono un profilo che l'operatore non
+        ha. Brief: brief-db-richiesta-all-amministratore §7.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.fn_coda_lavoro_operatore(
+                  p_risorsa_umana_id     anagrafiche.risorse_umane.id%TYPE,
+                  p_emittente_fiscale_id anagrafiche.emittenti_fiscali.id%TYPE
+              )
+              RETURNS TABLE (
+                  -- Calcolato: il livello della coda, nessuna colonna di cui sia il riflesso.
+                  livello                     TEXT,
+                  flusso_id                   pratiche.flussi.id%TYPE,
+                  pratica_id                  pratiche.pratiche.id%TYPE,
+                  pratica_codice              pratiche.pratiche.codice%TYPE,
+                  pratica_descrizione         pratiche.pratiche.descrizione%TYPE,
+                  priorita_codice             config.priorita_pratiche.codice_interno%TYPE,
+                  tipo_prestazione_codice     pratiche.tipi_prestazione.codice%TYPE,
+                  template_flusso_codice      pratiche.template_flussi.codice%TYPE,
+                  template_flusso_desc        pratiche.template_flussi.descrizione%TYPE,
+                  stato_flusso_codice_interno config.stati_flussi_pratiche.codice_interno%TYPE,
+                  stato_flusso_codice         config.stati_flussi_pratiche.codice%TYPE,
+                  stato_flusso_descrizione    config.stati_flussi_pratiche.descrizione%TYPE,
+                  sequenza                    pratiche.flussi.sequenza%TYPE,
+                  data_scadenza               pratiche.pratiche.data_scadenza%TYPE,
+                  -- Sempre NULL: segnaposto del contratto, nessuna colonna dietro.
+                  risorsa_assegnata           TEXT
+              )
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Coda di lavoro operatore su quattro livelli (policy reparto-first §2.2):
+              --   ASSEGNATO > COMPETENZA (A/D) > REPARTO (B) > LIBERO (C).
+              -- Ogni flusso appare in un solo livello (il piu' alto applicabile).
+              -- Ordine: livello, priorita' (config.priorita_pratiche.sequenza, la piu'
+              -- alta prima), scadenza (flusso, poi pratica; senza data in fondo),
+              -- sequenza del flusso.
+              -- stato_codice_interno (interno alla query) = codice_interno per la LOGICA;
+              -- in output: stato_flusso_codice_interno (logica), stato_flusso_codice
+              -- (display = codice), stato_flusso_descrizione (display umano = descrizione).
+              WITH stati_pendenti AS (
+                  SELECT id, codice_interno, codice, descrizione
+                    FROM config.stati_flussi_pratiche
+                   WHERE codice_interno IN ('DA_ESEGUIRE', 'IN_CORSO')
+              ),
+              operatore AS (
+                  SELECT unita_organizzativa_id AS reparto_anagrafico
+                    FROM anagrafiche.risorse_umane
+                   WHERE id = p_risorsa_umana_id
+              ),
+              competenze_op AS (
+                  SELECT cf.template_flusso_id
+                    FROM pratiche.competenze_flussi cf
+                   WHERE cf.risorsa_umana_id = p_risorsa_umana_id
+                     AND cf.attivo = true
+              ),
+              flussi_base AS (
+                  SELECT
+                      f.id AS flusso_id,
+                      f.pratica_id,
+                      f.template_flusso_id,
+                      f.risorsa_umana_id,
+                      f.unita_organizzativa_id,
+                      f.sequenza,
+                      f.data_scadenza AS flusso_scadenza,
+                      sf.codice_interno AS stato_codice_interno,
+                      sf.codice         AS stato_codice,
+                      sf.descrizione    AS stato_descrizione,
+                      p.risorsa_umana_id AS pratica_risorsa
+                  FROM pratiche.flussi f
+                  JOIN stati_pendenti sf ON sf.id = f.stato_id
+                  JOIN pratiche.pratiche p ON p.id = f.pratica_id
+                  WHERE p.emittente_fiscale_id = p_emittente_fiscale_id
+                    AND EXISTS (
+                        SELECT 1 FROM config.transizioni_stati_pratiche t
+                         WHERE t.stato_da_id = p.stato_id AND t.attivo
+                    )
+              ),
+              classificati AS (
+                  SELECT
+                      fb.*,
+                      CASE
+                          WHEN fb.risorsa_umana_id = p_risorsa_umana_id
+                              THEN 'ASSEGNATO'
+                          WHEN fb.risorsa_umana_id IS NULL
+                               AND fb.stato_codice_interno = 'DA_ESEGUIRE'
+                               AND EXISTS (SELECT 1 FROM competenze_op co
+                                            WHERE co.template_flusso_id = fb.template_flusso_id)
+                              THEN 'COMPETENZA'
+                          WHEN fb.risorsa_umana_id IS NULL
+                               AND fb.stato_codice_interno = 'DA_ESEGUIRE'
+                               AND fb.unita_organizzativa_id IS NOT NULL
+                               AND fb.unita_organizzativa_id = (SELECT reparto_anagrafico FROM operatore)
+                               AND NOT EXISTS (SELECT 1 FROM pratiche.competenze_flussi cf
+                                                WHERE cf.template_flusso_id = fb.template_flusso_id
+                                                  AND cf.attivo = true)
+                              THEN 'REPARTO'
+                          WHEN fb.risorsa_umana_id IS NULL
+                               AND fb.stato_codice_interno = 'DA_ESEGUIRE'
+                               AND fb.unita_organizzativa_id IS NULL
+                               AND fb.pratica_risorsa = p_risorsa_umana_id
+                               AND NOT EXISTS (SELECT 1 FROM pratiche.competenze_flussi cf
+                                                WHERE cf.template_flusso_id = fb.template_flusso_id
+                                                  AND cf.attivo = true)
+                              THEN 'LIBERO'
+                      END AS livello
+                  FROM flussi_base fb
+              )
+              SELECT
+                  c.livello,
+                  c.flusso_id,
+                  p.id,
+                  p.codice,
+                  p.descrizione,
+                  pp.codice_interno,
+                  tp.codice,
+                  tf.codice,
+                  tf.descrizione,
+                  c.stato_codice_interno,  -- -> stato_flusso_codice_interno (codice_interno)
+                  c.stato_codice,          -- -> stato_flusso_codice (codice, display)
+                  c.stato_descrizione,     -- -> stato_flusso_descrizione (descrizione, display umano)
+                  c.sequenza,
+                  COALESCE(c.flusso_scadenza, p.data_scadenza),
+                  NULL::text
+              FROM classificati c
+              JOIN pratiche.pratiche p ON p.id = c.pratica_id
+              JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
+              JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
+              LEFT JOIN pratiche.template_flussi tf ON tf.id = c.template_flusso_id
+              WHERE c.livello IS NOT NULL
+                -- Si propone solo cio' che si puo' prendere: la stessa check del guard
+                --   sull'assegnatario. Cio' che e' gia' assegnato resta.
+                AND (c.livello = 'ASSEGNATO'
+                     OR pratiche.fn_check_profilo_richiesto(tf.profilo_richiesto, p_risorsa_umana_id))
+              ORDER BY
+                  CASE c.livello
+                      WHEN 'ASSEGNATO'  THEN 1
+                      WHEN 'COMPETENZA' THEN 2
+                      WHEN 'REPARTO'    THEN 3
+                      WHEN 'LIBERO'     THEN 4
+                  END,
+                  -- La priorita' piu' alta prima: l'ordine lo da' la sequenza del
+                  -- catalogo, non il nome del codice.
+                  pp.sequenza DESC,
+                  COALESCE(c.flusso_scadenza, p.data_scadenza) NULLS LAST,
+                  c.sequenza;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_coda_lavoro_operatore(anagrafiche.risorse_umane.id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE)
+              IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso, quelli delle pratiche terminali e, nei tre livelli da prendere, gli step che chiedono un profilo che l''operatore non ha (pratiche.fn_check_profilo_richiesto). Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidi: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql (ordine), db/pgtap/pratiche/test-coda-profilo-richiesto-v1.sql (profilo).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION pratiche.fn_coda_lavoro_operatore(
+                  p_risorsa_umana_id     anagrafiche.risorse_umane.id%TYPE,
+                  p_emittente_fiscale_id anagrafiche.emittenti_fiscali.id%TYPE
+              )
+              RETURNS TABLE (
+                  -- Calcolato: il livello della coda, nessuna colonna di cui sia il riflesso.
+                  livello                     TEXT,
+                  flusso_id                   pratiche.flussi.id%TYPE,
+                  pratica_id                  pratiche.pratiche.id%TYPE,
+                  pratica_codice              pratiche.pratiche.codice%TYPE,
+                  pratica_descrizione         pratiche.pratiche.descrizione%TYPE,
+                  priorita_codice             config.priorita_pratiche.codice_interno%TYPE,
+                  tipo_prestazione_codice     pratiche.tipi_prestazione.codice%TYPE,
+                  template_flusso_codice      pratiche.template_flussi.codice%TYPE,
+                  template_flusso_desc        pratiche.template_flussi.descrizione%TYPE,
+                  stato_flusso_codice_interno config.stati_flussi_pratiche.codice_interno%TYPE,
+                  stato_flusso_codice         config.stati_flussi_pratiche.codice%TYPE,
+                  stato_flusso_descrizione    config.stati_flussi_pratiche.descrizione%TYPE,
+                  sequenza                    pratiche.flussi.sequenza%TYPE,
+                  data_scadenza               pratiche.pratiche.data_scadenza%TYPE,
+                  -- Sempre NULL: segnaposto del contratto, nessuna colonna dietro.
+                  risorsa_assegnata           TEXT
+              )
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+              -- Coda di lavoro operatore su quattro livelli (policy reparto-first §2.2):
+              --   ASSEGNATO > COMPETENZA (A/D) > REPARTO (B) > LIBERO (C).
+              -- Ogni flusso appare in un solo livello (il piu' alto applicabile).
+              -- Ordine: livello, priorita' (config.priorita_pratiche.sequenza, la piu'
+              -- alta prima), scadenza (flusso, poi pratica; senza data in fondo),
+              -- sequenza del flusso.
+              -- stato_codice_interno (interno alla query) = codice_interno per la LOGICA;
+              -- in output: stato_flusso_codice_interno (logica), stato_flusso_codice
+              -- (display = codice), stato_flusso_descrizione (display umano = descrizione).
+              WITH stati_pendenti AS (
+                  SELECT id, codice_interno, codice, descrizione
+                    FROM config.stati_flussi_pratiche
+                   WHERE codice_interno IN ('DA_ESEGUIRE', 'IN_CORSO')
+              ),
+              operatore AS (
+                  SELECT unita_organizzativa_id AS reparto_anagrafico
+                    FROM anagrafiche.risorse_umane
+                   WHERE id = p_risorsa_umana_id
+              ),
+              competenze_op AS (
+                  SELECT cf.template_flusso_id
+                    FROM pratiche.competenze_flussi cf
+                   WHERE cf.risorsa_umana_id = p_risorsa_umana_id
+                     AND cf.attivo = true
+              ),
+              flussi_base AS (
+                  SELECT
+                      f.id AS flusso_id,
+                      f.pratica_id,
+                      f.template_flusso_id,
+                      f.risorsa_umana_id,
+                      f.unita_organizzativa_id,
+                      f.sequenza,
+                      f.data_scadenza AS flusso_scadenza,
+                      sf.codice_interno AS stato_codice_interno,
+                      sf.codice         AS stato_codice,
+                      sf.descrizione    AS stato_descrizione,
+                      p.risorsa_umana_id AS pratica_risorsa
+                  FROM pratiche.flussi f
+                  JOIN stati_pendenti sf ON sf.id = f.stato_id
+                  JOIN pratiche.pratiche p ON p.id = f.pratica_id
+                  WHERE p.emittente_fiscale_id = p_emittente_fiscale_id
+                    AND EXISTS (
+                        SELECT 1 FROM config.transizioni_stati_pratiche t
+                         WHERE t.stato_da_id = p.stato_id AND t.attivo
+                    )
+              ),
+              classificati AS (
+                  SELECT
+                      fb.*,
+                      CASE
+                          WHEN fb.risorsa_umana_id = p_risorsa_umana_id
+                              THEN 'ASSEGNATO'
+                          WHEN fb.risorsa_umana_id IS NULL
+                               AND fb.stato_codice_interno = 'DA_ESEGUIRE'
+                               AND EXISTS (SELECT 1 FROM competenze_op co
+                                            WHERE co.template_flusso_id = fb.template_flusso_id)
+                              THEN 'COMPETENZA'
+                          WHEN fb.risorsa_umana_id IS NULL
+                               AND fb.stato_codice_interno = 'DA_ESEGUIRE'
+                               AND fb.unita_organizzativa_id IS NOT NULL
+                               AND fb.unita_organizzativa_id = (SELECT reparto_anagrafico FROM operatore)
+                               AND NOT EXISTS (SELECT 1 FROM pratiche.competenze_flussi cf
+                                                WHERE cf.template_flusso_id = fb.template_flusso_id
+                                                  AND cf.attivo = true)
+                              THEN 'REPARTO'
+                          WHEN fb.risorsa_umana_id IS NULL
+                               AND fb.stato_codice_interno = 'DA_ESEGUIRE'
+                               AND fb.unita_organizzativa_id IS NULL
+                               AND fb.pratica_risorsa = p_risorsa_umana_id
+                               AND NOT EXISTS (SELECT 1 FROM pratiche.competenze_flussi cf
+                                                WHERE cf.template_flusso_id = fb.template_flusso_id
+                                                  AND cf.attivo = true)
+                              THEN 'LIBERO'
+                      END AS livello
+                  FROM flussi_base fb
+              )
+              SELECT
+                  c.livello,
+                  c.flusso_id,
+                  p.id,
+                  p.codice,
+                  p.descrizione,
+                  pp.codice_interno,
+                  tp.codice,
+                  tf.codice,
+                  tf.descrizione,
+                  c.stato_codice_interno,  -- -> stato_flusso_codice_interno (codice_interno)
+                  c.stato_codice,          -- -> stato_flusso_codice (codice, display)
+                  c.stato_descrizione,     -- -> stato_flusso_descrizione (descrizione, display umano)
+                  c.sequenza,
+                  COALESCE(c.flusso_scadenza, p.data_scadenza),
+                  NULL::text
+              FROM classificati c
+              JOIN pratiche.pratiche p ON p.id = c.pratica_id
+              JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
+              JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
+              LEFT JOIN pratiche.template_flussi tf ON tf.id = c.template_flusso_id
+              WHERE c.livello IS NOT NULL
+              ORDER BY
+                  CASE c.livello
+                      WHEN 'ASSEGNATO'  THEN 1
+                      WHEN 'COMPETENZA' THEN 2
+                      WHEN 'REPARTO'    THEN 3
+                      WHEN 'LIBERO'     THEN 4
+                  END,
+                  -- La priorita' piu' alta prima: l'ordine lo da' la sequenza del
+                  -- catalogo, non il nome del codice.
+                  pp.sequenza DESC,
+                  COALESCE(c.flusso_scadenza, p.data_scadenza) NULLS LAST,
+                  c.sequenza;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_coda_lavoro_operatore(anagrafiche.risorse_umane.id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE)
+              IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso e quelli delle pratiche terminali. Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidio dell''ordine: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql.';

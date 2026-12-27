@@ -79,7 +79,9 @@ BEGIN
             v_motivi,
             'valido_al',
             NULL::uuid,
-            jsonb_build_object('legame_id', OLD.id));
+            jsonb_build_object('legame_id', OLD.id,
+                               'bersaglio', jsonb_build_array(
+                                   jsonb_build_object('tipo', 'ARTICOLO', 'id', OLD.prodotto_id::text))));
 
         -- 3. Poi l'avviso: i prezzi che la chiusura chiude o toglie.
         SELECT count(*)::integer,
@@ -121,7 +123,7 @@ END
 $function$
 
 COMMENT ON FUNCTION catalogo.trgfn_articoli_componenti_guard_chiusura()
-IS 'Guard BEFORE UPDATE di catalogo.articoli_componenti, fase a10: la chiusura di un legame di distinta. Sulla fine che cambia: la fine nuova e'' vuota oppure dalla data minima di script.fn_storia_datata_chiusura in avanti, cioe'' da ieri (E_BOM_CHIUSURA_RETROATTIVA, campo valido_al, con la prima data ammessa): chiudere a ieri permette a una versione nuova di valere da oggi. Una fine che lascia fuori dei prezzi bundle del legame (vendite.fn_prezzi_legame_oltre_la_fine): prima cio'' che vieta, il primo motivo di script.fn_check_legame_distinta_chiudibile sul campo valido_al (E_BOM_CHIUSURA_PRIMA_DEI_PREZZI; poi i prezzi in listini che chi chiude non legge, E_MODIFICA_RISERVATA_AMMINISTRATORE a un operatore ed E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE a una sessione senza veste); poi l''avviso E_BOM_CHIUSURA_CON_PREZZI (campo valido_al; valori componente, kit, prezzi, versioni; bersaglio il kit): i prezzi si chiudono col legame, con la conferma, dal verbo catalogo.fn_chiudi_legame_distinta, che li chiude prima di arrivare qui. Una fine che precede valido_dal la giudica la regola del periodo (script.trgfn_guard_date_validita, E_DATA_AL_MINORE_DAL). Che il legame non sia gia'' finito lo dice prima catalogo.trgfn_articoli_componenti_guard_legame_chiuso (a03); la struttura del legame la ferma il lucchetto di colonna, il DELETE script.trgfn_prevent_modification_generic (E_BOM_MODIFICA_VIETATA). Montato WHEN la fine cambia.';
+IS 'Guard BEFORE UPDATE di catalogo.articoli_componenti, fase a10: la chiusura di un legame di distinta. Sulla fine che cambia: la fine nuova e'' vuota oppure dalla data minima di script.fn_storia_datata_chiusura in avanti, cioe'' da ieri (E_BOM_CHIUSURA_RETROATTIVA, campo valido_al, con la prima data ammessa): chiudere a ieri permette a una versione nuova di valere da oggi. Una fine che lascia fuori dei prezzi bundle del legame (vendite.fn_prezzi_legame_oltre_la_fine): prima cio'' che vieta, il primo motivo di script.fn_check_legame_distinta_chiudibile sul campo valido_al (E_BOM_CHIUSURA_PRIMA_DEI_PREZZI; poi i prezzi in listini che chi chiude non legge, E_MODIFICA_RISERVATA_AMMINISTRATORE a un operatore ed E_BOM_CHIUSURA_PREZZI_ALTRE_AZIENDE a una sessione senza veste); poi l''avviso E_BOM_CHIUSURA_CON_PREZZI (campo valido_al; valori componente, kit, prezzi, versioni; bersaglio il kit): i prezzi si chiudono col legame, con la conferma, dal verbo catalogo.fn_chiudi_legame_distinta, che li chiude prima di arrivare qui. Una fine che precede valido_dal la giudica la regola del periodo (script.trgfn_guard_date_validita, E_DATA_AL_MINORE_DAL). Che il legame non sia gia'' finito lo dice prima catalogo.trgfn_articoli_componenti_guard_legame_chiuso (a03); la struttura del legame la ferma il lucchetto di colonna, il DELETE script.trgfn_prevent_modification_generic (E_BOM_MODIFICA_VIETATA). Montato WHEN la fine cambia. I rifiuti sui prezzi portano come bersaglio il kit.';
 ```
 
 </div>

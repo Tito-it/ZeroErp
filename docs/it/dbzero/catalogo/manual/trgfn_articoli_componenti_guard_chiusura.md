@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `catalogo.trgfn_articoli_componenti_guard_chiusura`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -89,6 +89,13 @@ Che `valido_al` non preceda `valido_dal` lo giudica il guard comune delle date, 
 coppia di date (`E_DATA_AL_MINORE_DAL`): una fine prima dell'inizio qui non si giudica, così l'operatore legge la
 frase giusta. `valido_al` uguale a `valido_dal` è un legame di un giorno, ed è ammesso. Che due versioni della
 stessa coppia non si sovrappongano lo garantisce il vincolo `uq_articoli_componenti_no_overlap` della tabella.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio il kit che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.pratiche`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -90,6 +90,19 @@ riga nel giornale.
 
 ---
 
+### Chi l'ha aperta, e chi la può leggere
+
+* `richiedente_auth_user_id` — chi ha aperto la pratica, dall'utente di sessione; vuoto se l'ha aperta un processo.
+* `riservata` — copiata dal tipo alla nascita. Una pratica riservata, con tutto ciò che le appartiene e con la sua storia, la
+  leggono solo il richiedente e i `SUPER_ADMIN`; la modificano solo i `SUPER_ADMIN`, e non si cancella.
+
+Le scrive `pratiche.trgfn_pratiche_richiedente_e_riservata` alla nascita, e poi non cambiano.
+
+⚠️ Chi ha chiesto e prova a modificare direttamente una sua pratica riservata non riceve un errore: la scrittura tocca zero
+righe. La ritira col suo verbo.
+
+---
+
 ### La genealogia fra pratiche
 
 `pratica_padre_id` e `flusso_origine_id` collegano una pratica generata alla pratica e al flusso che
@@ -104,7 +117,7 @@ tipo di prestazione) impedisce il doppio figlio della generazione.
 ### Le altre colonne
 
 * `emittente_fiscale_id` — l'identità fiscale che gestisce la pratica: è il perimetro di visibilità
-  della riga (RLS per emittente).
+  della riga (RLS per emittente), che la riservatezza può solo restringere.
 * `canale_origine_id` — il canale esterno da cui è arrivata la richiesta; vuoto per una pratica creata
   internamente.
 * `codice` — generato all'inserimento quando chi crea la pratica non lo fornisce.

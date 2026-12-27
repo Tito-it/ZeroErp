@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,6 +38,13 @@ Il guard non ha una regola sua. La stessa funzione decide che cosa il form spegn
 dire due cose diverse.
 
 Il confronto è sul valore scritto: il database non normalizza i due campi.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio il soggetto che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_pdp_con_cliente`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,6 +34,13 @@ Il PDP di prima e quello di dopo entrano come parametri, e la funzione non legge
 trigger li ha già. Non giudica niente quando i due coincidono, né quando prima non c'era un PDP: il primo
 PDP passa. Altrimenti basta un cliente dell'istanza, in qualunque stato, per rifiutare. Il rifiuto porta il
 codice dell'istanza e i due PDP; un'istanza senza codice si nomina col suo id.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio l'istanza che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_ba_emittente`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,6 +50,13 @@ cancella. Spostare l'azienda predefinita non cambia l'azienda di nessun billing 
 controllo. Il
 guard gira coi privilegi del proprietario: coi permessi di chi scrive, un billing account di un'altra azienda
 sarebbe invisibile e il controllo direbbe «a posto» proprio nel caso da fermare.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio l'istanza che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

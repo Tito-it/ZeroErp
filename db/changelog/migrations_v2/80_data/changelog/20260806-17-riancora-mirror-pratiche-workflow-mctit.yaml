@@ -163,6 +163,8 @@ databaseChangeLog:
               - column: { name: data_update,         type: STRING }
               - column: { name: user_update,         type: STRING }
               - column: { name: obsoleto_dal,        type: DATE }
+              # Nasce in 00_schema/pratiche/20261227-37, prima di 80_data.
+              - column: { name: profilo_richiesto,   type: STRING }
               # ⚠️ DUE COLONNE CHE IL LOADER ORIGINALE (20260608-08) NON DICHIARA,
               #   e che quindi non erano mai state caricate da CSV:
               #   - `ripetibilita` era gia' nel CSV ma il mirror la ignorava;

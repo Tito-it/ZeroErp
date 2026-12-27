@@ -116,6 +116,10 @@ JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
 JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
 LEFT JOIN pratiche.template_flussi tf ON tf.id = c.template_flusso_id
 WHERE c.livello IS NOT NULL
+  -- Si propone solo cio' che si puo' prendere: la stessa check del guard
+  --   sull'assegnatario. Cio' che e' gia' assegnato resta.
+  AND (c.livello = 'ASSEGNATO'
+       OR pratiche.fn_check_profilo_richiesto(tf.profilo_richiesto, p_risorsa_umana_id))
 ORDER BY
     CASE c.livello
         WHEN 'ASSEGNATO'  THEN 1
@@ -131,7 +135,7 @@ ORDER BY
 $function$
 
 COMMENT ON FUNCTION pratiche.fn_coda_lavoro_operatore(p_risorsa_umana_id bigint, p_emittente_fiscale_id bigint)
-IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso e quelli delle pratiche terminali. Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidio dell''ordine: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql.';
+IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso, quelli delle pratiche terminali e, nei tre livelli da prendere, gli step che chiedono un profilo che l''operatore non ha (pratiche.fn_check_profilo_richiesto). Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidi: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql (ordine), db/pgtap/pratiche/test-coda-profilo-richiesto-v1.sql (profilo).';
 ```
 
 </div>

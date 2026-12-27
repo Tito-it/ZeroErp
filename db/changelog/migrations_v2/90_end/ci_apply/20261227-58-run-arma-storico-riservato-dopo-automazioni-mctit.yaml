@@ -1,0 +1,42 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE SHADOW DELLE PRATICHE NATE DALL'AUTOMAZIONE RICEVONO LA POLICY RISERVATA
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 3.
+#
+#   Su un database da zero le shadow di storico nascono dall'automazione, in ci_apply: il
+#   changeSet 90_end/20261227-56 non le trova. Qui, dopo l'automazione e dopo l'armamento
+#   dello scope (20260912-31), si passa di nuovo. Idempotente: a regime non fa niente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/ci_apply/20261227-58-run-arma-storico-riservato-dopo-automazioni-mctit.yaml
+
+  - changeSet:
+      id: 20261227-58-run-arma-storico-riservato-dopo-automazioni
+      author: mctit
+      context: ci_apply
+      runAlways: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Le policy riservata sulle shadow di storico delle pratiche, dopo le automazioni.
+        Brief: brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT pratiche.fn_arma_storico_riservato();
+      rollback:
+        - sql:
+            splitStatements: false
+            sql: |
+              -- Le policy le toglie il ritorno di 20261227-54.
+              SELECT 1;

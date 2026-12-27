@@ -61,7 +61,9 @@ BEGIN
             'anagrafiche.fn_guard_istanza_fittizia_una_utility',
             jsonb_build_array(v_motivo),
             NULL,
-            NULL::uuid);
+            NULL::uuid,
+            jsonb_build_object('bersaglio', jsonb_build_array(
+                jsonb_build_object('tipo', 'ISTANZA_UTILITY', 'id', p_istanza_utility_id::text))));
     END IF;
 END
 $function$
@@ -72,7 +74,7 @@ IS 'Guard: un''istanza fittizia ha billing account di una sola utility
 per chiave soggetto + utility + azienda, e un''istanza ha un solo padre. Un''istanza vera, o che non
 esiste, non si giudica. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo
 chiamano i trigger di anagrafiche.billing_account (alla nascita) e di anagrafiche.istanze_utilities
-(quando diventa fittizia). Se un billing account dell''istanza è fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE.';
+(quando diventa fittizia). Se un billing account dell''istanza è fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Il rifiuto porta come bersaglio l''istanza: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>

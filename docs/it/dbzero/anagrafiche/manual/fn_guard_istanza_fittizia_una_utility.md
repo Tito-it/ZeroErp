@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_fittizia_una_utility`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -33,6 +33,13 @@ un solo servizio (`E_ISTANZA_FITTIZIA_PIU_UTILITY`).
 Più billing account dello stesso servizio sulla stessa istanza fittizia passano: è il numero di servizi
 diversi che non può superare uno. Un'istanza vera, o che non esiste, non si giudica. Il rifiuto porta il
 codice dell'istanza.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio l'istanza che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

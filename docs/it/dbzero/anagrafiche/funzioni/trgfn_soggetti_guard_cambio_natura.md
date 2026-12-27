@@ -33,13 +33,15 @@ BEGIN
             NEW.id, NEW.tipo_soggetto_dettaglio_id,
             NEW.partita_iva, NEW.cliente_pa, NEW.split_payment),
         NULL,
-        NULL::uuid);
+        NULL::uuid,
+        jsonb_build_object('bersaglio', jsonb_build_array(
+            jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
     RETURN NEW;
 END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_cambio_natura()
-IS 'Guard BEFORE UPDATE su anagrafiche.soggetti, quando la natura di dettaglio cambia: solleva il primo motivo di anagrafiche.fn_check_cambio_natura_soggetto, calcolato coi valori proposti della riga (partita_iva, cliente_pa, split_payment), con script.fn_raise_primo_motivo_se_presente; il campo e tutti i motivi viaggiano nel contesto. Il cambio non pulisce niente: chi agisce toglie i motivi e riprova.';
+IS 'Guard BEFORE UPDATE su anagrafiche.soggetti, quando la natura di dettaglio cambia: solleva il primo motivo di anagrafiche.fn_check_cambio_natura_soggetto, calcolato coi valori proposti della riga (partita_iva, cliente_pa, split_payment), con script.fn_raise_primo_motivo_se_presente; il campo e tutti i motivi viaggiano nel contesto. Il cambio non pulisce niente: chi agisce toglie i motivi e riprova. Il rifiuto porta come bersaglio il soggetto: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>
