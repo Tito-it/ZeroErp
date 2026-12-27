@@ -31,6 +31,7 @@
 //  13) ⭐ PDF uscito DOPO la domanda: il rifiuto nomina il campo, ma si rilegge e
 //      compare la casella
 //  14) senza PDF uscito: nessuna casella, e il gesto non dichiara
+//  15) uscire chiede solo con la dichiarazione segnata (D-14)
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -55,12 +56,17 @@ vi.mock('../../core/composables/useReadonlyMode', () => ({
   useInjectReadonly: () => solaLettura,
 }))
 
+const confirmAction = vi.fn()
+vi.mock('../../core/composables/useConfirmAction', () => ({
+  useConfirmAction: () => ({ confirmAction }),
+}))
+
 const { monta } = await import('../../../test/montaggio')
 const { default: RecuperoNumeriDialog } = await import('./RecuperoNumeriDialog.vue')
 
 const AppDialogFinto = defineComponent({
   name: 'AppDialogFinto',
-  props: ['visible', 'header', 'closeOnly', 'saveDisabled', 'saveLabel'],
+  props: ['visible', 'header', 'closeOnly', 'saveDisabled', 'saveLabel', 'confermaUscita'],
   emits: ['save', 'update:visible'],
   setup(_, { slots }) { return () => h('div', slots.default?.()) },
 })
@@ -141,6 +147,7 @@ describe('RecuperoNumeriDialog', () => {
     getRecuperoPunti.mockReset().mockImplementation(() => risposta({ registro: REGISTRO, punti: PUNTI }))
     getRecuperoInsieme.mockReset().mockImplementation(() => risposta(INSIEME))
     recuperaNumeri.mockReset()
+    confirmAction.mockReset()
   })
 
   it('1) mostra i punti come arrivano, e il punto che ferma coi suoi motivi', async () => {
@@ -310,5 +317,19 @@ describe('RecuperoNumeriDialog', () => {
     expect(guscio(w).props('saveDisabled')).toBe(false)
     await scegliEConferma(w)
     expect(recuperaNumeri.mock.calls[0][1].dichiarata_nessuna_copia).toBe(false)
+  })
+
+  it('15) uscire chiede solo con la dichiarazione segnata', async () => {
+    const w = await apri()
+    await w.find('[data-test="scegli-109"]').trigger('click')
+    await flushPromises()
+    const chiudi = vi.fn()
+    guscio(w).props('confermaUscita')(chiudi)
+    expect(chiudi).toHaveBeenCalledTimes(1)
+    expect(confirmAction).not.toHaveBeenCalled()
+    await dichiara(w)
+    guscio(w).props('confermaUscita')(chiudi)
+    expect(chiudi).toHaveBeenCalledTimes(1)
+    expect(confirmAction).toHaveBeenCalledTimes(1)
   })
 })
