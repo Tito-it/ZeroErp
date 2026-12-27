@@ -50,6 +50,8 @@ un cliente che aspetta; il lotto DB della fase 1 può partire durante il collaud
   - [ ] BE: una rotta di catalogo sotto `PortaleAPIView`
   - [ ] FE: una pagina
 - **Fase 2 — L'import, con anteprima e conferma** (D-N5, D-N7, D-N8, D-N12, S-6)
+  - [ ] FE: una pagina. Gli schermi e il piano del frontend: [brief-fe-negozio-interfaccia](brief-fe-negozio-interfaccia.md)
+- **Fase 2 — L'import** (D-N5, S-6; aspetta D-N7 e D-N8)
   - [ ] La tabella della chiave e il caricamento di articoli, clienti e listini
 - **Fase 3 — Il carrello e l'ordine** (D-N4, S-2, S-3; §5)
   - [ ] La tabella del carrello e il verbo unico che fa nascere l'ordine confermato
