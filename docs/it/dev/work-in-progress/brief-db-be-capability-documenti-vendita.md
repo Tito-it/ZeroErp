@@ -2,33 +2,29 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: la sessione DB**, con le tre descrizioni di seed (passo 6), che non aspettano nessuno. Il cantiere del §2 è **deciso,
-non iniziato**: parte con le azioni dei documenti d'acquisto (D-CV-3). Il **BE/FE** ha finito le due richieste del §1
-(2026-12-27, §1.3) e riparte solo dopo il passo 4.
+**Riparte: il BE**, che rigenera policy e ripieghi dei messaggi (passo 7, §1.4): non blocca nessuno. Poi il brief si archivia.
+Il DB è applicato (2026-12-27). Il cantiere delle otto funzioni è **spostato** in
+[brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) §8-bis (Tid, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | team BE/FE | ✅ La ristampa del lotto inviato (2026-12-27) | §1.1, §1.3 | — |
 | 2 | team BE/FE | ✅ La consultazione degli errori mostra la frase composta e i valori (2026-12-27) | §1.2, §1.3 | — |
-| 3 | Tid | ✅ Le scelte D-CV-1 … D-CV-3 (2026-12-27) | §2.2 | — |
-| 4 | sessione DB | Il building block e le otto funzioni | §2 | le azioni dei documenti d'acquisto, o un altro lavoro che riapre le otto funzioni |
-| 5 | team BE/FE | I lettori del contratto nuovo, censiti prima di cominciare | §2.3 | 4 |
-| 6 | sessione DB | Tre descrizioni di seed rimaste indietro | §1.3 | —, non blocca |
-| 7 | sessione DB | Archiviazione | — | 5, 6 |
+| 3 | Tid | ✅ Le scelte D-CV-1 … D-CV-3 (2026-12-27) | brief acquisti, §8-bis.2 | — |
+| 4 | — | Il building block e le otto funzioni: spostato (2026-12-27) | brief acquisti, §8-bis | — |
+| 5 | — | I lettori del contratto nuovo: spostato (2026-12-27) | brief acquisti, §8-bis.3 | — |
+| 6 | sessione DB, poi Tid | ✅ Tre descrizioni di seed rimaste indietro: applicate, test verdi, doc rigenerata (Tid, 2026-12-27) | §1.4 | — |
+| 7 | team BE | Rigenerare policy e ripieghi dei messaggi | §1.4 | — |
+| 8 | sessione DB | Archiviazione | — | 7 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente (2026-12-27); il lavoro BE/FE del §1 è su `dev/backend-tid`.
+**Da committare:** niente (2026-12-27).
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-27. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** la chiusura di [brief-db-revisione-script](../work-done/2026/brief-db-revisione-script.md): Q-S-4 (accolta da Tid il 2026-12-20 come
 > cantiere a sé, in un brief nuovo alla chiusura) e le due richieste al BE/FE che quel brief lascia aperte (C1-3 e Q-S-17).
-> **Brief vicini verificati:** nessuno in `work-in-progress/` tratta le azioni dei documenti di vendita.
-> [analisi-simmetria-acquisti-vendite](analisi-simmetria-acquisti-vendite.md) e
-> [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) preparano le tabelle d'acquisto: le loro
-> azioni nasceranno sul building block di qui, se c'è già.
-> **Guide verificate** (`scripts/guide_coinvolte.py`, sei): `modello-documento-di-vendita`, `gestione-preventivi`,
-> `gestione-offerte-commerciali`, `gestione-ordini`, `gestione-ddt`, `gestione-commesse` nominano le funzioni. L'esito si scrive
-> alla ripresa, prima dell'analisi. La regola della forma sta in `linee-guida-sql` §12.
+> **Brief vicini:** [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) porta il cantiere delle
+> azioni dei documenti, con le guide da verificare (§8-bis).
 
 ## 1. Le due richieste ereditate
 
@@ -62,7 +58,7 @@ Il registro degli errori conserva i **valori**, e la frase si compone alla lettu
    `docs/it/backend/amm-software/manual/api_error_log.md`;
 4. `frontend/src/amministrazione/components/ErrorLogDettaglioDrawer.vue`: i valori **sempre** accanto alla frase, con `None`
    («non registrati») distinto dall'elenco vuoto («nessuno»); le chiavi in `it.json` e `en.json`;
-5. l'export passa da `list_error_logs` e segue da sé; decidere se il file porta anche i valori;
+5. l'export passa da `list_error_logs` e segue da sé; decidere se il file porta anche i valori (deciso di no, §1.4);
 6. niente su `error_manager.py`: continua a passare un elenco vuoto;
 7. solo commenti: `apps/core/db/presidi_repository.py` e `apps/core/middleware/user_language_middleware.py` citano
    `fn_get_messaggio` come sede della lingua. La sede è `script.fn_messaggio_errore_riga`.
@@ -81,47 +77,32 @@ Il registro degli errori conserva i **valori**, e la frase si compone alla lettu
   («la frase a catalogo»); in `config.codici_errore` e `config.messaggi_errore`, `E_LOTTO_NON_RISTAMPABILE` («lotto non
   DEFINITIVA», «il lotto non è definitivo»). Dopo il cambio il BE rigenera policy e ripieghi.
 
-## 2. Il cantiere: le otto funzioni delle azioni
+### 1.4 Le tre descrizioni di seed (DB, 2026-12-27)
 
-Le azioni che un documento propone (Emetti, Annulla, Chiudi…) le dicono otto funzioni: `script.fn_available_actions_preventivo`,
-`_offerta`, `_contratto`, `_ordine`, `_ddt`, `_reso`, `_commessa`, `_lotto`. Ripetono la stessa ossatura: leggono lo stato, prendono
-i passaggi permessi da `script.fn_doc_azioni_permesse`, compongono la stessa azione e calcolano gli stessi flag. È la regola del 2
-su otto copie, e le copie rispondono già in modi diversi. Le tre di magazzino hanno un modello loro e restano fuori.
+Cambiate nel CSV, senza changeSet: le riallinea il mirror (`linee-guida-sql` §11.2). Applicate da Tid il 2026-12-27, test verdi. Nessun oggetto cambia
+comportamento, sono testi.
 
-### 2.1 Dove divergono (riletto sulla doc autogenerata il 2026-12-27)
-
-| La stessa domanda | Risposte |
-| --- | --- |
-| `can_change_state` | offerta, contratto, ordine, ddt e reso contano anche le azioni spente; commessa e lotto solo quelle accese; il preventivo non emette la chiave |
-| `reason` e `reason_key` sull'azione | ci sono su sei; mancano su commessa e lotto, che portano solo `reasons` |
-
-Dal censimento del 2026-12-20, da riverificare alla ripresa:
-
-* `reasons` vale `null` nel reso quando non spegne niente, `[]` altrove;
-* il motivo «documento senza righe» ha `codice` vuoto nel contratto e un codice suo nell'ordine;
-* l'ordine dei motivi cambia: ordine e preventivo mettono annullo, emissione, senza righe; il reso annullo, senza righe,
-  emissione. Il primo motivo mostrato dipende quindi dal documento.
-
-I motivi scelti dal nome dell'azione (lotto) e dal codice dello stato (commessa) sono già corretti: `20261226-96` e
-`20261227-03`.
-
-**Che cosa succede oggi a video.** Nel frontend `can_change_state` la usa per nome solo il drawer dei documenti interni di
-magazzino (cercato il 2026-12-27): la divergenza su quella chiave non risulta visibile sui documenti di vendita. È un duplicato,
-classe C, finché un lettore nuovo non ci conta.
-
-### 2.2 Le scelte di Tid (decise il 2026-12-27)
-
-| # | Domanda | Decisione |
+| Dove | Riga | Che cosa dice ora |
 | --- | --- | --- |
-| D-CV-1 | `can_change_state`: conta anche le azioni spente? | **Sì**, come `linee-guida-sql` §12.2: la barra compare proprio per mostrare il pulsante grigio col suo motivo. Cambiano commessa, lotto e preventivo |
-| D-CV-2 | In che ordine escono i motivi? | Uno solo per tutti: prima ciò che vieta l'annullo, poi l'emissione, poi «senza righe». Cambia il reso |
-| D-CV-3 | Quando si fa? | Quando un lavoro riapre queste funzioni, per esempio le azioni dei documenti d'acquisto, che altrimenti sarebbero la nona copia |
+| `80_data/sql/ui/lista_colonna.csv` | id 880, lista 78, `messaggio`, colonna `etichetta_estesa` | la frase composta coi suoi valori, nella lingua di chi legge |
+| `80_data/sql/config/codici_errore.csv` | `E_LOTTO_NON_RISTAMPABILE`, colonna `note` | il rifiuto vale per il lotto senza fatture numerate, e nomina `script.fn_lotto_ristampabile` |
+| `80_data/sql/config/messaggi_errore.csv` | `E_LOTTO_NON_RISTAMPABILE`, `it`, colonna `messaggio` | «Il lotto non ha fatture numerate: la ristampa massiva si fa dopo «Rendi definitive».» |
 
-### 2.3 Il percorso
+Le due frasi dicono la regola (fatture numerate) e non l'elenco degli stati: restano vere se il vocabolario ne aggiunge uno.
+Controllato dopo l'ultima scrittura: numero dei campi su ogni riga dei tre file, nessun ritorno carrello, una riga cambiata per
+file.
 
-1. Il building block dell'azione e dei flag, con un pgTAP che confronta le otto funzioni sulla stessa forma.
-2. Le otto funzioni lo chiamano, nello stesso giro: nessuna copia resta.
-3. ⚠️ Cambia un contratto letto dal BE/FE. Garanzia toccata: «`can_change_state` falso = niente da fare» su commessa e lotto. La
-   richiesta è «censisci i lettori di `available_actions` e `can_change_state` che contano sulla forma di oggi», prima di
-   cominciare.
-4. Le pagine `manual/` delle otto funzioni, la tabella di `linee-guida-sql` §12.4 e le guide del «Guide verificate».
+**Al BE:** rigenerare `backend/apps/core/services/error_messages_fallback.py` (porta ancora la frase vecchia di
+`E_LOTTO_NON_RISTAMPABILE`) e `error_policies_generated.py`. Nessun test pgTAP e nessuno script legge i due testi.
+
+**Deciso (Tid, 2026-12-27): l'export degli errori non porta una colonna coi valori.** Chiude il punto 5 del §1.2. La frase
+composta li contiene già, e chi indaga un errore li trova separati nel dettaglio a video, con «non registrati» distinto da
+«nessuno». Limite accettato: se il modello della frase cambia dopo l'errore, il file mostra i valori vecchi nella frase nuova.
+Si riapre se il file deve valere da solo, per chi non ha accesso al programma: i valori restano nel registro, quindi la colonna
+si può aggiungere anche dopo.
+
+## 2. Il cantiere delle otto funzioni: spostato
+
+⚠️ Spostato il 2026-12-27 (Tid) in [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) §8-bis, con
+le divergenze, le scelte D-CV-1 … D-CV-3 e il percorso: si fa dopo le tabelle d'acquisto e prima delle loro funzioni. Qui non
+resta niente da fare.

@@ -1,6 +1,6 @@
 # Brief DB — Acquisti, parte prima: le tabelle allineate alla vendita
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-11
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: Tid**, con le sette decisioni del §7 e il via al giro 1.
 
@@ -11,14 +11,18 @@
 | 3 | sessione DB | Giri 1 … 5, coi pgTAP | §5, §6 | 2 |
 | 4 | Tid | Apply, pgTAP, rigenerazione della doc | — | 3 |
 | 5 | sessione DB | Note di dominio, pagine `manual/`, guide indietro | §9 | 4 |
-| 6 | sessione DB | Il secondo brief: le funzioni (motore, verbi, capability, numerazione, totali) | §8 | 4 |
+| 6 | team BE/FE | Il censimento dei lettori di `available_actions` e `can_change_state` sui documenti di vendita | §8-bis.3 | 4 |
+| 7 | sessione DB | Il building block delle azioni, e le otto funzioni di vendita che lo chiamano | §8-bis | 5, 6 |
+| 8 | team BE/FE | L'adeguamento dei lettori censiti, se ce ne sono | §8-bis.3 | 7 |
+| 9 | sessione DB | Il secondo brief: le funzioni (motore, verbi, capability, numerazione, totali) | §8 | 7 |
 
 **Decisioni aperte di Tid:** Q1 … Q7 (§7).
-**Da committare:** questo brief, e gli aggiornamenti dell'analisi e di `PROJECT_CONTEXT`.
+**Da committare:** niente (2026-12-27).
 
 **Perimetro:** le tabelle di `acquisti`, i trigger che sono building block già pronti da montare, i registri che le
 descrivono. Si estende una sola funzione, lo scope delle note (§4.7).
-**Fuori:** ogni funzione nuova (§8), `backend/` e `frontend/`.
+**Fuori dai giri 1 … 5:** ogni funzione nuova (§8), `backend/` e `frontend/`.
+**Dopo i giri:** il building block delle azioni dei documenti (§8-bis), che tocca `script` e il contratto letto dal BE/FE.
 
 **Brief vicini verificati:**
 
@@ -371,6 +375,59 @@ Non si comincia qui, e nessuna tabella di questo brief dipende dalle sue rispost
 * Quali articoli ammette una riga d'acquisto, e l'articolo ritirato.
 * **Alla ricezione:** carico, lotti e pezzi (Q3), `magazzino_id` obbligatorio, reso al fornitore.
 
+## 8-bis. Le azioni dei documenti: un building block solo, prima di quelle d'acquisto
+
+> Arriva da [brief-db-be-capability-documenti-vendita](brief-db-be-capability-documenti-vendita.md) §2 (Tid, 2026-12-27). Si fa
+> **dopo** i giri di questo brief e **prima** del secondo brief (§8): le azioni dei documenti d'acquisto nascono sul building
+> block, non come nona copia. Origine: Q-S-4 di [brief-db-revisione-script](../work-done/2026/brief-db-revisione-script.md).
+>
+> **Guide da verificare alla ripresa**, prima dell'analisi: `modello-documento-di-vendita`, `gestione-preventivi`,
+> `gestione-offerte-commerciali`, `gestione-ordini`, `gestione-ddt`, `gestione-commesse`. La regola della forma sta in
+> `linee-guida-sql` §12.
+
+Le azioni che un documento propone (Emetti, Annulla, Chiudi…) le dicono otto funzioni: `script.fn_available_actions_preventivo`,
+`_offerta`, `_contratto`, `_ordine`, `_ddt`, `_reso`, `_commessa`, `_lotto`. Ripetono la stessa ossatura: leggono lo stato, prendono
+i passaggi permessi da `script.fn_doc_azioni_permesse`, compongono la stessa azione e calcolano gli stessi flag. È la regola del 2
+su otto copie, e le copie rispondono già in modi diversi. Le tre di magazzino hanno un modello loro e restano fuori.
+
+### 8-bis.1 Dove divergono (riletto sulla doc autogenerata il 2026-12-27)
+
+| La stessa domanda | Risposte |
+| --- | --- |
+| `can_change_state` | offerta, contratto, ordine, ddt e reso contano anche le azioni spente; commessa e lotto solo quelle accese; il preventivo non emette la chiave |
+| `reason` e `reason_key` sull'azione | ci sono su sei; mancano su commessa e lotto, che portano solo `reasons` |
+
+Dal censimento del 2026-12-20, da riverificare alla ripresa:
+
+* `reasons` vale `null` nel reso quando non spegne niente, `[]` altrove;
+* il motivo «documento senza righe» ha `codice` vuoto nel contratto e un codice suo nell'ordine;
+* l'ordine dei motivi cambia: ordine e preventivo mettono annullo, emissione, senza righe; il reso annullo, senza righe,
+  emissione. Il primo motivo mostrato dipende quindi dal documento.
+
+I motivi scelti dal nome dell'azione (lotto) e dal codice dello stato (commessa) sono già corretti: `20261226-96` e
+`20261227-03`.
+
+**Che cosa succede oggi a video.** Nel frontend `can_change_state` la usa per nome solo il drawer dei documenti interni di
+magazzino (cercato il 2026-12-27): la divergenza su quella chiave non risulta visibile sui documenti di vendita. È un duplicato,
+classe C, finché un lettore nuovo non ci conta.
+
+### 8-bis.2 Le scelte di Tid (decise il 2026-12-27)
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-CV-1 | `can_change_state`: conta anche le azioni spente? | **Sì**, come `linee-guida-sql` §12.2: la barra compare proprio per mostrare il pulsante grigio col suo motivo. Cambiano commessa, lotto e preventivo |
+| D-CV-2 | In che ordine escono i motivi? | Uno solo per tutti: prima ciò che vieta l'annullo, poi l'emissione, poi «senza righe». Cambia il reso |
+| D-CV-3 | Quando si fa? | Dopo l'allineamento delle tabelle d'acquisto e prima delle loro azioni, che altrimenti sarebbero la nona copia |
+
+### 8-bis.3 Il percorso
+
+1. Il building block dell'azione e dei flag, con un pgTAP che confronta le otto funzioni sulla stessa forma.
+2. Le otto funzioni lo chiamano, nello stesso giro: nessuna copia resta.
+3. ⚠️ Cambia un contratto letto dal BE/FE. Garanzia toccata: «`can_change_state` falso = niente da fare» su commessa e lotto. La
+   richiesta è «censisci i lettori di `available_actions` e `can_change_state` che contano sulla forma di oggi», prima di
+   cominciare.
+4. Le pagine `manual/` delle otto funzioni, la tabella di `linee-guida-sql` §12.4 e le guide elencate in testa a questa sezione.
+
 ## 9. La documentazione da aggiornare
 
 * [ ] `_dominio-acquisti.md` e le pagine `manual/` di `ordini`, `ordini_righe`, `ddt`, `ddt_righe`, `ddt_indirizzi`,
@@ -378,10 +435,11 @@ Non si comincia qui, e nessuna tabella di questo brief dipende dalle sue rispost
   `trgfn_acq_ordini_only_consegna_tipo_con`
 * [ ] guide: `architettura-multi-face-auth` (la RLS del fornitore), `gestione-degli-indirizzi` (il satellite
   d'acquisto), `sorgente-polimorfa` (gli acquisti nel modello)
-* **Al team BE/FE: nessuna richiesta.** Nessun endpoint legge queste tabelle.
+* **Al team BE/FE, per le tabelle: nessuna richiesta.** Nessun endpoint le legge. La richiesta sulle azioni è nel §8-bis.3.
 
 ## 10. Registro delle revisioni
 
 | Data | Cosa |
 | --- | --- |
 | 2026-12-11 | Prima stesura: riscontro sul catalogo, modello d'arrivo, giri, Q1 … Q7. Nessuna prova SQL eseguita |
+| 2026-12-27 | §8-bis: il building block delle azioni dei documenti, spostato qui da `brief-db-be-capability-documenti-vendita` (Tid) |

@@ -337,7 +337,7 @@ E_LOTTO_NON_ANNULLABILE,CONFLITTO_STATO,NULL,"Precondizioni dei due verbi distru
 E_LOTTO_NON_NUMERABILE,CONFLITTO_STATO,NULL,"C-4: «Rendi definitive» su lotto non in EMESSA (gate fiscale I-7): · conflitto di stato (409), non un semplice bad-request.",NULL
 E_LOTTO_NON_PRE_FISCALE,CONFLITTO_STATO,NULL,"Precondizioni dell'eliminazione per-fattura dal lotto (DB 2026-08-04, · slice 6-B, codici 831-834 da `script.fn_check_fattura_eliminabile_da_lotto`). · Tutti 409 per la stessa ragione dei gemelli sul lotto intero: chi li · vede ha chiesto un'operazione che lo stato corrente non consente, non · ha compilato male un campo.",NULL
 E_LOTTO_NON_RIPORTABILE_A_DRAFT,CONFLITTO_STATO,NULL,NULL,NULL
-E_LOTTO_NON_RISTAMPABILE,CONFLITTO_STATO,NULL,C-8: ristampa massiva su lotto non DEFINITIVA (I-7: niente numerazione · backdoor via ristampa): conflitto di stato (409).,NULL
+E_LOTTO_NON_RISTAMPABILE,CONFLITTO_STATO,NULL,Ristampa massiva chiesta su un lotto che non ha le fatture numerate (script.fn_lotto_ristampabile dice di no): conflitto di stato (409). La ristampa non numera: prima il lotto si rende definitivo.,NULL
 E_LOTTO_NON_RIUTILIZZABILE,CONFLITTO_STATO,NULL,--- Conflitto / azione bloccata (409) ---,NULL
 E_LOTTO_NON_TROVATO,NON_TROVATO,NULL,NULL,NULL
 E_LOTTO_PARAMETRO_NON_COERENTE,DATO_ERRATO,NULL,NULL,NULL

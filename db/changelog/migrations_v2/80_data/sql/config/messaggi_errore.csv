@@ -467,7 +467,7 @@ E_KIT_QUANTITA_DISOMOGENEE,it,Componenti dello stesso kit con quantita diverse: 
 E_LISTINO_RIGA_COMP_BOM_INCOERENTE,it,Prezzo bundle riferito a un componente non presente nella distinta base del padre composito.,670,NULL,NULL
 E_LOGOUT_NO_TOKEN,it,Token di refresh richiesto per il logout.,671,NULL,NULL
 E_LOTTO_NON_NUMERABILE,it,Il lotto non e` in stato EMESSA: numerazione non applicabile.,672,NULL,NULL
-E_LOTTO_NON_RISTAMPABILE,it,Il lotto non e` definitivo: la ristampa massiva richiede fatture numerate (Rendi definitive).,673,NULL,NULL
+E_LOTTO_NON_RISTAMPABILE,it,Il lotto non ha fatture numerate: la ristampa massiva si fa dopo «Rendi definitive».,673,NULL,NULL
 E_NOTA_CHECK_VIOLATION,it,"Valore non ammesso per anchor_tipo, posizione, seq o testo.",674,NULL,NULL
 E_NOTA_DUPLICATO,it,Nota gia' esistente (violato vincolo di univocita').,675,NULL,NULL
 E_NOTA_FK,it,"Riferimento non valido: stile, lingua o riga non esistenti.",676,NULL,NULL

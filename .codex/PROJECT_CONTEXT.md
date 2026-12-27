@@ -8,7 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, e il cantiere delle azioni dei documenti di vendita, deciso e rimandato ai documenti d'acquisto, sono in `brief-db-be-capability-documenti-vendita`.
+> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, sono in `brief-db-be-capability-documenti-vendita`; il cantiere delle azioni dei documenti di vendita è passato a `brief-db-acquisti-allineamento-tabelle` §8-bis.
 
 ## Identità del Progetto
 
@@ -179,8 +179,8 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   in pausa).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
   (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
-  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); le funzioni in un
-  secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
+  `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); poi il building
+  block delle azioni dei documenti, con le otto funzioni di vendita (§8-bis); le funzioni d'acquisto in un secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
   d'acquisto è rinviato a `work-done/2026/brief-db-articoli-ammessi-per-documento.md` §8.4 (D-5). Il documento passivo
   del **fornitore privato** (ricevuta o nota compenso, ritenuta d'acconto, F24, CU; l'indirizzo fiscale chiesto dal
@@ -204,9 +204,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 **In corso**
 
-- 📝 **Le azioni dei documenti di vendita: un contratto solo** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
-  le due richieste al BE/FE (la ristampa del lotto inviato, la consultazione degli errori) sono fatte. Il cantiere sulle otto
-  funzioni è deciso (Tid, 2026-12-27) e parte con le azioni dei documenti d'acquisto: prima il building block, poi quelle.
+- 📝 **La ristampa del lotto inviato e la consultazione degli errori** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
+  fatte, e il DB è applicato. Restano i ripieghi dei messaggi da rigenerare nel BE, poi si archivia. Il
+  cantiere delle azioni dei documenti è passato agli acquisti (`brief-db-acquisti-allineamento-tabelle` §8-bis).
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
