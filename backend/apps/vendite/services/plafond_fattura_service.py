@@ -576,9 +576,9 @@ def _prezzo_per(
 
 
 # Scopo: sulla parte col prezzo corretto resta scritto quello CONCORDATO.
-# ⛔ Lo legge la nota di credito (`_GROUP_ATTIVITA_SELECT`): rende anche tutti i
-#    pezzi della riga, e il prezzo corretto vale solo per la quantita' della
-#    parte. Su 10 pezzi da 250.000 sbaglierebbe anche di centinaia di euro.
+# ⛔ Lo legge il verbo dell'accredito (`vendite.fn_accredita_riga_reso`): il prezzo
+#    corretto vale solo per la quantita' della parte, e chi ne rende una frazione
+#    usa quello concordato.
 def _meta_prezzo(
     meta: dict[str, Any], concordato: Decimal | None, scritto: Decimal | None
 ) -> dict[str, Any]:

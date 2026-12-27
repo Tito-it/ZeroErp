@@ -206,7 +206,10 @@ legge come la coda intera.
 
 Registra l'accredito della merce resa: genera le righe di **RETTIFICA** in
 commessa (quantità negativa, prezzo/sconto/IVA **copiati dalla riga di fattura
-rettificata**) e le annota sul ponte `vendite.resi_righe_accrediti`.
+rettificata**) e le annota sul ponte `vendite.resi_righe_accrediti`. Il prezzo lo
+decide il verbo e la nota di credito usa quello: è il prezzo della riga quando la
+riga è resa per intero, quello concordato quando è resa in parte e il plafond
+l'aveva corretto.
 
 ⚠️ **Il verbo NON emette la nota di credito.** Il documento nasce al giro di
 fatturazione successivo, sul sezionale NC e con natura `NOTA_CREDITO`; il legame
@@ -245,7 +248,8 @@ credito» promette un documento che poi non si trova.
   client **due forme da leggere** per la stessa domanda. I codici per-riga stanno
   in `falliti`, ed è su quelli che il frontend instrada.
   ⭐ Una riga produce **N** accrediti, non uno: su un kit una rettifica per
-  componente, e sul consumo di più righe di fattura a prezzi diversi altrettante.
+  componente, sul consumo di più righe di fattura a prezzi diversi altrettante, e
+  su una riga che il plafond ha coperto in parte una per ogni parte, con la sua IVA.
 
 - **Annulla l'accredito** `POST /api/v1/vendite/resi/<reso_id>/righe/<riga_id>/annulla-accredito/`
   — body `{motivo: "…"}`, **obbligatorio**. Stesso permesso

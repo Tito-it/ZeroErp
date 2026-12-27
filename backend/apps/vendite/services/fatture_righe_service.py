@@ -167,11 +167,11 @@ class FattureRigheService:
     #        simmetrico su entrambi i versi (disciplina normalize+guard delle
     #        coppie flag/valore):
     #          RETTIFICA senza puntatore → la riga di nota di credito nascerebbe
-    #            gemella di nessuna, con prezzo e sconto presi da un'attivita'
-    #            che non li ha (brief nota di credito §12.6);
-    #          puntatore senza RETTIFICA → il prezzo verrebbe copiato dal
+    #            gemella di nessuna, senza lo sconto e l'IVA del documento che
+    #            corregge (brief nota di credito §12.6);
+    #          puntatore senza RETTIFICA → sconto e IVA verrebbero copiati dal
     #            documento su una riga che si dichiara normale, e nessuno
-    #            saprebbe perche' quel prezzo non e' quello dell'attivita'.
+    #            saprebbe da dove arrivano.
     # Perimetro: la regola vive QUI e non nei due chiamanti — il giro della
     #        pipeline e la facade `group_attivita_fatturabili` — perche' scritta
     #        due volte divergerebbe, ed e' un invariante su documenti fiscali.
@@ -195,18 +195,15 @@ class FattureRigheService:
         )
 
     # Scopo: Costruisce GroupAttivitaKey da un GroupAttivitaInput con logica competenza.
-    # Perimetro: per una RETTIFICA (nota di credito) prezzo, sconto e IVA NON
-    #        vengono dall'attività ma dalla RIGA DI FATTURA che rettifica —
-    #        `af.fattura_riga_rettificata_id → fatture_righe` — e non si
-    #        ricalcolano mai (N-1: «la nota di credito non può differire da
-    #        quanto fatturato»).
-    # ⚠️ Oggi i due valori COINCIDONO per costruzione, ed è precisamente il
-    #        motivo per cui prendere quello dell'attività non darebbe nessun
-    #        sintomo: si vedrebbe solo il giorno in cui divergono, su documenti
-    #        già emessi. E lo sconto sull'attività non c'è affatto — la catena
-    #        `commesse_attivita`/`attivita_fatturabili` non ha la colonna: senza
-    #        questa lettura, «copia esatta compresi gli sconti» non sarebbe
-    #        realizzabile senza toccare la catena di TUTTE le fatture.
+    # Perimetro: per una RETTIFICA (nota di credito) sconto e IVA vengono dalla
+    #        RIGA DI FATTURA che rettifica (`af.fattura_riga_rettificata_id →
+    #        fatture_righe`) e non si ricalcolano mai (N-1: «la nota di credito
+    #        non può differire da quanto fatturato»). Sull'attività non ci sono.
+    # ⚠️ Il PREZZO è quello dell'attività, come su ogni riga: lo ha copiato dal
+    #        documento il verbo `vendite.fn_accredita_riga_reso`, e il DB non lo
+    #        lascia più cambiare. Rileggerlo qui dalla riga sbaglierebbe sulle
+    #        parti spezzate dal plafond: il prezzo giusto dipende da quanta riga
+    #        si rende, e lo sa solo il verbo.
     # ⛔ `iva_id` E' UN PARAMETRO, e non e' pignoleria di firma: dal 2026-08-31
     #    l'IVA della riga NON sta piu' su `GroupAttivitaInput` — la proiezione ha
     #    smesso di leggere `art.iva_id`, che era la risposta autonoma alla stessa
@@ -233,9 +230,7 @@ class FattureRigheService:
             # Stringa canonica e non float: il prezzo sta nella chiave di gruppo,
             # ed è ciò che rende l'aggregazione un'identità esatta
             # (Σ(qᵢ×p) = p×Σqᵢ). Su float il raggruppamento sarebbe approssimato.
-            "prezzo_unitario": _to_decimal_str(
-                row.rett_prezzo_unitario if e_rettifica else row.prezzo_unitario
-            ),
+            "prezzo_unitario": _to_decimal_str(row.prezzo_unitario),
             # ⚠️ Sulla RETTIFICA vince la riga rettificata, non il risolutore:
             #    N-1, «la nota di credito non puo' differire da quanto
             #    fatturato». Ri-risolvere qui produrrebbe una gemella con
@@ -609,10 +604,6 @@ class FattureRigheService:
             # `fatture_righe.prezzo_unitario` è NOT NULL: senza questo guard
             # l'attività senza prezzo arriverebbe fino all'INSERT e
             # produrrebbe un IntegrityError che non dice quale attività sia.
-            # ⚠️ Si guarda il prezzo EFFETTIVO — quello della chiave — e non
-            # `gi.prezzo_unitario`: su una rettifica il prezzo è quello
-            # della riga di fattura, e guardare il campo sbagliato lascerebbe
-            # passare proprio il caso che questo guard esiste per fermare.
             _richiedi_dati_attivita(
                 chiave["prezzo_unitario"] is not None,
                 detail=f"prezzo_unitario mancante per attivita: {aid}",
@@ -880,7 +871,7 @@ class FattureRigheService:
     # Scopo: Il periodo della riga di fattura (`competenza_dal/_al`, NOT NULL
     #        dal 2026-10-02 — brief-db-bom-flag-quantita-e-kit-in-fattura D-3,
     #        D-3.1, R-BE-B1), una attività alla volta:
-    #          - RETTIFICA → il periodo della riga rettificata, come prezzo e
+    #          - RETTIFICA → il periodo della riga rettificata, come sconto e
     #            IVA (N-1): vince su quello dell'attività, che è la data
     #            dell'accredito e non quella del fatto che corregge;
     #          - la chiave porta un periodo vero → quello, uguale per tutte le

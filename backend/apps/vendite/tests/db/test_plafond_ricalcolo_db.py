@@ -41,8 +41,10 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 10) PlafondRicalcoloDbTests.test_prezzo_alto — la quantita' non basta: si corregge il prezzo della
    parte, e righe, registro e totale tornano al centesimo; il secondo giro non cambia niente
 11) PlafondRicalcoloDbTests.test_prezzo_alto_in_un_kit — lo stesso coi pezzi di un kit
-12) PlafondRicalcoloDbTests.test_la_nota_di_credito_legge_il_prezzo_concordato
-13) PlafondPipelineDbTests.test_il_giro_intero — dalla commessa alla DEFINITIVA col runner vero e
+12) PlafondNotaDiCreditoDbTests.test_reso_intero — 10 pezzi da 250.000, coperti 100,01: la nota
+   rende ogni parte al centesimo, col prezzo corretto della riga
+13) PlafondNotaDiCreditoDbTests.test_reso_in_parte — 5 pezzi su 10: ogni parte al prezzo concordato
+14) PlafondPipelineDbTests.test_il_giro_intero — dalla commessa alla DEFINITIVA col runner vero e
    la configurazione vera della pipeline
 """
 from __future__ import annotations
@@ -59,6 +61,7 @@ from apps.documenti.services.render_service import _render_html_with_jinja
 from apps.vendite.db.pipeline_repository import VenditePipelineRepository
 from apps.vendite.db.vendite_repository import VenditeRepository
 from apps.vendite.services.fattura_document_context_builder import FatturaDocumentContextBuilder
+from apps.vendite.services.fatture_righe_service import FattureRigheService
 from apps.vendite.services.pipeline_service import run_lotto_pipeline_until_done
 from apps.vendite.services.plafond_fattura_service import PlafondFatturaService
 
@@ -434,37 +437,6 @@ class PlafondRicalcoloDbTests(_BasePlafond):
         self._assert_registro(fattura)
         self._numera(fattura)
 
-    # Scopo: la lettura del gruppo, su una rettifica della riga coperta.
-    # ⚠️ Il puntatore si scrive a mano: qui si prova quale prezzo legge la SELECT
-    #    vera, non il giro del reso.
-    def test_la_nota_di_credito_legge_il_prezzo_concordato(self) -> None:
-        # Prima del lotto: il builder chiude i vincoli differiti.
-        attivita = self._una(
-            "SELECT attivita_id FROM dbops.fn_pgtap_crea_commessa("
-            " 'BE K19 reso', 'PRONTA_FATTURAZIONE', %s, p_con_sorgente_root => true)",
-            [self.ba])[0]
-        lotto, (fattura,) = self._lotto_emesso(
-            quante=1, plafond="100.01", prezzo="250000", totale="2500000.00")
-        PlafondFatturaService(self.repo).consuma_lotto(lotto)
-        capofila = self._righe_scritte(fattura)[0]
-        self.assertEqual(
-            (Decimal("250025"), Decimal("100.01")), (capofila[2], capofila[3]))
-        rettifica = self._una(
-            "INSERT INTO vendite.attivita_fatturabili ("
-            "  articolo_id, istanza_utility_id, billing_account_id, data_attivita,"
-            "  competenza_mese, competenza_dal, competenza_al, quantita, commessa_id,"
-            "  commessa_attivita_id, uom_id, prezzo_unitario, tipo_movimento,"
-            "  fattura_riga_rettificata_id)"
-            " SELECT %s, ca.istanza_utility_id, %s, ca.competenza_dal,"
-            "        ca.competenza_mese, ca.competenza_dal, ca.competenza_al, -10,"
-            "        ca.commessa_id, ca.id, a.uom_id, 250000, 'RETTIFICA', %s"
-            "   FROM vendite.commesse_attivita ca, catalogo.articoli a"
-            "  WHERE ca.id = %s AND a.id = %s RETURNING id",
-            [self.articolo, self.ba, capofila[0], attivita, self.articolo])[0]
-        gruppo = self.repo.get_group_attivita_input(rettifica)
-        assert gruppo is not None
-        self.assertEqual(Decimal("250000"), gruppo.rett_prezzo_unitario)
-
     # Scopo: il modello standard pubblicato legge la forma del builder, e sulla
     #        carta ogni voce diversa da zero sta accanto al suo importo.
     def _assert_lo_standard_spiega_il_totale(self, fattura: int) -> None:
@@ -571,6 +543,114 @@ class PlafondRicalcoloDbTests(_BasePlafond):
         esito = PlafondFatturaService(self.repo).consuma_lotto(lotto)
         self.assertEqual((1, 0), (esito["movimenti"], esito["ricalcolate"]), esito)
         self.assertEqual(rate, self._rate(fattura))
+
+
+# La merce venduta con una bolla, fatturata e spezzata dal plafond, poi resa: il
+# verbo `vendite.fn_accredita_riga_reso` scrive le rettifiche, e la nota la fa il
+# servizio delle righe. Il prezzo lo decide il verbo (brief §8.1, §9.2).
+class PlafondNotaDiCreditoDbTests(_BasePlafond):
+    def setUp(self) -> None:
+        super().setUp()
+        # Non gestito a magazzino: la bolla qui non muove merce.
+        self.articolo = self._una("SELECT dbops.fn_pgtap_crea_articolo('BE-K19-R', false)")[0]
+        self._esegui(
+            "UPDATE catalogo.articoli SET iva_id = %s WHERE id = %s",
+            [self.iva_ord, self.articolo])
+        self.commessa = self._una(
+            "SELECT commessa_id FROM dbops.fn_pgtap_crea_commessa("
+            " 'BE K19 reso', NULL, %s, p_con_sorgente_root => true)", [self.ba])[0]
+        self.ddt, ddt_uid, self.ddt_riga = self._una(
+            "SELECT ddt_id, ddt_uid::text, ddt_riga_id FROM dbops.fn_pgtap_crea_ddt_da_ordine("
+            " 'BE K19 reso', p_billing_account_id => %s, p_quantita => 10, p_prezzo => 250000,"
+            " p_articolo_id => %s::uuid, p_fatturazione_trigger => 'CONSEGNATO')",
+            [self.ba, self.articolo])
+        self.attivita = self._una(
+            "SELECT attivita_id FROM dbops.fn_pgtap_crea_commessa_attivita(%s, 250000,"
+            " p_articolo_id => %s::uuid, p_sorgente_codice => 'DDT_VENDITA',"
+            " p_sorgente_chiave => %s, p_sorgente_riga_id => %s, p_quantita => 10)",
+            [self.commessa, self.articolo, ddt_uid, self.ddt_riga])[0]
+        self._titolo("100.01")
+
+    # Scopo: cio' che la commessa ha da emettere, in righe di fattura scritte dal
+    #        servizio su un lotto nuovo. Ritorna lotto e fattura.
+    def _righe_dal_giro(self) -> tuple[int, int]:
+        lotto, batch = self._una(
+            "SELECT l.lotto_id, l.lock_batch_id::text FROM dbops.fn_pgtap_crea_lotto("
+            " 'BE K19 reso', 'DRAFT', %s, (SELECT tipo_doc_fiscale_id"
+            "   FROM vendite.commesse_attivita WHERE id = %s), p_del_cliente => true) l",
+            [self.ba, self.attivita])
+        self._esegui(
+            "SELECT vendite.fn_emit_attivita_fatturabili_da_commessa(%s, true, false, NULL, %s::uuid)",
+            [self.commessa, batch])
+        self._esegui(
+            "UPDATE vendite.attivita_fatturabili SET lock_in_fatturazione = true,"
+            "       lock_batch_id = emit_batch_id, stato_esecuzione = 'PENDING'"
+            " WHERE emit_batch_id = %s::uuid AND fattura_riga_id IS NULL", [batch])
+        self._esegui("SET CONSTRAINTS ALL DEFERRED")
+        FattureRigheService(self.repo).generate_fatture_righe(lotto)
+        fattura = self._una(
+            "SELECT fattura_id FROM vendite.fatturazione_lotti_fatture WHERE lotto_id = %s",
+            [lotto])[0]
+        return lotto, fattura
+
+    # Scopo: (qta, prezzo, importo, IVA, riga rettificata) per riga, la parte al
+    #        titolo per prima.
+    def _righe(self, fattura: int) -> list[tuple[Any, ...]]:
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT qta, prezzo_unitario, imponibile_riga, iva_id, id, riga_rettificata_id"
+                "  FROM vendite.fatture_righe WHERE fattura_id = %s"
+                " ORDER BY (iva_id = %s) DESC", [fattura, self.iva_titolo])
+            return cur.fetchall()
+
+    # Scopo: la fattura spezzata, e la nota di credito di un reso di `qta` pezzi.
+    def _fattura_e_nota(
+        self, qta: int
+    ) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+        lotto, fattura = self._righe_dal_giro()
+        self._esegui(
+            "UPDATE vendite.fatture SET termine_pagamento_id = %s WHERE id = %s",
+            [self.termine, fattura])
+        self._esegui(
+            "SELECT vendite.fn_snapshot_indirizzi_fattura(%s),"
+            "       vendite.fn_snapshot_intestazione_fattura(%s)", [fattura, fattura])
+        self.repo.sync_lotto_fatture_stato(
+            lotto_id=lotto,
+            stato_doc_fiscale_id=self._una(
+                "SELECT id FROM config.stati_doc_fiscale WHERE codice_interno = 'EMESSA'")[0])
+        self.repo.run_ricalcola_iva_lotto_task(lotto_id=lotto)
+        self.assertEqual(
+            0, self.repo.run_genera_scadenze_lotto_task(lotto_id=lotto)["failed_rows"])
+        esito = PlafondFatturaService(self.repo).consuma_lotto(lotto)
+        self.assertEqual(1, esito["righe_spezzate"], esito)
+        # Lo stato lo porta il lotto, e la coerenza e' un vincolo differito: il
+        # builder del reso lo chiude.
+        self._esegui(
+            "SELECT vendite.fn_lotto_proietta_stato_step(%s, s.id)"
+            "  FROM config.stati_doc_fiscale s WHERE s.codice_interno = 'EMESSA'", [lotto])
+        righe = self._righe(fattura)
+        # Il caso che distingue i due prezzi: 0,0004 pezzi valgono 100,01 solo a 250.025.
+        self.assertEqual(
+            (Decimal("0.0004"), Decimal("250025"), Decimal("100.01")), righe[0][:3])
+        reso = self._una(
+            "SELECT resi_riga_id FROM dbops.fn_pgtap_crea_reso('BE K19 reso', %s, %s,"
+            " p_ddt_riga_id => %s)", [self.ddt, qta, self.ddt_riga])[0]
+        self._esegui("SELECT * FROM vendite.fn_accredita_riga_reso(%s)", [reso])
+        nota = self._righe(self._righe_dal_giro()[1])
+        self.assertEqual([(r[3], r[4]) for r in righe], [(n[3], n[5]) for n in nota])
+        return righe, nota
+
+    def test_reso_intero(self) -> None:
+        righe, nota = self._fattura_e_nota(10)
+        self.assertEqual(
+            [(-r[0], r[1], -r[2]) for r in righe], [n[:3] for n in nota])
+
+    def test_reso_in_parte(self) -> None:
+        _, nota = self._fattura_e_nota(5)
+        self.assertEqual(Decimal(-5), sum(n[0] for n in nota))
+        self.assertEqual([Decimal(250000)] * 2, [n[1] for n in nota])
+        # Meta' riga, ai prezzi concordati: 0,0002 e 4,9998 pezzi.
+        self.assertEqual([Decimal("-50.00"), Decimal("-1249950.00")], [n[2] for n in nota])
 
 
 # Il giro come lo lancia l'operatore: una commessa pronta, il runner, e i task
