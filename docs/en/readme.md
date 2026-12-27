@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Last updated**: 10 December 2026
+> **Last updated**: 26 December 2026
 
 **Open-source ERP for Italian companies, designed with a DB-first and concentric development approach.**
 
@@ -146,8 +146,8 @@ A snapshot to get oriented; the [Concentric Map](../it/mappa-concentrica.md) is 
   stored only when the row really changes, and a document starts having a history when it is issued
 - **Access and master data**: authentication (JWT, multiple roles per credential, second factor,
   choosing who you sign in as after the second factor; customers come in through their company's own
-  entry point and can sign up by themselves), three-level permissions with operator RLS per
-  fiscal issuer, master data (a private person can be a supplier; each company declares the utilities
+  entry point and can sign up by themselves; the second factor is mandatory for anyone signing in on
+  behalf of a company), three-level permissions with operator RLS per fiscal issuer, master data (a private person can be a supplier; each company declares the utilities
   it manages; a company that stops trading and a closed bank account are retired with a date; a self-registered customer
   stays *to be verified*, and receives no tax documents until an operator confirms them), catalog
   with versioned bills of materials and unit conversions
@@ -155,20 +155,24 @@ A snapshot to get oriented; the [Concentric Map](../it/mappa-concentrica.md) is 
   returns, invoices and credit notes — DB + backend + frontend, one model for every sales document
   (every state change through a DB verb, issued from a single point, state meanings from the
   vocabulary); document lines can be reordered, their description edited, and their printable notes
-  travel down to the invoice (printing the notes of a kit on the invoice is still to be completed)
+  travel down to the invoice, kits included; a contract follows the current price list unless its
+  prices are locked
 - **Billing**: batch pipeline with lanes, lots and an operational cockpit; a credit note gives the VAT-exemption
-  ceiling back to the declaration of intent the invoice had used
+  ceiling back to the declaration of intent the invoice had used; an invoice that is numbered but not yet
+  sent can be corrected keeping its number, or its number can be released
 - **Workflow engine**: operational and validated by its first real consumer
-- **Document engine**: versioned templates, per-issuer assets, PDF, faithful reprint
+- **Document engine**: versioned templates, per-issuer assets, PDF, faithful reprint; a printed document can be
+  emailed from the application
 - **Warehouse**: delivery notes unload and returns reload stock, through a stock ledger that does not
   know its consumers; the value is stored on each movement, and a stock count is valid at the close of
-  the day counted
+  the day counted; warehouses and locations can be retired
+- **Payments**: collection batches, matching to instalments, settlement of surpluses; a posted movement is
+  never edited, it is reversed with a new batch
 - **Interface**: configurable lists and home dashboard; the same page can be open in several tabs, each
   with its own filters
-- **Open areas**: payments collection, SDI e-invoicing, purchasing, the warehouse review
-  (retiring warehouses and locations, internal documents), the customer area (the single entry point
-  and self sign-up are built; a trial through the real entry point and what customers see once inside
-  are still missing); accounting is out
+- **Open areas**: the on-screen acceptance of payments and warehouse, SDI e-invoicing, purchasing, the
+  customer area (the single entry point and self sign-up are built; the on-screen acceptance and what
+  customers see once inside are still missing); accounting is out
   of scope (if ever needed, it will be a link to an external accounting system)
 
 ---

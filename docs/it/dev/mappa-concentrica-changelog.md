@@ -1,6 +1,6 @@
 # Mappa Concentrica — Changelog
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 > Cronologia datata degli aggiornamenti della [Mappa Concentrica](../mappa-concentrica.md).
 > La mappa mostra solo lo **stato corrente** per anello; questo documento conserva la storia,
@@ -41,6 +41,159 @@
 > ⛔ **Si compatta in questo file, non in un archivio a parte.** I riferimenti ai
 > documenti vivono anche nei `COMMENT` SQL e in changeSet già mergiati, che non
 > si toccano: l'URL di questo changelog deve restare uno.
+
+---
+
+## 26 dicembre 2026
+
+> Copre il periodo **11 – 26 dicembre**: dal merge `7ac236777` (10 dicembre, 19:25, dove si fermava la
+> voce del 10) al merge `de01a6d45` (26 dicembre, 23:56). Sedici giorni, **795 changeSet** aggiunti (205
+> in `vendite`, 198 in `script`, 100 in `anagrafiche`, 93 in `pagamenti`, 56 in `config`, 35 in `dbops` e
+> in `90_end`, 29 in `magazzino`, 24 in `80_data`, 10 in `documenti`, 4 in `catalogo`, 2 in
+> `maintenance`, 1 in `ui`, in `shop`, in `pratiche` e in `acquisti`), **PR dalla #424 alla #580**;
+> **ventinove documenti entrati in `work-done`**: venti brief chiusi, sei archivi «-storia», due analisi e
+> un piano. Si scrive per **temi**: sono quattordici, più un «In breve», la CI e i cantieri ancora
+> aperti.
+>
+> ⚠️ Fuori da questa voce, perché del 27 dicembre: la chiusura della revisione di `script`, dei messaggi
+> che parlano di un'altra azienda e dei residui della fattura numerata; il fornitore per azienda; i due
+> difetti della coda delle pratiche; l'ordine dei prossimi sviluppi. I link puntano dove i documenti
+> stanno oggi.
+
+**Anello 3 (`vendite`) — La fattura numerata e non ancora inviata si può rimediare.** Tre brief. *Il
+contatore di un registro va solo avanti*, e lo garantisce la tabella, non più il solo motore (22-12).
+*Il recupero dei numeri*: una coda di fatture non partite per lo SDI si libera, a lotti interi, con una
+domanda che dice che cosa si può liberare e un gesto che lo fa; il PDF già uscito chiede una
+dichiarazione (25-12). *La correzione*: una fattura si rifà tenendo numero e data, finché lo stesso
+cliente non ne ha una numerata successiva; una stampa cominciata prima non si salva (26-12). Collaudati
+a video. Residui aperti alla data: le testate uscite dal lotto, l'arrotondamento, le risposte da far
+confermare al commercialista. Vedi
+[brief-db-contatori-non-arretrano.md](work-done/2026/brief-db-contatori-non-arretrano.md),
+[brief-db-fattura-numerata-non-inviata.md](work-done/2026/brief-db-fattura-numerata-non-inviata.md)
+([storia](work-done/2026/brief-db-fattura-numerata-non-inviata-storia.md)),
+[brief-db-be-correzione-fattura-numerata.md](work-done/2026/brief-db-be-correzione-fattura-numerata.md),
+[residui](work-done/2026/brief-db-be-residui-fattura-numerata.md).
+
+**Anello 3 (`vendite`) — Il progressivo di un documento è un numero.** Ordini, bolle, resi, commesse e
+distinte portano il progressivo in una colonna numerica: le liste, miste comprese, ordinano per quello e
+non per il testo, che sbaglia quando un registro aumenta le cifre. L'ordine d'acquisto lo prende col suo
+cantiere. Chiuso il 26-12, collaudo superato. Vedi
+[brief-db-progressivo-numerico-sui-documenti.md](work-done/2026/brief-db-progressivo-numerico-sui-documenti.md).
+
+**Anello 3 (`vendite`) — Il listino: finito lo dicono le date, e il contratto lo segue.** Lo stato
+CHIUSA della versione di listino è ritirato: una versione è in bozza o attivata, e la fine sta nelle sue
+date. Il contratto segue il listino in vigore, salvo i **prezzi bloccati**, che fissano la versione; i
+canoni applicano lo sconto del contratto e la sua periodicità; l'offerta stampata dice che cosa succede
+ai prezzi dopo la firma. Chiuso il 18-12. Dal suo residuo, un difetto del canone: due pezzi nello stesso
+mese avevano la stessa chiave, che ora scende al giorno (19-12). Il giro a video è nel
+[copione dei listini](work-in-progress/collaudo-in-app-listini-e-prezzi.md). Vedi
+[brief-db-listino-versione-chiusa-dalle-date.md](work-done/2026/brief-db-listino-versione-chiusa-dalle-date.md),
+[brief-db-canone-due-pezzi-nello-stesso-mese.md](work-done/2026/brief-db-canone-due-pezzi-nello-stesso-mese.md).
+
+**Anello 3 (`pagamenti`) — La revisione è chiusa: anche qui una scrittura è un verbo.** Distinte, righe,
+sistemazioni e canali d'incasso si scrivono solo dai verbi, e l'applicazione legge le tabelle e basta. Il
+movimento è il fatto: non si modifica, si **ripensa** con una distinta nuova. Capienza, saldi ed
+eccedenza hanno una sede sola; il riporto arriva sulla fattura; i cataloghi li cambia il solo
+SUPER_ADMIN; un canale usato si ritira. Archiviata il 18-12; archiviato il 21-12 anche il piano della
+ricerca delle rate. Resta il [collaudo con un operatore](work-in-progress/collaudo-in-app-incassi-distinte-e-sistemazioni.md).
+Vedi [brief-db-revisione-pagamenti.md](work-done/2026/brief-db-revisione-pagamenti.md)
+([storia](work-done/2026/brief-db-revisione-pagamenti-storia.md)),
+[piano-be-fe-distinta-ricerca-rate.md](work-done/2026/piano-be-fe-distinta-ricerca-rate.md).
+
+**Anello 2 (`magazzino`) — La revisione è chiusa, e il magazzino ha la sua guida.** Magazzini e ubicazioni
+si ritirano; i documenti interni sono rivisti, con il trasferimento a video; un trasferimento sullo
+stesso magazzino vuole le ubicazioni, e si annulla solo una bozza. Archiviata il 13-12, insieme
+all'analisi di carico e scarico, che passa nella [guida](../guide/gestione-magazzino.md). Vedi
+[brief-db-revisione-magazzino.md](work-done/2026/brief-db-revisione-magazzino.md),
+[analisi-db-magazzino-carico-e-scarico.md](work-done/2026/analisi-db-magazzino-carico-e-scarico.md).
+
+**Anello 2 (`documenti`) — Un documento stampato si spedisce per mail.** Dalla stampa si apre una bozza col
+destinatario proposto; l'allegato **cita** il file invece di copiarlo; la bozza è di reparto o personale;
+la posta si guarda dentro un'azienda scelta. Una fattura si spedisce solo dopo l'invio allo SDI, quindi
+oggi nessuna. Chiusa e collaudata il 22-12. Vedi
+[brief-db-email-documenti-stampati.md](work-done/2026/brief-db-email-documenti-stampati.md),
+[analisi](work-done/2026/analisi-email-documenti-stampati.md).
+
+**Anello 1 (`anagrafiche`) — Il reseller è di un'azienda.** Lo stesso rivenditore presso due aziende è due
+reseller, ognuno col suo codice e il suo ritiro; il conto del cliente ne ha al più uno, e una famiglia di
+conti uno solo. Un privato non è reseller, e nessun ruolo nasce su un soggetto senza natura. Chiuso il
+21-12. Vedi [brief-db-reseller.md](work-done/2026/brief-db-reseller.md).
+
+**Anello 1 (`anagrafiche`) — I difetti emersi scrivendo le pagine.** Ottantuno pagine mancanti scritte, e i
+difetti trovati scrivendole corretti in sette lotti: lucchetti, funzioni interne riservate al
+proprietario, il soggetto senza aziende che lo verifica il SUPER_ADMIN (15-12). Un privato non ha titoli
+IVA: la L. 104 è ritirata (18-12). Vedi
+[brief-db-revisione-anagrafiche-fix.md](work-done/2026/brief-db-revisione-anagrafiche-fix.md),
+[brief-db-titoli-iva-privato-senza-104.md](work-done/2026/brief-db-titoli-iva-privato-senza-104.md).
+
+**Permessi e accessi — L'area clienti è chiusa lato DB, e chi entra per un'azienda ha il secondo
+fattore.** L'app non ha più privilegi sui token monouso, il cliente entra dal modulo della porta e la
+prova a mano dalla porta vera è fatta (12-12; residui chiusi il 14-12). Il secondo fattore è obbligatorio
+per chi entra per un'azienda (18-12). Il [copione](work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md)
+è da eseguire. Vedi
+[brief-db-accessi-area-clienti.md](work-done/2026/brief-db-accessi-area-clienti.md),
+[residui](work-done/2026/brief-db-accessi-area-clienti-residui.md),
+[brief-db-secondo-fattore-vesti-aziendali.md](work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md).
+
+**Permessi e accessi — Il permesso sul sotto-oggetto.** Indirizzi, contatti e conti bancari hanno un
+livello loro: il padre li raggruppa e non li limita, e una rotta che fa nascere il padre chiede il
+permesso anche sui figli che scrive. Un livello cambiato si vede a sessione aperta. Chiuso il 12-12,
+prova a video fatta. Vedi
+[brief-db-be-fe-permessi-sotto-oggetti.md](work-done/2026/brief-db-be-fe-permessi-sotto-oggetti.md).
+
+**Trasversale — La verifica di sicurezza.** Il rilievo critico, l'alto e i medi chiusi in due giorni, coi bassi:
+fra gli altri, i modelli di stampa, il logout, gli export, il freno del login. Contatti, indirizzi e
+conti seguono il perimetro del ruolo anche nel database; le soglie di sconto le cambia solo
+l'amministratore; l'app legge i registri di `dbops` e non li scrive. La
+[guida d'installazione](../installazione.md#andare-in-produzione) dice che cosa serve per andare in
+produzione, col vhost provato. Chiusa il 26-12; che cosa non copre sta nel suo §8. Vedi
+[brief-be-fe-db-verifica-sicurezza-2026-12.md](work-done/2026/brief-be-fe-db-verifica-sicurezza-2026-12.md).
+
+**Trasversale — Un rifiuto non racconta i dati di un'altra azienda.** Chi è fermato da un dato che non vede
+legge che deve rivolgersi a un amministratore, senza sapere quale azienda c'entra; il motivo completo
+arriva a chi ha tutto il perimetro. Il SUPER_ADMIN chiude un legame di distinta coi prezzi di tutte le
+aziende. Il 26-12 restava una frase da correggere a catalogo. Vedi
+[brief-db-be-fe-messaggi-cross-azienda.md](work-done/2026/brief-db-be-fe-messaggi-cross-azienda.md).
+
+**Anello 0 (`script`) — La revisione dei building block.** Aperta il 20-12: documentazione riscritta,
+ventinove oggetti senza chiamanti ritirati, una sede sola per permessi d'area, veste e identità di
+sessione, sorgenti, perimetro su una chiave e catena degli indirizzi; le funzioni trigger
+`SECURITY DEFINER` le monta solo il proprietario; il registro degli errori conserva i valori e la frase
+si compone in un posto solo. Il 26-12 restava il giro dei commenti. Vedi
+[brief-db-revisione-script.md](work-done/2026/brief-db-revisione-script.md)
+([storia](work-done/2026/brief-db-revisione-script-storia.md)).
+
+**Anello 0 — I codici d'errore senza doppioni.** Quindici codici che nessuno sollevava e cinque doppioni
+del backend ritirati; il dettaglio tecnico si maschera per classe, e il testo di PostgreSQL non arriva a
+video (14-12). Vedi
+[brief-db-codici-errore-doppioni-e-orfani.md](work-done/2026/brief-db-codici-errore-doppioni-e-orfani.md).
+
+**In breve.** Le liste figlie di un padre senza azienda (i passi di un workflow, le versioni di un modello
+standard) non chiedono più di sceglierne una
+([brief](work-done/2026/brief-db-liste-figlie-padre-senza-emittente.md), 14-12). Archiviate le [righe del
+documento](work-done/2026/brief-db-righe-documento-posizione-descrizione-note.md) (11-12). Senza un brief:
+le colonne delle liste si allargano col mouse, sul telefono una lista parte da dieci righe e il menu resta
+aperto finché non si sceglie; spegnere un'area funzionale nega l'accesso a tutti; il nome del file di una
+stampa porta il numero del documento; la procedura per una demo pubblica. I difetti si pesano sul danno,
+in quattro classi, e il contesto di progetto tiene una riga per cantiere (25-12), con gli archivi delle
+[revisioni](work-done/2026/project-context-revisioni-storia.md), dei
+[residui](work-done/2026/registro-residui-aperti-storia.md) e del
+[piano PrimeVue](work-done/2026/piano-migrazione-primevue-5-storia.md). Riletti gli indicatori di qualità:
+[database](qualita-db-indicatori.md) (salgono postura di sicurezza e documentazione) e
+[backend e frontend](qualita-be-fe-indicatori.md) (sale il perimetro applicativo).
+
+**La CI.** Sul merge che chiude il periodo è verde. Il cancello sul significato dei codici, che il 10-12
+fermava tutto, è risolto. ⚠️ Nel periodo però **114 corse di `Tito-dev` su 139 sono rosse**: 48 per i test
+Django, 31 per il pre-commit, le altre 35 per il migrate, il driver di Liquibase, i cancelli, mypy, tre
+volte la sola suite pgTAP. La suite pgTAP, quando gira, è verde dal 22-12: l'ultima corsa del periodo in
+cui è girata (`52018192146`, 23:28) dà **12 rossi su 1.345**, tutti noti, e due rientrati ancora da
+togliere dal registro, che ne conta 14.
+
+**Cantieri aperti al 26 dicembre.** La revisione di `script`, i messaggi fra aziende e i residui della
+fattura numerata (chiusi il giorno dopo). Le [tabelle di `acquisti`](work-in-progress/brief-db-acquisti-allineamento-tabelle.md),
+ferme alle sette decisioni di Tid (dall'11-12). Non iniziati: [fornitore, venditore e distributore per
+azienda](work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md) e i [temi del
+cliente](work-in-progress/clienti-temi-aperti.md). Sei copioni di collaudo da eseguire.
 
 ---
 
