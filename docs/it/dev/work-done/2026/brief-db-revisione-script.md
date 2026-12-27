@@ -4,19 +4,19 @@
 
 **Riparte: nessuno, da qui.** Tutti i giri sono applicati, la suite pgTAP intera è eseguita (Tid, 2026-12-27) e il presidio dei
 COMMENT copre `script`. Le due richieste al BE/FE e le azioni dei documenti di vendita (Q-S-4) sono in
-[brief-db-be-capability-documenti-vendita](../../work-in-progress/brief-db-be-capability-documenti-vendita.md); i residui di
+[brief-db-be-capability-documenti-vendita](brief-db-be-capability-documenti-vendita.md); i residui di
 classe C nel [registro](../../work-in-progress/registro-residui-aperti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Q-S-17 con G-30: scritto e provato, `20261226-79 … -84` (2026-12-26) | §5.8 | — |
 | 2 | ✅ sessione DB, Tid | `/verifica-db`, apply, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §5.8 | — |
-| 3 | — | La consultazione degli errori, al team BE/FE: passata al brief nuovo, §1.2 | [brief nuovo](../../work-in-progress/brief-db-be-capability-documenti-vendita.md) | — |
+| 3 | — | La consultazione degli errori, al team BE/FE: passata al brief nuovo, §1.2 | [brief nuovo](brief-db-be-capability-documenti-vendita.md) | — |
 | 4 | ✅ sessione DB | Il giro dei metadati: i COMMENT, le tre guide, il presidio `test-comment-al-presente` esteso a `script` (2026-12-27) | §5.10, fase 6 | — |
 | 5 | ✅ Tid | Le domande di dettaglio e la riga che passa a un altro kit: decise (2026-12-26) | §5.6, §4.5 | — |
 | 5-bis | ✅ Tid, sessione DB | Apply di `20261226-95 … -98`, pgTAP verdi, doc rigenerata, commit (2026-12-27) | §5.9, §5.10 | — |
 | 5-bis-2 | ✅ Tid, sessione DB | Apply di `20261226-99`, `20261227-01 … -07` e pgTAP (Tid), doc rigenerata (2026-12-27) | §5.10 | — |
-| 5-ter | — | La ristampa del lotto inviato, al team BE/FE: passata al brief nuovo, §1.1 | [brief nuovo](../../work-in-progress/brief-db-be-capability-documenti-vendita.md) | — |
+| 5-ter | — | La ristampa del lotto inviato, al team BE/FE: passata al brief nuovo, §1.1 | [brief nuovo](brief-db-be-capability-documenti-vendita.md) | — |
 | 5-quater | ✅ Tid | D-KIT-1: i componenti di un kit si modificano come oggi (2026-12-27) | §5.6 | — |
 | 6 | ✅ Tid, sessione DB | Suite pgTAP intera (Tid) e commit (2026-12-27) | fase 7 | — |
 | 7 | ✅ sessione DB | Spostamento in `work-done/2026/` di questo documento e del censimento, coi rimandi aggiornati (2026-12-27) | fase 7 | — |
@@ -97,7 +97,7 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
 * **Fase 7 — Chiusura**
   * [x] Suite pgTAP intera (Tid), archiviazione in `work-done/` (2026-12-27)
   * [x] Il debito che resta (2026-12-27): Q-S-4 e le due richieste al BE/FE in
-    [brief-db-be-capability-documenti-vendita](../../work-in-progress/brief-db-be-capability-documenti-vendita.md); A1-1, C1-1, la grammatica della
+    [brief-db-be-capability-documenti-vendita](brief-db-be-capability-documenti-vendita.md); A1-1, C1-1, la grammatica della
     segment key e i presidi deboli nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md)
 
 ## 1. Il perimetro
@@ -528,7 +528,7 @@ passano, `test-comment-al-presente-v1` 8 su 8 senza e con, catalogo identico dop
 ## 7. Ricadute su BE e FE
 
 Nessuna richiesta aperta qui. C1-3 (la ristampa del lotto inviato), Q-S-17 (la consultazione degli errori) e Q-S-4 sono in
-[brief-db-be-capability-documenti-vendita](../../work-in-progress/brief-db-be-capability-documenti-vendita.md), §1.1, §1.2 e §2. Le richieste fatte e i
+[brief-db-be-capability-documenti-vendita](brief-db-be-capability-documenti-vendita.md), §1.1, §1.2 e §2. Le richieste fatte e i
 loro esiti sono nell'archivio, §7 dei tre spostamenti.
 
 * **Q-S-11, chiusa il 2026-12-26.** Policy e ripiego di `E_DOC_COMPONENTE_RIGA_SENZA_PREZZO` sono nel backend (`a15880643`).

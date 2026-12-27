@@ -8,7 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, sono in `brief-db-be-capability-documenti-vendita`; il cantiere delle azioni dei documenti di vendita è passato a `brief-db-acquisti-allineamento-tabelle` §8-bis.
+> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, sono in `work-done/2026/brief-db-be-capability-documenti-vendita.md`, archiviato; il cantiere delle azioni dei documenti di vendita è passato a `brief-db-acquisti-allineamento-tabelle` §8-bis.
 
 ## Identità del Progetto
 
@@ -201,12 +201,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 ### 🟡 Altri cantieri aperti
 
 > Una voce dice che cos'è, dove sta e **che cosa resta**. I giri fatti, coi numeri dei changeSet, stanno nel brief.
-
-**In corso**
-
-- 📝 **La ristampa del lotto inviato e la consultazione degli errori** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
-  fatte e applicate, BE compreso: resta da archiviare (sessione DB). Il
-  cantiere delle azioni dei documenti è passato agli acquisti (`brief-db-acquisti-allineamento-tabelle` §8-bis).
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
