@@ -32,7 +32,8 @@
 >   *oggi* che cosa è scoperto e perché.
 >
 > I riferimenti `§x.y` puntano alle sezioni dei doc di origine. **Aggiornato:
-> 2026-12-27** (riletto contro il catalogo per il negozio: le note datate ai §0, §1.4, §2.4, §2.8, §3 e §4).
+> 2026-12-27** (riletto contro il catalogo per il negozio: le note datate ai §0, §1.4, §2.4, §2.8, §3 e §4;
+> lo stesso giorno il negozio è scorporato in una sua analisi, e i rimandi dei §2.4, §3.1 e §4 puntano lì).
 > Prima: **2026-12-18** (il debito RLS del reseller; lo stato del resto letto dal catalogo di
 > PostgreSQL di `dbdev` e dal codice il 2026-09-12, non a memoria).
 
@@ -276,7 +277,7 @@ il 2026-09-11**.
       ordini + satelliti, note; `shop.ricevute` da accendere nello stesso gesto.
       ⚠️ Superata nei nomi e in un fatto (2026-12-27): la veste è `CLIENTE`, e `shop.ricevute` è
       già accesa. Che cosa manca al negozio, tabella per tabella, sta in
-      [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §10.
+      [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §1 e §3.
 - [ ] Export PDF fattura per il portale: il motore documentale e la **ristampa
       fedele** (`GET .../documenti/<id>/ristampa/`, 6 domini) esistono lato
       operatore — la decisione è se il portale riusa quella rotta sotto
@@ -398,8 +399,8 @@ visibilità la decide il soggetto, non il canale. Quindi:
       B2C (iva inclusa?); controllo stock real-time?
       ⚠️ **Decisa in parte** (Tid, 2026-12-27): «vendibile» sta in una tabella per azienda, non
       in un flag dell'articolo né nel listino. Il nome `vendibile_shop` non esiste nel database né
-      nel codice. Le decisioni sono in [analisi-modello-area-clienti](analisi-modello-area-clienti.md)
-      §10.2; restano aperti i prezzi IVA inclusa e la giacenza.
+      nel codice. Le decisioni sono in [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md)
+      §2; restano aperti i prezzi IVA inclusa e la giacenza.
 - [ ] **3.2 Checkout**: ricevuta non-fiscale (`shop.ricevute`) vs fattura con CF a
       scelta; integrazione `pagamenti` (il giro incassi esiste dal 2026-08-28:
       distinte, abbinamento, registrazione); resi/rimborsi (oggi fuori modello).
@@ -475,7 +476,7 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
    `acquisti.ordini`/`ddt`, branch operatore, `ENABLE`).
 5. **Shop** → prima le decisioni §3, poi Stage D con `shop.ricevute` accesa
    nello stesso gesto (⚠️ è già accesa, e il negozio si progetta in
-   [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §10: 2026-12-27); il self-register (§2.3) e l'hardening (§2.5) vivono lì.
+   [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md): 2026-12-27); il self-register (§2.3) e l'hardening (§2.5) vivono lì.
 
 > ⚠️ **Riletto il 2026-12-06.** I punti 1, 2 e 5 parlano di «portale cliente» e
 > «shop» come due cose: dalle decisioni del 2026-11-25 sono **una porta clienti**,
@@ -495,6 +496,7 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-27 | Lo scorporo: il negozio esce dal §10 di `analisi-modello-area-clienti` in `analisi-negozio-area-clienti`. I rimandi dei §2.4, §3.1 e §4 puntano alla nuova, coi numeri di sezione nuovi |
 | 2026-12-27 | Riletto contro il catalogo per il negozio: `shop.ricevute` è accesa (§0, §1.4, §2.4, §4); i nomi delle vesti e delle policy di settembre sono marcati; §2.8 la nota della guida non c'è più; §3.1 decisa in parte, col rimando all'analisi dell'area clienti §10 |
 | 2026-05-30 | Prima stesura: piano per accendere la RLS «dopo le API portale» |
 | 2026-12-06 | Riletto contro l'area clienti: §2.3 la registrazione del solo shop superata dall'iscrizione; §2.6 il pulsante «Attiva shop» non c'è più nel FE e il drawer degli accessi dalle liste (da `sviluppo-portale-shop` §1.6.7, archiviato); §3 la 3.2 decisa da M-2 nella parte sul documento; §3.6 D-R6 e D-R3 chiuse; §4 una porta clienti; §1.4 il registro del debito oggi ha cinque righe |

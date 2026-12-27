@@ -10,6 +10,12 @@
 >
 > Stato: **ANALISI** — nessuna migration, nessun backend. Da approvare prima di aprire il cantiere.
 >
+> ⚠️ **Da leggere insieme al negozio (nota del 27 dicembre 2026).** La mappatura fra il codice del fornitore
+> e l'articolo interno è la stessa idea della tabella decisa per l'import del negozio (D-N5 in
+> [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §2): un codice di fuori che porta
+> a una riga di dentro. Se le due sono una tabella sola è **D-N7**, aperta di là al §7, di Tid. Chi riprende
+> questo documento parte da quella risposta, prima di disegnare la mappatura.
+>
 > Branch DB target (futuro): `dev/db-tid`
 > Branch backend target (futuro): `dev/backend-tid`
 
