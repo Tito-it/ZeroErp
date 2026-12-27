@@ -56,6 +56,7 @@ from decimal import Decimal
 from django.contrib.auth.models import User
 from django.db import DatabaseError, connection, transaction
 
+from apps.anagrafiche.tests.db._matrice_indirizzi import imposta_matrice
 from apps.core.services.db_error_fields import diagnostica_db, structured_db_error_code
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
@@ -173,6 +174,16 @@ def _attesi_dal_primo(requisito: dict[str, str | None], primo: str) -> set[str]:
 
 class IndirizziRuoloDbTests(_MondoCostruito):
 
+    # Scopo: Il requisito del ruolo FO, scritto dal test: due tipi da copiare e
+    #        uno coperto dal ripiego. ⛔ Fino al 2026-12-27 si leggeva dal seed,
+    #        che da quel giorno al fornitore non chiede nessun tipo: i tre test
+    #        si saltavano. `SC` e' la natura del soggetto del builder.
+    def setUp(self) -> None:
+        super().setUp()
+        for tipo, ripiego in (("FATT", None), ("SPED", None), ("SEDEOP", "FATT")):
+            imposta_matrice("natura", "SC", tipo, False)
+            imposta_matrice("ruolo", "FO", tipo, True, ripiego)
+
     # Scopo: Un ruolo FO nuovo, senza indirizzi. La finestra differita: il
     #        guard degli indirizzi obbligatori li pretende al COMMIT.
     #        ⚠️ Il soggetto PRIMA della finestra: il builder chiude con
@@ -228,8 +239,6 @@ class IndirizziRuoloDbTests(_MondoCostruito):
 
         sr_id = self._ruolo_fornitore()
         obbligatori, _ = self._tipi(sr_id)
-        if not obbligatori:
-            self.skipTest("La matrice del ruolo FO non ha tipi obbligatori: niente da clonare.")
         primo = sorted(obbligatori)[0]
         stato_id = self._stato_estero()
         # Un indirizzo in forma libera, estero (`chk_indirizzi_free_requirements`).
@@ -239,6 +248,7 @@ class IndirizziRuoloDbTests(_MondoCostruito):
             "administrative_area": "Area", "scala": "  ",
         }])
         attesi = _attesi_dal_primo(obbligatori, primo)
+        self.assertEqual({"FATT", "SPED"}, attesi)
         _, presenti = self._tipi(sr_id)
         self.assertEqual(len(attesi), scritti)
         self.assertEqual(attesi, presenti)
@@ -260,8 +270,6 @@ class IndirizziRuoloDbTests(_MondoCostruito):
 
         sr_id = self._ruolo_fornitore()
         obbligatori, _ = self._tipi(sr_id)
-        if not obbligatori:
-            self.skipTest("La matrice del ruolo FO non ha tipi obbligatori.")
         primo = sorted(obbligatori)[0]
         stato_id = self._stato_estero()
         payload = {
@@ -314,8 +322,6 @@ class IndirizziRuoloDbTests(_MondoCostruito):
 
         sr_id = self._ruolo_fornitore()
         obbligatori, _ = self._tipi(sr_id)
-        if not obbligatori:
-            self.skipTest("La matrice del ruolo FO non ha tipi obbligatori.")
         stato_id = self._stato_estero()
         with connection.cursor() as cur:
             cur.execute("SELECT soggetto_id FROM anagrafiche.soggetti_ruoli WHERE id = %s", [sr_id])

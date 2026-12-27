@@ -15,6 +15,7 @@ from apps.anagrafiche.api.views_categorie_clienti_listini import (
     CategorieClientiListiniView,
 )
 from apps.anagrafiche.api.views_clienti import (
+    ClientiAltreFornitureView,
     ClientiDetailView,
     ClientiExportView,
     ClientiFormDefaultsView,
@@ -136,6 +137,8 @@ urlpatterns = [
     path("clienti/export/", ClientiExportView.as_view(), name="anagrafiche-clienti-export"),
     # I valori che il form di un cliente nuovo propone (il tipo di garanzia).
     path("clienti/form-defaults/", ClientiFormDefaultsView.as_view(), name="anagrafiche-clienti-form-defaults"),
+    # Le forniture che il soggetto ha gia' con l'azienda di lavoro (D-F-7).
+    path("clienti/altre-forniture/", ClientiAltreFornitureView.as_view(), name="anagrafiche-clienti-altre-forniture"),
     path("clienti/<int:cliente_id>/", ClientiDetailView.as_view(), name="anagrafiche-clienti-detail"),
     # Il reseller del cliente (brief-db-reseller §6.5): il picker e il verbo.
     path(

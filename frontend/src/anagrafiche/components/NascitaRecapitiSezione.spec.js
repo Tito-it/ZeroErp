@@ -21,6 +21,7 @@
 //  2. il collegamento cambia (la matrice arriva dopo): il form lo segue
 //  3. il ruolo c'e' gia' (un'altra azienda): il motivo al posto del form degli
 //     indirizzi, il contatto resta
+//  4. lo slot `prima-indirizzo` sta sopra il form degli indirizzi, che resta
 // ------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest'
@@ -74,6 +75,16 @@ describe('NascitaRecapitiSezione — il form degli indirizzi', () => {
     n.tipi.value = [{ codice_interno: 'FATT', obbligatorio: true }]
     await nextTick()
     expect(w.findComponent(IndirizzoFinto).props('tipiStato')).toHaveLength(1)
+  })
+
+  it('4. lo slot prima dell\'indirizzo', () => {
+    const n = nascitaCon(ref([{ codice_interno: 'FATT', obbligatorio: true }]))
+    const w = monta(NascitaRecapitiSezione, { nascita: n.nascita }, {
+      slots: { 'prima-indirizzo': '<p>domanda</p>' },
+      global: { stubs: { IndirizzoSoggettoForm: IndirizzoFinto, ContattoForm: ContattoFinto } },
+    })
+    expect(w.text()).toContain('domanda')
+    expect(w.findComponent(IndirizzoFinto).exists()).toBe(true)
   })
 
   it('3. il ruolo c\'e\' gia\': il motivo al posto degli indirizzi, il contatto resta', async () => {

@@ -6,16 +6,16 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: il team BE/FE.** Aperto, non iniziato. Il DB è applicato (`20261227-60`, `-61` e i CSV, Tid 2026-12-27).
+**Riparte: Tid**, col collaudo a video (§3). §1 e §2 sono scritti e provati (§4); il lavoro è da committare.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | BE/FE | Il fornitore: la colonna dell'azienda nella ricerca, i test che si saltano | §1 | la PR del giro DB |
-| 2 | BE/FE | Il cliente: l'avviso sull'indirizzo e la scelta «solo per questa / per tutte» | §2 | la PR del giro DB |
-| 3 | Tid | Collaudo a video | §3 | 1, 2 |
+| 1 | ✅ BE/FE | Il fornitore: la colonna dell'azienda nella ricerca, i test che si saltano (2026-12-27) | §1, §4 | — |
+| 2 | ✅ BE/FE | Il cliente: l'avviso sull'indirizzo e la scelta «solo per questa / per tutte» (2026-12-27) | §2, §4 | — |
+| 3 | Tid | Collaudo a video | §3 | — |
 | 4 | BE/FE | La suite intera e l'archiviazione | — | 3 |
 
-**Decisioni aperte di Tid:** nessuna.
+**Decisioni aperte di Tid:** una, l'indirizzo del cliente nella ricerca universale (§4.3).
 
 > **Origine:** il residuo di [brief-db-fornitore-per-azienda](../work-done/2026/brief-db-fornitore-per-azienda.md), chiuso il 2026-12-27 (§10.5). Le due parti
 > sono indipendenti: stanno insieme perché nascono dallo stesso giro DB.
@@ -28,8 +28,8 @@
 
 ## 0. Il piano
 
-* [ ] §1, il fornitore
-* [ ] §2, il cliente
+* [x] §1, il fornitore (2026-12-27)
+* [x] §2, il cliente (2026-12-27)
 * [ ] §3, il collaudo a video
 * [ ] la suite intera e l'archiviazione
 
@@ -73,3 +73,46 @@ il video non chiede, vale «solo per questa».
 3. Lo stesso, «per tutte»: cambiano tutte quelle non chiuse.
 4. Già cliente solo di un'altra azienda: nessuna domanda, e di là non cambia niente.
 5. La ricerca di un fornitore di due aziende, da super amministratore: due righe, ciascuna con la sua azienda.
+
+## 4. Il giro BE/FE (2026-12-27)
+
+### 4.1 Che cosa è cambiato
+
+* **La ricerca:** la colonna «Azienda» sta in `SearchDetailTable.vue` (le righe del fornitore), non in `SearchDrawer.vue`.
+* **Le altre forniture:** rotta nuova `GET /clienti/altre-forniture/?soggetto_id=`, e non il ramo `CL` di
+  `script.fn_get_search_detail`: è una lettura delle anagrafiche, e le regole restano quelle di `fn_crea_cliente`, chiamate dal
+  repository (`fn_get_ba_nuovo_emittente_sr_id`, `fn_get_ba_emittente_sr_id`, `fn_stati_cliente_chiusi`). Nessun codice di stato è
+  ricopiato nel backend o nel frontend.
+* **Il drawer:** la domanda sta sopra il form dell'indirizzo, nomina utility e conto, parte da «solo per questa fornitura» e torna lì
+  se cambia il soggetto. La scelta è una e vale per ogni indirizzo compilato. Il Salva aspetta la lettura; se fallisce, l'errore va a
+  video e si salva «solo per questa».
+* **`tutte_le_forniture` non booleano:** 400 col campo dal service (la madre lo tratterebbe da errore di chi la chiama).
+
+⚠️ **Precisazione al §2:** con un'azienda scelta la RLS restringe anche il super amministratore. Vede tutte le aziende solo in «Tutti
+gli emittenti», dove il cliente non si crea.
+
+### 4.2 I test
+
+* I quattro controlli che si saltavano ora scrivono il loro requisito (`tests/db/_matrice_indirizzi.py`, estratto da
+  `test_indirizzi_obbligatori_db`).
+* Un quinto era **rosso**, non saltato: `test_fornitore_privato_coi_soli_obbligatori_della_natura`. Stessa causa, stesso rimedio.
+* Nuovo, come applicazione sotto la RLS: `test_altre_forniture_e_indirizzo_per_tutte` (due aziende, una fornitura chiusa, il super
+  amministratore, le due scelte).
+* ⚠️ I moduli che scrivono la matrice non girano in parallelo fra loro sullo stesso DB: l'id è `max + 1`, e va in deadlock.
+
+* **`/verifica` (2026-12-27), un difetto corretto:** salvato con «per tutte», il passaggio del drawer in modifica azzerava la scelta dopo
+  la fotografia, e il form appena salvato risultava modificato finché il dettaglio non arrivava (per sempre, se la lettura falliva).
+  Ora in modifica la scelta non si tocca (`ClienteDrawer.spec`, prova 17).
+
+### 4.3 Il censimento dei lettori
+
+| Lettore | Esito |
+| --- | --- |
+| Indirizzi dei documenti (`_indirizzi_repo_mixin.py`) e della fattura (`pipeline_repository.py`) | **non ne dipende**: li risolve il DB, con la fornitura; la stampa legge la copia del documento |
+| Lista degli indirizzi del ruolo (`views_indirizzi_ruolo.py`) | **non ne dipende**: cascata fornitura, ruolo, soggetto; il drawer del cliente e i documenti passano l'istanza |
+| Badge del cliente nuovo (`SoggettoPreviewBadges`, anteprima) | **non ne dipende**: mostra il ruolo, la fornitura non c'è ancora |
+| Fornitore: scheda e nascita | **non ne dipende**: nessuno pretende la fatturazione, la lista scende sul soggetto |
+| `script.fn_get_search_detail`, ramo `CL` [DB] | **da decidere**: mostra l'indirizzo fisico dell'istanza, poi quello del ruolo. Un indirizzo scritto sulla sola fornitura (residenza, domicilio fiscale) non si vede |
+
+**Per Tid:** l'ultimo punto è di sola lettura (classe C). Si aggiunge la fornitura alla ricerca, al prossimo giro DB che tocca la
+funzione, oppure si lascia com'è?

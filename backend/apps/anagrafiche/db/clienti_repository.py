@@ -304,6 +304,36 @@ class ClientiRepository:
         params.extend([limit, offset])
         return fetch_paged_with_total(sql, params, offset=offset)
 
+    # Scopo: Le forniture non chiuse che un soggetto ha gia' con l'azienda su
+    #        cui nascerebbe un cliente nuovo: quelle che un indirizzo dato «per
+    #        tutte» (`tutte_le_forniture`) cambierebbe. Il form del cliente
+    #        nuovo le nomina prima di chiederlo (D-F-7 di
+    #        brief-db-fornitore-per-azienda §10.4).
+    # ⭐ Le tre regole sono del DB, le stesse di `anagrafiche.fn_crea_cliente`:
+    #    l'azienda della nascita (`fn_get_ba_nuovo_emittente_sr_id`), quella di
+    #    ogni conto (`fn_get_ba_emittente_sr_id`) e «chiuso», che e' lo stato e
+    #    non la data (`fn_stati_cliente_chiusi`).
+    # ⚠️ La RLS non basta: in «Tutti gli emittenti» il super amministratore vede
+    #    i conti di ogni azienda. Con un'azienda scelta la RLS restringe gia'.
+    def list_altre_forniture(self, soggetto_id: str) -> list[dict[str, Any]]:
+        sql = """
+            SELECT v.id AS cliente_id,
+                   v.ba_codice,
+                   v.utility_id,
+                   v.utility_descrizione,
+                   v.stato_codice_interno,
+                   v.stato_descrizione
+              FROM anagrafiche.vw_clienti_lista v
+             WHERE v.soggetto_id = %s::uuid
+               AND v.stato_codice_interno <> ALL (anagrafiche.fn_stati_cliente_chiusi())
+               AND script.fn_get_ba_emittente_sr_id(v.billing_account_id)
+                   = (SELECT script.fn_get_ba_nuovo_emittente_sr_id(%s))
+             ORDER BY v.utility_descrizione, v.ba_codice, v.id
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(sql, [soggetto_id, "anagrafiche.clienti_repository.list_altre_forniture"])
+            return rows_to_list(cursor)
+
     # Scopo: Risolve la descrizione di un'utility per id (DEF-1, header
     #        filtri leggibili nell'export). Niente cache: lookup
     #        opportunistico (1-2 chiamate per richiesta export).

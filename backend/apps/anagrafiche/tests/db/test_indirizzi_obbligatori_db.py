@@ -43,6 +43,7 @@ from typing import Any
 
 from django.db import connection, transaction
 
+from apps.anagrafiche.tests.db._matrice_indirizzi import imposta_matrice
 from apps.core.services.error_translator import ErrorTranslator
 from apps.core.tests.db_e2e import (
     apri_contesto_operatore,
@@ -53,14 +54,6 @@ from apps.core.tests.db_e2e import (
 
 _CODICE_RUOLO = "E_INDIRIZZO_OBBLIGATORIO_MANCANTE"
 _CODICE_SOGGETTO = "E_INDIRIZZO_OBBLIGATORIO_MANCANTE_TIPO_SOGGETTO"
-
-# Le due matrici degli indirizzi: la colonna che porta il titolare della riga
-# (tipo di ruolo, natura) e la sua tabella di codici.
-_MATRICI: dict[str, tuple[str, str, str]] = {
-    "ruolo": ("config.tipi_ruolo_tipi_indirizzo", "tipo_ruolo_id", "config.tipi_ruoli"),
-    "natura": ("config.tipi_soggetto_dettaglio_tipi_indirizzo", "tipo_soggetto_dettaglio_id",
-               "config.tipi_soggetto_dettaglio"),
-}
 
 
 # Scopo: La base comune: transazione annullata, contesto operatore, e gli
@@ -85,28 +78,7 @@ class _IndirizziObbligatoriBase(unittest.TestCase):
 
         return SoggettiService()
 
-    # Scopo: Una riga di matrice nello stato voluto: cancellata (`obbligatorio`
-    #        None) o riscritta, col ripiego. L'id non ha default.
-    def _matrice(
-        self, matrice: str, titolare: str, tipo: str,
-        obbligatorio: bool | None, ripiego: str | None = None,
-    ) -> None:
-        tabella, colonna, codici = _MATRICI[matrice]
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT id FROM {codici} WHERE codice_interno = %s", [titolare])
-            titolare_id = cur.fetchone()[0]
-            cur.execute(
-                f"DELETE FROM {tabella} WHERE {colonna} = %s AND tipo_indirizzo_id = %s",
-                [titolare_id, self.tipo[tipo]],
-            )
-            if obbligatorio is None:
-                return
-            cur.execute(
-                f"INSERT INTO {tabella} (id, {colonna}, tipo_indirizzo_id, obbligatorio,"
-                "                        fallback_tipo_indirizzo_id, attivo)"
-                f" SELECT COALESCE(max(id), 0) + 1, %s, %s, %s, %s, true FROM {tabella}",
-                [titolare_id, self.tipo[tipo], obbligatorio, self.tipo[ripiego] if ripiego else None],
-            )
+    _matrice = staticmethod(imposta_matrice)
 
     # Scopo: Il primo argomento dei builder sulle madri del DB; ognuno esce coi
     #        vincoli IMMEDIATE, e qui si torna a quelli di una transazione nuova.

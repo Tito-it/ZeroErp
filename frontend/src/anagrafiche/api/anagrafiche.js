@@ -421,6 +421,12 @@ export function getClienteFormDefaults() {
   return api.get(`${BASE}/clienti/form-defaults/`)
 }
 
+// Scopo: le forniture non chiuse che un soggetto ha gia' con l'azienda di
+// lavoro: il form di un cliente nuovo chiede se l'indirizzo vale anche per loro.
+export function listAltreFornitureCliente(soggettoId) {
+  return api.get(`${BASE}/clienti/altre-forniture/`, { params: { soggetto_id: soggettoId } })
+}
+
 export function createCliente(payload) {
   return api.post(`${BASE}/clienti/`, payload)
 }

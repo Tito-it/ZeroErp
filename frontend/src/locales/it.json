@@ -1186,6 +1186,7 @@
     "open_detail_short": "Apri",
     "col_actions": "Azioni",
     "detail_code": "Codice",
+    "detail_company": "Azienda",
     "detail_instance": "Istanza",
     "detail_utility": "Utility",
     "detail_address": "Indirizzo",
@@ -6790,6 +6791,9 @@
     },
     "clienti": {
       "banner_emittente_corrente": "Il nuovo cliente verra' associato all'emittente fiscale {nome}.",
+      "altre_forniture_avviso": "Il soggetto è già cliente di questa azienda: {forniture}. L'indirizzo che scrivi qui per chi vale?",
+      "indirizzo_solo_questa": "Solo per questa fornitura",
+      "indirizzo_tutte": "Per tutte le sue forniture con questa azienda, comprese quelle elencate",
       "banner_scegli_emittente": "Per creare un cliente scegli prima, in alto, l'emittente fiscale su cui lavorare: con «Tutti gli emittenti» non si sa a quale associarlo.",
       "search_placeholder": "Cerca per nome, CF, codice...",
       "filtro_utility": "Utility",
