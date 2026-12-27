@@ -46,6 +46,7 @@ import { useActionPermission } from '../../core/composables/useActionPermission'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useChiaveGesto } from '../../core/composables/useChiaveGesto'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
+import { useFotografiaDialog } from '../../core/composables/useFotografiaDialog'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { displayDate } from '../../core/utils/date'
 import { formatCurrency, formatFatturaNumero } from '../../core/utils/format'
@@ -213,10 +214,18 @@ watch(
   },
   { immediate: true },
 )
+
+// D-14: uscire con la dichiarazione segnata chiede (AppDialog `conferma-uscita`).
+// Conta solo mentre serve: senza la casella a video non c'è niente da perdere.
+const fotografia = useFotografiaDialog(
+  () => ({ dichiarata: serveDichiarazione.value && dichiarata.value }),
+  { visibile: () => props.visible },
+)
 </script>
 
 <template>
   <AppDialog
+    :conferma-uscita="fotografia.chiudiConConferma"
     :visible="visible"
     :header="titolo"
     width="lg"
