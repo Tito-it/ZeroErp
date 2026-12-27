@@ -19,7 +19,7 @@ dell'agenda (§2 … §6). Le decisioni D-AO-1 … D-AO-7 sono prese.
 | 1-ter | ✅ | l'analisi critica (2026-12-27): D-AO-7 decisa, le richieste convergono sulla pratica; due errori di fatto corretti | §10.10 | — |
 | 1-quater | ✅ | D-AO-4 … D-AO-6 decise come proposte (Tid, 2026-12-27) | §10.9 | — |
 | 2 | ✅ | il via al brief e ai due difetti della coda (Tid, 2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) | — |
-| 3 | DB | le capacità del motore e la richiesta: nel brief, in un solo giro; il collaudo a video va alla fine (Tid, 2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.3 | il via di Tid |
+| 3 | BE/FE | il giro DB è applicato (Tid, 2026-12-27), resta quello BE/FE. Le capacità del motore e la richiesta: nel brief, in un solo giro; il collaudo a video va alla fine (Tid, 2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §6 | — |
 | 4 | BE/FE | il pulsante accanto al rifiuto, la chiusura con la risposta, il pannello in home | §10.5 | 3 |
 | 5 | da definire | il resto dell'agenda: rinvii, assenze, viste del responsabile e della direzione | §2 … §6 | 4 |
 

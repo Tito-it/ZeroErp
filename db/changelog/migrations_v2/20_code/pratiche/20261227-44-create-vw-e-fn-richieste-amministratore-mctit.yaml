@@ -1,0 +1,134 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RICHIESTE ALL'AMMINISTRATORE, DA LEGGERE
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 4 (D-AO-5, D-AO-6 di Tid).
+#
+#   pratiche.vw_richieste_amministratore    una riga per richiesta, con stato e risposta
+#   pratiche.fn_richieste_amministratore_di_tutte_le_aziende   le stesse righe, per il SUPER_ADMIN
+# La vista e' security_invoker: a un operatore rende le sue richieste, a un SUPER_ADMIN quelle
+# dell'azienda scelta. La funzione e' la seconda eccezione a «con un'azienda scelta si lavora
+# solo su quella» (la prima e' la chiusura di un legame di distinta): legge da proprietario, e
+# la prima riga chiede SUPER_ADMIN. Presa in carico e chiusura restano dentro l'azienda aperta.
+# Il nome di chi ha chiesto lo legge la vista, dalla sua veste OPERATORE: chi invia e' sempre un
+# operatore. script.fn_denominazione_della_credenziale e' SECURITY DEFINER, e in una vista
+# spegnerebbe la catena security_invoker (rls/test-rls-viste-security-invoker).
+# Il motivo completo del rifiuto non c'e': nominerebbe un'altra azienda (analisi §10.4).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-44-create-vw-e-fn-richieste-amministratore-mctit.yaml
+
+  - changeSet:
+      id: 20261227-44-create-vw-e-fn-richieste-amministratore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La vista delle richieste all'amministratore e la lettura di tutte le aziende per il
+        SUPER_ADMIN. Brief: brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE VIEW pratiche.vw_richieste_amministratore
+              WITH (security_invoker = true) AS
+              SELECT p.id                          AS pratica_id,
+                     p.codice                      AS pratica_codice,
+                     p.emittente_fiscale_id,
+                     s.ragione_sociale_completa    AS emittente_ragione_sociale,
+                     p.richiedente_auth_user_id,
+                     (SELECT sq.ragione_sociale_completa
+                        FROM anagrafiche.identita_digitali idg
+                        JOIN anagrafiche.soggetti_ruoli srq ON srq.id = idg.soggetto_ruolo_id
+                        JOIN anagrafiche.soggetti sq ON sq.id = srq.soggetto_id
+                       WHERE idg.auth_user_id = p.richiedente_auth_user_id
+                         AND idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
+                       ORDER BY idg.attivo DESC, idg.id
+                       LIMIT 1)            AS richiedente,
+                     r.target_tipo,
+                     te.etichetta_key              AS target_etichetta_key,
+                     r.target_chiave,
+                     r.codice_rifiuto,
+                     r.campo,
+                     r.modifica_voluta,
+                     r.nota,
+                     r.data_insert                 AS inviata_il,
+                     p.data_scadenza,
+                     sp.codice_interno             AS stato_pratica,
+                     f.id                          AS flusso_id,
+                     sf.codice_interno             AS stato_flusso,
+                     f.risorsa_umana_id            AS in_carico_risorsa_umana_id,
+                     f.esito,
+                     f.note_esito                  AS risposta,
+                     r.risposta_letta_il,
+                     (sp.codice_interno = 'APERTA')                                       AS aperta,
+                     (sp.codice_interno = 'APERTA' AND sf.codice_interno = 'DA_ESEGUIRE') AS ritirabile,
+                     (sf.codice_interno = 'COMPLETATO' AND r.risposta_letta_il IS NULL)   AS risposta_da_leggere
+                FROM pratiche.richieste_amministratore r
+                JOIN pratiche.pratiche p ON p.id = r.pratica_id
+                JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+                JOIN config.tipi_entita te ON te.codice = r.target_tipo
+                JOIN pratiche.flussi f ON f.pratica_id = p.id
+                JOIN config.stati_flussi_pratiche sf ON sf.id = f.stato_id
+                JOIN anagrafiche.emittenti_fiscali ef ON ef.id = p.emittente_fiscale_id
+                JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
+                JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id;
+
+              COMMENT ON VIEW pratiche.vw_richieste_amministratore IS
+                  'Le richieste all''amministratore, una riga per richiesta: oggetto, rifiuto, modifica voluta e nota (pratiche.richieste_amministratore), azienda, richiedente e scadenza della pratica, stato del suo unico step, esito e risposta. aperta: la pratica e'' APERTA. ritirabile: aperta e con lo step ancora da eseguire. risposta_da_leggere: c''e'' una risposta e chi ha chiesto non l''ha segnata come letta. security_invoker: un operatore legge le richieste che ha aperto lui, un SUPER_ADMIN quelle dell''azienda scelta, o tutte se non ne ha scelta una; con un''azienda scelta le altre le rende pratiche.fn_richieste_amministratore_di_tutte_le_aziende.';
+
+              CREATE FUNCTION pratiche.fn_richieste_amministratore_di_tutte_le_aziende(
+                  p_anche_chiuse boolean DEFAULT false)  -- un interruttore del chiamante: nessuna colonna
+               RETURNS SETOF pratiche.vw_richieste_amministratore
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- Scopo: le richieste di ogni azienda, per il SUPER_ADMIN, qualunque
+                  --   azienda abbia scelto. Quelle che aspettano una risposta per scadenza,
+                  --   le sospese in coda; poi le concluse, se chieste, dalla piu' recente.
+                  -- Aspetta una risposta: lo stato della pratica ha ancora un'uscita attiva,
+                  --   come in pratiche.fn_coda_lavoro_operatore.
+                  PERFORM script.fn_guard_super_admin(
+                      script.fn_utente_di_sessione('pratiche.fn_richieste_amministratore_di_tutte_le_aziende'));
+
+                  RETURN QUERY
+                  SELECT v.*
+                    FROM pratiche.vw_richieste_amministratore v
+                   CROSS JOIN LATERAL (
+                         SELECT EXISTS (SELECT 1
+                                          FROM config.stati_pratiche sp
+                                          JOIN config.transizioni_stati_pratiche t ON t.stato_da_id = sp.id
+                                         WHERE sp.codice_interno = v.stato_pratica
+                                           AND t.attivo) AS in_attesa) a
+                   WHERE a.in_attesa OR p_anche_chiuse IS TRUE
+                   ORDER BY a.in_attesa DESC,
+                            v.aperta DESC,
+                            CASE WHEN a.in_attesa THEN v.data_scadenza END NULLS LAST,
+                            CASE WHEN a.in_attesa THEN v.inviata_il END,
+                            v.inviata_il DESC;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_richieste_amministratore_di_tutte_le_aziende(boolean) IS
+                  'Le righe di pratiche.vw_richieste_amministratore di ogni azienda, per il SUPER_ADMIN, anche quando ha scelto un''azienda di lavoro. Le aperte, dalla scadenza piu'' vicina, poi le sospese, che aspettano ancora una risposta; con p_anche_chiuse = true seguono le chiuse e le ritirate, dalla piu'' recente. Chi non e'' SUPER_ADMIN riceve E_PERMESSO_NEGATO. Solo lettura: presa in carico e chiusura si fanno dentro l''azienda della richiesta. SECURITY DEFINER: legge oltre la row level security, che con un''azienda scelta mostra solo quella.';
+
+              REVOKE EXECUTE ON FUNCTION pratiche.fn_richieste_amministratore_di_tutte_le_aziende(boolean) FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pratiche.fn_richieste_amministratore_di_tutte_le_aziende(boolean);
+              DROP VIEW IF EXISTS pratiche.vw_richieste_amministratore;

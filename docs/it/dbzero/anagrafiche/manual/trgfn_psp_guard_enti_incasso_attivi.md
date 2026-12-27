@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,6 +42,13 @@ conta tutti i canali, ha il `search_path` fissato e risponde solo il rifiuto.
 Se nessuno dei canali in uso è di un'azienda che chi spegne vede, il motivo passa da
 [script.fn_motivo_fuori_perimetro](/dbzero/script/funzioni/fn_motivo_fuori_perimetro): un operatore legge `E_MODIFICA_RISERVATA_AMMINISTRATORE`, e non che un'altra azienda
 incassa con quel PSP.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio il PSP che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

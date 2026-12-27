@@ -75,14 +75,16 @@ BEGIN
                 'anagrafiche', 'fn_guard_istanza_ba_emittente',
                 jsonb_build_array(v_motivo),
                 NULL,
-                NULL::uuid);
+                NULL::uuid,
+                jsonb_build_object('bersaglio', jsonb_build_array(
+                    jsonb_build_object('tipo', 'ISTANZA_UTILITY', 'id', v_istanza_id::text))));
         END IF;
     END LOOP;
 END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_ba_emittente(p_billing_account_id bigint)
-IS 'Guard fail-fast: il billing account indicato e'' della stessa azienda di tutti gli altri billing account della sua istanza (un''istanza ha billing account di un''azienda sola, cosi'' la regola di perimetro «un''istanza e'' dell''azienda del suo billing account» ha una risposta sola). Solleva E_ISTANZA_EMITTENTI_DIVERSI coi codici dei due billing account e dell''istanza; se l''altro billing account è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Gemello di anagrafiche.fn_guard_albero_ba_emittente (padre e figli), con la stessa check, anagrafiche.fn_check_ba_coppia_emittente_omogenea. Billing account inesistente: niente da presidiare. SECURITY DEFINER perche'' legge billing_account, che ha la RLS. Lo chiamano anagrafiche.trgfn_billing_account_guard_istanza_emittente (alla nascita del billing account) e anagrafiche.trgfn_efba_guard_istanza_emittente (quando il collegamento nasce o cambia azienda).';
+IS 'Guard fail-fast: il billing account indicato e'' della stessa azienda di tutti gli altri billing account della sua istanza (un''istanza ha billing account di un''azienda sola, cosi'' la regola di perimetro «un''istanza e'' dell''azienda del suo billing account» ha una risposta sola). Solleva E_ISTANZA_EMITTENTI_DIVERSI coi codici dei due billing account e dell''istanza; se l''altro billing account è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Gemello di anagrafiche.fn_guard_albero_ba_emittente (padre e figli), con la stessa check, anagrafiche.fn_check_ba_coppia_emittente_omogenea. Billing account inesistente: niente da presidiare. SECURITY DEFINER perche'' legge billing_account, che ha la RLS. Lo chiamano anagrafiche.trgfn_billing_account_guard_istanza_emittente (alla nascita del billing account) e anagrafiche.trgfn_efba_guard_istanza_emittente (quando il collegamento nasce o cambia azienda). Il rifiuto porta come bersaglio l''istanza: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>

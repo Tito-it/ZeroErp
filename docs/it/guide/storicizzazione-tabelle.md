@@ -1,6 +1,6 @@
 # Guida — Storicizzazione delle Tabelle
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend
 >
@@ -26,6 +26,7 @@
 > * [script.fn_get_record_id_as_of](/dbzero/script/funzioni/fn_get_record_id_as_of) — l'ID del record storico a una data
 > * [dbops.fn_ensure_storico_table](/dbzero/dbops/funzioni/fn_ensure_storico_table) — il provisioning idempotente di una tabella
 > * [dbops.fn_storico_arma_scope](/dbzero/dbops/funzioni/fn_storico_arma_scope) / [dbops.fn_storico_backfill_scope](/dbzero/dbops/funzioni/fn_storico_backfill_scope) — arma lo scope e converte il pregresso
+> * [pratiche.fn_arma_storico_riservato](/dbzero/pratiche/funzioni/fn_arma_storico_riservato) — la lettura ristretta della storia di una pratica riservata
 > * [dbops.fn_run_automations_storico](/dbzero/dbops/funzioni/fn_run_automations_storico) / [dbops.fn_run_automations_storico_provision](/dbzero/dbops/funzioni/fn_run_automations_storico_provision) — creazione dei trigger e delle tabelle
 >
 > **Vedi anche** — guide correlate:
@@ -195,7 +196,9 @@ viva, dove quelle righe le vedono tutti gli operatori.
   trigger che scrive come proprietario non si presta a chi non lo è.
 * Le tabelle di storico non hanno policy di scrittura e non hanno `FORCE ROW LEVEL
   SECURITY`: il proprietario non passa dalla RLS. La RLS che c'è è quella di
-  **lettura**, sull'emittente congelato.
+  **lettura**, sull'emittente congelato. Le storie delle pratiche ne hanno una seconda, che può solo restringere: la
+  storia di una pratica riservata la legge chi l'ha aperta o un `SUPER_ADMIN`
+  ([Gestione pratiche](/guide/gestione-pratiche)).
 * **Chi ha prodotto la versione** lo dicono due colonne. `user_insert` è
   l'**operatore**, con la stessa regola della madre
   ([script.fn_nome_utente_di_sessione](/dbzero/script/funzioni/fn_nome_utente_di_sessione)):

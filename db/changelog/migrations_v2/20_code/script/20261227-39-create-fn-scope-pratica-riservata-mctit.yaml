@@ -1,0 +1,115 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI LEGGE E CHI MODIFICA UNA PRATICA RISERVATA
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 3 (D-AO-6 di Tid).
+#
+#   script.fn_scope_pratica_riservata       la regola, pura: la riga la passa la policy
+#   script.fn_scope_pratica_riservata_via   la stessa regola per una riga che appartiene a una
+#                                           pratica: la pratica la trova lei
+# La seconda e' SECURITY DEFINER come i risolutori dell'emittente: una lettura per chiave,
+# senza rieseguire la policy della pratica (linee-guida-sql §10.3), col costo dichiarato.
+# Una pratica che non c'e' non e' riservata: la storia di una pratica normale cancellata resta
+# leggibile; una riservata non si cancella (20261227-40).
+# Chi modifica: la policy di scrittura passa NULL come utente, e resta il solo SUPER_ADMIN.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261227-39-create-fn-scope-pratica-riservata-mctit.yaml
+
+  - changeSet:
+      id: 20261227-39-create-fn-scope-pratica-riservata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le due funzioni di scope della pratica riservata: legge il richiedente o il SUPER_ADMIN. Brief:
+        brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_scope_pratica_riservata(
+                  p_riservata      pratiche.pratiche.riservata%TYPE,
+                  p_richiedente_id pratiche.pratiche.richiedente_auth_user_id%TYPE,
+                  p_auth_user_id   pratiche.pratiche.richiedente_auth_user_id%TYPE,
+                  p_super_admin    boolean)  -- la risposta di script.fn_is_super_admin: nessuna colonna
+               RETURNS boolean
+               LANGUAGE sql
+               IMMUTABLE
+              AS $function$
+                  -- Scopo: una pratica non riservata passa; una riservata passa per il
+                  --   SUPER_ADMIN e per chi l'ha aperta. Mai NULL.
+                  SELECT NOT coalesce(p_riservata, false)
+                      OR coalesce(p_super_admin, false)
+                      OR coalesce(p_richiedente_id = p_auth_user_id, false)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_pratica_riservata(pratiche.pratiche.riservata%TYPE, pratiche.pratiche.richiedente_auth_user_id%TYPE, pratiche.pratiche.richiedente_auth_user_id%TYPE, boolean) IS
+                  'Funzione di scope delle policy riservata di pratiche.pratiche: una pratica non riservata passa; una riservata passa per il SUPER_ADMIN (p_super_admin) e per chi l''ha aperta (p_richiedente_id = p_auth_user_id). Con p_auth_user_id NULL resta il solo SUPER_ADMIN: e'' la forma delle policy di modifica. Non risponde mai NULL. Pura: chi guarda lo passa la policy, in sottoquery calcolate una volta per istruzione. Per una riga figlia: script.fn_scope_pratica_riservata_via.';
+
+              CREATE FUNCTION script.fn_scope_pratica_riservata_via(
+                  p_modo         text,    -- 'pratica' o 'flusso', di che cosa e' la chiave: nessuna colonna
+                  p_valore       bigint,  -- l'id di una pratica o di un flusso, secondo il modo
+                  p_auth_user_id pratiche.pratiche.richiedente_auth_user_id%TYPE,
+                  p_super_admin  boolean) -- la risposta di script.fn_is_super_admin: nessuna colonna
+               RETURNS boolean
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               COST 5000
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_riservata   pratiche.pratiche.riservata%TYPE;
+                  v_richiedente pratiche.pratiche.richiedente_auth_user_id%TYPE;
+              BEGIN
+                  -- Scopo: script.fn_scope_pratica_riservata per una riga che appartiene a
+                  --   una pratica (p_modo 'pratica') o a un suo flusso (p_modo 'flusso').
+                  -- SECURITY DEFINER: la pratica si trova anche se chi guarda non la vede.
+                  IF p_super_admin IS TRUE THEN
+                      RETURN true;
+                  END IF;
+
+                  IF p_modo = 'pratica' THEN
+                      SELECT p.riservata, p.richiedente_auth_user_id
+                        INTO v_riservata, v_richiedente
+                        FROM pratiche.pratiche p
+                       WHERE p.id = p_valore;
+                  ELSIF p_modo = 'flusso' THEN
+                      SELECT p.riservata, p.richiedente_auth_user_id
+                        INTO v_riservata, v_richiedente
+                        FROM pratiche.flussi f
+                        JOIN pratiche.pratiche p ON p.id = f.pratica_id
+                       WHERE f.id = p_valore;
+                  ELSE
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'script.fn_scope_pratica_riservata_via', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('modo', p_modo, 'valore', p_valore),
+                          NULL::uuid,
+                          'il modo della pratica riservata: pratica o flusso');
+                  END IF;
+
+                  RETURN script.fn_scope_pratica_riservata(v_riservata, v_richiedente, p_auth_user_id, false);
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_pratica_riservata_via(text, bigint, pratiche.pratiche.richiedente_auth_user_id%TYPE, boolean) IS
+                  'Funzione di scope delle righe che appartengono a una pratica: la regola di script.fn_scope_pratica_riservata sulla pratica trovata dalla chiave. p_modo dice di che cosa e'' la chiave: pratica o flusso; un altro valore solleva E_PARAMETRO_INVALIDO. Una pratica che non esiste non e'' riservata, quindi passa. Con p_auth_user_id NULL resta il solo SUPER_ADMIN. La usano le policy riservata dei satelliti di pratiche.pratiche e delle loro shadow in storico. SECURITY DEFINER: una lettura per chiave, senza le policy della pratica; rende solo si'' o no.';
+
+              REVOKE EXECUTE ON FUNCTION script.fn_scope_pratica_riservata_via(text, bigint, pratiche.pratiche.richiedente_auth_user_id%TYPE, boolean) FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_pratica_riservata_via(text, bigint, integer, boolean);
+              DROP FUNCTION IF EXISTS script.fn_scope_pratica_riservata(boolean, integer, integer, boolean);

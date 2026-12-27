@@ -67,7 +67,9 @@ BEGIN
         'anagrafiche.fn_guard_istanza_pdp_con_cliente',
         jsonb_build_array(v_motivo),
         'pdp_id',
-        NULL::uuid);
+        NULL::uuid,
+        jsonb_build_object('bersaglio', jsonb_build_array(
+            jsonb_build_object('tipo', 'ISTANZA_UTILITY', 'id', p_istanza_utility_id::text))));
 END
 $function$
 
@@ -76,7 +78,7 @@ IS 'Guard: un''istanza che ha almeno un cliente non cambia punto di prelievo e n
 (E_ISTANZA_PDP_CON_CLIENTE, campo pdp_id). Il primo PDP di un''istanza che non ne aveva passa,
 come ogni cambio su un''istanza senza clienti. I due valori del PDP entrano come parametri.
 SECURITY DEFINER: il cliente di un''altra azienda conta anche se chi scrive non lo vede. Lo
-chiama il trigger a05 di anagrafiche.istanze_utilities. Se nessun cliente dell''istanza è nel perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE.';
+chiama il trigger a05 di anagrafiche.istanze_utilities. Se nessun cliente dell''istanza è nel perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Il rifiuto porta come bersaglio l''istanza: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>

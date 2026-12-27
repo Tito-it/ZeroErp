@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE RICHIESTE LE SCRIVONO I VERBI, E LA LORO STORIA E' RISERVATA
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passi 1 e 3.
+#
+# Tre cose che su un database vivo devono valere subito, senza aspettare il ci_apply:
+#   1. pratiche.richieste_amministratore in sola lettura per l'applicazione. Le altre due sedi
+#      della postura: v_tabelle_sola_lettura_app nel loop ci_apply/20260205-41 e il blocco
+#      «POSTURA DICHIARATA» di scripts/sql/provision_zeroerp.sql;
+#   2. verbi, lettura e check del profilo eseguibili dall'applicazione e non da PUBLIC; la funzione trigger
+#      SECURITY DEFINER da nessuno dei due (linee-guida-sql §11.8);
+#   3. le policy riservata sulle shadow che ci sono gia'. Su quelle che nascono dopo passa
+#      90_end/ci_apply/20261227-58.
+# Presidio: db/pgtap/pratiche/test-richiesta-amministratore-riservatezza-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261227-56-postura-richieste-amministratore-mctit.yaml
+
+  - changeSet:
+      id: 20261227-56-postura-richieste-amministratore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Postura delle richieste all'amministratore: sola lettura per l'app, verbi eseguibili, shadow
+        riservate. Brief: brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: salto la porta delle richieste.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE pratiche.richieste_amministratore, pratiche.vw_richieste_amministratore
+                     TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE
+                      ON TABLE pratiche.richieste_amministratore, pratiche.vw_richieste_amministratore
+                    FROM zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION
+                      pratiche.fn_invia_richiesta_amministratore(text, text, text, text, jsonb, text, date),
+                      pratiche.fn_chiudi_richiesta_amministratore(bigint, character varying, text),
+                      pratiche.fn_ritira_richiesta_amministratore(bigint),
+                      pratiche.fn_segna_letta_risposta_amministratore(bigint),
+                      pratiche.fn_richieste_amministratore_di_tutte_le_aziende(boolean),
+                      script.fn_scope_pratica_riservata_via(text, bigint, integer, boolean),
+                      pratiche.fn_check_profilo_richiesto(config.tipo_profilo_accesso, bigint)
+                     TO zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION pratiche.trgfn_flussi_guard_profilo_richiesto() FROM zeroerp_app;
+              END
+              $porta$;
+
+              SELECT pratiche.fn_arma_storico_riservato();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Senza togliere le voci dal loop 20260205-41 e dal provisioning la passata ci_apply
+              -- successiva richiude la porta. Le policy delle shadow le toglie il ritorno di 20261227-54.
+              GRANT INSERT, UPDATE, DELETE ON TABLE pratiche.richieste_amministratore TO zeroerp_app;

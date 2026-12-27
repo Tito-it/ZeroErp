@@ -5,3 +5,6 @@ id,codice,codice_interno,descrizione,attivo,meta,data_insert,user_insert,data_up
 4,NON_APPLICABILE,NON_APPLICABILE,Esito non applicabile,t,{},2026-07-01 00:00:00+02,SEED,2026-07-01 00:00:00+02,SEED,t
 5,MERCE_PRESENTE,MERCE_PRESENTE,Smistamento con merce presente (ramo ordine->commessa dovuto),t,{},2026-07-01 00:00:00+02,SEED,2026-07-01 00:00:00+02,SEED,f
 6,SOLO_SERVIZI,SOLO_SERVIZI,Smistamento di soli servizi (commessa diretta; ramo ordine non percorribile),t,{},2026-07-01 00:00:00+02,SEED,2026-07-01 00:00:00+02,SEED,f
+7,ESEGUITA,ESEGUITA,Richiesta all'amministratore: la modifica è stata eseguita,t,{},2026-12-27 00:00:00+01,SEED,2026-12-27 00:00:00+01,SEED,f
+8,SBLOCCATA,SBLOCCATA,"Richiesta all'amministratore: l'ostacolo è stato tolto, chi ha chiesto può riprovare",t,{},2026-12-27 00:00:00+01,SEED,2026-12-27 00:00:00+01,SEED,f
+9,RIFIUTATA,RIFIUTATA,Richiesta all'amministratore: rifiutata,t,{},2026-12-27 00:00:00+01,SEED,2026-12-27 00:00:00+01,SEED,f

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_copia_definizione`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -35,12 +35,15 @@ configurazione posseduta da uno step vuol dire aggiungerla qui, e basta.
 
 | Che cosa | Come si rimappa |
 | --- | --- |
-| Gli step di template | Codice conservato, id nuovo, edizione nuova; compreso il tipo di documento atteso |
+| Gli step di template | Codice conservato, id nuovo, edizione nuova; compresi il tipo di documento atteso e il profilo richiesto |
 | Canali, handler sugli eventi, competenze, collegamenti di avanzamento su proiezione | Lo step, per codice |
 | Prerequisiti, formule di tempo | Entrambi i lati, che sono step della stessa edizione |
 | Regole di generazione | Lo step di origine per codice; la destinazione resta quella della sorgente, e `pratiche.fn_genera_pratica_da_flusso` la rimappa per codice a runtime nell'edizione della pratica figlia |
 
 Non si copiano le istanze (flussi, calcoli di tempo) né i valori generati e di audit.
+
+⚠️ Vale anche per una **colonna** nuova dello step: la copia le elenca una per una, e quella dimenticata si perde in silenzio
+nell'edizione nuova.
 
 ⭐ **Il codice è la chiave del rimappaggio** perché è unico per edizione: ogni riga copiata ritrova il
 suo step nuovo cercando, nella nuova edizione, lo stesso codice dello step vecchio.

@@ -40,6 +40,7 @@ dello SMISTAMENTO) senza portare semantica di dominio in un CHECK di motore (lay
 | `NEGATIVO` | motore (strutturale) | ✅ | Esito negativo |
 | `PARZIALE` | motore (strutturale) | ✅ | Esito parziale |
 | `NON_APPLICABILE` | motore (strutturale) | ✅ | Esito non applicabile |
+| `ESEGUITA`, `SBLOCCATA`, `RIFIUTATA` | dominio (pratiche) | ❌ | La risposta a una richiesta all'amministratore |
 | `MERCE_PRESENTE` | dominio (vendite) | ❌ | Ramo merce dello SMISTAMENTO (ordine→commessa dovuto) |
 | `SOLO_SERVIZI` | dominio (vendite) | ❌ | Ramo soli servizi (commessa diretta; ramo ordine morto) |
 

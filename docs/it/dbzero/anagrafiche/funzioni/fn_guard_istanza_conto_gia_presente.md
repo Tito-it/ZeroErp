@@ -57,12 +57,14 @@ BEGIN
         'anagrafiche.fn_guard_istanza_conto_gia_presente',
         jsonb_build_array(v_motivo),
         'istanza_utility_id',
-        NULL::uuid);
+        NULL::uuid,
+        jsonb_build_object('bersaglio', jsonb_build_array(
+            jsonb_build_object('tipo', 'ISTANZA_UTILITY', 'id', p_istanza_utility_id::text))));
 END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_guard_istanza_conto_gia_presente(p_istanza_utility_id bigint, p_utility_id integer)
-IS 'Guard: un''istanza ha un solo billing account per utility. Se la coppia ne ha già uno solleva E_ISTANZA_CONTO_GIA_PRESENTE sul campo istanza_utility_id, coi codici dell''istanza e del conto da indicare; se il conto è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Parla prima del vincolo uq_billing_instance_utility, che resta per due scritture contemporanee. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo chiama anagrafiche.trgfn_billing_account_guard_conto_gia_presente.';
+IS 'Guard: un''istanza ha un solo billing account per utility. Se la coppia ne ha già uno solleva E_ISTANZA_CONTO_GIA_PRESENTE sul campo istanza_utility_id, coi codici dell''istanza e del conto da indicare; se il conto è di un''azienda fuori dal perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Parla prima del vincolo uq_billing_instance_utility, che resta per due scritture contemporanee. SECURITY DEFINER: legge anagrafiche.billing_account, che ha la RLS. Lo chiama anagrafiche.trgfn_billing_account_guard_conto_gia_presente. Il rifiuto porta come bersaglio l''istanza: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>

@@ -1,6 +1,6 @@
 # Pratiche — Configurazione e opzioni del workflow (appendice operativa)
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 
 > **Appendice** di [Gestione Pratiche e Workflow](gestione-pratiche.md). Mentre la
 > guida descrive il **modello**, qui si raccoglie il **come configurarlo**: ricette
@@ -162,6 +162,11 @@ guidata dall'attività UI e si chiude all'emissione.
 | `handler_id` | FK `handler_flussi` | NULL | Automazione di dominio all'avvio. |
 | `handler_params` | JSONB | `{}` | Parametri per l'handler. |
 | `azione_ui_id` | FK `azioni_ui` | NULL | Attività UI (drawer di dominio). |
+| `profilo_richiesto` | `SUPER_ADMIN` | NULL | Lo step lo ha in carico solo chi ha quel profilo. Vuoto: valgono competenze e reparto. |
+
+Sul **tipo prestazione** c'è un'opzione in più, `riservata` (default false): le pratiche di quel tipo le leggono solo chi le ha
+aperte e i `SUPER_ADMIN`. Si copia sulla pratica alla nascita, quindi cambiarla vale per le pratiche nuove
+([la richiesta all'amministratore](gestione-pratiche.md#la-richiesta-allamministratore)).
 
 Riferimenti modello: [template_flussi](/dbzero/pratiche/tabelle/template_flussi) ·
 [ciclo di vita del flusso](gestione-pratiche.md#flusso) ·

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.template_flussi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -68,6 +68,7 @@ cancellabile per pulizia. Il preset e le bozze restano liberi.
 | `handler_id`, `handler_params` | L'handler che esegue lo step all'avvio, con i suoi parametri; vuoto = step manuale. Le azioni sugli altri eventi stanno in `template_flussi_handler_eventi` |
 | `azione_ui_id` | L'attività interattiva che il frontend offre nello step (per esempio aprire il preventivo dentro la pratica) |
 | `attende_sorgente_tipo_id` | Il tipo di documento il cui verdetto proiettato fa avanzare lo step; vuoto = lo step non avanza per proiezione |
+| `profilo_richiesto` | Il profilo che deve avere chi ha in carico lo step; l'unico ammesso è `SUPER_ADMIN`. Vuoto = valgono competenze e reparto |
 | `obsoleto_dal` | Lo step non si offre più da quella data |
 
 `handler_id` e `azione_ui_id` sono assi ortogonali: il primo automatizza lato server, il secondo lancia

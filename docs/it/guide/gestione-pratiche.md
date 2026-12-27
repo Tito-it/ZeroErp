@@ -36,6 +36,7 @@
 > * [pratiche.formule_tempo](/dbzero/pratiche/tabelle/formule_tempo) — i tempi attesi tra coppie di flussi
 > * [pratiche.calcoli_tempo](/dbzero/pratiche/tabelle/calcoli_tempo) — i tempi netti, calcolati dai trigger
 > * [pratiche.reconcile_errori](/dbzero/pratiche/tabelle/reconcile_errori) — gli errori di riconciliazione
+> * [pratiche.richieste_amministratore](/dbzero/pratiche/tabelle/richieste_amministratore) — l'oggetto di una richiesta all'amministratore
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
@@ -43,6 +44,12 @@
 > * [pratiche.fn_guard_prerequisiti_flusso](/dbzero/pratiche/funzioni/fn_guard_prerequisiti_flusso) — li verifica e si ferma se non sono soddisfatti
 > * [pratiche.fn_genera_pratica_da_flusso](/dbzero/pratiche/funzioni/fn_genera_pratica_da_flusso) — la generazione cross-pratica
 > * [pratiche.fn_calcola_tempo_netto_da_a](/dbzero/pratiche/funzioni/fn_calcola_tempo_netto_da_a) · [pratiche.fn_valuta_tempo_esecuzione_da_a](/dbzero/pratiche/funzioni/fn_valuta_tempo_esecuzione_da_a) — i tempi netti e il semaforo
+> * [pratiche.fn_coda_lavoro_operatore](/dbzero/pratiche/funzioni/fn_coda_lavoro_operatore) · [pratiche.fn_prendi_in_carico_flusso](/dbzero/pratiche/funzioni/fn_prendi_in_carico_flusso) — la coda di lavoro e la presa in carico
+> * [pratiche.trgfn_pratiche_richiedente_e_riservata](/dbzero/pratiche/funzioni/trgfn_pratiche_richiedente_e_riservata) · [script.fn_scope_pratica_riservata](/dbzero/script/funzioni/fn_scope_pratica_riservata) — chi ha aperto la pratica, e chi la legge
+> * [pratiche.trgfn_flussi_guard_profilo_richiesto](/dbzero/pratiche/funzioni/trgfn_flussi_guard_profilo_richiesto) — lo step riservato a un profilo
+> * [pratiche.fn_check_profilo_richiesto](/dbzero/pratiche/funzioni/fn_check_profilo_richiesto) — la regola che leggono il guard e la coda
+> * [pratiche.fn_invia_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_invia_richiesta_amministratore) · [pratiche.fn_chiudi_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_chiudi_richiesta_amministratore) · [pratiche.fn_ritira_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_ritira_richiesta_amministratore) · [pratiche.fn_segna_letta_risposta_amministratore](/dbzero/pratiche/funzioni/fn_segna_letta_risposta_amministratore) — la richiesta all'amministratore
+> * [pratiche.vw_richieste_amministratore](/dbzero/pratiche/views/vw_richieste_amministratore) · [pratiche.fn_richieste_amministratore_di_tutte_le_aziende](/dbzero/pratiche/funzioni/fn_richieste_amministratore_di_tutte_le_aziende) — le richieste da leggere
 > * [pratiche.trgfn_pratiche_giornale_ins](/dbzero/pratiche/funzioni/trgfn_pratiche_giornale_ins) — il giornale, alimentato dai trigger (una funzione per evento)
 > * [pratiche.fn_stato_sorgente](/dbzero/pratiche/funzioni/fn_stato_sorgente) — lo stato di un documento nel vocabolario comune
 > * [script.vw_stato_sorgente](/dbzero/script/views/vw_stato_sorgente) · [script.vw_pratica_doc_sorgente](/dbzero/script/views/vw_pratica_doc_sorgente) · [script.vw_flusso_doc_sorgente](/dbzero/script/views/vw_flusso_doc_sorgente) — i resolver di dominio e il documento di una pratica e di un milestone
@@ -1034,7 +1041,7 @@ La distinzione e':
 
 ## Multi-company
 
-Il campo `emittente_fiscale_id` su `pratiche.pratiche` garantisce la segregazione dati. Le query filtrano sempre per emittente. Il catalogo (tipi_prestazione, template_flussi, handler_flussi) e' condiviso.
+Il campo `emittente_fiscale_id` su `pratiche.pratiche` garantisce la segregazione dati. Le query filtrano sempre per emittente. L'unica lettura che va oltre l'azienda scelta è quella delle [richieste all'amministratore](#la-richiesta-allamministratore), riservata al `SUPER_ADMIN`. Il catalogo (tipi_prestazione, template_flussi, handler_flussi) e' condiviso.
 
 ---
 
@@ -1062,6 +1069,34 @@ database registrano `PRATICA_CREATA` nel giornale, e i flussi li crea l'operator
 l'automazione ([esempio](#area-tecnica-esempi)).
 
 Non serve toccare il nucleo pratiche: tutto avviene per configurazione.
+
+---
+
+## La richiesta all'amministratore
+
+Un operatore fermato da una regola che rimanda a un amministratore (per esempio perché la modifica toccherebbe
+un'altra azienda, [Permessi](/guide/architettura-permessi-e-autorizzazioni) §6.5) chiede dal software. La richiesta
+è una **pratica interna**, con un solo step: la risposta.
+
+1. **Invio.** Nasce dall'oggetto su cui è avvenuto il rifiuto, con la modifica voluta e una nota. È dell'azienda di chi
+   chiede e scade il giorno stesso, salvo una data indicata. Chiedere due volte la stessa cosa riporta alla richiesta
+   già aperta.
+2. **Arrivo.** La vedono tutti i `SUPER_ADMIN`, qualunque azienda abbiano scelto. Chi la prende in carico lo segnala agli
+   altri, ma non la blocca: può chiuderla chiunque di loro.
+3. **Lavoro.** Dentro l'azienda della richiesta, l'amministratore apre l'oggetto, riprova la modifica e legge il motivo
+   completo, che all'operatore non è stato detto.
+4. **Risposta.** Uno di tre esiti (eseguita, sbloccata, rifiutata) e una frase. La pratica si chiude da sé, e chi ha
+   chiesto segna la risposta come letta.
+
+Finché nessuno ha cominciato a lavorarla, chi ha chiesto la può ritirare. Salvare la modifica non chiude la richiesta.
+
+### Tre capacità che valgono per ogni pratica
+
+* **Chi l'ha aperta.** Ogni pratica porta il suo richiedente, scritto dal database.
+* **La lettura riservata.** La sceglie il tipo di pratica. Una pratica riservata, con note, allegati, giornale e storia, la
+  leggono solo chi l'ha aperta e i `SUPER_ADMIN`. Chi l'ha aperta la legge e non la modifica: non può chiudersela da sé.
+* **Lo step riservato a un profilo.** Lo ha in carico solo chi ha quel profilo, che lo prenda da sé o glielo assegni un
+  altro. Agli altri la coda di lavoro non lo propone.
 
 ---
 
@@ -1103,6 +1138,7 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Macchina a stati rigida           | Transizioni validate da trigger DB       | **DB**                 | Enforced su tutte le operazioni, non richiede backend dedicato                                                                                                       |
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
+| Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB**                 | Verbi, letture e riservatezza pronti; mancano endpoint e interfaccia |
 | Agenda attivita'                  | Vista operativa per operatore/reparto    | **Analisi**            | Non ancora progettata                                                                                                                                                |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.

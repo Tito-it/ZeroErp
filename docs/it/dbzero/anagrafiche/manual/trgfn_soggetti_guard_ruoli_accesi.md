@@ -67,6 +67,13 @@ spegnimento con i blocchi generati dall'automazione `ATTIVO`, con un loro codice
 
 ---
 
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio il soggetto che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
+
+---
+
 ### Codici errore
 
 * `E_SOGGETTO_RUOLI_ACCESI` — il soggetto ha ancora dei ruoli accesi; la frase dice quanti e quali.

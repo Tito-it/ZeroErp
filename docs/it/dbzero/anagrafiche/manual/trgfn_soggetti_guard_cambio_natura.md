@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `anagrafiche.trgfn_soggetti_guard_cambio_natura`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,6 +57,13 @@ insieme. Il guard non cambia la riga.
 * **La prima natura di chi non ne ha mai avuta una.** La regola non guarda né la macro-tipologia né i documenti
   quando la natura di partenza è vuota. Una natura scritta non si svuota, quindi non è una strada per cambiare
   famiglia in due salvataggi.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio il soggetto che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

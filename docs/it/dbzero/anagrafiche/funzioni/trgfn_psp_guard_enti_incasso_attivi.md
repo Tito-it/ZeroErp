@@ -64,7 +64,9 @@ BEGIN
             'anagrafiche.trgfn_psp_guard_enti_incasso_attivi',
             jsonb_build_array(v_motivo),
             'attivo',
-            NULL::uuid);
+            NULL::uuid,
+            jsonb_build_object('bersaglio', jsonb_build_array(
+                jsonb_build_object('tipo', 'PSP', 'id', NEW.id::text))));
     END IF;
 
     RETURN NEW;
@@ -72,7 +74,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_psp_guard_enti_incasso_attivi()
-IS 'Guard BEFORE UPDATE OF attivo di anagrafiche.psp: un PSP con canali d''incasso in uso, accesi e non ritirati (pagamenti.enti_incasso che nominano il suo ruolo), non si spegne, E_PSP_ENTI_INCASSO_ATTIVI. Se nessuno di quei canali è nel perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Prima i canali si ritirano, o si spengono se non hanno distinte. SECURITY DEFINER: i canali sono sotto row level security, e il guard li conta tutti, di ogni azienda. Il verso opposto, il canale in uso che vuole il PSP acceso, lo tiene pagamenti.trgfn_enti_incasso_guard_psp.';
+IS 'Guard BEFORE UPDATE OF attivo di anagrafiche.psp: un PSP con canali d''incasso in uso, accesi e non ritirati (pagamenti.enti_incasso che nominano il suo ruolo), non si spegne, E_PSP_ENTI_INCASSO_ATTIVI. Se nessuno di quei canali è nel perimetro di chi agisce, il motivo passa da script.fn_motivo_fuori_perimetro, e un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Prima i canali si ritirano, o si spengono se non hanno distinte. SECURITY DEFINER: i canali sono sotto row level security, e il guard li conta tutti, di ogni azienda. Il verso opposto, il canale in uso che vuole il PSP acceso, lo tiene pagamenti.trgfn_enti_incasso_guard_psp. Il rifiuto porta come bersaglio il PSP: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>
