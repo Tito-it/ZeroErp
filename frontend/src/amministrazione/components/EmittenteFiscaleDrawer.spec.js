@@ -20,6 +20,8 @@
 //   5) creazione: si vede la sola ricerca, il drawer si apre dopo la scelta
 //   6) creazione: ricerca annullata senza scelta, il drawer si chiude
 //      (5-6: D-BE-T13-5, Tid 2026-11-30)
+//   7) la scheda di A arriva dopo che si e' aperta B: resta B (gara)
+//   8) la scheda di B non si legge: niente dati di A a video
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -174,5 +176,36 @@ describe('EmittenteFiscaleDrawer — «Ritirato dal» (giro T12)', () => {
     ricerca.vm.$emit('update:visible', false)
     await flushPromises()
     expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+})
+
+describe('EmittenteFiscaleDrawer — da una scheda all\'altra', () => {
+  // Le graffe: un mock RESTITUITO, Vitest lo chiamerebbe a fine prova.
+  beforeEach(() => { fetchDetail.mockReset() })
+  const passaAllaDue = async (w) => {
+    await w.setProps({ visible: false })
+    await w.setProps({ visible: true, emittenteId: 2 })
+    await flushPromises()
+  }
+  const codice = (w) => w.vm.$.setupState.form.codice
+
+  it('la risposta di A in ritardo non copre B', async () => {
+    let arrivaA
+    fetchDetail.mockImplementation((id) => (id === 1
+      ? new Promise((r) => { arrivaA = r }) : Promise.resolve(emittente({ id: 2, codice: 'AZ2' }))))
+    const w = await apri({ mode: 'edit', emittenteId: 1 })
+    await passaAllaDue(w)
+    arrivaA(emittente())
+    await flushPromises()
+    expect(codice(w)).toBe('AZ2')
+  })
+
+  it('B non si legge: niente dati di A', async () => {
+    fetchDetail.mockImplementation((id) => (id === 1 ? Promise.resolve(emittente()) : Promise.reject(new Error('no'))))
+    const w = await apri({ mode: 'edit', emittenteId: 1 })
+    expect(codice(w)).toBe('AZ1')
+    await passaAllaDue(w)
+    expect(codice(w)).toBe('')
+    expect(w.vm.$.setupState.canSave).toBe(false)
   })
 })

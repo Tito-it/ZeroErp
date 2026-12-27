@@ -655,7 +655,7 @@ Gli anelli esterni possono dipendere direttamente da anelli non adiacenti — ve
 
 | Cosa | Dove sta | Stato |
 | --- | --- | --- |
-| **Il fornitore per azienda** | [brief DB](dev/work-done/2026/brief-db-fornitore-per-azienda.md) | Chiuso (2026-12-27); il residuo BE/FE è in un [brief suo](dev/work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md): una riga per azienda, come il reseller. È il residuo del [brief del reseller](dev/work-done/2026/brief-db-reseller.md), chiuso il 2026-12-21; diviso dagli altri due ruoli il 2026-12-27, per farlo per primo |
+| **Il fornitore per azienda** | [brief DB](dev/work-done/2026/brief-db-fornitore-per-azienda.md) | Chiuso (2026-12-27); il residuo BE/FE è chiuso lo stesso giorno, in un [brief suo](dev/work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md): una riga per azienda, come il reseller. È il residuo del [brief del reseller](dev/work-done/2026/brief-db-reseller.md), chiuso il 2026-12-21; diviso dagli altri due ruoli il 2026-12-27, per farlo per primo |
 | **Venditore e distributore per azienda** | [brief DB](dev/work-in-progress/brief-db-venditore-distributore-per-azienda.md) | Aperto, non iniziato: una specializzazione per azienda, come il reseller. Stesso residuo; il venditore è legato all'analisi dell'agente |
 | **Il cliente: i temi aperti** | [temi](dev/work-in-progress/clienti-temi-aperti.md) | Aperto, non iniziato: subentro e disdetta dall'applicazione (le funzioni DB ci sono, nessuno le chiama), il conto padre, le azioni sul cliente |
 

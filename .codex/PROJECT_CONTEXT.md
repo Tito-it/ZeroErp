@@ -247,9 +247,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
   pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato;
   niente costruito: riparte il team DB (§5).
-- 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
-  Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
-  (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).
 - 📝 **Venditore e distributore per azienda** (`work-in-progress/brief-db-venditore-distributore-per-azienda.md`,
   rinominato il 2026-12-27): una specializzazione per azienda (D-R-28 di Tid). Non iniziato; il venditore è legato
   all'analisi dell'agente.
@@ -325,6 +322,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`**: le sequenze dei codici automatici; due registri della stessa azienda senza prefisso né suffisso
 - **Residui di `work-done/2026/brief-db-revisione-script.md`**: il rapporto di lavoro in corso; la sorgente di una tabella; la grammatica della segment key; i presidi deboli
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
+- **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`**: l'indirizzo del cliente nella ricerca universale
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative

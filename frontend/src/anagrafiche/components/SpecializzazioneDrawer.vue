@@ -36,6 +36,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useCodiceField } from '../../core/composables/useCodiceField'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { DRAWER_WIDTH } from '../../core/constants'
 import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
 import { parseIsoDate } from '../../core/utils/date'
@@ -80,7 +81,8 @@ const codiceField = useCodiceField('anagrafiche', props.tabellaCodice)
 const isEdit = computed(() => props.mode === 'edit')
 const k = (chiave) => `${props.prefisso}.${chiave}`
 
-const form = ref({ codice: null, descrizione: null, attivo: true, obsoleto_dal: null })
+const formVuoto = () => ({ codice: null, descrizione: null, attivo: true, obsoleto_dal: null })
+const form = ref(formVuoto())
 const detail = ref(null)
 
 // Il dettaglio dice se la specializzazione si ritira con una data.
@@ -93,12 +95,23 @@ const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(
 
 // ⚠️ Anche su `mode` e id: dopo la creazione il padre riapre in modifica col
 //    drawer gia' visibile (`useDrawerSavedListRefresh` → `editRow`).
+// ⚠️ Da una scheda all'altra (/verifica 2026-12-27): il form si svuota PRIMA
+//    della lettura e una risposta in ritardo si scarta (`useFetchVersion`).
+//    Senza, chiusa la scheda di A e aperta quella di B, i dati di A restavano
+//    a video (o ci tornavano) e il Salva li scriveva su B. Finche' il
+//    dettaglio non c'e' il Salva e' spento; se non si legge, l'errore va in toast.
+const dettaglioFv = useFetchVersion()
 watch([() => props.visible, () => props.mode, () => props.itemId], async ([visibile]) => {
+  const v = dettaglioFv.tag()
   if (!visibile) return
   if (!codiceField.loaded.value) codiceField.load()
   nascita.reset()
+  detail.value = null
+  form.value = formVuoto()
   if (isEdit.value && props.itemId) {
-    const d = await props.store.fetchDetail(props.itemId)
+    fissa()
+    const d = await execute(() => props.store.fetchDetail(props.itemId))
+    if (!dettaglioFv.isCurrent(v) || !d) return
     detail.value = d
     form.value = {
       codice: d.codice,
@@ -107,8 +120,6 @@ watch([() => props.visible, () => props.mode, () => props.itemId], async ([visib
       obsoleto_dal: parseIsoDate(d.obsoleto_dal ?? null),
     }
   } else {
-    detail.value = null
-    form.value = { codice: null, descrizione: null, attivo: true, obsoleto_dal: null }
     nascita.avvia()
   }
   fissa()
@@ -159,13 +170,14 @@ async function onSave() {
   if (result !== null) { fissa(); emit('saved', result) }
 }
 
-// ⚠️ In modifica «Salva» e' SEMPRE acceso (D-BE-T13-4 (a), Tid 2026-11-30):
+// ⚠️ In modifica «Salva» e' SEMPRE acceso, letto il dettaglio (D-BE-T13-4 (a), Tid 2026-11-30):
 //    fino a quel giorno si accendeva solo con una modifica, e dopo la nascita
 //    il drawer si riapriva in modifica col pulsante grigio — sembrava che la
 //    creazione non fosse andata. Senza modifiche `onSave` chiude.
 const canSave = computed(() =>
   isEdit.value
-    || (!!nascita.soggetto.value && !nascita.motivoPermesso.value && !nascita.senzaAzienda.value))
+    ? !!detail.value
+    : (!!nascita.soggetto.value && !nascita.motivoPermesso.value && !nascita.senzaAzienda.value))
 </script>
 
 <template>

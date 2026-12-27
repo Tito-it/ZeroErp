@@ -44,7 +44,7 @@ class RichiesteAmministratoreApiTests(JwtMockedApiTest):
         autentica = patch(_AUTH, return_value=(Mock(id=_UTENTE), None))
         autentica.start()
         self.addCleanup(autentica.stop)
-        patcher = patch(_REPO)
+        patcher = patch(_REPO, autospec=True)
         self.repo = patcher.start().return_value
         self.addCleanup(patcher.stop)
 

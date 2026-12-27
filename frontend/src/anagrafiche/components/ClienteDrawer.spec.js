@@ -42,6 +42,7 @@
 //     si riaccende; cambiato soggetto la scelta torna al predefinito
 // 17. salvato «per tutte» e riaperto in modifica: il form non risulta
 //     modificato, nemmeno se il dettaglio non si legge (/verifica 2026-12-27)
+// 18. in modifica il dettaglio non si legge: l'errore si dice, niente Salva
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -464,6 +465,20 @@ describe('ClienteDrawer — l\'indirizzo di chi e\' gia\' cliente', () => {
     await w.setProps({ mode: 'edit', clienteId: 50 })
     await flushPromises()
     expect(modificato()).toBe(false)
+  })
+})
+
+describe('ClienteDrawer — il dettaglio che non si legge', () => {
+  it('18. l\'errore si dice, e non si salva', async () => {
+    systemError.mockReset()
+    fetchDetail.mockReset().mockRejectedValueOnce({
+      response: { status: 500, data: { error: { code: 'E_X', message: 'no' } } },
+    })
+    const w = await apriInCreazione()
+    await w.setProps({ mode: 'edit', clienteId: 50 })
+    await flushPromises()
+    expect(systemError).toHaveBeenCalled()
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
   })
 })
 

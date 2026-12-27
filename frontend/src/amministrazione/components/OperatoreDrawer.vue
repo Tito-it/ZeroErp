@@ -11,6 +11,7 @@ import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve, unisciFotografie } from '../../core/composables/useDrawerFormPreserve'
 import { useAuthUser } from '../../core/composables/useAuthUser'
 import { useLookup } from '../../core/composables/useLookup'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { listUnitaOrganizzative, invitaOperatore, reinviaInvito, getCredenzialePerEmail } from '../api/amministrazione'
 import { listEmittentiFiscali } from '../../core/apiCore'
 import { DATE_FORMAT, DRAWER_WIDTH, MANAGE_ICONS, TIPO_RUOLO } from '../../core/constants'
@@ -254,7 +255,14 @@ function resetForm() {
 
 
 // Carica dati quando il drawer si apre
+// ⚠️ Da una scheda all'altra (/verifica 2026-12-27): il form si svuota PRIMA
+//    della lettura e una risposta in ritardo si scarta (`useFetchVersion`).
+//    Senza, chiusa la scheda di A e aperta quella di B, i dati di A restavano
+//    a video (o ci tornavano) e il Salva li scriveva su B. Finche' il
+//    dettaglio non c'e' il Salva e' spento; se non si legge, l'errore va in toast.
+const dettaglioFv = useFetchVersion()
 watch(() => props.visible, async (val) => {
+  const v = dettaglioFv.tag()
   // La domanda di riuso vive col drawer: si chiude con lui (il dialog e'
   // teleportato nel body, e resterebbe a video sopra un drawer chiuso) e non
   // sopravvive a una riapertura, dove l'email potrebbe essere un'altra.
@@ -263,10 +271,19 @@ watch(() => props.visible, async (val) => {
   emailEditInvalid.value = false
   activeTab.value = 'dati'
   if (isEdit.value && props.authUserId) {
-    await Promise.all([
+    resetForm()
+    store.currentOperatore = null
+    fissa()
+    const letti = await execute(() => Promise.all([
       store.fetchDetail(props.authUserId),
       store.fetchEmittentiScope(props.authUserId),
-    ])
+    ]))
+    if (!dettaglioFv.isCurrent(v)) return
+    if (!letti) {
+      // Letto a meta' (il dettaglio si', lo scope no): non si modifica.
+      store.currentOperatore = null
+      return
+    }
     syncScope()
     const u = store.currentOperatore
     if (u) {
@@ -452,7 +469,8 @@ const canSaveCreate = computed(() =>
 
 // Computed: form modifica completo
 const canSaveEdit = computed(() =>
-  isEmailValid(form.value.email)
+  !!store.currentOperatore
+  && isEmailValid(form.value.email)
   && (!scopeFoto.modificato.value || canSaveScope.value)
 )
 

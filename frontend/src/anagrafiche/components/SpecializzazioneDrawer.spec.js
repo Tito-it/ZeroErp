@@ -24,6 +24,8 @@
 //  6. reseller, ritiro tolto: `obsoleto_dal: null`
 //  7. creazione `perAzienda` senza azienda di lavoro: «Salva» spento anche col
 //     soggetto; con l'azienda acceso
+//  8. la scheda di A arriva dopo che si e' aperta B: resta B (gara)
+//  9. la scheda di B non si legge: niente dati di A a video, «Salva» spento
 // ------------------------------------------------------------
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -33,7 +35,8 @@ vi.mock('../../core/composables/useApiHandler', async () => {
   const { ref } = await import('vue')
   return {
     useApiHandler: () => ({
-      execute: async (fn) => { await fn(); return { updated: true } },
+      // Come il vero: il dato, o null se la chiamata fallisce.
+      execute: async (fn) => { try { return await fn() } catch { return null } },
       loading: ref(false),
       campiErrati: ref([]),
     }),
@@ -221,5 +224,43 @@ describe('SpecializzazioneDrawer col ritiro (reseller)', () => {
     await flushPromises()
     expect(drawer.props('saveDisabled')).toBe(false)
     expect(w.findComponent({ name: 'EmittenteFiscaleField' }).exists()).toBe(true)
+  })
+})
+
+describe('SpecializzazioneDrawer da una scheda all\'altra', () => {
+  async function daAaB(fetchDetail) {
+    const w = mount(SpecializzazioneDrawer, {
+      props: {
+        visible: false, mode: 'edit', itemId: 7, store: { fetchDetail, update: vi.fn() },
+        tipoRuolo: 'PSP', tabellaCodice: 'psp', prefisso: 'pagamenti.psp', icona: 'pi pi-qrcode',
+      },
+      global: { stubs: { InputText: true, ToggleSwitch: true } },
+    })
+    await w.setProps({ visible: true })
+    await flushPromises()
+    await w.setProps({ visible: false })
+    await w.setProps({ visible: true, itemId: 8 })
+    await flushPromises()
+    return w
+  }
+  const descrizione = (w) => w.vm.$.setupState.form.descrizione
+  const spento = (w) => w.findComponent({ name: 'AppDrawer' }).props('saveDisabled')
+
+  it('la risposta di A in ritardo non copre B', async () => {
+    let arrivaA
+    const w = await daAaB((id) => (id === 7
+      ? new Promise((r) => { arrivaA = r })
+      : Promise.resolve({ ...DETTAGLIO, id: 8, descrizione: 'B' })))
+    arrivaA({ ...DETTAGLIO, descrizione: 'A' })
+    await flushPromises()
+    expect(descrizione(w)).toBe('B')
+    expect(spento(w)).toBe(false)
+  })
+
+  it('B non si legge: niente dati di A, «Salva» spento', async () => {
+    const w = await daAaB((id) => (id === 7
+      ? Promise.resolve({ ...DETTAGLIO, descrizione: 'A' }) : Promise.reject(new Error('no'))))
+    expect(descrizione(w)).toBeNull()
+    expect(spento(w)).toBe(true)
   })
 })

@@ -10,7 +10,7 @@
 rigenerata (Tid, 2026-12-27); il giro BE/FE del §9 è collaudato e committato.
 
 **Il residuo:** la richiesta al BE/FE del secondo giro (§10.5) è in
-[brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore](../../work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md).
+[brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore](brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -590,7 +590,7 @@ dalla sua scheda. È il modello di oggi (indirizzi del ruolo comuni), e questo g
 
 ### 10.5 La richiesta al BE/FE, dopo l'apply
 
-Spostata il 2026-12-27 in [brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore](../../work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md): la colonna dell'azienda nella ricerca, l'avviso sull'indirizzo di
+Spostata il 2026-12-27 in [brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore](brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md): la colonna dell'azienda nella ricerca, l'avviso sull'indirizzo di
 chi è già cliente, i test Django che si saltano da soli, i censimenti dei lettori.
 
 ### 10.6 Le guide e le note
