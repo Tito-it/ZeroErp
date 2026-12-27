@@ -14,12 +14,13 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid, col collaudo a video delle pratiche (riga 1).** È ciò che sblocca il primo passo.
+**Riparte: Tid, col via al giro DB della richiesta all'amministratore (riga 1).** Il collaudo a video delle pratiche non lo
+blocca più: si fa alla fine, insieme a quello della richiesta (Tid, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Il collaudo a video delle pratiche | [come procedere](gestione-pratiche-come-procedere.md) | — |
-| 2 | sessione DB, poi BE/FE | Passo 1: la richiesta all'amministratore | [brief](brief-db-richiesta-all-amministratore.md) | 1 |
+| 1 | sessione DB, poi BE/FE | Passo 1: la richiesta all'amministratore | [brief](brief-db-richiesta-all-amministratore.md) §7.3 | il via di Tid |
+| 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) | 1 |
 | 3 | da definire | Passo 1: l'agenda dell'operatore e gli avvisi al login | [analisi](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6 | 2 |
 | 4 | sessione DB, poi BE/FE | Passo 2: il negozio, fasi 1 … 3 | [analisi](analisi-negozio-area-clienti.md) §0 | il via di Tid; D-N7 e D-N8 prima dell'import |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |
@@ -44,7 +45,7 @@ prendere impegni.
 
 | Sviluppo | Giorni | Che cosa migliora nell'uso | Che cosa lo ferma |
 | --- | --- | --- | --- |
-| Gestione operativa, primo blocco | 10–14 | Ogni operatore, ogni giorno: chi è fermato da una regola chiede dal software, e al login vede che cosa scade | Il collaudo a video delle pratiche |
+| Gestione operativa, primo blocco | 10–14 | Ogni operatore, ogni giorno: chi è fermato da una regola chiede dal software, e al login vede che cosa scade | Il via di Tid |
 | Gestione operativa, il resto (rinvii, sospensione con riattivazione, responsabile di reparto, assenze e riallocazione) | 13–20 | Serve dove un reparto ha più persone | Il responsabile di reparto non è nel modello |
 | Negozio, fasi 1 … 3 | 19–29 | Un cliente ordina da sé: ma solo alla fine della fase 3 | Fase 1: il via. Import: D-N7 e D-N8 |
 | Negozio, fasi 4 … 6 | 6–8 | Completa il percorso | Le fasi prima |
@@ -71,8 +72,8 @@ prendere impegni.
 
 ### Passo 1 — La gestione operativa, primo blocco
 
-- [ ] Il collaudo a video delle pratiche (Tid)
 - [ ] La richiesta all'amministratore: [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md)
+- [ ] Il collaudo a video, pratiche e richiesta insieme (Tid)
 - [ ] L'agenda dell'operatore a fasce e gli avvisi al login, nello stesso pannello in home:
   [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6
 

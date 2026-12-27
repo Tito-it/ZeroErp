@@ -239,8 +239,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   cliente.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
-  coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano
-  solo il collaudo a video delle pratiche.
+  coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
+  scritto (§7.3): un giro DB, che aspetta il via di Tid, uno BE/FE, poi il collaudo a video insieme a quello delle pratiche.
 - 📝 **Il fornitore per azienda** (`work-in-progress/brief-db-fornitore-per-azienda.md`, Tid 2026-12-27): una riga
   per azienda come il reseller (D-R-27). Diviso dal brief dei tre ruoli per farlo per primo: prepara il cantiere
   acquisti. Analisi fatta e sei decisioni prese (D-F-1 … D-F-6, Tid 2026-12-27): i documenti d'acquisto punteranno

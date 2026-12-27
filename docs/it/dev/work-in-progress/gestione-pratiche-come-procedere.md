@@ -7,7 +7,7 @@ video (§2).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 |---|---|---|---|---|
-| 1 | Tid | collaudo a video delle pratiche (il giro UI reale, mai fatto) | §2 | la ripresa del cantiere |
+| 1 | Tid | collaudo a video delle pratiche (il giro UI reale, mai fatto), insieme a quello della richiesta all'amministratore (Tid, 2026-12-27) | §2 | il giro BE/FE della [richiesta](brief-db-richiesta-all-amministratore.md) §7.3 |
 | 2 | ✅ | la direzione: **in ampiezza**, con la richiesta all'amministratore come secondo consumatore (Tid, 2026-12-27); offerta, contratto e ordine vengono dopo | §5.4 | — |
 | 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine` | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
 | 3-bis | ✅ | i due difetti del 2026-12-27 (riattivazione, ordine della coda): `20261227-17` e `-18` applicati, pgTAP verdi (Tid, 2026-12-27) | [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md) §3 | — |
