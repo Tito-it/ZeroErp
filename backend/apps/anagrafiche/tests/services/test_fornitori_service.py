@@ -171,14 +171,15 @@ class TestFornitoriCreazione(TestCase):
 
     @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_duplicato(self, mock_repo):
-        """IntegrityError UNIQUE ruolo → E_ANAG_DUPLICATO."""
+        """UNIQUE ruolo e azienda → E_ANAG_DUPLICATO, con la frase dell'azienda."""
         mock_repo.return_value.crea.side_effect = IntegrityError(
-            "uq_fornitori_soggetto_ruolo_id"
+            "uq_fornitori_ruolo_emittente"
         )
         from apps.anagrafiche.services.fornitori_service import FornitoriService
         with self.assertRaises(ServiceError) as ctx:
             FornitoriService().crea_fornitore(_base_payload())
         self.assertEqual(ctx.exception.code, "E_ANAG_DUPLICATO")
+        self.assertIn("azienda su cui lavori", ctx.exception.message)
 
     @patch(NASCITA_REPO, autospec=True)
     def test_crea_fornitore_duplicato_codice(self, mock_repo):

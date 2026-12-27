@@ -6783,6 +6783,9 @@
     "hint_browser_default": "Il file verra' salvato nella cartella download del browser. Per cambiare la posizione abilita \"Chiedi sempre dove salvare ogni file\" nelle impostazioni del browser."
   },
   "anagrafiche": {
+    "nascita": {
+      "recapiti_comuni": "Il soggetto ha già questo ruolo: gli indirizzi sono comuni a tutte le aziende e restano quelli. Si modificano dalla scheda dopo il salvataggio, e la modifica vale per tutte."
+    },
     "clienti": {
       "banner_emittente_corrente": "Il nuovo cliente verra' associato all'emittente fiscale {nome}.",
       "banner_scegli_emittente": "Per creare un cliente scegli prima, in alto, l'emittente fiscale su cui lavorare: con «Tutti gli emittenti» non si sa a quale associarlo.",
@@ -6865,6 +6868,7 @@
       "placeholder_codice": "Inserire codice fornitore",
       "col_ragione_sociale": "Ragione Sociale",
       "col_id_fiscale": "Id. Fiscale",
+      "col_emittente_fiscale": "Azienda",
       "col_modalita_pagamento": "Mod. Pagamento",
       "col_stato": "Stato",
       "col_attivo": "Attivo",

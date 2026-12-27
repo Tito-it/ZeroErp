@@ -11,7 +11,9 @@
 //       avere piu' schede cliente, una per istanza utility). Decisione presa
 //       qui: con UNA si apre quella scheda; con piu' d'una (o nessuna) si apre
 //       la scheda del SOGGETTO, che le elenca tutte — scegliere un id sarebbe
-//       scegliere a caso.
+//       scegliere a caso. Lo stesso per `fornitore_ids`: il fornitore e' una
+//       riga per azienda (brief-db-fornitore-per-azienda), e la veste del
+//       portale e' una per tutte.
 //       Si arriva come dalla ricerca universale: contesto globale (il chip) e
 //       la lista con la scheda da aprire (`ingressoListaTipoRuolo`, `?open=`;
 //       frontend-standards §«Ricerca universale → lista filtrata»).
@@ -31,8 +33,9 @@ export function destinazioneVeste(veste) {
   if (clienti.length === 1) {
     return { rotta: rottaListaTipoRuolo(TIPO_RUOLO.CLIENTE), tipoRuolo: TIPO_RUOLO.CLIENTE, entitaId: clienti[0] }
   }
-  if (veste.fornitore_id) {
-    return { rotta: rottaListaTipoRuolo(TIPO_RUOLO.FORNITORE), tipoRuolo: TIPO_RUOLO.FORNITORE, entitaId: veste.fornitore_id }
+  const fornitori = veste.fornitore_ids || []
+  if (fornitori.length === 1) {
+    return { rotta: rottaListaTipoRuolo(TIPO_RUOLO.FORNITORE), tipoRuolo: TIPO_RUOLO.FORNITORE, entitaId: fornitori[0] }
   }
   return { rotta: rottaListaTipoRuolo(null), tipoRuolo: null, entitaId: null }
 }

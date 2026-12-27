@@ -19,6 +19,8 @@
 // Indice test:
 //  1. il form degli indirizzi riceve i tipi e il form del collegamento
 //  2. il collegamento cambia (la matrice arriva dopo): il form lo segue
+//  3. il ruolo c'e' gia' (un'altra azienda): il motivo al posto del form degli
+//     indirizzi, il contatto resta
 // ------------------------------------------------------------
 
 import { describe, expect, it } from 'vitest'
@@ -36,7 +38,7 @@ const IndirizzoFinto = defineComponent({
   },
   render: () => null,
 })
-const Vuoto = defineComponent({ props: ['form', 'tipiContatto', 'errors'], render: () => null })
+const ContattoFinto = defineComponent({ name: 'ContattoFinto', props: ['form', 'tipiContatto', 'errors'], render: () => null })
 
 function nascitaCon(tipi) {
   const form = reactive({ via: '' })
@@ -46,6 +48,7 @@ function nascitaCon(tipi) {
     nascita: {
       contatto: { form: {}, tipiContatto: {}, unitaOrganizzative: null },
       contattoErrors: ref([]),
+      ruoloGiaPresente: ref(false),
       legameIndirizzo: computed(() => ({ form, isLibera: false, tipiStato: tipi.value })),
     },
   }
@@ -53,7 +56,7 @@ function nascitaCon(tipi) {
 
 function monte(nascita) {
   return monta(NascitaRecapitiSezione, { nascita }, {
-    global: { stubs: { IndirizzoSoggettoForm: IndirizzoFinto, ContattoForm: Vuoto } },
+    global: { stubs: { IndirizzoSoggettoForm: IndirizzoFinto, ContattoForm: ContattoFinto } },
   })
 }
 
@@ -71,5 +74,16 @@ describe('NascitaRecapitiSezione — il form degli indirizzi', () => {
     n.tipi.value = [{ codice_interno: 'FATT', obbligatorio: true }]
     await nextTick()
     expect(w.findComponent(IndirizzoFinto).props('tipiStato')).toHaveLength(1)
+  })
+
+  it('3. il ruolo c\'e\' gia\': il motivo al posto degli indirizzi, il contatto resta', async () => {
+    const n = nascitaCon(ref([{ codice_interno: 'FATT', obbligatorio: true }]))
+    const w = monte(n.nascita)
+    expect(w.text()).not.toContain('anagrafiche.nascita.recapiti_comuni')
+    n.nascita.ruoloGiaPresente.value = true
+    await nextTick()
+    expect(w.findComponent(IndirizzoFinto).exists()).toBe(false)
+    expect(w.text()).toContain('anagrafiche.nascita.recapiti_comuni')
+    expect(w.findComponent(ContattoFinto).exists()).toBe(true)
   })
 })

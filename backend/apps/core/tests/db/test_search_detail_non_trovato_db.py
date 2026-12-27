@@ -124,10 +124,11 @@ class SearchDetailNonTrovatoDbTests(unittest.TestCase):
                 assert sr is not None
                 if caso == "pieno":
                     cur.execute(
-                        "INSERT INTO anagrafiche.fornitori (soggetto_ruolo_id, stato_fornitore_id) "
-                        "SELECT %s, sf.id FROM config.stati_fornitore sf "
+                        "INSERT INTO anagrafiche.fornitori "
+                        "  (soggetto_ruolo_id, emittente_soggetto_ruolo_id, stato_fornitore_id) "
+                        "SELECT %s, %s, sf.id FROM config.stati_fornitore sf "
                         " WHERE sf.codice_interno = 'AT'",
-                        [sr[0]],
+                        [sr[0], emittente_sr],
                     )
                     self.assertEqual(cur.rowcount, 1, "stato fornitore AT assente dal catalogo")
                 fornitori[caso] = str(soggetto[0])

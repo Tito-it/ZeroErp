@@ -89,8 +89,8 @@ class CreateWithConstraintMappingTest(TestCase):
     def test_senza_campo_il_context_resta_vuoto(self):
         with self.assertRaises(ServiceError) as ctx:
             create_with_constraint_mapping(
-                _fallisce_con("uq_fornitori_soggetto_ruolo_id"),
-                {"uq_fornitori_soggetto_ruolo_id": "Esiste gia' un fornitore."},
+                _fallisce_con("uq_fornitori_ruolo_emittente"),
+                {"uq_fornitori_ruolo_emittente": "Esiste gia' un fornitore."},
             )
         self.assertEqual(ctx.exception.context, {})
 

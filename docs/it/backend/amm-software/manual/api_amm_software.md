@@ -561,7 +561,7 @@ Riga: `auth_user_id`, `username`, `email`, `nome`, `cognome`,
 `identita_id`, `ruolo_applicativo`, `stato` di `script.fn_stato_veste`,
 **`utilizzabile`** di `script.fn_veste_utilizzabile`, `attivo`, validita', `invito_inviato_at`, `token_scade_at`, `soggetto_id`,
 `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id` e `azienda` (il codice; tutti e due `null` per il
-fornitore), `soggetto`, **`cliente_ids` (array)**, `fornitore_id`),
+fornitore), `soggetto`, **`cliente_ids` e `fornitore_ids` (array)**),
 `vesti_elenco`, `soggetti_elenco`, `nessun_accesso`, `stato_accesso`,
 `is_active`, `secondo_fattore_stato`, `secondo_fattore_obbligatorio`,
 `bloccata`, `bloccata_dal`, `motivo_blocco`, `ultimo_accesso`, e la capability
@@ -581,8 +581,9 @@ Una veste `ATTIVO` fuori dalle sue date, o col soggetto spento, ha
 del fermo. `stato_accesso` e il suo filtro non la guardano.
 
 ⚠️ `cliente_ids` e' un array perche' un soggetto_ruolo puo' avere piu' schede
-cliente (una per istanza utility): il FE con una apre quella scheda, con piu'
-d'una la scheda del soggetto. ⚠️ La vista attraversa `anagrafiche.clienti`
+cliente (una per istanza utility), e `fornitore_ids` perche' il fornitore e' una
+riga per azienda: il FE con una apre quella scheda, con piu' d'una la scheda del
+soggetto. ⚠️ La vista attraversa `anagrafiche.clienti` e `anagrafiche.fornitori`
 (RLS): la legge la richiesta, con le sue GUC.
 
 ### 1-bis.2 GET /api/v1/amm-software/accessi/sistema/ -- Accessi di sistema

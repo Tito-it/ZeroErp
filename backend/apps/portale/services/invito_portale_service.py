@@ -111,7 +111,10 @@ class InvitoPortaleService:
         return self._invia_invito_common(
             soggetto_ruolo_id=int(info["soggetto_ruolo_id"]),
             ruolo_applicativo=RUOLO_APPLICATIVO_FORNITORE_PORTALE,
-            # Il fornitore non ha ancora un'azienda: limite dichiarato del DB.
+            # La veste del fornitore non ha un'azienda (D-F-4 di
+            # brief-db-fornitore-per-azienda): e' una sola per ruolo, comune
+            # alle aziende che hanno il soggetto come fornitore, anche se
+            # l'invito parte dalla riga di una di loro.
             emittente_soggetto_ruolo_id=None,
             email=email_clean,
             nome_destinatario=self._build_display_name(info),

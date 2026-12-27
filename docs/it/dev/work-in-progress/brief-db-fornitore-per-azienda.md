@@ -6,8 +6,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: il team BE/FE**, con la richiesta del §7.3; i due test Django che si rompono vengono per primi, prima della PR. Il
-giro DB è rivisto, **applicato** e coi pgTAP verdi (Tid, 2026-12-27).
+**Riparte: la sessione DB**, con le quattro richieste raccolte nel §9.11, poi la chiusura (§7.4). Il giro DB è applicato; il giro
+BE/FE è collaudato a video da Tid, verificato e committato su `dev/backend-tid` (§9, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -16,8 +16,12 @@ giro DB è rivisto, **applicato** e coi pgTAP verdi (Tid, 2026-12-27).
 | 3 | ✅ | Il giro DB scritto, provato in ROLLBACK, con pagine e guide (2026-12-27) | §8 | — |
 | 3-bis | ✅ | `/verifica-db`: due difetti corretti, due building block estratti, `20261227-32` … `-36` (2026-12-27) | §8.5 | — |
 | 4 | ✅ | Apply di `20261227-20` … `-36`, pgTAP verdi, doc auto-generata rigenerata, commit (Tid, 2026-12-27) | §8.4, §8.5 | — |
-| 5 | team BE/FE | Prima della PR: i due test Django che si rompono, e gli altri del §7.3 da lanciare; poi il giro BE/FE | §7.3 | — |
-| 6 | sessione DB | La chiusura e l'archiviazione | §7.4 | 5 |
+| 5 | ✅ | Il giro BE/FE: i due test corretti, la richiesta del §7.3 (2026-12-27) | §9 | — |
+| 5-bis | ✅ | `/verifica` del giro BE/FE: codice senza difetti, quattro pagine corrette (2026-12-27) | §9.5 | — |
+| 6 | ✅ | Collaudo a video (Tid, 2026-12-27); da lì le correzioni dei §9.6, §9.7 e §9.10 | §9.3 | — |
+| 6-bis | ✅ | `/verifica` sulle correzioni nate dal collaudo, e il commit (Tid, 2026-12-27) | §9.6 … §9.10 | — |
+| 7 | sessione DB | Le quattro richieste: colonna e bollino della lista, azienda nel dettaglio della ricerca, fatturazione non obbligatoria sul fornitore, indirizzo del secondo cliente | §9.11 | — |
+| 8 | sessione DB | La chiusura e l'archiviazione | §7.4 | 7 |
 
 **Decisioni aperte di Tid:** nessuna. **Da committare:** niente.
 
@@ -71,9 +75,9 @@ Il dettaglio è nel §7.
 **Il giro BE/FE** (§7.3)
 
 * [x] la richiesta unica, scritta (§7.3, 2026-12-27)
-* [ ] i test Django che toccano il fornitore: due rossi certi da correggere, gli altri da lanciare sul server del backend
-  (sul server del DB manca il suo ambiente)
-* [ ] il giro e il collaudo a video
+* [x] i test Django che toccano il fornitore: i due rossi corretti, gli altri verdi (§9.2, 2026-12-27)
+* [x] il giro (§9, 2026-12-27)
+* [x] il collaudo a video (§9.3, Tid, 2026-12-27)
 
 **La chiusura** (§7.4)
 
@@ -251,6 +255,8 @@ Il reseller ha usato 23 numeri, ma con billing account e fattura: qui non ci son
 
 ### 7.3 Il giro BE/FE
 
+⚠️ Fatto il 2026-12-27: l'esito è nel §9.
+
 Che cosa resta indietro fra l'apply e questo giro (letto il 2026-12-27):
 
 | Punto | Che cosa succede nel frattempo |
@@ -374,3 +380,146 @@ Tre registri: `automation_lock_columns` (una riga in più), `storico_scope_polic
   falso è riprodotto col `FORCE`, la correzione è presidiata dalla forma del guard (caso 22).
 * **Guide verificate in più:** `gestione-conti-bancari`, **guida indietro**, aggiornata.
 * **Per il BE/FE:** nessuna richiesta nuova. `test_provisioning_sviluppo_db` si lancia dopo l'apply insieme agli altri del §7.3.
+
+## 9. Il giro BE/FE (2026-12-27)
+
+### 9.1 Che cosa è cambiato
+
+| Punto | Esito |
+| --- | --- |
+| il vincolo tradotto | `uq_fornitori_ruolo_emittente` in `SPEC_FORNITORE`: «Questo soggetto e' gia' un fornitore dell'azienda su cui lavori.» |
+| lista, export e dettaglio | portano `emittente_ragione_sociale`; la lista la sa ordinare. La colonna si vede quando il catalogo la dichiara (§7.4) |
+| il drawer del fornitore | mostra l'azienda; in creazione, senza un'azienda di lavoro, «Salva» è spento |
+| la scheda da «Altri accessi» | legge `fornitore_ids`: con una riga apre il fornitore, con più d'una il soggetto, come per i clienti |
+| l'invito al portale | nessun cambio di codice: parte dalla riga e arriva al ruolo. Commento e pagina API dicono che la veste è una sola per ruolo |
+
+**Building block** (regola del 2, ok Tid 2026-12-27): `NascitaAziendaCampo` e l'opzione `perAzienda` di `useNascitaRuolo`. Li
+usano `FornitoreDrawer` e `SpecializzazioneDrawer`, da cui la logica è uscita.
+
+**Il censimento dei lettori** di `anagrafiche.fornitori`:
+
+| Lettore | Dipende da «una riga per ruolo» o «le vede tutte»? |
+| --- | --- |
+| `FornitoriRepository` (lista, export, dettaglio, modifica) | no: legge per id di riga o dalla vista, sotto la row level security. La riga di un'altra azienda è un 404 |
+| `PortaleRepository.get_fornitore_info` | no: parte dall'id di una riga e usa il ruolo |
+| `accessi_repository` (`vw_accessi_altri`) | no: passa la riga della vista; il lettore è `useSchedaVeste`, adeguato |
+| ricerca universale (`SearchDrawer`) | no: ogni riga di dettaglio porta il suo `fornitore_id`. Resta il §9.4 |
+
+⚠️ Al censimento mancava un lettore, trovato da Tid al collaudo: vedi §9.6.
+
+### 9.2 Le prove
+
+* I due rossi previsti riprodotti e corretti: `test_search_detail_non_trovato_db`, `test_ricerca_full_db`.
+* Verdi sul DB applicato: `test_clienti_fornitori_scrittura_db`, `test_regime_fiscale_spento_db`, `test_accessi_db`,
+  `test_provisioning_sviluppo_db`, `test_creazioni_dalle_madri_db`, `test_indirizzi_obbligatori_db`,
+  `test_spegnimento_soggetto_db`, `test_email_suggerita_db`, `test_token_veste_db`, `test_login_credenziale_db`.
+* Nuovo: `test_fornitore_una_riga_per_azienda`, due operatori di due aziende sullo stesso soggetto.
+* Verdi i test dei service di `anagrafiche` e `portale`, i presidi delle liste e della ricerca, e i test vitest di
+  `anagrafiche` e dei composable di `amministrazione`. La suite intera si lancia alla chiusura.
+
+### 9.3 Il collaudo a video
+
+✅ Fatto da Tid il 2026-12-27. I difetti trovati sono corretti: §9.6 e §9.7.
+
+1. Con un operatore: un fornitore nuovo mostra l'azienda di lavoro, e riaperto mostra la stessa.
+2. Lo stesso soggetto una seconda volta: il messaggio nomina l'azienda.
+3. Con un'altra azienda: lo stesso soggetto diventa fornitore, e ognuna vede il suo.
+4. Da «Altri accessi»: la veste di un fornitore con una riga apre la sua scheda, con due apre il soggetto.
+
+### 9.4 Per la sessione DB, con la chiusura
+
+* **La colonna «Azienda»** della lista 3: `campo_sorgente` `emittente_ragione_sociale`, **ordinabile** (il backend la ordina già
+  e il presidio vuole i due versi allineati), chiave `anagrafiche.fornitori.col_emittente_fiscale`, già nei due file di lingua.
+* **L'azienda nel dettaglio della ricerca universale**: il ramo `FO` di `script.fn_get_search_detail` non la rende. Chi vede più
+  aziende trova due righe dello stesso soggetto distinte dal solo codice. Serve `emittente_ragione_sociale` nelle righe; la
+  colonna a video la aggiunge poi il FE.
+
+### 9.5 La verifica (`/verifica`, 2026-12-27)
+
+* **Codice:** nessun difetto nel perimetro. Rimesso il nome del vincolo di prima, `test_fornitore_una_riga_per_azienda` e
+  `test_crea_fornitore_duplicato` diventano rossi.
+* **Pagine indietro, corrette:** `api_search_universale` (diceva che `fornitori` non porta un'azienda e non si filtra),
+  `api_invito_portale_shop` (il 404 vale anche per il fornitore di un'altra azienda), i due indici di `anagrafiche`
+  (ancora «relazione 1:1»), rigenerati.
+* **Guide verificate** nelle sezioni sul fornitore: `soggetti-e-ruoli-anagrafici`, `architettura-multi-face-auth`,
+  `architettura-permessi-e-autorizzazioni`, `uso-di-obsoleto`, `gestione-conti-bancari`, `risorse-umane-e-accessi`;
+  note `_soggetto-acceso` e `_veste-esterna`. Tutte **coerenti**.
+
+### 9.6 Trovato al collaudo: «già registrato» per il fornitore di un'altra azienda (Tid, 2026-12-27)
+
+La ricerca del soggetto, nella nascita di un ruolo, avvisava «Gia' registrato come Fornitore» anche se il soggetto lo era
+solo per un'altra azienda. Non bloccava, ma era falso. Leggeva il **ruolo**, comune alle aziende, e non la riga: il censimento
+aveva cercato i lettori di `fornitori`, e questo non la nomina. Lo stesso difetto c'era per il reseller dal 2026-12-19.
+
+* **Corretto** (ok Tid 2026-12-27) per fornitore e reseller, nella lista, nella scheda e nell'export dei soggetti: l'etichetta del
+  ruolo si mostra solo a chi vede una sua riga, come già per il cliente. L'avviso legge le stesse etichette. Senza, l'operatore
+  di un'azienda veniva a sapere da chi compra un'altra. La guida `soggetti-e-ruoli-anagrafici` è aggiornata.
+* **Non cambiato:** le ricerche in cui il ruolo si sceglie (la pratica, il destinatario del DDT) lo vedono da ogni azienda.
+
+### 9.7 Trovato al collaudo: gli indirizzi di un ruolo che c'è già (2026-12-27)
+
+Contatti, indirizzi e conti sono del ruolo, comuni alle aziende (§8.2): confermato da Tid al collaudo. In creazione però il
+drawer chiedeva l'indirizzo anche a chi il ruolo ce l'ha già, e `anagrafiche.fn_crea_indirizzi_ruolo` salta i tipi presenti:
+l'indirizzo scritto si perdeva senza un avviso (provato sul DB, in transazione annullata).
+
+* **Corretto** (ok Tid 2026-12-27) per fornitore e reseller: se il ruolo c'è, il drawer mostra il motivo al posto del form e
+  non manda indirizzi. Il contatto si può ancora aggiungere.
+* Che il ruolo c'è lo dice il lookup dei tipi d'indirizzo (`ruolo_gia_presente`), letto alla scelta del soggetto.
+* Il cliente ha lo stesso difetto: §9.9.
+
+### 9.8 Per la sessione DB: la fatturazione obbligatoria sul fornitore (Tid, 2026-12-27)
+
+**Richiesta di Tid:** sul ruolo `FO` l'indirizzo di fatturazione non deve essere obbligatorio, basta la sede legale: al
+fornitore non si emette fattura.
+
+* **Oggi:** riga 2 di `config.tipi_ruolo_tipi_indirizzo` (`FO` × `FATT`), obbligatoria con ripiego `SEDELEG`. La sola sede legale
+  già soddisfa il requisito, ma il form segna obbligatoria la fatturazione. Il privato non ammette la sede legale, e per lui la
+  fatturazione è l'unica strada.
+* **Decisione che si rivede:** la proposta (C) di
+  [brief-db-fornitore-privato-indirizzi](../work-done/2026/brief-db-fornitore-privato-indirizzi.md) §8.3-bis (Tid, 2026-11-16),
+  nella parte «`FATT` resta obbligatorio come per il cliente».
+* ✅ **Decisa** (Tid, 2026-12-27): riga 2 non obbligatoria, e nessun altro tipo obbligatorio al suo posto. La sede legale (o il domicilio fiscale
+  del privato) è già obbligatoria **sul soggetto**, e chi cerca un indirizzo ripiega dal ruolo al soggetto. Rendere obbligatoria
+  la sede legale sul ruolo la farebbe scrivere due volte.
+* **Da censire** nel giro: chi conta su un indirizzo di fatturazione sul ruolo `FO`, i pgTAP e i test Django che lo pretendono, le
+  guide (`gestione-degli-indirizzi`, `manual/fn_crea_fornitore.md`). Si cambia il CSV di `80_data`.
+
+### 9.9 L'indirizzo perso sul secondo cliente (verifica chiesta da Tid, 2026-12-27)
+
+**Il difetto c'è**, provato sul DB in transazione annullata: lo stesso soggetto, due clienti su due utility, ognuno col suo
+indirizzo di fatturazione. Il secondo si crea senza errori e il suo indirizzo non c'è: resta quello del primo.
+
+* **Il danno (classe A):** la fattura della seconda fornitura va all'indirizzo della prima, e nessuno lo dice.
+* **La causa:** `anagrafiche.fn_crea_cliente` scrive gli indirizzi sul **ruolo**, e `fn_crea_indirizzi_ruolo` salta i tipi che il
+  ruolo ha già. Il modello un posto ce l'ha: l'indirizzo della **fornitura** (`istanza_utility_id`), che per la fattura vince su
+  quello del ruolo (guida `gestione-degli-indirizzi`).
+* **Perché non si corregge come il fornitore:** lì l'indirizzo è comune, qui può essere davvero diverso per fornitura. Nascondere
+  il form toglierebbe la perdita ma anche la possibilità.
+* ✅ **Decisa** (Tid, 2026-12-27): nella madre del DB, un indirizzo di un tipo che il ruolo ha già si scrive **sulla fornitura che
+  nasce**, se è diverso da quello del ruolo; se è uguale non si scrive. Il FE non cambia, salvo dirlo a video.
+* **Da censire** nel giro DB: gli altri chiamanti di `fn_crea_indirizzi_ruolo` e di `fn_crea_cliente` (iscrizione, pratiche).
+
+### 9.10 La valuta proposta (Tid, 2026-12-27)
+
+Il drawer di un fornitore nuovo propone la valuta dell'azienda di chi lavora, come i documenti di vendita: `GET
+/anagrafiche/fornitori/form-defaults/` sul building block `resolve_valuta_default`. Si può cambiare o togliere.
+
+### 9.11 Riepilogo per la sessione DB
+
+| # | Che cosa | Dove |
+| --- | --- | --- |
+| 1 | La colonna «Azienda» (ordinabile) e il bollino «multi-emittente» della lista dei fornitori. Il BE è pronto | §7.4, §9.4 |
+| 2 | L'azienda nelle righe `FO` di `script.fn_get_search_detail`; poi il FE aggiunge la colonna | §9.4 |
+| 3 | `FO` × `FATT` non obbligatorio, nel CSV di `80_data` | §9.8 |
+| 4 | `fn_crea_cliente`: l'indirizzo di un tipo che il ruolo ha già, se diverso, va sulla fornitura che nasce | §9.9 |
+
+Il punto 4 riguarda il cliente e non il fornitore: se nel giro si allarga, Tid decide se farne un brief a parte.
+
+### 9.12 Il reseller si comporta come il fornitore (Tid, 2026-12-27)
+
+**Confermato: stessa regola e stesso codice.** Una riga per azienda, col suo codice; contatti, indirizzi e conti del ruolo, comuni
+a tutte le aziende. Valgono anche per lui l'avviso «già registrato» e l'etichetta solo a chi vede la riga (§9.6), e il drawer che
+non chiede gli indirizzi se il ruolo c'è già (§9.7). Nessuna richiesta in più.
+
+Restano due differenze volute: il reseller si ritira con una data, e non ha valuta né condizioni di pagamento. Gli indirizzi
+obbligatori di ciascun ruolo sono configurazione (`config.tipi_ruolo_tipi_indirizzo`).

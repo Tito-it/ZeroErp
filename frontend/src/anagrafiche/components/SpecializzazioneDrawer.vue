@@ -24,9 +24,9 @@
 //       ⭐ L'AZIENDA della riga (il reseller: una riga per soggetto e
 //       azienda): in modifica la ragione sociale del dettaglio
 //       (`emittente_ragione_sociale`), in sola lettura; in creazione, con
-//       `perAzienda`, il BB `EmittenteFiscaleField` mostra l'azienda di
-//       lavoro e senza «Salva» resta spento (il DB rifiuterebbe con
-//       `E_EMITTENTE_NON_RISOLTO`). Chiave `col_emittente_fiscale`.
+//       `perAzienda`, l'azienda di lavoro, e senza «Salva» resta spento. Il
+//       campo e' `NascitaAziendaCampo`, la regola di `useNascitaRuolo`.
+//       Chiave `col_emittente_fiscale`.
 //       ⛔ Nessuna regola qui: natura ammessa, doppione, descrizione assente,
 //       PSP con canali accesi li rifiuta il DB, e il messaggio arriva dal BE.
 import { computed, ref, watch } from 'vue'
@@ -36,16 +36,15 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useCodiceField } from '../../core/composables/useCodiceField'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
-import { useEmittenteFiscaleField } from '../../core/composables/useEmittenteFiscaleField'
 import { DRAWER_WIDTH } from '../../core/constants'
 import { deltaAttivoRitiro } from '../../core/utils/attivoRitiro'
 import { parseIsoDate } from '../../core/utils/date'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import AttivoRitiroCampi from '../../core/components/AttivoRitiroCampi.vue'
-import EmittenteFiscaleField from '../../core/components/EmittenteFiscaleField.vue'
 import { useNascitaRuolo } from '../composables/useNascitaRuolo'
 import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
 import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
+import NascitaAziendaCampo from './NascitaAziendaCampo.vue'
 import NascitaRecapitiSezione from './NascitaRecapitiSezione.vue'
 import SoggettoPreviewBadges from './SoggettoPreviewBadges.vue'
 
@@ -73,7 +72,9 @@ const { t } = useI18n()
 const { execute, loading, campiErrati } = useApiHandler()
 // Senza soggetto la creazione non ha niente da creare: annullata la ricerca
 // aperta all'avvio, il drawer si chiude (D-BE-T13-5 (a)).
-const nascita = useNascitaRuolo(props.tipoRuolo, { onAbbandono: () => emit('update:visible', false) })
+const nascita = useNascitaRuolo(props.tipoRuolo, {
+  onAbbandono: () => emit('update:visible', false), perAzienda: props.perAzienda,
+})
 const codiceField = useCodiceField('anagrafiche', props.tabellaCodice)
 
 const isEdit = computed(() => props.mode === 'edit')
@@ -84,9 +85,6 @@ const detail = ref(null)
 
 // Il dettaglio dice se la specializzazione si ritira con una data.
 const conRitiro = computed(() => isEdit.value && !!detail.value && 'obsoleto_dal' in detail.value)
-// L'azienda di lavoro, per chi nasce per azienda.
-const { defaultEmittenteId } = useEmittenteFiscaleField()
-const senzaAzienda = computed(() => props.perAzienda && !isEdit.value && defaultEmittenteId.value == null)
 
 const formSalvato = computed(() => ({ ...form.value, ...nascita.fotografia() }))
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(
@@ -167,7 +165,7 @@ async function onSave() {
 //    creazione non fosse andata. Senza modifiche `onSave` chiude.
 const canSave = computed(() =>
   isEdit.value
-    || (!!nascita.soggetto.value && !nascita.motivoPermesso.value && !senzaAzienda.value))
+    || (!!nascita.soggetto.value && !nascita.motivoPermesso.value && !nascita.senzaAzienda.value))
 </script>
 
 <template>
@@ -241,14 +239,11 @@ const canSave = computed(() =>
           :hint-ritiro="t(k('hint_ritiro'))"
           :etichetta-ritirato="t(k('ritirato'))"
         />
-        <div v-if="isEdit && detail.emittente_ragione_sociale !== undefined" class="form-field">
-          <label>{{ t(k('col_emittente_fiscale')) }}</label>
-          <InputText :model-value="detail.emittente_ragione_sociale" disabled />
-        </div>
-        <div v-else-if="props.perAzienda && !isEdit" class="form-field">
-          <label>{{ t(k('col_emittente_fiscale')) }}</label>
-          <EmittenteFiscaleField :model-value="defaultEmittenteId" />
-        </div>
+        <NascitaAziendaCampo
+          :nascita="nascita"
+          :dettaglio="isEdit ? detail : null"
+          :etichetta="t(k('col_emittente_fiscale'))"
+        />
         <div v-if="isEdit && detail.canali_attivi !== undefined" class="form-field">
           <label>{{ t(k('col_canali_attivi')) }}</label>
           <span>{{ detail.canali_attivi }}</span>

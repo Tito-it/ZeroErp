@@ -667,6 +667,11 @@ ne vede né ne scrive i figli: la risposta è «Ruolo non trovato.», la stessa 
 esiste. Il ruolo cliente si vede quando è visibile **un suo billing account**, anche prima che il
 cliente nasca (la fase del preventivo); gli altri ruoli si vedono da ogni emittente.
 
+L'**etichetta** del ruolo nella lista e nella scheda dei soggetti è più stretta: «Fornitore» e «Reseller», come
+«Cliente», compaiono solo a chi vede una riga di quel soggetto per una sua azienda. Così un'azienda non viene a sapere
+da chi compra un'altra. Chi crea un fornitore o un reseller che lo è già per un'altra azienda trova però il ruolo coi suoi
+indirizzi, che sono comuni: il drawer lo dice e non li chiede.
+
 La regola la tiene anche il database, con le policy delle tre tabelle; per un ruolo solo la dice
 [script.fn_ruolo_in_perimetro](/dbzero/script/funzioni/fn_ruolo_in_perimetro). ⚠️ Un ruolo che non si vede **non è** un
 ruolo vuoto: chi cerca un indirizzo, un contatto o un conto riceve un errore, mai quello del soggetto al suo posto.

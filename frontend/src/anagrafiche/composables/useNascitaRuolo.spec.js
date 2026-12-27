@@ -15,6 +15,9 @@
 //  5. avvia: form vuoti, ricerca aperta, drawer in attesa, abbandono a chi
 //     monta (il meccanismo e' di `useSceltaSoggetto`, provato nel suo spec)
 //  6. motivoPermesso: senza la scrittura sui recapiti la nascita dice perche'
+//  7. senzaAzienda: solo chi nasce per azienda, e solo senza azienda di lavoro
+//  8. ruoloGiaPresente: per azienda, col ruolo gia' del soggetto, gli indirizzi
+//     non vanno nel payload
 // ------------------------------------------------------------
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref, reactive } from 'vue'
@@ -36,6 +39,7 @@ vi.mock('./useIndirizzoSoggettoForm', () => ({
   useIndirizzoSoggettoForm: () => {
     stato.indirizzo = {
       hasIndirizzi: ref(false),
+      ruoloGiaPresente: ref(false),
       toPayloadArray: vi.fn(() => [{ tipo: 'SL' }]),
       seguiSoggettoDelRuolo: vi.fn(),
       reset: vi.fn(),
@@ -54,6 +58,13 @@ vi.mock('../../stores/auth', () => ({
     aggiornaPermessi: () => Promise.resolve(),
   }),
 }))
+
+const aziendaFinta = {}
+vi.mock('../../core/composables/useEmittenteFiscaleField', async () => {
+  const { ref: r } = await import('vue')
+  aziendaFinta.id = r(5)
+  return { useEmittenteFiscaleField: () => ({ defaultEmittenteId: aziendaFinta.id }) }
+})
 
 const { useNascitaRuolo } = await import('./useNascitaRuolo')
 
@@ -86,6 +97,32 @@ describe('useNascitaRuolo', () => {
     livello.value = 'LETTURA'
     expect(useNascitaRuolo('VT').motivoPermesso.value).toBe('anagrafiche.permessi_figli.scrittura_mancante')
     livello.value = 'TUTTO'
+  })
+
+  it('senzaAzienda: solo chi nasce per azienda, e solo senza azienda di lavoro', () => {
+    const perAzienda = useNascitaRuolo('FO', { perAzienda: true })
+    expect(perAzienda.azienda.value).toBe(5)
+    expect(perAzienda.senzaAzienda.value).toBe(false)
+    aziendaFinta.id.value = null
+    expect(perAzienda.senzaAzienda.value).toBe(true)
+    expect(nascita.senzaAzienda.value).toBe(false)
+    aziendaFinta.id.value = 5
+  })
+
+  it('ruoloGiaPresente: gli indirizzi del ruolo comune non si mandano', () => {
+    const fo = useNascitaRuolo('FO', { perAzienda: true })
+    const indirizzo = stato.indirizzo
+    indirizzo.hasIndirizzi.value = true
+    fo.seleziona({ id: 'u-1' })
+    expect(fo.payload().indirizzi).toBeDefined()
+    indirizzo.ruoloGiaPresente.value = true
+    expect(fo.ruoloGiaPresente.value).toBe(true)
+    expect(fo.payload()).toEqual({ soggetto_id: 'u-1' })
+    // Chi non nasce per azienda non cambia.
+    const vt = useNascitaRuolo('VT')
+    stato.indirizzo.ruoloGiaPresente.value = true
+    vt.seleziona({ id: 'u-1' })
+    expect(vt.ruoloGiaPresente.value).toBe(false)
   })
 
   it('contattoValido: vuoto passa, PARTIAL ferma e scrive gli errori', () => {

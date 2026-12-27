@@ -24,6 +24,7 @@
 //  7. senza un ruolo (la pratica) niente si giudica: ogni soggetto si sceglie
 //  8. la config non si legge: avviso, soggetti spenti SENZA motivo e «Crea
 //     nuovo» spento; «Riprova» la rilegge e il giudizio si rifa'
+//  9. «gia' registrato» solo a chi ha QUEL ruolo fra quelli che il backend rende
 // ------------------------------------------------------------
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -119,6 +120,16 @@ describe('SoggettoResolver — la natura di dettaglio ammessa dal ruolo', () => 
     expect(w.emitted('soggetto-selezionato')[0][0]).toMatchObject({
       id: 'b', tipo_soggetto_dettaglio_id: DITTA,
     })
+  })
+
+  it('«gia\' registrato» solo a chi ha quel ruolo fra quelli resi', async () => {
+    const w = await cerca([DITTA], [
+      { ...soggetto('a', DITTA), ruoli: [{ codice: 'RE', descrizione: 'Reseller' }] },
+      { ...soggetto('b', DITTA), ruoli: [{ codice: 'VT', descrizione: 'Vettore' }] },
+    ])
+    expect(righe(w).map(r => [r.bloccato, r.motivo])).toEqual([
+      [false, 'resolver.already_role'], [false, null],
+    ])
   })
 
   it('nessuna natura di dettaglio ammessa: ogni soggetto e\' bloccato, mai «tutti ammessi»', async () => {

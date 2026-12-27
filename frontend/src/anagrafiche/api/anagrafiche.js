@@ -408,6 +408,12 @@ export function getCliente(id) {
   return api.get(`${BASE}/clienti/${id}/`)
 }
 
+// Scopo: i valori che il form di un fornitore NUOVO propone (la valuta
+// dell'azienda di chi lavora, come nei documenti).
+export function getFornitoreFormDefaults() {
+  return api.get(`${BASE}/fornitori/form-defaults/`)
+}
+
 // Scopo: i valori che il form di un cliente NUOVO propone (oggi il tipo di
 // garanzia, dal parametro GARANZIA_TIPO_PROPOSTO letto dal DB come lo legge il
 // DEFAULT della colonna).

@@ -3,8 +3,10 @@
 ## Scopo
 
 Endpoint REST per la gestione dei fornitori. Il fornitore e' un ruolo specializzato
-del soggetto base (pattern `soggetti → soggetti_ruoli → fornitori`, relazione 1:1
-via `soggetto_ruolo_id`).
+del soggetto base (pattern `soggetti → soggetti_ruoli → fornitori`), con **una riga per
+soggetto e azienda**: codice, condizioni di pagamento, rating, stato e qualifica sono di
+quell'azienda. Lista e dettaglio mostrano i fornitori delle aziende del perimetro di chi
+legge (row level security); quello di un'altra azienda è un 404.
 
 ## Contesto
 
@@ -58,7 +60,7 @@ Restituisce l'elenco paginato dei fornitori con ricerca full-text e filtri.
 | `order_dir` | string | No | Direzione: `asc` o `desc`. Se omessa: `asc` su ogni colonna, date comprese (dal 2026-11-24 nessuna colonna ha un verso di partenza proprio: la regola «le date partono `desc`» è ritirata) |
 
 **Colonne ordinabili:** `codice`, `ragione_sociale_completa`, `id_fiscale_univoco_cf_piva`,
-`stato_descrizione`, `modalita_pagamento_desc`, `data_insert`, `data_update`
+`stato_descrizione`, `modalita_pagamento_desc`, `emittente_ragione_sociale`, `data_insert`, `data_update`
 (`codice_fiscale`, `partita_iva` e `attivo` non sono ordinabili). Un valore fuori
 whitelist ripiega sul default.
 
@@ -95,6 +97,7 @@ whitelist ripiega sul default.
         "regime_fiscale_rf": "RF01",
         "rating": 80,
         "qualifica_scadenza": null,
+        "emittente_ragione_sociale": "Azienda Srl",
         "data_insert": "2026-01-15T10:30:00+01:00",
         "data_update": "2026-03-20T14:00:00+01:00"
       }
@@ -122,6 +125,7 @@ presente) e gli indirizzi del ruolo.
 
 ### Prerequisiti
 
+- Chi crea deve avere un'azienda di lavoro: il fornitore nasce per quella, e non si passa nel corpo
 - Il soggetto deve esistere
 - Il soggetto deve avere tutti gli indirizzi obbligatori definiti nella matrice
   `config.tipi_ruolo_tipi_indirizzo` per il tipo ruolo FORNITORE (verificato
@@ -172,7 +176,8 @@ e' diventato `regime_fiscale_rf`. Mandarli e' un 400.
 | Codice | HTTP | Causa |
 | --- | --- | --- |
 | `E_ANAG_VALIDAZIONE` | 400 | `soggetto_id` mancante o non valido; chiave fuori contratto; `indirizzi` non lista; elemento indirizzo non oggetto; `regime_fiscale_rf` fuori catalogo (campo `regime_fiscale_rf`) |
-| `E_ANAG_DUPLICATO` | 409 | Il soggetto ha gia' il ruolo FORNITORE |
+| `E_ANAG_DUPLICATO` | 409 | Il soggetto è già fornitore dell'azienda (`uq_fornitori_ruolo_emittente`) o il codice esiste (`uq_fornitori_codice`, sul campo `codice`) |
+| `E_EMITTENTE_NON_RISOLTO` | 400 | Chi crea non ha un'azienda di lavoro (per esempio il super admin su «tutte le aziende») |
 | `E_ATTIVO_PADRE_NON_ATTIVO` | 409 | `regime_fiscale_rf` di un regime del catalogo **spento** (`attivo = false`): un regime spento non si assegna (D-6 di brief-db-fornitore-doppioni-del-soggetto, require del DB). `error.fields` = `regime_fiscale_rf` |
 | `E_INDIRIZZO_OBBLIGATORIO_MANCANTE` | 400 | Indirizzi obbligatori mancanti per il ruolo FO (trigger DB) |
 | `E_FORNITORI_RITENUTA_ALIQUOTA_OBBLIGATORIA` | 400 | `ritenuta_acconto = true` senza `ritenuta_aliquota > 0` (trigger DB `trgfn_fornitori_guard_normalize`) |
@@ -200,6 +205,14 @@ Il trigger `trgfn_fornitori_guard_normalize` applica:
 
 ---
 
+### Valori proposti — `GET /api/v1/anagrafiche/fornitori/form-defaults/`
+
+I valori che il form di un fornitore nuovo propone: `valuta_id`, `valuta_codice`, `valuta_descrizione`. È la valuta
+dell'azienda di chi lavora o, senza, quella del gestore (`resolve_valuta_default`, la stessa dei documenti di vendita);
+`null` se nessuna delle due c'è. È solo una proposta: una creazione senza `valuta_id` la lascia vuota.
+
+---
+
 ## 3. Dettaglio fornitore
 
 Restituisce il dettaglio completo di un fornitore con dati soggetto e decodifiche FK.
@@ -220,6 +233,7 @@ Restituisce il dettaglio completo di un fornitore con dati soggetto e decodifich
     "attivo": true,
     "soggetto_ruolo_id": 50,
     "stato_fornitore_id": 2,
+    "emittente_ragione_sociale": "Azienda Srl",
     "soggetto_id": "a1b2c3d4-...",
     "ragione_sociale_completa": "Acme Srl",
     "codice_fiscale": "01234567890",
@@ -253,7 +267,7 @@ Restituisce il dettaglio completo di un fornitore con dati soggetto e decodifich
 
 | Codice | HTTP | Causa |
 | --- | --- | --- |
-| `E_ANAG_NOT_FOUND` | 404 | Fornitore con id indicato non trovato |
+| `E_ANAG_NOT_FOUND` | 404 | Fornitore inesistente o di un'azienda fuori dal perimetro |
 
 ---
 

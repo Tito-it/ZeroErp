@@ -62,6 +62,7 @@ from apps.anagrafiche.api.views_vettori import (
 from apps.anagrafiche.api.views_fornitori import (
     FornitoriDetailView,
     FornitoriExportView,
+    FornitoriFormDefaultsView,
     FornitoriView,
 )
 from apps.anagrafiche.api.views_contatti_ruolo import (
@@ -181,6 +182,7 @@ urlpatterns = [
     ),
     # Fornitori
     path("fornitori/", FornitoriView.as_view(), name="anagrafiche-fornitori-list"),
+    path("fornitori/form-defaults/", FornitoriFormDefaultsView.as_view(), name="anagrafiche-fornitori-form-defaults"),
     path("fornitori/export/", FornitoriExportView.as_view(), name="anagrafiche-fornitori-export"),
     path("fornitori/<int:fornitore_id>/", FornitoriDetailView.as_view(), name="anagrafiche-fornitori-detail"),
     path(

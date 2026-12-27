@@ -6783,6 +6783,9 @@
     "hint_browser_default": "The file will be saved in your browser's download folder. To change the location enable \"Always ask where to save each file\" in your browser settings."
   },
   "anagrafiche": {
+    "nascita": {
+      "recapiti_comuni": "The party already has this role: addresses are shared by all companies and stay as they are. Edit them from the record after saving; the change applies to every company."
+    },
     "clienti": {
       "banner_emittente_corrente": "The new client will be associated with fiscal issuer {nome}.",
       "banner_scegli_emittente": "To create a client, first choose the fiscal issuer to work on (top bar): with «All issuers» it is not known which one to associate it with.",
@@ -6865,6 +6868,7 @@
       "placeholder_codice": "Enter supplier code",
       "col_ragione_sociale": "Business name",
       "col_id_fiscale": "Tax ID",
+      "col_emittente_fiscale": "Company",
       "col_modalita_pagamento": "Payment method",
       "col_stato": "Status",
       "col_attivo": "Active",

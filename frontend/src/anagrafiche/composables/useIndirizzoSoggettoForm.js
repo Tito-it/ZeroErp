@@ -134,11 +134,16 @@ export function useIndirizzoSoggettoForm() {
   //    soggetto) non deve sovrascrivere la piu' nuova (BB `useFetchVersion`).
   const versioneMatrice = useFetchVersion()
 
+  // Il soggetto scelto ha gia' il ruolo (lo dice la stessa lettura dei tipi,
+  // col soggetto): i suoi indirizzi ci sono gia'.
+  const ruoloGiaPresente = ref(false)
+
   // --- Reset completo ---
   // ⚠️ `invalidate()`: una lettura della matrice partita prima del reset, se
   //    arriva dopo, ripopolerebbe la matrice che il reset ha appena svuotato.
   function reset() {
     versioneMatrice.invalidate()
+    ruoloGiaPresente.value = false
     base.reset()
     form.tipo_indirizzo_codice_interno = null
     form._isLibera = false
@@ -159,11 +164,15 @@ export function useIndirizzoSoggettoForm() {
   async function _caricaMatrice(leggi) {
     const t = versioneMatrice.tag()
     let righe
+    let presente = false
     try {
       const res = await leggi()
       righe = res.data?.data?.results || []
+      presente = res.data?.data?.ruolo_gia_presente === true
     } catch { righe = [] }
-    if (versioneMatrice.isCurrent(t)) multiTipo.setMatrice(righe)
+    if (!versioneMatrice.isCurrent(t)) return
+    ruoloGiaPresente.value = presente
+    multiTipo.setMatrice(righe)
   }
 
   // Scopo: Carica i tipi proponibili per la natura (soggetto da creare) e li setta nel multi-tipo.
@@ -205,6 +214,7 @@ export function useIndirizzoSoggettoForm() {
     loadMatriceTipo,
     loadMatriceRuolo,
     seguiSoggettoDelRuolo,
+    ruoloGiaPresente,
     toPayloadArray,
     // Lookup
     statiLookup,

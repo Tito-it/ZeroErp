@@ -52,8 +52,9 @@ const nascitaFinta = {}
 vi.mock('../composables/useNascitaRuolo', async () => {
   const { ref } = await import('vue')
   return {
-    useNascitaRuolo: () => {
+    useNascitaRuolo: (_tipo, { perAzienda = false } = {}) => {
       Object.assign(nascitaFinta, {
+        perAzienda, azienda: ref(5), senzaAzienda: ref(false),
         reset: vi.fn(), fotografia: () => ({}), soggetto: ref(null), inAttesa: ref(false),
         motivoPermesso: ref(undefined),
         avvia: vi.fn(() => { nascitaFinta.inAttesa.value = true }),
@@ -61,13 +62,6 @@ vi.mock('../composables/useNascitaRuolo', async () => {
       return nascitaFinta
     },
   }
-})
-// L'azienda di lavoro finta (il BB e' provato nel suo spec).
-const aziendaFinta = {}
-vi.mock('../../core/composables/useEmittenteFiscaleField', async () => {
-  const { ref } = await import('vue')
-  aziendaFinta.id = ref(5)
-  return { useEmittenteFiscaleField: () => ({ defaultEmittenteId: aziendaFinta.id }) }
 })
 vi.mock('../../core/components/AttivoRitiroCampi.vue', async () => {
   const { defineComponent } = await import('vue')
@@ -219,11 +213,11 @@ describe('SpecializzazioneDrawer col ritiro (reseller)', () => {
     await w.setProps({ visible: true })
     nascitaFinta.inAttesa.value = false
     nascitaFinta.soggetto.value = { id: 'u-1' }
-    aziendaFinta.id.value = null
+    nascitaFinta.senzaAzienda.value = true
     await flushPromises()
     const drawer = w.findComponent({ name: 'AppDrawer' })
     expect(drawer.props('saveDisabled')).toBe(true)
-    aziendaFinta.id.value = 5
+    nascitaFinta.senzaAzienda.value = false
     await flushPromises()
     expect(drawer.props('saveDisabled')).toBe(false)
     expect(w.findComponent({ name: 'EmittenteFiscaleField' }).exists()).toBe(true)

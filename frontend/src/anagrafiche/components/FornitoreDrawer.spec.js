@@ -15,6 +15,11 @@
 //  1. il dettaglio col regime: la voce porta codice interno (il valore),
 //     codice a video e descrizione, distinti
 //  2. fornitore senza regime (un privato): nessuna voce
+//  3. creazione senza azienda di lavoro: «Salva» spento anche col soggetto;
+//     con l'azienda acceso (il fornitore e' una riga per azienda)
+//  4. modifica: l'azienda della riga, dal dettaglio
+//  5. creazione: la valuta proposta dal backend, senza sembrare una modifica;
+//     non sopra una scelta dell'operatore
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,15 +30,21 @@ const fetchDetail = vi.fn()
 vi.mock('../stores/fornitori', () => ({
   useFornitoriStore: () => ({ fetchDetail: (...a) => fetchDetail(...a), update: vi.fn(), create: vi.fn() }),
 }))
+const nascitaFinta = {}
 vi.mock('../composables/useNascitaRuolo', () => ({
-  useNascitaRuolo: () => ({
+  useNascitaRuolo: (_tipo, { perAzienda = false } = {}) => Object.assign(nascitaFinta, {
+    perAzienda, azienda: ref(5), senzaAzienda: ref(false),
     soggetto: ref(null), inAttesa: ref(false),
     fotografia: () => ({}), reset: () => {}, avvia: () => {},
     contattoValido: () => true, payload: () => ({}), motivoPermesso: ref(undefined),
   }),
 }))
+const getFornitoreFormDefaults = vi.fn(async () => ({ data: { data: { valuta_id: null } } }))
+vi.mock('../api/anagrafiche', () => ({
+  getFornitoreFormDefaults: (...a) => getFornitoreFormDefaults(...a),
+}))
 vi.mock('../../core/composables/useCodiceField', () => ({
-  useCodiceField: () => ({ loaded: ref(true), load: () => Promise.resolve() }),
+  useCodiceField: () => ({ loaded: ref(true), load: () => Promise.resolve(), isEditable: ref(false) }),
 }))
 
 const { monta } = await import('../../../test/montaggio')
@@ -41,6 +52,7 @@ const { default: FornitoreDrawer } = await import('./FornitoreDrawer.vue')
 
 const AppDrawerFinto = defineComponent({
   name: 'AppDrawerFinto',
+  props: { saveDisabled: Boolean, modificato: Boolean },
   setup: (_, { slots }) => () => h('div', [slots.default?.()]),
 })
 const LookupSelectFinta = defineComponent({
@@ -52,11 +64,15 @@ const LookupSelectFinta = defineComponent({
   },
   render: () => null,
 })
+const AziendaFinta = defineComponent({
+  name: 'AziendaFinta',
+  props: { nascita: { type: Object, default: null }, dettaglio: { type: Object, default: null } },
+  render: () => null,
+})
 const Vuoto = defineComponent({ render: () => null })
 
-async function voceRegime(dettaglio) {
-  fetchDetail.mockResolvedValue({ id: 5, ...dettaglio })
-  const w = monta(FornitoreDrawer, { visible: false, mode: 'edit', fornitoreId: 5 }, {
+async function apri(props) {
+  const w = monta(FornitoreDrawer, { visible: false, ...props }, {
     global: {
       stubs: {
         AppDrawer: AppDrawerFinto,
@@ -65,11 +81,18 @@ async function voceRegime(dettaglio) {
         NascitaSoggettoSezione: Vuoto,
         SceltaSoggettoResolver: Vuoto,
         NascitaRecapitiSezione: Vuoto,
+        NascitaAziendaCampo: AziendaFinta,
       },
     },
   })
   await w.setProps({ visible: true })
   await flushPromises()
+  return w
+}
+
+async function voceRegime(dettaglio) {
+  fetchDetail.mockResolvedValue({ id: 5, ...dettaglio })
+  const w = await apri({ mode: 'edit', fornitoreId: 5 })
   return w.findAllComponents(LookupSelectFinta)
     .find((s) => s.props('rel') === 'config.regimi_fiscali')
 }
@@ -93,5 +116,48 @@ describe('FornitoreDrawer — il regime fiscale che il fornitore ha', () => {
   it('2. fornitore senza regime: nessuna voce', async () => {
     const tendina = await voceRegime({ regime_fiscale_rf: null })
     expect(tendina.props('voceCorrente')).toBeNull()
+  })
+})
+
+describe('FornitoreDrawer — una riga per azienda', () => {
+  it('3. creazione senza azienda di lavoro: «Salva» spento anche col soggetto', async () => {
+    const w = await apri({ mode: 'create', fornitoreId: null })
+    nascitaFinta.soggetto.value = { id: 'u-1' }
+    nascitaFinta.senzaAzienda.value = true
+    await flushPromises()
+    const drawer = w.findComponent(AppDrawerFinto)
+    expect(drawer.props('saveDisabled')).toBe(true)
+    nascitaFinta.senzaAzienda.value = false
+    await flushPromises()
+    expect(drawer.props('saveDisabled')).toBe(false)
+    expect(w.findComponent(AziendaFinta).props('nascita').perAzienda).toBe(true)
+    expect(w.findComponent(AziendaFinta).props('dettaglio')).toBeNull()
+  })
+
+  it('4. modifica: l\'azienda della riga, dal dettaglio', async () => {
+    fetchDetail.mockResolvedValue({ id: 5, emittente_ragione_sociale: 'Azienda A' })
+    const w = await apri({ mode: 'edit', fornitoreId: 5 })
+    expect(w.findComponent(AziendaFinta).props('dettaglio').emittente_ragione_sociale).toBe('Azienda A')
+  })
+
+  const valuta = (w) => w.findAllComponents(LookupSelectFinta).find((c) => c.props('rel') === 'config.valute')
+
+  it('5. creazione: la valuta proposta, non una modifica; mai sopra una scelta', async () => {
+    getFornitoreFormDefaults.mockResolvedValueOnce({ data: { data: { valuta_id: 7 } } })
+    let w = await apri({ mode: 'create', fornitoreId: null })
+    nascitaFinta.soggetto.value = { id: 'u-1' }
+    await flushPromises()
+    expect(valuta(w).props('modelValue')).toBe(7)
+    expect(w.findComponent(AppDrawerFinto).props('modificato')).toBe(false)
+
+    let rispondi
+    getFornitoreFormDefaults.mockImplementationOnce(() => new Promise((r) => { rispondi = r }))
+    w = await apri({ mode: 'create', fornitoreId: null })
+    nascitaFinta.soggetto.value = { id: 'u-1' }
+    await flushPromises()
+    valuta(w).vm.$emit('update:modelValue', 9)
+    rispondi({ data: { data: { valuta_id: 7 } } })
+    await flushPromises()
+    expect(valuta(w).props('modelValue')).toBe(9)
   })
 })

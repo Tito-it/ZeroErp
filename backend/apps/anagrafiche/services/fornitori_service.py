@@ -29,6 +29,7 @@ from apps.anagrafiche.services.specializzazioni_service import (
     SPEC_FORNITORE,
     nasci_specializzazione,
 )
+from apps.anagrafiche.services.valuta_resolver import resolve_valuta_default
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import PayloadValidator
 
@@ -103,6 +104,17 @@ class FornitoriService:
             )
             out["Stato"] = desc or f"id={stato_fornitore_id}"
         return out
+
+    # Scopo: i valori che il form di un fornitore nuovo propone: la valuta
+    #        dell'azienda di chi agisce, dal BB dei documenti
+    #        (`resolve_valuta_default`: azienda, poi gestore). Chiavi sempre
+    #        presenti, `None` se nessuna sorgente la da'.
+    # ⚠️ E' una proposta del form: la madre non la scrive da se'.
+    def form_defaults(self, *, auth_user_id: int | None) -> dict[str, Any]:
+        return {
+            "valuta_id": None, "valuta_codice": None, "valuta_descrizione": None,
+            **resolve_valuta_default(auth_user_id=auth_user_id),
+        }
 
     # Scopo: Dettaglio completo di un fornitore.
     def get_fornitore(self, fornitore_id: int) -> dict[str, Any]:
