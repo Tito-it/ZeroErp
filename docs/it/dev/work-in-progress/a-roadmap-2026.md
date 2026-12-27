@@ -14,14 +14,14 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid, col collaudo a video (riga 2): la richiesta all'amministratore è scritta, DB e BE/FE.** Il collaudo a video delle pratiche non lo
+**Riparte: Tid, col collaudo a video (riga 2), e il team DB, con l'agenda (riga 3): la richiesta all'amministratore è scritta, DB e BE/FE.** Il collaudo a video delle pratiche non lo
 blocca più: si fa alla fine, insieme a quello della richiesta (Tid, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | Passo 1: la richiesta all'amministratore, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
 | 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
-| 3 | da definire | Passo 1: l'agenda dell'operatore e gli avvisi al login | [analisi](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6 | 2 |
+| 3 | team DB, poi BE/FE | Passo 1: l'agenda dell'operatore e gli avvisi al login. Il brief è scritto e deciso (2026-12-27), e non aspetta il collaudo. Comprende la vista del reparto e dei suoi sotto-reparti in sola consultazione, per chi è autorizzato | [brief](brief-db-agenda-operatore-e-avvisi.md) §5 | — |
 | 4 | sessione DB, poi BE/FE | Passo 2: il negozio, fasi 1 … 3 | [analisi](analisi-negozio-area-clienti.md) §0 | il via di Tid; D-N7 e D-N8 prima dell'import |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |
 
@@ -74,9 +74,10 @@ prendere impegni.
 - [ ] La richiesta all'amministratore: [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md)
 - [ ] Il collaudo a video, pratiche e richiesta insieme (Tid)
 - [ ] L'agenda dell'operatore a fasce e gli avvisi al login, nello stesso pannello in home:
-  [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6
+  [brief-db-agenda-operatore-e-avvisi](brief-db-agenda-operatore-e-avvisi.md)
 
-**Ci si ferma qui.** Rinvii, sospensione con riattivazione, viste del responsabile e della direzione,
+**Ci si ferma qui.** Dell'agenda del reparto entra la sola consultazione (Tid, 2026-12-27). Rinvii, sospensione con
+riattivazione, gli altri compiti del responsabile, la vista della direzione,
 assenze e riallocazione (§3.2 … §6 dell'analisi) restano fuori da questa roadmap: prima va deciso come
 entra nel modello il responsabile di reparto (§10.10 dell'analisi).
 

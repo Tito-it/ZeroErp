@@ -11,7 +11,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid**, col commit del giro 2 e poi il collaudo a video (giro 3). Il giro 2 (BE/FE) è scritto e provato (§7.7).
+**Riparte: Tid**, col collaudo a video (giro 3). Il giro 2 (BE/FE) è scritto, provato e committato (§7.7).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -26,7 +26,7 @@
 | 9 | Tid | l'archiviazione in `work-done/` | — | 8 |
 
 **Decisioni aperte di Tid:** nessuna (Q-RA-9 decisa il 2026-12-27, §7.6).
-**Da committare:** il giro 2, su `dev/backend-tid`.
+**Da committare:** niente del lavoro: il giro 2 è in `5cd947ae2`, integrato con la PR #604.
 
 **Brief vicini verificati (2026-12-27):**
 

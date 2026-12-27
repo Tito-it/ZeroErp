@@ -242,6 +242,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
   scritto (§7.3): il giro DB (`20261227-37` … `-59`) è
   applicato e quello BE/FE è scritto (§7.5 … §7.7, 2026-12-27): resta il collaudo a video, insieme a quello delle pratiche.
+- 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
+  pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato;
+  niente costruito: riparte il team DB (§5).
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).
