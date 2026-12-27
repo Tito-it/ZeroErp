@@ -59,9 +59,7 @@ AS $function$
   $function$
 
 COMMENT ON FUNCTION script.fn_valida_partita_iva(piva text)
-IS 'Validazione formale partita IVA italiana. 
-  Restituisce TRUE se la partita IVA supera il controllo del carattere finale (check digit),
-   altrimenti FALSE.';
+IS 'Validazione formale di una partita IVA italiana: true se sono undici cifre e l''ultima e'' il carattere di controllo delle prime dieci; altrimenti false, anche su NULL. Non toglie spazi ne'' il prefisso IT, e non dice se la partita IVA esiste. La chiama script.fn_validate_cf_piva_it. Non solleva. IMMUTABLE.';
 ```
 
 </div>

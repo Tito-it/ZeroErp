@@ -54,7 +54,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_versione_listino_clonabile(p_sorgente_id bigint, p_valido_dal date)
-IS 'Perche'' una versione di listino NON si clona in una versione che decorre da p_valido_dal: jsonb array di motivi (codice, reason, reason_key, dettaglio, valori), il primo e'' quello che si solleva; ''[]'' = si clona. Motivo: E_LISTINO_VERSIONE_CLONE_PRIMA_DELLA_SORGENTE (CLONE_PRIMA_DELLA_SORGENTE: p_valido_dal precede la decorrenza della sorgente; decisione D2 di sviluppo-listini-v2; una decorrenza passata e'' ammessa). Nessun motivo di stato: si clona da qualunque stato, anche da una BOZZA (C-1 = a, come O1); per questo «Clona» non ha superficie ne'' riga in config.azioni_riga. p_valido_dal NULL o versione inesistente o fuori perimetro: ''[]''. Non solleva. La chiama il verbo vendite.fn_clona_versione_listino. Prima la regola stava nel backend (listini_service.fn_clone_versione, E_VENDITE_VALIDATION). SECURITY INVOKER, STABLE. Brief: brief-modello-documento-vendita §16.14 (C-1 = a, Tid 2026-10-29).';
+IS 'Check pura: perche'' una versione di listino non si clona in una versione che decorre da p_valido_dal; ''[]'' = si clona, altrimenti {codice, reason, reason_key, dettaglio, valori}. Motivo unico, E_LISTINO_VERSIONE_CLONE_PRIMA_DELLA_SORGENTE (reason CLONE_PRIMA_DELLA_SORGENTE): p_valido_dal precede la decorrenza della sorgente. Una decorrenza passata e'' ammessa. Nessun motivo di stato: si clona da qualunque stato, anche da una bozza. p_valido_dal NULL, versione inesistente o fuori perimetro: ''[]''. La chiama il verbo vendite.fn_clona_versione_listino, che solleva il primo motivo. STABLE, INVOKER.';
 ```
 
 </div>

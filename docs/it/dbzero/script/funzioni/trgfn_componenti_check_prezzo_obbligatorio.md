@@ -51,7 +51,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_componenti_check_prezzo_obbligatorio()
-IS 'Trigger BEFORE INS/UPD su *_righe_componenti: blocca prezzo_unitario=0 se articoli_componenti.obbligatorio=TRUE. Opzionali e padre ammettono 0. Raise E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO (444). rev 2026-05-13.';
+IS 'Trigger BEFORE INSERT OR UPDATE delle tabelle dei componenti di riga dei documenti di vendita (preventivi, ordini, bolle, contratti, eccezioni d''offerta): un componente obbligatorio nella distinta (catalogo.articoli_componenti.obbligatorio) non puo'' avere prezzo_unitario = 0. Rifiuto E_DOC_COMPONENTE_OBBLIGATORIO_PREZZO_ZERO. Un prezzo NULL passa; un componente facoltativo ammette zero.';
 ```
 
 </div>

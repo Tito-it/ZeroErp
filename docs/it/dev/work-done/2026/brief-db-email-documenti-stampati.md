@@ -60,7 +60,7 @@ stato, l'elenco, i limiti della prova sullo scratch e ciò che è emerso scriven
 > della richiesta resta qui sotto com'era.
 >
 > ⛔ **Da fare prima dell'apply — il preambolo comune del lotto C** (Tid, 2026-12-20, dalla revisione dello schema
-> `script`, [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md) §4.1, EH-12; riletto sui corpi dalla sessione
+> `script`, [brief-db-revisione-script](brief-db-revisione-script.md) §4.1, EH-12; riletto sui corpi dalla sessione
 > DB lo stesso giorno).
 >
 > * **Il fatto.** `fn_get_sorgente_controparte_sr_id` (`20261219-28`) e `fn_get_sorgente_altre_parti` (`-29`)

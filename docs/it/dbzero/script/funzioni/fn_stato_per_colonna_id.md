@@ -76,7 +76,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_stato_per_colonna_id(p_testata regclass, p_colonna name, p_lettore text)
-IS 'BB del modello del documento: l''id dello stato che una colonna boolean del vocabolario degli stati di una testata MARCA (al massimo uno: indice unico parziale e CHECK «attivo» su ogni colonna; la mappa e'' script.fn_doc_stato_modello). NULL se il vocabolario non ha la colonna (il documento non ha quello stato) o se non marca nessuno stato; testata fuori mappa o colonna non boolean: E_SCRIPT_CHIAMATA_NON_VALIDA, che nomina p_lettore (la porta che chiama) o, senza, questa funzione. ⛔ Non si chiama dai consumatori: e'' la logica comune dei lettori con il nome, che restano la porta (script.fn_stato_emissione_id, script.fn_stato_abortito_id, script.fn_stato_cessazione_id, script.fn_stato_accettazione_id). Brief: brief-modello-documento-vendita §17 (regola del 2, Tid 2026-10-31).';
+IS 'Building block del modello del documento: l''id dello stato che una colonna boolean del vocabolario degli stati di una testata marca (al massimo uno; mappa script.fn_doc_stato_modello). NULL se il vocabolario non ha la colonna (il documento non ha quello stato) o se non marca nessuno stato. Testata fuori mappa o colonna non boolean: E_SCRIPT_CHIAMATA_NON_VALIDA, che nomina p_lettore (la funzione che chiama) o, senza, questa. ⛔ Non si chiama direttamente: e'' la logica comune dei lettori col nome, che restano la porta: script.fn_stato_emissione_id, script.fn_stato_abortito_id, script.fn_stato_cessazione_id, script.fn_stato_accettazione_id, script.fn_stato_rifiuto_id, script.fn_stato_scadenza_id. STABLE, INVOKER.';
 ```
 
 </div>

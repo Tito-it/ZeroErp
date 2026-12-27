@@ -31,6 +31,9 @@ AS $function$
     )
 
 $function$
+
+COMMENT ON FUNCTION script.fn_norm_testo(p_txt text)
+IS 'La forma di un testo per cercarlo: minuscole, accenti tolti (unaccent), ogni segno di punteggiatura in spazio, spazi ripetuti in uno, niente spazi ai lati. NULL vale vuoto: rende ''''. La usano script.fn_norm_via, che scrive la forma normalizzata delle vie, e le ricerche script.fn_search_stradario e script.fn_search_stradario_generale, che devono passare il testo digitato dalla stessa forma. ⚠️ Cambiarla vuol dire riscrivere i valori gia'' normalizzati. IMMUTABLE.';
 ```
 
 </div>

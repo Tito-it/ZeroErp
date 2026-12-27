@@ -68,7 +68,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_offerta_annullabile(p_offerta_id bigint)
-IS 'Check (fn_check_*): si puo'' annullare l''offerta? ''[]'' = si''; altrimenti un motivo E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI (reason DOCUMENTI_VIVI, reason_key vendite.offerte.azione_reason.documenti_vivi, debito verso il frontend; valori [codice dell''offerta]; dettaglio {offerta_id, bersaglio = [{tipo, id}]}) se l''offerta ha generato un contratto o un ordine ancora vivo, letto da vendite.fn_offerta_documenti_vivi (la sede unica del push e della capability). Lettori: vendite.trgfn_offerte_commerciali_guard_transizione (verso ANNULLATA) e script.fn_available_actions_offerta (l''azione annulla). STABLE, SECURITY INVOKER. Nasce il 2026-10-21 (20261021-56), brief-db-offerta-emissione-ed-erogazione §H.3 (H-R3).';
+IS 'Check pura: il motivo che impedisce di annullare un''offerta; ''[]'' se si puo'', altrimenti E_OFFERTA_ANNULLO_CON_DOCUMENTI_VIVI (reason DOCUMENTI_VIVI, reason_key vendite.offerte.azione_reason.documenti_vivi; valori [codice dell''offerta]; dettaglio {offerta_id, bersaglio = [{tipo, id}]}): l''offerta ha generato un contratto o un ordine ancora vivo, letto da vendite.fn_offerta_documenti_vivi. La leggono vendite.trgfn_offerte_commerciali_guard_transizione, script.fn_available_actions_offerta e vendite.fn_documento_ritira_legami. STABLE, INVOKER.';
 ```
 
 </div>

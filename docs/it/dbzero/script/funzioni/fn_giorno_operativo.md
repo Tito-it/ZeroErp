@@ -41,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_giorno_operativo(p_istante timestamp with time zone)
-IS 'Il GIORNO, nel fuso dell''azienda (script.fn_fuso_operativo), in cui cade p_istante. ⛔ Sostituisce istante::date e date_trunc(''month'', istante), che calcolano nel fuso della SESSIONE: lo stesso istante cadeva in due giorni secondo chi lo legge (backend in UTC, psql e pgAgent nel fuso del server). Il mese si ricava dal giorno restituito, non dal timestamptz. ⚠️ Serve a PROIETTARE il giorno: per FILTRARE per giorno una colonna timestamptz si usano i confini di fn_inizio_giorno_operativo, che lasciano lavorare l''indice. NULL -> NULL. Fail-loud sul fuso ereditato da fn_fuso_operativo. Brief: brief-be-db-fe-un-solo-fuso-aziendale D-2 (20261009-43).';
+IS 'Il giorno, nel fuso dell''azienda (script.fn_fuso_operativo), in cui cade p_istante. ⛔ Si usa al posto di istante::date e di date_trunc(''month'', istante), che calcolano nel fuso della sessione: lo stesso istante cadrebbe in due giorni secondo chi lo legge. Il mese si ricava dal giorno restituito. ⚠️ Serve a mostrare il giorno: per filtrare per giorno una colonna timestamptz si usano i confini di script.fn_inizio_giorno_operativo, che lasciano lavorare l''indice. NULL -> NULL. Fuso non configurato: E_CONFIG_MANCANTE. STABLE, INVOKER.';
 ```
 
 </div>

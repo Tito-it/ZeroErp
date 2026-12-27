@@ -1084,7 +1084,7 @@ chiedevano una scelta di Tid: C-1, C-2 e C-3, decise il 2026-12-23.
       (`genera_error_policies`). Le due descrizioni cambiate in `codici_errore.csv` entrano nei commenti del file
       generato, e `apps/core/tests/test_error_policies_divergenza_db.py` confronta il file col catalogo: resta
       rosso in CI finché il BE non rigenera. Nessun codice, classe o frase cambia;
-    * [brief-db-revisione-script](../../work-in-progress/brief-db-revisione-script.md), tabella dei building block del giro delle
+    * [brief-db-revisione-script](brief-db-revisione-script.md), tabella dei building block del giro delle
       check: nomina ancora le due check ritirate come sede dei motivi delegati. La sede è
       `script.fn_check_fatture_legami_fermano_pulizia`. Quel brief è di un'altra sessione: lo allinea chi lo tiene.
 * [ ] La procedura, in passi:

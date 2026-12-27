@@ -1,27 +1,30 @@
 # Brief DB — Revisione dello schema `script`: la documentazione, il codice contro la doc, i duplicati e i building block
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27, con le domande di Tid tutte chiuse
+## ✅ Chiuso e archiviato — 2026-12-27
 
-**Ripartono: il team BE/FE** (§7: la ristampa del lotto inviato e la consultazione degli errori) e la **sessione DB**, col giro dei
-metadati (fase 6, dal gruppo B). `20261226-95 … -98` (§5.9, §5.10) sono applicati, pgTAP verdi, doc rigenerata (Tid, 2026-12-27). Q-S-17 con G-30 è chiuso lato DB: `20261226-79 … -84` e un CSV, applicati il 2026-12-26 (§5.8). I giri di Q-S-1,
-Q-S-2, Q-S-6, Q-S-11, Q-S-13 e Q-S-18 sono chiusi e nell'archivio.
+**Riparte: nessuno, da qui.** Tutti i giri sono applicati, la suite pgTAP intera è eseguita (Tid, 2026-12-27) e il presidio dei
+COMMENT copre `script`. Le due richieste al BE/FE e le azioni dei documenti di vendita (Q-S-4) sono in
+[brief-db-be-capability-documenti-vendita](../../work-in-progress/brief-db-be-capability-documenti-vendita.md); i residui di
+classe C nel [registro](../../work-in-progress/registro-residui-aperti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Q-S-17 con G-30: scritto e provato, `20261226-79 … -84` (2026-12-26) | §5.8 | — |
 | 2 | ✅ sessione DB, Tid | `/verifica-db`, apply, pgTAP verdi, doc rigenerata, commit (2026-12-26) | §5.8 | — |
-| 3 | team BE/FE | La consultazione degli errori mostra la frase composta e i valori | §7 | —, non blocca |
-| 4 | sessione DB | Il giro dei metadati, a gruppi: fatto il primo, permessi e accessi (`20261226-97`, `-98`, applicati); poi perimetro (B), documento (C1, C2), righe (D), sorgenti (EH), anagrafiche (F), infrastruttura (G), e il presidio `test-comment-al-presente` esteso a `script` | §5.10, fase 6 | — |
+| 3 | — | La consultazione degli errori, al team BE/FE: passata al brief nuovo, §1.2 | [brief nuovo](../../work-in-progress/brief-db-be-capability-documenti-vendita.md) | — |
+| 4 | ✅ sessione DB | Il giro dei metadati: i COMMENT, le tre guide, il presidio `test-comment-al-presente` esteso a `script` (2026-12-27) | §5.10, fase 6 | — |
 | 5 | ✅ Tid | Le domande di dettaglio e la riga che passa a un altro kit: decise (2026-12-26) | §5.6, §4.5 | — |
 | 5-bis | ✅ Tid, sessione DB | Apply di `20261226-95 … -98`, pgTAP verdi, doc rigenerata, commit (2026-12-27) | §5.9, §5.10 | — |
-| 5-ter | team BE/FE | La ristampa del lotto inviato: lista e servizio leggono la funzione | §7 | — |
+| 5-bis-2 | ✅ Tid, sessione DB | Apply di `20261226-99`, `20261227-01 … -07` e pgTAP (Tid), doc rigenerata (2026-12-27) | §5.10 | — |
+| 5-ter | — | La ristampa del lotto inviato, al team BE/FE: passata al brief nuovo, §1.1 | [brief nuovo](../../work-in-progress/brief-db-be-capability-documenti-vendita.md) | — |
 | 5-quater | ✅ Tid | D-KIT-1: i componenti di un kit si modificano come oggi (2026-12-27) | §5.6 | — |
-| 6 | sessione DB, poi Tid | Chiusura: suite intera, brief nuovo per il debito, archiviazione | fase 7 | 4, 5-ter |
+| 6 | ✅ Tid, sessione DB | Suite pgTAP intera (Tid) e commit (2026-12-27) | fase 7 | — |
+| 7 | ✅ sessione DB | Spostamento in `work-done/2026/` di questo documento e del censimento, coi rimandi aggiornati (2026-12-27) | fase 7 | — |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente (2026-12-27).
+**Da committare:** niente.
 
-I giri chiusi sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), in tre spostamenti:
+I giri chiusi sono nell'[archivio](brief-db-revisione-script-storia.md), in tre spostamenti:
 2026-12-22, 2026-12-24 e 2026-12-26, con la numerazione di questo documento.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-20. **A chi:** Tid e team DB.
@@ -30,18 +33,18 @@ I giri chiusi sono nell'[archivio](../work-done/2026/brief-db-revisione-script-s
 > al codice, le funzioni che non fanno ciò che la doc promette; per `script` in più i duplicati e i candidati building
 > block (regola del 2, `.codex/AGENTS.md`).
 > **Brief vicini verificati:**
-> [brief-db-email-documenti-stampati](../work-done/2026/brief-db-email-documenti-stampati.md) ha creato in `script` il BB
+> [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) ha creato in `script` il BB
 > `fn_sorgente_documento_richiesto` e le funzioni della controparte e delle altre parti (EH-12, chiuso: storia §4.1); il
-> suo lato DB è committato. [brief-db-reseller](../work-done/2026/brief-db-reseller.md) e
-> [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) nominano funzioni di `script`
-> senza cambiarle. Il [registro dei residui](registro-residui-aperti.md) aveva la voce «i COMMENT con la marca «rev» di
+> suo lato DB è committato. [brief-db-reseller](brief-db-reseller.md) e
+> [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) nominano funzioni di `script`
+> senza cambiarle. Il [registro dei residui](../../work-in-progress/registro-residui-aperti.md) aveva la voce «i COMMENT con la marca «rev» di
 > sei `fn_scope_ef_whitelist_via_*`»: è entrata qui (B-15 la corregge: sono 32 adattatori più 7 oggetti) ed è uscita
 > dal registro il 2026-12-24, col passo 3 di Q-S-1: degli adattatori resta `via_efba`, col COMMENT riscritto
 > (`20261224-17`). Gli altri COMMENT di `script` restano alla fase 6.
 > **Guide verificate:** `scripts/guide_coinvolte.py` su tutti i 480 oggetti dà 42 guide e 23 note di dominio. Le guide
 > indietro sono aggiornate nel giro 0 (storia §3.6, §8); le parti **contraddette** dal codice sono state
 > riallineate nei giri che hanno costruito la loro decisione (§3.6). Le guide verificate dei giri chiusi (1a, 1b, D-3 e ritiri, D-21, Q-S-23, il super admin fuori
-> catalogo, il codice di invocazione dell'annullo) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md),
+> catalogo, il codice di invocazione dell'annullo) sono nell'[archivio](brief-db-revisione-script-storia.md),
 > §«Spostato dal documento vivo il 2026-12-22»; quelle dei giri chiusi dopo, nel §4.4 e nei §5.2 e §5.3 di quello del
 > 2026-12-24. Quelle di Q-S-1 (passo 3), Q-S-2, Q-S-11 e Q-S-6 stanno nei §5.4 … §5.7 di quello del
 > 2026-12-26; quelle di Q-S-17 nel §5.8 di questo documento.
@@ -58,14 +61,14 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
 
 * [x] **Fasi 1-4, le parti chiuse della fase 5 e l'analisi critica** (2026-12-20 … 2026-12-22): censimento, decisioni,
   giro 0, giri 1a e 1b, ritiro dei morti senza dipendenze, D-21 con Q-S-14, Q-S-23, le tre proposte del §8.1. Il piano
-  con le spunte com'era al 2026-12-22 è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §0;
+  con le spunte com'era al 2026-12-22 è nell'[archivio](brief-db-revisione-script-storia.md), §0;
   le spunte chiuse dopo, fino al 2026-12-24, in §«Spostato dal documento vivo il 2026-12-24».
 * **Fase 5 — I giri con decisione** (§4.3, §4.4, §4.5), uno per tema, nell'ordine della sessione DB, prima tutto il DB
   e poi il BE (Tid, 2026-12-21)
   * [x] Le sedi uniche del §3.3: le check (C2-8, C2-9, C2-11), C2-10 coi due residui, sorgenti e anagrafiche
     (Q-S-5, Q-S-8, EH-2, Q-S-10, F-13, F-19), le righe senza giro (A1-11, A1-12, A2-9, C1-B4 con D-25): chiuse
     fra il 2026-12-22 e il 2026-12-23. Le spunte, passo per passo, sono nell'archivio, §«Spostato dal documento vivo il 2026-12-24»
-  * [ ] Restano fuori, e nessuna è un giro da aprire adesso: A1-1 (la decide Tid), C1-1 (aspetta il modello di
+  * [x] Restano fuori, e sono passate al registro dei residui il 2026-12-27: A1-1 (la decide Tid), C1-1 (aspetta il modello di
     `target_table`)
   * [x] Q-S-1 con B-12, Q-S-18, Q-S-2, Q-S-11, Q-S-6 e Q-S-13: chiusi fra il 2026-12-23 e il 2026-12-25. Le spunte,
     passo per passo, sono nell'archivio, §0 degli spostamenti del 2026-12-24 e del 2026-12-26
@@ -82,17 +85,20 @@ Si spunta una voce quando è fatta, nello stesso turno, con la data. Le voci chi
     * [x] Decisa (Tid), scritta e provata sullo scratch: `20261226-95`, `-96`, pgTAP, pagine (2026-12-26)
     * [x] `/verifica-db`, apply e pgTAP verdi (Tid), doc autogenerata, commit (2026-12-27)
 * **Fase 6 — Il giro dei metadati** (§3.5), dopo i ritiri della fase 5
-  * [ ] COMMENT al presente, per gruppi (§5.10; via di Tid, 2026-12-27)
+  * [x] COMMENT al presente, per gruppi (§5.10; via di Tid, 2026-12-27)
     * [x] A1 e A2, permessi e accessi: 46 COMMENT, `20261226-97` e `-98`, applicati (2026-12-27)
-    * [ ] B, C1 e C2, D, EH, F, G
-  * [ ] COMMENT al presente (l'elenco raccolto nel giro 0 è nell'archivio, §9), tolti gli oggetti che i giri 1 … 5
-    hanno ricreato o ritirato
-  * [ ] `script` nel presidio `dbops/test-comment-al-presente-v1`, per ultimo: prima sarebbe rosso
-  * [ ] Le guide con nomi di brief o fotografie datate segnalate dal giro 0 (§8.2)
+    * [x] B, C1 e C2, perimetro e documenti: 56 COMMENT (55 funzioni e una vista), `20261226-99`, `20261227-01` e `-02`; C1-4 con la commessa, `-03`
+      (2026-12-27)
+    * [x] D ed EH, righe, sorgenti e pagamenti: 39 COMMENT (38 funzioni e una vista), `20261227-04` e `-05` (2026-12-27)
+    * [x] F e G, anagrafiche e infrastruttura: 25 COMMENT (24 funzioni e una vista), `20261227-06` e `-07` (2026-12-27)
+  * [x] `script` nel presidio `dbops/test-comment-al-presente-v1`: 8 su 8 su dbdev; con un COMMENT sporco messo apposta su
+    `script.uuid_nil` diventa rosso (2026-12-27)
+  * [x] Le guide con nomi di brief o fotografie datate segnalate dal giro 0 (§8.2, 2026-12-27)
 * **Fase 7 — Chiusura**
-  * [ ] Suite pgTAP intera, archiviazione in `work-done/`
-  * [ ] Il debito che resta va in un brief nuovo «aperto, non iniziato», con un rimando breve nel registro: Q-S-4 (le
-    capability di vendita, da scrivere) e ciò che Tid non decide prima fra le domande dei §4.5 e §5.6
+  * [x] Suite pgTAP intera (Tid), archiviazione in `work-done/` (2026-12-27)
+  * [x] Il debito che resta (2026-12-27): Q-S-4 e le due richieste al BE/FE in
+    [brief-db-be-capability-documenti-vendita](../../work-in-progress/brief-db-be-capability-documenti-vendita.md); A1-1, C1-1, la grammatica della
+    segment key e i presidi deboli nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md)
 
 ## 1. Il perimetro
 
@@ -122,7 +128,7 @@ fatti datati al 2026-12-20, non motivi.
 
 Chiusa nel giro 0 (2026-12-20): le pagine `manual/` delle nove aree passano i controlli di `standard-guide.md`, e gli
 oggetti senza pagina sono dettagli interni elencati area per area. Il censimento della forma e il racconto sono
-nella [storia](../work-done/2026/brief-db-revisione-script-storia.md), §2 e §8.
+nella [storia](brief-db-revisione-script-storia.md), §2 e §8.
 
 ## 3. Che cosa ha trovato il censimento
 
@@ -143,12 +149,12 @@ Conteggi per area, come li riportano i rapporti (le voci sono raggruppate per sc
 ### 3.1 Il codice contro la doc: i difetti più gravi
 
 ✅ Tutti corretti nei giri 1a, 1b, D-21 e nel codice di invocazione dell'annullo (2026-12-20 … 2026-12-22). La
-tabella è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §3.1. I sospetti restano
+tabella è nell'[archivio](brief-db-revisione-script-storia.md), §3.1. I sospetti restano
 nell'allegato: si verificano col pgTAP che li costruisce, nel giro che li tocca.
 
 ### 3.2 La doc che dice il falso
 
-Corretta nel giro 0 (2026-12-20, [storia](../work-done/2026/brief-db-revisione-script-storia.md) §3.2 e §8).
+Corretta nel giro 0 (2026-12-20, [storia](brief-db-revisione-script-storia.md) §3.2 e §8).
 
 ### 3.3 Duplicati e candidati building block
 
@@ -173,7 +179,7 @@ copia dell'algoritmo).
 
 ### 3.4 Gli oggetti morti
 
-Ricalcolati dalla sessione che coordina ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)): nessuna dipendenza in `pg_depend`, nessun corpo che li nomini fuori dai
+Ricalcolati dalla sessione che coordina ([storia §3.7](brief-db-revisione-script-storia.md)): nessuna dipendenza in `pg_depend`, nessun corpo che li nomini fuori dai
 commenti, nessun trigger, nessun file del backend fuori dai test, nessun CSV del seed. Restano i pgTAP che li provano.
 
 **Senza chiamanti, ritirati** (2026-12-21, §4.3): 19 adattatori, sette funzioni, `script.log` e due viste;
@@ -200,27 +206,27 @@ metadati, così il difetto non rientra.
 
 ### 3.6 Le guide
 
-✅ Le guide indietro sono aggiornate nel giro 0 ([storia](../work-done/2026/brief-db-revisione-script-storia.md) §3.6 e
-§8); le parti contraddette dal codice sono riallineate nei giri di Q-S-1, Q-S-2, Q-S-6 e Q-S-11. La tabella è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §3.6.
+✅ Le guide indietro sono aggiornate nel giro 0 ([storia](brief-db-revisione-script-storia.md) §3.6 e
+§8); le parti contraddette dal codice sono riallineate nei giri di Q-S-1, Q-S-2, Q-S-6 e Q-S-11. La tabella è nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §3.6.
 
 ## 4. I lavori proposti
 
-EH-12 è chiuso nel giro della mail ([storia](../work-done/2026/brief-db-revisione-script-storia.md) §4.1).
+EH-12 è chiuso nel giro della mail ([storia](brief-db-revisione-script-storia.md) §4.1).
 
 ### 4.2 Giro 1: i difetti verificati
 
 ✅ Chiuso: 1a applicato il 2026-12-20, notte, 1b il 2026-12-21, D-3 il 2026-12-21. Il piano, l'esito voce per voce,
-le scelte della sessione e le verifiche sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md),
+le scelte della sessione e le verifiche sono nell'[archivio](brief-db-revisione-script-storia.md),
 §4.2, con la stessa numerazione: i changeSet e i pgTAP che citano «§4.2» la trovano lì.
 
 ### 4.3 Ritiri
 
 ✅ Chiusi: il primo elenco del §3.4 il 2026-12-21, gli adattatori, le funzioni e le due tabelle del registro col giro
-di Q-S-1 (2026-12-23 e 2026-12-24). Il secondo elenco del §3.4 non si ritira. Il testo è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §4.3.
+di Q-S-1 (2026-12-23 e 2026-12-24). Il secondo elenco del §3.4 non si ritira. Il testo è nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §4.3.
 
 ### 4.4 Building block e sedi uniche
 
-✅ Chiusi tutti i giri, tranne due voci. Il testo è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §4.4; changeSet, pgTAP e pagine che citano «§4.4»
+✅ Chiusi tutti i giri, tranne due voci. Il testo è nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §4.4; changeSet, pgTAP e pagine che citano «§4.4»
 trovano i quattro giri del 2026-12-22 e 2026-12-23 in quello del 2026-12-24.
 
 * **G-30**, il messaggio nella lingua di sessione: ✅ chiuso con Q-S-17 (D-SP-4; §5.8, 2026-12-26).
@@ -248,12 +254,12 @@ C1-1 (§3.3) aspetta il modello di `target_table`.
 
 ### 4.6 La mappa: ogni scoperta verificata ha un giro
 
-✅ Ogni scoperta verificata è chiusa, tranne le domande del §4.5. La mappa è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §4.6.
+✅ Ogni scoperta verificata è chiusa, tranne le domande del §4.5. La mappa è nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §4.6.
 
 ## 5. Le decisioni per Tid
 
 ✅ Le domande Q-S-1 … Q-S-23 sono tutte decise (2026-12-20 … 2026-12-22): domanda, proposta ed esito di ciascuna sono
-nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §5. Restano da costruire:
+nell'[archivio](brief-db-revisione-script-storia.md), §5. Restano da costruire:
 
 | # | Che cosa si costruisce | Giro |
 | --- | --- | --- |
@@ -266,19 +272,19 @@ Restano senza giro, per decisione: Q-S-9 e Q-S-16 (i verbi senza consumatore res
 
 ✅ Il censimento per Q-S-18 (§5.1), il giro di Q-S-18 (§5.2: D-TF-1, D-TF-2, `20261223-76`) e, di Q-S-1, il
 censimento alla ripresa, le scelte D-PE-1 … D-PE-5 e il passo 1 con la verifica critica e l'apply (§5.3:
-`20261223-77` … `-86`) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-24», con la stessa numerazione: changeSet, pgTAP e
+`20261223-77` … `-86`) sono nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-24», con la stessa numerazione: changeSet, pgTAP e
 pagine che citano «§5.2» e «§5.3» li trovano lì.
 
 ### 5.4, 5.5, 5.7 Q-S-1 passo 3 con B-12, Q-S-2 e Q-S-6: chiusi
 
 ✅ Il passo 3 di Q-S-1 col ritiro di B-12 (§5.4: D-P3-1 … D-P3-4, `20261224-15` … `-21`), la sede della veste e
 dell'identità di sessione (§5.5: D-VS-1 … D-VS-5, `20261224-22` … `-42`) e la catena unica dell'indirizzo (§5.7: D-IN-1
-… D-IN-4, `20261224-55` … `-63`) sono nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», con la stessa numerazione: changeSet, pgTAP e pagine che citano
+… D-IN-4, `20261224-55` … `-63`) sono nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», con la stessa numerazione: changeSet, pgTAP e pagine che citano
 quei paragrafi li trovano lì.
 
 ### 5.6 Q-S-11: chiusa, con le sue due domande
 
-✅ Il giro (D-6, D-2, D-4: `20261224-47` … `-54`; D-5 decaduta) è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §5.6. Le due domande nate lì, in
+✅ Il giro (D-6, D-2, D-4: `20261224-47` … `-54`; D-5 decaduta) è nell'[archivio](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-26», §5.6. Le due domande nate lì, in
 «Trovato e non toccato», sono chiuse.
 
 * **La riga che passa a un altro kit a parità di quantità base** non propaga niente: i componenti del kit di prima
@@ -452,6 +458,14 @@ rimette il testo di prima.
 | --- | --- | --- |
 | A1, permessi | `20261226-97` | 19 |
 | A2, accessi e credenziali | `20261226-98` | 27 |
+| B, perimetro (con una vista di A1) | `20261226-99` | 10 |
+| C1, modello del documento | `20261227-01` | 23 |
+| C2, check dei documenti | `20261227-02` | 23 |
+| C1, capability della commessa, con C1-4 | `20261227-03` | 1 |
+| D, righe del documento | `20261227-04` | 25 |
+| EH, sorgenti, commessa, pagamenti e conti (con una vista) | `20261227-05` | 14 |
+| F, anagrafiche | `20261227-06` | 7 |
+| G, infrastruttura (con una vista) | `20261227-07` | 18 |
 
 **Dicevano il falso, corretti in questo gruppo:**
 
@@ -467,79 +481,90 @@ rimette il testo di prima.
 
 `fn_current_identita_context`, segnalata falsa nel giro 0, era già riscritta.
 
-**Prove:** gli oggetti e i codici nominati esistono; il testo del ritorno è uguale al COMMENT vivo dello scratch, 46 su 46;
+**Dicevano il falso, corretti nel secondo lotto:**
+
+* `fn_stato_emissione_id`: «NULL sul reso, che non si emette». Il vocabolario del reso ha la colonna, ed è la conferma.
+* `fn_doc_indirizzi_sede`: prometteva la colonna «ambito», ritirata, e i codici corti dei documenti.
+* `trgfn_doc_guard_listino_documento`, `trgfn_righe_guard_erogazione_perimetro`, `fn_check_indirizzi_documento_cliente`,
+  `fn_get_cliente_testata_documento`, `fn_doc_date_consegna_anteriori`: gli stessi codici corti.
+* `fn_check_famiglia_documento_struttura_modificabile`: cinque colonne protette; sono tre.
+* `fn_check_contratto_sovrapposto`, `_indirizzi_documento_cliente`, `_offerta_annullabile`, `_registro_serie_ammessa`: davano
+  la chiave i18n come debito del frontend; in `it.json` c'è.
+* `fn_scope_identita_processo`: la policy della posta in uscita, che non la chiede; la chiedono altre tre.
+* `fn_check_listino_documento`, `fn_storia_datata_chiusura`, `fn_doc_passaggio`, `fn_stato_cessazione_id`: i lettori.
+
+**C1-4, la chiusura della commessa** (`20261227-03`): `chiude_commessa` al posto di `'CHIUSA'`, valutata dopo `is_abortito`. Le
+risposte non cambiano: `test-guard-uscita-commessa-v1` prova il pulsante «chiudi» spento col motivo, 18 su 18 senza e con.
+
+**Dicevano il falso, corretti nel terzo lotto:**
+
+* `trgfn_doc_guard_listino_con_righe`: il codice `OFFERTA`, e solo OVERRIDE ed ESCLUSIONE a fermare la rimozione del listino;
+  la ferma anche l'ADESIONE.
+* `fn_check_righe_documento`, `fn_check_contabile_validabile`: la chiave i18n come debito del frontend; in `it.json` c'è.
+* `fn_get_conto_bancario_predefinito`: «cascata a 7 livelli». I passi sono tre, ripetuti con l'uso GENERICO.
+* `fn_esigibilita_iva`, `fn_riga_sezione_documento`, `fn_check_riga_documento_su_contesto`, `fn_bersaglio_di_riga`,
+  `fn_sorgente_chiave_uuid`, `fn_check_accredito_annullabile`, `fn_conti_soggetto_ruolo_azienda`: i lettori.
+
+`trgfn_doc_righe_guard_data_consegna`, `trgfn_doc_testata_guard_data_consegna_righe` e `fn_get_testata_id_di_riga`, segnalate nel
+giro 0, erano già riscritte.
+
+**Corretti nel quarto lotto:** `fn_disdetta_cliente` (il PDP non cambia), `fn_check_codice_fiscale_coerente`,
+`fn_get_parameter_di_sessione` e `fn_prima_chiave_estranea` (i lettori). `fn_norm_via` e `fn_norm_testo` non avevano un COMMENT;
+`fn_indirizzi_obbligatori_mancanti` aveva solo la storia. Le altre segnalate nel giro 0 per F e G erano già a posto.
+
+**Prova degli otto file insieme** (`20261226-99`, `20261227-01 … -07`, scratch, in `ROLLBACK`): dopo l'andata nessun COMMENT di
+`script` porta una delle quattro marche del presidio, e nessuna funzione è senza COMMENT; dopo il ritorno COMMENT e corpi sono
+identici a prima.
+
+**Prove del terzo lotto:** ritorno uguale al COMMENT vivo, 38 funzioni su 38; i due file passano sullo scratch, in `ROLLBACK`.
+
+**Prove del secondo lotto:** ritorno uguale al COMMENT vivo, 55 funzioni su 55; sullo scratch, in `ROLLBACK`, i quattro file
+passano e i sei pgTAP di commessa, capability e COMMENT danno lo stesso esito senza e con.
+
+**Prove del primo:** gli oggetti e i codici nominati esistono; il testo del ritorno è uguale al COMMENT vivo dello scratch, 46 su 46;
 `guardrail_comment_al_presente` e `guardrail_forme_changeset` verdi. Sullo scratch, in `ROLLBACK`: i due file
 passano, `test-comment-al-presente-v1` 8 su 8 senza e con, catalogo identico dopo. Applicati il 2026-12-27, pgTAP verdi (Tid).
 
 ## 7. Ricadute su BE e FE
 
-Due richieste aperte: C1-3 (la ristampa del lotto inviato) e Q-S-17, non bloccante. Le richieste fatte e i loro esiti sono nell'archivio, §7 dei tre spostamenti; quelle di
-Q-S-2, Q-S-6 e Q-S-11 e la chiusura di Q-S-13 in quello del 2026-12-26.
+Nessuna richiesta aperta qui. C1-3 (la ristampa del lotto inviato), Q-S-17 (la consultazione degli errori) e Q-S-4 sono in
+[brief-db-be-capability-documenti-vendita](../../work-in-progress/brief-db-be-capability-documenti-vendita.md), §1.1, §1.2 e §2. Le richieste fatte e i
+loro esiti sono nell'archivio, §7 dei tre spostamenti.
 
-* **Q-S-11, chiusa il 2026-12-26.** Policy e ripiego di `E_DOC_COMPONENTE_RIGA_SENZA_PREZZO` sono nel backend
-  (`a15880643`). Il censimento dei lettori dei componenti l'ha fatto la sessione DB, in lettura: chi legge
-  `obbligatorio` ed `esposizione_in_fattura` aggancia la distinta per id, senza guardare la validità
-  (`_componenti_repo_mixin.py`), e le anteprime passano dalle funzioni del DB. Nessuno conta su «il legame è ancora in
-  vigore».
-* **Q-S-17, al team BE/FE, non bloccante.** Il lato DB cambia per primo: senza queste modifiche la consultazione resta
-  com'è, coi `%s` a video. L'apply è fatto (2026-12-26), si può partire:
-  1. `backend/apps/core/db/dbops_repository.py`, `list_error_logs`: `messaggio`, `causa` e `soluzione` vengono da
-     `script.fn_messaggio_errore_composto(m.codice, e.valori)`, in `CROSS JOIN LATERAL`, e si aggiunge `e.valori`. La
-     lingua è quella di sessione, che il middleware imposta già. ⚠️ La funzione si aggancia **dopo** la paginazione (la
-     pagina in una sottoquery con `ORDER BY` e `LIMIT`, poi il `LATERAL`, poi lo stesso `ORDER BY`): agganciata prima, il
-     conteggio la eseguirebbe su tutto il registro. Filtri, conteggio di ripiego e `codice` restano com'erano;
-  2. `backend/apps/core/types.py`, `ErrorLogRow`: `valori`, un elenco di testi o `None`;
-  3. i test `test_dbops_error_log_repository.py` e `test_error_log_api.py`; la pagina
-     `docs/it/backend/amm-software/manual/api_error_log.md`;
-  4. `frontend/src/amministrazione/components/ErrorLogDettaglioDrawer.vue`: i valori **sempre** accanto alla frase
-     (D-VR-3), con `None` («non registrati») distinto dall'elenco vuoto («nessuno»); le chiavi in `it.json` e `en.json`;
-  5. l'export passa da `list_error_logs` e segue da sé; decidere se il file porta anche i valori;
-  6. niente su `error_manager.py`: continua a passare un elenco vuoto;
-  7. solo commenti: `apps/core/db/presidi_repository.py` e `apps/core/middleware/user_language_middleware.py` citano
-     `fn_get_messaggio` come sede della lingua. La sede è `script.fn_messaggio_errore_riga`.
-* **C1-3, al team BE/FE, `20261226-95` e `-96` applicati** (§5.9). La regola della ristampa sta in
-  `script.fn_lotto_ristampabile(stato_doc_fiscale_id)`:
-  1. `backend/apps/vendite/db/vendite_repository.py`: `ristampabile` della lista da
-     `script.fn_lotto_ristampabile(fl.stato_doc_fiscale_id)`, al posto del confronto con `STATO_DEFINITIVA`;
-  2. `backend/apps/vendite/services/pipeline_service.py`, `ristampa_lotto`: il rifiuto dallo stesso predicato, non da
-     `_get_lotto_in_stato(DEFINITIVA)`; restano la visibilità del lotto (404) e il codice `E_LOTTO_NON_RISTAMPABILE`;
-  3. i test `test_lotto_azioni_permesse_db.py` (il 5 oggi si aspetta la sola `DEFINITIVA`) e
-     `test_numerazione_esiti_service.py`; la descrizione di `ApiFatturazioneRistampaLotto` in `views.py`;
-  4. frontend: niente nella logica, legge già `ristampabile` e la capability;
-  5. il commento di `STATO_DEFINITIVA` in `vendite_repository.py` («lo stato da cui il lotto si ristampa»), e le pagine
-     `docs/it/backend/vendite/manual/api_lotti_list.md` (`ristampabile`) e `api_fatturazione.md` (§5 e la tabella degli errori);
-  6. la nota di `E_LOTTO_NON_RISTAMPABILE` in `codici_errore.csv` dice «lotto non DEFINITIVA». La corregge il DB quando il
-     backend è passato, perché il file generato delle policy la segue. Il messaggio all'operatore resta vero.
-* **Q-S-4** cambia un contratto letto dal backend: la richiesta si scrive nel suo brief.
+* **Q-S-11, chiusa il 2026-12-26.** Policy e ripiego di `E_DOC_COMPONENTE_RIGA_SENZA_PREZZO` sono nel backend (`a15880643`).
+  Nessun lettore dei componenti conta su «il legame è ancora in vigore»: chi legge `obbligatorio` ed `esposizione_in_fattura`
+  aggancia la distinta per id, e le anteprime passano dalle funzioni del DB.
 
 ## 8. Ciò che il giro 0 ha lasciato aperto
 
-Il racconto delle aree è nella [storia](../work-done/2026/brief-db-revisione-script-storia.md), §8. Qui solo ciò che chiede ancora lavoro.
+Il racconto delle aree è nella [storia](brief-db-revisione-script-storia.md), §8. Qui solo ciò che chiede ancora lavoro.
 
 ### 8.1 Difetti nuovi, trovati scrivendo
 
 ✅ Tutti chiusi al 2026-12-22: l'area spenta, l'oggetto fuori catalogo, il numero del documento che finisce le cifre
 e le cifre in aumento, i jolly della ricerca, D-21, il codice di invocazione dell'annullo; i contatori in
-[brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md). Il testo, con le domande,
-le decisioni e le prove, è nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §8.1, con la
+[brief-db-contatori-non-arretrano](brief-db-contatori-non-arretrano.md). Il testo, con le domande,
+le decisioni e le prove, è nell'[archivio](brief-db-revisione-script-storia.md), §8.1, con la
 stessa numerazione: i changeSet e le pagine che citano «§8.1» la trovano lì.
 
-### 8.2 Guide: residui di forma, per il giro dei metadati
+### 8.2 Guide: residui di forma
 
-* `gestione-commesse`: due nomi di brief (righe 85 e 847 al 2026-12-20).
-* `modello-documento-di-vendita`: §10 (una fotografia datata), §12 (link ai brief).
-* `processi-automatici-classe-e-identita`: riga 229, un brief citato per percorso.
-* Nessuna guida descrive la grammatica della segment key: oggi sta solo nella pagina di `fn_segment_key`. Si scrive
-  nella guida delle commesse o in `sorgente-polimorfa` quando serve a un lettore.
+✅ Fatti il 2026-12-27. `gestione-commesse`: via i due nomi di brief; la chiave dell'esposizione del componente era data come
+lavoro da fare, e il backend l'ha già. `modello-documento-di-vendita`: il §10 dice lo stato al presente (dava il backend della
+versione di listino come non allineato, e lo è), il §12 coi link ai brief è tolto. `processi-automatici-classe-e-identita`: via il
+brief citato per percorso.
+
+* Resta: nessuna guida descrive la grammatica della segment key, che sta solo nella pagina di `fn_segment_key`. Si scrive nella
+  guida delle commesse o in `sorgente-polimorfa` quando serve a un lettore.
 
 ### 8.3 Presidi deboli
 
 * Il caso 25 del pgTAP del prezzo in attesa sui contratti si salta quando manca un componente in attesa: può essere
   verde senza provare niente.
-* Senza un pgTAP proprio: `fn_sorgente_provenienza`, `fn_segment_key`, `fn_get_catasto_source_by_istanza` e diverse
-  funzioni dell'area F (elenco nella storia, §8.8).
+* Senza un pgTAP proprio: `fn_sorgente_provenienza` e `fn_get_catasto_source_by_istanza` (ricontrollato il 2026-12-27;
+  `fn_segment_key` ora ce l'ha). Le due voci sono nel registro dei residui.
 
 ## 9. L'analisi critica del piano (2026-12-20)
 
 Fatta e corretta lo stesso giorno: i cinque difetti del piano e ciò che non ha fatto sono
-nell'[archivio](../work-done/2026/brief-db-revisione-script-storia.md), §9-bis (nell'archivio il §9 è già dei COMMENT).
+nell'[archivio](brief-db-revisione-script-storia.md), §9-bis (nell'archivio il §9 è già dei COMMENT).

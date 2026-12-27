@@ -37,7 +37,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_regime_fiscale_documento(p_emittente_fiscale_id bigint, p_regime_fiscale_rf character varying)
-IS 'Il regime fiscale di un documento: quello CONGELATO che il chiamante passa in p_regime_fiscale_rf, se non e'' vuoto (la fattura lo prende dallo snapshot dell''intestazione, D-8), altrimenti quello vivo dell''emittente; NULL se non ci sono ne'' l''uno ne'' l''altro. Un congelato fuori catalogo esce com''e'': che cosa significa lo dice chi legge config.regimi_fiscali. Una regola sola per l''esigibilita'' delle righe (script.fn_esigibilita_iva_documento) e per le annotazioni della fattura (vendite.fn_regime_fiscale_fattura). Brief: brief-db-esigibilita-iva-per-cassa-emittente (R-DB-3).';
+IS 'Il regime fiscale di un documento: quello congelato che il chiamante passa in p_regime_fiscale_rf, se non e'' vuoto (la fattura lo prende dallo snapshot dell''intestazione), altrimenti quello vivo dell''emittente; NULL se non c''e'' ne'' l''uno ne'' l''altro. Un congelato fuori catalogo esce com''e'': che cosa significa lo dice chi legge config.regimi_fiscali. Una regola sola per l''esigibilita'' delle righe (script.fn_esigibilita_iva_documento) e per le annotazioni della fattura (vendite.fn_regime_fiscale_fattura). STABLE, INVOKER.';
 ```
 
 </div>

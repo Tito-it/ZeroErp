@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -82,7 +82,7 @@ Lo stato della testata vive **solo** nella FK `stato_commessa_id` (nessuna colon
   i passaggi di processo chiesti a mano e lo stato che la commessa ha già, e scrive lo stato
   attraverso la porta. Un aggiornamento diretto della colonna di stato è rifiutato.
 
-I passaggi (dal 2026-10-26, `brief-modello-documento-vendita` §14):
+I passaggi:
 
 | Da | A | Azione | Chi |
 | --- | --- | --- | --- |
@@ -845,10 +845,7 @@ Logica orchestrata da `BoMComponentExpander` + `_componenti_repo_factory` in
 * `segment_key` = `{padre_segment_key}#CMP:{componente_id}` (idempotente per re-run)
 * `meta` arricchito con `componente_di`, l'esposizione del componente, `coeff_qta`; la provenienza del
   prezzo del componente va nelle colonne (sezione «La provenienza del prezzo»), non nel `meta`.
-  ⚠️ La chiave dell'esposizione diventa `esposizione` (il codice del modo); fino al
-  2026-10-01 era `esposto_in_fattura` (booleano). Il passaggio lo fa il backend
-  (`BoMComponentExpander` che la scrive, `FattureRigheService` che la legge): richiesta
-  aperta nel brief `brief-db-esposizione-componenti-kit-in-fattura` §5
+  La chiave dell'esposizione è `esposizione` e porta il codice del modo
 * Tutti gli altri campi (BA, utility, competenza, la provenienza `sorgente_*`, tipo_doc_fiscale) ereditati dal padre
 
 **Qualunque sia il modo, ogni componente è tracciato in `commesse_attivita` col suo

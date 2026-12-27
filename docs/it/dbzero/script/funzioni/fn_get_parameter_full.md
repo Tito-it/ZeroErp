@@ -94,7 +94,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_parameter_full(p_code character varying, p_emittente_fiscale_id bigint, p_django_user_id integer, p_group_ids integer[], p_function_name text, p_categoria_cliente_id smallint)
-IS 'Cascata a 6 livelli: user -> categoria_cliente -> group -> emittente -> function -> default. Ogni livello si salta da solo quando il suo ambito e'' NULL (uguaglianza). p_group_ids integer[] esplicito (%%TYPE[] non valido in PG). Legge config.parameter_overrides con attivo = true. Il livello «sessione» e'' uscito dal modello il 2026-11-09 (decisione di Tid): un override e'' configurazione che resta, una sessione di login scade. ⚠️ FIRMA UNICA, e deve restare tale: due overload con i DEFAULT su tutti i parametri tranne il primo rendono ambigua ogni chiamata corta, cast compreso (successo fino al 2026-07-27). Per aggiungere un livello si estende questa firma con un parametro opzionale in coda e si aggiornano i chiamanti, mai un overload «compatibile».';
+IS 'Il valore di un parametro di sistema, con la cascata degli override in sei livelli: utente, categoria cliente, gruppo, emittente, funzione, default di config.parameters. Vince il primo che c''e''; un livello col suo argomento NULL si salta. Legge gli override attivi di config.parameter_overrides. Parametro inesistente: E_ERRORE_PARAMETRI_TABELLA. ⚠️ Firma unica, e deve restare tale: due overload coi default su tutti i parametri tranne il primo renderebbero ambigua ogni chiamata corta. Un livello nuovo si aggiunge con un parametro facoltativo in coda. Dentro il database, chi non ha il contesto usa script.fn_get_parameter_di_sessione. STABLE, INVOKER.';
 ```
 
 </div>

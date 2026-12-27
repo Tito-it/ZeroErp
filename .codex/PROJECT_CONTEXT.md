@@ -8,7 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-26, alla chiusura di Q-S-17 con G-30 (revisione dello schema `script`): il registro degli errori conserva i valori e la frase si compone in un posto solo, `20261226-79 … -84` e un CSV applicati da Tid, pgTAP verdi, doc rigenerata; ripartono la sessione DB col giro dei metadati (fase 6) e il BE/FE con la consultazione degli errori, non bloccante: `brief-db-revisione-script` §5.8 e §7.
+> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): due richieste pronte al BE/FE e il cantiere delle azioni dei documenti di vendita, che aspetta il via di Tid, sono in `brief-db-be-capability-documenti-vendita`.
 
 ## Identità del Progetto
 
@@ -204,11 +204,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 **In corso**
 
-- 📝 **Revisione dello schema `script`** (`work-in-progress/brief-db-revisione-script.md`; i rapporti delle nove aree in
-  `brief-db-revisione-script-censimento.md`, i giri chiusi in `work-done/2026/brief-db-revisione-script-storia.md`): la
-  doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Le domande di
-  dettaglio sono decise (Tid, 2026-12-26). La ristampa del lotto inviato è applicata (§5.9). Resta il giro
-  dei metadati (fase 6, fatti permessi e accessi). Al BE/FE due richieste (§7).
+- 📝 **Le azioni dei documenti di vendita: un contratto solo** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
+  riparte il BE/FE con due richieste pronte (la ristampa del lotto inviato, la consultazione degli errori). Il cantiere sulle otto
+  funzioni aspetta il via di Tid.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
@@ -311,6 +309,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su tre tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
 - **Residui di `work-done/2026/brief-db-email-documenti-stampati.md`**: il contatore `tentativi` può scendere; il tempo riservato alla conferma non ha un tetto; le prove come applicazione non fatte; la mail proposta dopo l'emissione non ha un test suo in quattro drawer
 - **Residui di `work-done/2026/brief-db-contatori-non-arretrano.md`**: le sequenze dei codici automatici; due registri della stessa azienda senza prefisso né suffisso
+- **Residui di `work-done/2026/brief-db-revisione-script.md`**: il rapporto di lavoro in corso; la sorgente di una tabella; la grammatica della segment key; i presidi deboli
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative

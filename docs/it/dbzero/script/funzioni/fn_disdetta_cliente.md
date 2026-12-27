@@ -153,7 +153,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_disdetta_cliente(p_cliente_id bigint, p_data_cessazione date)
-IS 'Cessazione cliente senza subentro (disdetta): data_chiusura e stato CH. Da quale stato si chiude lo decide il grafo config.transizioni_stati_cliente (guard anagrafiche.trgfn_clienti_guard_stato_date: AT, SF, SC; rev 2026-10-14, prima solo AT). I trigger aggiornano periodo, PDP e storico. Il billing account resta per fatture finali e conguagli e non si riattiva: chi torna apre una catena nuova (C-5). Brief: brief-db-cliente-manuale-uno-per-soggetto-e-utility.';
+IS 'Verbo: la cessazione di un cliente senza subentro (disdetta). Scrive data_chiusura e lo stato CH, e ritorna l''id del cliente. Da quale stato si chiude lo decide il grafo config.transizioni_stati_cliente, col guard anagrafiche.trgfn_clienti_guard_stato_date; il periodo e lo storico li aggiornano i trigger. Lo stato del PDP non cambia. Il billing account resta per le fatture finali e i conguagli e non si riattiva: chi torna apre una catena nuova. Argomenti mancanti: E_PARAMETRO_INVALIDO; cliente inesistente: E_CLIENTE_NON_TROVATO; data prima dell''attivazione: E_DATA_CESSAZIONE_INVALIDA; stato CH assente dal catalogo: E_CONFIG_MANCANTE. INVOKER.';
 ```
 
 </div>

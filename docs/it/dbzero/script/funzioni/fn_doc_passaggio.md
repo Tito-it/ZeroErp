@@ -63,7 +63,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_doc_passaggio(p_testata regclass, p_stato_da_id bigint, p_stato_a_id bigint)
-IS 'BB del modello del documento: la riga VIVA della matrice di una testata per il passaggio (stato da, stato a), con manuale (false = passaggio di processo, lo fa un altro verbo: non si chiede a mano) e azione_processo_codename (l''azione che il passaggio chiede, NULL = basta il permesso sul documento). Zero righe: il passaggio non e'' nella matrice. Lettore unico per il verbo (script.fn_guard_passaggio), le capability (fn_available_actions_ddt / _reso) e il backend (403 prima della transazione). Testata fuori mappa o matrice senza la colonna dell''azione (documento non ancora portato al modello): E_SCRIPT_CHIAMATA_NON_VALIDA. Brief: brief-modello-documento-vendita §7 (M-3, S-2).';
+IS 'Building block del modello del documento: la riga viva della matrice di una testata per il passaggio (stato da, stato a), con manuale (false = passaggio di processo, lo fa un altro verbo: non si chiede a mano) e azione_processo_codename (l''azione che il passaggio chiede, NULL = basta il permesso sul documento). Zero righe: il passaggio non e'' nella matrice. Lettore unico della riga: lo usano il verbo (script.fn_guard_passaggio), l''elenco dei passaggi permessi (script.fn_doc_azioni_permesse), la domanda del backend (script.fn_doc_azione_passaggio) e i verbi con un guard loro. Testata fuori mappa, o matrice senza la colonna dell''azione: E_SCRIPT_CHIAMATA_NON_VALIDA. STABLE, INVOKER.';
 ```
 
 </div>

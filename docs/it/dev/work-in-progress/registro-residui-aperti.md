@@ -12,6 +12,8 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-27 (chiuso `brief-db-revisione-script`: i suoi quattro residui di classe C passano qui).
+>
 > Ultima revisione: 2026-12-25 (dei residui dei presidi si chiude la postura in sola lettura di `dbops.presidi`: passa
 > all'archivio; resta D-4); 2026-12-24 (dei residui di `brief-db-revisione-magazzino` si chiude la voce dei COMMENT con la
 > marca «rev» degli adattatori `script.fn_scope_ef_whitelist_via_*`: passa all'archivio; ne restano tre); il
@@ -529,6 +531,18 @@
     del lotto G; il job vero (`send_pending_emails`) che chiude l'esito di una mail di reparto;
   - **la mail proposta dopo l'emissione non ha un test suo in quattro drawer** [FE] (§7-septies): `EmailDopoEmissione`
     è provato nel suo spec e nel drawer del preventivo; offerta, contratto, ordine e bolla no.
+
+- **Residui di `work-done/2026/brief-db-revisione-script.md`** [DB] (ereditati il 2026-12-27 dalla chiusura; tutti di classe C:
+  si fanno quando un lavoro tocca quell'oggetto. Le azioni dei documenti di vendita hanno il loro brief,
+  `work-in-progress/brief-db-be-capability-documenti-vendita.md`):
+  - **il rapporto di lavoro in corso alla data operativa** (A1-1, §3.3): la stessa condizione in `script.fn_veste_utilizzabile`
+    e in `script.fn_get_uo_id_for_user`, che la ripete per la veste tecnica. Un building block comune;
+  - **la sorgente di una tabella** (C1-1, §3.3): `script.trgfn_doc_stato_iniziale`, `script.trgfn_doc_stato_solo_dal_verbo` e
+    `script.trgfn_doc_guard_emittente_ba` cercano in `config.sorgenti` la riga della propria tabella, ma `target_table` non è
+    unica. Il building block aspetta che si decida il suo modello;
+  - **la grammatica della segment key non sta in nessuna guida** (§8.2), solo nella pagina di `script.fn_segment_key`;
+  - **presidi deboli** (§8.3): il caso 25 del pgTAP del prezzo in attesa sui contratti si salta quando manca un componente in
+    attesa; `script.fn_sorgente_provenienza` e `script.fn_get_catasto_source_by_istanza` non hanno un pgTAP proprio.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

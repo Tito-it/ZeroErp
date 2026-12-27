@@ -27,7 +27,7 @@ SELECT substring(p_segment_key FROM ':R:([0-9]+)')::bigint;
 $function$
 
 COMMENT ON FUNCTION script.fn_segment_key_riga(p_segment_key character varying)
-IS 'La riga del documento da cui viene una riga di commessa, letta dalla chiave (:R:<riga>); NULL se la chiave non ne ha. LANGUAGE sql IMMUTABLE senza SET: si espande in linea. Brief: brief-db-grammatica-unica-documenti §13.3.';
+IS 'La riga del documento da cui viene una riga di commessa, letta dalla segment_key (la parte :R:<riga>); NULL se la chiave non ne ha. IMMUTABLE e senza SET, perche'' il pianificatore la espanda nel chiamante.';
 ```
 
 </div>

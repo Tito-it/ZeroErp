@@ -37,7 +37,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_prezzi_in_attesa(p_testata regclass, p_documento_id bigint)
-IS 'Building block: dei motivi di script.fn_check_prezzi_autorizzati, il SOLO prezzo in attesa di approvazione (E_DOC_PREZZO_PENDENTE) — [] se non ce ne sono. Decide se di un documento si puo'' creare una REVISIONE: la usano le madri vendite.fn_crea_revisione_preventivo / fn_crea_revisione_offerta (che sollevano il primo motivo) e le capability fn_available_actions_preventivo / fn_available_actions_offerta (che spengono «Crea revisione» col motivo). ⭐ Perche'': le revisioni ricopiano stato e pratica di approvazione 1:1, e una riga in attesa ricopiata restava legata alla pratica della revisione vecchia — in attesa per sempre. Decisione di Tid del 2026-09-24: la revisione non si crea finche'' c''e'' un prezzo in attesa; approvato e rifiutato si ricopiano come prima (azzerarli farebbe passare un prezzo rifiutato). ⚠️ Il rifiutato qui NON conta, ed e'' voluto. Brief: brief-db-preventivi-congelamento-pricing §10.';
+IS 'Check pura: dei motivi di script.fn_check_prezzi_autorizzati, il solo prezzo in attesa di approvazione (E_DOC_PREZZO_PENDENTE); [] se non ce ne sono. Decide se di un documento si puo'' creare una revisione. La revisione ricopia stato e pratica di approvazione, e una riga in attesa ricopiata resterebbe legata alla pratica della revisione vecchia, in attesa per sempre. ⚠️ Il prezzo rifiutato qui non conta, ed e'' voluto: si ricopia com''e'', perche'' azzerarlo lo farebbe passare. La usano vendite.fn_crea_revisione_preventivo e vendite.fn_crea_revisione_offerta, che sollevano il primo motivo, e le capability di preventivo e offerta, che spengono «Crea revisione». STABLE, INVOKER.';
 ```
 
 </div>

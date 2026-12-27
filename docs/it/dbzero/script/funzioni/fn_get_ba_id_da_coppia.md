@@ -36,7 +36,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_get_ba_id_da_coppia(p_istanza_utility_id bigint, p_utility_id integer)
-IS 'Il billing account della coppia (istanza_utility_id, utility_id): al massimo uno (uq_billing_instance_utility), NULL se la coppia non porta a nessun BA. Domanda di FATTO, non di permesso: SECURITY DEFINER del PROPRIETARIO, non di un superuser, perche'' billing_account e'' sotto RLS e una lettura dalla policy di un figlio rieseguirebbe per ogni riga la policy del BA. Il permesso resta a chi chiama: la policy rls_istanze_dati_precontrattuali_ef_whitelist lo chiede a script.fn_scope_ef_perimetro col perimetro calcolato una volta per istruzione (linee-guida-sql §10.3). Dipende dalla RLS non forzata. search_path bloccato. Rev 2026-10-21 (20261021-24, P-3 di brief-db-perimetro-una-volta-famiglie-residue).';
+IS 'Il billing account della coppia (istanza_utility_id, utility_id): al massimo uno (uq_billing_instance_utility), NULL se la coppia non ne ha. E'' una domanda di fatto, non di permesso. SECURITY DEFINER del proprietario, non di un superuser, search_path bloccato: billing_account e'' sotto RLS, e una lettura dalla policy di una tabella figlia rieseguirebbe per ogni riga la policy del billing account. Il permesso resta a chi chiama: la policy rls_istanze_dati_precontrattuali_ef_whitelist lo chiede a script.fn_scope_ef_perimetro. La legge anche dbops.fn_storico_risolvi_scope. ⚠️ Conta sulla RLS abilitata e non forzata. STABLE, COST 5000.';
 ```
 
 </div>
