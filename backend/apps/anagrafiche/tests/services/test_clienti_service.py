@@ -56,6 +56,7 @@ Indice test eseguiti:
 40) test_assegna_reseller_chiave_estranea — chiave fuori contratto → 400, il verbo non parte
 41) test_assegna_reseller_id_non_valido — 0, negativo, testo, booleano → 400 col campo
 42) test_assegna_reseller_cliente_non_trovato — cliente inesistente → E_ANAG_NOT_FOUND
+43) test_crea_cliente_tutte_le_forniture — l'indirizzo «per tutte» arriva alla madre; non booleano → 400 col campo (2026-12-27)
 """
 
 from unittest import TestCase
@@ -252,6 +253,25 @@ class TestCreaClienteManuale(TestCase):
         ClientiService().crea_cliente(_base_payload(indirizzo_dettaglio_id=42))
         # L'indirizzo va all'istanza fittizia NUOVA, l'unica che lo porta.
         self.assertEqual(repo.crea_cliente.call_args.kwargs["istanza"], {"indirizzo_dettaglio_id": 42})
+
+    @patch(CLI_REPO, autospec=True)
+    def test_crea_cliente_tutte_le_forniture(self, mock_repo):
+        """`tutte_le_forniture` arriva alla madre com'e'; non booleano → 400 col campo."""
+        repo = self._setup_repo(mock_repo)
+        from apps.anagrafiche.services.clienti_service import ClientiService
+        for valore in (True, False):
+            indirizzo = {"tipo_indirizzo_codice_interno": "FATT", "tutte_le_forniture": valore}
+            ClientiService().crea_cliente(_base_payload(indirizzi=[indirizzo]))
+            self.assertEqual(repo.crea_cliente.call_args.kwargs["indirizzi"], [indirizzo])
+        repo.crea_cliente.reset_mock()
+        for valore in ("true", 1):
+            with self.subTest(valore=valore), self.assertRaises(ServiceError) as ctx:
+                ClientiService().crea_cliente(_base_payload(indirizzi=[{
+                    "tipo_indirizzo_codice_interno": "FATT", "tutte_le_forniture": valore,
+                }]))
+            self.assertEqual(ctx.exception.code, "E_ANAG_VALIDAZIONE")
+            self.assertEqual(ctx.exception.context["field"], "tutte_le_forniture")
+        repo.crea_cliente.assert_not_called()
 
     @patch(CLI_REPO, autospec=True)
     def test_crea_cliente_senza_iva_id_non_inietta_default(self, mock_repo):

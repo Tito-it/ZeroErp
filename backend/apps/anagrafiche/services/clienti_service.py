@@ -140,6 +140,11 @@ class ClientiService:
     def form_defaults(self) -> dict[str, Any]:
         return {"garanzia_tipo": self._repo.get_garanzia_tipo_proposto()}
 
+    # Scopo: le forniture non chiuse che il soggetto ha gia' con l'azienda di
+    #        lavoro. Vuoto: nessuna domanda sull'indirizzo del cliente nuovo.
+    def list_altre_forniture(self, soggetto_id: str) -> list[dict[str, Any]]:
+        return self._repo.list_altre_forniture(soggetto_id)
+
     # Scopo: Dettaglio completo di un cliente.
     def get_cliente(self, cliente_id: int) -> dict[str, Any]:
         return require_found(self._repo.get_cliente(cliente_id), "Cliente non trovato.")
@@ -371,6 +376,10 @@ class ClientiService:
         # pre-check per l'operatore, la scrittura e' della madre.
         contatto = contatto_inline_per_madre(payload.get("contatto"))
         indirizzi = indirizzi_per_madre(payload.get("indirizzi"))
+        # «Vale per tutte le forniture» e' un booleano JSON: la madre un altro
+        # valore lo tratta da errore di chi la chiama, non da dato del client.
+        for indirizzo in indirizzi:
+            _V.optional_bool(indirizzo, "tutte_le_forniture")
 
         # Le entita' indicate (da pratiche): si validano qui per il messaggio;
         # il rifiuto vero lo danno FK composte e guard.

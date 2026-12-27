@@ -1186,6 +1186,7 @@
     "open_detail_short": "Open",
     "col_actions": "Actions",
     "detail_code": "Code",
+    "detail_company": "Company",
     "detail_instance": "Instance",
     "detail_utility": "Utility",
     "detail_address": "Address",
@@ -6790,6 +6791,9 @@
     },
     "clienti": {
       "banner_emittente_corrente": "The new client will be associated with fiscal issuer {nome}.",
+      "altre_forniture_avviso": "The party is already a customer of this company: {forniture}. Who does the address you enter here apply to?",
+      "indirizzo_solo_questa": "This supply only",
+      "indirizzo_tutte": "All its supplies with this company, including those listed",
       "banner_scegli_emittente": "To create a client, first choose the fiscal issuer to work on (top bar): with «All issuers» it is not known which one to associate it with.",
       "search_placeholder": "Search by name, tax ID, code...",
       "filtro_utility": "Utility",
