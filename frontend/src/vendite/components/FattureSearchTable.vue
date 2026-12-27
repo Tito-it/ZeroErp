@@ -44,6 +44,7 @@ import { exportFatture } from '../api/fatture'
 import { useFattureStore } from '../stores/fatture'
 import FiltroPeriodo from '../../core/components/FiltroPeriodo.vue'
 import FiltriLista from '../../core/components/FiltriLista.vue'
+import FiltroToggle from '../../core/components/FiltroToggle.vue'
 
 const emit = defineEmits(['row-click'])
 const { t } = useI18n()
@@ -61,10 +62,11 @@ const {
 })
 
 // --- Filtri (toolbar caller), legati allo store dal BB ---
-const { bindSelect, bindPeriodo } = useStoreFilterBindings(store, applyFilters)
+const { bindSelect, bindPeriodo, bindToggle } = useStoreFilterBindings(store, applyFilters)
 const { value: statoFilter, onChange: onStatoChange } = bindSelect('stato_codice_interno')
 const { value: naturaFilter, onChange: onNaturaChange } = bindSelect('natura_doc_codice')
 const { value: utilityFilter, onChange: onUtilityChange } = bindSelect('utility_id')
+const { value: usciteDalLotto, onChange: onUsciteDalLottoChange } = bindToggle('uscite_dal_lotto')
 // Il periodo e' UN filtro con due estremi: un binding, un componente.
 const periodo = bindPeriodo()
 
@@ -250,6 +252,13 @@ onMounted(() => {
           <!-- ⚠️ È la data del DOCUMENTO, non la competenza della commessa:
                è la ragione per cui questa lista esiste. -->
           <FiltroPeriodo :periodo="periodo" />
+          <FiltroToggle
+            v-model="usciteDalLotto"
+            :label="t('vendite.fatture.filtro_uscite_dal_lotto')"
+            :hint="t('vendite.fatture.filtro_uscite_dal_lotto_hint')"
+            :count="store.usciteDalLottoCount"
+            @change="onUsciteDalLottoChange"
+          />
         </FiltriLista>
         <PageActionsBar :actions="pageActions">
           <template #suffix>
@@ -299,6 +308,7 @@ onMounted(() => {
             :severity="statoDocFiscaleSeverity(data.stato_codice_interno)"
           />
           <Tag v-if="data.in_correzione" severity="warn" class="ml-05" :value="t('vendite.fatture.correzione.segno')" />
+          <Tag v-if="data.uscita_dal_lotto" severity="secondary" class="ml-05" :value="t('vendite.fatture.col_uscita_dal_lotto')" />
         </template>
 
         <!-- Colonne lineage, come sulle sorelle. -->

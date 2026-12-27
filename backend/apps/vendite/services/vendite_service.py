@@ -2704,6 +2704,7 @@ def list_fatture_rows(
     order_by: str = "data",
     order_dir: str = "desc",
     max_limit: int = MAX_LIMIT,
+    includi_uscite_dal_lotto: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
     # ⛔ Il filtro di stato esiste nel vocabolario, o e' un 400 sul campo: un
     #    valore sbagliato finiva nel WHERE e la lista rispondeva vuota con un
@@ -2731,4 +2732,17 @@ def list_fatture_rows(
         order_by=order_by,
         order_dir=order_dir,
         max_limit=max_limit,
+        includi_uscite_dal_lotto=includi_uscite_dal_lotto,
     )
+
+
+# Scopo: quante testate uscite dal lotto la lista nasconde con QUESTI filtri
+#        (gli stessi di `list_fatture_rows`). Zero a interruttore acceso: non
+#        c'e' niente di nascosto, e il conteggio non si paga.
+# ⚠️ Si chiama DOPO `list_fatture_rows`, che valida i vocabolari dei filtri.
+def count_fatture_uscite_dal_lotto(
+    *, includi_uscite_dal_lotto: bool = False, **filtri: Any,
+) -> int:
+    if includi_uscite_dal_lotto:
+        return 0
+    return FattureRepository().count_uscite_dal_lotto(**filtri)

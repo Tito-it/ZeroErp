@@ -29,6 +29,7 @@ from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import get_scope_user_id
 from apps.core.api.payload_validators import (
     parse_list_params,
+    qp_bool_optional,
     qp_str,
 )
 from apps.ui.api.export_helpers import build_export_response, parse_export_format
@@ -41,6 +42,7 @@ from apps.vendite.api._giornale_params import (
 from apps.vendite.api._list_filters_helpers import extract_doc_list_filters
 from apps.core.api.success_responses import success_response
 from apps.vendite.services.vendite_service import (
+    count_fatture_uscite_dal_lotto,
     get_fattura_dettaglio,
     get_fattura_giornale,
     get_fattura_legami,
@@ -280,6 +282,11 @@ def _filtri_lista_fatture(qp) -> dict[str, Any]:
     #    documenti si raccolgono per codice fiscale / partita IVA, non per
     #    billing account (che sono piu' d'uno).
     f["id_fiscale"] = qp_str(qp.get("id_fiscale"))
+    # Le testate uscite dal lotto (D-RF-10) sono nascoste di norma: la
+    # risposta dice quante sono (`uscite_dal_lotto_count`).
+    f["includi_uscite_dal_lotto"] = qp_bool_optional(
+        qp.get("uscite_dal_lotto"), "uscite_dal_lotto", default=False,
+    )
     return f
 
 
@@ -297,6 +304,10 @@ _PARAMETRI_LISTA_FATTURE = [
     OpenApiParameter(name="data_da", type=str, required=False,
                      description="Data ISO del DOCUMENTO (non della competenza)."),
     OpenApiParameter(name="data_a", type=str, required=False),
+    OpenApiParameter(name="uscite_dal_lotto", type=bool, required=False,
+                     description="`true` mostra anche le bozze vuote uscite dal lotto "
+                                 "dopo un recupero dei numeri. Default: nascoste, e la "
+                                 "lista dice quante sono in `uscite_dal_lotto_count`."),
     OpenApiParameter(name="limit", type=int, required=False),
     OpenApiParameter(name="offset", type=int, required=False),
     *parametri_ordinamento(),
@@ -335,16 +346,22 @@ class ApiFattureList(DomainAPIView):
     def get(self, request: Request) -> JsonResponse:
         qp = request.query_params
         p = parse_list_params(qp, default_order="data")
+        filtri = {
+            "search": p["search"],
+            "auth_user_id": get_scope_user_id(request),
+            **_filtri_lista_fatture(qp),
+        }
         results, total = list_fatture_rows(
-            search=p["search"],
-            auth_user_id=get_scope_user_id(request),
             limit=p["limit"],
             offset=p["offset"],
             order_by=p["order_by"],
             order_dir=p["order_dir"],
-            **_filtri_lista_fatture(qp),
+            **filtri,
         )
-        return success_response(pagina_con_totale(results, total))
+        return success_response({
+            **pagina_con_totale(results, total),
+            "uscite_dal_lotto_count": count_fatture_uscite_dal_lotto(**filtri),
+        })
 
 
 class ApiFattureExportView(DomainAPIView):
@@ -394,7 +411,14 @@ class ApiFattureExportView(DomainAPIView):
             **filtri,
         )
         # La ricerca libera la dichiara il BB (`filtri_export_con_ricerca`).
-        applicati = {k: str(v) for k, v in filtri.items() if v is not None}
+        # L'interruttore delle uscite dal lotto si dichiara solo acceso, col
+        # nome che ha sul filo.
+        applicati = {
+            k: str(v) for k, v in filtri.items()
+            if v is not None and k != "includi_uscite_dal_lotto"
+        }
+        if filtri["includi_uscite_dal_lotto"]:
+            applicati["uscite_dal_lotto"] = str(True)
         return build_export_response(
             request,
             lista_codice=_LISTA_CODICE_FATTURE,
