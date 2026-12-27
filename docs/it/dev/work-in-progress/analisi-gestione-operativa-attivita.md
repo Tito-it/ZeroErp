@@ -433,7 +433,7 @@ ORDER BY flussi_scaduti DESC, flussi_attivi DESC;
 
 Un operatore fermato da una regola legge «rivolgiti a un amministratore» e deve farlo fuori dal software. Il caso di
 partenza è il rifiuto che tocca un'altra azienda
-([brief dei messaggi cross azienda](brief-db-be-fe-messaggi-cross-azienda.md);
+([brief dei messaggi cross azienda](../work-done/2026/brief-db-be-fe-messaggi-cross-azienda.md);
 [permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §6.5). La richiesta deve partire da lì, arrivare
 all'amministratore come lavoro da fare a una data, e tornare all'operatore con una risposta.
 
@@ -515,7 +515,7 @@ non-vendite, cioè l'ampiezza: è un processo corto, e prova il motore fuori dal
 
 ### 10.8 Vicini e guide
 
-**Brief vicini verificati (2026-12-27):** i messaggi cross azienda (quasi chiuso: riceve solo un rimando);
+**Brief vicini verificati (2026-12-27):** i messaggi cross azienda (archiviato il 2026-12-27: porta solo un rimando);
 `gestione-pratiche-come-procedere` (il motore, §10.7); `crm-ticketing-pratiche` (le richieste dei **clienti**, con uno schema
 suo: non copre quelle interne); `work-done/2026/brief-design-coda-lavoro-mie-attivita` (la coda per assegnazione).
 

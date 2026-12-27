@@ -358,7 +358,7 @@ l'export che ne dipendono.
 
 **Ricadute su BE e FE**: la richiesta è nel §7.
 
-**Brief vicini.** `brief-db-be-fe-messaggi-cross-azienda` (aperto, tocca al BE/FE): decide che cosa la frase dice a un
+**Brief vicini.** `brief-db-be-fe-messaggi-cross-azienda` (chiuso il 2026-12-27): decide che cosa la frase dice a un
 operatore, non che cosa conserva il registro. Il super admin può leggere il motivo completo: nessun contrasto.
 
 **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 16 guide con `config.messaggi_errore`, nessuna nota). `Messaggi-di-Errore-e-Generazione-Log`

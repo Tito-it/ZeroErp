@@ -136,7 +136,7 @@ vuole un **secondo cliente** con un titolo nuovo, mai consumato, costruito come 
 
 ## 7-bis. Il cambio di natura col titolo di un'altra azienda (facoltativo)
 
-Viene da [brief-db-be-fe-messaggi-cross-azienda.md](brief-db-be-fe-messaggi-cross-azienda.md) §9.2: la regola è provata
+Viene da [brief-db-be-fe-messaggi-cross-azienda.md](../work-done/2026/brief-db-be-fe-messaggi-cross-azienda.md) §9.2: la regola è provata
 sul database (9 controlli su 9, 2026-12-26), a video si guarda **la frase** e che il rimedio che dà si possa fare.
 
 ⚠️ **Qui serve il `SUPER_ADMIN`**, al contrario del resto del copione: il motivo lo legge solo lui, con un'azienda di
@@ -151,8 +151,8 @@ non si può: la famiglia cambia e parla un altro motivo).
 | **7b.2** | Scegli l'azienda **B**, apri lo stesso soggetto → «Gestisci titoli IVA» → chiudi il titolo con una data di fine validità passata | Il titolo si vede e si chiude | Non si vede = il soggetto non è di B, o il titolo è di una terza azienda |
 | **7b.3** | Torna sull'azienda **A**, riapri la tendina delle nature e cambia la natura | La natura ora è accesa e il cambio passa | Ancora spenta con lo stesso motivo = c'è un altro titolo in vigore, presso un'altra azienda ancora |
 
-⚠️ Se il salvataggio viene rifiutato dal database invece che dalla tendina, la riga della soluzione sotto il messaggio dice
-ancora di togliere la scelta dell'azienda finché il DB non chiude il §9.3 di quel brief: è noto, non è un difetto nuovo.
+⚠️ Se il salvataggio viene rifiutato dal database invece che dalla tendina, la riga della soluzione sotto il messaggio dà
+lo stesso rimedio: scegliere l'azienda dei titoli, chiuderli, tornare a quella di prima.
 
 ---
 

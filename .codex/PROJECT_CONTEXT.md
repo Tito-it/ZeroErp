@@ -209,12 +209,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   doc, il codice contro la doc, gli oggetti morti, i duplicati e i building block. Le domande di
   dettaglio sono decise (Tid, 2026-12-26). La ristampa del lotto inviato è applicata (§5.9). Resta il giro
   dei metadati (fase 6, fatti permessi e accessi). Al BE/FE due richieste (§7).
-- 📝 **I rifiuti che parlano di un'altra azienda** (`work-in-progress/brief-db-be-fe-messaggi-cross-azienda.md`): la regola è
-  decisa (Tid, 2026-12-26; `guide/architettura-permessi-e-autorizzazioni.md` §6.5) e il lato DB è applicato, `20261226-66 … -77` e
-  due CSV (§4.1). Il BE/FE di §5 è chiuso. Il secondo giro DB (§8: il `SUPER_ADMIN` chiude un legame di distinta coi prezzi di
-  tutti gli emittenti, D-MC-4, e due guard davanti a due vincoli muti) è applicato, `20261226-85 … -88` e due
-  CSV. Il BE/FE che ne segue è scritto, rivisto e visto a video (§9, 2026-12-26), committato. Resta al DB la soluzione di un
-  messaggio (§9.3): poi archivia la sessione DB, senza tornare al BE/FE.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
