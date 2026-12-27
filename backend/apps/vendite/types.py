@@ -422,8 +422,8 @@ class LottoListRow(TypedDict):
     # kebab propone un verbo di stato solo se compare qui. Il permesso, non il
     # verdetto: le precondizioni restano del dettaglio.
     azioni_permesse: list[str]
-    # Si ristampa da qui? Lo stesso predicato del gate di `ristampa_lotto`
-    # (`STATO_DEFINITIVA`): il kebab lo legge invece di confrontare il codice.
+    # Si ristampa da qui? (`script.fn_lotto_ristampabile`: le fatture sono
+    # numerate.) Lo leggono il kebab della lista e il gate di `ristampa_lotto`.
     ristampabile: bool
     data_insert: str | None
     user_insert: str

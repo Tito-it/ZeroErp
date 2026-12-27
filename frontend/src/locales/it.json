@@ -2051,6 +2051,9 @@
       "tx_id_copiato": "tx_id copiato negli appunti",
       "tx_id_non_copiato": "Impossibile copiare negli appunti",
       "dettaglio_titolo": "Errore {codice}",
+      "dettaglio_valori": "Valori della frase",
+      "dettaglio_valori_nessuno": "Nessuno",
+      "dettaglio_valori_non_registrati": "Non registrati",
       "dettaglio_context": "Contesto (appunti tecnici)",
       "dettaglio_context_vuoto": "Nessun contesto registrato"
     },

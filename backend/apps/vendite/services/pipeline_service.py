@@ -359,8 +359,8 @@ def finestra_numerazione(
     )
 
 
-# Scopo: Guard comune dei verbi per-lotto (C-4 numera, C-8 ristampa — estratto
-#        alla 2ª occorrenza, regola del 2): carica il lotto nello scope
+# Scopo: Guard del verbo per-lotto che parte da UNO stato (C-4 numera; la
+#        ristampa C-8 legge `ristampabile` della riga): carica il lotto nello scope
 #        operatore (fuori scope/inesistente → 404 unificato E_LOTTO_NON_TROVATO),
 #        risolve l'id dello stato fiscale richiesto (fail-fast su config rotta:
 #        senza questo guard, lookup None e lotto con stato NULL passerebbero il
@@ -542,27 +542,33 @@ def fn_list_lotto_segnalazioni(
     }
 
 
-# Scopo: C-8 — Ristampa MASSIVA di un lotto DEFINITIVA: accoda in
+# Scopo: C-8 — Ristampa MASSIVA di un lotto con le fatture numerate: accoda in
 #        `vendite.fatture_stampa_coda` una riga per ogni fattura del
 #        lotto (`fn_accoda_stampe_lotto`, idempotente sui work-item vivi); il
 #        worker `draina_coda_stampa` le renderizza (async — lo stato si vede nel
 #        pannello esiti C-5). Stampa = lettura (I-4): NESSUNA numerazione qui. Il
-#        gate DEFINITIVA (via _get_lotto_in_stato) garantisce fatture già
-#        numerate → il backstop del worker (C-2d) non ha nulla da numerare: la
+#        gate e' `ristampabile` della riga (`script.fn_lotto_ristampabile`, la
+#        stessa regola del pulsante: lotto definitivo o inviato) e garantisce
+#        fatture già numerate → il backstop del worker (C-2d) non ha nulla da numerare: la
 #        ristampa non è mai un atto fiscale mascherato (I-7). Scope operatore:
 #        lotto fuori scope/inesistente → 404.
 def ristampa_lotto(
     *, lotto_id: int, auth_user_id: int | None = None,
 ) -> dict[str, Any]:
-    _get_lotto_in_stato(
-        lotto_id=lotto_id,
-        auth_user_id=auth_user_id,
-        stato_codice=STATO_DEFINITIVA,
-        error_code="E_LOTTO_NON_RISTAMPABILE",
-        error_message=(
+    lotto = lotto_visibile(
+        lotto_id=lotto_id, auth_user_id=auth_user_id,
+        function_name="vendite.pipeline_service.ristampa_lotto",
+    )
+    ErrorManager.require(
+        lotto["ristampabile"],
+        code="E_LOTTO_NON_RISTAMPABILE",
+        message=(
             "Il lotto non è definitivo: la ristampa massiva è disponibile solo "
             "su lotti con fatture numerate (Rendi definitive)."
         ),
+        detail=f"lotto_id={lotto_id} stato_doc_fiscale_id={lotto['stato_doc_fiscale_id']}",
+        context={"lotto_id": lotto_id},
+        function_name="vendite.pipeline_service.ristampa_lotto",
     )
 
     accodate = VenditePipelineRepository().accoda_stampe_lotto(lotto_id)

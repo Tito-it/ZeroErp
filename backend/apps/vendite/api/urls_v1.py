@@ -542,7 +542,7 @@ urlpatterns = [
         ApiFatturazioneNumeraLotto.as_view(),
         name="vendite-fatturazione-numera-lotto",
     ),
-    # C-8: ristampa MASSIVA di un lotto DEFINITIVA (accoda in fatture_stampa_coda,
+    # C-8: ristampa MASSIVA di un lotto con le fatture numerate (accoda in fatture_stampa_coda,
     # drenata dal worker draina_coda_stampa). Accodamento sincrono.
     path(
         "fatturazione/lotti/<int:lotto_id>/ristampa/",

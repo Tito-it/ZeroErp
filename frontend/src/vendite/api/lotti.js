@@ -250,7 +250,7 @@ export function getFinestraNumerazione({ lottoId = null, competenzaMese = null, 
   })
 }
 
-// POST ristampa MASSIVA di un lotto DEFINITIVA (C-8): accoda in coda stampa una
+// POST ristampa MASSIVA di un lotto con le fatture numerate (C-8): accoda in coda stampa una
 // riga per fattura non esclusa; il worker draina_coda_stampa le renderizza
 // (async). Ritorna { lotto_id, accodate }. Re-stampa, mai numerazione (gate BE
 // DEFINITIVA). Accodamento sincrono (non un job con polling).

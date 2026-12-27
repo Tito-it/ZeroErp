@@ -5,8 +5,8 @@
 <script setup>
 // Scopo: Drawer di dettaglio di una riga di `dbops.error_log` (pezzo E
 //        dell'osservabilita'): testata (quando, area, funzione, codice e
-//        classe), la frase, la causa e la soluzione A CATALOGO, e il `context`
-//        — gli appunti del tecnico — reso com'e' dal BB `JsonBlocco`.
+//        classe), la frase composta con causa e soluzione, i valori che la
+//        riempiono e il `context` — gli appunti del tecnico — reso com'e' dal BB `JsonBlocco`.
 //        Sola lettura, nessuna fetch: la riga e' quella della pagina, la
 //        passa il caller. Le azioni (giornale della transazione, copia del
 //        tx_id) restano nel kebab della lista.
@@ -73,6 +73,16 @@ const titolo = computed(() =>
       <div class="form-field">
         <label>{{ t('amministrazione.error_log.col_messaggio') }}</label>
         <span>{{ riga.messaggio }}</span>
+      </div>
+      <!-- ⭐ Sempre visibili: la frase usa il testo di catalogo di OGGI, e se è
+           cambiato dopo l'errore solo i valori dicono che cosa è successo.
+           Assenti (riga nata prima della colonna) ≠ elenco vuoto (l'errore
+           non ne ha). -->
+      <div class="form-field">
+        <label>{{ t('amministrazione.error_log.dettaglio_valori') }}</label>
+        <JsonBlocco v-if="riga.valori?.length" :value="riga.valori" />
+        <span v-else-if="riga.valori">{{ t('amministrazione.error_log.dettaglio_valori_nessuno') }}</span>
+        <span v-else>{{ t('amministrazione.error_log.dettaglio_valori_non_registrati') }}</span>
       </div>
       <div v-if="riga.causa" class="form-field">
         <label>{{ t('amministrazione.error_log.col_causa') }}</label>

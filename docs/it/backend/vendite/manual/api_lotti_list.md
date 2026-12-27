@@ -177,9 +177,9 @@ Endpoint di sola lettura che interroga direttamente `vendite.fatturazione_lotti`
   ⚠️ *Fatto datato 2026-10-27* (pgTAP del team DB): EMESSA senza
   `numera_fatture_lotti` → `[]`; EMESSA con → `numera`, `riporta_a_draft`;
   DRAFT → `annulla`. È il contenuto della matrice, non la regola.
-- `ristampabile` (2026-10-27) = il lotto si ristampa da qui: lo **stesso**
-  predicato con cui `POST …/ristampa/` accetta o rifiuta (stato fiscale
-  `STATO_DEFINITIVA`, una sede in `vendite_repository`). La ristampa non è un
+- `ristampabile` = il lotto si ristampa da qui: le sue fatture sono numerate
+  (`script.fn_lotto_ristampabile`: lotto definitivo o inviato, dal 2026-12-27).
+  È lo **stesso** valore con cui `POST …/ristampa/` accetta o rifiuta. La ristampa non è un
   passaggio di stato (stampare è leggere, I-4), quindi non sta in
   `azioni_permesse`. Il kebab propone «Ristampa» **solo** se è `true`; prima
   confrontava il codice dello stato con un letterale nel frontend. Lotto senza

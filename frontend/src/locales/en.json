@@ -2051,6 +2051,9 @@
       "tx_id_copiato": "tx_id copied to clipboard",
       "tx_id_non_copiato": "Could not copy to clipboard",
       "dettaglio_titolo": "Error {codice}",
+      "dettaglio_valori": "Message values",
+      "dettaglio_valori_nessuno": "None",
+      "dettaglio_valori_non_registrati": "Not recorded",
       "dettaglio_context": "Context (technical notes)",
       "dettaglio_context_vuoto": "No context recorded"
     },

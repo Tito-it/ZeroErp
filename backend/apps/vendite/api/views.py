@@ -2412,13 +2412,14 @@ class ApiFatturazioneNumeraLotto(DomainAPIView):
 
 
 class ApiFatturazioneRistampaLotto(DomainAPIView):
-    """C-8: ristampa MASSIVA di un lotto DEFINITIVA. Accoda in
+    """C-8: ristampa MASSIVA di un lotto con le fatture numerate (definitivo o
+    inviato: `script.fn_lotto_ristampabile`). Accoda in
     `vendite.fatture_stampa_coda` una riga per ogni fattura del lotto
     (idempotente sui vivi); il worker `draina_coda_stampa` le renderizza (async,
     stato via pannello esiti C-5). Accodamento SINCRONO (INSERT veloce), non un
     job con polling. Stampa = lettura (I-4): nessun `post_permission` (come la
     stampa singola), gate readonly a carico del FE. Scope operatore: lotto fuori
-    scope/inesistente → 404; non DEFINITIVA → 409 parlante (I-7: niente
+    scope/inesistente → 404; non ristampabile → 409 parlante (I-7: niente
     numerazione backdoor)."""
 
     area_funzionale = "vendite"
@@ -2450,7 +2451,7 @@ class ApiFatturazioneRistampaLotto(DomainAPIView):
             )
         },
     )
-    # Scopo: Accoda le stampe del lotto (guard scope+DEFINITIVA), ritorna il conteggio.
+    # Scopo: Accoda le stampe del lotto (guard scope + `ristampabile`), ritorna il conteggio.
     def post(self, request: Request, lotto_id: int) -> JsonResponse:
         # Scopo: delega al service (guard fiscale + fn_accoda_stampe_lotto).
         def _handler(_payload: dict[str, Any]) -> dict[str, Any]:
