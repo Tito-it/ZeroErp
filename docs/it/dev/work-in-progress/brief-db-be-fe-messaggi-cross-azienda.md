@@ -1,6 +1,6 @@
 # Brief DB/BE/FE — I rifiuti che parlano di un'altra azienda: censimento e allineamento
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: il DB** con una frase (§9.3), l'ultimo lavoro: poi **archivia la stessa sessione DB**, senza tornare al BE/FE.
 Il BE/FE di §7.3, §7.4 e §8.4 è scritto, provato, rivisto con `/verifica`, visto a video e committato (§9, §9.4, §9.5).
@@ -33,6 +33,10 @@ I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e di §8 (`2
 
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
+
+**Lo sviluppo che nasce da qui (Tid, 2026-12-27):** dal rifiuto l'operatore potrà inviare la richiesta all'amministratore, e
+ricevere la risposta. Sta in [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §10 e **non tiene
+aperto questo brief**.
 
 **Brief vicini verificati:** `brief-be-fe-db-verifica-sicurezza-2026-12` (§6.14: la regola nasce lì; D-VS-13 e D-VS-14 restano
 lì, il resto sta qui perché quel brief si possa chiudere); `brief-be-pratiche-perimetro-emittente-lato-python` (il perimetro

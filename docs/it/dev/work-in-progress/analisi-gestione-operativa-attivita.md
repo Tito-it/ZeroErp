@@ -6,6 +6,25 @@
 
 ---
 
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
+
+**Riparte: Tid**, che decide D-AO-4 … D-AO-6 (§10.9) e quando riaprire il cantiere pratiche; poi il DB, col brief della richiesta
+all'amministratore (§10).
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | ✅ | la richiesta all'amministratore: modello e D-AO-1 … D-AO-3 decisi (Tid, 2026-12-27) | §10 | — |
+| 1-bis | ✅ | la verifica critica dell'analisi (2026-12-27): §1 … §9 corretti, §10 completato | §10.9 | — |
+| 2 | Tid | le tre decisioni aperte, e quando si parte: il cantiere pratiche è fermo | §10.9, §10.7 | — |
+| 3 | DB | il brief, separato da questa analisi: tipo di pratica col suo step, dati della richiesta, coda e presa in carico dell'amministratore, avvisi con «letto» | §10.5 | 2 |
+| 4 | BE/FE | il pulsante accanto al rifiuto, la chiusura con la risposta, il pannello in home | §10.5 | 3 |
+| 5 | da definire | il resto dell'agenda: rinvii, assenze, viste del responsabile e della direzione | §2 … §6 | 4 |
+
+**Decisioni aperte di Tid:** D-AO-4, D-AO-5, D-AO-6 (§10.9); quando si parte.
+**Da committare:** niente.
+
+---
+
 > ## ⚠️ Stato (rev. 2026-06-29)
 >
 > Documento **valido come visione, praticamente non realizzato**. Verifica
@@ -25,8 +44,9 @@
 >
 > 2. **Tutto il resto è da fare.** Non esiste codice per: agenda a fasce
 >    temporali (operatore/responsabile/direzione), sistema avvisi,
->    posticipazione, sospensione del *singolo* flusso (esistono solo le
->    sospensioni di *pratica*), piano ferie/assenze + riallocazione + carico.
+>    posticipazione, piano ferie/assenze + riallocazione + carico.
+>    ⚠️ Corretto il 2026-12-27: la sospensione del *singolo* flusso esiste
+>    già (§5); manca la sua riattivazione automatica alla data prevista.
 >    Nessuna entità `appuntamento`/`calendario` esiste nel codice.
 >
 > 3. **Punto di modello mancante.** §7.1 assume "agenda legge solo dal nucleo
@@ -37,10 +57,12 @@
 >    e un'astrazione "voce d'agenda" che unifichi *flusso con scadenza* +
 >    *appuntamento* + *altra attività* su un asse-data comune. Da progettare.
 >
-> 4. **Query §8 con nomi colonna stale** — corretti in questa revisione:
->    `flusso.operatore_id` → `f.risorsa_umana_id`,
->    `flusso.unita_org_id` → `f.unita_organizzativa_id`,
->    `data_prevista_fine` → `f.data_scadenza` (DATE).
+> 4. **I nomi di §1 … §7 sono quelli di marzo.** Si leggono così:
+>    `flusso.operatore_id` → `flussi.risorsa_umana_id`,
+>    `flusso.unita_org_id` → `flussi.unita_organizzativa_id`,
+>    `data_prevista_fine` → `flussi.data_scadenza` (DATE, può mancare),
+>    `flusso.stato` → `flussi.stato_id`; `data_prevista_inizio` non esiste.
+>    Le tabelle sono al plurale. Le query di §8 sono riscritte il 2026-12-27.
 >    Tracker autorevole prossimi passi pratiche:
 >    [gestione-pratiche-come-procedere.md](gestione-pratiche-come-procedere.md).
 
@@ -48,9 +70,9 @@
 
 ## 1. Obiettivo
 
-Fornire a ogni operatore, responsabile di reparto e direzione una visione chiara e aggiornata delle attivita in corso, in scadenza e in ritardo. Il sistema si appoggia interamente sul nucleo pratiche (13 tabelle) senza modificarlo: legge flussi, date, stati e operatori per costruire la vista operativa.
+Fornire a ogni operatore, responsabile di reparto e direzione una visione chiara e aggiornata delle attivita in corso, in scadenza e in ritardo. Il sistema si appoggia sul nucleo pratiche: legge flussi, date, stati e operatori per costruire la vista operativa. ⚠️ «Senza modificarlo» vale per la sola lettura dell'agenda: la richiesta all'amministratore cambia la coda e la presa in carico (§10.5).
 
-Tutto cio che serve esiste gia nel nucleo:
+I dati di partenza esistono gia nel nucleo:
 - `flusso.operatore_id` — chi deve fare
 - `flusso.unita_org_id` — quale reparto
 - `flusso.data_prevista_inizio / data_prevista_fine` — quando
@@ -77,6 +99,8 @@ Le attivita vengono raggruppate in quattro fasce basate sulla distanza dalla sca
 | **Entro 5 giorni**  | Arancione | Flussi in scadenza nei prossimi 5 giorni. Pianificazione urgente    |
 | **Entro 10 giorni** | Giallo    | Flussi in scadenza nei prossimi 10 giorni. Pianificazione ordinaria |
 | **Oltre 10 giorni** | Verde     | Flussi con scadenza oltre 10 giorni. Visibilita per pianificazione  |
+
+Un flusso **senza scadenza** prende quella della sua pratica, come fa gia la coda di lavoro. Se manca anche quella, sta in una fascia sua, **Senza data**, e non fra i verdi: le due date possono mancare tutte e due.
 
 I flussi **scaduti** (data_prevista_fine < oggi, stato non COMPLETATO) vengono evidenziati separatamente in testa all'agenda con segnalazione critica.
 
@@ -186,6 +210,11 @@ Un operatore puo posticipare un flusso assegnato, spostando la data prevista di 
 
 Diversa dalla sospensione pratica (che ferma tutta la pratica), qui si parla di sospensione di un singolo flusso con data di riattivazione prevista. Il flusso resta in stato SOSPESO fino alla data indicata, poi torna visibile nell'agenda.
 
+> ⚠️ **Che cosa c'è già (2026-12-27).** `pratiche.sospensioni` ha `flusso_id` e `data_riattivazione_prevista`, e il backend ha
+> `sospendi_flusso` e `riattiva_flusso`. Mancano: la data obbligatoria, il job di riattivazione, l'avviso al responsabile. La
+> riattivazione a mano oggi porta il flusso a `IN_CORSO`, non a `DA_ESEGUIRE` come scritto qui sotto: quale dei due vale si decide
+> col brief.
+
 ### 5.2 Regole
 
 - Il flusso passa a stato SOSPESO
@@ -201,6 +230,10 @@ Diversa dalla sospensione pratica (che ferma tutta la pratica), qui si parla di 
 Se la pratica intera viene sospesa (tabella `sospensione`), tutti i flussi attivi di quella pratica passano automaticamente a SOSPESO. Non serve sospenderli uno a uno. Alla riattivazione della pratica, i flussi tornano allo stato precedente.
 
 La sospensione singola del flusso invece e indipendente: puoi sospendere un flusso specifico mentre la pratica resta attiva.
+
+> ⚠️ **Oggi non è così quando si riattiva la pratica** (letto nel codice, non provato, 2026-12-27):
+> `pratiche.trgfn_sospensioni_riattiva` riporta allo stato precedente **tutti** i flussi sospesi, anche quelli sospesi da soli, e la
+> loro sospensione resta aperta. Il difetto è in [come procedere](gestione-pratiche-come-procedere.md) §3.
 
 ---
 
@@ -260,7 +293,7 @@ Questo permette al responsabile di riallocare verso l'operatore meno carico, non
 
 ## 7. Interazione con i componenti esistenti
 
-### 7.1 Cosa si legge dal nucleo pratiche (nessuna modifica)
+### 7.1 Cosa si legge dal nucleo pratiche
 
 | Tabella nucleo  | Dato utilizzato                                                             |
 | --------------- | --------------------------------------------------------------------------- |
@@ -294,63 +327,67 @@ Questo permette al responsabile di riallocare verso l'operatore meno carico, non
 
 ## 8. Query di riferimento
 
+> Riscritte il 2026-12-27 sui nomi veri. Sono una traccia per il brief, che ne farà funzioni DB: il criterio di chi vede che cosa
+> resta quello di `pratiche.fn_coda_lavoro_operatore`.
+
 ### 8.1 Agenda operatore per fascia
 
 ```sql
 SELECT
     CASE
-        WHEN f.data_scadenza < CURRENT_DATE THEN 'SCADUTO'
-        WHEN f.data_scadenza = CURRENT_DATE THEN 'OGGI'
-        WHEN f.data_scadenza <= CURRENT_DATE + 5 THEN 'ENTRO_5GG'
-        WHEN f.data_scadenza <= CURRENT_DATE + 10 THEN 'ENTRO_10GG'
+        WHEN s.scadenza IS NULL THEN 'SENZA_DATA'
+        WHEN s.scadenza < CURRENT_DATE THEN 'SCADUTO'
+        WHEN s.scadenza = CURRENT_DATE THEN 'OGGI'
+        WHEN s.scadenza <= CURRENT_DATE + 5 THEN 'ENTRO_5GG'
+        WHEN s.scadenza <= CURRENT_DATE + 10 THEN 'ENTRO_10GG'
         ELSE 'OLTRE_10GG'
     END AS fascia,
     f.id AS flusso_id,
-    p.numero AS pratica_numero,
-    p.oggetto AS pratica_oggetto,
+    p.codice AS pratica_codice,
+    p.descrizione AS pratica_descrizione,
     tp.descrizione AS tipo_prestazione,
-    f.descrizione AS flusso_descrizione,
-    p.priorita,
-    f.data_scadenza,
-    (f.data_scadenza - CURRENT_DATE) AS giorni_rimanenti,
-    f.stato
-FROM pratiche.flusso f
-JOIN pratiche.pratica p ON p.id = f.pratica_id
-JOIN pratiche.tipo_prestazione tp ON tp.id = p.tipo_prestazione_id
+    tf.descrizione AS flusso_descrizione,
+    pp.descrizione AS priorita,
+    s.scadenza,
+    (s.scadenza - CURRENT_DATE) AS giorni_rimanenti,
+    sf.codice_interno AS stato_flusso
+FROM pratiche.flussi f
+JOIN pratiche.pratiche p ON p.id = f.pratica_id
+JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
+JOIN pratiche.template_flussi tf ON tf.id = f.template_flusso_id
+JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
+JOIN config.stati_flussi_pratiche sf ON sf.id = f.stato_id
+JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+CROSS JOIN LATERAL (SELECT COALESCE(f.data_scadenza, p.data_scadenza) AS scadenza) s
 WHERE f.risorsa_umana_id = :risorsa_umana_id
-  AND f.stato IN ('DA_ESEGUIRE', 'IN_CORSO')
-  AND p.stato IN ('APERTA', 'SOSPESA')
-ORDER BY
-    CASE
-        WHEN f.data_scadenza < CURRENT_DATE THEN 0
-        WHEN f.data_scadenza = CURRENT_DATE THEN 1
-        WHEN f.data_scadenza <= CURRENT_DATE + 5 THEN 2
-        WHEN f.data_scadenza <= CURRENT_DATE + 10 THEN 3
-        ELSE 4
-    END,
-    p.priorita DESC,
-    f.data_scadenza ASC;
+  AND sf.codice_interno IN ('DA_ESEGUIRE', 'IN_CORSO')
+  AND sp.codice_interno IN ('APERTA', 'SOSPESA')
+ORDER BY s.scadenza NULLS LAST, pp.sequenza DESC, f.sequenza;
 ```
 
 ### 8.2 Flussi a rischio per assenza operatore
 
+`assenze_operatore` è una tabella **proposta** (§7.2): né lei né lo schema `risorse_umane` esistono.
+
 ```sql
 SELECT
     f.id AS flusso_id,
-    f.descrizione,
-    f.data_scadenza,
+    s.scadenza,
     f.risorsa_umana_id,
     a.data_inizio AS assenza_da,
     a.data_fine AS assenza_a,
     a.tipo_assenza,
     a.sostituto_id
-FROM pratiche.flusso f
+FROM pratiche.flussi f
+JOIN pratiche.pratiche p ON p.id = f.pratica_id
+JOIN config.stati_flussi_pratiche sf ON sf.id = f.stato_id
+CROSS JOIN LATERAL (SELECT COALESCE(f.data_scadenza, p.data_scadenza) AS scadenza) s
 JOIN risorse_umane.assenze_operatore a ON a.risorsa_umana_id = f.risorsa_umana_id
-WHERE f.stato IN ('DA_ESEGUIRE', 'IN_CORSO')
-  AND f.data_scadenza BETWEEN a.data_inizio AND a.data_fine
-  AND a.approvata = TRUE
+WHERE sf.codice_interno IN ('DA_ESEGUIRE', 'IN_CORSO')
+  AND s.scadenza BETWEEN a.data_inizio AND a.data_fine
+  AND a.approvata
   AND f.unita_organizzativa_id = :reparto_id
-ORDER BY f.data_scadenza;
+ORDER BY s.scadenza;
 ```
 
 ### 8.3 Carico di lavoro per reparto
@@ -358,16 +395,18 @@ ORDER BY f.data_scadenza;
 ```sql
 SELECT
     f.risorsa_umana_id,
-    COUNT(*) FILTER (WHERE f.stato IN ('DA_ESEGUIRE','IN_CORSO')) AS flussi_attivi,
-    COUNT(*) FILTER (WHERE f.data_scadenza < CURRENT_DATE
-                     AND f.stato IN ('DA_ESEGUIRE','IN_CORSO')) AS flussi_scaduti,
-    COUNT(*) FILTER (WHERE f.data_scadenza BETWEEN CURRENT_DATE
-                     AND CURRENT_DATE + 5
-                     AND f.stato IN ('DA_ESEGUIRE','IN_CORSO')) AS in_scadenza_5gg
-FROM pratiche.flusso f
-JOIN pratiche.pratica p ON p.id = f.pratica_id
+    COUNT(*) AS flussi_attivi,
+    COUNT(*) FILTER (WHERE s.scadenza < CURRENT_DATE) AS flussi_scaduti,
+    COUNT(*) FILTER (WHERE s.scadenza BETWEEN CURRENT_DATE AND CURRENT_DATE + 5) AS in_scadenza_5gg,
+    COUNT(*) FILTER (WHERE s.scadenza IS NULL) AS senza_data
+FROM pratiche.flussi f
+JOIN pratiche.pratiche p ON p.id = f.pratica_id
+JOIN config.stati_flussi_pratiche sf ON sf.id = f.stato_id
+JOIN config.stati_pratiche sp ON sp.id = p.stato_id
+CROSS JOIN LATERAL (SELECT COALESCE(f.data_scadenza, p.data_scadenza) AS scadenza) s
 WHERE f.unita_organizzativa_id = :reparto_id
-  AND p.stato IN ('APERTA')
+  AND sf.codice_interno IN ('DA_ESEGUIRE', 'IN_CORSO')
+  AND sp.codice_interno = 'APERTA'
 GROUP BY f.risorsa_umana_id
 ORDER BY flussi_scaduti DESC, flussi_attivi DESC;
 ```
@@ -376,7 +415,7 @@ ORDER BY flussi_scaduti DESC, flussi_attivi DESC;
 
 ## 9. Considerazioni
 
-**Non tocca il nucleo.** Tutta questa analisi si basa su dati che il nucleo pratiche gia produce. L'agenda e una vista, gli avvisi sono query, le posticipazioni aggiornano campi esistenti, le sospensioni usano meccanismi gia previsti. Le uniche tabelle nuove sono nell'anello esterno (assenze, proposte riallocazione, configurazione avvisi).
+**L'agenda non tocca il nucleo; la richiesta all'amministratore si'** (§10.5: la coda e la presa in carico). L'analisi di §2 … §6 si basa su dati che il nucleo pratiche gia produce. L'agenda e una vista, gli avvisi sono query, le posticipazioni aggiornano campi esistenti, le sospensioni usano meccanismi gia previsti. Le uniche tabelle nuove sono nell'anello esterno (assenze, proposte riallocazione, configurazione avvisi).
 
 **Priorita di implementazione suggerita:**
 1. Agenda attivita per operatore (query sui flussi esistenti — immediata)
@@ -386,7 +425,114 @@ ORDER BY flussi_scaduti DESC, flussi_attivi DESC;
 5. Vista responsabile reparto (stessa query con filtro reparto)
 6. Piano assenze e riallocazione (richiede tabelle nuove e logica piu complessa)
 
-**I job pgAgent della linfa sono gia pronti** per gestire le automazioni periodiche (riattivazione sospensioni, generazione avvisi, proposte riallocazione). Il pattern `fn_run_and_log` documentato nella guida tracciamento processi si applica direttamente.
+**L'infrastruttura dei job pgAgent c'e' gia; i job di questa analisi no** (riattivazione sospensioni, generazione avvisi, proposte riallocazione). Il pattern `fn_run_and_log` documentato nella guida tracciamento processi si applica direttamente.
+
+## 10. La richiesta all'amministratore (Tid, 2026-12-27)
+
+### 10.1 Da dove nasce
+
+Un operatore fermato da una regola legge «rivolgiti a un amministratore» e deve farlo fuori dal software. Il caso di
+partenza è il rifiuto che tocca un'altra azienda
+([brief dei messaggi cross azienda](brief-db-be-fe-messaggi-cross-azienda.md);
+[permessi](../../guide/architettura-permessi-e-autorizzazioni.md) §6.5). La richiesta deve partire da lì, arrivare
+all'amministratore come lavoro da fare a una data, e tornare all'operatore con una risposta.
+
+Non è una chat. La chat fra operatori è uno sviluppo utile ma separato, da fare dopo: una conversazione non ha una scadenza,
+un responsabile né un esito.
+
+### 10.2 Il modello
+
+**La richiesta è una pratica interna**, di un tipo prestazione nuovo. Una pratica senza soggetto è già ammessa
+(`pratiche.trgfn_pratiche_guard_contesto`: «pratica interna = tutti NULL»), e ha già stato, scadenza, assegnazione, note e
+giornale. Il precedente è l'approvazione prezzo, dove una richiesta dell'operatore apre una pratica `APPROVAZIONE_PREZZO`. Prova
+la pratica, non la coda: quel tipo non ha step, ha una coda sua e si chiude senza flussi.
+La pratica è dell'azienda dell'operatore che chiede.
+
+1. **Invio.** Accanto al rifiuto compare «Chiedi all'amministratore». La richiesta registra il richiedente, l'oggetto, la
+   modifica voluta (in forma strutturata, non solo a parole) e una nota dell'operatore.
+2. **Arrivo.** L'amministratore la trova in agenda, alla sua data, e da lì apre l'oggetto.
+3. **Esecuzione.** Il dato che ferma la modifica può essere di un'altra azienda: l'amministratore lo corregge là, poi torna
+   sull'azienda della richiesta per modificare e chiudere. Se salva la modifica partendo dalla richiesta, questa si chiude nella stessa transazione e la risposta parte
+   da sola. Può anche rispondere a mano, o rifiutare con un motivo. Se fa la modifica per un'altra strada, la richiesta resta
+   aperta e la chiude lui.
+4. **Risposta.** L'operatore la vede in home e la segna come letta.
+
+### 10.3 Le decisioni di Tid (2026-12-27)
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-AO-1 | Da dove si può chiedere | un pezzo comune, per tutti i rifiuti che rimandano a un amministratore; in seguito anche per i permessi mancanti |
+| D-AO-2 | Chi la riceve | tutti i `SUPER_ADMIN`; il primo che la prende in carico la toglie agli altri |
+| D-AO-3 | Che data prende | il giorno stesso; l'operatore può indicare una scadenza |
+
+**Conseguenza di D-AO-3:** una richiesta senza scadenza indicata, se non è chiusa in giornata, dal giorno dopo è fra le scadute.
+
+**Il primo giro (proposta della verifica).** D-AO-1 resta il traguardo. Si parte dal solo `E_MODIFICA_RISERVATA_AMMINISTRATORE`, con la
+chiusura a mano ovunque e quella automatica solo dove esiste una check (§10.5). Per allargarsi serve sapere quali codici rimandano a un
+amministratore: oggi `config.codici_errore` non lo dice. Non tutti vanno inclusi: chi ha l'accesso bloccato non può inviare, e un
+parametro senza override si cambia con un rilascio.
+
+### 10.4 ⛔ Riservatezza
+
+Il rifiuto non dice all'operatore che c'entra un'altra azienda, e la richiesta non deve rivelarlo per un'altra via.
+
+- Il motivo completo **non si scrive nella pratica** (descrizione, note, `meta`, giornale), che è dell'azienda di chi chiede.
+  L'amministratore lo legge ricalcolato, quando apre la richiesta.
+- La risposta automatica è generica: «Modifica eseguita».
+- La pratica è dell'azienda: senza una regola in più, richiesta e risposta le legge chiunque vi abbia l'area `pratiche` (D-AO-6).
+- Chi scrive una risposta a mano è avvisato che la leggerà l'operatore, e che non deve nominare altre aziende.
+
+### 10.5 Che cosa manca oggi (letto nel codice il 2026-12-27)
+
+| Pezzo | Oggi | Che cosa serve |
+| --- | --- | --- |
+| Coda (`pratiche.fn_coda_lavoro_operatore`) | una sola azienda per volta; un flusso senza operatore né reparto lo vede solo chi ha in carico la pratica | le richieste di tutte le aziende, per il `SUPER_ADMIN`. Con un'azienda scelta la RLS gli mostra solo quella: D-AO-5 |
+| Presa in carico (`pratiche.fn_prendi_in_carico_flusso`) | un flusso senza reparto e senza competenze lo prende chiunque | per questo tipo, solo un `SUPER_ADMIN`, controllato dal DB; e come si rilascia se chi l'ha presa è assente |
+| Step | coda e presa in carico lavorano sui **flussi**, e `crea_pratica` non ne crea | la definizione del tipo con il suo step, e il flusso che nasce con la richiesta |
+| Richiedente | `pratiche.pratiche` ha solo `user_insert`, un testo; l'approvazione prezzo lo tiene in `meta` | una colonna vera: da lì dipende chi legge la risposta |
+| Motivo ricalcolato | natura, identificativo fiscale e legame di distinta hanno una `fn_check_*`; PSP e unità di misura solo un trigger che rifiuta | la modifica voluta strutturata; una check dove manca, o la chiusura a mano |
+| Chiusura col salvataggio | nessun salvataggio sa di partire da una richiesta | ogni salvataggio coinvolto riceve la richiesta e la chiude nella sua transazione |
+| Accesso | coda e presa in carico chiedono l'area `pratiche` | l'operatore invia e legge le **proprie** richieste anche senza quell'area |
+| Avvisi | non esistono | la risposta con «letto / non letto»: è la `avvisi_operatore` di §7.2 |
+| Oggetto della richiesta | `pratiche.pratiche_sorgenti` aggancia solo ciò che è in `config.sorgenti`: documenti e un evento. Soggetti, distinte, PSP, istanze e unità di misura **non ci sono**, e il guard `BLOCCA` impedirebbe di cancellare l'oggetto | una sede sua: D-AO-4 |
+| Home | preferiti, sessioni, card KPI | il pannello di §10.6 |
+
+Una seconda richiesta uguale, sullo stesso oggetto e dello stesso operatore, riporta a quella ancora aperta invece di
+crearne un'altra. È una proposta, da confermare nel brief.
+
+### 10.6 Un solo pannello in home
+
+L'agenda di §2 e le richieste stanno nella **stessa area**: un pannello verticale ordinato per data, con le fasce di §2.2 e
+un'etichetta per tipo di voce: attività di pratica, richieste, risposte e, più avanti, appuntamenti.
+È la «voce d'agenda» del punto 3 dello Stato in testa: più sorgenti, un solo asse delle date. «Le mie attività» resta nelle
+pratiche, ed è una coda per assegnazione.
+
+### 10.7 Il posto nel cantiere pratiche
+
+Il cantiere è fermo, e aspetta la scelta fra profondità e ampiezza
+([come procedere](gestione-pratiche-come-procedere.md) §5.4). La richiesta all'amministratore può essere il secondo consumatore
+non-vendite, cioè l'ampiezza: è un processo corto, e prova il motore fuori dalle vendite. La scelta resta di Tid.
+
+### 10.8 Vicini e guide
+
+**Brief vicini verificati (2026-12-27):** i messaggi cross azienda (quasi chiuso: riceve solo un rimando);
+`gestione-pratiche-come-procedere` (il motore, §10.7); `crm-ticketing-pratiche` (le richieste dei **clienti**, con uno schema
+suo: non copre quelle interne); `work-done/2026/brief-design-coda-lavoro-mie-attivita` (la coda per assegnazione).
+
+**Guide verificate (2026-12-27):** `gestione-pratiche`, **coerente** (un processo unitario è una pratica, e si estende per
+configurazione); `architettura-permessi-e-autorizzazioni` §6.5, **coerente** se vale §10.4, ma §7.1 **contraddetta** dalla coda
+di tutte le aziende (D-AO-5); `sorgente-polimorfa`, **contraddetta** se l'oggetto passa da `pratiche_sorgenti`, perché lì la sorgente
+è un documento (D-AO-4). Lette solo nelle righe che citano
+le pratiche, senza contrasti: `risorse-umane-e-accessi`, `audit-e-tracciabilita`, `uso-di-obsoleto`. **Da leggere col brief
+DB:** `gestione-pratiche-configurazione`. `pratiche.fn_coda_lavoro_operatore` e `pratiche.fn_prendi_in_carico_flusso` non sono citate da nessuna guida.
+
+### 10.9 Le decisioni aperte (verifica del 2026-12-27)
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D-AO-4 | Dove stanno i dati della richiesta | una tabella 1:1 con la pratica: richiedente, tipo e chiave dell'oggetto, operazione, modifica voluta. `pratiche_sorgenti` e `config.sorgenti` restano ai documenti. Da decidere insieme: se una richiesta aperta impedisce di cancellare l'oggetto (proposta: no) |
+| D-AO-5 | Come il `SUPER_ADMIN` vede le richieste di tutte le aziende | una lettura riservata a lui, qualunque azienda abbia scelto; aprire una richiesta porta sull'azienda di chi l'ha fatta. È la **seconda eccezione** a «con un'azienda scelta si lavora solo su quella» (guida permessi §7.1, ramo 2; la prima è D-MC-4, 2026-12-26). Presa in carico e chiusura restano dentro l'azienda aperta |
+| D-AO-6 | Chi legge richiesta e risposta nell'azienda | solo chi ha chiesto e i `SUPER_ADMIN`, non tutta l'area `pratiche` |
 
 ---
 

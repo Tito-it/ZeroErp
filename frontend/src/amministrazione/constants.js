@@ -54,7 +54,7 @@ export function buildLivelloOptions(t) {
 // statico /amm-software/lookup/rounding-modes/ via wrapper riusabile
 // EmittenteRoundingModeSelect. Single source of truth lato BE in
 // amm_software_service._ROUNDING_MODE_VALIDI_EMITTENTE.
-// Range dei decimali degli importi di una utility: lo specchio del CHECK
+// Range dei decimali del totale a pagare di una utility: lo specchio del CHECK
 // `chk_emittenti_fiscali_utilities_arrotondamento_dec` (0..2, come
 // `chk_utilities_arrotondamento_importi_dec` sulla tabella madre).
 // 🔴 Fino al 2026-10-31 qui c'era MAX 6 col commento «allineato al CHECK»: il
