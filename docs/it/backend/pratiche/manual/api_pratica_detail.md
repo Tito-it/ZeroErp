@@ -82,7 +82,8 @@ Stessa proiezione della riga di lista (`_PRATICA_SELECT`). ⛔ Non esiste un cam
 
 - `400`: JSON non valido
 - `401`: JWT mancante o non valido
-- `404`: pratica non trovata (`E_PRATICA_NOT_FOUND`)
+- `404`: pratica non trovata, o non modificabile da chi chiama (`E_PRATICA_NOT_FOUND`): chi ha aperto una pratica
+  riservata la legge ma non la modifica
 
 ### Descrittore documento sorgente `doc_*` (2026-07-02, proiezione V10)
 

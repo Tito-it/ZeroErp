@@ -52,6 +52,7 @@ quel template; altrimenti decide l'appartenenza al reparto (o la presa libera).
 - `409`: Flusso gia' assegnato ad altro operatore (`E_FLUSSI_GIA_ASSEGNATO`, CONFLITTO_STATO)
 - `403`: Operatore non abilitato per il tipo di flusso — casi A/D (`E_FLUSSI_COMPETENZA_MANCANTE`, NON_PERMESSO)
 - `403`: Presa non consentita, operatore fuori dal reparto instradato — caso B (`E_FLUSSI_PRESA_NON_ELIGIBILE`, NON_PERMESSO)
+- `403`: Lo step è riservato a un profilo che l'operatore non ha (`E_FLUSSI_PROFILO_RICHIESTO`, NON_PERMESSO)
 - `400`: Flusso non trovato (`E_VALORE_MANCANTE`)
 - `401`: JWT mancante o non valido
 

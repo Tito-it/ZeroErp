@@ -154,7 +154,6 @@ offerta sono speculari (cambiano tabella riga e codice not-found,
           "prezzo_resolver": "50.00",
           "prezzo_manuale": "37.50",
           "violazione": {"tipo_violazione": "SCONTO", "variazione_abs_pct": "25.00", "limite_pct": "10"},
-          "richiedente_auth_user_id": 7,
           "riga_preventivo_id": 50
         },
         "can_approve": true,

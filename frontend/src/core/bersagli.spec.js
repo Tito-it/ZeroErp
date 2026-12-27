@@ -16,8 +16,16 @@
 //  6) un tipo che nessuna schermata apre dal solo id (LISTINO_VERSIONE) → nessun pulsante
 //  7) SOGGETTO (2026-12-09, R-F-3): uuid, lista Soggetti col deep-link; area
 //     anagrafiche bloccata o id numerico → nessun pulsante
+//  8) PSP: lista PSP col deep-link, area pagamenti
+//  9) ISTANZA_UTILITY: l'id della rotta e' quello del suo soggetto
 // ------------------------------------------------------------
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('./apiCore', () => ({
+  getIstanzaUtilityLookupById: vi.fn(async (id) => ({
+    data: { data: id === 5 ? { soggetto_id: 'uuid-soggetto' } : null },
+  })),
+}))
 import { BERSAGLIO_TIPI, risolviBersaglio } from './bersagli'
 
 const UUID = '019bbee2-5f6a-704f-bbd0-34ed84db252d'
@@ -61,5 +69,20 @@ describe('risolviBersaglio', () => {
     const bloccato = { isAreaBlocked: (area) => area === 'anagrafiche', isSuperAdmin: false }
     expect(risolviBersaglio({ tipo: 'SOGGETTO', id: UUID }, bloccato)).toBeNull()
     expect(risolviBersaglio({ tipo: 'SOGGETTO', id: '42' }, libero)).toBeNull()
+  })
+
+  it('8) PSP: id numerico, lista PSP; area pagamenti bloccata → null', () => {
+    expect(risolviBersaglio({ tipo: 'PSP', id: '12' }, libero)).toMatchObject({
+      id: 12, rotta: { name: 'pagamenti-psp', queryKey: 'open' },
+    })
+    const bloccato = { isAreaBlocked: (area) => area === 'pagamenti', isSuperAdmin: false }
+    expect(risolviBersaglio({ tipo: 'PSP', id: '12' }, bloccato)).toBeNull()
+  })
+
+  it('9) ISTANZA_UTILITY: apre la scheda del suo soggetto', async () => {
+    const r = risolviBersaglio({ tipo: 'ISTANZA_UTILITY', id: '5' }, libero)
+    expect(r.rotta).toEqual({ name: 'anagrafiche-soggetti', queryKey: 'open' })
+    expect(await r.traduciId(r.id)).toBe('uuid-soggetto')
+    expect(await r.traduciId(6)).toBeNull()
   })
 })

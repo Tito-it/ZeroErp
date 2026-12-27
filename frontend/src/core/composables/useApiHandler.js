@@ -51,6 +51,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useNotify } from './useNotify'
 import { estraiBersagli } from '../bersagli'
 import { azioniDaBersagli } from '../bersaglioGesto'
+import { azioniRichiestaAmministratore } from '../richiestaAmministratore'
 
 // Codici che NON producono un toast, perche' a video c'e' gia' una schermata
 // che dice la stessa cosa meglio: due messaggi identici, di cui uno rosso,
@@ -205,7 +206,13 @@ export function useApiHandler() {
         //    2026-12-13, D-RS-4 di brief-db-accessi-area-clienti-residui): un
         //    gesto che riapre la pagina in cui si e' gia' non porta da nessuna
         //    parte. Lo dichiara chi lo sa, il chiamante; mai dedotto da qui.
-        const azioni = azioniDaBersagli(senzaQuelloAperto(bersagli.value, options.bersaglioAperto), auth)
+        // ⭐ In coda, «Chiedi all'amministratore» sul rifiuto che rimanda a lui.
+        const azioni = [
+          ...azioniDaBersagli(senzaQuelloAperto(bersagli.value, options.bersaglioAperto), auth),
+          ...azioniRichiestaAmministratore(
+            { codice, bersagli: bersagli.value, campi: campiErrati.value }, auth,
+          ),
+        ]
         if (isSystem) {
           notify.systemError(message, soluzione.value)
         } else if (azioni.length) {

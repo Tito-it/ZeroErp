@@ -241,7 +241,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
   scritto (§7.3): il giro DB (`20261227-37` … `-59`) è
-  applicato (§7.5, §7.6, Tid 2026-12-27): resta quello BE/FE (§6), poi il collaudo a video insieme a quello delle pratiche.
+  applicato e quello BE/FE è scritto (§7.5 … §7.7, 2026-12-27): resta il collaudo a video, insieme a quello delle pratiche.
 - 📝 **Il fornitore per azienda** (`work-in-progress/brief-db-fornitore-per-azienda.md`, Tid 2026-12-27): una riga
   per azienda come il reseller (D-R-27). Diviso dal brief dei tre ruoli per farlo per primo: prepara il cantiere
   acquisti. Analisi fatta e sei decisioni prese (D-F-1 … D-F-6, Tid 2026-12-27): i documenti d'acquisto punteranno

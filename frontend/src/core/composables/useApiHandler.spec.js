@@ -35,7 +35,7 @@ let azioniFinte = []
 // Che cosa `azioniDaBersagli` ha ricevuto: serve a provare `bersaglioAperto`.
 let bersagliOfferti = null
 
-vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false }) }))
+vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false, isOperatoreInterno: true }) }))
 vi.mock('./useNotify', () => ({ useNotify: () => notifiche }))
 vi.mock('../bersagli', () => ({
   // Passa-attraverso minimo: qui interessa che il campo `targets` dell'envelope
@@ -114,6 +114,16 @@ describe('useApiHandler — il contratto dell’envelope d’errore', () => {
     const t = [{ type: 'FATTURA', id: '820' }]
     await execute(() => Promise.reject(errore(409, envelope({ targets: t }))))
     expect(bersagli.value).toEqual(t)
+  })
+
+  it('il rifiuto riservato all’amministratore porta il gesto per chiedere, dopo «Apri»', async () => {
+    azioniFinte = [{ label: 'apri' }]
+    const { execute } = useApiHandler()
+    await execute(() => Promise.reject(errore(403, envelope({
+      code: 'E_MODIFICA_RISERVATA_AMMINISTRATORE', targets: [{ tipo: 'PSP', id: '12' }], fields: ['attivo'],
+    }))))
+    const [, azioni] = notifiche.errorConAzioni.mock.calls[0]
+    expect(azioni.map(a => a.label)).toEqual(['apri', 't:core.richiesta_amministratore.chiedi'])
   })
 
   it('il messaggio ha tre ripieghi, nell’ordine dichiarato in api.md', async () => {

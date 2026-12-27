@@ -416,6 +416,15 @@ export const NATURA_DOC = Object.freeze({
   NOTA_DEBITO: 'NOTA_DEBITO',
 })
 
+// Gli esiti con cui un amministratore risponde a una richiesta
+// (`config.esiti_flussi_pratiche`; li giudica
+// `pratiche.fn_chiudi_richiesta_amministratore`).
+export const ESITO_RICHIESTA_AMMINISTRATORE = Object.freeze({
+  ESEGUITA: 'ESEGUITA',
+  SBLOCCATA: 'SBLOCCATA',
+  RIFIUTATA: 'RIFIUTATA',
+})
+
 // Codici interni stati flusso pratica (codice_interno da config.stati_flussi_pratiche)
 export const STATO_FLUSSO = {
   DA_ESEGUIRE: 'DA_ESEGUIRE',

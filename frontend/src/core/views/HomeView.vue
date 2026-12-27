@@ -20,6 +20,7 @@ import { useDashboardConfig } from '../composables/useDashboardConfig'
 import { useWidgetNavigation } from '../composables/useWidgetNavigation'
 import { MANAGE_ICONS, STATUS_ICONS } from '../constants'
 import FavoriteItem from '../components/FavoriteItem.vue'
+import RichiesteAmministratorePanel from '../components/RichiesteAmministratorePanel.vue'
 import SessioniAttivePanel from '../components/SessioniAttivePanel.vue'
 import KpiCard from '../components/dash/KpiCard.vue'
 import DashboardWidgetModal from '../components/dash/DashboardWidgetModal.vue'
@@ -150,6 +151,8 @@ function onFavoriteDragEnd() {
 <template>
   <div class="home-view">
     <h2>{{ t('home.welcome_user', { name: auth.displayName || t('home.welcome_fallback') }) }}</h2>
+
+    <RichiesteAmministratorePanel v-if="auth.isOperatoreInterno" />
 
     <SessioniAttivePanel />
 

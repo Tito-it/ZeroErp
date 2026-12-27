@@ -51,7 +51,7 @@ registraDrawerChiudibile(() => {
 // Scopo: Porta l'operatore sul bersaglio. Due modi, e li decide la mappa:
 //        un drawer (la maggioranza — un documento si apre, non si "visita")
 //        oppure una rotta con deep-link, per le entita' che hanno una lista.
-function vaiAl(risolto) {
+async function vaiAl(risolto) {
   if (risolto.drawer) {
     bersaglioDrawerTipo.value = risolto.drawer
     bersaglioDrawerId.value = risolto.id
@@ -66,10 +66,19 @@ function vaiAl(risolto) {
     //  · `param`    → rotta con `:id`, per le entita' che hanno una pagina
     //    propria invece di un pannello (l'editor di una definizione workflow).
     const { name, queryKey, param } = risolto.rotta
+    // `traduciId`: l'id della rotta non e' quello del bersaglio. Se non si
+    // trova (record tolto, rete ferma) si arriva alla lista, senza aprire.
+    const id = risolto.traduciId
+      ? await risolto.traduciId(risolto.id).catch(() => null)
+      : risolto.id
+    if (id === null) {
+      routerApp().push({ name })
+      return
+    }
     routerApp().push(
       param
-        ? { name, params: { [param]: risolto.id } }
-        : { name, query: { [queryKey]: risolto.id } },
+        ? { name, params: { [param]: id } }
+        : { name, query: { [queryKey]: id } },
     )
   }
 }
