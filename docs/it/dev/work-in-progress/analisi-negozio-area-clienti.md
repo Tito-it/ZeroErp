@@ -3,8 +3,15 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: Tid, col via al primo lotto (riga 1).** Il negozio è verificato e deciso nelle linee, non costruito:
-nessun team ha un giro aperto. Le sei decisioni del negozio (D-N1 … D-N6) sono prese; restano aperte le due
-sull'import (D-N7, D-N8, §7), che non fermano il primo lotto.
+nessun team ha un giro aperto. Prese le sei decisioni di partenza (D-N1 … D-N6) e, dopo la rilettura critica,
+D-N7 … D-N13. **Le decisioni del negozio sono tutte prese**: nessuna ferma un lotto. Restano, per i brief
+dei lotti, i punti segnati «da dire nel brief» (§9.1, §9.3, §9.4).
+
+⭐ **2026-12-27, la rilettura critica** (sessione DB, su richiesta di Tid): al §9. Tid decide D-N7 (una tabella
+sola per i codici esterni), D-N10 (l'ordine del cliente da verificare non esce nell'esportazione) e D-N11 (il
+canale dell'ordine nato dal carrello è `SHOP`), e **scarta** che il cliente scelga il conto con cui compra. Al
+suo posto, **D-N9**: il conto lo trova il sistema dall'utility, e se le utility sono più d'una si seleziona
+l'utility (§9.1). L'esportazione entra nel piano.
 
 ⭐ **2026-12-27** (sessione DB, su decisione di Tid): questa analisi è **scorporata** dal §10 di
 [analisi-modello-area-clienti](analisi-modello-area-clienti.md), che resta l'analisi degli accessi. Il testo
@@ -14,21 +21,18 @@ testata). Nello stesso giro entrano i tre documenti di aprile sull'import, che l
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | Tid | Il via al primo lotto: il catalogo in sola lettura col prezzo del cliente | §6 | — |
-| 2 | sessione DB, poi team BE/FE | Il primo lotto: la tabella «vendibile», la porta di lettura del prezzo, una rotta, una pagina | §6 | 1 |
-| 3 | Tid | **D-N7** e **D-N8**: la chiave dell'import è una sola per tutti i flussi? L'import passa da anteprima e conferma? | §7 | — (prima del lotto dell'import) |
-| 4 | sessione DB, poi team BE/FE | L'import con la sua tabella (D-N5, S-6) | §6 | 2, 3 |
-| 5 | sessione DB, poi team BE/FE | Il carrello e il verbo dell'ordine (D-N4, S-2, S-3) | §5 | 4 |
-| 6 | sessione DB, poi team BE/FE | Il freno sulla merce per il cliente da verificare (D-N6, S-5) | §3 | 5 |
-| 7 | sessione DB, poi team BE/FE | La richiesta del prezzo dal cliente (D-N3) | §3 | 6 |
-| 8 | chi chiude | Le due guide che le decisioni cambiano (§2), il collaudo a video, l'archiviazione in `work-done/` | §0, fase 6 | 2 … 7 |
+| 2 | sessione DB, poi team BE/FE | Il primo lotto: la tabella «vendibile», la porta di lettura del prezzo, una rotta, una pagina. Prima del brief, i due «non verificato» che reggono S-1 e il §5; nel brief, chi seleziona l'utility e le utility col punto di fornitura (D-N9) | §6, §9.1, §9.4 | 1 |
+| 3 | sessione DB, poi team BE/FE | L'import con la sua tabella, con anteprima e conferma: i listini del gestionale diventano listini, il cliente ci arriva dalla categoria del conto (D-N5, D-N7, D-N8, D-N12, S-6) | §6, §7, §9.3 | 2 |
+| 4 | sessione DB, poi team BE/FE | Il carrello e il verbo dell'ordine (D-N4, D-N11, S-2, S-3) | §5, §9.4 | 3 |
+| 5 | sessione DB, poi team BE/FE | Il freno per il cliente da verificare, sulla merce e sull'esportazione (D-N6, D-N10, S-5) | §3, §9.2 | 4 |
+| 6 | sessione DB, poi team BE/FE | La richiesta del prezzo dal cliente, con la risposta sulla riga del carrello (D-N3, D-N13) | §9.3 | 5 |
+| 7 | chi chiude | Le due guide che le decisioni cambiano (§2), il collaudo a video, l'archiviazione in `work-done/` | §0, fase 6 | 2 … 6 |
 
-**Decisioni aperte di Tid:** D-N7 e D-N8 (§7). La seconda metà di D-M6 (a che cosa si lega la ricevuta) resta in
+**Decisioni aperte di Tid:** nessuna per il negozio. La seconda metà di D-M6 (a che cosa si lega la ricevuta) resta in
 [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7: le ricevute sono fuori dal pilota e non
 fermano nessun lotto di qui.
-**Da committare:** lo scorporo del 2026-12-27: questa pagina, `analisi-modello-area-clienti.md`,
-`sviluppo-multi-face-da-completare.md`, `sviluppo-listini-da-flussi.md`, `listini-fornitori.md`,
-`integrazione-con-sistemi-esterni.md`, `registro-residui-aperti.md`, `mappa-concentrica.md` e la voce dell'area
-clienti in `.codex/PROJECT_CONTEXT.md`.
+**Da committare:** la rilettura critica del 2026-12-27 (lo scorporo è già committato): questa pagina,
+`sviluppo-listini-da-flussi.md`, `listini-fornitori.md` e la voce del negozio in `.codex/PROJECT_CONTEXT.md`.
 
 **Il posto nell'ordine degli sviluppi** (Tid, 2026-12-27): il negozio è il **passo 2** della
 [roadmap](a-roadmap-2026.md), dopo il primo blocco della gestione operativa. Passa davanti se il pilota ha
@@ -38,18 +42,22 @@ un cliente che aspetta; il lotto DB della fase 1 può partire durante il collaud
 
 - **Fase 0 — Il modello** (Tid)
   - [x] Le sei decisioni del negozio, D-N1 … D-N6, e le tre letture confermate — 2026-12-27 (§2, §4, §5)
-  - [ ] D-N7 e D-N8, sull'import (§7)
+  - [x] D-N7, D-N8, D-N9, D-N10, D-N11, e il «no» al cliente che sceglie il conto — 2026-12-27 (§2, §7, §9)
+  - [x] D-N12, il prezzo del gestionale di origine, e D-N13, la risposta alla richiesta del prezzo — 2026-12-27
+    (§9.3)
 - **Fase 1 — Il primo lotto: il catalogo col prezzo del cliente** (§6)
   - [ ] DB: la tabella «vendibile» e la porta di lettura del prezzo, col pgTAP a due clienti
   - [ ] BE: una rotta di catalogo sotto `PortaleAPIView`
   - [ ] FE: una pagina
-- **Fase 2 — L'import** (D-N5, S-6; aspetta D-N7 e D-N8)
+- **Fase 2 — L'import, con anteprima e conferma** (D-N5, D-N7, D-N8, D-N12, S-6)
   - [ ] La tabella della chiave e il caricamento di articoli, clienti e listini
 - **Fase 3 — Il carrello e l'ordine** (D-N4, S-2, S-3; §5)
   - [ ] La tabella del carrello e il verbo unico che fa nascere l'ordine confermato
   - [ ] Il PDF della conferma d'ordine dalla conferma del carrello
-- **Fase 4 — Il freno sulla merce** (D-N6, S-5)
-  - [ ] Il freno sull'uscita della merce per il cliente da verificare
+- **Fase 4 — Il freno per il cliente da verificare** (D-N6, D-N10, S-5)
+  - [ ] Il freno sull'uscita della merce
+  - [ ] L'esportazione degli ordini verso il gestionale di origine: coi suoi codici (D-N5), e senza gli ordini
+    dei clienti da verificare (D-N10)
 - **Fase 5 — La richiesta del prezzo** (D-N3)
   - [ ] L'articolo senza prezzo si vede, e il cliente chiede il prezzo
 - **Fase 6 — Doc e collaudo**
@@ -123,6 +131,21 @@ un cliente che aspetta; il lotto DB della fase 1 può partire durante il collaud
 | D-N5 | La chiave dell'import | Una **tabella** che lega il codice del gestionale di origine alla riga di ZeroErp, con l'azienda facoltativa: senza azienda la riga vale per tutte, con l'azienda vale per quella. La riga senza azienda è il ripiego |
 | D-N6 | Il cliente da completare | **Può ordinare.** Si fermano l'invio della merce e la fattura, finché un operatore non lo verifica |
 
+Decise dopo la rilettura critica dello stesso giorno (§9):
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-N7 | La chiave dell'import è una sola per tutte le origini? | **Una tabella sola.** L'origine del codice (il gestionale del cliente oggi, un fornitore domani) è un dato della riga |
+| D-N10 | Il cliente da verificare e l'esportazione degli ordini | **Il suo ordine non esce** nell'esportazione finché un operatore non lo verifica. È D-N6 applicata al punto in cui, nel percorso di partenza, la merce parte davvero: il gestionale di origine |
+| D-N11 | Il canale dell'ordine nato dal carrello | **`SHOP`**: dice che l'ordine l'ha fatto il cliente da solo |
+| D-N8 | L'import passa da anteprima e conferma? | **Sì.** Caricamento, anteprima, conferma, applicazione: il file non tocca le tabelle finché un operatore non conferma (§7) |
+| D-N9 | Con quale conto compra, e a quale prezzo, il cliente che ha più conti | **Lo trova il sistema, dall'utility**: il conto è quello che il cliente ha per l'utility del negozio. Se le utility sono più d'una, **si seleziona l'utility**; un cliente ha una sola istanza per utility, quindi il conto è uno. Il cliente non sceglie mai il conto (§9.1) |
+
+| D-N12 | Dove finisce il prezzo che il gestionale di origine dà a un cliente | **Il listino del gestionale diventa un listino**, con una versione a ogni carico confermato, e il cliente ci arriva dalla **categoria del suo conto**. Il prezzo solo di un cliente è un **contratto**, scritto da un operatore: l'import non lo scrive, e l'anteprima lo elenca (§9.3) |
+| D-N13 | Dove si scrive il prezzo dato in risposta a una richiesta del cliente | **Sulla riga del carrello**, come prezzo a mano dell'operatore, con una scadenza. Vale per quell'acquisto; sull'ordine arriva con origine `MANUALE` (§9.3) |
+
+Aperte: nessuna.
+
 Che cosa revocano o completano:
 
 - D-N1 chiude la prima metà di **D-M6**, che sta in
@@ -147,7 +170,7 @@ Ciascuno è letto dalla struttura: vale finché la struttura non cambia, qualunq
 
 | # | Classe | Il problema | Dove si legge | Che cosa chiede |
 | --- | --- | --- | --- | --- |
-| S-1 | B | **Un cliente non può avere un prezzo.** Il resolver gira coi diritti di chi chiama, e listini, versioni, righe, matrice categoria-listino e contratti hanno la sola policy dell'operatore: chiamato da una veste `CLIENTE` non trova nessun listino | `vendite.fn_resolve_prezzo_listino_v2_esito` (`SECURITY INVOKER`); `rls_listini_ef_whitelist` e le sue sorelle | una porta di lettura del prezzo che ricava il conto **dalla veste**. ⛔ Mai un conto passato dalla richiesta: sarebbe il prezzo di un altro cliente a chi lo chiede (classe A) |
+| S-1 | B | **Un cliente non può avere un prezzo.** Il resolver gira coi diritti di chi chiama, e listini, versioni, righe, matrice categoria-listino e contratti hanno la sola policy dell'operatore: chiamato da una veste `CLIENTE` non trova nessun listino | `vendite.fn_resolve_prezzo_listino_v2_esito` (`SECURITY INVOKER`); `rls_listini_ef_whitelist` e le sue sorelle | una porta di lettura del prezzo che ricava il conto **dalla veste**. ⛔ Mai un conto passato dalla richiesta: sarebbe il prezzo di un altro cliente a chi lo chiede (classe A). ⚠️ Con più conti la veste non basta a dire quale: lo dice l'utility (D-N9, §9.1) |
 | S-2 | B | **Un cliente non può scrivere un ordine.** Le sue policy su `vendite.ordini` e sulle righe sono `FOR SELECT`, e gli ordini li creano solo lo smistamento del preventivo e la conversione dell'offerta | `rls_ordini_cliente_ownership`; `vendite.fn_push_preventivo_a_ordine`, `vendite.fn_genera_ordine_da_offerta` | ✅ **Tid, 2026-12-27**: il cliente fa nascere un ordine **solo dal carrello**, con un verbo solo (§5). Le tabelle degli ordini restano in sola lettura per lui: nessuna policy di scrittura |
 | S-3 | B | **L'ordine non può nascere accettato.** Ogni testata nasce nello stato iniziale, e chi la vuole più avanti la porta avanti coi passaggi della matrice nella stessa transazione. Il passaggio a `CONFERMATO` chiede l'azione `emetti_ordine`, che un cliente non ha | `script.trgfn_doc_stato_iniziale`; `config.transizioni_stati_ordini` | ✅ **Tid, 2026-12-27**: lo stesso verbo crea la bozza, copia le righe e la porta a `CONFERMATO` **nella stessa transazione** (§5). L'eccezione sta sul **permesso** del passaggio, non sullo stato di nascita |
 | S-4 | A | **Tabelle senza RLS che l'area clienti leggerebbe**: `anagrafiche.soggetti`, tutto `catalogo`, `vendite.promo_articoli`, `anagrafiche.categorie_clienti`. Oggi il cliente è fermato solo dal permesso dell'API, che gli chiude ogni rotta di dominio. Una rotta del negozio che leggesse `soggetti` senza filtro mostrerebbe i dati fiscali degli altri clienti | `pg_class.relrowsecurity` falso sulle quattro | le rotte del negozio non leggono `soggetti`; per il catalogo decide D-N2 (la tabella per azienda è il filtro) |
@@ -228,10 +251,12 @@ coi dati caricati a mano.
 - BE: una rotta di catalogo sotto `PortaleAPIView`, la prima che usa quella base;
 - FE: una pagina.
 
-Poi, in quest'ordine: l'import con la sua tabella (D-N5, S-6), dopo D-N7 e D-N8 (§7); il carrello e il verbo dell'ordine (D-N4, S-2,
-S-3); il freno sulla merce (D-N6, S-5); la richiesta del prezzo (D-N3).
+Poi, in quest'ordine: l'import con la sua tabella (D-N5, D-N7, D-N8, D-N12, S-6); il carrello e il verbo dell'ordine (D-N4, S-2,
+S-3); il freno sulla merce e sull'esportazione (D-N6, D-N10, S-5); la richiesta del prezzo (D-N3, D-N13).
 
-## 7. L'import: i documenti vicini, e le due decisioni aperte
+La porta del prezzo guarda il conto dell'utility del negozio (D-N9, §9.1).
+
+## 7. L'import: i documenti vicini, e le due decisioni prese
 
 Tre analisi di aprile parlano dell'import da file esterni. Nessuna è costruita: nel database non c'è lo schema
 `import`, né una tabella di codici esterni, né una tabella di appoggio (letto dalla doc del DB il 2026-12-27).
@@ -243,14 +268,15 @@ Le decisioni del negozio sono successive, e dove si toccano vincono loro.
 | [listini-fornitori](listini-fornitori.md) (aprile 2026) | La mappatura fra il codice dell'articolo del fornitore e l'articolo interno, con una tabella di appoggio per l'import | **vicino**: è la stessa idea di D-N5 (un codice di fuori che porta a una riga di dentro), scritta per il fornitore. Entra in **D-N7** |
 | [integrazione-con-sistemi-esterni](integrazione-con-sistemi-esterni.md) (2026-04-17) | Quando un dato che arriva da fuori passa da un'area di appoggio con revisione, e quando scrive diretto: quattro domande (mittente certo, schema rigido, codici già noti, validazione umana) | **coerente con D-N4**: gli scenari 1 e 3 dicono che l'ordine di un cliente identificato, su catalogo chiuso, nasce confermato. La nota dello scenario 3 sull'approvazione sopra una soglia è **superata** da D-N4 (nessun operatore approva). Per l'import è il criterio di **D-N8** |
 
-### Le due decisioni aperte
+### D-N7 e D-N8, decise
 
 | # | Domanda | Le strade | Proposta della sessione DB |
 | --- | --- | --- | --- |
-| D-N7 | **La chiave dell'import è una sola per tutte le origini?** D-N5 lega il codice del gestionale di origine alla riga di ZeroErp, con l'azienda facoltativa. I due documenti di aprile hanno ciascuno una forma sua per il codice del fornitore | (a) una tabella sola: l'origine (il gestionale del cliente, un fornitore) è un dato della riga, e i flussi dei fornitori la useranno quando partono; (b) la tabella di D-N5 nasce per il negozio, e i flussi dei fornitori tengono la loro | **(a)**: è la stessa regola, e scritta due volte andrebbe tenuta allineata in due posti. Costa pensare ora la colonna dell'origine. ⚠️ Non verificato: se la tabella va scritta con la grammatica della [sorgente polimorfa](../../guide/sorgente-polimorfa.md), come chiede la nota del 2026-11-08 in `sviluppo-listini-da-flussi` §2.3. Si legge all'apertura del lotto |
-| D-N8 | **L'import passa da anteprima e conferma?** Il §1 registra che una tabella di appoggio non c'è; il §6 prevede la sola tabella della chiave | (a) caricamento → anteprima → conferma → applicazione, come `sviluppo-listini-da-flussi` §4: il file non tocca le tabelle finché un operatore non conferma; (b) scrittura diretta, ripetibile grazie alla chiave di D-N5 | **(a)**: delle quattro domande di `integrazione-con-sistemi-esterni`, un'estrazione Excel non ha uno schema rigido, e al primo carico i suoi codici non sono ancora noti. ⚠️ È più lavoro di (b), e sposta in avanti il lotto dell'import |
+| D-N7 | **La chiave dell'import è una sola per tutte le origini?** D-N5 lega il codice del gestionale di origine alla riga di ZeroErp, con l'azienda facoltativa. I due documenti di aprile hanno ciascuno una forma sua per il codice del fornitore | (a) una tabella sola: l'origine (il gestionale del cliente, un fornitore) è un dato della riga, e i flussi dei fornitori la useranno quando partono; (b) la tabella di D-N5 nasce per il negozio, e i flussi dei fornitori tengono la loro | ✅ **Tid, 2026-12-27: (a), una tabella sola.** È la stessa regola, e scritta due volte andrebbe tenuta allineata in due posti. Costa pensare ora la colonna dell'origine. ⚠️ Non verificato: se la tabella va scritta con la grammatica della [sorgente polimorfa](../../guide/sorgente-polimorfa.md), come chiede la nota del 2026-11-08 in `sviluppo-listini-da-flussi` §2.3. Si legge all'apertura del lotto |
+| D-N8 | **L'import passa da anteprima e conferma?** Il §1 registra che una tabella di appoggio non c'è; il §6 prevede la sola tabella della chiave | (a) caricamento → anteprima → conferma → applicazione, come `sviluppo-listini-da-flussi` §4: il file non tocca le tabelle finché un operatore non conferma; (b) scrittura diretta, ripetibile grazie alla chiave di D-N5 | ✅ **Tid, 2026-12-27: (a), l'import passa da anteprima e conferma.** Il file non tocca le tabelle finché un operatore non conferma. È più lavoro di (b) e sposta in avanti il lotto dell'import: scelto sapendolo |
 
-Qualunque sia la risposta, i tre documenti di aprile si aggiornano nello stesso giro in cui Tid decide.
+D-N7 è riportata in `sviluppo-listini-da-flussi` e in `listini-fornitori`, D-N8 in
+`sviluppo-listini-da-flussi` e in `integrazione-con-sistemi-esterni` (2026-12-27).
 
 ## 8. Le guide
 
@@ -265,6 +291,146 @@ Verificate il 2026-12-27.
 
 Le altre guide che nominano gli oggetti del negozio (`scripts/guide_coinvolte.py` ne restituisce ventisei) si
 leggono all'apertura di ciascun lotto.
+
+## 9. La rilettura critica del 2026-12-27: sette decisioni prese
+
+> **Chi scrive:** sessione DB, 2026-12-27, su richiesta di Tid («analisi critica»). Ogni punto è riletto contro
+> le decisioni già prese e verificato sulle guide e sulla doc del DB. I punti che la rilettura ha fatto cadere
+> non sono qui.
+
+### 9.1 Il conto del negozio — D-N9, decisa
+
+**Il fatto.** Il prezzo non è del cliente: è del suo **conto di fatturazione**. La categoria commerciale sta sul
+conto, il contratto è del conto, e il resolver chiede anche l'utility
+([gestione-listini](../../guide/gestione-listini.md) §1, §2.2, §2.3). Un conto è la coppia (istanza, utility): un
+cliente ha più conti perché ha **più utility** (gas, energia, «Base» per il commercio), e la veste `CLIENTE` li
+vede tutti (`script.fn_get_identita_ba_perimetro`). S-1 chiedeva una porta che «ricava il conto dalla veste»: la
+veste dà i conti, e serve l'utility per dire quale.
+
+✅ **Deciso da Tid, 2026-12-27.**
+
+1. **Il conto del negozio lo trova il sistema, dall'utility.** Il negozio mostra e prezza per una utility, e il
+   conto è quello che il cliente ha per quella utility con l'azienda della veste. Resta vero il divieto di S-1:
+   nessun conto arriva dalla richiesta.
+2. **Se il cliente ha più utility, l'utility si seleziona.** Si seleziona l'utility, cioè che cosa si compra: non
+   il conto e non la condizione commerciale. Il conto ne discende.
+3. **Un cliente è legato a una sola istanza per ogni utility**, quindi data l'utility il conto è uno solo.
+
+⛔ **Scartato da Tid, da non riproporre: il cliente sceglie il conto con cui compra.** Era la prima forma di
+questa domanda, ed era posta male: parlava di «più conti» senza dire che differiscono per l'utility. Scartato
+anche il **listino unico del negozio**: toglie il prezzo del cliente, da cui il caso è partito.
+
+**Che cosa regge il punto 3 nella struttura, e dove non lo regge.** Per le utility senza punto di fornitura (il
+commercio: istanza fittizia) lo garantisce il database: un secondo cliente con lo stesso soggetto, lo stesso
+servizio e la stessa azienda è rifiutato, `E_CLIENTE_STESSA_CHIAVE`
+([gestione-delle-istanze-utility](../../guide/gestione-delle-istanze-utility.md), «Un cliente manuale per
+soggetto, servizio e azienda»). Per le utility col punto di fornitura (`richiede_pdp`: gas, energia, idrico) lo
+stesso soggetto può avere due forniture, e quindi due conti della stessa utility. Il brief del primo lotto dice
+una delle due cose: o il negozio vale per le sole utility senza punto di fornitura, e allora il punto 3 è una
+garanzia; oppure dice che cosa fa la porta del prezzo davanti a due conti. Il ripiego che non chiede regole
+nuove è quello di D-N3: il catalogo senza prezzi, e il cliente li chiede.
+
+⚠️ Da dire nel brief del primo lotto, non verificato qui: **chi** seleziona l'utility (il cliente all'ingresso,
+come sceglie «per chi» entra, oppure l'azienda che apre il negozio su una utility) e dove sta scritto quali
+utility dell'azienda hanno un negozio. Un vicino da guardare: l'utility che l'azienda tiene aperta
+all'iscrizione ([architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §8.2).
+
+### 9.2 Le altre tre decisioni prese
+
+Sono D-N7, D-N10 e D-N11, nella tabella del §2. Che cosa ne segue:
+
+- **D-N10** porta l'esportazione dentro il piano, da cui mancava: il §1 la segnava «non verificato se la forma
+  basta» e nessuna fase la riprendeva. Oggi è l'export generico delle liste, che del segno «da verificare» non sa
+  niente. Per tornare al gestionale di origine deve anche portare **i suoi codici**, cioè leggere la tabella di
+  D-N5. Va nel lotto del freno (§0, fase 4).
+- **D-N11**: il valore `SHOP` esiste già nel tipo `config.canale_origine`, e resta un dato, non un confine
+  ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §3.6).
+
+### 9.3 D-N12 e D-N13, decise
+
+✅ **Approvate da Tid il 2026-12-27**, come proposte dalla sessione DB lo stesso giorno. Qui il ragionamento e
+le strade scartate, da non riprovare.
+
+**Che cosa c'è già, per tutte e due.** Il resolver ha tre stadi chiusi, e ogni stadio dà al massimo una risposta
+([gestione-listini](../../guide/gestione-listini.md) §3): la promo; il **contratto** del conto; la **categoria**
+del conto, che dalla matrice porta a un listino con una variazione facoltativa. Accanto c'è il **prezzo a mano**:
+su ogni documento un operatore che ha l'azione `prezzo_override_manuale` scrive un prezzo, che resta con origine
+`MANUALE` e passa dai limiti di sconto e maggiorazione (§6 della stessa guida). Nessuna delle due decisioni
+aggiunge uno stadio o una tabella di prezzi.
+
+#### D-N12 — Dove finisce il prezzo che il gestionale di origine dà a un cliente
+
+**Deciso: il listino del gestionale diventa un listino, e il cliente ci arriva dalla categoria del suo conto.**
+
+| Che cosa arriva dal gestionale | Dove va in ZeroErp | Perché |
+| --- | --- | --- |
+| Un listino con nome (il «listino 2», il «listino rivenditori») | un **listino**; ogni carico confermato è una **versione** nuova | le versioni ci sono già, e l'anteprima di D-N8 è il confronto fra la versione in vigore e quella in arrivo |
+| «Questo cliente ha il listino 2» | la **categoria** del conto del negozio, che la matrice lega a quel listino | è lo stadio 2 del resolver: nessun documento per cliente, si ricarica quante volte si vuole |
+| Uno sconto uguale per un gruppo di clienti | la **variazione** della riga di matrice di quella categoria | c'è già, firmata, in percentuale o a valore |
+| Un prezzo **solo di quel cliente** su un articolo, o uno sconto solo suo | un **contratto**, scritto da un operatore | è lo stadio 1, ed è l'unico posto del modello per una condizione individuale. L'import **non** lo scrive: l'anteprima elenca queste righe come «da contratto» e non le applica |
+
+Perché l'import non scrive i contratti. Il contratto è un documento: si attiva solo con «Emetti» e col suo PDF,
+da attivo non si modifica, e per cambiare un prezzo si cessa e se ne apre uno nuovo
+([gestione-contratti](../../guide/gestione-contratti.md) §3.1, §3.2). Un carico che lo riscrive a ogni giro
+produrrebbe una catena di contratti numerati per cliente, per condizioni che nessuno ha firmato qui.
+
+Scartata: **una categoria per cliente con un listino dedicato**. Non chiede codice, ma piega la categoria, che è
+la politica commerciale di un gruppo e decide anche chi partecipa alle promo, a fare da contratto.
+
+⚠️ Il costo, detto chiaro: se nel gestionale di origine i prezzi individuali sono la regola e non l'eccezione, i
+contratti a mano non reggono. Allora serve un lotto in più, il contratto che nasce dall'import, ed è una
+decisione a sé: un cambio al ciclo di vita del contratto, non un dettaglio del carico.
+
+#### D-N13 — Dove si scrive il prezzo dato in risposta a una richiesta del cliente
+
+**Deciso: sulla riga del carrello, come prezzo a mano dell'operatore.**
+
+1. L'articolo senza prezzo entra nel carrello come riga **in attesa del prezzo** (è ciò che D-N3 chiede, e il
+   motivo per cui il §5 scarta il carrello come ordine in bozza).
+2. Un operatore risponde scrivendo il prezzo **su quella riga**, con una scadenza. Gli serve la stessa azione del
+   prezzo a mano, `prezzo_override_manuale`, e valgono gli stessi limiti.
+3. Il cliente vede il prezzo e conferma il carrello. Il verbo prende, riga per riga, il prezzo del resolver o,
+   dove il resolver non ne dà, la risposta ancora valida; sulla riga dell'ordine quella arriva con origine
+   `MANUALE`, come un prezzo scritto a mano da un operatore.
+4. Con una riga in attesa, o con una risposta scaduta, il carrello non si conferma: lo ferma il verbo.
+
+La risposta vale **per quell'acquisto**. Chi vuole dare a quel cliente un prezzo che resta usa gli strumenti che
+ci sono: mette l'articolo nel listino, e vale per tutta la categoria, oppure apre un contratto. Da quel momento
+il resolver lo trova, e la richiesta non serve più.
+
+Scartate:
+
+- **Rispondere con un preventivo**, che il cliente accetta e da cui nasce l'ordine. È il documento giusto per
+  «un prezzo offerto in attesa di risposta», ma apre una seconda strada verso l'ordine oltre al carrello (contro
+  D-N4), spezza in due ordini il carrello che ha righe col prezzo e righe senza, e chiede di aprire i preventivi
+  ai clienti: oggi hanno la sola policy dell'operatore.
+- **Riusare l'approvazione del prezzo fra operatori** (gestione-listini §6.2): vive su una riga di documento, e
+  il carrello non è un documento.
+- **Scrivere la risposta nel listino o in un contratto in automatico**: una risposta data a un cliente
+  diventerebbe il prezzo di tutta la categoria, oppure un contratto che nessuno ha deciso di aprire.
+
+⚠️ Non verificato: i limiti di sconto e maggiorazione oggi li controlla il servizio del backend rispetto al
+prezzo suggerito dal resolver, e qui un prezzo suggerito non c'è. Come si applicano a una risposta è da dire nel
+brief del lotto.
+
+### 9.4 Righe per i brief dei lotti
+
+- **Primo lotto, «vendibile».** L'articolo porta già `attivo`, `obsoleto_dal` e `is_solo_componente`: un articolo
+  spento, obsoleto o solo componente non va in vetrina anche col sì di D-N2. Il brief dice come i segni si
+  combinano.
+- **Primo lotto, i «non verificato» del §4.** Due reggono S-1 e il §5 (il resolver eseguito da una sessione
+  cliente; il guard del perimetro dell'emittente all'inserimento sotto una veste cliente): si provano prima di
+  scrivere il brief, non dopo.
+- **Lotto del carrello, «dal suo carrello».** È una delle tre condizioni dell'eccezione del §5. La policy degli
+  ordini del cliente (`rls_ordini_cliente_ownership`) filtra per conto e non per stato: il cliente vede anche le
+  bozze che un operatore gli prepara. Il brief dice da che cosa il verbo di stato riconosce il carrello, e porta
+  un test: il cliente che chiama `vendite.fn_cambia_stato_ordine` su una bozza dell'operatore è rifiutato. Una
+  strada da guardare, non verificata: il carrello come sorgente dell'ordine
+  ([sorgente polimorfa](../../guide/sorgente-polimorfa.md)).
+- **Lotto del carrello, il prezzo.** Il guard della conferma non pone vincoli sul prezzo
+  (`vendite.trgfn_ordini_guard_transizione`, regola 2): che ogni riga arrivi col prezzo risolto lo garantisce il
+  solo verbo del carrello, come dice il §4.
+
 
 ---
 {% include-markdown "signature-core.md" %}

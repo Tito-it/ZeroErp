@@ -13,8 +13,8 @@
 >   coerenti con la decisione D-N4. La **nota dello scenario 3** sull'approvazione sopra una soglia è superata:
 >   l'ordine nato dal carrello nasce confermato e nessun operatore lo approva. I nomi di tabelle e stati negli
 >   esempi (`vendite.ordine`, `DA_APPROVARE`) sono d'esempio, non quelli del database;
-> - le **quattro domande** di «Come decidere in pratica» sono il criterio di una decisione aperta di là (D-N8,
->   §7, di Tid): se l'import delle estrazioni Excel del negozio passa da anteprima e conferma.
+> - le **quattro domande** di «Come decidere in pratica» sono il criterio di una decisione presa di là (D-N8,
+>   §7; Tid, 2026-12-27): l'import delle estrazioni Excel del negozio **passa** da anteprima e conferma.
 
 ---
 

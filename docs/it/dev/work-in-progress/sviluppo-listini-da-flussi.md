@@ -9,10 +9,12 @@
 > [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) decide, per l'import dal gestionale
 > di un cliente, una tabella che lega il codice di origine alla riga di ZeroErp, con l'azienda facoltativa
 > (D-N5). È la risposta alla domanda che il §5 qui lascia aperta («mapping `external_key` → PK interna»), ma
-> per un'altra origine. Due decisioni di Tid sono aperte di là (§7): **D-N7**, se quella tabella è la chiave
-> unica anche per i flussi dei fornitori; **D-N8**, se l'import del negozio passa dal percorso del §4 di
-> questo documento (caricamento, anteprima, conferma, applicazione). Niente qui è costruito: chi riprende
-> questo documento parte da quelle due risposte.
+> per un'altra origine. **Deciso da Tid il 2026-12-27 (D-N7): quella tabella è la chiave unica anche per i
+> flussi dei fornitori**, con l'origine del codice come dato della riga. La `external_key` del §2.3 e la
+> domanda del §5 si rileggono così: la chiave esterna non vive sulle righe del flusso, sta in quella tabella.
+> **Deciso lo stesso giorno (D-N8): l'import del negozio passa dal percorso del §4 di questo documento**
+> (caricamento, anteprima, conferma, applicazione). Il primo a costruirlo è quindi il lotto dell'import del
+> negozio, e i flussi dei fornitori lo trovano fatto. Niente qui è costruito.
 >
 > Questo documento raccoglie il problema emerso durante la chiusura F3
 > dello sprint v5: le promo (e in generale i listini, gli articoli,

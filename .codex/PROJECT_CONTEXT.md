@@ -231,9 +231,12 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
-  non costruito. Aspetta il via di Tid al primo lotto, il catalogo col prezzo del cliente. Aperte due decisioni
-  di Tid sull'import (D-N7, D-N8, §7), che toccano anche `sviluppo-listini-da-flussi` e `listini-fornitori`:
-  non fermano il primo lotto.
+  non costruito. Dopo la rilettura critica (§9) Tid decide D-N7 (una tabella sola per i codici esterni, anche
+  per i flussi dei fornitori), D-N8 (l'import passa da anteprima e conferma), D-N9 (il conto del negozio lo trova
+  il sistema dall'utility), D-N10, D-N11, D-N12 (i listini del gestionale diventano listini, il cliente ci
+  arriva dalla categoria del conto) e D-N13 (la risposta alla richiesta del prezzo sta sulla riga del
+  carrello). Le decisioni sono tutte prese: riparte Tid col via al primo lotto, il catalogo col prezzo del
+  cliente.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano
