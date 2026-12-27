@@ -8,7 +8,7 @@
 > 2026-12-25 sono nell'archivio
 > [project-context-revisioni-storia.md](../docs/it/dev/work-done/2026/project-context-revisioni-storia.md).
 >
-> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, e il cantiere delle azioni dei documenti di vendita, che aspetta il via di Tid, sono in `brief-db-be-capability-documenti-vendita`.
+> Ultima revisione: 2026-12-27, alla chiusura della revisione dello schema `script` (`work-done/2026/brief-db-revisione-script.md`): le due richieste al BE/FE, fatte lo stesso giorno, e il cantiere delle azioni dei documenti di vendita, deciso e rimandato ai documenti d'acquisto, sono in `brief-db-be-capability-documenti-vendita`.
 
 ## Identità del Progetto
 
@@ -206,7 +206,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 - 📝 **Le azioni dei documenti di vendita: un contratto solo** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
   le due richieste al BE/FE (la ristampa del lotto inviato, la consultazione degli errori) sono fatte. Il cantiere sulle otto
-  funzioni aspetta il via di Tid.
+  funzioni è deciso (Tid, 2026-12-27) e parte con le azioni dei documenti d'acquisto: prima il building block, poi quelle.
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
 
