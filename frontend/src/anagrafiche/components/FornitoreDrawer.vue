@@ -37,6 +37,7 @@ const { execute, loading, campiErrati } = useApiHandler()
 // Le proposte del form hanno il loro handler: non accendono il `loading` del Salva.
 const { execute: executeProposti } = useApiHandler()
 const propostiFv = useFetchVersion()
+const dettaglioFv = useFetchVersion()
 // ⭐ La nascita del ruolo (soggetto scelto, contatto e indirizzo inline, il
 //    picker degli indirizzi che segue la natura del soggetto) e' del BB
 //    `useNascitaRuolo` (D-BE-T13-1, 2026-11-30), comune a vettore e PSP.
@@ -120,11 +121,20 @@ const voceRegimeCorrente = computed(() => voceDalDettaglio(detail.value, VOCE_RE
 // modifica (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile,
 // e col solo `visible` il dettaglio non si rileggeva (codice e stato assenti,
 // form ancora quello della creazione).
+// ⚠️ Da una scheda all'altra (/verifica 2026-12-27): il form si svuota PRIMA
+//    della lettura e una risposta in ritardo si scarta (`useFetchVersion`).
+//    Senza, chiusa la scheda di A e aperta quella di B, i dati di A restavano
+//    a video (o ci tornavano) e il Salva li scriveva su B. Finche' il
+//    dettaglio non c'e' il Salva e' spento; se non si legge, l'errore va in toast.
 watch([() => props.visible, () => props.mode, () => props.fornitoreId], async ([val]) => {
+  const v = dettaglioFv.tag()
   if (!val) return
   if (!codiceField.loaded.value) codiceField.load()
   if (isEdit.value && props.fornitoreId) {
-    const d = await store.fetchDetail(props.fornitoreId)
+    resetForm()
+    fissa()
+    const d = await execute(() => store.fetchDetail(props.fornitoreId))
+    if (!dettaglioFv.isCurrent(v) || !d) return
     detail.value = d
     populateFormFromDetail(d)
   } else {
@@ -209,7 +219,8 @@ async function onSave() {
 
 const canSave = computed(() =>
   isEdit.value
-    || (!!soggettoSelezionato.value && !nascita.motivoPermesso.value && !nascita.senzaAzienda.value))
+    ? !!detail.value
+    : (!!soggettoSelezionato.value && !nascita.motivoPermesso.value && !nascita.senzaAzienda.value))
 
 </script>
 

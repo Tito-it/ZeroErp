@@ -4,23 +4,26 @@
 >
 > **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-27
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, chiuso
 
-**Riparte: Tid**, col collaudo a video (§3). §1 e §2 sono scritti e provati (§4); il lavoro è da committare.
+**Nessuno: il brief è chiuso e archiviato il 2026-12-27.** Il giro è collaudato a video (Tid) e committato, le suite intere sono girate.
+
+**Il residuo:** l'indirizzo del cliente nella ricerca universale (§4.3, classe C) è nel
+[registro dei residui](../../work-in-progress/registro-residui-aperti.md), e aspetta una decisione di Tid.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ BE/FE | Il fornitore: la colonna dell'azienda nella ricerca, i test che si saltano (2026-12-27) | §1, §4 | — |
 | 2 | ✅ BE/FE | Il cliente: l'avviso sull'indirizzo e la scelta «solo per questa / per tutte» (2026-12-27) | §2, §4 | — |
-| 3 | Tid | Collaudo a video | §3 | — |
-| 4 | BE/FE | La suite intera e l'archiviazione | — | 3 |
+| 3 | ✅ Tid | Collaudo a video (2026-12-27); i difetti trovati lì sono corretti (§4.2) | §3 | — |
+| 4 | ✅ | La suite intera (vitest dal BE/FE, Django da Tid) e l'archiviazione (2026-12-27) | — | — |
 
-**Decisioni aperte di Tid:** una, l'indirizzo del cliente nella ricerca universale (§4.3).
+**Decisioni aperte di Tid:** nessuna qui; una nel registro dei residui.
 
-> **Origine:** il residuo di [brief-db-fornitore-per-azienda](../work-done/2026/brief-db-fornitore-per-azienda.md), chiuso il 2026-12-27 (§10.5). Le due parti
+> **Origine:** il residuo di [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md), chiuso il 2026-12-27 (§10.5). Le due parti
 > sono indipendenti: stanno insieme perché nascono dallo stesso giro DB.
 >
-> **Brief vicini verificati:** [clienti-temi-aperti](clienti-temi-aperti.md) (subentro, disdetta, conto padre: stesso drawer, altri
+> **Brief vicini verificati:** [clienti-temi-aperti](../../work-in-progress/clienti-temi-aperti.md) (subentro, disdetta, conto padre: stesso drawer, altri
 > comportamenti, non iniziato).
 >
 > **Guide verificate:** `gestione-degli-indirizzi` e `generazione-cliente` descrivono già la regola del §2; `configurazione-liste`
@@ -30,8 +33,8 @@
 
 * [x] §1, il fornitore (2026-12-27)
 * [x] §2, il cliente (2026-12-27)
-* [ ] §3, il collaudo a video
-* [ ] la suite intera e l'archiviazione
+* [x] §3, il collaudo a video (Tid, 2026-12-27)
+* [x] la suite intera e l'archiviazione (2026-12-27)
 
 ## 1. Il fornitore
 
@@ -49,7 +52,7 @@
 nuova. L'interfaccia avvisa che ce ne sono altre e chiede se vale per tutte. Tutto resta **dentro la stessa azienda**. Il DB lo fa già: finché
 il video non chiede, vale «solo per questa».
 
-* **Il drawer del cliente, l'avviso** (D-F-7, [§10.4](../work-done/2026/brief-db-fornitore-per-azienda.md)): alla scelta di un soggetto che è già cliente, il form dell'indirizzo dice quali
+* **Il drawer del cliente, l'avviso** (D-F-7, [§10.4](brief-db-fornitore-per-azienda.md)): alla scelta di un soggetto che è già cliente, il form dell'indirizzo dice quali
   altre utility ha **con l'azienda su cui si lavora** e chiede «solo per questa» (predefinito) o «per tutte». «Per tutte» manda
   `tutte_le_forniture: true` nell'elemento di `indirizzi` di `POST` del cliente (`indirizzo_per_madre` la lascia già passare). Le utility
   le dà già il ramo `CL` di `script.fn_get_search_detail`, ma le sue righe **non dicono l'azienda**: a un operatore bastano, perché vede
@@ -57,7 +60,7 @@ il video non chiede, vale «solo per questa».
   account, come fa già l'elenco dei clienti (`clienti_repository.py`). Chiuso lo dice `stato_codice_interno` (`CH`, `CM`, `CW`, `CF`), non
   `data_chiusura`. Se le altre forniture sono solo di un'altra azienda, nessuna domanda.
 * `E_INDIRIZZO_RUOLO_TIPO_GIA_PRESENTE` può ora arrivare anche dalla creazione del cliente, su un'istanza esistente che ha un altro
-  indirizzo o un altro cliente non chiuso (D-F-8, [§10.8](../work-done/2026/brief-db-fornitore-per-azienda.md)): si passa con `tutte_le_forniture` o con un'istanza nuova.
+  indirizzo o un altro cliente non chiuso (D-F-8, [§10.8](brief-db-fornitore-per-azienda.md)): si passa con `tutte_le_forniture` o con un'istanza nuova.
 * **Censisci i lettori** degli indirizzi del cliente che leggono il solo indirizzo del ruolo senza passare dalla fornitura.
 
 ## 3. Le prove
@@ -104,6 +107,15 @@ gli emittenti», dove il cliente non si crea.
   la fotografia, e il form appena salvato risultava modificato finché il dettaglio non arrivava (per sempre, se la lettura falliva).
   Ora in modifica la scelta non si tocca (`ClienteDrawer.spec`, prova 17).
 
+* **Dal collaudo a video (Tid, 2026-12-27), un difetto corretto:** da una scheda in modifica a «Nuovo», la ricerca del soggetto si
+  rimontava già aperta e non leggeva la config del ruolo: ogni soggetto spento, senza un motivo. Valeva per tutti i drawer che nascono
+  da un soggetto, dal 2026-11-30. Ora `SoggettoResolver` la legge anche al montaggio (`SoggettoResolver.spec`, prova 10).
+
+* **Il controllo sugli altri drawer (chiesto da Tid, 2026-12-27), un difetto corretto (classe A):** fornitore, vettore, PSP, reseller,
+  operatore ed emittente, in modifica, non svuotavano la scheda di prima e accettavano una risposta in ritardo. Chiusa la scheda di A e
+  aperta quella di B, i dati di A potevano restare a video e finire salvati su B. Ora il form si svuota prima della lettura, la risposta
+  vecchia si scarta (`useFetchVersion`) e il Salva aspetta il dettaglio. Se non si legge, l'errore va in toast, anche per il cliente.
+
 ### 4.3 Il censimento dei lettori
 
 | Lettore | Esito |
@@ -113,6 +125,8 @@ gli emittenti», dove il cliente non si crea.
 | Badge del cliente nuovo (`SoggettoPreviewBadges`, anteprima) | **non ne dipende**: mostra il ruolo, la fornitura non c'è ancora |
 | Fornitore: scheda e nascita | **non ne dipende**: nessuno pretende la fatturazione, la lista scende sul soggetto |
 | `script.fn_get_search_detail`, ramo `CL` [DB] | **da decidere**: mostra l'indirizzo fisico dell'istanza, poi quello del ruolo. Un indirizzo scritto sulla sola fornitura (residenza, domicilio fiscale) non si vede |
+
+⚠️ Passato al registro dei residui alla chiusura (2026-12-27).
 
 **Per Tid:** l'ultimo punto è di sola lettura (classe C). Si aggiunge la fornitura alla ricerca, al prossimo giro DB che tocca la
 funzione, oppure si lascia com'è?

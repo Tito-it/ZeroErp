@@ -90,11 +90,16 @@ export const useOperatoriStore = defineStore('amm-operatori', () => {
     change_scope_reason: null,
   })
 
+  // ⚠️ L'ultimo operatore CHIESTO: la risposta di uno lasciato, in ritardo, non
+  //    copre quello a video. Per id e non per chiamata: il drawer e il tab dei
+  //    permessi possono chiedere lo stesso operatore insieme.
+  let dettaglioChiesto = null
   async function fetchDetail(authUserId) {
+    dettaglioChiesto = authUserId
     loadingDetail.value = true
     try {
       const res = await getOperatore(authUserId)
-      currentOperatore.value = res.data.data
+      if (dettaglioChiesto === authUserId) currentOperatore.value = res.data.data
     } finally {
       loadingDetail.value = false
     }
@@ -185,9 +190,11 @@ export const useOperatoriStore = defineStore('amm-operatori', () => {
   }
 
   // --- Emittenti scope (Fase 2 multi-face: scope dichiarativo) ---
+  let scopeChiesto = null
   async function fetchEmittentiScope(authUserId) {
+    scopeChiesto = authUserId
     const res = await getEmittentiScope(authUserId)
-    emittentiScope.value = res.data.data
+    if (scopeChiesto === authUserId) emittentiScope.value = res.data.data
   }
 
   // payload: { scope_mode: 'GLOBAL'|'SINGLE', emittenti_ids?: number[] }
