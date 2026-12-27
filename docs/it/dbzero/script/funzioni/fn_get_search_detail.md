@@ -149,16 +149,19 @@ BEGIN
 
   WHEN 'FO' THEN
     -- anagrafiche.fornitori: la stessa tabella che il catalogo da'
-    -- come entita_esistenza di FO.
+    -- come entita_esistenza di FO. Una riga per azienda: l'azienda
+    -- distingue le righe dello stesso soggetto.
     SELECT jsonb_build_object(
       'tipo_ruolo', v_tipo_ruolo_codice,
-      'righe', COALESCE(jsonb_agg(row_detail), '[]'::jsonb)
+      'righe', COALESCE(jsonb_agg(row_detail ORDER BY row_detail->>'emittente_ragione_sociale', row_detail->>'codice'), '[]'::jsonb)
     ) INTO v_result
     FROM (
       SELECT jsonb_build_object(
         'fornitore_id',        f.id,
         'soggetto_ruolo_id',   f.soggetto_ruolo_id,
         'codice',              f.codice,
+        'emittente_soggetto_ruolo_id', f.emittente_soggetto_ruolo_id,
+        'emittente_ragione_sociale',   s_ef.ragione_sociale_completa,
         'attivo',              f.attivo,
         'stato_descrizione',   CASE WHEN f.attivo THEN 'ATTIVO' ELSE 'INATTIVO' END,
         'indirizzo',           COALESCE(v_indirizzo, ''),
@@ -166,6 +169,8 @@ BEGIN
       ) AS row_detail
       FROM anagrafiche.soggetti_ruoli sr
         JOIN anagrafiche.fornitori f ON f.soggetto_ruolo_id = sr.id
+        JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = f.emittente_soggetto_ruolo_id
+        JOIN anagrafiche.soggetti s_ef ON s_ef.id = sr_ef.soggetto_id
       WHERE sr.soggetto_id = p_soggetto_id
         AND sr.tipo_ruolo_id = p_tipo_ruolo_id
     ) sub;
@@ -196,7 +201,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_search_detail(p_soggetto_id uuid, p_tipo_ruolo_id integer, p_utility_id integer)
-IS 'Dettaglio della ricerca universale per tipo ruolo: la forma delle righe la da'' il codice_interno del ruolo. NULL = «non c''e''»: il soggetto non esiste, non ha quel ruolo, o non risulta a chi guarda secondo script.fn_predicato_soggetto_ruolo_visibile, la stessa regola della lista senza il filtro utility. Lo stato dell''entita'' non conta: cliente chiuso e fornitore disattivato si aprono. Il backend risponde 404 E_SEARCH_NOT_FOUND; inesistente e fuori perimetro escono uguali, di proposito. Quando il soggetto c''e'' rende {tipo_ruolo, righe}: righe vuota vuol dire che il filtro p_utility_id non ne trova. L''indirizzo e'' il primo che script.fn_trova_indirizzo trova fra residenza, sede legale e domicilio fiscale, con la sede operativa davanti per il fornitore; per il cliente vince l''indirizzo della fornitura, se c''e''. Tipo ruolo NULL o <= 0 E_PARAMETRO_INVALIDO, inesistente E_TIPO_RUOLO_NON_TROVATO, non ricercabile E_TIPO_RUOLO_NON_RICERCABILE. Ramo CL: utility_codice_interno e stato_codice_interno per la logica, utility_codice per il display, stato_macro = stati_cliente.codice. STABLE, SECURITY INVOKER: la RLS vale con l''identita'' di chi chiama.';
+IS 'Dettaglio della ricerca universale per tipo ruolo: la forma delle righe la da'' il codice_interno del ruolo. NULL = «non c''e''»: il soggetto non esiste, non ha quel ruolo, o non risulta a chi guarda secondo script.fn_predicato_soggetto_ruolo_visibile, la stessa regola della lista senza il filtro utility. Lo stato dell''entita'' non conta: cliente chiuso e fornitore disattivato si aprono. Il backend risponde 404 E_SEARCH_NOT_FOUND; inesistente e fuori perimetro escono uguali, di proposito. Quando il soggetto c''e'' rende {tipo_ruolo, righe}: righe vuota vuol dire che il filtro p_utility_id non ne trova. L''indirizzo e'' il primo che script.fn_trova_indirizzo trova fra residenza, sede legale e domicilio fiscale, con la sede operativa davanti per il fornitore; per il cliente vince l''indirizzo della fornitura, se c''e''. Tipo ruolo NULL o <= 0 E_PARAMETRO_INVALIDO, inesistente E_TIPO_RUOLO_NON_TROVATO, non ricercabile E_TIPO_RUOLO_NON_RICERCABILE. Ramo CL: utility_codice_interno e stato_codice_interno per la logica, utility_codice per il display, stato_macro = stati_cliente.codice. Ramo FO: una riga per azienda, con emittente_soggetto_ruolo_id ed emittente_ragione_sociale, in ordine di azienda e codice. STABLE, SECURITY INVOKER: la RLS vale con l''identita'' di chi chiama.';
 ```
 
 </div>

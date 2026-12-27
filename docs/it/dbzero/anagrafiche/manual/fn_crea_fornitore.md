@@ -57,16 +57,16 @@ restano i campi del fornitore, il ruolo `FO` e lo stato iniziale.
 
 * **Il ruolo**: se il soggetto ha già il ruolo fornitore, lo riusa; altrimenti lo crea.
 * **Il contatto**: facoltativo. Se c'è, valgono le regole del contatto (nominativo e tipo obbligatori).
-* **Gli indirizzi**: un elenco, anche vuoto. Basta il primo: gli altri tipi obbligatori per un fornitore si copiano
-  da lui. La sede legale sul ruolo è facoltativa: l'indirizzo fiscale sta sul soggetto, e un privato fornitore non ne
-  ha una. Se il ruolo esisteva già, i tipi che ha non si riscrivono: contatti e indirizzi sono del ruolo, comuni a
+* **Gli indirizzi**: un elenco, anche vuoto. Nessun tipo è obbligatorio per un fornitore, nemmeno la fatturazione:
+  l'indirizzo fiscale (sede legale o domicilio fiscale) sta sul soggetto, che lo ha sempre, e chi cerca un indirizzo del
+  ruolo ripiega su quello. Se l'amministratore rende obbligatorio un tipo, i mancanti si copiano dal primo. Se il ruolo esisteva già, i tipi che ha non si riscrivono: contatti e indirizzi sono del ruolo, comuni a
   tutte le aziende che comprano da quel soggetto.
 
 ---
 
 ### Quando si controlla la completezza
 
-Un fornitore senza gli indirizzi obbligatori è rifiutato **alla conferma**, non subito: il ruolo e i suoi indirizzi
+Un fornitore senza gli indirizzi che la configurazione rende obbligatori è rifiutato **alla conferma**, non subito: il ruolo e i suoi indirizzi
 nascono nella stessa transazione.
 
 ---
@@ -108,6 +108,7 @@ Contatto e indirizzi rifiutano coi codici delle loro funzioni.
 * 2026-11-21 — escono dai campi ammessi lo split payment e l'instradamento della fatturazione elettronica, passati
   al soggetto, e il regime fiscale prende il nome `regime_fiscale_rf`.
 * 2026-11-29 — i passi passano al building block comune con vettore e PSP; firma, campi ed errori invariati.
+* 2026-12-27 — l'indirizzo di fatturazione non è più obbligatorio.
 * 2026-12-27 — il fornitore nasce per l'azienda di chi lo crea; stessa firma, un rifiuto in più.
 
 ---

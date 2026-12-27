@@ -7,8 +7,8 @@
 reseller (§6.6.13): applicato da Tid lo stesso giorno, test verdi, doc auto-generata rigenerata.
 
 **Il residuo:** fornitore, venditore e distributore per azienda (D-R-27, D-R-28) passano a
-due brief aperti (divisi da Tid il 2026-12-27; lo stato di ciascuno sta nella sua testata):
-[brief-db-fornitore-per-azienda](../../work-in-progress/brief-db-fornitore-per-azienda.md) e
+due brief (divisi da Tid il 2026-12-27; il primo è chiuso lo stesso giorno):
+[brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md) e
 [brief-db-venditore-distributore-per-azienda](../../work-in-progress/brief-db-venditore-distributore-per-azienda.md).
 
 *Prima, 2026-12-21:* **ripartiva Tid**, con la PR da `dev/backend-tid` del giro BE/FE di §6.6.12 (la lista dei soggetti, passo 5-novies: fatta, provata e committata il 2026-12-21). Poi la sessione DB con l'archiviazione (passo 8), che vuole la suite intera.

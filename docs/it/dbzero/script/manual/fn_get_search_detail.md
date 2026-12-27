@@ -83,7 +83,8 @@ si vede:
   cliente (codice interno, descrizione, macro-stato), le date del rapporto e l'indirizzo. L'indirizzo è quello
   dell'istanza; se l'istanza non ne ha, quello del soggetto ruolo. Le righe sono ordinate per utility e
   stato, e il filtro per utility le restringe.
-* **Fornitore**: una riga per fornitore, cioè per azienda fra quelle che chi legge vede, con il codice, se è attivo e l'indirizzo.
+* **Fornitore**: una riga per fornitore, cioè per azienda fra quelle che chi legge vede, con l'azienda, il codice, se è attivo e
+  l'indirizzo, in ordine di azienda e codice.
 * **Ogni altro ruolo**: una riga sola col soggetto ruolo e l'indirizzo; i dati propri dell'entità (azienda,
   vettore, banca…) li dà `script.fn_get_entita_ruolo_detail`, e stanno accanto alle righe, non dentro.
 
@@ -112,6 +113,7 @@ I tre controlli sul tipo di ruolo li fa la regola unica, gli stessi della lista.
 * `db/pgtap/script/test-search-regola-unica-visibile-v1.sql`: la regola di chi si vede per cliente, fornitore e
   vettore, e che i rami cliente e fornitore leggono le tabelle che il catalogo dichiara.
 * `db/pgtap/script/test-search-scope-interno-v1.sql`: il perimetro dei clienti sotto le policy.
+* `db/pgtap/anagrafiche/test-fornitore-per-azienda-v1.sql`: le righe del fornitore, una per azienda fra quelle visibili.
 * `db/pgtap/script/test-catena-indirizzo-unica-v1.sql`: l'indirizzo mostrato per una società cliente e fornitore.
 * Backend: `backend/apps/core/tests/db/test_search_detail_non_trovato_db.py`, il 404 sul «non c'è».
 
@@ -124,6 +126,7 @@ I tre controlli sul tipo di ruolo li fa la regola unica, gli stessi della lista.
   diventa la stessa della lista, letta dal catalogo dei ruoli.
 * 2026-12-25 — l'indirizzo si cerca in un elenco di tipi. Prima si chiedeva la sola residenza, o la sede operativa per il
   fornitore, e una società usciva senza indirizzo.
+* 2026-12-27 — la riga del fornitore dice di quale azienda è.
 
 ---
 

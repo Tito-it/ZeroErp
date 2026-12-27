@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_indirizzo_elemento`
 
-> **Ultimo aggiornamento**: 24 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,7 +26,7 @@
 
 `anagrafiche.fn_indirizzo_elemento` legge un indirizzo scritto in jsonb per le madri che scrivono gli indirizzi, e lo
 restituisce col tipo risolto in `tipo_indirizzo_id`. È la grammatica comune: le singolari e le plurali del soggetto e
-del ruolo la usano tutte, quindi accettano le stesse chiavi.
+del ruolo la usano tutte, e così `anagrafiche.fn_crea_cliente`: accettano le stesse chiavi.
 
 ---
 

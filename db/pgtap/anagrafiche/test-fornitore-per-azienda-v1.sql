@@ -21,10 +21,10 @@
 --   anagrafiche.trgfn_conti_legami_guard_ruolo_acceso,
 --   script.fn_guard_azienda_di_lavoro,
 --   anagrafiche.fn_ruolo_per_azienda_visibile_a_chi_agisce.
--- ChangeSet: 20261227-20 … -35.
+-- ChangeSet: 20261227-20 … -35, -61.
 -- Brief: brief-db-fornitore-per-azienda §7.2.
 --
--- Elenco test (plan 25):
+-- Elenco test (plan 26):
 --   1) fn_crea_fornitore, dall'operatore di A e da quello di B: due fornitori
 --      sullo stesso ruolo, uno per azienda, con due codici
 --   2) gli indirizzi sono del ruolo: B, che non ne passa, usa quelli scritti da A,
@@ -41,6 +41,7 @@
 --      azienda, non quella di B
 --  10) la ricerca di A: il dettaglio ha il solo fornitore di A; per il fornitore
 --      solo di B nessun dettaglio
+--  10-bis) chi vede A e B trova le due righe, ognuna con la sua azienda
 --  11) fn_guard_fornitore_attivo sul fornitore di B, per A -> non trovato
 --  12) l'operatore di A non scrive un fornitore per B -> E_SCOPE_EMITTENTE
 --  13) la veste CLIENTE e la sessione senza veste non vedono fornitori
@@ -80,7 +81,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(25);
+SELECT plan(26);
 
 -- ============================================================
 -- Fixture
@@ -343,6 +344,17 @@ LANGUAGE sql AS $f$
 $f$;
 SELECT dbops.fn_pgtap_entra_come_super_admin('fornitore per azienda');
 SELECT set_config('app.current_emittente_id', '', false);
+SELECT results_eq(
+    $$SELECT (e ->> 'fornitore_id')::bigint, (e ->> 'emittente_soggetto_ruolo_id')::bigint,
+             e ->> 'emittente_ragione_sociale'
+        FROM jsonb_array_elements(
+                 script.fn_get_search_detail((SELECT s1 FROM _sogg),
+                     (SELECT id FROM config.tipi_ruoli WHERE codice_interno = 'FO')) -> 'righe') e
+       ORDER BY 1$$,
+    $$SELECT v.id::bigint, v.emittente_soggetto_ruolo_id::bigint, v.emittente_ragione_sociale::text
+        FROM anagrafiche.vw_fornitori_dettaglio v
+       WHERE v.id IN (pg_temp.f('FA'), pg_temp.f('FB')) ORDER BY 1$$,
+    '10-bis) chi vede A e B trova le due righe, ognuna con la sua azienda');
 SELECT pg_temp.leggi_accessi('SA');
 SELECT script.fn_pgtap_set_contesto_operatore(pg_temp.utente('A'));
 SELECT pg_temp.leggi_accessi('A');
