@@ -226,9 +226,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
-  il bollino della lista dei recuperi, il recupero con una copia già dal cliente (§6.1). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
+  da mostrare con un filtro. Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
   Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7), il BE/FE
-  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. La forma 8 della stampa e la dichiarazione nel recupero sono chiuse anche nel BE/FE. Riparte il BE, col prezzo della nota di credito (4c-2, §9.2). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Il BE/FE di quel giro è chiuso (§9.2), da provare a video. Riparte la sessione DB, col segno delle testate uscite dal lotto nella lista delle fatture (§2.1, D-RF-10). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso

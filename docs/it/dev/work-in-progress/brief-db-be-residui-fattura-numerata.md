@@ -2,30 +2,31 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27, il giro DB è applicato (§9)
 
-**Riparte: il BE**, col prezzo della nota di credito (4c-2, §9.2). La forma 8 della stampa (4e) e la dichiarazione nel recupero (6b) sono
-chiuse (2026-12-27); la 6b è da provare a video, dopo il riavvio del backend. La 3b (§3) aspetta che Tid abbia visto la lista.
+**Riparte: la sessione DB**, col segno delle testate uscite dal lotto (2a, §2.1). Il BE/FE viene dopo (2b, §2.2). La forma 8 della stampa
+(4e), la dichiarazione nel recupero (6b) e il prezzo della nota di credito (4c-2) sono chiusi (2026-12-27); la 4c-2 è
+passata da `/verifica`. Dopo il riavvio del backend la 6b e la 4c-2 sono da provare a video. Niente da committare.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | ~~1a~~ | ✅ Tid | apply di `20261226-78`, pgTAP verdi, doc rigenerata (2026-12-26) | §1.1 | — |
 | ~~1b~~ | ✅ BE/FE | `fatture_conservate` nell'esito di «escludi dal giro», e la frase (2026-12-26, non provato a video) | §1.2 | — |
-| 2 | Tid, poi DB e BE/FE | le testate sganciate dal lotto: chi le vede e chi le chiude | §2 | la decisione |
+| 2a | sessione DB, poi Tid | le testate uscite dal lotto: il segno nella vista della lista (D-RF-10) | §2.1 | — |
+| 2b | BE/FE | la lista le nasconde di norma, il filtro le mostra | §2.2 | 2a applicata |
 | ~~3a~~ | ✅ FE | il messaggio di «togli la fattura» ha il suo spec (2026-12-27) | §3 | — |
-| 3b | Tid, poi DB | il bollino multi-emittente dei recuperi: è un campo del seed, non del frontend | §3 | la lista vista su dati veri |
 | ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | — |
 | ~~4b-1~~ | ✅ Tid | apply di `20261226-89 … -94` e del CSV dei legami, pgTAP verdi, doc rigenerata (2026-12-27) | §4.7 | — |
 | ~~4b-2~~ | ✅ BE/FE | via i parametri d'importo della riga, la voce «Arrotondamento», i test (2026-12-27, non provato a video) | §4.8 | — |
 | ~~4b-3~~ | ✅ DB, Tid | il ritiro di `vendite.fn_parametri_importo_riga` e delle due colonne d'importo (D-RF-5): applicato (2026-12-27) | §4.9, §8.4, §9 | — |
 | ~~4c-1~~ | ✅ BE | D-RF-7: la spezzatura del plafond coi prezzi alti corregge il prezzo (2026-12-27) | §4.11 | — |
-| 4c-2 | ✅ DB, poi BE | il reso di una riga spezzata dal plafond: IVA e quantità di tutte le parti (applicato, 2026-12-27); resta il prezzo, nel backend | §4.11, §8.1, §9.2 | — |
+| ~~4c-2~~ | ✅ DB, BE | il reso di una riga spezzata dal plafond: IVA e quantità di tutte le parti, e il prezzo deciso dal verbo (2026-12-27, non provato a video) | §4.11, §8.1, §9.2 | — |
 | ~~4d~~ | ✅ DB, Tid | il modello standard della fattura: dentro «Arrotondamento» e «Totale a pagare», via «Sconto»: applicato (2026-12-27) | §4.10, §8.2, §9 | — |
 | ~~4e~~ | ✅ BE, Tid | la forma 8 del contesto di stampa, il riavvio e lo script delle copie (2026-12-27) | §9.2 | — |
 | ~~5~~ | ✅ sessione DB | la gara fra due sessioni vere: eseguita il 2026-12-26, nessun difetto | §5 | — |
 | ~~6a~~ | ✅ Tid | le risposte fiscali (2026-12-27) | §6 | — |
 | ~~6b~~ | ✅ DB, BE/FE | D-RF-6: il recupero con un PDF già uscito chiede la dichiarazione dell'operatore (2026-12-27, non provato a video) | §6.1, §8.3, §9.2 | — |
-| 7 | Tid | la guida dello SDI e quella dei legami della fattura | §7 | senza fretta |
+| ~~7~~ | ✅ BE | la guida dei legami della fattura e dei passaggi (2026-12-27); quella dello SDI è parte dello sviluppo SDI | §7 | — |
 
-**Decisioni aperte di Tid:** le righe 2, 3b e 7. D-RF-8 e D-RF-9 sono decise (§8).
+**Decisioni aperte di Tid:** nessuna. D-RF-8 e D-RF-9 sono in §8, D-RF-10 in §2.
 
 > **Origine:** la chiusura di
 > [brief-db-be-correzione-fattura-numerata](../work-done/2026/brief-db-be-correzione-fattura-numerata.md), che portava anche
@@ -86,17 +87,34 @@ La richiesta di partenza:
 
 ## 2. Le testate sganciate si accumulano
 
-Una bozza uscita dal lotto resta in archivio senza che nessuno la veda come tale o la chiuda (brief del recupero, §13.8). Da
-decidere chi la vede e chi la chiude. La lista delle fatture non ha un segno per lei: vorrebbe un campo in
-`vendite.vw_fatture_lista`.
+Una bozza uscita dal lotto dopo un recupero resta in archivio: vuota, senza numero, coi suoi PDF superati (brief del recupero, §13.8).
+La sua scheda lo dice in testa, ma nella lista delle fatture sembra una bozza qualunque.
 
-## 3. Due rifiniture del frontend
+**✅ D-RF-10 (Tid, 2026-12-27): si vedono, e nessuno le chiude.** Sono la traccia di un documento che può essere già uscito, non un lavoro
+da finire. La lista delle fatture le nasconde di norma e un filtro le mostra, con un segno loro. Scartato: uno stato finale con un gesto
+dell'operatore, che aggiunge uno stato e un verbo per un documento vuoto.
+
+### 2.1 La richiesta al DB
+
+* [ ] Un campo booleano in `vendite.vw_fatture_lista`, per esempio `uscita_dal_lotto`. Vero quando valgono **tutte**: senza numero, senza
+  righe, fuori da ogni lotto, e presente in `vendite.recuperi_numeri_fatture`. Una fattura recuperata e ancora nel suo lotto non lo è: si
+  rigenera.
+* [ ] La stessa regola oggi sta nel backend (`VenditeRepository.get_fattura_uscita_dal_lotto`, per l'avviso in testa alla scheda). Il campo
+  della vista è la seconda occorrenza: conviene una sede sola nel DB, letta da tutti e due.
+* [ ] Il segno è a video in una colonna della lista `vendite.fatture`, quindi nel seed di `ui.lista_colonna`.
+* [ ] Un pgTAP coi casi costruiti: uscita dal lotto; recuperata e ancora nel lotto; bozza mai recuperata.
+* [ ] La guida [fatturazione](../../guide/fatturazione.md), «La testata che la rigenerazione non ritrova».
+
+### 2.2 La richiesta al BE/FE, dopo il DB
+
+* [ ] `FattureRepository.list_fatture`: di norma le esclude; un filtro le mostra. Il conteggio e l'export seguono lo stesso filtro.
+* [ ] La lista delle fatture: il filtro e il segno, in `it.json` e `en.json`.
+* [ ] `get_fattura_uscita_dal_lotto` legge la regola dalla sede del DB.
+
+## 3. Una rifinitura del frontend
 
 * [x] (2026-12-27) Il messaggio di «togli la fattura» si compone in `useLottoAzioni.testoEliminazioneFattura`, accanto agli altri
   esiti del lotto, e lo spec ne prova i tre casi.
-* [ ] Il bollino multi-emittente della lista dei recuperi è spento: si poteva accendere dopo averla vista su dati veri. ⚠️ **È lavoro
-  DB, non del frontend**: è la colonna `multi_emittente` della riga 129 di `80_data/sql/ui/lista_definizione.csv`, e l'applicazione
-  non la può scrivere. Aspetta che Tid abbia visto la lista a video.
 
 ## 4. K-19, il ricalcolo dopo il plafond
 
@@ -481,7 +499,10 @@ conferma esplicita, non un divieto. ✅ Forma decisa da Tid il 2026-12-27.
 
 ## 7. Due guide
 
-La guida dello SDI (T-4) e quella dei legami della fattura, con la lineage: brief del recupero, §5.1.
+* [x] (2026-12-27) La guida dei legami della fattura e dei passaggi fra documenti:
+  [legami-della-fattura](../../guide/legami-della-fattura.md). In `fatturazione` resta il paragrafo breve, col rimando.
+* La guida dello SDI (T-4) si scrive con lo sviluppo dell'invio (parte dello sviluppo SDI; Tid, 2026-12-27): oggi le regole stanno in
+  `fatturazione`.
 
 ## 8. Analisi critica del giro DB, prima di scrivere (2026-12-27)
 
@@ -637,11 +658,18 @@ allo standard. Le porta alla 8 `scripts/sql/una-tantum/2026/sql-una-tantum-copie
 
 **Il prezzo della nota di credito (4c-2)**
 
-* [ ] `_GROUP_ATTIVITA_SELECT`: su una rettifica il prezzo è quello dell'**attività** (`a.prezzo_unitario`), non più il `COALESCE` sul
-  `meta` della riga. Lo decide il verbo: quello della riga se è resa per intero, il concordato se in parte. Il prezzo di una rettifica è
-  immutabile. Fino ad allora un reso intero coi prezzi corretti può sbagliare di un centesimo; niente si ferma.
-  Prima si verifica che nessun altro percorso scriva una rettifica con `fattura_riga_rettificata_id`.
-* [ ] `test_plafond_ricalcolo_db.py`, `test_la_nota_di_credito_legge_il_prezzo_concordato`: passa dal verbo, `vendite.fn_accredita_riga_reso`,
-  invece di costruire la rettifica a mano.
-* [ ] Censire i lettori di `vendite.resi_righe_accrediti` e dell'esito del verbo che contano su «una rettifica per riga di fattura del
-  reso»: una riga spezzata ne dà due.
+* [x] (2026-12-27) `_GROUP_ATTIVITA_SELECT`: su una rettifica il prezzo è quello dell'**attività** (`a.prezzo_unitario`), non più il
+  `COALESCE` sul `meta` della riga. Lo decide il verbo: quello della riga se è resa per intero, il concordato se in parte. Il campo
+  `rett_prezzo_unitario` è ritirato; sconto, IVA e periodo restano della riga rettificata.
+  Verificato: il puntatore `fattura_riga_rettificata_id` lo scrive solo `vendite.fn_accredita_riga_reso` (il batch delle commesse e la
+  porta degli oneri non lo passano), e il cambio di prezzo dal pannello della commessa si ferma sul guard della rettifica.
+* [x] (2026-12-27) `test_plafond_ricalcolo_db.py`: al posto della rettifica scritta a mano, `PlafondNotaDiCreditoDbTests` va dalla bolla alle
+  righe della nota passando dal verbo, sul database vero. 10 pezzi da 250.000, coperti 100,01: il reso intero rende ogni parte al
+  centesimo, quello di 5 pezzi esce al prezzo concordato.
+* [x] (2026-12-27) Censiti i lettori di «una rettifica per riga di fattura del reso»: nessuno da adeguare. Il servizio e il repository dei
+  resi scorrono l'elenco, l'annullo lavora sull'insieme, la quota accreditata la somma il DB, il frontend conta le righe di reso e non le
+  rettifiche. `docs/it/backend/vendite/manual/api_resi.md` dice la regola.
+
+**Guide verificate** (2026-12-27, 4c-2): `iva-risolutore-di-riga` coerente, descrive già i due prezzi e la divisione fra le parti;
+`fatturazione` era indietro, e si è aggiornata nella revisione: «La rettifica non si aggrega con nient'altro» diceva ancora che il prezzo
+si legge dalla riga rettificata. `gestione-listini` e `righe-del-documento` non parlano del prezzo di una rettifica.
