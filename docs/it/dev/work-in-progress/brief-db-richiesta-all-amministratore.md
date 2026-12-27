@@ -11,20 +11,23 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: Tid**, col collaudo a video delle pratiche; poi il DB con la fase 1. La fase 0 è chiusa.
+**Riparte: Tid**, col via al giro 1 (DB). Il piano è in §7.3, le decisioni sono prese; lo sviluppo non è iniziato.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | fase 0: i due difetti della coda, scritti e provati sullo scratch | §3 | — |
 | 2 | ✅ | `20261227-17` e `-18` applicati, pgTAP verdi, doc dello schema `pratiche` rigenerata (Tid, 2026-12-27) | §3 | — |
 | 3 | ✅ | le domande Q-RA-1 … Q-RA-4, decise come proposte (Tid, 2026-12-27) | §5 | — |
-| 4 | Tid | il collaudo a video delle pratiche | [come procedere](gestione-pratiche-come-procedere.md) §2 | — |
-| 5 | DB | fase 1: le capacità del motore | §4.1 | 4 |
-| 6 | DB | fase 2: la richiesta | §4.2 | 5 |
-| 7 | BE/FE | il pulsante, la coda dell'amministratore, la risposta, il pannello in home | §6 | 6 |
+| 4 | ✅ | la rilettura critica e le domande Q-RA-5 … Q-RA-8, decise come proposte (Tid, 2026-12-27) | §7 | — |
+| 5 | DB | giro 1: struttura, riservatezza, verbi, `bersaglio`, seed | §7.3 | il via di Tid |
+| 6 | Tid | `/verifica-db` in una sessione nuova, apply, pgTAP, doc rigenerata | §7.3 | 5 |
+| 7 | BE/FE | giro 2: endpoint, pulsante, pannello in home | §7.3 | 6 |
+| 8 | Tid | giro 3: il collaudo a video, pratiche e richiesta insieme | §7.3 | 7 |
+| 9 | Tid | l'archiviazione in `work-done/` | — | 8 |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente.
+**Decisioni aperte di Tid:** nessuna. Manca il via.
+**Da committare:** questa revisione del brief, e i rimandi nella roadmap, in `gestione-pratiche-come-procedere`, nell'analisi e in
+`.codex/PROJECT_CONTEXT.md`.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -55,6 +58,8 @@
 ---
 
 ## 0. Il piano da percorrere
+
+> ⚠️ Le fasi 1, 2 e 3 qui sotto sono superate (Tid, 2026-12-27): il piano da spuntare è in §7.3.
 
 **Fase 0 — i due difetti della coda**
 
@@ -167,6 +172,8 @@ esistente la riattivazione automatica via pgAgent, che non c'è: corrette. Se co
 
 ## 4. Le fasi che aspettano
 
+> ⚠️ Superata il 2026-12-27: i fatti corretti sono in §7.1, il piano in §7.3.
+
 Il dettaglio di ogni voce si scrive all'inizio della sua fase, dopo aver riletto gli oggetti sul catalogo. Qui c'è il perimetro.
 
 ### 4.1 Fase 1 — le capacità del motore
@@ -221,6 +228,8 @@ Tid ha accettato le quattro proposte così come sono scritte.
 
 ## 6. Richieste al BE/FE (da consegnare dopo la fase 2)
 
+> ⚠️ Superata il 2026-12-27 dal giro 2 di §7.3. Si riscrive, con firme e file, alla fine del giro 1.
+
 L'elenco è provvisorio: ogni voce prende file e righe quando il lato DB è scritto.
 
 - **Il pulsante «Chiedi all'amministratore»** accanto al rifiuto `E_MODIFICA_RISERVATA_AMMINISTRATORE`: un pezzo comune, non
@@ -232,3 +241,161 @@ L'elenco è provvisorio: ogni voce prende file e righe quando il lato DB è scri
 - **Il pannello in home**: le proprie richieste e le risposte non lette.
 - **L'approvazione prezzo** legge il richiedente dalla colonna nuova.
 - **La guida dei permessi**, §6.5 e §7.1, per la parte applicativa.
+
+---
+
+## 7. La rilettura critica (2026-12-27)
+
+Letta sul catalogo dello scratch e, in sola lettura, sul backend e sul frontend. Il modello regge; il lavoro cambia forma.
+
+### 7.1 I fatti che correggono il brief
+
+| # | Classe | Il brief dice | Che cosa risulta |
+| --- | --- | --- | --- |
+| 1 | A | chiude solo un `SUPER_ADMIN`, col verbo (§4.2) | non basta: l'app può scrivere su `pratiche.pratiche` e `pratiche.flussi`, e chi ha chiesto vede la sua richiesta. Senza una regola di scrittura può chiudersela da sé (provato, §7.4). Lettura e scrittura vogliono due regole |
+| 2 | A | la lettura ristretta copre pratica, flussi, note, giornale, sospensioni, allegati (§4.1) | mancano `calcoli_tempo`, `pratiche_sorgenti` e le sei tabelle di `storico`, che l'app può leggere: `pratiche`, `flussi`, `sospensioni`, `note_pratiche`, `note_flussi`, `pratiche_sorgenti` |
+| 3 | B | un pulsante comune accanto al rifiuto (§6) | il rifiuto non dice su quale oggetto è avvenuto: il `bersaglio` c'è solo nei guard della distinta e delle unità di misura. Il canale esiste (`bersaglio`, `error.targets`): va riempito negli altri |
+| 4 | C | la coda su più aziende è una capacità del motore (§4.1) | un operatore ha al massimo un'azienda (`uq_user_emittenti_fiscali_auth_user`): più aziende le ha solo il `SUPER_ADMIN`. Basta una lettura riservata a lui; `fn_coda_lavoro_operatore` non si tocca e la prima garanzia di §4.3 resta |
+| 5 | C | l'approvazione prezzo smette di leggere il richiedente da `meta` (§4.1, §6) | nessuno lo legge: il backend lo scrive e basta. Se la colonna la riempie il DB dall'utente di sessione, al BE resta solo da togliere la chiave |
+| 6 | C | l'accesso senza l'area `pratiche` è una capacità del motore (§4.1) | l'area la controlla il backend, non le policy: è una scelta dei nuovi endpoint |
+| 7 | C | il tipo dell'oggetto è da definire (§4.2) | il vocabolario c'è: `config.tipi_entita`, lo stesso del `bersaglio`. Ha già soggetto e articolo; mancano PSP e istanza |
+| 8 | C | la risposta e i tre esiti (§4.2) | hanno già una sede: `flussi.note_esito`, e gli esiti di ramo di `config.esiti_flussi_pratiche` su uno step `DOMINIO`, che rifiuta i verdetti generici. Lo step con `chiude_pratica` chiude la pratica da sé |
+
+Chiuso anche il dubbio dell'analisi §10.10: una veste `OPERATORE` di una persona, e quindi ogni `SUPER_ADMIN`, vuole il ruolo
+`RIS_UMANA` (`anagrafiche.trgfn_identita_digitali_guard_coerenza`).
+
+### 7.2 Le decisioni Q-RA-5 … Q-RA-8 (Tid, 2026-12-27)
+
+Accettate come proposte.
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| Q-RA-5 | Il giro DB aspetta il collaudo a video delle pratiche? | **No**: un collaudo solo, alla fine, sulle pratiche e sulla richiesta. Il rischio: un difetto del motore trovato dopo può far rifare la presa in carico, la sola funzione del motore che il giro modifica |
+| Q-RA-6 | Il motivo ricalcolato entra nel primo giro? | **No.** Coprirebbe quattro rifiuti su undici. L'amministratore apre l'oggetto, riprova e legge il motivo completo, per tutti e undici. La modifica voluta resta registrata |
+| Q-RA-7 | Una tabella di avvisi? | **No, per ora**: basta «risposta letta il» sulla richiesta. È l'unico evento di questo blocco; la tabella nasce col secondo (riassegnazione) |
+| Q-RA-8 | Chi ha chiesto può ritirare la richiesta? | **Sì**, finché lo step è da eseguire. Il brief non lo prevedeva: una richiesta superata resterebbe fra le scadute |
+
+Una conseguenza, senza domanda: chiude **qualunque** `SUPER_ADMIN`, non solo chi l'ha presa in carico. Così l'assenza di chi l'ha
+presa non la blocca, e non serve un verbo per rilasciarla.
+
+### 7.3 Il piano: un giro DB, un giro BE/FE, un collaudo
+
+Il range proposto è `20261227-40` … `-64`: i numeri si assegnano scrivendo, con `scripts/prossimo_changeset.py`.
+
+#### Giro 1 — DB, un solo apply
+
+I passi sono nell'ordine di scrittura. Ognuno si prova sullo scratch prima di passare al successivo.
+
+**Passo 1 — la struttura** (`00_schema`, `90_end`)
+
+- [ ] `pratiche.tipi_prestazione.riservata`, booleano, di base falso: è qui che si sceglie la lettura ristretta (D-AO-6)
+- [ ] `pratiche.pratiche.riservata` e `richiedente_auth_user_id`. La FK verso `django.auth_user` va in `90_end`, con `MARK_RAN`
+- [ ] `pratiche.template_flussi.profilo_richiesto`, di tipo `config.tipo_profilo_accesso`; un `CHECK` ammette il solo
+      `SUPER_ADMIN` (Q-RA-1). Vuoto: vale la regola di oggi
+- [ ] `pratiche.richieste_amministratore`, 1:1 con la pratica: tipo dell'oggetto (FK a `config.tipi_entita`) e sua chiave come
+      testo, senza FK all'oggetto (D-AO-4); codice del rifiuto, campo, modifica voluta, nota, risposta letta il
+
+**Passo 2 — la nascita e la copia** (`20_code`)
+
+- [ ] un trigger alla nascita della pratica copia `riservata` dal tipo e scrive il richiedente dall'utente di sessione; dopo, le
+      due colonne sono ferme. Vale per ogni pratica: l'approvazione prezzo prende il richiedente senza cambiare il BE
+- [ ] `pratiche.fn_copia_definizione` copia anche `profilo_richiesto`: elenca le colonne una per una, e senza la modifica il fork
+      di un'azienda perderebbe la riserva in silenzio
+
+**Passo 3 — la riservatezza** (`00_schema`, dopo la funzione di scope)
+
+- [ ] la funzione di scope in `script`, col suo costo dichiarato
+- [ ] `pratiche.pratiche`: legge chi ha chiesto o un `SUPER_ADMIN`; modifica solo un `SUPER_ADMIN`; una pratica riservata non si
+      cancella
+- [ ] i nove satelliti: si vede ciò che appartiene a una pratica che si vede; i flussi li modifica solo un `SUPER_ADMIN`
+- [ ] `pratiche.richieste_amministratore`: la stessa regola di lettura, scrittura dai soli verbi
+- [ ] le sei tabelle di `storico`: qui la chiave della pratica sta nello `snapshot`, non in una colonna. ⚠️ La regola nasconde solo
+      ciò che è riservato: chiedere «la pratica esiste e la vedo» farebbe sparire la storia delle pratiche normali cancellate
+
+**Passo 4 — i verbi e le letture** (`20_code`)
+
+- [ ] `pratiche.fn_prendi_in_carico_flusso`: con un profilo richiesto, passa solo un `SUPER_ADMIN` che prende per sé; gli altri rami
+      non cambiano
+- [ ] **invia**: crea pratica, step e riga nella stessa transazione, con scadenza oggi se non indicata (D-AO-3). La stessa richiesta,
+      dello stesso operatore sullo stesso oggetto e con lo stesso rifiuto, riporta a quella aperta, anche con due invii insieme
+- [ ] **chiudi**: qualunque `SUPER_ADMIN`, con risposta obbligatoria e uno dei tre esiti; porta lo step a `IN_CORSO` e poi a
+      `COMPLETATO`, e la pratica si chiude da sé
+- [ ] **ritira**: solo chi ha chiesto, finché lo step è da eseguire; step e pratica diventano annullati
+- [ ] **segna letta**: solo chi ha chiesto, a richiesta chiusa
+- [ ] la lettura dell'amministratore, su tutte le aziende e con il nome di ognuna, in ordine di scadenza (D-AO-5); chi non è
+      `SUPER_ADMIN` è rifiutato. Presa in carico e chiusura restano dentro l'azienda aperta
+- [ ] la lettura delle proprie richieste, con stato, esito, risposta e «letta il»
+
+**Passo 5 — il `bersaglio` nei rifiuti** (`20_code`)
+
+- [ ] sul soggetto: cambio di natura, identificativo fiscale, spegnimento (quest'ultimo dopo l'apply di `20261227-28`)
+- [ ] sul PSP: `anagrafiche.trgfn_psp_guard_enti_incasso_attivi`
+- [ ] sull'istanza: conto dell'azienda, conto già presente, istanza fittizia, punto di prelievo col cliente, punto occupato
+- [ ] distinta e unità di misura lo nominano già: si controlla che ci sia anche nel ramo del motivo generico, e che la conversione
+      generale, senza articolo, abbia una risposta (oggi non porta oggetto)
+- [ ] il `bersaglio` nomina **solo** l'oggetto che l'operatore sta modificando, mai quello dell'altra azienda (analisi §10.4)
+
+**Passo 6 — i seed e i registri** (`80_data`, dal CSV)
+
+- [ ] il tipo `RICHIESTA_AMMINISTRATORE`, riservato; la definizione la crea già il trigger del tipo
+- [ ] lo step unico: obbligatorio, chiude la pratica, esito `DOMINIO`, profilo richiesto `SUPER_ADMIN`
+- [ ] tre esiti di ramo: `ESEGUITA`, `SBLOCCATA`, `RIFIUTATA`
+- [ ] `config.tipi_entita`: PSP e istanza; codici e messaggi di errore dei verbi
+- [ ] i registri di `dbops` per la tabella nuova: `storico_scope_policy`, `fk_index_policy`, e quelli che i presidi chiedono.
+      ⚠️ Prima si guarda se il cantiere del fornitore ha ancora modifiche aperte sugli stessi CSV
+
+**Passo 7 — prove, doc, consegna**
+
+- [ ] pgTAP nuovi: riservatezza (dal prototipo di §7.4, più `storico`), i quattro verbi, le due letture, la presa in carico per
+      profilo, il `bersaglio` su ogni guard, il fork che conserva la riserva
+- [ ] pgTAP da adeguare: i due di §7.4
+- [ ] pagine `manual/` degli oggetti nuovi e cambiati
+- [ ] guide: `gestione-pratiche` (richiedente, riservatezza, profilo, «Vedi anche» con la coda e la presa in carico),
+      `gestione-pratiche-configurazione` (le due opzioni nuove), permessi §6.5 e §7.1 (D-AO-5, la seconda eccezione)
+- [ ] §6 riscritto con firme, codici e file: è la consegna al BE/FE
+- [ ] `/verifica-db` in una sessione nuova; poi apply, pgTAP e doc rigenerata (Tid)
+
+**Garanzie che cambiano nel giro 1** (censimento DB prima del passo 3; quello applicativo apre il giro 2):
+
+| Garanzia di oggi | Che cosa cambia |
+| --- | --- |
+| chi vede l'azienda vede tutte le sue pratiche | non quelle riservate: liste, contatori, dashboard, giornale |
+| chi vede una pratica può modificarla | non chi ha chiesto: la scrittura diretta tocca zero righe, senza errore |
+| un flusso senza reparto né competenze lo prende chiunque | non se lo step chiede un profilo |
+
+#### Giro 2 — BE/FE, un solo giro
+
+- [ ] il censimento dei lettori, qui sopra: se chiede qualcosa al DB, torna tutto insieme prima di cominciare
+- [ ] gli endpoint dei quattro verbi e delle due letture; quelli dell'operatore non chiedono l'area `pratiche`
+- [ ] il pulsante «Chiedi all'amministratore» nel toast comune, acceso da `E_MODIFICA_RISERVATA_AMMINISTRATORE` con un `bersaglio`;
+      apre un dialogo con nota e scadenza
+- [ ] in `frontend/src/core/bersagli.js` le destinazioni di PSP e istanza, che oggi mancano: servono all'amministratore per aprire
+      l'oggetto
+- [ ] il pannello in home: per l'operatore le sue richieste e le risposte non lette; per l'amministratore quelle da chiudere, col
+      passaggio all'azienda della richiesta all'apertura
+- [ ] la chiusura coi tre esiti, e l'avviso che la risposta la leggerà l'operatore e non deve nominare altre aziende
+- [ ] via la chiave `richiedente_auth_user_id` dal `meta` dell'approvazione prezzo
+
+Il brief del perimetro emittente lato Python non è più legato a questo: la coda che condivide quel parametro non cambia.
+
+#### Giro 3 — il collaudo a video (Tid)
+
+- [ ] le pratiche ([come procedere](gestione-pratiche-come-procedere.md) §2) e la richiesta, insieme
+- [ ] poi la suite intera, una volta, e il brief in `work-done/`
+
+#### Che cosa resta fuori, per decisione
+
+Il motivo ricalcolato (Q-RA-6), la tabella degli avvisi (Q-RA-7), la chiusura al salvataggio (Q-RA-2), i permessi mancanti
+(Q-RA-4), il passaggio delle altre tre richieste di D-AO-7 alle capacità nuove.
+
+### 7.4 La prova delle policy (2026-12-27)
+
+Prototipo con `scripts/prova_changeset.py`, scratch `zeroerp_ruoli`, transazione annullata, `FORCE ROW LEVEL SECURITY`: nove
+asserzioni su nove. Chi ha chiesto crea la pratica e lo step e legge il giornale, ma non modifica né l'una né l'altro; un collega
+della stessa azienda non vede pratica, flussi e giornale; il `SUPER_ADMIN` vede e modifica, e con un'altra azienda scelta non la
+vede (per questo la sua lettura è a parte).
+
+- **Vicolo cieco:** una policy sola `FOR ALL` sui flussi, «vedo la pratica quindi scrivo», lascia a chi ha chiesto la chiusura.
+- **Due pgTAP da adeguare:** `rls/test-rls-pratiche-satelliti` (il test 3 pretende la rotta dell'emittente su ogni policy) e
+  `script/test-policy-funzioni-cost-v1` (la funzione di scope nuova dichiara il suo costo). Altri sei, provati, restano verdi.
+- **Non provate:** le policy sulle tabelle di `storico`.

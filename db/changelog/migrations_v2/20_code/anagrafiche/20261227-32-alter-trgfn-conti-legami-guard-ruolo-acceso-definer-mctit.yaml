@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL CONTO DEL RUOLO: ACCESO LO E' ANCHE PRESSO UN'ALTRA AZIENDA
+#   Brief: brief-db-fornitore-per-azienda §8.5.
+#
+# anagrafiche.trgfn_conti_legami_guard_ruolo_acceso legge anagrafiche.vw_soggetti_ruoli_stato,
+#   security_invoker. Con la row level security del fornitore (00_schema/20261227-22)
+#   l'operatore di A vede spento il ruolo acceso solo presso B, e legando un conto
+#   leggeva «Il ruolo e' spento», falso. Per il reseller valeva dal 2026-12-19. Contatti,
+#   indirizzi e conti sono del ruolo, comuni alle aziende.
+# Il guard diventa SECURITY DEFINER col search_path fissato (linee guida SQL §10.5), come
+#   anagrafiche.trgfn_soggetti_guard_ruoli_accesi (20261219-19). Il corpo nomina tutto per
+#   schema e non cambia: ALTER FUNCTION. Il COMMENT parte da quello vivo il 2026-12-27.
+# Una funzione trigger DEFINER non e' eseguibile dall'app: l'EXECUTE lo toglie il giro dei
+#   grant del ci_apply (§11.8).
+#
+# Rollback: torna INVOKER, col COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261227-32-alter-trgfn-conti-legami-guard-ruolo-acceso-definer-mctit.yaml
+
+  - changeSet:
+      id: 20261227-32-alter-trgfn-conti-legami-guard-ruolo-acceso-definer
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.trgfn_conti_legami_guard_ruolo_acceso diventa SECURITY DEFINER: vede il ruolo acceso
+        presso qualunque azienda. Brief: brief-db-fornitore-per-azienda §8.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso()
+                  SECURITY DEFINER
+                  SET search_path TO 'pg_catalog', 'public', 'pg_temp';
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso() IS
+                'Guard: il legame di un ruolo con un conto (anagrafiche.soggetti_ruoli_conti_bancari) nasce su un ruolo acceso, letto da anagrafiche.vw_soggetti_ruoli_stato.acceso -> E_CONTO_LEGAME_RUOLO_SPENTO, campo soggetto_ruolo_id, VARIADIC la descrizione del tipo di ruolo. Acceso e non utilizzabile: un''azienda ritirata incassa, e il suo conto e'' una conseguenza. Montata BEFORE INSERT: il ruolo del legame non si cambia. Un ruolo spento dopo resta sui suoi legami (nessun verso opposto). Un ruolo assente lo rifiuta la FK. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del fornitore e del reseller chi lega il conto vedrebbe spento il ruolo acceso solo presso un''altra azienda. I conti sono del ruolo, comuni a tutte le aziende.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso()
+                  SECURITY INVOKER
+                  RESET search_path;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso() IS
+                'Guard: il legame di un ruolo con un conto (anagrafiche.soggetti_ruoli_conti_bancari) nasce su un ruolo acceso, letto da anagrafiche.vw_soggetti_ruoli_stato.acceso -> E_CONTO_LEGAME_RUOLO_SPENTO, campo soggetto_ruolo_id, VARIADIC la descrizione del tipo di ruolo. Acceso e non utilizzabile: un''azienda ritirata incassa, e il suo conto e'' una conseguenza. Montata BEFORE INSERT: il ruolo del legame non si cambia. Un ruolo spento dopo resta sui suoi legami (nessun verso opposto). Un ruolo assente lo rifiuta la FK. Lettura da invocante.';

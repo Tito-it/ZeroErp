@@ -197,8 +197,8 @@ SELECT c.*, 'ZQRUVCLCHIUSO'::text AS termine
 -- 6-12) La regola sui ruoli
 -- ============================================================
 
--- 6) FO senza fornitore: il modello lo ammette (uq_fornitori_soggetto_ruolo_id
---    dice 0..1, nessun trigger pretende la riga). Ora e' un «non c'e'».
+-- 6) FO senza fornitore: il modello lo ammette (nessun vincolo
+--    ne vuole almeno una, nessun trigger pretende la riga). Ora e' un «non c'e'».
 SELECT is(
     script.fn_get_search_detail(
         (SELECT soggetto_id FROM _sr WHERE caso = 'FO_NUDO'),

@@ -32,7 +32,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_check_fornitore_attivo(p_fornitore_id bigint)
-IS 'Check puro boolean: ritorna TRUE se il fornitore e attivo e il suo stato non blocca ordini, FALSE altrimenti. No raise.';
+IS 'Ritorna TRUE se il fornitore (la riga di un''azienda) e'' attivo e il suo stato non blocca gli ordini, FALSE altrimenti. Non solleva. INVOKER: legge sotto la row level security di anagrafiche.fornitori, e per il fornitore di un''azienda che chi chiama non vede risponde FALSE.';
 ```
 
 </div>

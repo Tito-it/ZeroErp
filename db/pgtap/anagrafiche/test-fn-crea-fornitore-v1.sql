@@ -34,7 +34,7 @@
 --   13) ... col campo stato_fornitore_id sul canale COLUMN
 --   14) soggetto NULL: E_SCRIPT_CHIAMATA_NON_VALIDA
 --   15) contatto incompleto: E_CONTATTO_INCOMPLETO (la regola del BB)
---   16) un secondo fornitore sullo stesso soggetto: uq_fornitori_soggetto_ruolo_id
+--   16) un secondo fornitore dello stesso soggetto per la stessa azienda: uq_fornitori_ruolo_emittente
 --   i doppioni ritirati e il regime (20261121-03 … -06, brief-db-fornitore-
 --   doppioni-del-soggetto, giro B)
 --   17) le sei chiavi dei doppioni e il nome vecchio del regime: E_CAMPO_NON_AMMESSO
@@ -225,8 +225,8 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT * FROM anagrafiche.fn_crea_fornitore((SELECT s_ruolo FROM t_s))$$),
-    'uq_fornitori_soggetto_ruolo_id',
-    '16. un secondo fornitore sullo stesso soggetto: uq_fornitori_soggetto_ruolo_id');
+    'uq_fornitori_ruolo_emittente',
+    '16. un secondo fornitore dello stesso soggetto per la stessa azienda: uq_fornitori_ruolo_emittente');
 
 -- ============================================================
 -- I doppioni ritirati e il regime (giro B)

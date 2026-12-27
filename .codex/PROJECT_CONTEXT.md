@@ -231,16 +231,24 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
-  non costruito. Aspetta il via di Tid al primo lotto, il catalogo col prezzo del cliente. Aperte due decisioni
-  di Tid sull'import (D-N7, D-N8, §7), che toccano anche `sviluppo-listini-da-flussi` e `listini-fornitori`:
-  non fermano il primo lotto.
+  non costruito. Dopo la rilettura critica (§9) Tid decide D-N7 (una tabella sola per i codici esterni, anche
+  per i flussi dei fornitori), D-N8 (l'import passa da anteprima e conferma), D-N9 (il conto del negozio lo trova
+  il sistema dall'utility), D-N10, D-N11, D-N12 (i listini del gestionale diventano listini, il cliente ci
+  arriva dalla categoria del conto) e D-N13 (la risposta alla richiesta del prezzo sta sulla riga del
+  carrello). Le decisioni sono tutte prese: riparte Tid col via al primo lotto, il catalogo col prezzo del
+  cliente.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
-  coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano
-  solo il collaudo a video delle pratiche.
-- 📝 **Fornitore, venditore e distributore per azienda**
-  (`work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md`): una riga per azienda come il reseller
-  (D-R-27, D-R-28 di Tid). Non iniziato.
+  coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
+  scritto (§7.3): un giro DB, che aspetta il via di Tid, uno BE/FE, poi il collaudo a video insieme a quello delle pratiche.
+- 📝 **Il fornitore per azienda** (`work-in-progress/brief-db-fornitore-per-azienda.md`, Tid 2026-12-27): una riga
+  per azienda come il reseller (D-R-27). Diviso dal brief dei tre ruoli per farlo per primo: prepara il cantiere
+  acquisti. Analisi fatta e sei decisioni prese (D-F-1 … D-F-6, Tid 2026-12-27): i documenti d'acquisto punteranno
+  alla riga del fornitore, e la Q1 del brief degli acquisti è riscritta. Il giro DB è applicato
+  (`20261227-20` … `-36`, Tid 2026-12-27): resta il BE/FE (§7.3), a partire da due test Django da correggere prima della PR.
+- 📝 **Venditore e distributore per azienda** (`work-in-progress/brief-db-venditore-distributore-per-azienda.md`,
+  rinominato il 2026-12-27): una specializzazione per azienda (D-R-28 di Tid). Non iniziato; il venditore è legato
+  all'analisi dell'agente.
 - 📝 **Clienti: i temi aperti** (`work-in-progress/clienti-temi-aperti.md`): subentro e disdetta dall'applicazione, il
   conto padre a video, le azioni di permesso del cliente. Non iniziato.
 - **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il milestone della

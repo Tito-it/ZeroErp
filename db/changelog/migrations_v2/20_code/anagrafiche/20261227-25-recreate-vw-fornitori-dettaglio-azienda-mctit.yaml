@@ -1,0 +1,143 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL DETTAGLIO DEL FORNITORE: L'AZIENDA, E IL PERIMETRO DI CHI LEGGE
+#   Brief: brief-db-fornitore-per-azienda §7.2 (D-R-27 di Tid, 2026-12-19; D-R-23 del 2026-12-19).
+#
+# anagrafiche.vw_fornitori_dettaglio leggeva coi diritti del proprietario: con la row
+#   level security della tabella (00_schema/20261227-22) avrebbe mostrato i fornitori
+#   di tutte le aziende. Diventa security_invoker.
+# In coda due colonne: l'azienda della riga e la sua ragione sociale, coi nomi di
+#   anagrafiche.vw_resellers_dettaglio. Le JOIN sull'azienda sono interne: la colonna e'
+#   NOT NULL con FK, e soggetti_ruoli e soggetti non hanno RLS.
+# Le colonne di prima non cambiano: CREATE OR REPLACE. Base: 20261121-05, uguale alla
+#   definizione viva il 2026-12-27.
+# Le altre tre viste di D-R-23 non leggono anagrafiche.fornitori: non servono.
+#
+# Rollback: la vista di prima. Togliere colonne vuole DROP e CREATE; nessun oggetto
+#   dipende dalla vista.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261227-25-recreate-vw-fornitori-dettaglio-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261227-25-recreate-vw-fornitori-dettaglio-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.vw_fornitori_dettaglio security_invoker, con l'azienda della riga
+        (emittente_soggetto_ruolo_id, emittente_ragione_sociale). Brief: brief-db-fornitore-per-
+        azienda §7.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW anagrafiche.vw_fornitori_dettaglio
+              WITH (security_invoker = true) AS
+              SELECT f.id,
+                  f.uid,
+                  f.codice,
+                  f.attivo,
+                  f.soggetto_ruolo_id,
+                  f.stato_fornitore_id,
+                  sf.codice_interno AS stato_codice_interno,
+                  sf.codice AS stato_codice,
+                  sf.descrizione AS stato_descrizione,
+                  sf.descrizione_breve AS stato_descrizione_breve,
+                  sf.blocca_ordini,
+                  s.id AS soggetto_id,
+                  s.ragione_sociale_completa,
+                  s.codice_fiscale,
+                  s.partita_iva,
+                  f.valuta_id,
+                  v.iso_code AS valuta_iso,
+                  f.modalita_pagamento_id,
+                  mp.codice AS modalita_pagamento_codice,
+                  mp.descrizione AS modalita_pagamento_desc,
+                  f.termine_pagamento_id,
+                  tp.codice AS termine_pagamento_codice,
+                  f.ritenuta_acconto,
+                  f.ritenuta_aliquota,
+                  f.regime_fiscale_rf,
+                  rf.descrizione AS regime_fiscale_descrizione,
+                  f.rating,
+                  f.qualifica_scadenza,
+                  f.data_insert,
+                  f.data_update,
+                  s.id_fiscale_univoco_cf_piva,
+                  f.emittente_soggetto_ruolo_id,
+                  s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+                 FROM (((((((((anagrafiche.fornitori f
+                   JOIN anagrafiche.soggetti_ruoli sr ON ((sr.id = f.soggetto_ruolo_id)))
+                   JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
+                   LEFT JOIN config.stati_fornitore sf ON ((sf.id = f.stato_fornitore_id)))
+                   LEFT JOIN config.valute v ON ((v.id = f.valuta_id)))
+                   LEFT JOIN config.modalita_pagamento mp ON ((mp.id = f.modalita_pagamento_id)))
+                   LEFT JOIN config.termini_pagamento tp ON ((tp.id = f.termine_pagamento_id)))
+                   LEFT JOIN config.regimi_fiscali rf ON ((rf.codice_interno = f.regime_fiscale_rf)))
+                   JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = f.emittente_soggetto_ruolo_id)))
+                   JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)));
+
+              COMMENT ON VIEW anagrafiche.vw_fornitori_dettaglio IS
+                'Una riga per fornitore (anagrafiche.fornitori), cioe'' per soggetto e azienda, con soggetto, stato, valuta, modalita'' e termine di pagamento, ritenuta e regime fiscale (regime_fiscale_rf, il codice RF; regime_fiscale_descrizione da config.regimi_fiscali). Sorgente della lista configurabile anagrafiche.fornitori (id_fiscale_univoco_cf_piva). stato_codice_interno = codice_interno (logica), stato_codice = codice (display). Split payment e instradamento FE non stanno qui: sono del soggetto (anagrafiche.soggetti, anagrafiche.dati_societari). In coda l''azienda della riga (emittente_soggetto_ruolo_id, emittente_ragione_sociale). security_invoker: vale la row security di anagrafiche.fornitori, e l''operatore vede i fornitori delle aziende del suo perimetro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS anagrafiche.vw_fornitori_dettaglio;
+              CREATE VIEW anagrafiche.vw_fornitori_dettaglio AS
+              SELECT f.id,
+                  f.uid,
+                  f.codice,
+                  f.attivo,
+                  f.soggetto_ruolo_id,
+                  f.stato_fornitore_id,
+                  sf.codice_interno AS stato_codice_interno,
+                  sf.codice AS stato_codice,
+                  sf.descrizione AS stato_descrizione,
+                  sf.descrizione_breve AS stato_descrizione_breve,
+                  sf.blocca_ordini,
+                  s.id AS soggetto_id,
+                  s.ragione_sociale_completa,
+                  s.codice_fiscale,
+                  s.partita_iva,
+                  f.valuta_id,
+                  v.iso_code AS valuta_iso,
+                  f.modalita_pagamento_id,
+                  mp.codice AS modalita_pagamento_codice,
+                  mp.descrizione AS modalita_pagamento_desc,
+                  f.termine_pagamento_id,
+                  tp.codice AS termine_pagamento_codice,
+                  f.ritenuta_acconto,
+                  f.ritenuta_aliquota,
+                  f.regime_fiscale_rf,
+                  rf.descrizione AS regime_fiscale_descrizione,
+                  f.rating,
+                  f.qualifica_scadenza,
+                  f.data_insert,
+                  f.data_update,
+                  s.id_fiscale_univoco_cf_piva
+                 FROM (((((((anagrafiche.fornitori f
+                   JOIN anagrafiche.soggetti_ruoli sr ON ((sr.id = f.soggetto_ruolo_id)))
+                   JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
+                   LEFT JOIN config.stati_fornitore sf ON ((sf.id = f.stato_fornitore_id)))
+                   LEFT JOIN config.valute v ON ((v.id = f.valuta_id)))
+                   LEFT JOIN config.modalita_pagamento mp ON ((mp.id = f.modalita_pagamento_id)))
+                   LEFT JOIN config.termini_pagamento tp ON ((tp.id = f.termine_pagamento_id)))
+                   LEFT JOIN config.regimi_fiscali rf ON ((rf.codice_interno = f.regime_fiscale_rf)));
+
+              COMMENT ON VIEW anagrafiche.vw_fornitori_dettaglio IS
+                'Dettaglio fornitore con soggetto, stato, valuta, modalita'' e termine di pagamento, ritenuta e regime fiscale (regime_fiscale_rf, il codice RF; regime_fiscale_descrizione da config.regimi_fiscali). Sorgente della lista configurabile anagrafiche.fornitori (id_fiscale_univoco_cf_piva). stato_codice_interno = codice_interno (logica), stato_codice = codice (display). Split payment e instradamento FE non stanno qui: sono del soggetto (anagrafiche.soggetti, anagrafiche.dati_societari).';
+
+              GRANT SELECT ON anagrafiche.vw_fornitori_dettaglio TO zeroerp_app;

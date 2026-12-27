@@ -66,7 +66,7 @@ DECLARE
     c_persone_clienti CONSTANT jsonb := '[
         {"chiave": "DEV-PERSONA-MULTIVESTE", "emittente": "DEVA"}]';
     c_fornitori  CONSTANT jsonb := '[
-        {"chiave": "DEV-FORNITORE-1", "ragione_sociale": "Fornitore di prova 1"}]';
+        {"chiave": "DEV-FORNITORE-1", "ragione_sociale": "Fornitore di prova 1", "emittente": "DEVA"}]';
     c_profili    CONSTANT jsonb := '[
         {"codice": "DEV_LETTURA",   "descrizione": "Profilo di prova: lettura su tutte le aree",   "livello": "LETTURA"},
         {"codice": "DEV_OPERATIVO", "descrizione": "Profilo di prova: tutto su tutte le aree",     "livello": "TUTTO"}]';
@@ -317,7 +317,8 @@ BEGIN
         RETURN NEXT;
     END LOOP;
 
-    -- 4. IL FORNITORE.
+    -- 4. IL SOGGETTO DEL FORNITORE. La riga di fornitore e' di un'azienda
+    --    e vuole un operatore: nasce al passo 6-bis.
     FOR v_el IN SELECT e FROM jsonb_array_elements(c_fornitori) AS e LOOP
         SELECT sp.soggetto_id INTO v_sog FROM dbops.soggetti_di_prova sp
          WHERE sp.chiave = v_el ->> 'chiave';
@@ -343,11 +344,6 @@ BEGIN
               WHERE m.tipo_soggetto_dettaglio_id = v_tsd_sc AND anagrafiche.fn_tipo_indirizzo_obbligatorio_per_natura(
                v_tsd_sc, m.tipo_indirizzo_id, script.fn_data_operativa());
             INSERT INTO dbops.soggetti_di_prova (soggetto_id, chiave) VALUES (v_sog, v_el ->> 'chiave');
-
-            PERFORM anagrafiche.fn_crea_fornitore(
-                v_sog, '{}'::jsonb, NULL::jsonb,
-                jsonb_build_array(jsonb_build_object('indirizzo_dettaglio_id', v_det,
-                                                     'tipo_indirizzo_codice_interno', 'FATT')));
             v_esito := 'creata';
         ELSE
             v_esito := 'riallineata';
@@ -548,6 +544,27 @@ BEGIN
                 (v_emittenti -> (v_el ->> 'codice') ->> 'ef')::bigint);
         END IF;
     END LOOP;
+
+    -- 6-bis. IL FORNITORE, per conto di dev.smoke dentro l'azienda
+    --    dell'elenco: il fornitore e' di un'azienda, quella di chi lo
+    --    crea. Anche al rilancio, se per quell'azienda manca.
+    FOR v_el IN SELECT e FROM jsonb_array_elements(c_fornitori) AS e LOOP
+        v_sog := (v_radici ->> (v_el ->> 'chiave'))::uuid;
+        IF NOT EXISTS (
+               SELECT 1
+                 FROM anagrafiche.fornitori f
+                 JOIN anagrafiche.soggetti_ruoli sr ON sr.id = f.soggetto_ruolo_id
+                WHERE sr.soggetto_id = v_sog
+                  AND f.emittente_soggetto_ruolo_id
+                      = (v_emittenti -> (v_el ->> 'emittente') ->> 'sr')::bigint) THEN
+            PERFORM set_config('app.current_emittente_id',
+                               v_emittenti -> (v_el ->> 'emittente') ->> 'ef', true);
+            PERFORM anagrafiche.fn_crea_fornitore(
+                v_sog, '{}'::jsonb, NULL::jsonb,
+                jsonb_build_array(jsonb_build_object('indirizzo_dettaglio_id', v_det,
+                                                     'tipo_indirizzo_codice_interno', 'FATT')));
+        END IF;
+    END LOOP;
     PERFORM set_config('app.current_user_id', '', true);
     PERFORM set_config('app.current_emittente_id', '', true);
 
@@ -591,7 +608,7 @@ BEGIN
            AND tr.codice_interno = v_el ->> 'ruolo';
 
         -- La veste del cliente e' sull'azienda del suo conto (D-VC-8);
-        --   il fornitore non ha un'azienda.
+        --   la veste del fornitore non ha un'azienda.
         v_azienda := (v_emittenti -> (v_el ->> 'emittente') ->> 'sr')::bigint;
 
         SELECT idg.id INTO v_idg
@@ -646,7 +663,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.fn_provisiona_dati_di_sviluppo(p_password_hash jsonb)
-IS 'Verbo dei dati di sviluppo: crea o riallinea gli utenti e i soggetti di prova (le aziende DEVA e DEVB coi magazzini predefiniti; le societa'' clienti 1, 2 e 3 su A, B su B, e il privato 1 su A, con il billing account legato alla loro azienda; il fornitore 1; gli operatori dev.smoke SUPER_ADMIN, dev.lettura e dev.bloccato col profilo DEV_LETTURA, dev.bloccato con vendite.contratto BLOCCATO, dev.emittente con DEV_OPERATIVO, dev.multiveste; le vesti CLIENTE sull''azienda A di dev.portale1, sul privato 1, di dev.portale2, sulla societa'' 2, e di dev.multiveste, sulla sua stessa persona, e la veste FORNITORE_PORTALE di dev.fornitore) e ne etichetta le radici in dbops.credenziali_di_prova e dbops.soggetti_di_prova (anche le persone degli operatori, DEV-PERSONA-<NOME>). Per prima cosa l''ambiente: fuori da SVILUPPO E_DATI_DI_SVILUPPO_IN_PRODUZIONE (dbops.fn_dati_di_sviluppo_ammessi_su_valori), non dichiarato E_CONFIG_MANCANTE. Idempotente per chiave: una radice etichettata si riallinea (vesti accese, ritrovate per credenziale, ruolo, tipo e azienda; persona, rapporto e veste degli operatori resi validi oggi; profili riscritti su tutte le aree, whitelist su A, override, azienda attiva A, password se data); le vesti esterne di queste credenziali su un soggetto di prova che l''elenco non ha si spengono, senza revocarle; un omonimo senza etichetta (username, sigla di un''azienda) e'' E_RADICE_DI_PROVA_SENZA_ETICHETTA. p_password_hash: username -> hash Django; assente alla nascita = password inutilizzabile, assente dopo = invariata. Scrive dai building block e dalle madri (le vesti con anagrafiche.fn_crea_veste, gli indirizzi dei soggetti con anagrafiche.fn_crea_indirizzo_soggetto); sue sono le etichette, la password di una credenziale riallineata e il riallineamento di vesti, persone e rapporti. SECURITY DEFINER: e'' l''unico scrittore delle etichette. Le GUC app.current_user_id e app.current_emittente_id le governa lui (vuote per i billing account, dev.smoke per i magazzini) e le rimette com''erano. La colonna secondo_fattore dice a chi il backend lo configura dopo (dev.smoke), non chi ne ha l''obbligo: quello lo dice script.fn_totp_obbligatorio, e dev.portale2 e dev.fornitore, che entrano per una societa'', se lo configurano al primo ingresso. Ritorna una riga per radice (tipo, chiave, radice_id, esito creata o riallineata, secondo_fattore).';
+IS 'Verbo dei dati di sviluppo: crea o riallinea gli utenti e i soggetti di prova (le aziende DEVA e DEVB coi magazzini predefiniti; le societa'' clienti 1, 2 e 3 su A, B su B, e il privato 1 su A, con il billing account legato alla loro azienda; il fornitore 1 dell''azienda A; gli operatori dev.smoke SUPER_ADMIN, dev.lettura e dev.bloccato col profilo DEV_LETTURA, dev.bloccato con vendite.contratto BLOCCATO, dev.emittente con DEV_OPERATIVO, dev.multiveste; le vesti CLIENTE sull''azienda A di dev.portale1, sul privato 1, di dev.portale2, sulla societa'' 2, e di dev.multiveste, sulla sua stessa persona, e la veste FORNITORE_PORTALE di dev.fornitore) e ne etichetta le radici in dbops.credenziali_di_prova e dbops.soggetti_di_prova (anche le persone degli operatori, DEV-PERSONA-<NOME>). Per prima cosa l''ambiente: fuori da SVILUPPO E_DATI_DI_SVILUPPO_IN_PRODUZIONE (dbops.fn_dati_di_sviluppo_ammessi_su_valori), non dichiarato E_CONFIG_MANCANTE. Idempotente per chiave: una radice etichettata si riallinea (vesti accese, ritrovate per credenziale, ruolo, tipo e azienda; persona, rapporto e veste degli operatori resi validi oggi; profili riscritti su tutte le aree, whitelist su A, override, azienda attiva A, password se data); le vesti esterne di queste credenziali su un soggetto di prova che l''elenco non ha si spengono, senza revocarle; un omonimo senza etichetta (username, sigla di un''azienda) e'' E_RADICE_DI_PROVA_SENZA_ETICHETTA. p_password_hash: username -> hash Django; assente alla nascita = password inutilizzabile, assente dopo = invariata. Scrive dai building block e dalle madri (le vesti con anagrafiche.fn_crea_veste, gli indirizzi dei soggetti con anagrafiche.fn_crea_indirizzo_soggetto); sue sono le etichette, la password di una credenziale riallineata e il riallineamento di vesti, persone e rapporti. SECURITY DEFINER: e'' l''unico scrittore delle etichette. Le GUC app.current_user_id e app.current_emittente_id le governa lui (vuote per i billing account, dev.smoke per i magazzini e il fornitore) e le rimette com''erano. La colonna secondo_fattore dice a chi il backend lo configura dopo (dev.smoke), non chi ne ha l''obbligo: quello lo dice script.fn_totp_obbligatorio, e dev.portale2 e dev.fornitore, che entrano per una societa'', se lo configurano al primo ingresso. Ritorna una riga per radice (tipo, chiave, radice_id, esito creata o riallineata, secondo_fattore).';
 ```
 
 </div>

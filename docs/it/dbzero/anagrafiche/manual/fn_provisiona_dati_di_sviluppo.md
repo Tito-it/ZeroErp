@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_provisiona_dati_di_sviluppo`
 
-> **Ultimo aggiornamento**: 17 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -46,7 +46,7 @@ che impedisce a un'etichetta di prova di nascere in produzione.
 * due aziende emittenti di prova, `DEVA` e `DEVB`, ciascuna col suo magazzino predefinito;
 * le società clienti di prova 1, 2 e 3 sull'azienda A e la B sull'azienda B, e il **privato** di prova 1 sull'azienda
   A, ciascuno col suo conto di fatturazione legato alla sua azienda;
-* il fornitore di prova 1;
+* il fornitore di prova 1, dell'azienda A;
 * due profili di prova su tutte le aree che ci sono: `DEV_LETTURA` (lettura) e `DEV_OPERATIVO` (tutto);
 * gli operatori, ciascuno con la sua persona:
   * `dev.smoke`, super admin, senza limiti di azienda;
@@ -75,7 +75,7 @@ Le aziende, i clienti, il fornitore, le persone degli operatori e le credenziali
 
 Una seconda corsa ritrova ogni soggetto e ogni credenziale dalla sua etichetta e lo rimette a posto: i profili
 riscritti su tutte le aree che ci sono in quel momento, le vesti accese, i profili legati, le aziende, le eccezioni,
-l'azienda attiva, le vesti dei portali che mancano, i magazzini che mancano. Ciò che c'è già non si ricrea.
+l'azienda attiva, le vesti dei portali che mancano, i magazzini che mancano, la riga del fornitore se per l'azienda A manca. Ciò che c'è già non si ricrea.
 
 Per gli operatori rimette anche ciò che il tempo o una prova hanno tolto: il soggetto acceso, il rapporto di lavoro e la
 veste validi oggi, il segno della revoca tolto, il profilo `SUPER_ADMIN` di `dev.smoke`.
@@ -111,7 +111,7 @@ ha l'obbligo: quello lo dice `script.fn_totp_obbligatorio`, e `dev.portale2` e `
 ### Il contesto della sessione torna com'era
 
 Per creare le cose che hanno un padrone la funzione imposta da sé l'utente e l'azienda della sessione (vuoti per i
-conti di fatturazione, `dev.smoke` dentro la sua azienda per i magazzini), e alla fine li rimette com'erano.
+conti di fatturazione, `dev.smoke` dentro l'azienda per i magazzini e il fornitore), e alla fine li rimette com'erano.
 
 ---
 

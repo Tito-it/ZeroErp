@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -314,7 +314,7 @@ trigger, sullo stile del framework che già genera i controlli su `attivo`. Per 
 | `anagrafiche.soggetti_ruoli_conti_bancari` | `conto_bancario_id` | `anagrafiche.conti_bancari` | — |
 | `anagrafiche.emittenti_fiscali_billing_account`, `emittenti_fiscali_utilities`, `categorie_clienti_listini` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
 | `vendite.preventivi`, `offerte_commerciali`, `contratti`, `ordini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
-| `vendite.listini`, `anagrafiche.resellers` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
+| `vendite.listini`, `anagrafiche.resellers`, `anagrafiche.fornitori` | `emittente_soggetto_ruolo_id` | `anagrafiche.emittenti_fiscali` (`soggetto_ruolo_id`) | — |
 | `vendite.ddt` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | `sorgente_tipo_id`: la bolla derivata da un documento |
 | `magazzino.magazzini` | `emittente_fiscale_id` | `anagrafiche.emittenti_fiscali` | — |
 | `anagrafiche.billing_account` | `reseller_id` | `anagrafiche.resellers` | — |

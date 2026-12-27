@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | ✅ sessione DB | Il riscontro delle differenze sul catalogo di oggi (2026-12-11) | §2, §3 | — |
 | 2 | Tid | Le decisioni Q1 … Q7, il via e il range dei numeri | §7 | 1 |
-| 3 | sessione DB | Giri 1 … 5, coi pgTAP | §5, §6 | 2 |
+| 3 | sessione DB | Giri 1 … 5, coi pgTAP | §5, §6 | 2, e il [fornitore per azienda](brief-db-fornitore-per-azienda.md) applicato |
 | 4 | Tid | Apply, pgTAP, rigenerazione della doc | — | 3 |
 | 5 | sessione DB | Note di dominio, pagine `manual/`, guide indietro | §9 | 4 |
 | 6 | team BE/FE | Il censimento dei lettori di `available_actions` e `can_change_state` sui documenti di vendita | §8-bis.3 | 4 |
@@ -32,6 +32,9 @@ descrivono. Si estende una sola funzione, lo scope delle note (§4.7).
   i lotti e i pezzi della riga ricevuta sono suoi (Q3).
 * [brief-db-revisione-magazzino](../work-done/2026/brief-db-revisione-magazzino.md) e [listini-fornitori](listini-fornitori.md): oggetti
   diversi, nessuna sovrapposizione.
+* [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md) (aggiunto il 2026-12-27): il fornitore diventa una
+  riga per azienda, e `fornitori(soggetto_ruolo_id)` smette di essere unico. Da lì viene la Q1 riscritta (D-F-1). Quel
+  brief si fa **prima** del giro che monta le FK verso `fornitori`.
 
 **Guide verificate** (`scripts/guide_coinvolte.py`, 2026-12-11):
 
@@ -347,7 +350,7 @@ sola ossatura.
 
 | # | Domanda | Raccomandazione |
 | --- | --- | --- |
-| **Q1** | **Il fornitore è un fornitore vero?** (D-18 a) Oggi l'ordine accetta un ruolo qualunque, anche un cliente. (a) FK di `ordini.soggetto_ruolo_id` e `ddt.mittente_soggetto_ruolo_id` verso `anagrafiche.fornitori(soggetto_ruolo_id)`; (b) un guard | **(a)**, come il vettore sul DDT di vendita (D-T8c-9): tipo ed esistenza li dice la struttura. Con la riga di eccezione ATTIVO: «il documento è storia», e un fornitore con ordini vecchi si deve poter spegnere. «Acceso» e «blocca ordini» (D-18 b, c, d) sono comportamento: secondo brief |
+| **Q1** | **Il fornitore è un fornitore vero?** (D-18 a) Oggi l'ordine accetta un ruolo qualunque, anche un cliente. ⚠️ **Riscritta il 2026-12-27** (D-F-1 di [brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md), Tid): il fornitore diventa una riga per azienda, quindi la FK verso `fornitori(soggetto_ruolo_id)` proposta l'11-12 non si può più fare. (a) ordine e DDT puntano alla **riga** del fornitore, `anagrafiche.fornitori(id)`, con una colonna `fornitore_id` al posto di quella del ruolo, come billing account e fattura col reseller (`reseller_id`); (b) un guard | **(a)**: tipo ed esistenza li dice la struttura, e Tid ha già deciso che i documenti puntano alla riga. Resta da confermare qui il nome delle colonne. Il guard «il fornitore è dell'azienda del documento» (D-R-21) si monta nello stesso giro, perché l'azienda il documento la prende con O1 e D4. Con la riga di eccezione ATTIVO: «il documento è storia», e un fornitore con ordini vecchi si deve poter spegnere. «Acceso» e «blocca ordini» (D-18 b, c, d) sono comportamento: secondo brief |
 | **Q2** | **Il trasporto sulla testata dell'ordine.** (a) resta tutto; (b) resta solo l'addebito del trasporto; (c) esce tutto | **(b)**. Porto franco o assegnato è una condizione che si concorda ordinando. Causale, aspetto, colli, pesi e volume sono fatti della bolla, e sul DDT d'acquisto ci sono già. La data prevista oggi sta sulla riga, richiesta e confermata (D-16): in testata sarebbe una seconda verità |
 | **Q3** | **`lotto` e `seriale` a testo su `ddt_righe`.** (a) escono ora e nasce ora il satellite dei carichi; (b) escono con la ricezione, insieme al satellite che li sostituisce | **(b)**. In vendita il prelievo punta a un lotto che c'è già; qui il lotto lo **crea** la merce che entra. La forma dipende da una domanda che la ricezione non ha ancora chiuso, e lì si decide anche se estrarre un satellite comune: dopo prelievi e rientri sarebbe la terza copia |
 | **Q4** | **Il prezzo del componente di un kit acquistato.** (a) nessuno: il prezzo è quello della riga; (b) un prezzo per componente, come in vendita | **(a)**. In vendita serve a comporre il prezzo dal listino; qui il prezzo si digita dall'offerta del fornitore (D-8), che è per il kit. Due prezzi digitati possono solo contraddirsi |
@@ -443,3 +446,4 @@ classe C, finché un lettore nuovo non ci conta.
 | --- | --- |
 | 2026-12-11 | Prima stesura: riscontro sul catalogo, modello d'arrivo, giri, Q1 … Q7. Nessuna prova SQL eseguita |
 | 2026-12-27 | §8-bis: il building block delle azioni dei documenti, spostato qui da `brief-db-be-capability-documenti-vendita` (Tid) |
+| 2026-12-27 | Q1 riscritta: i documenti puntano alla riga del fornitore, non al ruolo (D-F-1 di `brief-db-fornitore-per-azienda`, Tid). Aggiunto quel brief fra i vicini: va fatto prima |

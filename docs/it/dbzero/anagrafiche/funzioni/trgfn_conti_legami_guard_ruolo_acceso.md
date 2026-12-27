@@ -5,7 +5,7 @@
 CREATE FUNCTION trgfn_conti_legami_guard_ruolo_acceso()
 ```
 
-> 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
+> 🔐 **Sicurezza**: `SECURITY DEFINER` — gira con i privilegi dell'owner `zeroerp_owner`: GRANT e RLS sono i suoi, non quelli di chi la chiama.
 
 **Definizione completa:**
 
@@ -15,6 +15,8 @@ CREATE FUNCTION trgfn_conti_legami_guard_ruolo_acceso()
 CREATE OR REPLACE FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
 DECLARE
     v_acceso      anagrafiche.vw_soggetti_ruoli_stato.acceso%TYPE;
@@ -55,7 +57,7 @@ END
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_conti_legami_guard_ruolo_acceso()
-IS 'Guard: il legame di un ruolo con un conto (anagrafiche.soggetti_ruoli_conti_bancari) nasce su un ruolo acceso, letto da anagrafiche.vw_soggetti_ruoli_stato.acceso -> E_CONTO_LEGAME_RUOLO_SPENTO, campo soggetto_ruolo_id, VARIADIC la descrizione del tipo di ruolo. Acceso e non utilizzabile: un''azienda ritirata incassa, e il suo conto e'' una conseguenza. Montata BEFORE INSERT: il ruolo del legame non si cambia. Un ruolo spento dopo resta sui suoi legami (nessun verso opposto). Un ruolo assente lo rifiuta la FK. Lettura da invocante.';
+IS 'Guard: il legame di un ruolo con un conto (anagrafiche.soggetti_ruoli_conti_bancari) nasce su un ruolo acceso, letto da anagrafiche.vw_soggetti_ruoli_stato.acceso -> E_CONTO_LEGAME_RUOLO_SPENTO, campo soggetto_ruolo_id, VARIADIC la descrizione del tipo di ruolo. Acceso e non utilizzabile: un''azienda ritirata incassa, e il suo conto e'' una conseguenza. Montata BEFORE INSERT: il ruolo del legame non si cambia. Un ruolo spento dopo resta sui suoi legami (nessun verso opposto). Un ruolo assente lo rifiuta la FK. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del fornitore e del reseller chi lega il conto vedrebbe spento il ruolo acceso solo presso un''altra azienda. I conti sono del ruolo, comuni a tutte le aziende.';
 ```
 
 </div>
