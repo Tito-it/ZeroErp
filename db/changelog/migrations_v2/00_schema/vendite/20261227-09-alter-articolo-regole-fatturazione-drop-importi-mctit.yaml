@@ -1,0 +1,50 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.articolo_regole_fatturazione: via i due parametri d'importo
+#   arrotondamento_importi_dec, metodo_arrotondamento_importi (coi loro CHECK).
+#   Brief: brief-db-be-residui-fattura-numerata, §4.9 (D-RF-5, Tid 2026-12-26).
+#   La regola dell'articolo decide solo le quantita'. L'unico oggetto che le leggeva e'
+#   ritirato da 20261227-08. L'ombra di storico tiene la riga in jsonb: le righe gia'
+#   storicizzate restano com'erano. Il seed 20260721-10 carica il solo articolo_id.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261227-09-alter-articolo-regole-fatturazione-drop-importi-mctit.yaml
+
+  - changeSet:
+      id: 20261227-09-alter-articolo-regole-fatturazione-drop-importi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Toglie da vendite.articolo_regole_fatturazione i due parametri d'importo, senza lettori.
+        Brief: brief-db-be-residui-fattura-numerata, §4.9.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SET CONSTRAINTS ALL IMMEDIATE;
+
+              -- I CHECK di una sola colonna cadono con lei.
+              ALTER TABLE vendite.articolo_regole_fatturazione
+                  DROP COLUMN arrotondamento_importi_dec,
+                  DROP COLUMN metodo_arrotondamento_importi;
+
+              COMMENT ON TABLE vendite.articolo_regole_fatturazione IS
+                  'Le regole di fatturazione di un articolo, una riga per articolo: come si calcola la quantita'' del padre di un kit, e con quanti decimali e quale metodo si arrotondano le quantita''. Gli importi di riga non dipendono da qui: sono sempre ai centesimi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Forward-only: per tornare indietro si scrive un changeSet nuovo.
+              SELECT 1;

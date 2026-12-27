@@ -48,9 +48,8 @@ correlata si legge da una `SECURITY DEFINER`**.
 DEFINER` senza è dirottabile — un chiamante può anteporre uno schema suo e far
 risolvere i nomi altrove. È il pattern già usato da `script.fn_job_run_start`.
 
-⭐ **Non è un buco di sicurezza.** La funzione restituisce **due numeri** e nulla
-di riservato: quanto vale un accredito dovuto e quanti pezzi ha fatturato una
-riga. Chi può chiamarla sta già scrivendo su quella riga di reso.
+⭐ **Non è un buco di sicurezza.** La funzione restituisce **due numeri** e gli id
+delle parti della riga che chi chiama ha già nominato. Chi può chiamarla sta già scrivendo su quella riga di reso.
 
 ---
 
@@ -112,10 +111,14 @@ indeterminato e **non bloccherebbe**.
 
 Una riga sola.
 
+Una riga di fattura che il plafond ha coperto in parte vale con la sua altra parte: `qta_riga_fattura` è la somma, e
+`righe_fattura` porta gli id di tutte, su cui il guard somma gli accrediti.
+
 | Colonna | Tipo |
 |---|---|
 | `accredito_dovuto` | `vendite.resi_righe_accrediti.qta_partita%TYPE` |
 | `qta_riga_fattura` | `vendite.fatture_righe.qta%TYPE` |
+| `righe_fattura` | `bigint[]`: id di `vendite.fatture_righe`; vuoto se la riga non c'è |
 
 ---
 

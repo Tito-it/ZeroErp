@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -898,8 +898,14 @@ non fermano, perché è il recupero a disfarli.
 Ferma anche la sequenza che non si legge per intero: se chi chiede non vede tutte le fatture della coda, la
 risposta è no. Non si decide su ciò che non si vede.
 
-**Che cosa avvisa e non ferma.** Il PDF già scaricato o spedito per posta, e il plafond che, tolti i movimenti delle
-fatture, resterebbe sopra il tetto. Li legge l'operatore prima di confermare.
+**Che cosa avvisa e non ferma.** Il plafond che, tolti i movimenti delle fatture, resterebbe sopra il tetto. Lo legge
+l'operatore prima di confermare.
+
+**Il PDF già uscito chiede una dichiarazione.** Un numero la cui fattura è in mano a un cliente non si può riusare. Se
+un PDF è stato scaricato o spedito per posta, chi conferma dichiara che nessun cliente ne ha più una copia: non è stata
+consegnata, oppure è stata eliminata. Senza la dichiarazione il recupero è rifiutato
+(`E_RECUPERO_COPIA_NON_DICHIARATA`); se non si può dichiarare, i numeri non si recuperano. Una copia di cui si è già
+risposto in un recupero precedente non si chiede di nuovo.
 
 Quando il registro ha cambiato politica di azzeramento, un contatore libera solo i numeri che ha dato lui: quelli
 sotto il suo punto di ripartenza appartengono alla numerazione di prima.
@@ -923,8 +929,8 @@ ordina e si esporta. Le righe sono di sola lettura, e chi vede più aziende ne s
 
 #### Il gesto: che cosa fa il recupero
 
-Chi conferma manda il contatore, il numero di partenza, il **motivo** (obbligatorio) e l'**elenco delle fatture
-che ha visto** nella domanda. Il database rifà la domanda a righe bloccate, ed è quella risposta che vale.
+Chi conferma manda il contatore, il numero di partenza, il **motivo** (obbligatorio), l'**elenco delle fatture
+che ha visto** nella domanda e, se un PDF è uscito, la dichiarazione sulle copie. Il database rifà la domanda a righe bloccate, ed è quella risposta che vale.
 
 * **Se nel frattempo l'insieme è cambiato, non si fa niente.** Fra la domanda e la conferma un altro lotto può
   aver numerato sullo stesso registro: la coda si è allungata. Il recupero rifiuta («le fatture da liberare sono
@@ -933,7 +939,7 @@ che ha visto** nella domanda. Il database rifà la domanda a righe bloccate, ed 
 
 Quando riesce:
 
-1. scrive la traccia, con i movimenti di plafond copiati per intero;
+1. scrive la traccia, con la dichiarazione e i movimenti di plafond copiati per intero;
 2. segna **superato** il PDF di ogni fattura liberata, una volta sola. Il PDF resta, con la sua storia: porta un
    numero che non è più di quella fattura;
 3. cancella i tentativi SDI ancora da inviare, che portano nel tracciato il numero vecchio;

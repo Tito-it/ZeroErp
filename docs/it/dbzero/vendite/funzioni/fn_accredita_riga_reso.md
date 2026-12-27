@@ -16,15 +16,13 @@ CREATE OR REPLACE FUNCTION vendite.fn_accredita_riga_reso(p_resi_riga_id bigint)
  RETURNS TABLE(accredito_id bigint, commessa_attivita_id bigint, fattura_riga_rettificata_id bigint, qta numeric, qta_partita numeric)
  LANGUAGE plpgsql
 AS $function$
--- rev 2026-10-20 (20261020-96, brief-db-grammatica-unica-documenti, 2e G-8):
---   le chiavi di bolla e ordine le compone script.fn_segment_key
---   (DDT_VENDITA, ORDINE_VENDITA); i suffissi #RET:/#CMP: restano.
---   Firma e RETURNS ancorati.
-
 -- Scopo: madre DB del verbo «accredita». Dalla coda accrediti
 --   genera le righe di RETTIFICA in commessa (quantita'
 --   NEGATIVA, prezzo copiato dalla riga di fattura) e le
 --   registra sul ponte vendite.resi_righe_accrediti.
+-- ⭐ Una riga di fattura che il plafond ha coperto in parte ha due
+--   PARTI, con due IVA: il reso si divide fra loro nella stessa
+--   proporzione, una rettifica per parte.
 -- Perimetro: una sola unita' atomica (la chiamata). Riusa
 --   fn_upsert_commessa_attivita per non duplicarne il mapping.
 --   Il documento NON nasce qui: nasce nel giro di fatturazione,
@@ -60,6 +58,11 @@ DECLARE
     v_is_new          boolean;
     v_accredito_id    vendite.resi_righe_accrediti.id%TYPE;
     v_data            vendite.commesse_attivita.data_attivita%TYPE;
+    -- La parte di una riga spezzata dal plafond: riga del ciclo.
+    v_parte           record;
+    v_quota_parte     vendite.resi_righe_accrediti.qta_partita%TYPE;
+    v_quota_resta     vendite.resi_righe_accrediti.qta_partita%TYPE;
+    v_prezzo          vendite.commesse_attivita.prezzo_snapshot%TYPE;
 BEGIN
     -- --------------------------------------------------
     -- 1) Guard sul parametro (AGENTS.md: NULL o <=0 ->
@@ -241,13 +244,21 @@ BEGIN
             -- fattura del gruppo e non come somma: per un kit
             -- ogni componente porta la stessa quota padre
             -- replicata, quindi sommarle la moltiplicherebbe.
+            -- ⭐ Solo gli accrediti di QUESTA attivita' (segmento_origine):
+            --   il generatore fonde in una riga di fattura le attivita'
+            --   uguali di piu' bolle, e l'accredito dell'una non consuma
+            --   la quantita' dell'altra. Su tutte le parti della riga.
             SELECT a.kit_key,
                    COALESCE(max(x.tot), 0::numeric) AS accreditato_padre
               FROM af a
               LEFT JOIN LATERAL (
                   SELECT COALESCE(sum(ra.qta_partita), 0::numeric) AS tot
-                    FROM vendite.resi_righe_accrediti ra
-                   WHERE ra.fattura_riga_rettificata_id = a.fattura_riga_id
+                    FROM vendite.fatture_righe fp
+                    JOIN vendite.resi_righe_accrediti ra
+                      ON ra.fattura_riga_rettificata_id = fp.id
+                   WHERE (fp.id = a.fattura_riga_id
+                          OR fp.riga_capofila_id = a.fattura_riga_id)
+                     AND ra.meta ->> 'segmento_origine' = a.segment_key::text
               ) x ON TRUE
              GROUP BY a.kit_key
         )
@@ -258,7 +269,15 @@ BEGIN
                bool_or(a.fattura_riga_id IS NULL)                                       AS senza_fattura,
                bool_or(a.e_componente AND a.coeff_qta IS NULL)                          AS coeff_mancante,
                bool_or(a.e_componente AND a.componente_di IS NULL)                       AS padre_mancante,
-               COALESCE(max(g.accreditato_padre), 0::numeric)                           AS accreditato_padre
+               COALESCE(max(g.accreditato_padre), 0::numeric)                           AS accreditato_padre,
+               -- La riga che fa da metro per dividere fra le parti: su un kit
+               -- ogni componente ha la stessa frazione, ne basta uno.
+               (array_agg(a.fattura_riga_id ORDER BY (a.quantita = 0), a.segment_key))[1] AS riga_metro,
+               -- I decimali che restano alla quota padre perche' quota per
+               -- coefficiente stia nei 6 decimali della quantita', ESATTA:
+               -- vendite.fn_af_merce_per_riga pretende da ogni componente la
+               -- stessa quantita' padre, o la partita non e' misurabile.
+               GREATEST(6 - COALESCE(max(min_scale(a.coeff_qta)), 0), 0)                 AS quota_dec
           FROM af a
           LEFT JOIN gia g ON g.kit_key = a.kit_key
          GROUP BY a.kit_key
@@ -318,238 +337,301 @@ BEGIN
                          v_grp.qta_padre - v_grp.accreditato_padre);
         CONTINUE WHEN v_quota <= 0;
 
-        -- Una rettifica per RIGA DI FATTURA del gruppo: su un
-        -- articolo composito sono N, una per componente, e
-        -- ciascuna e' lo specchio della SUA riga di fattura.
-        FOR v_cmp IN
-            SELECT ca.id                                        AS ca_id,
-                   ca.commessa_id,
-                   ca.segment_key,
-                   ca.articolo_id,
-                   ca.istanza_utility_id,
-                   ca.uom_id,
-                   ca.uom_operativa_id,
-                   ca.factor_to_base,
-                   ca.quantita                                  AS ca_quantita,
-                   ca.qta_operativa                             AS ca_qta_operativa,
-                   COALESCE(ca.tipo_doc_fiscale_id, af.tipo_doc_fiscale_id) AS tipo_doc_fiscale_id,
-                   COALESCE(ca.valuta_id, af.valuta_id)         AS valuta_id,
-                   ca.area_geografica_id,
-                   af.fattura_riga_id,
-                   fr.prezzo_unitario,
-                   (ca.segment_key::text LIKE '%#CMP:%')        AS e_componente,
-                   split_part(ca.segment_key::text, '#CMP:', 2) AS componente,
-                   CASE
-                       WHEN (ca.meta ->> 'coeff_qta') ~ '^[0-9]+(\.[0-9]+){0,1}$'
-                       THEN NULLIF((ca.meta ->> 'coeff_qta')::numeric, 0::numeric)
-                   END                                          AS coeff_qta,
-                   -- ⭐ Il meta INTERO della riga rettificata, non due
-                   --    chiavi scelte a mano: vedi p_meta piu' sotto.
-                   COALESCE(ca.meta, '{}'::jsonb)               AS ca_meta
-              FROM vendite.commesse_attivita ca
-              JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
-              JOIN vendite.fatture_righe fr ON fr.id = af.fattura_riga_id
-             WHERE ca.tipo_movimento::text = 'NORMALE'
-               -- ⭐ rev 2026-10-18 (D-3b): kit_key e' un segmento senza '#'
-               --    (v_seg_ddt o v_seg_ord, dal gruppo qui sopra), quindi
-               --    ogni chiave il cui split_part vale kit_key ha base
-               --    kit_key. split_part non e' leakproof: da solo leggeva
-               --    la tabella intera sotto la policy.
-               AND ca.segment_base = v_grp.kit_key
-               AND split_part(ca.segment_key::text, '#CMP:', 1) = v_grp.kit_key
-             ORDER BY ca.segment_key
+        -- ══ LE PARTI della riga di fattura ═══════════════════════
+        -- Una riga normale ne ha una, se stessa. Una riga spezzata dal
+        -- plafond ne ha due, la capofila col titolo e la parte
+        -- all'ordinaria: l'attivita' punta alla sola capofila, ma la
+        -- merce sta su tutte e due. La quota si divide in proporzione
+        -- alle loro quantita'.
+        -- ⭐ In CUMULATA: ogni parte arriva alla sua proporzione del reso
+        --   totale fin qui, meno quanto ha gia' reso. Piu' resi parziali
+        --   chiudono ogni parte senza scarti. L'ultima prende il resto.
+        -- ⭐ Ogni parte e' un'unita' sua, col suo #RET: su un kit i
+        --   componenti di una parte restano un kit intero.
+        v_quota_resta := v_quota;
+        FOR v_parte IN
+            SELECT row_number() OVER w                    AS n,
+                   count(*) OVER ()                       AS n_parti,
+                   p.qta,
+                   sum(p.qta) OVER ()                     AS qta_tot,
+                   COALESCE(x.tot, 0::numeric)            AS gia,
+                   sum(COALESCE(x.tot, 0::numeric)) OVER () AS gia_tot
+              FROM vendite.fatture_righe p
+              LEFT JOIN LATERAL (
+                  SELECT sum(ra.qta_partita) AS tot
+                    FROM vendite.resi_righe_accrediti ra
+                   WHERE ra.fattura_riga_rettificata_id = p.id
+              ) x ON TRUE
+             WHERE p.id = v_grp.riga_metro
+                OR p.riga_capofila_id = v_grp.riga_metro
+            WINDOW w AS (ORDER BY p.riga_capofila_id NULLS FIRST, p.id)
+             ORDER BY 1
         LOOP
-            -- Quantita' in unita' di RIGA DI FATTURA.
-            v_qta_doc := v_quota * COALESCE(v_cmp.coeff_qta, 1::numeric);
-
-            -- Il segmento porta SEMPRE la spedizione (D-NC-1),
-            -- anche quando l'attivita' consumata sta sulla
-            -- corsia ORD. `#RET:<n>` prima di `#CMP:<comp>`,
-            -- cosi' `split_part(..., '#CMP:', 1)` continua a
-            -- dare il kit_key e vw_af_merce_per_riga legge la
-            -- rettifica senza modifiche.
-            v_segment_key := v_seg_ddt || '#RET:' || v_progressivo::text
-                || CASE WHEN v_cmp.e_componente
-                        THEN '#CMP:' || v_cmp.componente
-                        ELSE '' END;
-
-            SELECT u.attivita_id, u.is_new
-              INTO v_attivita_id, v_is_new
-              FROM vendite.fn_upsert_commessa_attivita(
-                  p_commessa_id                   => v_cmp.commessa_id,
-                  p_segment_key                   => v_segment_key,
-                  p_articolo_id                   => v_cmp.articolo_id,
-                  p_istanza_utility_id            => v_cmp.istanza_utility_id,
-                  p_data_attivita                 => v_data,
-                  p_uom_id                        => v_cmp.uom_id,
-                  -- ⭐ D-NC-2: il segno sta nel NUMERO, non in
-                  --    un'etichetta che ogni consumatore
-                  --    dovrebbe saper tradurre.
-                  p_quantita                      => - v_qta_doc,
-                  p_competenza_mese               => script.fn_mese_di(v_data),
-                  p_competenza_dal                => v_data,
-                  p_competenza_al                 => v_data,
-                  -- ⭐ N-1: COPIATO dalla riga di fattura, mai
-                  --    ricalcolato, mai riletto dal listino.
-                  p_prezzo_snapshot               => v_cmp.prezzo_unitario,
-                  p_prezzo_base_snapshot          => v_cmp.prezzo_unitario,
-                  p_origine_prezzo                => 'MANUALE',
-                  p_tipo_variazione_applicata     => 'NESSUNA',
-                  p_valore_variazione_applicata   => NULL,
-                  p_promo_id                      => NULL,
-                  p_contratto_id                  => NULL,
-                  p_categoria_cliente_id_snapshot => NULL,
-                  p_classe_utenza_id_snapshot     => NULL,
-                  p_qta_operativa                 => CASE
-                          WHEN v_cmp.ca_qta_operativa IS NOT NULL AND v_cmp.ca_quantita <> 0
-                          THEN - (v_qta_doc * v_cmp.ca_qta_operativa / v_cmp.ca_quantita)
-                      END,
-                  p_uom_operativa_id              => v_cmp.uom_operativa_id,
-                  p_factor_to_base                => v_cmp.factor_to_base,
-                  p_posticipa_al                  => NULL,
-                  p_tipo_doc_fiscale_id           => v_cmp.tipo_doc_fiscale_id,
-                  p_valuta_id                     => v_cmp.valuta_id,
-                  p_area_geografica_id            => v_cmp.area_geografica_id,
-                  p_listino_versione_id           => NULL,
-                  p_prezzo_bloccato               => true,
-                  p_pricing_mode                  => 'FIXED',
-                  p_prezzo_da_riallineare         => false,
-                  p_stato_approvazione            => 'APPROVATA',
-                  p_stato_emissione               => 'NON_EMESSA',
-                  -- ⭐ SOURCELESS DI PROPOSITO, e questa e' l'unica riga di
-                  --    questa chiamata che ha bisogno di essere spiegata.
-                  --    Una RETTIFICA non nasce da un documento: nasce CONTRO una
-                  --    commessa. Il reso c'e', e viaggia nel SEGMENTO
-                  --    (DDT:<uid>:R:<riga>#RET:<n>), ma non e' la sua sorgente.
-                  -- ⛔ E non e' una scelta libera: il CHECK
-                  --    chk_commesse_attivita_sorgente_pair impone la coppia
-                  --    TUTTA-NULL o TUTTA-PIENA, quindi valorizzarne una sola —
-                  --    la tentazione di chi passa di qui e pensa «il DDT lo
-                  --    conosco» — solleverebbe. E valorizzarle entrambe col DDT
-                  --    non solleverebbe affatto: cambierebbe in silenzio il
-                  --    GRUPPO FATTURABILE.
-                  -- ⚠️ LA CONSEGUENZA CHE SORPRENDE, ed e' il motivo per cui il
-                  --    commento sta qui e non nel COMMENT della funzione:
-                  --    vendite.fn_build_gruppo_fatturabile_key(NULL, NULL, id)
-                  --    risponde 'MAN:<commessa_id>', cioe' il gruppo «oneri di
-                  --    commessa». Verificato sulla REGOLA e non sui dati il
-                  --    2026-08-29: (NULL, NULL, 999) -> 'MAN:999'.
-                  --    Il gruppo di una rettifica NON e' il DDT da cui la merce
-                  --    e' tornata, ed e' corretto: il gruppo e' l'unita'
-                  --    dell'emissione mirata, non del documento. Chi
-                  --    «riparasse» questi due NULL col DDT farebbe finire la
-                  --    rettifica nel gruppo della merce, senza nessun errore.
-                  -- ⭐ Che poi non finisca nella fattura ordinaria lo garantisce
-                  --    un'altra cosa ancora: fn_build_fattura_key porta la
-                  --    NATURA (rev 2026-08-18). Sono due presidi distinti, e
-                  --    vale sapere quale fa cosa.
-                  p_sorgente_tipo_id              => NULL,
-                  p_sorgente_chiave               => NULL,
-                  p_tipo_movimento                => 'RETTIFICA',
-                  -- ⭐ P-7: si EREDITA il meta della riga rettificata e ci si
-                  --    sovrappone il proprio, invece di enumerare le chiavi da
-                  --    copiare. La rettifica e' lo specchio della riga
-                  --    rettificata e da lei copia gia' prezzo, IVA, unita' di
-                  --    misura e coefficiente: il meta era l'unica cosa che NON
-                  --    copiava, e quell'asimmetria era il difetto.
-                  --    ⚠️ Il contratto kit (backend _kit_meta.py) ha QUATTRO
-                  --    tasti — componente_di, esposto_in_fattura, segment_key,
-                  --    coeff_qta — e qui ne arrivava uno solo. Enumerarne due
-                  --    in piu' avrebbe messo quei letterali in un TERZO posto,
-                  --    per giunta in SQL dove _kit_meta.py non si puo'
-                  --    importare: e' esattamente il difetto contro cui quel
-                  --    file e' nato («un refuso da una parte produce righe che
-                  --    spariscono dall'esposizione in fattura senza un
-                  --    errore»). Ereditando, il quinto tasto che qualcuno
-                  --    aggiungera' viaggia da solo.
-                  --    ⛔ Le TRE chiavi che potrebbero mentire sono coperte:
-                  --    `tipo_consumo` lo riscrive comunque
-                  --    fn_upsert_commessa_attivita, `segment_key` lo riscrive
-                  --    comunque fn_emit_attivita_fatturabili_da_commessa —
-                  --    entrambi a destra del `||`, quindi vincono loro — e
-                  --    `qta_padre` (rev 2026-10-03) lo riscrive questa stessa
-                  --    chiamata, qui sotto.
-                  p_meta                          => COALESCE(v_cmp.ca_meta, '{}'::jsonb)
-                                                     || jsonb_strip_nulls(jsonb_build_object(
-                          'coeff_qta',    v_cmp.coeff_qta,
-                          -- ⭐ rev 2026-10-03 (brief-db-bom-flag-quantita-e-kit-in-
-                          --    fattura, R-DB-B8): la quantita' PADRE della
-                          --    rettifica, NEGATIVA come la quantita' del componente
-                          --    (D-NC-2: le due descrivono la stessa attivita').
-                          --    v_quota e' gia' in unita' padre. Ereditata, sarebbe
-                          --    quella della riga rettificata: positiva e intera, e
-                          --    la nota di credito direbbe «+N kit». Solo sui
-                          --    componenti: su una riga che non e' di kit la chiave
-                          --    non nasce (jsonb_strip_nulls). uom_padre_id resta
-                          --    quella ereditata, ed e' giusta.
-                          'qta_padre',    CASE WHEN v_cmp.e_componente THEN - v_quota END,
-                          'accredito_da', 'RESO_VENDITA',
-                          'resi_riga_id', p_resi_riga_id)),
-                  p_causale_onere_id              => NULL,
-                  p_natura_doc_id                 => v_natura_nc,
-                  p_fattura_riga_rettificata_id   => v_cmp.fattura_riga_id
-              ) AS u;
-
-            -- Difesa in profondita': l'accredito e' una CREATE,
-            -- non una upsert. Riusa fn_upsert_commessa_attivita
-            -- solo per non duplicarne il mapping a 40 parametri,
-            -- ma un «update» qui non e' MAI legittimo. Col lock
-            -- e il MAX+1 sopra non deve mai scattare: se scatta
-            -- e' una regressione.
-            IF NOT v_is_new THEN
-                PERFORM script.fn_log_and_raise_error(
-                    'vendite','fn_accredita_riga_reso','E_ACCREDITO_SEGMENT_DUPLICATO',
-                    jsonb_build_object('resi_riga_id', p_resi_riga_id,
-                                       'segment_key',  v_segment_key,
-                                       'attivita_id',  v_attivita_id),
-                    NULL::uuid, v_segment_key, p_resi_riga_id::text);
+            IF v_parte.n = v_parte.n_parti THEN
+                v_quota_parte := v_quota_resta;
+            ELSE
+                v_quota_parte := LEAST(v_quota_resta, GREATEST(0::numeric,
+                    round((v_parte.gia_tot + v_quota) * v_parte.qta
+                          / NULLIF(v_parte.qta_tot, 0::numeric), v_grp.quota_dec)
+                    - v_parte.gia));
+                -- quantita' totale zero: nessuna proporzione, tutto alla prima
+                v_quota_parte := COALESCE(v_quota_parte, v_quota_resta);
             END IF;
+            v_quota_resta := v_quota_resta - v_quota_parte;
+            CONTINUE WHEN v_quota_parte <= 0;
 
-            -- Il FATTO e il PRESIDIO, nella stessa riga.
-            -- `gruppo` = il segmento della rettifica privato del
-            -- suffisso #CMP: identifica l'UNITA' CONSUMATA, cosi'
-            -- la quota in unita' di merce si somma una volta per
-            -- gruppo e non una volta per componente.
-            INSERT INTO vendite.resi_righe_accrediti
-                   (resi_riga_id, fattura_riga_rettificata_id,
-                    qta, qta_partita, gruppo, commessa_attivita_id, meta)
-            VALUES (p_resi_riga_id, v_cmp.fattura_riga_id,
-                    v_qta_doc, v_quota,
-                    v_seg_ddt || '#RET:' || v_progressivo::text,
-                    v_attivita_id,
-                    jsonb_build_object('segment_key',      v_segment_key,
-                                       'segmento_origine', v_cmp.segment_key,
-                                       'etichetta',        v_coda.etichetta))
-            RETURNING id INTO v_accredito_id;
+            -- Una rettifica per RIGA DI FATTURA del gruppo: su un
+            -- articolo composito sono N, una per componente, e
+            -- ciascuna e' lo specchio della SUA riga di fattura.
+            FOR v_cmp IN
+                SELECT ca.id                                        AS ca_id,
+                       ca.commessa_id,
+                       ca.segment_key,
+                       ca.articolo_id,
+                       ca.istanza_utility_id,
+                       ca.uom_id,
+                       ca.uom_operativa_id,
+                       ca.factor_to_base,
+                       ca.quantita                                  AS ca_quantita,
+                       ca.qta_operativa                             AS ca_qta_operativa,
+                       COALESCE(ca.tipo_doc_fiscale_id, af.tipo_doc_fiscale_id) AS tipo_doc_fiscale_id,
+                       COALESCE(ca.valuta_id, af.valuta_id)         AS valuta_id,
+                       ca.area_geografica_id,
+                       fr.id                                        AS fattura_riga_id,
+                       fr.qta                                       AS fattura_riga_qta,
+                       fr.prezzo_unitario,
+                       -- Il plafond corregge il prezzo di una parte quando i
+                       -- decimali della quantita' non bastano: vale per la parte
+                       -- intera. Quello concordato resta nel meta.
+                       COALESCE((fr.meta ->> 'prezzo_unitario_concordato')::numeric,
+                                fr.prezzo_unitario)                 AS prezzo_concordato,
+                       (ca.segment_key::text LIKE '%#CMP:%')        AS e_componente,
+                       split_part(ca.segment_key::text, '#CMP:', 2) AS componente,
+                       CASE
+                           WHEN (ca.meta ->> 'coeff_qta') ~ '^[0-9]+(\.[0-9]+){0,1}$'
+                           THEN NULLIF((ca.meta ->> 'coeff_qta')::numeric, 0::numeric)
+                       END                                          AS coeff_qta,
+                       -- ⭐ Il meta INTERO della riga rettificata, non due
+                       --    chiavi scelte a mano: vedi p_meta piu' sotto.
+                       COALESCE(ca.meta, '{}'::jsonb)               AS ca_meta
+                  FROM vendite.commesse_attivita ca
+                  JOIN vendite.attivita_fatturabili af ON af.commessa_attivita_id = ca.id
+                  JOIN LATERAL (
+                           SELECT p.*, row_number() OVER (
+                                           ORDER BY p.riga_capofila_id NULLS FIRST, p.id) AS n
+                             FROM vendite.fatture_righe p
+                            WHERE p.id = af.fattura_riga_id
+                               OR p.riga_capofila_id = af.fattura_riga_id
+                       ) fr ON fr.n = v_parte.n
+                 WHERE ca.tipo_movimento::text = 'NORMALE'
+                   -- ⭐ rev 2026-10-18 (D-3b): kit_key e' un segmento senza '#'
+                   --    (v_seg_ddt o v_seg_ord, dal gruppo qui sopra), quindi
+                   --    ogni chiave il cui split_part vale kit_key ha base
+                   --    kit_key. split_part non e' leakproof: da solo leggeva
+                   --    la tabella intera sotto la policy.
+                   AND ca.segment_base = v_grp.kit_key
+                   AND split_part(ca.segment_key::text, '#CMP:', 1) = v_grp.kit_key
+                 ORDER BY ca.segment_key
+            LOOP
+                -- Quantita' in unita' di RIGA DI FATTURA.
+                v_qta_doc := v_quota_parte * COALESCE(v_cmp.coeff_qta, 1::numeric);
 
-            -- Audit: chi, quando, quanto, contro quale riga di
-            -- fattura. Senza, la rettifica direbbe COSA e' stato
-            -- fatto, non A FRONTE DI COSA.
-            INSERT INTO vendite.commesse_attivita_log (commessa_attivita_id, evento, dettaglio)
-            VALUES (v_attivita_id, 'ACCREDITO_RICHIESTO',
-                    jsonb_build_object(
-                        'resi_riga_id',                p_resi_riga_id,
-                        'ddt_riga_id',                 v_coda.ddt_riga_id,
-                        'ordine_riga_id',              v_coda.ordine_riga_id,
-                        'etichetta',                   v_coda.etichetta,
-                        'accredito_dovuto',            v_coda.accredito_dovuto,
-                        'fattura_riga_rettificata_id', v_cmp.fattura_riga_id,
-                        'prezzo_copiato',              v_cmp.prezzo_unitario,
-                        'qta_documento',               v_qta_doc,
-                        'qta_partita',                 v_quota,
-                        'segment_key',                 v_segment_key,
-                        'accredito_id',                v_accredito_id));
+                -- Il prezzo: la riga resa per intero rende il suo importo, col
+                -- prezzo che porta; resa in parte, il prezzo concordato.
+                v_prezzo := CASE WHEN v_qta_doc = v_cmp.fattura_riga_qta
+                                 THEN v_cmp.prezzo_unitario
+                                 ELSE v_cmp.prezzo_concordato END;
 
-            accredito_id                := v_accredito_id;
-            commessa_attivita_id        := v_attivita_id;
-            fattura_riga_rettificata_id := v_cmp.fattura_riga_id;
-            qta                         := v_qta_doc;
-            qta_partita                 := v_quota;
-            RETURN NEXT;
+                -- Il segmento porta SEMPRE la spedizione (D-NC-1),
+                -- anche quando l'attivita' consumata sta sulla
+                -- corsia ORD. `#RET:<n>` prima di `#CMP:<comp>`,
+                -- cosi' `split_part(..., '#CMP:', 1)` continua a
+                -- dare il kit_key e vw_af_merce_per_riga legge la
+                -- rettifica senza modifiche.
+                v_segment_key := v_seg_ddt || '#RET:' || v_progressivo::text
+                    || CASE WHEN v_cmp.e_componente
+                            THEN '#CMP:' || v_cmp.componente
+                            ELSE '' END;
+
+                SELECT u.attivita_id, u.is_new
+                  INTO v_attivita_id, v_is_new
+                  FROM vendite.fn_upsert_commessa_attivita(
+                      p_commessa_id                   => v_cmp.commessa_id,
+                      p_segment_key                   => v_segment_key,
+                      p_articolo_id                   => v_cmp.articolo_id,
+                      p_istanza_utility_id            => v_cmp.istanza_utility_id,
+                      p_data_attivita                 => v_data,
+                      p_uom_id                        => v_cmp.uom_id,
+                      -- ⭐ D-NC-2: il segno sta nel NUMERO, non in
+                      --    un'etichetta che ogni consumatore
+                      --    dovrebbe saper tradurre.
+                      p_quantita                      => - v_qta_doc,
+                      p_competenza_mese               => script.fn_mese_di(v_data),
+                      p_competenza_dal                => v_data,
+                      p_competenza_al                 => v_data,
+                      -- ⭐ N-1: COPIATO dalla riga di fattura, mai
+                      --    ricalcolato, mai riletto dal listino.
+                      p_prezzo_snapshot               => v_prezzo,
+                      p_prezzo_base_snapshot          => v_prezzo,
+                      p_origine_prezzo                => 'MANUALE',
+                      p_tipo_variazione_applicata     => 'NESSUNA',
+                      p_valore_variazione_applicata   => NULL,
+                      p_promo_id                      => NULL,
+                      p_contratto_id                  => NULL,
+                      p_categoria_cliente_id_snapshot => NULL,
+                      p_classe_utenza_id_snapshot     => NULL,
+                      p_qta_operativa                 => CASE
+                              WHEN v_cmp.ca_qta_operativa IS NOT NULL AND v_cmp.ca_quantita <> 0
+                              THEN - (v_qta_doc * v_cmp.ca_qta_operativa / v_cmp.ca_quantita)
+                          END,
+                      p_uom_operativa_id              => v_cmp.uom_operativa_id,
+                      p_factor_to_base                => v_cmp.factor_to_base,
+                      p_posticipa_al                  => NULL,
+                      p_tipo_doc_fiscale_id           => v_cmp.tipo_doc_fiscale_id,
+                      p_valuta_id                     => v_cmp.valuta_id,
+                      p_area_geografica_id            => v_cmp.area_geografica_id,
+                      p_listino_versione_id           => NULL,
+                      p_prezzo_bloccato               => true,
+                      p_pricing_mode                  => 'FIXED',
+                      p_prezzo_da_riallineare         => false,
+                      p_stato_approvazione            => 'APPROVATA',
+                      p_stato_emissione               => 'NON_EMESSA',
+                      -- ⭐ SOURCELESS DI PROPOSITO, e questa e' l'unica riga di
+                      --    questa chiamata che ha bisogno di essere spiegata.
+                      --    Una RETTIFICA non nasce da un documento: nasce CONTRO una
+                      --    commessa. Il reso c'e', e viaggia nel SEGMENTO
+                      --    (DDT:<uid>:R:<riga>#RET:<n>), ma non e' la sua sorgente.
+                      -- ⛔ E non e' una scelta libera: il CHECK
+                      --    chk_commesse_attivita_sorgente_pair impone la coppia
+                      --    TUTTA-NULL o TUTTA-PIENA, quindi valorizzarne una sola —
+                      --    la tentazione di chi passa di qui e pensa «il DDT lo
+                      --    conosco» — solleverebbe. E valorizzarle entrambe col DDT
+                      --    non solleverebbe affatto: cambierebbe in silenzio il
+                      --    GRUPPO FATTURABILE.
+                      -- ⚠️ LA CONSEGUENZA CHE SORPRENDE, ed e' il motivo per cui il
+                      --    commento sta qui e non nel COMMENT della funzione:
+                      --    vendite.fn_build_gruppo_fatturabile_key(NULL, NULL, id)
+                      --    risponde 'MAN:<commessa_id>', cioe' il gruppo «oneri di
+                      --    commessa». Verificato sulla REGOLA e non sui dati il
+                      --    2026-08-29: (NULL, NULL, 999) -> 'MAN:999'.
+                      --    Il gruppo di una rettifica NON e' il DDT da cui la merce
+                      --    e' tornata, ed e' corretto: il gruppo e' l'unita'
+                      --    dell'emissione mirata, non del documento. Chi
+                      --    «riparasse» questi due NULL col DDT farebbe finire la
+                      --    rettifica nel gruppo della merce, senza nessun errore.
+                      -- ⭐ Che poi non finisca nella fattura ordinaria lo garantisce
+                      --    un'altra cosa ancora: fn_build_fattura_key porta la
+                      --    NATURA (rev 2026-08-18). Sono due presidi distinti, e
+                      --    vale sapere quale fa cosa.
+                      p_sorgente_tipo_id              => NULL,
+                      p_sorgente_chiave               => NULL,
+                      p_tipo_movimento                => 'RETTIFICA',
+                      -- ⭐ P-7: si EREDITA il meta della riga rettificata e ci si
+                      --    sovrappone il proprio, invece di enumerare le chiavi da
+                      --    copiare. La rettifica e' lo specchio della riga
+                      --    rettificata e da lei copia gia' prezzo, IVA, unita' di
+                      --    misura e coefficiente: il meta era l'unica cosa che NON
+                      --    copiava, e quell'asimmetria era il difetto.
+                      --    ⚠️ Il contratto kit (backend _kit_meta.py) ha QUATTRO
+                      --    tasti — componente_di, esposto_in_fattura, segment_key,
+                      --    coeff_qta — e qui ne arrivava uno solo. Enumerarne due
+                      --    in piu' avrebbe messo quei letterali in un TERZO posto,
+                      --    per giunta in SQL dove _kit_meta.py non si puo'
+                      --    importare: e' esattamente il difetto contro cui quel
+                      --    file e' nato («un refuso da una parte produce righe che
+                      --    spariscono dall'esposizione in fattura senza un
+                      --    errore»). Ereditando, il quinto tasto che qualcuno
+                      --    aggiungera' viaggia da solo.
+                      --    ⛔ Le TRE chiavi che potrebbero mentire sono coperte:
+                      --    `tipo_consumo` lo riscrive comunque
+                      --    fn_upsert_commessa_attivita, `segment_key` lo riscrive
+                      --    comunque fn_emit_attivita_fatturabili_da_commessa —
+                      --    entrambi a destra del `||`, quindi vincono loro — e
+                      --    `qta_padre` (rev 2026-10-03) lo riscrive questa stessa
+                      --    chiamata, qui sotto.
+                      p_meta                          => COALESCE(v_cmp.ca_meta, '{}'::jsonb)
+                                                         || jsonb_strip_nulls(jsonb_build_object(
+                              'coeff_qta',    v_cmp.coeff_qta,
+                              -- ⭐ rev 2026-10-03 (brief-db-bom-flag-quantita-e-kit-in-
+                              --    fattura, R-DB-B8): la quantita' PADRE della
+                              --    rettifica, NEGATIVA come la quantita' del componente
+                              --    (D-NC-2: le due descrivono la stessa attivita').
+                              --    v_quota_parte e' gia' in unita' padre. Ereditata, sarebbe
+                              --    quella della riga rettificata: positiva e intera, e
+                              --    la nota di credito direbbe «+N kit». Solo sui
+                              --    componenti: su una riga che non e' di kit la chiave
+                              --    non nasce (jsonb_strip_nulls). uom_padre_id resta
+                              --    quella ereditata, ed e' giusta.
+                              'qta_padre',    CASE WHEN v_cmp.e_componente THEN - v_quota_parte END,
+                              'accredito_da', 'RESO_VENDITA',
+                              'resi_riga_id', p_resi_riga_id)),
+                      p_causale_onere_id              => NULL,
+                      p_natura_doc_id                 => v_natura_nc,
+                      p_fattura_riga_rettificata_id   => v_cmp.fattura_riga_id
+                  ) AS u;
+
+                -- Difesa in profondita': l'accredito e' una CREATE,
+                -- non una upsert. Riusa fn_upsert_commessa_attivita
+                -- solo per non duplicarne il mapping a 40 parametri,
+                -- ma un «update» qui non e' MAI legittimo. Col lock
+                -- e il MAX+1 sopra non deve mai scattare: se scatta
+                -- e' una regressione.
+                IF NOT v_is_new THEN
+                    PERFORM script.fn_log_and_raise_error(
+                        'vendite','fn_accredita_riga_reso','E_ACCREDITO_SEGMENT_DUPLICATO',
+                        jsonb_build_object('resi_riga_id', p_resi_riga_id,
+                                           'segment_key',  v_segment_key,
+                                           'attivita_id',  v_attivita_id),
+                        NULL::uuid, v_segment_key, p_resi_riga_id::text);
+                END IF;
+
+                -- Il FATTO e il PRESIDIO, nella stessa riga.
+                -- `gruppo` = il segmento della rettifica privato del
+                -- suffisso #CMP: identifica l'UNITA' CONSUMATA, cosi'
+                -- la quota in unita' di merce si somma una volta per
+                -- gruppo e non una volta per componente.
+                INSERT INTO vendite.resi_righe_accrediti
+                       (resi_riga_id, fattura_riga_rettificata_id,
+                        qta, qta_partita, gruppo, commessa_attivita_id, meta)
+                VALUES (p_resi_riga_id, v_cmp.fattura_riga_id,
+                        v_qta_doc, v_quota_parte,
+                        v_seg_ddt || '#RET:' || v_progressivo::text,
+                        v_attivita_id,
+                        jsonb_build_object('segment_key',      v_segment_key,
+                                           'segmento_origine', v_cmp.segment_key,
+                                           'etichetta',        v_coda.etichetta))
+                RETURNING id INTO v_accredito_id;
+
+                -- Audit: chi, quando, quanto, contro quale riga di
+                -- fattura. Senza, la rettifica direbbe COSA e' stato
+                -- fatto, non A FRONTE DI COSA.
+                INSERT INTO vendite.commesse_attivita_log (commessa_attivita_id, evento, dettaglio)
+                VALUES (v_attivita_id, 'ACCREDITO_RICHIESTO',
+                        jsonb_build_object(
+                            'resi_riga_id',                p_resi_riga_id,
+                            'ddt_riga_id',                 v_coda.ddt_riga_id,
+                            'ordine_riga_id',              v_coda.ordine_riga_id,
+                            'etichetta',                   v_coda.etichetta,
+                            'accredito_dovuto',            v_coda.accredito_dovuto,
+                            'fattura_riga_rettificata_id', v_cmp.fattura_riga_id,
+                            'prezzo_copiato',              v_prezzo,
+                            'qta_documento',               v_qta_doc,
+                            'qta_partita',                 v_quota_parte,
+                            'segment_key',                 v_segment_key,
+                            'accredito_id',                v_accredito_id));
+
+                accredito_id                := v_accredito_id;
+                commessa_attivita_id        := v_attivita_id;
+                fattura_riga_rettificata_id := v_cmp.fattura_riga_id;
+                qta                         := v_qta_doc;
+                qta_partita                 := v_quota_parte;
+                RETURN NEXT;
+            END LOOP;
+
+            v_progressivo := v_progressivo + 1;
         END LOOP;
 
         v_residuo     := v_residuo - v_quota;
-        v_progressivo := v_progressivo + 1;
     END LOOP;
 
     -- --------------------------------------------------
@@ -578,7 +660,7 @@ END
 $function$
 
 COMMENT ON FUNCTION vendite.fn_accredita_riga_reso(p_resi_riga_id bigint)
-IS '⭐ rev 2026-10-18 (20261018-15, D-3b): le tre letture di commesse_attivita (progressivo #RET, gruppi da accreditare, righe del gruppo) ENTRANO dall''uguaglianza su segment_base, col filtro di prima come residuo che la implica. Sotto la policy un LIKE o uno split_part su segment_key non arriva all''indice (non sono leakproof): la tabella si leggeva intera, policy pagata riga per riga, a ogni accredito. Stesse righe. MADRE del verbo «accredita»: dalla coda accrediti genera le righe di RETTIFICA in commessa e le registra sul ponte vendite.resi_righe_accrediti. Una sola unita'' atomica; il DOCUMENTO non nasce qui, nasce nel giro di fatturazione normale — nessuna seconda pipeline, ed e'' il motivo per cui un esito parziale del fan-out non lascia mai mezzo documento fiscale. UN PARAMETRO SOLO: con D-NC-6 (l''accredito e'' sempre pieno) la quantita'' non e'' un input ma accredito_dovuto della coda, e con D-NC-7 il massivo lo fa il backend con run_fan_out. ⭐ rev 2026-09-21 (D14 giro 2, D3): la coda si legge PER DOCUMENTO — vendite.fn_resi_da_accreditare(ARRAY[ddt della riga resa], NULL) — e non piu'' da vw_resi_da_accreditare, che e'' la coda di tutti; il numero e'' lo stesso (la vista e'' la proiezione della funzione), il costo e'' quello del DDT. ⭐ D-NC-1: la rettifica porta SEMPRE il segmento della SPEDIZIONE (DDT:<uid>:R:<riga>#RET:<n>), anche quando a fatturare e'' stata la corsia ORD — sul serbatoio d''ordine la greedy scaricherebbe l''accredito sull''ultima spedizione invece che su quella da cui la merce e'' tornata. Il ripiego «se il DDT non c''e'', prendi il primo» e'' diventato un guard fail-fast (E_ACCREDITO_SENZA_SPEDIZIONE) e non un COALESCE: la condizione e'' impossibile per costruzione, e un ramo morto sembra coperto senza esserlo. ⭐ N-1: il prezzo si COPIA da vendite.fatture_righe, mai ricalcolato e mai riletto dal listino. Sconto e IVA li copia il generatore righe lato backend (BE-4), leggendo la riga rettificata. D-NC-5: consumo LIFO delle unita'' fatturanti — non e'' una regola di calcolo (il prezzo si copia sempre) ma di CONSUMO. Kit: raggruppamento per kit_key e quantita'' in unita'' PADRE, max(quantita/coeff_qta) come vw_af_merce_per_riga; una rettifica per componente, ciascuna specchio della sua riga di fattura. Chiude con l''uguaglianza di D-NC-6 (E_ACCREDITO_QUOTA_NON_COPERTA): meglio non farlo che farlo a meta'', perche'' un residuo parziale e'' la riga che resta in coda a chiedere per sempre. Il presidio permessi vive sul BE (post_permission), non qui. ⭐ P-7 (2026-08-18): il meta della rettifica EREDITA quello della riga rettificata (`ca.meta || {coeff_qta, accredito_da, resi_riga_id}`) invece di enumerare le chiavi da copiare; E_ACCREDITO_KIT_SENZA_PADRE rifiuta AL VERBO il kit i cui componenti non portano componente_di, gemello di E_ACCREDITO_KIT_NON_MISURABILE. rev 2026-08-29: il `sorgente => NULL` e'' dichiarato nel corpo (RETTIFICA e'' sourceless per progetto). ⭐ rev 2026-10-03 (brief-db-bom-flag-quantita-e-kit-in-fattura, R-DB-B8): sui componenti di kit il meta della rettifica porta qta_padre = -quota (unita'' padre, negativa come la quantita'' del componente) a destra del ||: ereditata dalla riga rettificata sarebbe positiva, e il generatore righe la rifiuta per segno opposto. ⭐ rev 2026-10-19 (20261019-59, brief-db-grammatica-unica-documenti lotto 2a, G-1 di Tid): la grammatica delle testate passa ai codici delle sorgenti (DDT -> DDT_VENDITA, ORDINE -> ORDINE_VENDITA, OFFERTA -> OFFERTA_COMMERCIALE, RESO -> RESO_VENDITA, EMAIL_BOZZA -> EMAIL; PREVENTIVO, CONTRATTO, COMMESSA, FATTURA invariati); dove sopra si legge un codice corto come selettore, oggi vale il codice della sorgente. meta.accredito_da = RESO_VENDITA; le righe scritte prima portano RESO (nessun lettore). Rev 2026-10-20 (20261020-96, brief-db-grammatica-unica-documenti 2e, G-8): le chiavi di bolla e ordine le compone script.fn_segment_key (DDT_VENDITA, ORDINE_VENDITA); i suffissi #RET:/#CMP: restano.';
+IS 'Madre del verbo «accredita»: dalla coda accrediti genera le righe di RETTIFICA in commessa e le registra sul ponte vendite.resi_righe_accrediti, in una sola unita'' atomica. Il documento non nasce qui: nasce nel giro di fatturazione. Un parametro solo: l''accredito e'' sempre pieno, la quantita'' e'' accredito_dovuto della coda del DDT della riga resa (vendite.fn_resi_da_accreditare). La rettifica porta sempre il segmento della SPEDIZIONE (#RET:<n>), anche quando a fatturare e'' stato l''ordine; senza spedizione E_ACCREDITO_SENZA_SPEDIZIONE. Le unita'' fatturanti si consumano dall''ultima fatturata; di ognuna si toglie quanto quella stessa attivita'' ha gia'' accreditato. Una rettifica per riga di fattura: su un kit una per componente, con le quantita'' in unita'' padre. Una riga che il plafond ha coperto in parte ha due parti con due IVA: il reso si divide fra loro in proporzione alle quantita'', in cumulata su piu'' resi, ogni parte col suo #RET. Il prezzo si copia dalla riga di fattura, mai dal listino: il prezzo della riga quando e'' resa per intero, quello concordato (meta.prezzo_unitario_concordato) quando e'' resa in parte e il plafond lo aveva corretto. Sconto e IVA li legge il generatore delle righe dalla riga rettificata. Il meta eredita quello della riga rettificata. Rifiuta il kit senza coefficiente (E_ACCREDITO_KIT_NON_MISURABILE) o senza padre (E_ACCREDITO_KIT_SENZA_PADRE), e l''accredito che non si copre per intero (E_ACCREDITO_QUOTA_NON_COPERTA). Le letture di commesse_attivita entrano da segment_base. Il permesso lo controlla il backend.';
 ```
 
 </div>

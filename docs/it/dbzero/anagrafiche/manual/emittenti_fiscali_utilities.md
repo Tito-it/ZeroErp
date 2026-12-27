@@ -31,8 +31,7 @@ quell'utility, tutti facoltativi.
 Una riga senza parametri dice solo che l'azienda gestisce l'utility. I parametri non si leggono da qui: li dice
 `anagrafiche.fn_parametri_importo_utility`, che mette insieme tre livelli (la riga, la policy generale
 dell'azienda `emittenti_fiscali.rounding_policy` per il solo metodo, i valori di sistema di `config.utilities`).
-La leggono il ricalcolo dei totali della fattura e il lookup delle utility di un billing account; la legge ancora
-`vendite.fn_parametri_importo_riga`, in ritiro, che non decide l'importo di nessuna riga. «Personalizzata» vuol dire che la riga porta almeno un parametro.
+La leggono il ricalcolo dei totali della fattura e il lookup delle utility di un billing account. «Personalizzata» vuol dire che la riga porta almeno un parametro.
 
 ---
 

@@ -226,9 +226,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
-  il bollino della lista dei recuperi, il recupero con una copia già dal cliente (§6.1). Il plafond coi prezzi alti è corretto nel backend, resta il reso lato DB (§4.11). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
+  il bollino della lista dei recuperi, il recupero con una copia già dal cliente (§6.1). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
   Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7), il BE/FE
-  è scritto (§4.8); riparte il DB col ritiro della funzione e delle due colonne (§4.9). Decise le voci del modello di stampa, le fa il DB (§4.10). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Riparte il BE/FE (§9.2), ⚠️ subito: la fattura standard non si stampa finché il backend non passa alla forma 8. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso

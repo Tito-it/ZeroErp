@@ -233,7 +233,13 @@ non torna, così l'importo in fattura è quello scritto nel registro.
 * Esempio: 10 pezzi da 250.000, coperti 1.000.000,01. La fattura esce con 4 pezzi a 250.000,0025 al titolo e 6 a
   249.999,998333 all'ordinaria.
 * Più la quota coperta è piccola, più il prezzo si può spostare. La riga ricorda il prezzo **concordato**, e la nota
-  di credito usa quello.
+  di credito che ne rende una parte usa quello. Se la rende per intero usa il prezzo della riga, così l'importo torna.
+
+### ⭐ Il reso di una riga spezzata va su tutte e due le metà
+
+I pezzi non si distinguono: se ne tornano 5 su 10, e 4 erano al titolo, la nota di credito ne rende 2 con l'IVA del
+titolo e 3 all'ordinaria, la stessa proporzione della fattura. Ogni metà è una riga della nota, con la riga di fattura
+che rettifica, e solo la prima restituisce plafond. Quando tornano tutti i pezzi, le due metà si chiudono esatte.
 
 ### ⭐ La nota di credito restituisce il plafond
 

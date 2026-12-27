@@ -1,0 +1,50 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# vendite.fn_parametri_importo_riga: ritirata, nessuno la legge piu'
+#   Brief: brief-db-be-residui-fattura-numerata, §4.9 (D-RF-1, D-RF-5).
+#   L'importo di riga e' sempre ai centesimi (vendite.trgfn_fatture_righe_importo, 20261226-90);
+#   l'ultimo lettore, il gruppo delle attivita' fatturabili del backend, non la chiama piu'.
+#   Si toglie prima delle due colonne che legge (20261227-09): la BEGIN ATOMIC ne dipende.
+#   Il COMMENT di anagrafiche.fn_parametri_importo_utility la nominava: riscritto qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261227-08-drop-fn-parametri-importo-riga-mctit.yaml
+
+  - changeSet:
+      id: 20261227-08-drop-fn-parametri-importo-riga
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Ritira vendite.fn_parametri_importo_riga: nessun lettore.
+        Brief: brief-db-be-residui-fattura-numerata, §4.9.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_parametri_importo_riga(
+                  vendite.articolo_regole_fatturazione.articolo_id%TYPE,
+                  vendite.fatture.emittente_soggetto_ruolo_id%TYPE,
+                  vendite.fatture.utility_id%TYPE);
+
+              COMMENT ON FUNCTION anagrafiche.fn_parametri_importo_utility(
+                  anagrafiche.emittenti_fiscali_utilities.emittente_soggetto_ruolo_id%TYPE,
+                  config.utilities.id%TYPE) IS
+                  'I parametri d''importo effettivi di un emittente per una utility, con cui si arrotonda il totale a pagare delle sue fatture (gli importi di riga sono sempre ai centesimi): decimali e metodo d''arrotondamento della riga di anagrafiche.emittenti_fiscali_utilities quando li porta, altrimenti (per il solo metodo) la policy generale emittenti_fiscali.rounding_policy, altrimenti il valore di sistema di config.utilities; le soglie del minimo solo dall''emittente (NULL = nessun minimo); personalizzata = la riga dell''azienda porta almeno un parametro (una riga senza parametri dice solo che l''azienda gestisce l''utility). Un ruolo che non e'' un emittente, o NULL, solleva E_PARAMETRO_INVALIDO: i valori di sistema sono quelli di un''azienda senza personalizzazioni, non la risposta per chi azienda non e''. Una riga se l''utility esiste, zero se non esiste o e'' NULL: e'' il segnale che i lettori traducono in E_CONFIG_MANCANTE. Sede unica: la leggono vendite.fn_ricalcola_totali_fattura e anagrafiche.fn_lookup_utilities_per_ba.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Forward-only: per tornare indietro si scrive un changeSet nuovo.
+              SELECT 1;

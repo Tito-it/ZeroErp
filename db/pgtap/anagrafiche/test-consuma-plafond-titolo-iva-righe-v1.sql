@@ -427,11 +427,9 @@ SELECT throws_like(
 -- ============================================================
 -- ⭐ La quota diventa un movimento del registro, numeric(15,2): si calcola alla
 --   sua scala, e l'ultima riga prende il resto. Il caso lo COSTRUISCE: tre righe da
---   3,333333 / 3,333333 / 3,333334 su un plafond di 5. L'articolo ha la regola a 6
---   decimali, e dal 2026-12-26 (brief-db-be-residui-fattura-numerata, D-RF-1) non
---   conta: la riga e' ai centesimi, 3,33 ciascuna, 9,99 in tutto.
-INSERT INTO vendite.articolo_regole_fatturazione (articolo_id, arrotondamento_importi_dec)
-SELECT dbops.fn_pgtap_crea_articolo('PGTAP-CPR-DEC6'), 6;
+--   3,333333 / 3,333333 / 3,333334 su un plafond di 5. Ogni riga e' ai
+--   centesimi (D-RF-1): 3,33 ciascuna, 9,99 in tutto.
+SELECT dbops.fn_pgtap_crea_articolo('PGTAP-CPR-DEC6');
 
 INSERT INTO tmp_cpr_righe
 SELECT 'D', v.ord,

@@ -16,7 +16,8 @@
 --            verbi che li chiamano), -96 (il verbo), -97 (la testata vuota esce
 --            dal lotto), 90_end/20261223-98 (i nuclei riservati); le cinque
 --            righe della matrice, i due codici E_RECUPERO_* e i due codici
---            evento dei CSV
+--            evento dei CSV; 20261227-10 … -12 (la dichiarazione, D-RF-6 di
+--            brief-db-be-residui-fattura-numerata)
 -- Brief: brief-db-fattura-numerata-non-inviata, §2.2 e §11 (R-1 … R-5)
 --
 -- Gira come l'applicazione (runner di default): le porte si provano da chi
@@ -44,7 +45,7 @@
 --   tabella, e questo file gira come applicazione: il verbo non fa mai
 --   ne' l'una ne' l'altra scrittura.
 --
--- Elenco test (plan 28):
+-- Elenco test (plan 31):
 --    1) fixture: tre numeri su un contatore e uno sull'altro, tre lotti DEFINITIVA
 --    2) il verbo e' DEFINER ed eseguibile dall'app; i due nuclei e la porta no/si
 --    3) ⛔ senza l'azione recupera_numeri_fatture: E_PERMESSO_NEGATO
@@ -70,10 +71,17 @@
 --   23) il numero liberato si rida'
 --   24) ⭐ un lotto a meta' (EMESSA, numerato) e uno DEFINITIVA, insieme; la stampa
 --       gia' superata dal primo recupero non prende un secondo evento
---   25) sull'altro registro: la fattura di commessa torna in bozza, vuota
---   26) l'attivita' della fattura svuotata torna libera
---   27) i due codici d'errore a catalogo, e i due codici evento dichiarati
---   28) la matrice: cinque passaggi del solo verbo, senza pulsante
+--   25) ⛔ D-RF-6: il PDF e' uscito e manca la dichiarazione:
+--       E_RECUPERO_COPIA_NON_DICHIARATA, e niente e' cambiato
+--   26) sull'altro registro, con la dichiarazione: la fattura di commessa torna in
+--       bozza, vuota
+--   27) la dichiarazione sta nella traccia solo dove era richiesta
+--   28) ⭐ l'uscita di prima del recupero non conta piu'; quella di dopo si', e cosi'
+--       quella di una stampa superata da una correzione, se dopo non c'e' stato un
+--       recupero. ⚠️ Qui now() e' fermo: le uscite «di dopo» portano clock_timestamp()
+--   29) l'attivita' della fattura svuotata torna libera
+--   30) i tre codici d'errore a catalogo, e i due codici evento dichiarati
+--   31) la matrice: cinque passaggi del solo verbo, senza pulsante
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -89,7 +97,7 @@ CREATE TEMP TABLE t_mondo AS
 SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP recupero verbo');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(28);
+SELECT plan(31);
 
 -- L'esito di un'istruzione: 'ok', il codice di dominio, oppure SQLSTATE e
 -- messaggio per un errore che non e' di dominio.
@@ -339,12 +347,15 @@ LANGUAGE sql STABLE AS $f$
 $f$;
 
 -- La chiamata del verbo: numero di partenza, motivo, le fatture attese per
--- nome, e il contatore (RB se non si dice altro).
-CREATE FUNCTION pg_temp.chiama(p_numero bigint, p_motivo text, p_attese text[], p_r text DEFAULT 'RB') RETURNS text
+-- nome, il contatore (RB se non si dice altro) e la dichiarazione (NULL: non si
+-- passa, la chiamata coi sei argomenti).
+CREATE FUNCTION pg_temp.chiama(p_numero bigint, p_motivo text, p_attese text[], p_r text DEFAULT 'RB',
+                               p_dichiarata boolean DEFAULT NULL) RETURNS text
 LANGUAGE sql STABLE AS $f$
-    SELECT format('SELECT * FROM vendite.fn_recupera_numeri_fatture(%s, %s::smallint, %L, %s, %L, %L::bigint[])',
+    SELECT format('SELECT * FROM vendite.fn_recupera_numeri_fatture(%s, %s::smallint, %L, %s, %L, %L::bigint[]%s)',
                   r.registro_id, r.anno, '', p_numero, p_motivo,
-                  ARRAY(SELECT t.fattura_id FROM t_f t WHERE t.k = ANY (p_attese) ORDER BY 1))
+                  ARRAY(SELECT t.fattura_id FROM t_f t WHERE t.k = ANY (p_attese) ORDER BY 1),
+                  COALESCE(', ' || p_dichiarata, ''))
       FROM t_r r
      WHERE r.r = p_r
 $f$;
@@ -396,7 +407,7 @@ SELECT is(
     (SELECT string_agg(p.proname || '=' || p.prosecdef || '/' || has_function_privilege('zeroerp_app', p.oid, 'EXECUTE'),
                        ' ' ORDER BY p.proname)
        FROM pg_proc p
-      WHERE p.oid IN (to_regprocedure('vendite.fn_recupera_numeri_fatture(bigint,smallint,character varying,bigint,text,bigint[])'),
+      WHERE p.oid IN (to_regprocedure('vendite.fn_recupera_numeri_fatture(bigint,smallint,character varying,bigint,text,bigint[],boolean)'),
                       to_regprocedure('vendite.fn_svuota_fatture_by_ids(bigint[],uuid[],text)'),
                       to_regprocedure('vendite.fn_lotto_riapri_in_bozza(bigint,text,text,jsonb)'),
                       to_regprocedure('vendite.fn_porta_recupero_numeri_aperta(regclass)'))),
@@ -629,11 +640,37 @@ SELECT is(
     '24) un lotto a meta'' (EMESSA, numerato) e uno DEFINITIVA si liberano insieme: tutto in bozza, contatore a zero; la stampa gia'' superata non prende un secondo evento');
 
 -- ============================================================
--- 25-26) L'altro registro: la fattura con riga, lucchetto e aggancio
+-- 25-29) L'altro registro: la fattura con riga, lucchetto e aggancio, e il PDF uscito
 -- ============================================================
+CREATE TEMP TABLE t_pdf_fa AS
+SELECT s.documento_generato_id
+  FROM dbops.fn_pgtap_crea_stampa('FATTURA', (SELECT fattura_id FROM t_f WHERE k = 'FA1'), NULL,
+           (SELECT emittente_fiscale_id FROM t_mondo)) s;
+
+INSERT INTO documenti.documenti_generati_eventi (documento_generato_id, evento_tipo, esito, messaggio)
+SELECT documento_generato_id, 'SCARICATO', 'OK', 'Fixture pgTAP: scaricato' FROM t_pdf_fa;
+
+-- Un'altra stampa della stessa fattura, scaricata e poi superata da una CORREZIONE: il
+-- recupero non le da' un secondo SUPERATO, e la sua uscita non deve contare dopo.
+CREATE TEMP TABLE t_pdf_fa_corr AS
+SELECT s.documento_generato_id
+  FROM dbops.fn_pgtap_crea_stampa('FATTURA', (SELECT fattura_id FROM t_f WHERE k = 'FA1'), NULL,
+           (SELECT emittente_fiscale_id FROM t_mondo)) s;
+INSERT INTO documenti.documenti_generati_eventi (documento_generato_id, evento_tipo, esito, messaggio)
+SELECT documento_generato_id, 'SCARICATO', 'OK', 'Fixture pgTAP: scaricato' FROM t_pdf_fa_corr;
+INSERT INTO documenti.documenti_generati_eventi (documento_generato_id, evento_tipo, esito, detail)
+SELECT documento_generato_id, 'SUPERATO', 'OK', jsonb_build_object('correzione_id', 0) FROM t_pdf_fa_corr;
+
+SELECT is(
+    pg_temp.esito_del_verbo(pg_temp.chiama(1, 'pgTAP: prova', ARRAY['FA1'], 'RA'))
+        || ' ' || pg_temp.esito_del_verbo(pg_temp.chiama(1, 'pgTAP: prova', ARRAY['FA1'], 'RA', false))
+        || ' | ' || split_part(pg_temp.stato_fatture(), ' ', 1) || ' ' || split_part(pg_temp.contatore('RA'), '/', 1),
+    'E_RECUPERO_COPIA_NON_DICHIARATA E_RECUPERO_COPIA_NON_DICHIARATA | FA1=1/DEFINITIVA/LA 1',
+    '25) D-RF-6: il PDF e'' uscito e la dichiarazione manca o e'' falsa: rifiutato, e niente e'' cambiato');
+
 TRUNCATE t_rec;
 
-CREATE TEMP TABLE t_e25 AS SELECT pg_temp.esito_del_verbo('INSERT INTO t_rec ' || pg_temp.chiama(1, 'pgTAP: terzo recupero', ARRAY['FA1'], 'RA')) AS e;
+CREATE TEMP TABLE t_e25 AS SELECT pg_temp.esito_del_verbo('INSERT INTO t_rec ' || pg_temp.chiama(1, 'pgTAP: terzo recupero', ARRAY['FA1'], 'RA', true)) AS e;
 
 SELECT is(
     (SELECT e FROM t_e25)
@@ -642,7 +679,46 @@ SELECT is(
         || ' righe=' || (SELECT count(*) FROM vendite.fatture_righe fr
                           WHERE fr.fattura_id = (SELECT fattura_id FROM t_f WHERE k = 'FA1')),
     'ok | FA1=-/DRAFT/LA FB1=-/DRAFT/LB FB2=-/DRAFT/- FC1=-/DRAFT/LC | LA=DRAFT LB=DRAFT LC=DRAFT | 0 righe=0',
-    '25) sull''altro registro: la fattura di commessa torna in bozza nel suo lotto, senza righe');
+    '26) sull''altro registro, con la dichiarazione: la fattura di commessa torna in bozza nel suo lotto, senza righe');
+
+SELECT is(
+    (SELECT string_agg(rn.motivo || '=' || rn.dichiarata_nessuna_copia, ' | ' ORDER BY rn.id)
+       FROM vendite.recuperi_numeri rn
+      WHERE rn.registro_id IN (SELECT registro_id FROM t_r)),
+    'pgTAP: lotto numerato per errore=false | pgTAP: secondo recupero=false | pgTAP: terzo recupero=true',
+    '27) la dichiarazione sta nella traccia, e solo dove era richiesta');
+
+-- Gli avvisi dopo il recupero. FC1 ha una stampa scaricata e poi superata da una
+-- CORREZIONE: porta ancora il numero, e conta.
+CREATE FUNCTION pg_temp.usciti() RETURNS text
+LANGUAGE sql VOLATILE AS $f$
+    SELECT COALESCE((SELECT pg_temp.fatture(ARRAY(SELECT jsonb_array_elements_text(a.a -> 'fatture')::bigint))
+                       FROM jsonb_array_elements(script.fn_check_fatture_recupero_avvisi(
+                                ARRAY(SELECT fattura_id FROM t_f))) a(a)
+                      WHERE a.a ->> 'avviso' = 'PDF_USCITO'), '-')
+$f$;
+
+CREATE TEMP TABLE t_usciti (n int, chi text);
+INSERT INTO t_usciti SELECT 1, pg_temp.usciti();
+
+INSERT INTO documenti.documenti_generati_eventi (documento_generato_id, evento_tipo, esito, messaggio, evento_at)
+SELECT documento_generato_id, 'SCARICATO', 'OK', 'Fixture pgTAP: scaricato dopo il recupero', clock_timestamp() FROM t_pdf_fa;
+INSERT INTO t_usciti SELECT 2, pg_temp.usciti();
+
+CREATE TEMP TABLE t_pdf_fc AS
+SELECT s.documento_generato_id
+  FROM dbops.fn_pgtap_crea_stampa('FATTURA', (SELECT fattura_id FROM t_f WHERE k = 'FC1'), NULL,
+           (SELECT emittente_fiscale_id FROM t_mondo)) s;
+INSERT INTO documenti.documenti_generati_eventi (documento_generato_id, evento_tipo, esito, messaggio, evento_at)
+SELECT documento_generato_id, 'SCARICATO', 'OK', 'Fixture pgTAP: scaricato', clock_timestamp() FROM t_pdf_fc;
+INSERT INTO documenti.documenti_generati_eventi (documento_generato_id, evento_tipo, esito, detail)
+SELECT documento_generato_id, 'SUPERATO', 'OK', jsonb_build_object('correzione_id', 0) FROM t_pdf_fc;
+INSERT INTO t_usciti SELECT 3, pg_temp.usciti();
+
+SELECT is(
+    (SELECT string_agg(chi, ' > ' ORDER BY n) FROM t_usciti),
+    '- > FA1 > FA1,FC1',
+    '28) l''uscita di prima del recupero non conta piu''; quella di dopo si'', e cosi'' quella superata da una correzione');
 
 SELECT is(
     (SELECT string_agg((af.fattura_riga_id IS NULL) || '/' || af.lock_in_fatturazione
@@ -650,25 +726,25 @@ SELECT is(
        FROM vendite.attivita_fatturabili af
       WHERE af.id IN (SELECT attivita_fatturabile_id FROM t_att)),
     'true/false/true',
-    '26) l''attivita'' della fattura svuotata torna libera: senza riga, senza lucchetto, senza il marchio del lotto');
+    '29) l''attivita'' della fattura svuotata torna libera: senza riga, senza lucchetto, senza il marchio del lotto');
 
 -- ============================================================
--- 27-28) Catalogo e matrice
+-- 30-31) Catalogo e matrice
 -- ============================================================
 SELECT is(
     (SELECT string_agg(c.codice || '=' || c.classe || '/' || (m.messaggio IS NOT NULL), ' ' ORDER BY c.codice)
        FROM config.codici_errore c
        LEFT JOIN config.messaggi_errore m ON m.codice = c.codice AND m.lingua = 'it'
-      WHERE c.codice IN ('E_RECUPERO_INSIEME_CAMBIATO', 'E_RECUPERO_MOTIVO_OBBLIGATORIO'))
+      WHERE c.codice IN ('E_RECUPERO_COPIA_NON_DICHIARATA', 'E_RECUPERO_INSIEME_CAMBIATO', 'E_RECUPERO_MOTIVO_OBBLIGATORIO'))
         -- I due codici evento li scrive il database: il rubinetto dei codici
         -- evento, che legge il Python, non li vede. Si presidiano dove nascono.
         || ' | eventi=' || (SELECT string_agg(ed.codice, ',' ORDER BY ed.codice)
                               FROM config.eventi_dominio ed
                              WHERE ed.codice IN ('LOTTO_NUMERI_RECUPERATI', 'LOTTO_TESTATE_SGANCIATE')
                                AND (ed.obsoleto_dal IS NULL OR ed.obsoleto_dal > script.fn_data_operativa())),
-    'E_RECUPERO_INSIEME_CAMBIATO=CONFLITTO_STATO/true E_RECUPERO_MOTIVO_OBBLIGATORIO=DATO_ERRATO/true'
+    'E_RECUPERO_COPIA_NON_DICHIARATA=DATO_ERRATO/true E_RECUPERO_INSIEME_CAMBIATO=CONFLITTO_STATO/true E_RECUPERO_MOTIVO_OBBLIGATORIO=DATO_ERRATO/true'
         || ' | eventi=LOTTO_NUMERI_RECUPERATI,LOTTO_TESTATE_SGANCIATE',
-    '27) i due codici d''errore nuovi sono a catalogo con classe e frase, e i due codici evento sono dichiarati');
+    '30) i tre codici d''errore sono a catalogo con classe e frase, e i due codici evento sono dichiarati');
 
 SELECT is(
     (SELECT string_agg(CASE WHEN t.solo_lotto THEN 'lotto' ELSE 'fattura' END || ':' || da.codice_interno
@@ -682,7 +758,7 @@ SELECT is(
         AND t.ammesso),
     'lotto:DEFINITIVA>DRAFT lotto:INVIATA>DRAFT fattura:DEFINITIVA>DRAFT fattura:EMESSA>DRAFT fattura:INVIATA>DRAFT'
         || ' | pulsanti=0 manuali=5',
-    '28) la matrice: cinque passaggi verso la bozza con l''azione del recupero, manuali e senza pulsante');
+    '31) la matrice: cinque passaggi verso la bozza con l''azione del recupero, manuali e senza pulsante');
 
 SELECT * FROM finish();
 ROLLBACK;

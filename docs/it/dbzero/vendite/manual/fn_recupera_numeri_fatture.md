@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_recupera_numeri_fatture`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,6 +44,7 @@ regole sue su questo, e non ne deve avere.
 | numero di partenza | il numero da cui liberare, fino all'ultimo consegnato |
 | motivo | obbligatorio. Resta nella traccia |
 | fatture attese | gli id delle fatture che la domanda ha mostrato a chi conferma. Obbligatorio |
+| nessuna copia | la dichiarazione che nessun cliente ha più una copia delle fatture. Serve solo se un PDF è uscito; se non si passa vale «no» |
 
 ---
 
@@ -55,6 +56,19 @@ stesso registro: la coda si allunga, e l'insieme da liberare non è più quello 
 Il verbo rifà la domanda **due volte**: la prima per sapere quali righe bloccare, la seconda a righe bloccate, ed
 è quella che vale. Se l'insieme della seconda non è quello della prima, o non è l'elenco atteso, il verbo rifiuta
 con `E_RECUPERO_INSIEME_CAMBIATO` e non tocca niente. L'operatore rilegge e conferma di nuovo.
+
+---
+
+### La copia in mano al cliente
+
+Un numero la cui fattura è in mano a un cliente non si può riusare. Il programma sa che un PDF è **uscito**, scaricato
+o spedito per posta (avviso `PDF_USCITO`), ma non se il cliente lo ha ricevuto: lo sa l'operatore. Con l'avviso, il
+verbo pretende la dichiarazione che nessun cliente ha più una copia, perché non è stata consegnata oppure perché è
+stata eliminata. Senza, rifiuta con `E_RECUPERO_COPIA_NON_DICHIARATA`. Se non si può dichiarare, i numeri non si
+recuperano.
+
+L'avviso si legge a righe bloccate: il PDF può uscire anche fra la domanda e la conferma, e allora il rifiuto arriva a
+chi l'avviso non l'aveva visto. La dichiarazione resta nella traccia, con chi l'ha fatta.
 
 ---
 
@@ -73,7 +87,7 @@ con `E_RECUPERO_INSIEME_CAMBIATO` e non tocca niente. L'operatore rilegge e conf
 Tutto in una transazione: se un passo non riesce non resta niente.
 
 1. **La traccia**, a dati ancora intatti: il recupero, le fatture coi numeri che avevano, i contatori prima e
-   dopo, gli avvisi, e i movimenti di plafond copiati per intero.
+   dopo, gli avvisi, la dichiarazione, e i movimenti di plafond copiati per intero.
 2. **Il PDF**: ogni stampa delle fatture liberate prende l'evento `SUPERATO`, col numero che portava. Non si
    cancella. Una stampa già superata da un recupero precedente non prende un secondo evento: il numero che la
    fattura ha adesso non è quello che quella stampa portava.
@@ -119,6 +133,7 @@ stava a metà di un lotto), i lotti, le fatture, i contatori prima e dopo, gli a
 * `E_RECUPERO_MOTIVO_OBBLIGATORIO` — motivo assente o di soli spazi.
 * `E_VENDITE_CHIAMATA_NON_VALIDA` — elenco delle fatture attese vuoto.
 * `E_RECUPERO_INSIEME_CAMBIATO` — l'insieme non è quello atteso.
+* `E_RECUPERO_COPIA_NON_DICHIARATA` — un PDF è uscito e manca la dichiarazione.
 * `E_RECUPERO_CONTATORE_NON_TROVATO`, `E_RECUPERO_SEQUENZA_NON_INTERA` — fuori perimetro, o il contatore non c'è.
 * I motivi della domanda (fattura partita per lo SDI, legami che fermano, numero fuori fascia…): il primo, con la
   sua frase.
@@ -128,5 +143,5 @@ stava a metà di un lotto), i lotti, le fatture, i contatori prima e dopo, gli a
 ### Test
 
 `db/pgtap/vendite/test-recupera-numeri-fatture-v1.sql`: i rifiuti, le porte chiuse all'applicazione, il recupero
-su un lotto definitivo e su uno fermo a metà, la traccia, il PDF superato, il plafond, la testata che esce dal
+su un lotto definitivo e su uno fermo a metà, la traccia, il PDF superato, la dichiarazione con un PDF uscito, il plafond, la testata che esce dal
 lotto, il numero che si ridà.

@@ -1,0 +1,192 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Lo standard «Fattura di vendita» spiega il totale a pagare: forma dei dati 8
+#   Brief: brief-db-be-residui-fattura-numerata, §4.10 e §8.2 (D-RF-4, D-RF-9, Tid 2026-12-27).
+#   Le rate seguono il totale a pagare, e la carta mostrava solo il totale del documento.
+#   La versione nuova stampa «Fondi» e «Arrotondamento» quando non sono zero, e con loro
+#   «Totale a pagare». Toglie «Sconto»: la fattura non ha uno sconto di testata, e la
+#   voce stampava sempre «-». Lo sconto di riga resta.
+#   FORMA 8 = forma 7, piu' fattura.totali.fondi, meno fattura.totali.sconto.
+#   ⚠️ Fra questo apply e il passo del backend (CONTEXT_VERSION = 8) lo standard non
+#   stampa (409 E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA, non un PDF sbagliato). Dopo il
+#   passo, le copie degli emittenti le porta alla forma 8 lo script una tantum
+#   scripts/sql/una-tantum/sql-una-tantum-copie-fattura-forma-8.sql.
+#   Come 20261208-59: copia della pubblicata di oggi, sostituzioni a testo esatto, una
+#   sorgente che comincia oggi e non e' in uso si spegne. Idempotente. Le ristampe dei
+#   documenti gia' generati non cambiano.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261227-13-template-standard-fattura-vendita-forma-8-mctit.yaml
+
+  - changeSet:
+      id: 20261227-13-template-standard-fattura-vendita-forma-8
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Lo standard della fattura stampa fondi, arrotondamento e totale a pagare, e non lo sconto di testata: forma 8.
+        Brief: brief-db-be-residui-fattura-numerata, §8.2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM documenti.template_documenti t JOIN config.sorgenti s ON s.id =
+              t.sorgente_tipo_id WHERE t.standard AND s.codice_interno = 'FATTURA' AND
+              t.codice_interno = 'fattura_vendita';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $forma8$
+              DECLARE
+                  -- Pezzi di html_template, a testo esatto.
+                  c_sconto    CONSTANT documenti.template_documenti_versioni.html_template%TYPE := array_to_string(ARRAY[
+                      '        <tr>',
+                      '          <th>Sconto</th>',
+                      '          <td>{% if fattura.totali.sconto is not none %}{{ fattura.totali.sconto }}{% else %}-{% endif %} {{ fattura.totali.valuta_codice or "" }}</td>',
+                      '        </tr>',
+                      ''], E'\n');
+                  c_tot_prima CONSTANT documenti.template_documenti_versioni.html_template%TYPE := array_to_string(ARRAY[
+                      '        <tr class="grand-total">',
+                      '          <th>Totale</th>',
+                      '          <td>{% if fattura.totali.documento is not none %}{{ fattura.totali.documento }}{% else %}-{% endif %} {{ fattura.totali.valuta_codice or "" }}</td>',
+                      '        </tr>',
+                      ''], E'\n');
+                  c_tot_dopo  CONSTANT documenti.template_documenti_versioni.html_template%TYPE := array_to_string(ARRAY[
+                      '        <tr class="grand-total">',
+                      '          <th>Totale documento</th>',
+                      '          <td>{% if fattura.totali.documento is not none %}{{ fattura.totali.documento }}{% else %}-{% endif %} {{ fattura.totali.valuta_codice or "" }}</td>',
+                      '        </tr>',
+                      '        {# Forma 8: cio'' che separa il totale del documento dal totale a pagare. Le due',
+                      '           voci possono compensarsi: contano loro, non la differenza fra i totali. #}',
+                      '        {% set zero = [none, "0,00"] %}',
+                      '        {% if fattura.totali.fondi not in zero or fattura.totali.arrotondamento not in zero %}',
+                      '          {% if fattura.totali.fondi not in zero %}',
+                      '          <tr>',
+                      '            <th>Fondi</th>',
+                      '            <td>{{ fattura.totali.fondi }} {{ fattura.totali.valuta_codice or "" }}</td>',
+                      '          </tr>',
+                      '          {% endif %}',
+                      '          {% if fattura.totali.arrotondamento not in zero %}',
+                      '          <tr>',
+                      '            <th>Arrotondamento</th>',
+                      '            <td>{{ fattura.totali.arrotondamento }} {{ fattura.totali.valuta_codice or "" }}</td>',
+                      '          </tr>',
+                      '          {% endif %}',
+                      '          <tr class="grand-total">',
+                      '            <th>Totale a pagare</th>',
+                      '            <td>{{ fattura.totali.a_pagare }} {{ fattura.totali.valuta_codice or "" }}</td>',
+                      '          </tr>',
+                      '        {% endif %}',
+                      ''], E'\n');
+                  c_chiave    CONSTANT documenti.template_documenti_versioni.html_template%TYPE := 'totali.sconto';
+                  c_forma     CONSTANT documenti.template_documenti_versioni.versione_contesto%TYPE := 8;
+                  v_oggi      CONSTANT documenti.template_documenti_versioni.valido_dal%TYPE := script.fn_data_operativa();
+                  v_tpl       documenti.template_documenti.id%TYPE;
+                  v_src       documenti.template_documenti_versioni%ROWTYPE;
+                  v_html      documenti.template_documenti_versioni.html_template%TYPE;
+                  v_nuova     documenti.template_documenti_versioni.id%TYPE;
+              BEGIN
+                  SELECT t.id INTO STRICT v_tpl
+                    FROM documenti.template_documenti t
+                    JOIN config.sorgenti s ON s.id = t.sorgente_tipo_id
+                    JOIN documenti.tipi_documento_output o ON o.id = t.tipo_documento_output_id
+                   WHERE t.standard
+                     AND s.codice_interno = 'FATTURA'
+                     AND o.codice_interno = 'FATTURA_VENDITA'
+                     AND t.codice_interno = 'fattura_vendita';
+
+                  -- La versione che la stampa sceglie oggi.
+                  SELECT v.* INTO v_src
+                    FROM documenti.template_documenti_versioni v
+                   WHERE v.template_documento_id = v_tpl
+                     AND v.stato = 'PUBBLICATA'
+                     AND v.attivo IS TRUE
+                     AND v.validita @> v_oggi
+                   ORDER BY v.versione DESC, v.id DESC
+                   LIMIT 1;
+
+                  IF NOT FOUND THEN
+                      RAISE EXCEPTION 'Standard fattura_vendita senza versione PUBBLICATA valida al %.', v_oggi;
+                  END IF;
+
+                  IF v_src.versione_contesto = c_forma THEN
+                      RAISE NOTICE 'standard fattura_vendita: la versione % e'' gia'' alla forma %.', v_src.versione, c_forma;
+                      RETURN;
+                  END IF;
+
+                  IF v_src.versione_contesto <> c_forma - 1 THEN
+                      RAISE EXCEPTION 'Standard fattura_vendita: la versione % legge la forma %, non la %.',
+                          v_src.versione, v_src.versione_contesto, c_forma - 1;
+                  END IF;
+
+                  IF EXISTS (SELECT 1 FROM documenti.template_documenti_versioni b
+                              WHERE b.template_documento_id = v_tpl AND b.stato = 'BOZZA') THEN
+                      RAISE EXCEPTION 'Standard fattura_vendita con una BOZZA gia'' presente: rivederla prima di pubblicare.';
+                  END IF;
+
+                  -- La sorgente comincia oggi (un database da zero): se non e' in uso si spegne, e la
+                  -- nuova la sostituisce dallo stesso giorno (E_DOCUMENTI_VERSIONE_OVERLAP).
+                  IF v_src.valido_dal >= v_oggi THEN
+                      IF EXISTS (SELECT 1 FROM documenti.documenti_generati g
+                                  WHERE g.template_versione_id = v_src.id)
+                         OR EXISTS (SELECT 1 FROM documenti.template_documenti_versioni d
+                                     WHERE d.derivata_da_versione_id = v_src.id) THEN
+                          RAISE EXCEPTION 'Standard fattura_vendita: la versione % comincia oggi ed e'' gia'' in uso. Rilanciare il migrate domani.', v_src.versione;
+                      END IF;
+                      UPDATE documenti.template_documenti_versioni SET attivo = false WHERE id = v_src.id;
+                  END IF;
+
+                  IF array_length(string_to_array(v_src.html_template, c_sconto), 1) <> 2
+                     OR array_length(string_to_array(v_src.html_template, c_tot_prima), 1) <> 2 THEN
+                      RAISE EXCEPTION 'Standard fattura_vendita: le righe «Sconto» e «Totale» non compaiono una volta sola: il template e'' stato ritoccato.';
+                  END IF;
+
+                  v_html := replace(replace(v_src.html_template, c_sconto, ''), c_tot_prima, c_tot_dopo);
+                  IF strpos(v_html, c_chiave) > 0 THEN
+                      RAISE EXCEPTION 'Standard fattura_vendita: resta una lettura di %.', c_chiave;
+                  END IF;
+
+                  INSERT INTO documenti.template_documenti_versioni (
+                      template_documento_id, stato, titolo,
+                      formato_template, html_template, css_template,
+                      markdown_template, render_engine_id, page_format,
+                      page_orientation, margin_top_mm, margin_right_mm,
+                      margin_bottom_mm, margin_left_mm, context_schema,
+                      versione_contesto, meta)
+                  VALUES (
+                      v_tpl, 'BOZZA', v_src.titolo,
+                      v_src.formato_template, v_html, v_src.css_template,
+                      v_src.markdown_template, v_src.render_engine_id, v_src.page_format,
+                      v_src.page_orientation, v_src.margin_top_mm, v_src.margin_right_mm,
+                      v_src.margin_bottom_mm, v_src.margin_left_mm, v_src.context_schema,
+                      c_forma,
+                      v_src.meta || jsonb_build_object(
+                          'brief',               'brief-db-be-residui-fattura-numerata',
+                          'origine',             'D-RF-9',
+                          'origine_versione_id', v_src.id,
+                          'motivo',              'forma 8: fondi, arrotondamento e totale a pagare; via lo sconto di testata'))
+                  RETURNING id INTO v_nuova;
+
+                  PERFORM documenti.fn_pubblica_template_documento_versione(v_nuova, v_oggi, c_forma, NULL);
+                  RAISE NOTICE 'standard fattura_vendita: pubblicata la versione id % dal % (forma %).', v_nuova, v_oggi, c_forma;
+              END
+              $forma8$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Le versioni non si cancellano: per tornare indietro si pubblica una versione nuova.
+              SELECT 1;

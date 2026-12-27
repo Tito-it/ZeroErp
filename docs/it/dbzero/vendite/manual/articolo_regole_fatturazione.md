@@ -63,8 +63,7 @@ e **aggregarle in stampa** (visibilità), mantenendo nel DB il dettaglio complet
   → controlla la visibilità dei componenti (non necessariamente la loro generazione).
 * `calcolo_qta_padre`: `fissa` | `somma_componenti_flaggate`
   → stabilisce la logica di calcolo della quantità padre.
-* `arrotondamento_importi_dec`, `metodo_arrotondamento_importi`: ⚠️ **in ritiro** (26-12-2026), non decidono niente.
-  L'importo di una riga di fattura è sempre ai centesimi.
+* Nessun parametro d'importo: l'importo di una riga di fattura è sempre ai centesimi.
 * `arrotondamento_quantita_dec`, `metodo_arrotondamento_quantita`: precisione e metodo per le quantità.
 * `meta`: campo estensibile (criteri speciali, regole di esclusione, override per canale, ecc.).
 

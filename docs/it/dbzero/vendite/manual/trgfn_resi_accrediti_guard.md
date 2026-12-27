@@ -23,7 +23,8 @@ Il **tetto del documento** sul ponte degli accrediti:
 ```
 
 Cioè: *«questa riga di fattura ha fatturato 10 pezzi, non se ne possono
-accreditare 11»*.
+accreditare 11»*. Una riga che il plafond ha coperto in parte sta su due righe di
+fattura, e conta come una sola: i pezzi sono la somma, e così gli accrediti.
 
 ⭐ **È un limite che prima non esisteva.** Fino al 2026-08-18 l'unico tetto
 all'accredito era il conto della **merce** (`fatturati − tenuti`). Questo parla
@@ -97,8 +98,8 @@ solo quelle che passano dalla madre.
 | # | Cosa | Errore |
 |---|---|---|
 | 0 | `qta > 0` e `qta_partita > 0` (difesa oltre ai `CHECK`) | `E_QTA_NON_POSITIVA` |
-| 1 | lock sulla riga di reso e sul gruppo della riga di fattura | — |
-| 2 | lettura del tetto **sopra la RLS** | — |
+| 1 | lock sulla riga di reso | — |
+| 2 | lettura del tetto **sopra la RLS**, con le righe di fattura che lo compongono, e lock sui loro accrediti | — |
 | 3 | `Σ qta` (esclusa la riga corrente in UPDATE) `+ NEW.qta ≤ qta della riga di fattura` | `E_RESO_ACCREDITO_SUPERA_RIGA_FATTURA` |
 
 ⚠️ **Ogni `fn_log_and_raise_error` porta almeno un valore VARIADIC**: senza, la

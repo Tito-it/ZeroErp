@@ -18,19 +18,14 @@
 --   ammessa, senza parametri; i test la completano con UPDATE invece di crearla, e
 --   non la cancellano (la ferma la FK del collegamento del BA).
 --
--- ⭐ Rev 2026-11-28 (brief-db-revisione-anagrafiche §26.4, D-QBE2, 20261128-05):
---   la riga chiede i parametri dell'emittente solo quando le servono. Con la
---   regola dell'articolo l'emittente non si guarda (21, 24); senza regola e con
---   l'emittente NULL, cioe' «non lo so», la risposta e' NULL e non un rifiuto (22);
---   un ruolo che non e' un emittente, senza regola, resta rifiutato (23).
---
 -- ⭐ Rev 2026-12-26 (brief-db-be-residui-fattura-numerata §4.3, D-RF-1, 20261226-90):
 --   l'importo di riga e' sempre ai centesimi. 11 e 12 provavano la catena revocata
 --   (i decimali dell'emittente sulla riga, il rifiuto senza utility) e si girano: la
 --   configurazione non tocca la riga, e la fattura senza utility si ferma ai totali (9).
---   vendite.fn_parametri_importo_riga resta provata (21-24) finche' la legge il backend.
+--   Dal 2026-12-27 (20261227-08, -09) vendite.fn_parametri_importo_riga e i parametri
+--   d'importo dell'articolo non ci sono piu': i loro quattro casi escono.
 --
--- Elenco test (plan 24):
+-- Elenco test (plan 20):
 --  Struttura
 --   1) config.utilities ha i due parametri di sistema, NOT NULL
 --  Il BB (anagrafiche.fn_parametri_importo_utility)
@@ -46,7 +41,7 @@
 --  Il lookup delle utility di un BA
 --  10) mostra i parametri effettivi, non NULL
 --  L'importo di riga non segue la configurazione (D-RF-1)
---  11) emittente a 0 decimali e regola dell'articolo a 5: le due righe ai centesimi, HALF_UP
+--  11) emittente a 0 decimali, articolo con e senza regola: le due righe ai centesimi, HALF_UP
 --  12) riga su una fattura senza utility: nasce, ai centesimi
 --  Il ruolo che non e' un emittente (D-T8b-2)
 --  13) il ruolo del cliente: E_PARAMETRO_INVALIDO, non i valori di sistema
@@ -58,11 +53,6 @@
 --  18) la riga non si spegne: non ha una colonna attivo (D-U-14, dal 2026-11-29)
 --  19) la riga non cambia utility (lucchetto di colonna)
 --  20) il lucchetto e' dichiarato su azienda e utility
---  La riga chiede l'emittente solo quando le serve (D-QBE2)
---  21) regola dell'articolo, emittente NULL: i valori della regola, nessun rifiuto
---  22) nessuna regola, emittente NULL: una riga di NULL, nessun rifiuto
---  23) nessuna regola, il ruolo del cliente: E_PARAMETRO_INVALIDO
---  24) regola dell'articolo, il ruolo del cliente: i valori della regola
 --
 -- Scopo:
 --  - provare sui casi COSTRUITI la regola di D-7: sistema, poi policy generale
@@ -84,7 +74,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(24);
+SELECT plan(20);
 
 CREATE TEMP TABLE _cli AS
 SELECT c.* FROM dbops.fn_pgtap_crea_cliente_ba('parametri importo') c;
@@ -252,9 +242,8 @@ UPDATE anagrafiche.emittenti_fiscali_utilities e
 CREATE TEMP TABLE _art_riga AS
 SELECT dbops.fn_pgtap_crea_articolo('PGTAP-PIR-RIGA') AS articolo_id;
 
-INSERT INTO vendite.articolo_regole_fatturazione (articolo_id, arrotondamento_importi_dec,
-                                                  metodo_arrotondamento_importi)
-SELECT articolo_id, 5, 'DOWN' FROM _art_riga;
+INSERT INTO vendite.articolo_regole_fatturazione (articolo_id)
+SELECT articolo_id FROM _art_riga;
 
 CREATE TEMP TABLE _riga AS
 WITH ins AS (
@@ -271,7 +260,7 @@ SELECT riga_nr, imponibile_riga FROM ins;
 SELECT is(
   (SELECT array_agg(imponibile_riga ORDER BY riga_nr) FROM _riga),
   ARRAY[10.61, 10.61]::numeric[],
-  '11) emittente a 0 decimali e regola dell''articolo a 5 DOWN: le due righe ai centesimi, HALF_UP');
+  '11) emittente a 0 decimali, articolo con e senza regola: le due righe ai centesimi, HALF_UP');
 
 CREATE TEMP TABLE _riga_nuda AS
 WITH ins AS (
@@ -369,50 +358,6 @@ SELECT is(
       AND l.enabled IS TRUE),
   ARRAY['emittente_soggetto_ruolo_id', 'utility_id']::text[],
   '20) il lucchetto e'' dichiarato su azienda e utility');
-
--- ============================================================
--- La riga chiede l'emittente solo quando le serve (D-QBE2)
--- ============================================================
--- ⭐ Le due colonne della regola dell'articolo sono NOT NULL: con la regola
---   l'emittente non serve, e la riga non lo chiede. L'emittente NULL arriva
---   dal BE quando il BA della riga non e' visibile sotto RLS
---   (vendite.fn_resolve_registro_documento): e' «non lo so», non un ruolo
---   sbagliato. I decimali della regola (5) sono diversi da quelli di sistema e
---   dell'emittente, perche' l'esito dica da dove vengono.
-CREATE TEMP TABLE _art AS
-SELECT dbops.fn_pgtap_crea_articolo('PGTAP-PIR-REGOLA') AS con_regola,
-       dbops.fn_pgtap_crea_articolo('PGTAP-PIR-NUDO')   AS senza_regola;
-
-INSERT INTO vendite.articolo_regole_fatturazione (articolo_id, arrotondamento_importi_dec,
-                                                  metodo_arrotondamento_importi)
-SELECT con_regola, 5, 'HALF_DOWN' FROM _art;
-
-SELECT is(
-  (SELECT row(p.arrotondamento_importi_dec, p.metodo_arrotondamento_importi)::text
-     FROM _art a, _rif r, vendite.fn_parametri_importo_riga(a.con_regola, NULL, r.utility_id) p),
-  row(5, 'HALF_DOWN')::text,
-  '21) regola dell''articolo, emittente NULL: i valori della regola, nessun rifiuto');
-
-SELECT is(
-  (SELECT array_agg(row(p.arrotondamento_importi_dec, p.metodo_arrotondamento_importi)::text)
-     FROM _art a, _rif r, vendite.fn_parametri_importo_riga(a.senza_regola, NULL, r.utility_id) p),
-  ARRAY[row(NULL::smallint, NULL::varchar)::text],
-  '22) nessuna regola, emittente NULL: una riga di NULL, nessun rifiuto');
-
-SELECT is(
-  dbops.fn_pgtap_codice_errore(format(
-    $$SELECT * FROM vendite.fn_parametri_importo_riga(%L::uuid, %s, %s)$$,
-    (SELECT senza_regola FROM _art), (SELECT soggetto_ruolo_id FROM _cli),
-    (SELECT utility_id FROM _rif))),
-  'E_PARAMETRO_INVALIDO',
-  '23) nessuna regola, il ruolo del cliente: E_PARAMETRO_INVALIDO');
-
-SELECT is(
-  (SELECT row(p.arrotondamento_importi_dec, p.metodo_arrotondamento_importi)::text
-     FROM _art a, _cli c, _rif r,
-          vendite.fn_parametri_importo_riga(a.con_regola, c.soggetto_ruolo_id, r.utility_id) p),
-  row(5, 'HALF_DOWN')::text,
-  '24) regola dell''articolo, il ruolo del cliente: i valori della regola');
 
 SELECT * FROM finish();
 ROLLBACK;
