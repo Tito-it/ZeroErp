@@ -222,15 +222,19 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
   da mostrare con un filtro. Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
   Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7), il BE/FE
-  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Il BE/FE di quel giro è chiuso (§9.2), da provare a video. Riparte la sessione DB, col segno delle testate uscite dal lotto nella lista delle fatture (§2.1, D-RF-10). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Il BE/FE di quel giro è chiuso (§9.2), da provare a video. Il segno delle testate uscite dal lotto nella lista delle fatture (§2.1, D-RF-10) è applicato (2026-12-27): riparte il BE/FE col filtro (§2.2). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
   (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
-  Il **negozio** è verificato e deciso nelle linee (Tid, 2026-12-27, §10: sei decisioni, otto problemi del software),
-  non costruito: le decisioni sono prese, aspetta il via di Tid al primo lotto, il catalogo col prezzo del cliente.
-  Restano la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al privato, senza brief, e
-  la doc manuale del DB ancora sulle due vesti (§5.2).
+  Restano il collaudo a video, la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al
+  privato, senza brief, e la doc manuale del DB ancora sulle due vesti (§5.2). Il negozio ne è uscito: voce qui sotto.
+- 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
+  (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
+  dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
+  non costruito. Aspetta il via di Tid al primo lotto, il catalogo col prezzo del cliente. Aperte due decisioni
+  di Tid sull'import (D-N7, D-N8, §7), che toccano anche `sviluppo-listini-da-flussi` e `listini-fornitori`:
+  non fermano il primo lotto.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano

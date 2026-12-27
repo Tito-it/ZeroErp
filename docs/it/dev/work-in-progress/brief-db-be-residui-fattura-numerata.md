@@ -1,8 +1,8 @@
 # Brief DB + BE/FE — I residui della fattura numerata (recupero e correzione)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27, il giro DB è applicato (§9)
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, il segno in lista è applicato (§2.1)
 
-**Riparte: la sessione DB**, col segno delle testate uscite dal lotto (2a, §2.1). Il BE/FE viene dopo (2b, §2.2). La forma 8 della stampa
+**Riparte: il team BE/FE**, col filtro e il segno nella lista delle fatture (2b, §2.2). Il DB è applicato (2a, §2.1). La forma 8 della stampa
 (4e), la dichiarazione nel recupero (6b) e il prezzo della nota di credito (4c-2) sono chiusi (2026-12-27); la 4c-2 è
 passata da `/verifica`. Dopo il riavvio del backend la 6b e la 4c-2 sono da provare a video. Niente da committare.
 
@@ -10,8 +10,8 @@ passata da `/verifica`. Dopo il riavvio del backend la 6b e la 4c-2 sono da prov
 | --- | --- | --- | --- | --- |
 | ~~1a~~ | ✅ Tid | apply di `20261226-78`, pgTAP verdi, doc rigenerata (2026-12-26) | §1.1 | — |
 | ~~1b~~ | ✅ BE/FE | `fatture_conservate` nell'esito di «escludi dal giro», e la frase (2026-12-26, non provato a video) | §1.2 | — |
-| 2a | sessione DB, poi Tid | le testate uscite dal lotto: il segno nella vista della lista (D-RF-10) | §2.1 | — |
-| 2b | BE/FE | la lista le nasconde di norma, il filtro le mostra | §2.2 | 2a applicata |
+| ~~2a~~ | ✅ DB, Tid | le testate uscite dal lotto: il segno nella vista della lista (D-RF-10); apply di `20261227-19` e dei due CSV, pgTAP verdi, doc rigenerata (2026-12-27) | §2.1 | — |
+| 2b | BE/FE | la lista le nasconde di norma, il filtro le mostra | §2.2 | — |
 | ~~3a~~ | ✅ FE | il messaggio di «togli la fattura» ha il suo spec (2026-12-27) | §3 | — |
 | ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | — |
 | ~~4b-1~~ | ✅ Tid | apply di `20261226-89 … -94` e del CSV dei legami, pgTAP verdi, doc rigenerata (2026-12-27) | §4.7 | — |
@@ -94,22 +94,36 @@ La sua scheda lo dice in testa, ma nella lista delle fatture sembra una bozza qu
 da finire. La lista delle fatture le nasconde di norma e un filtro le mostra, con un segno loro. Scartato: uno stato finale con un gesto
 dell'operatore, che aggiunge uno stato e un verbo per un documento vuoto.
 
-### 2.1 La richiesta al DB
+### 2.1 Il lato DB (✅ 2026-12-27, applicato)
 
-* [ ] Un campo booleano in `vendite.vw_fatture_lista`, per esempio `uscita_dal_lotto`. Vero quando valgono **tutte**: senza numero, senza
-  righe, fuori da ogni lotto, e presente in `vendite.recuperi_numeri_fatture`. Una fattura recuperata e ancora nel suo lotto non lo è: si
-  rigenera.
-* [ ] La stessa regola oggi sta nel backend (`VenditeRepository.get_fattura_uscita_dal_lotto`, per l'avviso in testa alla scheda). Il campo
-  della vista è la seconda occorrenza: conviene una sede sola nel DB, letta da tutti e due.
-* [ ] Il segno è a video in una colonna della lista `vendite.fatture`, quindi nel seed di `ui.lista_colonna`.
-* [ ] Un pgTAP coi casi costruiti: uscita dal lotto; recuperata e ancora nel lotto; bozza mai recuperata.
-* [ ] La guida [fatturazione](../../guide/fatturazione.md), «La testata che la rigenerazione non ritrova».
+* [x] `20_code/vendite/20261227-19`: `vendite.vw_fatture_lista` porta in coda **`uscita_dal_lotto`**, mai NULL. Vera quando valgono
+  **tutte**: senza numero, senza righe, fuori da ogni lotto, e presente in `vendite.recuperi_numeri_fatture`. Una fattura recuperata e
+  ancora nel suo lotto non lo è: si rigenera.
+* [x] **La sede unica è la vista**, non una funzione: chiamata dalla lista, una funzione rifarebbe il perimetro a ogni riga
+  (`linee-guida-sql` §13.2). La scheda della fattura legge la stessa colonna (§2.2).
+* [x] Seed: `ui.lista_colonna` id 1316, lista 48, «Uscita dal lotto», gruppo Stato; nel preset standard è **spenta**, perché con le testate
+  nascoste direbbe «No» su ogni riga. Non è ordinabile né filtrabile dalla colonna: il filtro è quello del §2.2. Si esporta.
+* [x] pgTAP, un caso per ogni condizione che manca: `vendite/test-annulla-lotto-dopo-recupero-v1` da 24 a 27 (uscita dal lotto; ancora nel
+  lotto; con una riga; con un numero) e `vendite/test-vw-fatture-lista` da 11 a 12 (bozza mai recuperata).
+* [x] La guida [fatturazione](../../guide/fatturazione.md), «La testata che la rigenerazione non ritrova». Era indietro, non contraddetta.
+  `audit-e-tracciabilita` e `automazione-db` nominano la sola tabella dei recuperi, che non cambia: coerenti.
+* [x] Apply di `20261227-19` e dei due CSV, pgTAP verdi, doc rigenerata (Tid, 2026-12-27).
 
-### 2.2 La richiesta al BE/FE, dopo il DB
+**Provato** con `scripts/prova_changeset.py`, sullo scratch, in transazione annullata e da proprietario: 12 su 12 e 27 su 27; verdi anche
+`test-colonne-lineage-liste`, `test-rls-viste-security-invoker` e `test-comment-al-presente`. Le due righe di seed sono provate con un
+`INSERT` equivalente, non col caricatore di Liquibase.
 
-* [ ] `FattureRepository.list_fatture`: di norma le esclude; un filtro le mostra. Il conteggio e l'export seguono lo stesso filtro.
-* [ ] La lista delle fatture: il filtro e il segno, in `it.json` e `en.json`.
-* [ ] `get_fattura_uscita_dal_lotto` legge la regola dalla sede del DB.
+### 2.2 La richiesta al BE/FE
+
+* [ ] `FattureRepository.list_fatture`: di norma `NOT v.uscita_dal_lotto`; un filtro le mostra. Il conteggio e l'export seguono lo stesso
+  filtro. ⚠️ `SELECT v.*` porta già la colonna nella riga: basta la condizione.
+* [ ] La lista delle fatture: il filtro, e il segno come `Tag` accanto a quello di `in_correzione` (`FattureSearchTable.vue`). Il `Tag`
+  si vede sempre, la colonna solo se accesa.
+* [ ] `it.json` e `en.json`: l'etichetta della colonna, `vendite.fatture.col_uscita_dal_lotto`. ⛔ Finché manca,
+  `check_i18n_keys` è rosso (provato il 2026-12-27), quindi anche la CI: va insieme al giro DB o subito dopo.
+* [ ] `VenditeRepository.get_fattura_uscita_dal_lotto`: le tre condizioni ricopiate diventano `v.uscita_dal_lotto` da
+  `vendite.vw_fatture_lista`; il join coi recuperi resta, per il numero e la data che la fattura portava.
+* [ ] I test dei due repository, e la pagina `manual/` dell'endpoint della lista.
 
 ## 3. Una rifinitura del frontend
 

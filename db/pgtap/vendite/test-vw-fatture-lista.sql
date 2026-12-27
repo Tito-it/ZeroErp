@@ -9,7 +9,7 @@
 --   due si vede a occhio: una fattura che sparisce non lascia traccia, e una
 --   fattura duplicata sembra un dato sbagliato.
 --
--- Elenco test (plan 11):
+-- Elenco test (plan 12):
 -- 1) la vista esiste ed e' `security_invoker=on`
 --    ⛔ E' l'asserzione piu' importante del file. La reloption NON sta nel
 --    corpo della vista: un `CREATE OR REPLACE VIEW` che non la ripete la
@@ -32,6 +32,9 @@
 --     dalla sede unica fn_numero_documento_fattura, e il registro e' risolto
 -- 11) le sorelle: registro_codice sta ESATTAMENTE su fatture, ddt, ordini, resi —
 --     le quattro con registro_id — e su nessun'altra vw_*_lista
+-- 12) una bozza vuota, fuori da ogni lotto e MAI recuperata non e' «uscita dal
+--     lotto». Gli altri casi della regola stanno in
+--     test-annulla-lotto-dopo-recupero-v1 (25-27), dove un recupero c'e'
 --
 -- Scopo:
 --  - la fattura era l'unico documento del ciclo attivo senza vista canonica;
@@ -71,7 +74,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(11);
+SELECT plan(12);
 
 -- ============================================================
 -- 1) ⭐ security_invoker: la reloption che sparisce da sola
@@ -112,7 +115,7 @@ SELECT is(
                        'emittente_ragione_sociale','emittente_soggetto_ruolo_id',
                        'valuta_id','valuta_codice',
                        'imponibile_tot','imposta_tot','totale_doc','totale_a_pagare',
-                       'data_insert','user_insert']) AS x
+                       'data_insert','user_insert','uscita_dal_lotto']) AS x
     WHERE NOT EXISTS (
       SELECT 1 FROM pg_attribute a
        WHERE a.attrelid = 'vendite.vw_fatture_lista'::regclass
@@ -266,6 +269,16 @@ SELECT is(
     WHERE v.id = (SELECT id FROM tmp_fatt_nuda)),
   'true|true|true',
   '9) sulla bozza non numerata numero_documento e'' NULL (non stringa vuota) e il registro e'' gia'' risolto'
+);
+
+-- ============================================================
+-- 12) La bozza vuota e fuori lotto, senza una traccia di recupero.
+-- ============================================================
+SELECT is(
+  (SELECT v.uscita_dal_lotto FROM vendite.vw_fatture_lista v
+    WHERE v.id = (SELECT id FROM tmp_fatt_nuda)),
+  false,
+  '12) una bozza vuota, fuori da ogni lotto e mai recuperata non e'' uscita dal lotto'
 );
 
 -- Una fattura NUMERATA, costruita: numero e serie scritti dalla fixture su una

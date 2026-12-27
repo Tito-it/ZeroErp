@@ -16,9 +16,10 @@
 --            -78 e -79 (ritorno in bozza e pulizia), 20_code/script/20261224-67 … -70
 --            (le check), 20_code/vendite/20261224-72, -81, -82 (i tre verbi),
 --            90_end/20261224-77 (le primitive riservate),
---            20_code/vendite/20261226-78 (il conto delle uscite vuote in «escludi»)
+--            20_code/vendite/20261226-78 (il conto delle uscite vuote in «escludi»),
+--            20_code/vendite/20261227-19 (il segno nella lista delle fatture)
 -- Brief: brief-db-fattura-numerata-non-inviata, §13.8 (Tid, 2026-12-25);
---        brief-db-be-residui-fattura-numerata, §1
+--        brief-db-be-residui-fattura-numerata, §1 e §2.1
 --
 -- Gira come l'applicazione (runner di default).
 --
@@ -36,7 +37,7 @@
 --   da sola a EMESSA, marcata critica. In LF il documento «rotto» ha una riga in
 --   FF1 e una in FF2; un secondo documento ha la sua in FF1, e viene trascinato.
 --
--- Elenco test (plan 24):
+-- Elenco test (plan 27):
 --    1) fixture: dopo il recupero i sei lotti e le loro fatture
 --    2) struttura: la domanda e' dell'app, le tre primitive del proprietario
 --    3) quali fatture si conservano, lotto per lotto
@@ -62,6 +63,10 @@
 --   22) FF1 esce vuota da LF col suo PDF, FF2 non c'e' piu'
 --   23) gli esiti: il documento ESCLUSO, il trascinato PENDING; nel giornale FF1
 --   24) i verbi escono a porte chiuse
+--   25) ⭐ la lista delle fatture segna FA1, FE1 e FF1 «uscite dal lotto»; non FB1,
+--       vuota e recuperata ma ancora nel suo lotto
+--   26) con una riga non e' piu' uscita dal lotto
+--   27) con un numero nemmeno
 -- ------------------------------------------------------------
 BEGIN;
 
@@ -72,7 +77,7 @@ CREATE TEMP TABLE t_mondo AS
 SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('pgTAP annullo dopo recupero');
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM t_mondo)); END $ctx$;
 
-SELECT plan(24);
+SELECT plan(27);
 
 -- L'esito di un'istruzione nell'unita' di lavoro del verbo: i controlli
 -- differiti scattano alla fine della chiamata, come al COMMIT. 'ok', il codice
@@ -602,6 +607,28 @@ SELECT is(
     COALESCE(current_setting('zeroerp.maintenance_reset_lotto_draft', true), ''),
     '',
     '24) i verbi escono a porte chiuse');
+
+-- ============================================================
+-- 25-27) Il segno nella lista: ogni caso falso manca di UNA condizione sola
+-- ============================================================
+SELECT is(
+    (SELECT string_agg(t.k || '=' || v.uscita_dal_lotto, ' ' ORDER BY t.k)
+       FROM t_f t
+       JOIN vendite.vw_fatture_lista v ON v.id = t.fattura_id),
+    'FA1=true FB1=false FC1=false FD1=false FE1=true FE2=false FF1=true',
+    '25) uscite dal lotto sono le tre testate vuote fuori da ogni lotto; FB1, vuota ma nel suo lotto, no');
+
+SELECT pg_temp.riga('FE1', 1);
+SELECT is(
+    (SELECT v.uscita_dal_lotto FROM vendite.vw_fatture_lista v WHERE v.id = pg_temp.fattura('FE1')),
+    false,
+    '26) con una riga la fattura non e'' uscita dal lotto');
+
+UPDATE vendite.fatture SET numero = 4242, anno = 2026 WHERE id = pg_temp.fattura('FA1');
+SELECT is(
+    (SELECT v.uscita_dal_lotto FROM vendite.vw_fatture_lista v WHERE v.id = pg_temp.fattura('FA1')),
+    false,
+    '27) con un numero la fattura non e'' uscita dal lotto');
 
 SELECT * FROM finish();
 ROLLBACK;
