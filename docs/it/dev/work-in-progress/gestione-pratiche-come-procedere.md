@@ -1,9 +1,9 @@
 # Gestione Pratiche — Come procedere (stato attuale + roadmap)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: nessuno.** Il cantiere pratiche è fermo; la direzione è decisa, in ampiezza (§5.4); alla ripresa Tid fa il collaudo a
-video (§2).
+**Riparte: il team BE**, col passo 6 e il via di Tid: il cantiere pratiche si riprende (Tid, 2026-12-28). La direzione è decisa,
+in ampiezza (§5.4); il collaudo a video (§2) lo fa Tid.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 |---|---|---|---|---|
@@ -13,12 +13,12 @@ video (§2).
 | 3-bis | ✅ | i due difetti del 2026-12-27 (riattivazione, ordine della coda): `20261227-17` e `-18` applicati, pgTAP verdi (Tid, 2026-12-27) | [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md) §3 | — |
 | 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
 | 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
-| 6 | team BE | il perimetro emittente letto anche lato Python: tre anomalie di forma, nessun buco (le RLS reggono), mezza giornata | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) §4 | la ripresa del cantiere (Tid, 2026-09-21) |
+| 6 | team BE | il perimetro emittente letto anche lato Python: tre anomalie di forma, nessun buco (le RLS reggono); riverificato il 2026-12-28, non iniziato | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) §4 | il via di Tid |
 | 7 | Tid | collaudo a video dell'editor delle definizioni: i sei tab e il rientro nell'editor (punti 3 e 4 del C-4 di PrimeVue) | §2 | la ripresa del cantiere (Tid, 2026-12-14) |
 
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
-abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3);
-se l'emittente della lista pratiche resta obbligatorio per il FE (brief perimetro emittente, §4.3 del brief).
+abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3).
+**Deciso il 2026-12-28:** l'emittente della lista pratiche resta obbligatorio, un'azienda per volta (brief perimetro emittente, §4).
 **Da committare:** niente.
 
 > **Tipo documento**: operativo "come procedere" — **unico documento vivo del dominio pratiche** (dal 2026-12-08
@@ -202,7 +202,7 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
 |---|---|---|
 | questo file | l'unico documento vivo del dominio: stato, urgenze, residui, roadmap | 🟢 vivo |
 | [brief-design-guida-rollout-multidominio](brief-design-guida-rollout-multidominio.md) | GUIDA (avanzamento sullo stato proiettato del documento) su OFFERTA / ORDINE / CONTRATTO, con i residui di MOSTRA | 🟢 deciso, non avviato: è il dettaglio del ramo «in profondità» di §5 |
-| [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) | lo scope emittente nel BE delle pratiche: `list_pratiche` che si fida dell'emittente mandato dal client, cinque satelliti che rispondono `200 []` fuori perimetro, il dettaglio scritto nella view | ⏸️ differito da Tid il 2026-09-21, riverificato sul codice il 2026-11-25: non superato |
+| [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) | lo scope emittente nel BE delle pratiche: `list_pratiche` che si fida dell'emittente mandato dal client, sei satelliti che rispondono `200 []` fuori perimetro, il dettaglio scritto nella view | 🟡 aperto, non iniziato; riverificato sul codice il 2026-12-28, senza decisioni aperte |
 | [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) | l'anello esterno: agenda, avvisi, posticipazione, sospensione del singolo flusso, ferie e riallocazione; in §10 la richiesta all'amministratore, candidata al ramo «in ampiezza» di §5.4 | 🟡 analisi, non realizzata; aspetta D-AO-4 … D-AO-6 |
 | [crm-ticketing-pratiche](crm-ticketing-pratiche.md) | lo schema `assistenza` (ticketing) come secondo consumatore del motore | 🟡 bozza di marzo: è il ramo «in ampiezza» di §5.4 |
 | [Guida Gestione Pratiche](../../guide/gestione-pratiche.md), [Configurazione](../../guide/gestione-pratiche-configurazione.md) | il modello del dominio com'è oggi | guide |
