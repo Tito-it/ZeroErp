@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_istanza_conto_gia_presente`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -26,6 +26,13 @@ quell'istanza deve indicare quello, invece di farne nascere un altro.
 
 La regola la garantisce il vincolo `uq_billing_instance_utility`, che resta per due scritture contemporanee. Il guard serve
 alla frase: il vincolo non sa dire quale billing account c'è, né se chi legge lo può vedere.
+
+---
+
+### Su quale oggetto
+
+Il rifiuto porta come bersaglio l'istanza che chi agisce sta modificando, mai un oggetto di un'altra azienda. Da lì parte la
+richiesta all'amministratore, quando il motivo è riservato ([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

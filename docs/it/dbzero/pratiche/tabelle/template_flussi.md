@@ -32,6 +32,7 @@
 | obsoleto_dal | date | YES |  |
 | definizione_id | integer | NO |  |
 | attende_sorgente_tipo_id | bigint | YES |  |
+| profilo_richiesto | config.tipo_profilo_accesso | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -39,6 +40,7 @@
 | CHECK | chk_template_flussi_chiusura_obbligatorio |  |
 | CHECK | chk_template_flussi_direzione |  |
 | CHECK | chk_template_flussi_modalita_esito |  |
+| CHECK | chk_template_flussi_profilo_richiesto |  |
 | CHECK | chk_template_flussi_ripetibilita |  |
 | FOREIGN KEY | fk_template_flussi_attende_sorgente | attende_sorgente_tipo_id |
 | FOREIGN KEY | fk_template_flussi_azione_ui | azione_ui_id |

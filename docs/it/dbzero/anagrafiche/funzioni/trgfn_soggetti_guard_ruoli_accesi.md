@@ -66,7 +66,9 @@ BEGIN
 
     v_contesto := jsonb_build_object('campo',       'attivo',
                                      'tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
-                                     'soggetto_id', NEW.id);
+                                     'soggetto_id', NEW.id,
+                                     'bersaglio',   jsonb_build_array(
+                                         jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text)));
     IF v_n > 0 THEN
         PERFORM script.fn_log_and_raise_error(
             'anagrafiche', v_chi, 'E_SOGGETTO_RUOLI_ACCESI',
@@ -90,7 +92,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
-IS 'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il fornitore e il reseller ne hanno una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli fra quelli che chi agisce vede. Quando restano accesi solo ruoli che non vede (il cliente di un''altra azienda, il reseller o il fornitore acceso solo presso altre) il motivo passa da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller e del fornitore chi spegne il soggetto non vedrebbe quelli accesi di un''altra azienda.';
+IS 'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il fornitore e il reseller ne hanno una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli fra quelli che chi agisce vede. Quando restano accesi solo ruoli che non vede (il cliente di un''altra azienda, il reseller o il fornitore acceso solo presso altre) il motivo passa da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller e del fornitore chi spegne il soggetto non vedrebbe quelli accesi di un''altra azienda. Il rifiuto porta come bersaglio il soggetto: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
 ```
 
 </div>

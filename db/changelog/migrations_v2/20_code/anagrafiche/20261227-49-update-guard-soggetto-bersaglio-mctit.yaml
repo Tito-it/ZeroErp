@@ -1,0 +1,439 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I RIFIUTI SUL SOGGETTO DICONO SU QUALE SOGGETTO
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 5.
+#   Cambio di natura, identificativo fiscale, spegnimento.
+# Il pulsante «Chiedi all'amministratore» e' uno solo, accanto al rifiuto, e l'oggetto lo legge
+# dal bersaglio dell'errore (config.tipi_entita, linee-guida-sql §5). Il bersaglio nomina solo
+# cio' che chi agisce sta modificando: l'altra azienda non si nomina (analisi §10.4).
+# Corpi di partenza: i vivi, letti il 2026-12-27 dopo 20261227-36. Cambia il solo contesto del
+# rifiuto; firme, tipi e regole invariati.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261227-49-update-guard-soggetto-bersaglio-mctit.yaml
+
+  - changeSet:
+      id: 20261227-49-update-guard-soggetto-bersaglio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I guard del soggetto che rimandano a un amministratore portano il bersaglio SOGGETTO. Brief:
+        brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_cambio_natura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: un soggetto cambia natura solo se nessun motivo lo
+              --   impedisce. I motivi li elenca, tutti e in ordine,
+              --   anagrafiche.fn_check_cambio_natura_soggetto; qui si solleva
+              --   il primo. Il cambio non pulisce niente.
+              -- Aggancio: BEFORE UPDATE, WHEN la natura cambia. I valori della
+              --   riga entrano come NEW: chi corregge un flag o la P.IVA nello
+              --   stesso salvataggio passa.
+              -- =========================================================
+              BEGIN
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'database',
+                      'anagrafiche.trgfn_soggetti_guard_cambio_natura',
+                      anagrafiche.fn_check_cambio_natura_soggetto(
+                          NEW.id, NEW.tipo_soggetto_dettaglio_id,
+                          NEW.partita_iva, NEW.cliente_pa, NEW.split_payment),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('bersaglio', jsonb_build_array(
+                          jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_cambio_natura() IS
+                  'Guard BEFORE UPDATE su anagrafiche.soggetti, quando la natura di dettaglio cambia: solleva il primo motivo di anagrafiche.fn_check_cambio_natura_soggetto, calcolato coi valori proposti della riga (partita_iva, cliente_pa, split_payment), con script.fn_raise_primo_motivo_se_presente; il campo e tutti i motivi viaggiano nel contesto. Il cambio non pulisce niente: chi agisce toglie i motivi e riprova. Il rifiuto porta come bersaglio il soggetto: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Per ogni colonna: svuotare e' fuori dalla finestra (soggetto
+                  --   NULL alla regola). Quando blocca, il motivo della finestra
+                  --   chiusa lo sente solo chi ha il livello (per lui e' la
+                  --   finestra a bloccare); per gli altri «non si cambia».
+                  IF NEW.codice_fiscale IS DISTINCT FROM OLD.codice_fiscale
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.codice_fiscale IS NOT NULL THEN NEW.id END,
+                             OLD.codice_fiscale) THEN
+                      IF NEW.codice_fiscale IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'codice_fiscale',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id,
+                                                 'bersaglio',   jsonb_build_array(
+                                                     jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'codice fiscale');
+                  END IF;
+
+                  IF NEW.partita_iva IS DISTINCT FROM OLD.partita_iva
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.partita_iva IS NOT NULL THEN NEW.id END,
+                             OLD.partita_iva) THEN
+                      IF NEW.partita_iva IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'partita_iva',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id,
+                                                 'bersaglio',   jsonb_build_array(
+                                                     jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'partita_iva', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'partita IVA');
+                  END IF;
+
+                  -- Lo stato e' meta' della chiave d'unicita': non e' mai NULL.
+                  --   Anche lo stato portato a NULL si ferma qui, prima del NOT
+                  --   NULL della colonna, come uno svuotamento.
+                  IF NEW.stato_id IS DISTINCT FROM OLD.stato_id
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.stato_id IS NOT NULL THEN NEW.id END,
+                             OLD.stato_id::text) THEN
+                      IF NEW.stato_id IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'stato_id',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id,
+                                                 'bersaglio',   jsonb_build_array(
+                                                     jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'stato_id', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'stato');
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile() IS
+                  'Guard di anagrafiche.soggetti (trg_soggetti_a05_guard_id_fiscale_immutabile_upd, BEFORE UPDATE OF codice_fiscale, partita_iva, stato_id; fase a05, perche'' l''immutabilita'' parli prima della presenza e del formato): le parti dell''identificativo fiscale gia'' scritte non si cambiano, salvo il SUPER_ADMIN e, dentro la finestra di correzione, l''operatore col livello TUTTO sul soggetto; non si svuotano, salvo il SUPER_ADMIN; un CF o una P.IVA vuoti si riempiono. La regola e'' anagrafiche.fn_id_fiscale_bloccato, sul soggetto e sul valore OLD (senza soggetto per lo svuotamento); la stessa regola spegne i campi nel form (dbops.lock_columns_conditional, anagrafiche.fn_soggetto_id_fiscale_bloccato). Rifiuti, col campo = la colonna: a chi ha il livello (anagrafiche.fn_ha_livello_correzione_id_fiscale), per cui a bloccare e'' la finestra chiusa, il primo motivo di anagrafiche.fn_check_correzione_id_fiscale (E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE, _ALTRA_AZIENDA, _GERARCHIA_CONTI); altrimenti E_SOGGETTO_ID_FISCALE_IMMUTABILE (senza il livello, senza utente di sessione, lo svuotamento). Confronta i valori gia'' normalizzati da trgfn_soggetti_normalize (a01). I motivi della finestra chiusa portano come bersaglio il soggetto.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_soggetti_guard_ruoli_accesi';
+                  -- conteggio: nessuna colonna ne e' il riflesso
+                  v_n       integer;
+                  -- elenco composto per la frase: nessuna colonna ne e' il riflesso
+                  v_ruoli   text;
+                  -- gli stessi due, sui ruoli che chi agisce non vede
+                  v_fuori_n     integer;
+                  v_fuori_ruoli text;
+                  -- il contesto del log: nessuna colonna ne e' il riflesso
+                  v_contesto    jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un soggetto si spegne solo quando i suoi ruoli sono spenti:
+                  --   un ruolo acceso ha sempre il soggetto acceso.
+                  --
+                  -- Regole:
+                  --   - acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con
+                  --     una specializzazione accesa, e il ruolo senza interruttore
+                  --     (cliente, istituto di credito, venditore, distributore, processo
+                  --     automatico, gestore), che e' acceso finche' esiste;
+                  --   - la vista non legge il soggetto: la risposta non cambia mentre il
+                  --     soggetto si spegne;
+                  --   - un ruolo acceso: E_SOGGETTO_RUOLI_ACCESI, coi ruoli nella frase;
+                  --   - il cliente di un'altra azienda, o il reseller o il fornitore
+                  --     acceso solo presso altre, ferma lo stesso, ma chi non lo vede non legge quale.
+                  --   Il trigger scatta solo da acceso a spento (WHEN del montaggio).
+                  -- =========================================================
+                  -- Prima i ruoli che chi agisce vede; se restano accesi solo altri,
+                  -- il rifiuto passa dalla sede unica.
+                  SELECT count(*) FILTER (WHERE x.visibile)::integer,
+                         string_agg(DISTINCT x.nome, ', ' ORDER BY x.nome) FILTER (WHERE x.visibile),
+                         count(*) FILTER (WHERE NOT x.visibile)::integer,
+                         string_agg(DISTINCT x.nome, ', ' ORDER BY x.nome) FILTER (WHERE NOT x.visibile)
+                    INTO v_n, v_ruoli, v_fuori_n, v_fuori_ruoli
+                    FROM (SELECT tr.descrizione AS nome,
+                                 CASE WHEN st.codice_interno IN ('FO', 'RE') THEN
+                                          anagrafiche.fn_ruolo_per_azienda_visibile_a_chi_agisce(st.soggetto_ruolo_id)
+                                      ELSE script.fn_ruolo_visibile_a_chi_agisce(st.soggetto_ruolo_id)
+                                 END AS visibile
+                            FROM anagrafiche.vw_soggetti_ruoli_stato st
+                            JOIN config.tipi_ruoli tr ON tr.id = st.tipo_ruolo_id
+                           WHERE st.soggetto_id = NEW.id
+                             AND st.acceso) x;
+
+                  v_contesto := jsonb_build_object('campo',       'attivo',
+                                                   'tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                   'soggetto_id', NEW.id,
+                                                   'bersaglio',   jsonb_build_array(
+                                                       jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text)));
+                  IF v_n > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SOGGETTO_RUOLI_ACCESI',
+                          v_contesto || jsonb_build_object('ruoli_accesi', v_n),
+                          NULL::uuid,
+                          v_n::text, v_ruoli);
+                  ELSIF v_fuori_n > 0 THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'anagrafiche', v_chi,
+                          jsonb_build_array(script.fn_motivo_fuori_perimetro(jsonb_build_object(
+                              'codice',    'E_SOGGETTO_RUOLI_ACCESI',
+                              'dettaglio', jsonb_build_object('campo', 'attivo', 'ruoli_accesi', v_fuori_n),
+                              'valori',    jsonb_build_array(v_fuori_n::text, v_fuori_ruoli)))),
+                          'attivo',
+                          NULL::uuid,
+                          v_contesto);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi() IS
+                  'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il fornitore e il reseller ne hanno una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli fra quelli che chi agisce vede. Quando restano accesi solo ruoli che non vede (il cliente di un''altra azienda, il reseller o il fornitore acceso solo presso altre) il motivo passa da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller e del fornitore chi spegne il soggetto non vedrebbe quelli accesi di un''altra azienda. Il rifiuto porta come bersaglio il soggetto: e'' l''oggetto che chi agisce sta modificando, mai quello di un''altra azienda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_cambio_natura()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              -- =========================================================
+              -- Scopo: un soggetto cambia natura solo se nessun motivo lo
+              --   impedisce. I motivi li elenca, tutti e in ordine,
+              --   anagrafiche.fn_check_cambio_natura_soggetto; qui si solleva
+              --   il primo. Il cambio non pulisce niente.
+              -- Aggancio: BEFORE UPDATE, WHEN la natura cambia. I valori della
+              --   riga entrano come NEW: chi corregge un flag o la P.IVA nello
+              --   stesso salvataggio passa.
+              -- =========================================================
+              BEGIN
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'database',
+                      'anagrafiche.trgfn_soggetti_guard_cambio_natura',
+                      anagrafiche.fn_check_cambio_natura_soggetto(
+                          NEW.id, NEW.tipo_soggetto_dettaglio_id,
+                          NEW.partita_iva, NEW.cliente_pa, NEW.split_payment),
+                      NULL,
+                      NULL::uuid);
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_cambio_natura() IS
+                  'Guard BEFORE UPDATE su anagrafiche.soggetti, quando la natura di dettaglio cambia: solleva il primo motivo di anagrafiche.fn_check_cambio_natura_soggetto, calcolato coi valori proposti della riga (partita_iva, cliente_pa, split_payment), con script.fn_raise_primo_motivo_se_presente; il campo e tutti i motivi viaggiano nel contesto. Il cambio non pulisce niente: chi agisce toglie i motivi e riprova.';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              BEGIN
+                  -- Per ogni colonna: svuotare e' fuori dalla finestra (soggetto
+                  --   NULL alla regola). Quando blocca, il motivo della finestra
+                  --   chiusa lo sente solo chi ha il livello (per lui e' la
+                  --   finestra a bloccare); per gli altri «non si cambia».
+                  IF NEW.codice_fiscale IS DISTINCT FROM OLD.codice_fiscale
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.codice_fiscale IS NOT NULL THEN NEW.id END,
+                             OLD.codice_fiscale) THEN
+                      IF NEW.codice_fiscale IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'codice_fiscale',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'codice_fiscale', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'codice fiscale');
+                  END IF;
+
+                  IF NEW.partita_iva IS DISTINCT FROM OLD.partita_iva
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.partita_iva IS NOT NULL THEN NEW.id END,
+                             OLD.partita_iva) THEN
+                      IF NEW.partita_iva IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'partita_iva',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'partita_iva', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'partita IVA');
+                  END IF;
+
+                  -- Lo stato e' meta' della chiave d'unicita': non e' mai NULL.
+                  --   Anche lo stato portato a NULL si ferma qui, prima del NOT
+                  --   NULL della colonna, come uno svuotamento.
+                  IF NEW.stato_id IS DISTINCT FROM OLD.stato_id
+                     AND anagrafiche.fn_id_fiscale_bloccato(
+                             CASE WHEN NEW.stato_id IS NOT NULL THEN NEW.id END,
+                             OLD.stato_id::text) THEN
+                      IF NEW.stato_id IS NOT NULL
+                         AND anagrafiche.fn_ha_livello_correzione_id_fiscale(
+                                 script.fn_utente_di_sessione('anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile')) THEN
+                          PERFORM script.fn_raise_primo_motivo_se_presente(
+                              'anagrafiche', 'anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile',
+                              anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
+                              'stato_id',
+                              NULL::uuid,
+                              jsonb_build_object('soggetto_id', NEW.id));
+                      END IF;
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
+                          'E_SOGGETTO_ID_FISCALE_IMMUTABILE',
+                          jsonb_build_object('campo', 'stato_id', 'soggetto_id', NEW.id),
+                          NULL::uuid,
+                          'stato');
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile() IS
+                  'Guard di anagrafiche.soggetti (trg_soggetti_a05_guard_id_fiscale_immutabile_upd, BEFORE UPDATE OF codice_fiscale, partita_iva, stato_id; fase a05, perche'' l''immutabilita'' parli prima della presenza e del formato): le parti dell''identificativo fiscale gia'' scritte non si cambiano, salvo il SUPER_ADMIN e, dentro la finestra di correzione, l''operatore col livello TUTTO sul soggetto; non si svuotano, salvo il SUPER_ADMIN; un CF o una P.IVA vuoti si riempiono. La regola e'' anagrafiche.fn_id_fiscale_bloccato, sul soggetto e sul valore OLD (senza soggetto per lo svuotamento); la stessa regola spegne i campi nel form (dbops.lock_columns_conditional, anagrafiche.fn_soggetto_id_fiscale_bloccato). Rifiuti, col campo = la colonna: a chi ha il livello (anagrafiche.fn_ha_livello_correzione_id_fiscale), per cui a bloccare e'' la finestra chiusa, il primo motivo di anagrafiche.fn_check_correzione_id_fiscale (E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE, _ALTRA_AZIENDA, _GERARCHIA_CONTI); altrimenti E_SOGGETTO_ID_FISCALE_IMMUTABILE (senza il livello, senza utente di sessione, lo svuotamento). Confronta i valori gia'' normalizzati da trgfn_soggetti_normalize (a01).';
+
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_soggetti_guard_ruoli_accesi';
+                  -- conteggio: nessuna colonna ne e' il riflesso
+                  v_n       integer;
+                  -- elenco composto per la frase: nessuna colonna ne e' il riflesso
+                  v_ruoli   text;
+                  -- gli stessi due, sui ruoli che chi agisce non vede
+                  v_fuori_n     integer;
+                  v_fuori_ruoli text;
+                  -- il contesto del log: nessuna colonna ne e' il riflesso
+                  v_contesto    jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Un soggetto si spegne solo quando i suoi ruoli sono spenti:
+                  --   un ruolo acceso ha sempre il soggetto acceso.
+                  --
+                  -- Regole:
+                  --   - acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con
+                  --     una specializzazione accesa, e il ruolo senza interruttore
+                  --     (cliente, istituto di credito, venditore, distributore, processo
+                  --     automatico, gestore), che e' acceso finche' esiste;
+                  --   - la vista non legge il soggetto: la risposta non cambia mentre il
+                  --     soggetto si spegne;
+                  --   - un ruolo acceso: E_SOGGETTO_RUOLI_ACCESI, coi ruoli nella frase;
+                  --   - il cliente di un'altra azienda, o il reseller o il fornitore
+                  --     acceso solo presso altre, ferma lo stesso, ma chi non lo vede non legge quale.
+                  --   Il trigger scatta solo da acceso a spento (WHEN del montaggio).
+                  -- =========================================================
+                  -- Prima i ruoli che chi agisce vede; se restano accesi solo altri,
+                  -- il rifiuto passa dalla sede unica.
+                  SELECT count(*) FILTER (WHERE x.visibile)::integer,
+                         string_agg(DISTINCT x.nome, ', ' ORDER BY x.nome) FILTER (WHERE x.visibile),
+                         count(*) FILTER (WHERE NOT x.visibile)::integer,
+                         string_agg(DISTINCT x.nome, ', ' ORDER BY x.nome) FILTER (WHERE NOT x.visibile)
+                    INTO v_n, v_ruoli, v_fuori_n, v_fuori_ruoli
+                    FROM (SELECT tr.descrizione AS nome,
+                                 CASE WHEN st.codice_interno IN ('FO', 'RE') THEN
+                                          anagrafiche.fn_ruolo_per_azienda_visibile_a_chi_agisce(st.soggetto_ruolo_id)
+                                      ELSE script.fn_ruolo_visibile_a_chi_agisce(st.soggetto_ruolo_id)
+                                 END AS visibile
+                            FROM anagrafiche.vw_soggetti_ruoli_stato st
+                            JOIN config.tipi_ruoli tr ON tr.id = st.tipo_ruolo_id
+                           WHERE st.soggetto_id = NEW.id
+                             AND st.acceso) x;
+
+                  v_contesto := jsonb_build_object('campo',       'attivo',
+                                                   'tabella',     TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+                                                   'soggetto_id', NEW.id);
+                  IF v_n > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SOGGETTO_RUOLI_ACCESI',
+                          v_contesto || jsonb_build_object('ruoli_accesi', v_n),
+                          NULL::uuid,
+                          v_n::text, v_ruoli);
+                  ELSIF v_fuori_n > 0 THEN
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'anagrafiche', v_chi,
+                          jsonb_build_array(script.fn_motivo_fuori_perimetro(jsonb_build_object(
+                              'codice',    'E_SOGGETTO_RUOLI_ACCESI',
+                              'dettaglio', jsonb_build_object('campo', 'attivo', 'ruoli_accesi', v_fuori_n),
+                              'valori',    jsonb_build_array(v_fuori_n::text, v_fuori_ruoli)))),
+                          'attivo',
+                          NULL::uuid,
+                          v_contesto);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_ruoli_accesi() IS
+                  'Un soggetto si spegne solo quando i suoi ruoli sono spenti: un ruolo acceso ha sempre il soggetto acceso. Acceso lo dice anagrafiche.vw_soggetti_ruoli_stato: il ruolo con una riga della specializzazione accesa (il fornitore e il reseller ne hanno una per azienda, e basta quella di un''azienda qualsiasi); il gestore quando la sua riga in anagrafiche.gestori c''e''; il ruolo senza specializzazione (cliente, istituto di credito, venditore, distributore, processo automatico) finche'' esiste, e il soggetto che ne ha uno non si spegne. Solleva E_SOGGETTO_RUOLI_ACCESI, campo attivo, con quanti e quali ruoli fra quelli che chi agisce vede. Quando restano accesi solo ruoli che non vede (il cliente di un''altra azienda, il reseller o il fornitore acceso solo presso altre) il motivo passa da script.fn_motivo_fuori_perimetro: un operatore legge E_MODIFICA_RISERVATA_AMMINISTRATORE. Le parti del soggetto (contatti, dati societari, indirizzi, conti) non lo fermano; le risorse umane attive, i titoli IVA attivi, le istanze e le pratiche lo fermano coi blocchi dell''automazione ATTIVO. SECURITY DEFINER: la vista e'' security_invoker, e sotto la row level security del reseller e del fornitore chi spegne il soggetto non vedrebbe quelli accesi di un''altra azienda.';

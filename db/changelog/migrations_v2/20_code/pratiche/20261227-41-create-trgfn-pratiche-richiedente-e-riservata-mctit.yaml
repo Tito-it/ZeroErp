@@ -1,0 +1,72 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA PRATICA NASCE COL SUO RICHIEDENTE E CON LA RISERVATEZZA DEL TIPO
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 2.
+#
+# Le due colonne le scrive il database, per ogni pratica e per ogni strada (il verbo, il
+# backend, la generazione da un flusso): l'approvazione di un prezzo prende il richiedente
+# senza cambiare il backend. Un valore passato da chi scrive non conta: nessuno apre una
+# pratica a nome di un altro, ne' ne sceglie la riservatezza. Senza utente di sessione (un
+# processo, una migrazione) il richiedente passato resta com'e'.
+# Fase a01: un default proposto alla nascita, che non solleva. Dopo, le ferma il lucchetto di
+# colonna (dbops.automation_lock_columns).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-41-create-trgfn-pratiche-richiedente-e-riservata-mctit.yaml
+
+  - changeSet:
+      id: 20261227-41-create-trgfn-pratiche-richiedente-e-riservata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Alla nascita la pratica prende il richiedente dall'utente di sessione e la riservatezza dal suo
+        tipo. Brief: brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.trgfn_pratiche_richiedente_e_riservata()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              BEGIN
+                  -- Scopo: il richiedente e' l'utente di sessione, la riservatezza e'
+                  --   quella del tipo. Un tipo che non c'e' lo rifiuta la chiave esterna.
+                  NEW.richiedente_auth_user_id := coalesce(
+                      script.fn_utente_di_sessione('pratiche.trgfn_pratiche_richiedente_e_riservata'),
+                      NEW.richiedente_auth_user_id);
+                  NEW.riservata := coalesce(
+                      (SELECT tp.riservata
+                         FROM pratiche.tipi_prestazione tp
+                        WHERE tp.id = NEW.tipo_prestazione_id),
+                      false);
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.trgfn_pratiche_richiedente_e_riservata() IS
+                  'BEFORE INSERT di pratiche.pratiche, fase a01: scrive richiedente_auth_user_id dall''utente di sessione (script.fn_utente_di_sessione) e riservata da pratiche.tipi_prestazione.riservata. Il valore passato da chi scrive non conta; senza utente di sessione il richiedente passato resta. Non solleva.';
+
+              CREATE TRIGGER trg_pratiche_a01_richiedente_e_riservata_ins
+                  BEFORE INSERT ON pratiche.pratiche
+                  FOR EACH ROW
+                  EXECUTE FUNCTION pratiche.trgfn_pratiche_richiedente_e_riservata();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_pratiche_a01_richiedente_e_riservata_ins ON pratiche.pratiche;
+              DROP FUNCTION IF EXISTS pratiche.trgfn_pratiche_richiedente_e_riservata();

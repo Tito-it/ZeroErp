@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.tipi_prestazione`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -51,6 +51,14 @@ l'emittente della pratica.
 
 ⚠️ La regola la applica il servizio del backend alla creazione della pratica, e solo quando i due flag
 sono diversi: il database non la controlla.
+
+---
+
+### La lettura riservata
+
+`riservata` dice chi legge le pratiche di quel tipo: di norma chi vede l'azienda; se è accesa, solo chi le ha aperte e i
+`SUPER_ADMIN`. La scelta si copia sulla pratica quando nasce, quindi cambiarla vale per le pratiche nuove. La usa la richiesta
+all'amministratore (`RICHIESTA_AMMINISTRATORE`).
 
 ---
 

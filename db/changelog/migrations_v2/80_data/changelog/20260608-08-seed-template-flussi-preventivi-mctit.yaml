@@ -66,6 +66,8 @@ databaseChangeLog:
               - column: { name: user_insert, type: STRING }
               - column: { name: data_update, type: STRING }
               - column: { name: user_update, type: STRING }
+              # Nasce in 00_schema/pratiche/20261227-37, prima di 80_data.
+              - column: { name: profilo_richiesto, type: STRING }
 
         - sql:
             splitStatements: false

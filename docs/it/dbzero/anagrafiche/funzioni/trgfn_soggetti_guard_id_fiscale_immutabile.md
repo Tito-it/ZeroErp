@@ -33,7 +33,9 @@ BEGIN
                 anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
                 'codice_fiscale',
                 NULL::uuid,
-                jsonb_build_object('soggetto_id', NEW.id));
+                jsonb_build_object('soggetto_id', NEW.id,
+                                   'bersaglio',   jsonb_build_array(
+                                       jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
         END IF;
         PERFORM script.fn_log_and_raise_error(
             'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
@@ -55,7 +57,9 @@ BEGIN
                 anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
                 'partita_iva',
                 NULL::uuid,
-                jsonb_build_object('soggetto_id', NEW.id));
+                jsonb_build_object('soggetto_id', NEW.id,
+                                   'bersaglio',   jsonb_build_array(
+                                       jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
         END IF;
         PERFORM script.fn_log_and_raise_error(
             'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
@@ -80,7 +84,9 @@ BEGIN
                 anagrafiche.fn_check_correzione_id_fiscale(NEW.id),
                 'stato_id',
                 NULL::uuid,
-                jsonb_build_object('soggetto_id', NEW.id));
+                jsonb_build_object('soggetto_id', NEW.id,
+                                   'bersaglio',   jsonb_build_array(
+                                       jsonb_build_object('tipo', 'SOGGETTO', 'id', NEW.id::text))));
         END IF;
         PERFORM script.fn_log_and_raise_error(
             'database', 'trgfn_soggetti_guard_id_fiscale_immutabile',
@@ -95,7 +101,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile()
-IS 'Guard di anagrafiche.soggetti (trg_soggetti_a05_guard_id_fiscale_immutabile_upd, BEFORE UPDATE OF codice_fiscale, partita_iva, stato_id; fase a05, perche'' l''immutabilita'' parli prima della presenza e del formato): le parti dell''identificativo fiscale gia'' scritte non si cambiano, salvo il SUPER_ADMIN e, dentro la finestra di correzione, l''operatore col livello TUTTO sul soggetto; non si svuotano, salvo il SUPER_ADMIN; un CF o una P.IVA vuoti si riempiono. La regola e'' anagrafiche.fn_id_fiscale_bloccato, sul soggetto e sul valore OLD (senza soggetto per lo svuotamento); la stessa regola spegne i campi nel form (dbops.lock_columns_conditional, anagrafiche.fn_soggetto_id_fiscale_bloccato). Rifiuti, col campo = la colonna: a chi ha il livello (anagrafiche.fn_ha_livello_correzione_id_fiscale), per cui a bloccare e'' la finestra chiusa, il primo motivo di anagrafiche.fn_check_correzione_id_fiscale (E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE, _ALTRA_AZIENDA, _GERARCHIA_CONTI); altrimenti E_SOGGETTO_ID_FISCALE_IMMUTABILE (senza il livello, senza utente di sessione, lo svuotamento). Confronta i valori gia'' normalizzati da trgfn_soggetti_normalize (a01).';
+IS 'Guard di anagrafiche.soggetti (trg_soggetti_a05_guard_id_fiscale_immutabile_upd, BEFORE UPDATE OF codice_fiscale, partita_iva, stato_id; fase a05, perche'' l''immutabilita'' parli prima della presenza e del formato): le parti dell''identificativo fiscale gia'' scritte non si cambiano, salvo il SUPER_ADMIN e, dentro la finestra di correzione, l''operatore col livello TUTTO sul soggetto; non si svuotano, salvo il SUPER_ADMIN; un CF o una P.IVA vuoti si riempiono. La regola e'' anagrafiche.fn_id_fiscale_bloccato, sul soggetto e sul valore OLD (senza soggetto per lo svuotamento); la stessa regola spegne i campi nel form (dbops.lock_columns_conditional, anagrafiche.fn_soggetto_id_fiscale_bloccato). Rifiuti, col campo = la colonna: a chi ha il livello (anagrafiche.fn_ha_livello_correzione_id_fiscale), per cui a bloccare e'' la finestra chiusa, il primo motivo di anagrafiche.fn_check_correzione_id_fiscale (E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE, _ALTRA_AZIENDA, _GERARCHIA_CONTI); altrimenti E_SOGGETTO_ID_FISCALE_IMMUTABILE (senza il livello, senza utente di sessione, lo svuotamento). Confronta i valori gia'' normalizzati da trgfn_soggetti_normalize (a01). I motivi della finestra chiusa portano come bersaglio il soggetto.';
 ```
 
 </div>

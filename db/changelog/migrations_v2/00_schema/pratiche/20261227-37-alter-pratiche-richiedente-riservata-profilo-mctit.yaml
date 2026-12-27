@@ -1,0 +1,69 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE CAPACITA' CHE LE RICHIESTE A CHI PUO' DECIDERE CHIEDONO AL MOTORE DELLE PRATICHE
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 1 (D-AO-4, D-AO-6, Q-RA-1 di Tid).
+#
+#   pratiche.tipi_prestazione.riservata      il tipo sceglie la lettura ristretta
+#   pratiche.pratiche.riservata              la scelta del tipo, copiata alla nascita
+#   pratiche.pratiche.richiedente_auth_user_id  chi ha aperto la pratica
+#   pratiche.template_flussi.profilo_richiesto  lo step lo prende solo quel profilo
+# Le due colonne della pratica le scrive un trigger alla nascita (20261227-41); la chiave
+# verso django.auth_user nasce in 90_end (ponte django, linee-guida-sql §11.13).
+# Le pratiche gia' scritte restano non riservate e senza richiedente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pratiche/20261227-37-alter-pratiche-richiedente-riservata-profilo-mctit.yaml
+
+  - changeSet:
+      id: 20261227-37-alter-pratiche-richiedente-riservata-profilo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Pratiche: il richiedente, la lettura riservata scelta dal tipo, il profilo richiesto dallo
+        step. Brief: brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pratiche.tipi_prestazione
+                  ADD COLUMN riservata boolean NOT NULL DEFAULT false;
+
+              ALTER TABLE pratiche.pratiche
+                  ADD COLUMN riservata boolean NOT NULL DEFAULT false,
+                  ADD COLUMN richiedente_auth_user_id integer;
+
+              ALTER TABLE pratiche.template_flussi
+                  ADD COLUMN profilo_richiesto config.tipo_profilo_accesso,
+                  ADD CONSTRAINT chk_template_flussi_profilo_richiesto
+                      CHECK (profilo_richiesto IS NULL
+                             OR profilo_richiesto = 'SUPER_ADMIN'::config.tipo_profilo_accesso);
+
+              COMMENT ON COLUMN pratiche.tipi_prestazione.riservata IS
+                  'Le pratiche di questo tipo le leggono solo chi le ha aperte e i SUPER_ADMIN, con flussi, note, allegati, giornale e sospensioni; le modificano solo i SUPER_ADMIN. La scelta si copia sulla pratica quando nasce (pratiche.pratiche.riservata): cambiarla qui vale per le pratiche nuove.';
+              COMMENT ON COLUMN pratiche.pratiche.riservata IS
+                  'La pratica la leggono solo il richiedente e i SUPER_ADMIN, e la modificano solo i SUPER_ADMIN. Copiata alla nascita da pratiche.tipi_prestazione.riservata; non cambia.';
+              COMMENT ON COLUMN pratiche.pratiche.richiedente_auth_user_id IS
+                  'La credenziale di chi ha aperto la pratica, dall''utente di sessione. Vuota se la pratica nasce senza un utente (un processo). Non cambia.';
+              COMMENT ON COLUMN pratiche.template_flussi.profilo_richiesto IS
+                  'Il tipo di profilo che chi ha in carico lo step deve avere. L''unico valore ammesso e'' SUPER_ADMIN. Vuoto: valgono competenze e reparto. Lo fa valere pratiche.trgfn_flussi_guard_profilo_richiesto.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pratiche.template_flussi DROP COLUMN IF EXISTS profilo_richiesto;
+              ALTER TABLE pratiche.pratiche
+                  DROP COLUMN IF EXISTS richiedente_auth_user_id,
+                  DROP COLUMN IF EXISTS riservata;
+              ALTER TABLE pratiche.tipi_prestazione DROP COLUMN IF EXISTS riservata;

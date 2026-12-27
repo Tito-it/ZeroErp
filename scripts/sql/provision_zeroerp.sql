@@ -859,6 +859,18 @@ FROM (VALUES ('vendite.correzioni_fatture'), ('vendite.correzioni_fatture_attivi
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LE RICHIESTE ALL'AMMINISTRATORE (dal 2026-12-27): brief
+--   brief-db-richiesta-all-amministratore, §7.3. Le scrivono i verbi della richiesta, da
+--   proprietario: l'applicazione le legge soltanto. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261227-56;
+--   `db/pgtap/pratiche/test-richiesta-amministratore-riservatezza-v1.sql` lo dice se
+--   non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('pratiche.richieste_amministratore')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'

@@ -195,8 +195,12 @@ SELECT is_empty(
       SELECT a.tab
         FROM atteso a
         JOIN pg_policies p ON p.schemaname = 'pratiche' AND p.tablename = a.tab
-       WHERE position(a.adattatore IN p.qual)       = 0
-          OR position(a.adattatore IN p.with_check) = 0$$,
+       -- La policy dell'azienda. Le RESTRICTIVE delle pratiche riservate
+       --   (20261227-40) hanno un'altra regola: le prova
+       --   pratiche/test-richiesta-amministratore-riservatezza-v1.
+       WHERE p.permissive = 'PERMISSIVE'
+         AND (position(a.adattatore IN p.qual)       = 0
+           OR position(a.adattatore IN p.with_check) = 0)$$,
     '3. ogni policy usa la rotta della propria chiave (modo pratica vs flusso del risolutore)'
 );
 

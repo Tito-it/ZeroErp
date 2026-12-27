@@ -31,7 +31,7 @@ BEGIN
     END IF;
 
     PERFORM anagrafiche.fn_guard_pdp_libero_nel_periodo(
-        NEW.pdp_id, NEW.periodo, NEW.id, v_campo);
+        NEW.pdp_id, NEW.periodo, NEW.id, v_campo, NEW.istanza_utility_id);
     RETURN NEW;
 END
 $function$

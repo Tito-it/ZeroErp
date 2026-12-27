@@ -97,6 +97,9 @@ CREATE TEMP TABLE _economiche (sch text, nome text, misura text);
 INSERT INTO _economiche VALUES
   -- ⭐ Pura: due elenchi di aziende, quello del ruolo cliente e il perimetro che la
   --   policy le passa gia' calcolato (20261226-03). Non legge tabelle.
+  -- ⭐ Pura e INCORPORATA: la riservatezza di una pratica, con chi guarda gia' calcolato
+  --   dalla policy (20261227-39). La gemella che legge la pratica dichiara COST 5000.
+  ('script', 'fn_scope_pratica_riservata',      'incorporata: 20.000 righe in 2,0 ms come un filtro vuoto, scratch come owner, 2026-12-27 (non legge tabelle)'),
   ('script', 'fn_scope_ruolo_perimetro',        '~0,0002 ms/chiamata, 20.000 in 3,6-4,6 ms (filtro vuoto 2,1 ms), clone dello scratch come superuser, 2026-12-26 (non legge tabelle)'),
   -- ⭐ Dal 20261220-05 giudica la veste con fn_veste_utilizzabile: costa sette
   --   volte di piu', e resta economica perche' le policy delle email la chiamano

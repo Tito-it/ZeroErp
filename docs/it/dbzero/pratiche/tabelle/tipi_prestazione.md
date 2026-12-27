@@ -23,6 +23,7 @@
 | pre_attivazione | boolean | NO | true |
 | post_attivazione | boolean | NO | true |
 | obsoleto_dal | date | YES |  |
+| riservata | boolean | NO | false |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |

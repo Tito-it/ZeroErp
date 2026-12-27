@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -972,6 +972,16 @@ prezzi di **tutte** le aziende, ognuno col suo nome accanto, senza togliere la s
 distinta si aprono solo con un'azienda scelta: senza l'eccezione nessuno potrebbe chiudere un legame prezzato da due
 aziende. Vale solo per questo verbo ([Distinta dei kit](/guide/distinta-dei-kit) §4.3): il perimetro non cambia.
 
+⭐ **Una seconda eccezione: leggere le richieste.** Chi e' fermato puo' mandare una
+[richiesta all'amministratore](/guide/gestione-pratiche). Il `SUPER_ADMIN` che ha scelto un'azienda legge comunque le
+richieste di **tutte**, con
+[pratiche.fn_richieste_amministratore_di_tutte_le_aziende](/dbzero/pratiche/funzioni/fn_richieste_amministratore_di_tutte_le_aziende):
+senza, quelle delle altre gli resterebbero invisibili. L'eccezione e' della sola lettura: per prendere in carico e
+rispondere passa all'azienda della richiesta.
+
+**Il rifiuto dice su quale oggetto e' avvenuto**, quando lo conosce: e' l'oggetto che l'operatore sta modificando, e da li'
+parte la richiesta. Non e' mai quello dell'altra azienda.
+
 **Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.
 
 **Come si costruisce.** Una check compone il motivo completo e, quando il dato e' fuori dal perimetro di chi agisce, lo
@@ -1028,8 +1038,9 @@ I rami, nell'ordine:
    e non scrive niente. Anche un lavoro automatico ha un utente, quello tecnico
    della sua azienda.
 2. **Un emittente diverso da quello scelto nella sessione** → `FALSE`: se
-   l'utente ha selezionato un'azienda, lavora solo su quella. L'unica
-   eccezione non sta qui ma nel verbo che chiude un legame di distinta (§6.5).
+   l'utente ha selezionato un'azienda, lavora solo su quella. Le due
+   eccezioni non stanno qui, ma nel verbo che chiude un legame di distinta e nella lettura
+   delle richieste all'amministratore (§6.5).
 3. **`SUPER_ADMIN`** → `TRUE`: e' l'unico punto in cui la selezione puo'
    restringere chi vede tutto.
 4. **Utente senza una veste di operatore attiva** → `FALSE`.
