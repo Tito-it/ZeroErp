@@ -21,10 +21,8 @@ blocca più: si fa alla fine, insieme a quello della richiesta (Tid, 2026-12-27)
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | Passo 1: la richiesta all'amministratore, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
 | 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
-| 3 | da definire | Passo 1: l'agenda dell'operatore e gli avvisi al login | [analisi](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6 | 2 |
-| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, in due giri | [brief](brief-negozio-area-clienti.md) | il via di Tid; per l'import, un file del gestionale di origine |
 | 3 | team DB, poi BE/FE | Passo 1: l'agenda dell'operatore e gli avvisi al login. Il brief è scritto e deciso (2026-12-27), e non aspetta il collaudo. Comprende la vista del reparto e dei suoi sotto-reparti in sola consultazione, per chi è autorizzato | [brief](brief-db-agenda-operatore-e-avvisi.md) §5 | — |
-| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, fasi 1 … 3 | [analisi](analisi-negozio-area-clienti.md) §0 | il via di Tid; D-N7 e D-N8 prima dell'import |
+| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, in due giri | [brief](brief-negozio-area-clienti.md) | il via di Tid; per l'import, un file del gestionale di origine |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |
 
 **Decisioni aperte di Tid:** nessuna su questa pagina. Quelle di ogni sviluppo stanno nel suo documento.
