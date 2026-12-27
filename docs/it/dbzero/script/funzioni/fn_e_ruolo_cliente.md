@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_e_ruolo_cliente.md" %}
 # ⚙️ Funzione `fn_e_ruolo_cliente`
 
 ```sql

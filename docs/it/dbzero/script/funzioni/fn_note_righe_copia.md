@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_note_righe_copia.md" %}
 # ⚙️ Funzione `fn_note_righe_copia`
 
 ```sql

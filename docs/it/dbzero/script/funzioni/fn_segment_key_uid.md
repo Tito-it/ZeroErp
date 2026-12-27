@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_segment_key_uid.md" %}
 # ⚙️ Funzione `fn_segment_key_uid`
 
 ```sql

@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_documento_riga_vicina.md" %}
 # ⚙️ Funzione `fn_documento_riga_vicina`
 
 ```sql

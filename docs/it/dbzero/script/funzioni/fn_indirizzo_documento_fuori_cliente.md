@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_indirizzo_documento_fuori_cliente.md" %}
 # ⚙️ Funzione `fn_indirizzo_documento_fuori_cliente`
 
 ```sql

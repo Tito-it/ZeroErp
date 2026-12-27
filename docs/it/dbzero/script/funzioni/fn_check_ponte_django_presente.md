@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_ponte_django_presente.md" %}
 # ⚙️ Funzione `fn_check_ponte_django_presente`
 
 ```sql

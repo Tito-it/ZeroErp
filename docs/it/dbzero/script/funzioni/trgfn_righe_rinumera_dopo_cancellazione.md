@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/trgfn_righe_rinumera_dopo_cancellazione.md" %}
 # ⚙️ Funzione `trgfn_righe_rinumera_dopo_cancellazione`
 
 ```sql

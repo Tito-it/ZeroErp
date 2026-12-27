@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_codice_fiscale_cognome.md" %}
 # ⚙️ Funzione `fn_codice_fiscale_cognome`
 
 ```sql

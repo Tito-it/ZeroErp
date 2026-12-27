@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_ruolo_in_perimetro`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,7 @@
 >
 > Approfondimento funzioni:
 >
+> * [script.fn_e_ruolo_cliente](/dbzero/script/funzioni/fn_e_ruolo_cliente) — se il ruolo è di tipo cliente, il solo che è di un'azienda
 > * [script.fn_guard_ruolo_in_perimetro](/dbzero/script/funzioni/fn_guard_ruolo_in_perimetro) — il rifiuto, per chi dal ruolo ripiega sul soggetto
 > * [script.fn_get_ruolo_emittenti_sr_ids](/dbzero/script/funzioni/fn_get_ruolo_emittenti_sr_ids) — le aziende con cui il ruolo ha un conto
 > * [script.fn_scope_ruolo_perimetro](/dbzero/script/funzioni/fn_scope_ruolo_perimetro) — il confronto che usano le policy
@@ -29,7 +30,7 @@ indirizzi e i suoi conti?
 
 ### La regola
 
-* Un ruolo che **non è cliente** si vede sempre: non è di un'azienda.
+* Un ruolo che **non è cliente** si vede sempre: non è di un'azienda. Lo dice `script.fn_e_ruolo_cliente`.
 * Il ruolo **cliente** lo vede l'operatore, se almeno un billing account del ruolo è di un'azienda del suo perimetro. Non
   serve che il cliente sia già nato: basta il conto, che c'è dalla fase del preventivo.
 * La veste `CLIENTE` vede il ruolo a cui appartiene.

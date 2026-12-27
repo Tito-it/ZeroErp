@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_ragione_sociale_completa.md" %}
 # ⚙️ Funzione `fn_ragione_sociale_completa`
 
 ```sql

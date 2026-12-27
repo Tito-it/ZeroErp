@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_intero_positivo_da_testo.md" %}
 # ⚙️ Funzione `fn_intero_positivo_da_testo`
 
 ```sql

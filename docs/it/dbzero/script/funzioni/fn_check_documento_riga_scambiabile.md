@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_documento_riga_scambiabile.md" %}
 # ⚙️ Funzione `fn_check_documento_riga_scambiabile`
 
 ```sql
