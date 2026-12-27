@@ -2,32 +2,33 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: la sessione DB, col riscontro delle cinque richieste del §5.1** sul brief del negozio che sta
-scrivendo (riga 2). Nessun codice è scritto. La bozza a video e le sei decisioni del §6 sono approvate (Tid,
-2026-12-27); la costruzione parte dopo il passo 1 della [roadmap](a-roadmap-2026.md).
+**Riparte: dal piano di sviluppo, [brief-negozio-area-clienti](brief-negozio-area-clienti.md).** L'ordine del lavoro, il contratto col DB e chi riparte stanno di
+là. Questo brief tiene l'interfaccia: principi, navigazione, schermi, decisioni D-FE-1 … D-FE-6, approvate con la bozza
+a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il DB.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | Le decisioni D-FE-1 … D-FE-6, prese come proposte (Tid, 2026-12-27) | §6 | — |
-| 2 | sessione DB | Il riscontro delle cinque richieste sul brief DB del negozio, e l'esito scritto qui | §5.1 | — |
+| 2 | ✅ | Il riscontro della sessione DB sulle cinque richieste (2026-12-27) | §5.1 | — |
 | 3 | team BE/FE | Fase 1: la base dell'area clienti (layout, navigazione, token) | §4 | il via di Tid |
-| 4 | team BE/FE | Fase 2: il catalogo e la scheda articolo | §4 | 3; la fase 1 del negozio lato DB e BE |
-| 5 | team BE/FE | Fase 3: il carrello e la conferma | §4 | 4; la fase 3 del negozio lato DB e BE |
-| 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 5; le fasi 5 del negozio e D-M6 |
+| 4 | team BE/FE | Fase 2: il catalogo e la scheda articolo | §4 | 3; il giro DB 1 |
+| 5 | team BE/FE | Fase 3: il carrello e la conferma | §4 | 3; il giro DB 1 |
+| 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 3; il giro DB 1. La scelta del documento: D-M6 |
 | 7 | chi chiude | Standard FE e catalogo BB aggiornati, collaudo a video, archiviazione | §4 | 3 … 6 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** questo brief e il rimando aggiunto in `analisi-negozio-area-clienti.md` §0.
+**Da committare:** il riscontro del 2026-12-27, qui e in `analisi-negozio-area-clienti.md`.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-27, su richiesta di Tid.
 > **A chi:** Tid; il team BE/FE; la sessione DB per il §5.1.
 > **Che cos'è:** il piano di costruzione dell'interfaccia. Il modello del negozio e le sue decisioni
-> (D-N1 … D-N8, S-1 … S-8) stanno nell'[analisi](analisi-negozio-area-clienti.md) e qui non si ricopiano.
+> (D-N1 … D-N17, S-1 … S-10) stanno nell'[analisi](analisi-negozio-area-clienti.md) e qui non si ricopiano.
 > **La bozza a video:** <https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM> (privata di Tid): quattro schermi con
 > dati di prova. È un disegno, non codice del progetto: i calcoli che contiene non si portano nel frontend (§3).
 >
 > **Brief vicini verificati (2026-12-27):**
 >
+> - [brief-negozio-area-clienti](brief-negozio-area-clienti.md): il piano comune, nato da questo e dall'analisi;
 > - [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md): la madre. Per il frontend dice «una
 >   pagina» (§6) e non descrive l'interfaccia. Questo brief porta ciò che là non c'è: gli schermi, le richieste
 >   che l'interfaccia fa al DB e al BE, le decisioni sul frontend. Aperto come brief a parte su richiesta di Tid;
@@ -77,30 +78,63 @@ scrivendo (riga 2). Nessun codice è scritto. La bozza a video e le sei decision
 Il menu laterale dell'operatore qui non c'è: il cliente ha poche destinazioni, e il carrello resta sempre a
 video col numero delle righe.
 
-La barra in alto è parente di quella dell'operatore: logo, il cliente attivo («Stai ordinando per»), utente. Il
-cliente attivo è la **veste** della sessione: cambiarlo è il cambio di veste che esiste già
+La barra in alto è parente di quella dell'operatore: logo, il soggetto attivo («Stai ordinando per»), utente. Il
+soggetto attivo è la **veste** della sessione: cambiarlo è il cambio di veste che esiste già
 (`cambiaVesteDiSessione`), non un parametro delle chiamate. Chi ha una veste sola non vede il selettore.
+
+**L'ingresso: il soggetto, poi il cliente** (Tid, 2026-12-27). Un **cliente** è una fornitura: ha una sola utility e
+un solo conto. Lo stesso soggetto può averne più d'uno: gas e commercio, oppure due contatori del gas, che sono due
+clienti diversi.
+
+| Passo | Quando si vede | Stato |
+| --- | --- | --- |
+| 1. **Per chi entri?** Il soggetto, cioè la veste | la persona ha più vesti sulla porta dell'azienda | **c'è**: `LoginView`, dopo la password e l'eventuale codice. Da portare nella grafica dell'area clienti |
+| 2. **Per quale fornitura?** Il cliente (D-N9) | il soggetto ha più clienti con un'utility che ha il negozio | **manca**, nella bozza e nel codice. Viene dopo il passo 1, a sessione aperta: prima i clienti del soggetto non si leggono |
+
+- Con una scelta sola il passo si salta: chi ha un cliente solo entra dritto nel catalogo.
+- La voce del passo 2 mostra l'utility, e l'indirizzo della fornitura quando due clienti hanno la stessa: «Gas, via
+  Roma 1» e «Gas, via Milano 5».
+- La barra in alto mostra il soggetto («Stai ordinando per») e il cliente scelto. Ognuno si cambia da lì, se ce n'è più
+  d'uno. Cambiare soggetto apre una sessione nuova e ripropone il cliente; cambiare cliente no.
+- Il **conto** non si mostra: è quello del cliente scelto.
+- Cambiando cliente cambiano catalogo, prezzi e **carrello**: ogni cliente ha il suo. Quello lasciato resta dov'era.
+- «I miei ordini» li mostra tutti, col cliente accanto (proposta della sessione DB).
+- Un soggetto senza nessun cliente col negozio vede uno stato vuoto che lo dice, non un catalogo vuoto.
 
 ### 2.3 Gli schermi
 
 | Schermo | Bozza | Che cosa mostra |
 | --- | --- | --- |
+| Scelta del soggetto e del cliente | da disegnare | i due passi dell'ingresso (§2.2) |
 | Catalogo | disegnato (telefono e largo) | ricerca, categorie, griglia: immagine, codice, nome, prezzo, «+». Senza prezzo: «Chiedi il prezzo» (D-N3) |
 | Scheda articolo | disegnato | immagini, «Il tuo prezzo», quantità, descrizione, barra d'acquisto fissa |
-| Carrello | disegnato | righe con quantità, consegna, riepilogo, «Conferma ordine» con la nota di D-N4 |
-| Ordine confermato | da disegnare | il numero dell'ordine e il PDF della conferma |
+| Carrello | disegnato, da completare | righe con quantità, consegna scelta fra gli indirizzi che il cliente ha già (D-N16), riepilogo, «Conferma ordine» con la nota di D-N4. Mancano nella bozza gli stati della riga di D-N13: in attesa del prezzo, prezzo ricevuto con la scadenza, prezzo scaduto. Con una riga in attesa o scaduta non si conferma |
+| Ordine confermato | da disegnare | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
 | I miei ordini | da disegnare | elenco e dettaglio in sola lettura |
 | Profilo | da disegnare | esiste `ProfileView`: va portata nel layout nuovo |
 | Richiesta del prezzo | da disegnare | aspetta la fase 5 del negozio |
 | Stati vuoti ed errori | da disegnare | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
 
+**Le pagine dell'operatore**, che la bozza non ha. Stanno nell'ERP, nel layout e con gli standard di sempre, non
+nell'area clienti:
+
+| Pagina | Lotto del negozio |
+| --- | --- |
+| «Vendibile» per azienda e in generale, con le categorie del negozio, più d'una per articolo, e il loro elenco (D-N17) | 1 |
+| Immagini e descrizioni dell'articolo | 1 |
+| Import: caricamento, anteprima, conferma (D-N8); le righe «da contratto» elencate e non applicate (D-N12) | 2 |
+| Le richieste di prezzo e la risposta, con la scadenza (D-N13) | 5 |
+
 ### 2.4 Il privato
 
 | Che cosa | Azienda | Privato |
 | --- | --- | --- |
-| Intestazione | «Stai ordinando per» + il cliente | il nome della persona |
+| Intestazione | «Stai ordinando per» + il soggetto, e il cliente se ne ha più d'uno | il nome della persona, e il cliente se ne ha più d'uno |
 | Prezzi | IVA esclusa, IVA nel riepilogo | IVA inclusa, «di cui IVA» nel riepilogo (D-FE-4) |
 | Documento nel carrello | riga fissa «Fattura» | scelta Ricevuta / Fattura (M-2) |
+
+⚠️ Il prezzo unitario con IVA, moltiplicato per la quantità, può differire di centesimi dal totale. Il totale si
+mostra come arriva dal riepilogo del backend, mai come somma dei prezzi a video.
 
 ⚠️ La scelta del documento non si costruisce finché la seconda metà di D-M6 è aperta: le ricevute sono fuori
 dal pilota.
@@ -122,6 +156,9 @@ Letto dal codice il 2026-12-27.
 
 ## 4. Il piano
 
+> Le fasi 2, 3 e 4 si costruiscono **insieme**, nel giro BE/FE 1 di [brief-negozio-area-clienti](brief-negozio-area-clienti.md) §5: dal DB arriva tutta la vendita in una
+> volta. L'import va nel giro 2 (§6 di là). Le spunte degli schermi restano qui.
+
 Prima di ogni fase si legge **per intero** l'[indice dei BB frontend](../frontend/indice-building-block-frontend.md).
 In questo giro è stato solo cercato per parola: candidati al riuso `useUiStore`, `listVestiDiSessione` /
 `cambiaVesteDiSessione`, `nomeDellaVeste`, `formatQuantita`.
@@ -133,22 +170,28 @@ In questo giro è stato solo cercato per parola: candidati al riuso `useUiStore`
   - [ ] Il layout dell'area clienti, con la barra in alto e la navigazione nelle due forme (D-FE-2)
   - [ ] I token del negozio in `theme.css`, chiaro e scuro: superfici, vetro, raggi (D-FE-3, D-FE-5)
   - [ ] Le rotte `/portale` spostate sotto il layout nuovo; `ProfileView` dentro
-  - [ ] Il selettore del cliente attivo, sul cambio di veste esistente
+  - [ ] La scelta del soggetto all'ingresso nella grafica nuova, e il selettore del soggetto attivo, sul cambio di veste
+    esistente
   - [ ] La radice i18n del negozio
   - [ ] `frontend-standards` con la sezione dell'area clienti, e l'eccezione dell'accento verde scritta accanto
     alla regola «i pulsanti di azione sono blu» (D-FE-5); catalogo BB e indice rigenerato
   - [ ] La prova del vetro su un telefono economico (D-FE-6)
 - **Fase 2 — Il catalogo e la scheda.** Aspetta la fase 1 del negozio (DB, poi BE) e le richieste del §5.
+  - [ ] La scelta del cliente all'ingresso e il suo selettore in alto (§2.2)
   - [ ] La griglia con ricerca, categorie e paginazione
   - [ ] La scheda articolo, con le immagini
   - [ ] Gli stati vuoti
+  - [ ] Le pagine dell'operatore: «vendibile», immagini e descrizioni (§2.3)
 - **Fase 3 — Il carrello e la conferma.** Aspetta la fase 3 del negozio.
   - [ ] Il «+» del catalogo e la barra d'acquisto della scheda
   - [ ] Il carrello col riepilogo dal backend
-  - [ ] La conferma, e lo schermo dell'ordine confermato col PDF
+  - [ ] La scelta dell'indirizzo di consegna (D-N16)
+  - [ ] La conferma, e lo schermo dell'ordine confermato con l'avviso della mail (D-N14)
 - **Fase 4 — Il resto**
   - [ ] I miei ordini
-  - [ ] La richiesta del prezzo (fase 5 del negozio)
+  - [ ] La richiesta del prezzo, gli stati della riga nel carrello e la pagina dell'operatore che risponde (D-N13; fase 5
+    del negozio)
+  - [ ] La pagina dell'operatore per l'import (fase 2 del negozio): può venire prima, non dipende dalle altre voci
   - [ ] Il privato: prezzi IVA inclusa, e la scelta del documento quando D-M6 è chiusa
 - **Fase 5 — Chiusura**
   - [ ] Collaudo a video su telefono vero, non solo a finestra stretta
@@ -158,8 +201,11 @@ In questo giro è stato solo cercato per parola: candidati al riuso `useUiStore`
 
 ### 5.1 Al team DB
 
-L'interfaccia chiede cose che l'[analisi](analisi-negozio-area-clienti.md) §6 non elenca. Sono lette dalla
+L'interfaccia chiede cose che l'[analisi](analisi-negozio-area-clienti.md) §6 non elencava. Sono lette dalla
 struttura di `catalogo.articoli` nella doc del DB.
+
+⚠️ La colonna «Che cosa c'è oggi» guardava la sola tabella degli articoli: per R-FE-2 e R-FE-5 la corregge il
+riscontro qui sotto.
 
 | # | Che cosa serve | Perché | Che cosa c'è oggi |
 | --- | --- | --- | --- |
@@ -169,24 +215,32 @@ struttura di `catalogo.articoli` nella doc del DB.
 | R-FE-4 | Quale colonna è la **categoria** del negozio | le pillole e la colonna delle categorie | `gruppo_voce_id`, `tipo_voce_id`: nessuna è dichiarata «categoria per il cliente» |
 | R-FE-5 | L'unità e le regole della **quantità** ordinabile (decimali, multipli, confezione) | il selettore della quantità | `uom_id`; multipli e confezione non ci sono. La riga «Confezione» della bozza è inventata |
 
-La sessione DB decide dove stanno (R-FE-1, R-FE-2 e R-FE-4 somigliano a «vendibile» di D-N2: dati del negozio,
-forse per azienda) e le porta nel suo lotto.
+**Riscontro della sessione DB, 2026-12-27.** Il ragionamento è nell'[analisi](analisi-negozio-area-clienti.md) §10.
 
-**Riscontro della sessione DB:** da fare (Tid lo chiede il 2026-12-27). L'esito di ciascuna richiesta si scrive
-qui: accolta e in quale lotto, cambiata, oppure rifiutata e perché.
+| # | Esito | Lotto |
+| --- | --- | --- |
+| R-FE-1 | **accolta**: una tabella nuova, comune a tutte le aziende (D-N15) | 1 |
+| R-FE-2 | **la sede c'è già**: `vendite.articoli_descrizioni_aggiuntive`, più testi ordinati da 255 caratteri, comuni a tutte le aziende (D-N15). Va esposta; se i 255 caratteri bastano lo dice il brief del lotto | 1 |
+| R-FE-3 | **accolta**: imponibile, aliquota e prezzo con IVA dalla porta del prezzo. ⛔ Il backend non chiama il risolutore IVA dalla sessione del cliente: darebbe l'aliquota ordinaria a chi ha un titolo, senza errore (S-9) | 1 |
+| R-FE-4 | **accolta**: un elenco del negozio, separato da gruppo e tipologia; un articolo può stare in più categorie (D-N17). Senza filtro compare una volta sola | 1 |
+| R-FE-5 | **c'è già**: `catalogo.articoli_uom_operativa` (unità di vendita, fattore della confezione, passo, decimali, solo interi). Va esposta. La riga «Confezione» della bozza può quindi mostrare un dato vero | 1 |
 
 ### 5.2 Al backend
 
-Sotto `PortaleAPIView`. Il conto non arriva mai dalla richiesta: lo dà la veste (S-1).
+Le funzioni del DB dietro ogni rotta, con le risposte, sono nel contratto: [brief-negozio-area-clienti](brief-negozio-area-clienti.md) §4.
+
+Sotto `PortaleAPIView`. Il conto non arriva mai dalla richiesta: lo dà il cliente scelto, controllato contro la veste (S-1, D-N9).
 
 | Rotta | Fase |
 | --- | --- |
+| i clienti del soggetto col negozio: utility e indirizzo della fornitura. Le altre rotte prendono il cliente scelto, e quello fuori dal perimetro della veste è rifiutato | 2 |
 | elenco del catalogo: paginato, con ricerca e categoria; ogni voce col prezzo o con «senza prezzo» | 2 |
 | elenco delle categorie | 2 |
 | scheda dell'articolo, con le immagini | 2 |
 | il servizio delle immagini | 2 |
 | carrello: leggere, aggiungere, cambiare quantità, togliere; riepilogo con IVA e totali | 3 |
-| conferma del carrello, che restituisce l'ordine e il PDF | 3 |
+| gli indirizzi di consegna del cliente, in sola lettura (D-N16) | 3 |
+| conferma del carrello, che restituisce l'ordine; il PDF parte per mail (D-N14; chi stampa e chi spedisce lo dice il brief del lotto, S-10) | 3 |
 | i miei ordini | 4 |
 
 ## 6. Le decisioni di Tid — 2026-12-27

@@ -232,11 +232,13 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
   non costruito. Dopo la rilettura critica (§9) Tid decide D-N7 (una tabella sola per i codici esterni, anche
-  per i flussi dei fornitori), D-N8 (l'import passa da anteprima e conferma), D-N9 (il conto del negozio lo trova
-  il sistema dall'utility), D-N10, D-N11, D-N12 (i listini del gestionale diventano listini, il cliente ci
+  per i flussi dei fornitori), D-N8 (l'import passa da anteprima e conferma), D-N9 (all'ingresso si sceglie il cliente,
+  che ha un'utility e un conto soli), D-N10, D-N11, D-N12 (i listini del gestionale diventano listini, il cliente ci
   arriva dalla categoria del conto) e D-N13 (la risposta alla richiesta del prezzo sta sulla riga del
-  carrello). Le decisioni sono tutte prese: riparte Tid col via al primo lotto, il catalogo col prezzo del
-  cliente.
+  carrello). Dal riscontro col brief dell'interfaccia (`work-in-progress/brief-fe-negozio-interfaccia.md`; §10)
+  D-N14 … D-N17 (le categorie del negozio, più d'una per articolo). Il piano è
+  `work-in-progress/brief-negozio-area-clienti.md`: due giri DB e due BE/FE invece di sei lotti. Le
+  decisioni Q-1 … Q-6 sono prese; non iniziato: riparte Tid, col via al giro DB 1.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
