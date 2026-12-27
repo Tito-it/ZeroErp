@@ -235,6 +235,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
   L'analisi resta aperta per D-M6, che aspetta il cantiere del negozio, per D-M9 (b), il secondo fattore proposto al
   privato, senza brief, e per la doc manuale del DB ancora sulle due vesti (§5.2).
+- 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
+  fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
+  coda (`20261227-17`, `-18`). Decise le quattro domande del §5: le capacità del motore e la richiesta aspettano
+  solo il collaudo a video delle pratiche.
 - 📝 **Fornitore, venditore e distributore per azienda**
   (`work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md`): una riga per azienda come il reseller
   (D-R-27, D-R-28 di Tid). Non iniziato.
@@ -242,8 +246,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   conto padre a video, le azioni di permesso del cliente. Non iniziato.
 - **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il milestone della
   pratica avanza sullo stato del documento anche per offerta, contratto e ordine, in quest'ordine. Il cantiere
-  pratiche è fermo: alla ripresa Tid sceglie fra questa direzione e il secondo consumatore non-vendite
-  (`work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
+  pratiche è fermo, e alla ripresa viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
+  (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
   leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.

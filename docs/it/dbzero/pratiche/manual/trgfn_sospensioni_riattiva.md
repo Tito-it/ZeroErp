@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `pratiche.trgfn_sospensioni_riattiva`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -21,7 +21,7 @@
 
 La trigger function `pratiche.trgfn_sospensioni_riattiva` riattiva una pratica quando la sua
 sospensione si chiude: la pratica torna `APERTA` e ogni flusso `SOSPESO` torna allo stato che aveva
-prima della sospensione.
+prima della sospensione, tranne i flussi sospesi per conto loro.
 
 ---
 
@@ -41,6 +41,12 @@ che ha portato il flusso a `SOSPESO`, e lo riporta allo stato di partenza di que
 
 ⚠️ Un flusso `SOSPESO` senza quel passaggio nel giornale resta `SOSPESO`: senza lo stato di partenza
 non c'è niente da ripristinare.
+
+⭐ **Un flusso sospeso per conto suo resta sospeso.** Se il flusso ha una sospensione propria ancora
+aperta (una riga di `pratiche.sospensioni` col suo `flusso_id` e senza data di fine), riattivare la
+pratica non lo tocca: si riattiva per conto suo. ⚠️ Chiudere la sospensione di un flusso non cambia il suo stato: lo
+cambia chi la chiude (il backend, prima della chiusura). Una sospensione propria già
+chiusa non lo trattiene.
 
 Il ritorno allo stato precedente è un normale cambio di stato del flusso: passa dai guard di
 transizione dei flussi e lascia la sua riga nel giornale, come qualunque altro cambio.

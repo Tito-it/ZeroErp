@@ -1,11 +1,11 @@
 # Brief Design — GUIDA roll-out multi-dominio (OFFERTA / ORDINE / CONTRATTO)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-12
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: nessuno, non avviato.** Le quattro decisioni del 2026-07-07 (§5) dicono *come* si fa il roll-out e in
-che ordine (OFFERTA → CONTRATTO → ORDINE), ma non *quando*: il cantiere pratiche è fermo, e alla ripresa Tid
-sceglie fra questa direzione («in profondità») e il secondo consumatore non-vendite («in ampiezza»), al §5.4 del
-padre [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md). Lo stato di partenza del §2 è
+che ordine (OFFERTA → CONTRATTO → ORDINE), ma non *quando*: il cantiere pratiche è fermo, e il 2026-12-27 Tid ha
+scelto di far passare prima il secondo consumatore non-vendite («in ampiezza»): questa direzione («in profondità»)
+viene dopo (§5.4 del padre [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md)). Lo stato di partenza del §2 è
 riscontrato sul catalogo al 2026-12-09; fino al 2026-12-12 nessun commit ha toccato il meccanismo GUIDA né le
 funzioni di push.
 

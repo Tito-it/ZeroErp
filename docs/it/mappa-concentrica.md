@@ -407,7 +407,7 @@ Stabile. Cresce per aggiunta di nuove tabelle config (es. `config.canali_pratich
 - **Generazione cross-pratica**: un flusso completato puo' generare automaticamente nuove pratiche
 - **Handler dispatch**: mapping `handler_key` → classe Python per automazione step
 - **Canali**: visibilita' dei flussi su sorgenti esterne (WEB_CLIENTI, APP_TECNICA, PORTALE_FORNITORI)
-- **Sospensioni**: fermo temporaneo pratica/flusso con propagazione automatica e riattivazione (manuale o pgAgent)
+- **Sospensioni**: fermo temporaneo pratica/flusso con propagazione automatica e riattivazione manuale
 - **Calcoli tempo**: tracking tempi netti tra coppie di flussi (formula da/a), con esclusione giorni sospensione
 - **Macchina a stati rigida**: transizioni ammesse validate da trigger DB (config-driven)
 - **API interna**: `pratiche_service` come facade per gli anelli esterni

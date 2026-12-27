@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_coda_lavoro_operatore`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -66,8 +66,10 @@ dall'operatore secondo la stessa policy di `pratiche.fn_prendi_in_carico_flusso`
 * `risorsa_assegnata` — sempre vuota: i livelli sono assegnati all'operatore stesso o non assegnati, e
   non c'è un altro assegnatario da mostrare.
 
-L'ordine è: livello (dall'assegnato al libero), priorità della pratica decrescente per codice interno,
-scadenza (le vuote in fondo), sequenza del flusso.
+L'ordine è: livello (dall'assegnato al libero), priorità della pratica dalla più alta, scadenza (le
+vuote in fondo), sequenza del flusso. L'ordine delle priorità è la `sequenza` di
+`config.priorita_pratiche`, non il nome del codice: una priorità nuova entra in coda al posto che la
+sua sequenza le dà.
 
 ---
 
@@ -77,6 +79,8 @@ scadenza (le vuote in fondo), sequenza del flusso.
   reparto anagrafico e si limita ai flussi senza skill-lock; nasce il livello `LIBERO`
   (brief-db-assegnazione-flusso).
 * 2026-07-01 — lo stato del flusso esce anche con codice e descrizione di display.
+* 2026-12-27 — la priorità si ordina per sequenza; prima si ordinava per nome del codice, con le
+  pratiche ad alta priorità in fondo.
 
 ---
 

@@ -20,6 +20,9 @@ AS $function$
 -- Coda di lavoro operatore su quattro livelli (policy reparto-first §2.2):
 --   ASSEGNATO > COMPETENZA (A/D) > REPARTO (B) > LIBERO (C).
 -- Ogni flusso appare in un solo livello (il piu' alto applicabile).
+-- Ordine: livello, priorita' (config.priorita_pratiche.sequenza, la piu'
+-- alta prima), scadenza (flusso, poi pratica; senza data in fondo),
+-- sequenza del flusso.
 -- stato_codice_interno (interno alla query) = codice_interno per la LOGICA;
 -- in output: stato_flusso_codice_interno (logica), stato_flusso_codice
 -- (display = codice), stato_flusso_descrizione (display umano = descrizione).
@@ -120,13 +123,15 @@ ORDER BY
         WHEN 'REPARTO'    THEN 3
         WHEN 'LIBERO'     THEN 4
     END,
-    pp.codice_interno DESC,
+    -- La priorita' piu' alta prima: l'ordine lo da' la sequenza del
+    -- catalogo, non il nome del codice.
+    pp.sequenza DESC,
     COALESCE(c.flusso_scadenza, p.data_scadenza) NULLS LAST,
     c.sequenza;
 $function$
 
 COMMENT ON FUNCTION pratiche.fn_coda_lavoro_operatore(p_risorsa_umana_id bigint, p_emittente_fiscale_id bigint)
-IS 'Coda di lavoro operatore su quattro livelli: ASSEGNATO, COMPETENZA (A/D), REPARTO (B, reparto anagrafico + no skill-lock), LIBERO (C, all''operatore della pratica). Esclude pratiche terminali. Espone stato_flusso_codice_interno (codice_interno, logica), stato_flusso_codice (codice, display) e stato_flusso_descrizione (descrizione, display umano). rev 2026-07-01 (display descrizione stato).';
+IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso e quelli delle pratiche terminali. Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidio dell''ordine: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql.';
 ```
 
 </div>
