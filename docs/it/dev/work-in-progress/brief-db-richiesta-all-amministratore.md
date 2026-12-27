@@ -25,6 +25,9 @@
 | 8 | Tid | giro 3: il collaudo a video, pratiche e richiesta insieme | §7.3 | 7 |
 | 9 | Tid | l'archiviazione in `work-done/` | — | 8 |
 
+⚠️ **Al collaudo (2026-12-28):** il pannello in home descritto in §7.7 è confluito nell'agenda, `AgendaPanel`
+([brief](brief-db-agenda-operatore-e-avvisi.md) §8). I gesti sono gli stessi.
+
 **Decisioni aperte di Tid:** nessuna (Q-RA-9 decisa il 2026-12-27, §7.6).
 **Da committare:** niente del lavoro: il giro 2 è in `5cd947ae2`, integrato con la PR #604.
 

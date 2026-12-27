@@ -12,16 +12,16 @@
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: Tid, col collaudo a video (riga 2), e il team DB, con l'agenda (riga 3): la richiesta all'amministratore è scritta, DB e BE/FE.** Il collaudo a video delle pratiche non lo
-blocca più: si fa alla fine, insieme a quello della richiesta (Tid, 2026-12-27).
+**Riparte: Tid, col collaudo a video (riga 2): il passo 1 è scritto, DB e BE/FE.** Pratiche, richiesta all'amministratore e
+agenda si collaudano insieme.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | Passo 1: la richiesta all'amministratore, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
-| 2 | Tid | Il collaudo a video, pratiche e richiesta insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
-| 3 | team BE/FE | Passo 1: l'agenda dell'operatore e gli avvisi al login. Il giro DB è applicato (2026-12-27), restano l'endpoint e il pannello in home; non aspetta il collaudo. Comprende la vista del reparto e dei suoi sotto-reparti in sola consultazione, per chi è autorizzato | [brief](brief-db-agenda-operatore-e-avvisi.md) §7.5 | — |
+| 2 | Tid | Il collaudo a video: pratiche, richiesta e agenda insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [richiesta](brief-db-richiesta-all-amministratore.md) §7.7, [agenda](brief-db-agenda-operatore-e-avvisi.md) §8.3 | — |
+| 3 | ✅ | Passo 1: l'agenda dell'operatore e gli avvisi al login, DB (2026-12-27) e BE/FE (2026-12-28) | [brief](brief-db-agenda-operatore-e-avvisi.md) §8 | — |
 | 4 | sessione DB, poi BE/FE | Passo 2: il negozio, in due giri | [brief](brief-negozio-area-clienti.md) | il via di Tid; per l'import, un file del gestionale di origine |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |
 

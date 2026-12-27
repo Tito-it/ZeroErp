@@ -7409,6 +7409,43 @@
     }
   },
   "core": {
+    "agenda": {
+      "titolo": "La tua agenda",
+      "titolo_reparto": "L'agenda del reparto",
+      "scegli_vista": "Di chi è l'agenda",
+      "viste": {
+        "PERSONALE": "Personale",
+        "REPARTO": "Tutto il reparto"
+      },
+      "tipi": {
+        "ATTIVITA": "Attività",
+        "PRATICA": "Pratica",
+        "RICHIESTA_DA_CHIUDERE": "Richiesta da chiudere",
+        "RICHIESTA_INVIATA": "Richiesta inviata",
+        "RISPOSTA_DA_LEGGERE": "Risposta"
+      },
+      "fasce": {
+        "RISPOSTA": "Risposte da leggere",
+        "SCADUTA": "Scadute",
+        "OGGI": "Oggi",
+        "PRESTO": "Entro 1 giorno | Entro {n} giorni",
+        "PROSSIMA": "Entro 1 giorno | Entro {n} giorni",
+        "OLTRE": "Più avanti",
+        "SENZA_DATA": "Senza data",
+        "IN_ATTESA": "In attesa di risposta",
+        "SOSPESA": "Sospese"
+      },
+      "scadenza": "Scadenza {data}",
+      "in_ritardo": "1 giorno di ritardo | {n} giorni di ritardo",
+      "non_assegnata": "Non assegnata",
+      "apri_pratica": "Apri la pratica {codice}",
+      "da_prendere": "1 attività da prendere | {n} attività da prendere",
+      "vuota": "Non hai niente in agenda.",
+      "vuota_reparto": "Il reparto non ha niente in agenda.",
+      "errore_lettura": "Non è stato possibile leggere l'agenda: ciò che vedi può non essere aggiornato.",
+      "mostra_altre": "Mostra altre",
+      "oltre_il_tetto": "Un'altra voce non è mostrata. | Altre {n} voci non sono mostrate."
+    },
     "richiesta_amministratore": {
       "chiedi": "Chiedi all'amministratore",
       "spiegazione": "La richiesta arriva agli amministratori con l'oggetto su cui sei stato fermato. La risposta la trovi nella home.",
@@ -7419,12 +7456,9 @@
       "invia": "Invia la richiesta",
       "inviata": "Richiesta inviata all'amministratore.",
       "gia_aperta": "Avevi già una richiesta aperta per lo stesso motivo: è quella, in attesa di risposta.",
-      "titolo_mie": "Le tue richieste all'amministratore",
-      "titolo_da_chiudere": "Richieste da chiudere",
       "in_attesa": "In attesa",
       "in_carico": "In carico",
       "sospesa": "Sospesa",
-      "scaduta": "Scaduta",
       "da_chi": "{chi}, per {azienda}",
       "entro": "Entro il {data}",
       "prendi": "Prendi in carico",
@@ -7448,9 +7482,7 @@
       "segna_letta": "Segna come letta",
       "ritira": "Ritira la richiesta",
       "ritira_conferma": "La richiesta viene annullata. Potrai mandarne un'altra.",
-      "ritirata": "Richiesta ritirata.",
-      "errore_lettura": "Non è stato possibile leggere le richieste: l'elenco può non essere aggiornato.",
-      "mostra_altre": "Mostra altre"
+      "ritirata": "Richiesta ritirata."
     },
     "documento_drawer": {
       "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."

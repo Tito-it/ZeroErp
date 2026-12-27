@@ -1,5 +1,5 @@
 <script setup>
-// Scopo: dashboard home — benvenuto, sessioni attive, preferiti di
+// Scopo: dashboard home — benvenuto, agenda dell'operatore, sessioni attive, preferiti di
 // navigazione e griglia di card KPI configurabili per utente.
 //
 // I due meccanismi della home sono distinti e ortogonali, non vanno
@@ -19,8 +19,8 @@ import { useNavigationFavorites } from '../composables/useNavigationFavorites'
 import { useDashboardConfig } from '../composables/useDashboardConfig'
 import { useWidgetNavigation } from '../composables/useWidgetNavigation'
 import { MANAGE_ICONS, STATUS_ICONS } from '../constants'
+import AgendaPanel from '../components/AgendaPanel.vue'
 import FavoriteItem from '../components/FavoriteItem.vue'
-import RichiesteAmministratorePanel from '../components/RichiesteAmministratorePanel.vue'
 import SessioniAttivePanel from '../components/SessioniAttivePanel.vue'
 import KpiCard from '../components/dash/KpiCard.vue'
 import DashboardWidgetModal from '../components/dash/DashboardWidgetModal.vue'
@@ -152,7 +152,7 @@ function onFavoriteDragEnd() {
   <div class="home-view">
     <h2>{{ t('home.welcome_user', { name: auth.displayName || t('home.welcome_fallback') }) }}</h2>
 
-    <RichiesteAmministratorePanel v-if="auth.isOperatoreInterno" />
+    <AgendaPanel v-if="auth.isOperatoreInterno" />
 
     <SessioniAttivePanel />
 

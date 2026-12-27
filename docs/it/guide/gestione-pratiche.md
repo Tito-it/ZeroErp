@@ -1,6 +1,6 @@
 # Guida — Gestione Pratiche e Workflow
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1124,6 +1124,9 @@ pratica. Le pratiche riservate restano fuori.
 > data. Chi coordina Attivazioni lo trova nella vista del reparto alla data di venerdì, senza un assegnatario. Quando Rossi lo
 > prende in carico, la voce compare anche nell'agenda personale di Rossi.
 
+**Dove si vede.** Nella home, a ogni ritorno: in testa i numeri per fascia e quante attività si possono prendere, sotto le voci. Da un'attività si apre la pratica sul
+suo passo; le richieste all'amministratore si lavorano da lì. Non c'è un aggiornamento automatico mentre si resta sulla pagina.
+
 ⚠️ La vista del reparto serve a controllare, non a proteggere: chi può leggere le pratiche dell'azienda legge già gli step dei
 colleghi. E non dà diritti in più.
 
@@ -1143,7 +1146,7 @@ tabella di estensione con FK verso `pratiche.flussi(id)`:
 * `pratiche.ext_spedizione` — corriere, tracking, stato consegna
 
 Gli altri pezzi non ancora arrivati in fondo sono le ultime righe della tabella qui sotto
-(handler concreti, endpoint manuale di generazione, pannello dell'agenda).
+(handler concreti, endpoint manuale di generazione).
 
 ---
 
@@ -1168,7 +1171,7 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
 | Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dalla home si segue, si ritira e si risponde |
-| Agenda attivita'                  | Scadenze per operatore e reparto         | **Solo DB**            | Mancano endpoint e pannello in home                                                                                                                                                |
+| Agenda attivita'                  | Scadenze per operatore e reparto         | **DB + Backend + API + UI** | Pannello in home; gli avvisi al login sono i suoi conteggi |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.
 
