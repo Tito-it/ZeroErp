@@ -1079,7 +1079,8 @@ class ResiRepository(NoteDiRigaPaginaMixin, RigheDocumentoRepositoryMixin):
     #        di credito nasce al giro di fatturazione successivo.
     # ⚠️ `RETURNS TABLE`, non uno scalare (brief §20.4): una riga per rettifica
     #    creata — su un kit ne nasce una per componente, e se l'accredito dovuto
-    #    consuma piu' righe di fattura a prezzi diversi ne nascono altrettante.
+    #    consuma piu' righe di fattura a prezzi diversi ne nascono altrettante;
+    #    una riga spezzata dal plafond ne da' una per parte.
     #    Quindi `rows_to_list`, MAI `fetchone()`: qui un fetchone perderebbe in
     #    silenzio tutte le rettifiche dopo la prima — e la coda, che sottrae la
     #    quota accreditata, direbbe il vero mentre la risposta mente.

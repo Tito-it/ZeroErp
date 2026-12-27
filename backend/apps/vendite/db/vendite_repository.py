@@ -4579,6 +4579,9 @@ class VenditeRepository:
                 vendite.fn_contributo_arrotondamento(
                     f.arrotondamento_precedente, f.arrotondamento_attuale
                 )                            AS arrotondamento,
+                -- L'altra parte della differenza: i fondi attivi (0 se non ce ne
+                -- sono). La stampa in forma 8 li mostra (D-RF-9).
+                vendite.fn_get_totale_fondi_fattura(f.id) AS fondi_tot,
                 f.totale_doc,
                 f.totale_a_pagare,
                 f.data_contabilizzazione,

@@ -2,7 +2,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: il BE**, che rigenera policy e ripieghi dei messaggi (passo 7, §1.4): non blocca nessuno. Poi il brief si archivia.
+**Riparte: la sessione DB**, che archivia (passo 8). Policy e ripieghi del BE sono allineati (passo 7, 2026-12-27).
 Il DB è applicato (2026-12-27). Il cantiere delle otto funzioni è **spostato** in
 [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) §8-bis (Tid, 2026-12-27).
 
@@ -14,11 +14,11 @@ Il DB è applicato (2026-12-27). Il cantiere delle otto funzioni è **spostato**
 | 4 | — | Il building block e le otto funzioni: spostato (2026-12-27) | brief acquisti, §8-bis | — |
 | 5 | — | I lettori del contratto nuovo: spostato (2026-12-27) | brief acquisti, §8-bis.3 | — |
 | 6 | sessione DB, poi Tid | ✅ Tre descrizioni di seed rimaste indietro: applicate, test verdi, doc rigenerata (Tid, 2026-12-27) | §1.4 | — |
-| 7 | team BE | Rigenerare policy e ripieghi dei messaggi | §1.4 | — |
-| 8 | sessione DB | Archiviazione | — | 7 |
+| 7 | team BE | ✅ Policy e ripieghi dei messaggi allineati (2026-12-27) | §1.4 | — |
+| 8 | sessione DB | Archiviazione, dopo la suite intera della chiusura | — | — |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente (2026-12-27).
+**Da committare:** niente (2026-12-27); il passo 7 è su `dev/backend-tid`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-27. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** la chiusura di [brief-db-revisione-script](../work-done/2026/brief-db-revisione-script.md): Q-S-4 (accolta da Tid il 2026-12-20 come
@@ -94,6 +94,10 @@ file.
 
 **Al BE:** rigenerare `backend/apps/core/services/error_messages_fallback.py` (porta ancora la frase vecchia di
 `E_LOTTO_NON_RISTAMPABILE`) e `error_policies_generated.py`. Nessun test pgTAP e nessuno script legge i due testi.
+
+✅ **Fatto (BE, 2026-12-27).** Policy rigenerate; la frase nuova è nel ripiego e anche in `ristampa_lotto`
+(`pipeline_service.py`), che portava una copia di quella vecchia. La rigenerazione ha portato anche
+`E_RECUPERO_COPIA_NON_DICHIARATA`, di `brief-db-be-residui-fattura-numerata`: qui ha avuto il solo ripiego.
 
 **Deciso (Tid, 2026-12-27): l'export degli errori non porta una colonna coi valori.** Chiude il punto 5 del §1.2. La frase
 composta li contiene già, e chi indaga un errore li trova separati nel dettaglio a video, con «non registrati» distinto da

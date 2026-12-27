@@ -205,7 +205,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **In corso**
 
 - 📝 **La ristampa del lotto inviato e la consultazione degli errori** (`work-in-progress/brief-db-be-capability-documenti-vendita.md`):
-  fatte, e il DB è applicato. Restano i ripieghi dei messaggi da rigenerare nel BE, poi si archivia. Il
+  fatte e applicate, BE compreso: resta da archiviare (sessione DB). Il
   cantiere delle azioni dei documenti è passato agli acquisti (`brief-db-acquisti-allineamento-tabelle` §8-bis).
 
 **Da collaudare a video** (Tid; un difetto trovato apre un brief nuovo). Magazzino è nel cantiere principale.
@@ -226,9 +226,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 **Fermi o non iniziati**
 
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
-  il bollino della lista dei recuperi, il recupero con una copia già dal cliente (§6.1). Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
+  da mostrare con un filtro. Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
   Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7), il BE/FE
-  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Riparte il BE/FE (§9.2), ⚠️ subito: la fattura standard non si stampa finché il backend non passa alla forma 8. ⚠️ Nessuna stampa di fattura si spedisce per mail finché
+  è scritto (§4.8). Il secondo giro DB è applicato (§9, 2026-12-27): ritiri, dichiarazione nel recupero, forma 8 della stampa, reso di una riga spezzata. Il BE/FE di quel giro è chiuso (§9.2), da provare a video. Riparte la sessione DB, col segno delle testate uscite dal lotto nella lista delle fatture (§2.1, D-RF-10). ⚠️ Nessuna stampa di fattura si spedisce per mail finché
   l'invio SDI non scrive `INVIATA`.
 - 📝 **L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine**
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso

@@ -26,11 +26,17 @@
 //  10) rilettura fallita dopo un rifiuto: parla l'errore, non «è stata riletta»
 //  11) riaperto mentre rilegge dopo un rifiuto: «è stata riletta» non passa
 //      all'apertura nuova
+//  12) ⭐ PDF uscito: non si conferma senza la dichiarazione, che parte col gesto
+//      e si azzera cambiando punto
+//  13) ⭐ PDF uscito DOPO la domanda: il rifiuto nomina il campo, ma si rilegge e
+//      compare la casella
+//  14) senza PDF uscito: nessuna casella, e il gesto non dichiara
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import Checkbox from 'primevue/checkbox'
 
 const getRecuperoPunti = vi.fn()
 const getRecuperoInsieme = vi.fn()
@@ -112,9 +118,16 @@ async function apri() {
 const guscio = (w) => w.findComponent(AppDialogFinto)
 const motivoDialog = (w) => w.findComponent(MotivoDialogFinto)
 
+const casella = (w) => w.find('[data-test="dichiarazione"]')
+async function dichiara(w) {
+  if (casella(w).exists()) await w.findComponent(Checkbox).vm.$emit('update:modelValue', true)
+  await flushPromises()
+}
+
 async function scegliEConferma(w, motivo = 'lotto da rifare') {
   await w.find('[data-test="scegli-109"]').trigger('click')
   await flushPromises()
+  await dichiara(w)
   guscio(w).vm.$emit('save')
   await flushPromises()
   motivoDialog(w).vm.$emit('conferma', motivo)
@@ -168,7 +181,6 @@ describe('RecuperoNumeriDialog', () => {
     expect(w.find('[data-test="fatture"]').text()).toContain('Rossi')
     expect(w.find('[data-test="fatture"]').text()).toContain('n. 109')
     expect(w.findAll('[data-test="avviso"]')).toHaveLength(1)
-    expect(guscio(w).props('saveDisabled')).toBe(false)
   })
 
   it('5) il gesto parte con ciò che dice l\'insieme, e a successo chiude', async () => {
@@ -182,6 +194,7 @@ describe('RecuperoNumeriDialog', () => {
     expect(id).toBe(7)
     expect(corpo).toEqual({
       anno: 2026, serie: 'A', numero_da: 107, motivo: 'lotto da rifare', fatture_attese: [11, 12],
+      dichiarata_nessuna_copia: true,
     })
     expect(config.headers['Idempotency-Key']).toBeTruthy()
     expect(w.emitted('recuperato')).toEqual([[{ recupero_id: 16 }]])
@@ -257,5 +270,45 @@ describe('RecuperoNumeriDialog', () => {
     await flushPromises()
     expect(w.find('[data-test="riletto"]').exists()).toBe(false)
     expect(guscio(w).props('saveDisabled')).toBe(true)
+  })
+
+  it('12) PDF uscito: senza la dichiarazione non si conferma', async () => {
+    const w = await apri()
+    await w.find('[data-test="scegli-109"]').trigger('click')
+    await flushPromises()
+    expect(casella(w).exists()).toBe(true)
+    expect(guscio(w).props('saveDisabled')).toBe(true)
+    await dichiara(w)
+    expect(guscio(w).props('saveDisabled')).toBe(false)
+    // Un insieme riletto è un altro: la dichiarazione di prima non vale.
+    await w.find('[data-test="scegli-109"]').trigger('click')
+    await flushPromises()
+    expect(guscio(w).props('saveDisabled')).toBe(true)
+  })
+
+  it('13) PDF uscito dopo la domanda: si rilegge e compare la casella', async () => {
+    getRecuperoInsieme.mockImplementationOnce(() => risposta({ ...INSIEME, avvisi: [] }))
+    recuperaNumeri.mockImplementation(() =>
+      rifiuto('E_RECUPERO_COPIA_NON_DICHIARATA', 'Serve la dichiarazione.', ['dichiarata_nessuna_copia']))
+    const w = await apri()
+    await scegliEConferma(w)
+    expect(recuperaNumeri.mock.calls[0][1].dichiarata_nessuna_copia).toBe(false)
+    expect(getRecuperoInsieme).toHaveBeenCalledTimes(2)
+    expect(motivoDialog(w).props('visible')).toBe(false)
+    expect(w.find('[data-test="riletto"]').exists()).toBe(true)
+    expect(casella(w).exists()).toBe(true)
+    expect(guscio(w).props('saveDisabled')).toBe(true)
+  })
+
+  it('14) senza PDF uscito: nessuna casella, e il gesto non dichiara', async () => {
+    getRecuperoInsieme.mockImplementation(() => risposta({ ...INSIEME, avvisi: [] }))
+    recuperaNumeri.mockImplementation(() => risposta({ recupero_id: 17 }))
+    const w = await apri()
+    await w.find('[data-test="scegli-109"]').trigger('click')
+    await flushPromises()
+    expect(casella(w).exists()).toBe(false)
+    expect(guscio(w).props('saveDisabled')).toBe(false)
+    await scegliEConferma(w)
+    expect(recuperaNumeri.mock.calls[0][1].dichiarata_nessuna_copia).toBe(false)
   })
 })

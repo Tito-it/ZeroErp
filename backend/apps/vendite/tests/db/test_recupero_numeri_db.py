@@ -39,6 +39,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
    §13.8: la fattura gia' stampata si conta fra le conservate, dai tre verbi
 11) RecuperoNumeriDbTests.test_il_recupero_dopo_il_controllo_ferma_la_stampa —
    il worker ha gia' controllato la riga e numerato: niente PDF della bozza vuota
+12) RecuperoNumeriDbTests.test_col_pdf_uscito_serve_la_dichiarazione — D-RF-6: un PDF
+   scaricato da' l'avviso, senza dichiarazione E_RECUPERO_COPIA_NON_DICHIARATA, con la
+   dichiarazione il recupero riesce e la traccia la porta
 """
 from __future__ import annotations
 
@@ -73,7 +76,7 @@ from apps.vendite.services.stampa_coda_drainer_service import draina_coda_stampa
 
 _VERBO = (
     "vendite.fn_recupera_numeri_fatture"
-    "(bigint, smallint, character varying, bigint, text, bigint[])"
+    "(bigint, smallint, character varying, bigint, text, bigint[], boolean)"
 )
 _ID_INESISTENTE = 9_000_000_000_000
 
@@ -295,6 +298,43 @@ class RecuperoNumeriDbTests(unittest.TestCase):
             self._corpo(fatture_attese=[self.fattura, _ID_INESISTENTE]),
             "E_RECUPERO_INSIEME_CAMBIATO",
         )
+
+    def test_col_pdf_uscito_serve_la_dichiarazione(self) -> None:
+        self._concedi_azione()
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dbops.fn_pgtap_crea_stampa('FATTURA', %s, NULL, %s)",
+                [self.fattura, self.emittente],
+            )
+            cur.execute(
+                "INSERT INTO documenti.documenti_generati_eventi"
+                " (documento_generato_id, evento_tipo, user_id, esito)"
+                " SELECT d.id, 'SCARICATO', %s, 'OK'"
+                "   FROM documenti.documenti_generati d"
+                "   JOIN config.sorgenti s ON s.id = d.sorgente_tipo_id"
+                "  WHERE s.codice_interno = 'FATTURA' AND d.sorgente_id = %s",
+                [self.utente, self.fattura],
+            )
+            self.assertEqual(cur.rowcount, 1)
+            apri_contesto_su(cur, self.utente)
+        insieme = self.service.insieme(
+            self.registro, [self.emittente_sr],
+            anno=self.anno, serie=self.serie, numero_da=self.numero,
+        )
+        # Il codice che la schermata legge per chiedere la dichiarazione.
+        self.assertEqual([a["avviso"] for a in insieme["avvisi"]], ["PDF_USCITO"])
+
+        self._rifiutato(self._corpo(), "E_RECUPERO_COPIA_NON_DICHIARATA")
+        self._rifiutato(
+            self._corpo(dichiarata_nessuna_copia=False), "E_RECUPERO_COPIA_NON_DICHIARATA")
+
+        esito = self._recupera(self._corpo(dichiarata_nessuna_copia=True))
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT dichiarata_nessuna_copia FROM vendite.recuperi_numeri WHERE id = %s",
+                [esito["recupero_id"]],
+            )
+            self.assertIs(cur.fetchone()[0], True)
 
     def test_senza_l_azione_rifiuta_il_verbo(self) -> None:
         self._rifiutato(self._corpo(), "E_PERMESSO_NEGATO")

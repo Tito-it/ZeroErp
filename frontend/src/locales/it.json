@@ -1286,6 +1286,7 @@
         "sezione_fatture": "Fatture che perdono il numero ({n})",
         "libera": "Libera i numeri",
         "motivo": "Motivo del recupero",
+        "dichiara_nessuna_copia": "Dichiaro che nessun cliente ha più una copia di queste fatture: non è stata consegnata, oppure è stata eliminata.",
         "motivo_aiuto": "Resta nella traccia del recupero, insieme a chi lo ha fatto e ai numeri liberati.",
         "conferma": "Stai per togliere il numero a {fatture} fattura/e e riportare in bozza {lotti} lotto/i: il contatore riparte dal numero {numero}. L'operazione non si annulla.",
         "fatto": "Numeri liberati: {fatture} fattura/e, il contatore riparte dal numero {numero}.",
@@ -3566,7 +3567,7 @@
         "legami_fermano": "Non si può correggere: la fattura ha legami che lo impediscono ({1})."
       },
       "recupero_avviso": {
-        "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): fuori c'è una copia con un numero che si sta per liberare.",
+        "pdf_uscito": "Il PDF di {0} fattura/e è già uscito dal sistema (scaricato o spedito per mail): un numero in mano a un cliente non si può riusare. Se nessun cliente ne ha più una copia, dichiaralo qui sotto; altrimenti questi numeri non si recuperano.",
         "plafond_sopra_il_tetto": "Tolte queste fatture, {0} titolo/i di plafond resterebbero sopra il tetto."
       }
     },

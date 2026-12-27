@@ -1286,6 +1286,7 @@
         "sezione_fatture": "Invoices losing their number ({n})",
         "libera": "Free the numbers",
         "motivo": "Reason for the recovery",
+        "dichiara_nessuna_copia": "I declare that no customer still has a copy of these invoices: it was never delivered, or it has been deleted.",
         "motivo_aiuto": "It is kept in the recovery trail, with who did it and the numbers freed.",
         "conferma": "You are about to remove the number from {fatture} invoice(s) and take {lotti} batch(es) back to draft: the counter restarts from number {numero}. This cannot be undone.",
         "fatto": "Numbers freed: {fatture} invoice(s), the counter restarts from number {numero}.",
@@ -3566,7 +3567,7 @@
         "legami_fermano": "Cannot correct: the invoice has links that prevent it ({1})."
       },
       "recupero_avviso": {
-        "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a copy carrying a number about to be released is out there.",
+        "pdf_uscito": "The PDF of {0} invoice(s) has already left the system (downloaded or sent by email): a number held by a customer cannot be reused. If no customer still has a copy, declare it below; otherwise these numbers cannot be recovered.",
         "plafond_sopra_il_tetto": "Without these invoices, {0} allowance title(s) would remain above their ceiling."
       }
     },

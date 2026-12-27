@@ -110,7 +110,7 @@ LOTTO_META_KEY_FATTURAZIONE_IMMEDIATA = "fatturazione_immediata"
 
 # Chiave di `fatture_righe.meta`: il prezzo CONCORDATO di una riga spezzata dal
 # plafond il cui `prezzo_unitario` e' stato corretto (D-RF-7). La scrive
-# `PlafondFatturaService`, la legge la nota di credito.
+# `PlafondFatturaService`, la legge `vendite.fn_accredita_riga_reso`.
 META_PREZZO_CONCORDATO = "prezzo_unitario_concordato"
 
 
@@ -166,13 +166,12 @@ class GroupAttivitaInput:
     # NEGATIVA a monte (D-NC-2): qui non si cambia nessun segno.
     tipo_movimento: str = TIPO_MOVIMENTO_NORMALE
     fattura_riga_rettificata_id: int | None = None
-    # I tre valori COPIATI dalla riga di fattura rettificata. Non sono i valori
-    # dell'attivita': su una rettifica il prezzo e' quello con cui la merce e'
-    # stata fatturata, letto dal DOCUMENTO e mai ricalcolato (N-1). Oggi
-    # coincidono con quelli dell'attivita' per costruzione — ed e' precisamente
-    # il motivo per cui prendere i secondi non darebbe nessun sintomo finche'
-    # non divergono.
-    rett_prezzo_unitario: Decimal | None = None
+    # Sconto e IVA COPIATI dalla riga di fattura rettificata, mai ricalcolati
+    # (N-1): l'attivita' non li ha.
+    # ⛔ Il PREZZO invece e' `prezzo_unitario`, quello dell'attivita': lo copia
+    #    dalla riga il verbo `vendite.fn_accredita_riga_reso`, che sa se la riga
+    #    e' resa per intero (prezzo della riga) o in parte (prezzo concordato).
+    #    Da qui la differenza non si vede.
     rett_sconto_percentuale: Decimal | None = None
     rett_iva_id: int | None = None
     # Il periodo della riga rettificata: la nota di credito lo copia come
@@ -368,12 +367,6 @@ _GROUP_ATTIVITA_SELECT = """
                         AS metodo_arrotondamento_quantita,
                     a.tipo_movimento,
                     a.fattura_riga_rettificata_id,
-                    -- ⭐ Il prezzo CONCORDATO: su una riga spezzata dal plafond
-                    --    `prezzo_unitario` puo' essere corretto per la sola
-                    --    quantita' coperta (D-RF-7), e la nota di credito puo'
-                    --    rendere tutti i pezzi.
-                    COALESCE((fr.meta->>'""" + META_PREZZO_CONCORDATO + """')::numeric,
-                             fr.prezzo_unitario) AS rett_prezzo_unitario,
                     fr.sconto_percentuale  AS rett_sconto_percentuale,
                     fr.iva_id              AS rett_iva_id,
                     -- L'ATTO a cui l'attivita' appartiene. Sta qui e non in un
@@ -390,7 +383,9 @@ _GROUP_ATTIVITA_SELECT = """
                 LEFT JOIN vendite.articolo_regole_fatturazione r
                   ON r.articolo_id = a.articolo_id
                 -- La riga di fattura RETTIFICATA: e' da qui che una nota di
-                -- credito prende prezzo, sconto e IVA (N-1, mai ricalcolati).
+                -- credito prende sconto, IVA e periodo (N-1, mai ricalcolati).
+                -- ⛔ Non il prezzo: l'ha gia' deciso il verbo dell'accredito, ed
+                -- e' `a.prezzo_unitario`.
                 -- LEFT perche' il puntatore e' NULL su tutto cio' che non e'
                 -- una rettifica, cioe' sul caso normale.
                 LEFT JOIN vendite.fatture_righe fr
@@ -437,12 +432,11 @@ def _group_attivita_input_da_row(row: tuple[Any, ...]) -> GroupAttivitaInput:
         metodo_arrotondamento_quantita=row[10],
         tipo_movimento=row[11] or TIPO_MOVIMENTO_NORMALE,
         fattura_riga_rettificata_id=None if row[12] is None else int(row[12]),
-        rett_prezzo_unitario=row[13],
-        rett_sconto_percentuale=row[14],
-        rett_iva_id=None if row[15] is None else int(row[15]),
-        contratto_id=None if row[16] is None else int(row[16]),
-        rett_competenza_dal=row[17],
-        rett_competenza_al=row[18],
+        rett_sconto_percentuale=row[13],
+        rett_iva_id=None if row[14] is None else int(row[14]),
+        contratto_id=None if row[15] is None else int(row[15]),
+        rett_competenza_dal=row[16],
+        rett_competenza_al=row[17],
     )
 
 

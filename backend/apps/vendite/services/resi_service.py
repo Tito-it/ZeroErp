@@ -800,7 +800,8 @@ def riapri_riconsegna(reso_id: int, righe_raw: Any = None) -> dict[str, Any]:
 #        dalla riga di fattura rettificata) e le registra sul ponte
 #        `resi_righe_accrediti`. Ritorna UNA riga per rettifica creata: su un
 #        kit ne nasce una per componente, e se l'accredito dovuto consuma piu'
-#        righe di fattura a prezzi diversi ne nascono altrettante.
+#        righe di fattura a prezzi diversi ne nascono altrettante, e una riga
+#        spezzata dal plafond ne da' una per parte.
 #        ⭐ Il DOCUMENTO non nasce qui: la nota di credito nasce al giro di
 #        fatturazione successivo. E' la ragione per cui l'esito PARZIALE del
 #        fan-out (endpoint massivo) non lascia mai mezzo documento fiscale —

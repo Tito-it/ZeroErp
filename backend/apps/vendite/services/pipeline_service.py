@@ -563,8 +563,8 @@ def ristampa_lotto(
         lotto["ristampabile"],
         code="E_LOTTO_NON_RISTAMPABILE",
         message=(
-            "Il lotto non è definitivo: la ristampa massiva è disponibile solo "
-            "su lotti con fatture numerate (Rendi definitive)."
+            "Il lotto non ha fatture numerate: la ristampa massiva si fa dopo "
+            "«Rendi definitive»."
         ),
         detail=f"lotto_id={lotto_id} stato_doc_fiscale_id={lotto['stato_doc_fiscale_id']}",
         context={"lotto_id": lotto_id},

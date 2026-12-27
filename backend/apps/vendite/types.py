@@ -74,7 +74,7 @@ class GroupAttivitaKey(TypedDict):
     # della STESSA riga, cioe' rompere in silenzio l'invariante «due rettifiche
     # della stessa riga restano aggregabili». Quando `vendite.fatture_atti`
     # dara' alla riga di fattura una sede per l'atto, la rettifica lo
-    # copiera' da li' come gia' fa con prezzo, sconto e IVA (N-1).
+    # copiera' da li' come gia' fa con sconto e IVA (N-1).
     contratto_id: int | None
 
 

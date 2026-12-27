@@ -250,7 +250,7 @@ class NoteDiStampaNeiBuilderTests(SimpleTestCase):
         repo.list_note_da_stampare.assert_called_once_with("FATTURA", 3)
         self.assertEqual([n["testo"] for n in ctx["righe"][0]["note_dopo"]], ["nota della riga"])
         self.assertEqual([n["testo"] for n in ctx["righe"][1]["note_dopo"]], ["nota del kit"])
-        self.assertEqual(ctx["_meta"]["context_version"], 7)
+        self.assertEqual(ctx["_meta"]["context_version"], 8)
 
     def test_contratto_anteprima_aggancia_per_override_riga_id(self) -> None:
         from apps.vendite.services.contratto_document_context_builder import (

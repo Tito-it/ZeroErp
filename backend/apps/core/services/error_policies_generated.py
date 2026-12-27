@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1501, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1502, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1446,7 +1446,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Precondizioni dell'eliminazione per-fattura dal lotto (DB 2026-08-04, · slice 6-B, codici 831-834 da `script.fn_check_fattura_eliminabile_da_lotto`). · Tutti 409 per la stessa ragione dei gemelli sul lotto intero: chi li · vede ha chiesto un'operazione che lo stato corrente non consente, non · ha compilato male un campo.
     "E_LOTTO_NON_PRE_FISCALE": "CONFLITTO_STATO",
     "E_LOTTO_NON_RIPORTABILE_A_DRAFT": "CONFLITTO_STATO",
-    # C-8: ristampa massiva su lotto non DEFINITIVA (I-7: niente numerazione · backdoor via ristampa): conflitto di stato (409).
+    # Ristampa massiva chiesta su un lotto che non ha le fatture numerate (script.fn_lotto_ristampabile dice di no): conflitto di stato (409). La ristampa non numera: prima il lotto si rende definitivo.
     "E_LOTTO_NON_RISTAMPABILE": "CONFLITTO_STATO",
     # --- Conflitto / azione bloccata (409) ---
     "E_LOTTO_NON_RIUTILIZZABILE": "CONFLITTO_STATO",
@@ -1977,6 +1977,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_RECONCILE_AMBIGUO": "CONFLITTO_STATO",
     # vendite.fn_recupero_fatture_contatore: non esiste un contatore per il registro, l'anno del secchio e la serie indicati (vendite.registri_fatturazione_progressivi). L'anno e' quello del secchio: 0 per il contatore continuo. Nel VARIADIC registro, anno e serie. NON_TROVATO: il rimedio ce l'ha chi ha fatto la richiesta, rileggere l'elenco dei contatori. Nasce il 2026-12-23 (brief-db-fattura-numerata-non-inviata, la domanda della procedura di recupero).
     "E_RECUPERO_CONTATORE_NON_TROVATO": "NON_TROVATO",
+    # vendite.fn_recupera_numeri_fatture: il PDF di almeno una fattura da liberare è uscito dal sistema (avviso PDF_USCITO, letto sotto i lucchetti) e chi conferma non ha dichiarato che nessun cliente ne ha più una copia. campo = dichiarata_nessuna_copia nel contesto, con gli id delle fatture. VALORI: quante fatture. Può arrivare anche se la domanda mostrata a video non aveva l'avviso: il PDF è uscito dopo, e l'interfaccia rilegge la domanda. Nasce il 2026-12-27 (brief-db-be-residui-fattura-numerata, D-RF-6).
+    "E_RECUPERO_COPIA_NON_DICHIARATA": "DATO_ERRATO",
     # script.fn_check_fatture_recuperabili: una o piu' fatture del gruppo hanno una correzione aperta in vendite.correzioni_fatture. Sono vuote e col loro numero: liberarle lascerebbe la correzione aperta su un numero che non c'e' piu'. Nel VARIADIC quante. Nasce il 2026-12-26 (brief-db-be-correzione-fattura-numerata).
     "E_RECUPERO_CORREZIONE_APERTA": "CONFLITTO_STATO",
     # script.fn_check_fatture_recuperabili, terzo motivo: una o piu' fatture del gruppo sono in uno stato che il lotto non governa (config.stati_doc_fiscale.applica_lotto non vero: oggi la sola registrata, o uno stato che non si legge). Annullata non e' uno stato della fattura (applica_fattura falso): e' del solo lotto. Il recupero riporta in bozza lotti interi, e una fattura che il lotto non muove piu' non torna in bozza con lui. Nel VARIADIC quante fatture e le descrizioni degli stati; nei motivi la chiave fatture con gli id. Nasce il 2026-12-23 (brief-db-fattura-numerata-non-inviata, la domanda della procedura di recupero).

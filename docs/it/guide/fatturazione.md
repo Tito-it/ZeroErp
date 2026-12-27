@@ -56,6 +56,7 @@
 > * [vendite.fn_check_fondo_cancellabile](/dbzero/vendite/funzioni/fn_check_fondo_cancellabile) — il criterio dei fondi che il reset non tocca
 > * [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — la fattura è emessa dall'azienda del suo cliente, come ogni documento di vendita
 > * [anagrafiche.fn_ba_ha_storia_emittente](/dbzero/anagrafiche/funzioni/fn_ba_ha_storia_emittente) — un cliente con documenti, anche in bozza, non cambia azienda
+> * [vendite.fn_accredita_riga_reso](/dbzero/vendite/funzioni/fn_accredita_riga_reso) — il verbo dell'accredito: scrive le rettifiche di un reso e ne decide il prezzo
 > * [vendite.fn_build_fattura_key](/dbzero/vendite/funzioni/fn_build_fattura_key) — la chiave con cui le attività finiscono sulla stessa fattura, reseller compreso
 >
 > **Vedi anche** — API e service backend:
@@ -70,6 +71,7 @@
 > * [Termini di pagamento](/guide/termini-di-pagamento) — il piano rate della fattura
 > * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — il fondo fattura visto dagli incassi
 > * [Cruscotti fatturazione](/guide/cruscotti-fatturazione) — le stesse operazioni viste dall'operatore
+> * [I legami della fattura e i passaggi fra documenti](/guide/legami-della-fattura) — che cosa trattiene una fattura e come si disfa, da dove viene e dove è arrivata
 > * [Le righe del documento](/guide/righe-del-documento) — descrizione e note di riga dal documento alla fattura
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — **il motore dei registri**: la numerazione fiscale non è un meccanismo della fattura, è quello condiviso con ordini, DDT, resi e commesse
 > * [Il risolutore IVA di riga](/guide/iva-risolutore-di-riga) — **la sede unica** che decide il codice IVA di una riga, e dove il plafond di un titolo si consuma davvero
@@ -861,7 +863,8 @@ legami e, per ognuno, come si disfa.
 * Chi aggiunge un collegamento nuovo verso la fattura aggiunge il suo tipo: il vocabolario è l'unico
   posto in cui sta scritto come si disfa.
 
-L'elenco dei tipi e la regola di ognuno stanno nella scheda di
+La regola per intero, con che cosa fare legame per legame, è nella guida
+[I legami della fattura](/guide/legami-della-fattura); l'elenco dei tipi nella scheda di
 [vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura). Per una fattura sola si leggono a video
 nella sua scheda «Legami»: prima ciò che la trattiene, poi il resto, e per ognuno come si disfa.
 
@@ -1291,23 +1294,22 @@ fattura diverse non si fondono mai, nemmeno con articolo, prezzo e competenza
 identici. È la condizione per cui il legame riga↔riga resta 1:1 e la nota di
 credito può dire *quale* riga corregge.
 
-E su una rettifica **prezzo, sconto e IVA non vengono dall'attività**: si
-leggono dalla **riga di fattura rettificata** e non si ricalcolano mai (una nota
-di credito non può differire da quanto è stato fatturato).
+E su una rettifica **niente si ricalcola**: una nota di credito non può differire
+da quanto è stato fatturato.
 
-> ⚠️ **Oggi i due valori coincidono per costruzione**, ed è precisamente il
-> motivo per cui prendere quello dell'attività non darebbe **nessun sintomo**:
-> si vedrebbe solo il giorno in cui divergono, su documenti già emessi. Lo
-> sconto poi sull'attività non c'è affatto — la catena
-> `commesse_attivita`/`attivita_fatturabili` non ha la colonna.
+* **Sconto, IVA e periodo** si leggono dalla **riga di fattura rettificata**.
+* Il **prezzo** è quello dell'**attività**: lo ha copiato dal documento il verbo
+  dell'accredito, e da lì non si cambia più. È il prezzo della riga quando la riga è
+  resa per intero; quando è resa in parte, e il plafond ne aveva corretto il prezzo, è
+  quello concordato ([il risolutore IVA di riga](/guide/iva-risolutore-di-riga)). Quanta
+  riga si rende lo sa solo il verbo.
 
 Il cartellino `tipo_movimento = RETTIFICA` e il puntatore
 `fattura_riga_rettificata_id` sono una **coppia**, e il guard in
 `FattureRigheService` è simmetrico sui due versi: cartellino senza puntatore →
-la riga nascerebbe gemella di nessuna, con prezzo e sconto presi da un'attività
-che non li ha; puntatore senza cartellino → il prezzo verrebbe copiato dal
-documento su una riga che si dichiara normale, e nessuno saprebbe perché quel
-prezzo non è quello dell'attività.
+la riga nascerebbe gemella di nessuna, senza lo sconto e l'IVA del documento che
+corregge; puntatore senza cartellino → sconto e IVA verrebbero copiati dal
+documento su una riga che si dichiara normale, e nessuno saprebbe da dove arrivano.
 
 ### Come si calcola l'importo
 

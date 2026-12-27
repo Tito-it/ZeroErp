@@ -140,6 +140,11 @@ export const REGISTRO_CIFRE_MAX = 18
 //    registro, e `amministrazione -> vendite` non e' un arco ammesso.
 export const AZIONE_RECUPERA_NUMERI_FATTURE = 'recupera_numeri_fatture'
 
+// L'avviso della domanda di recupero che chiede una dichiarazione
+// dell'operatore (`script.fn_check_fatture_recupero_avvisi`, D-RF-6): un PDF è
+// uscito dal sistema. Il rifiuto senza dichiarazione è comunque del database.
+export const AVVISO_RECUPERO_PDF_USCITO = 'PDF_USCITO'
+
 // Le tre schede dell'area «Accessi» (brief-db-be-fe-area-accessi, A-1/A-2):
 // una PARTIZIONE delle credenziali — ognuna sta in una scheda sola, decisa dal
 // DB (`script.fn_categoria_accesso`). Il valore e' quello del `?tab=` del

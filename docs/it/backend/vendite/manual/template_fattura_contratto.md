@@ -82,8 +82,21 @@ tiene ogni componente subito sotto il proprio padre.
 
 Prodotti da `_shape_fattura` / `_shape_cliente` e dai repository di riepilogo e
 scadenze. I totali stanno in `fattura.totali` (`imponibile`, `imposta`, alias
-`iva`, `sconto`, `bollo`, `arrotondamento`, `documento`, `a_pagare`,
+`iva`, `bollo`, `arrotondamento`, `fondi`, `documento`, `a_pagare`,
 `valuta_codice`, `tasso_cambio`).
+
+⭐ **`fondi` e `arrotondamento` spiegano il totale a pagare** (`context_version`
+8, dal 2026-12-27): `documento` + `fondi` + `arrotondamento` = `a_pagare`. La somma
+dei fondi attivi la fa il DB (`vendite.fn_get_totale_fondi_fattura`).
+
+* Sono **testi già formattati**: zero è `"0,00"`, non un numero. Il confronto nel
+  modello si fa col testo.
+* Le voci si mostrano quando **una delle due** non è zero, non quando i due totali
+  sono diversi: possono compensarsi.
+* **Non c'è `sconto`**: la fattura non ha uno sconto di testata, solo di riga. Un
+  modello in forma 7, che lo legge, non stampa più
+  (409 `E_DOCUMENTI_VERSIONE_CONTESTO_DIVERSA`) finché non se ne pubblica una
+  versione in forma 8.
 
 ## Output
 
@@ -130,6 +143,7 @@ HTML renderizzato da Jinja2 con `StrictUndefined`, poi PDF via WeasyPrint
 - `vendite.vw_fattura_righe_esposte` — righe esposte (rappresentazione unica)
 - `vendite.fatture`, `vendite.fatture_riepiloghi_iva`, `vendite.fatture_scadenze`
 - `catalogo.articoli`, `catalogo.unita_misura`, `config.iva`, `config.iva_natura`
+- `vendite.fn_get_totale_fondi_fattura`, `vendite.fn_contributo_arrotondamento`
 - `documenti.template_documenti` / `template_documenti_versioni`
 
 ⚠️ `vendite.fatture` è **RLS**: senza contesto operatore il builder solleva
@@ -144,6 +158,8 @@ fuori dal ciclo di richiesta web.
   `sconto_percentuale`.
 - **v3** (2026-07-29) — rimosso `or "-"` da quantità, prezzo, importo di riga e
   dai quattro totali di testata: lo zero non è più stampato come assente.
+- **Forma 8** (2026-12-27) — lo standard stampa «Fondi», «Arrotondamento» e «Totale
+  a pagare», e non più «Sconto» (`20261227-13`).
 
 Storia completa: `docs/it/dev/work-done/2026/brief-fix-importi-riga-fattura-zero.md`
 e `docs/it/dev/work-done/2026/brief-be-fe-importi-riga-fattura.md`.
