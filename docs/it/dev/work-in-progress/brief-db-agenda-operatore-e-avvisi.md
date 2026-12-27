@@ -11,18 +11,22 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
-**Riparte: il team DB**, col giro di §5. Le decisioni sono prese (§4); niente è costruito.
+**Riparte: Tid**, col via al giro DB. Le decisioni sono prese (§4, §7.1); il giro è quello di §5 corretto da §7.2.
+Niente è costruito.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | le domande Q-AG-1 … Q-AG-5, decise (Tid, 2026-12-27) | §4 | — |
-| 2 | team DB | la lettura dell'agenda, personale e del reparto, i conteggi, i pgTAP, la doc | §5 | — |
+| 1-bis | ✅ | la rilettura critica del team DB (2026-12-27) | §7 | — |
+| 1-ter | ✅ | le domande Q-AG-6 … Q-AG-8, decise come proposte (Tid, 2026-12-27) | §7.1 | — |
+| 1-quater | Tid | il via al giro DB | — | — |
+| 2 | team DB | la lettura dell'agenda, personale e del reparto, i conteggi, i pgTAP, la doc | §5, §7.2 | 1-quater |
 | 3 | Tid | apply e doc auto-generata | — | 2 |
 | 4 | team BE/FE | endpoint e pannello in home | §6 | 3 |
 | 5 | Tid | il collaudo a video | — | 4 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** questo brief e i rimandi negli altri documenti.
+**Da committare:** la rilettura critica (§7) e questa testata.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -72,6 +76,8 @@ domande diverse sulla stessa popolazione: ne condividono i criteri, non l'ordine
 
 ## 3. Il modello proposto
 
+> ⚠️ Completato da §7.1 (la pratica senza step; le richieste inviate fuori dai conteggi) e da §7.2.
+
 **La voce d'agenda** è una riga con: tipo, chiave, data, fascia, giorni che mancano, titolo, stato, priorità, azienda, assegnatario, reparto. Tipi del primo
 giro:
 
@@ -105,6 +111,8 @@ Accettate come proposte, tranne Q-AG-2, che Tid ha allargato.
 
 ### 4.1 La vista del reparto (Q-AG-2)
 
+> ⚠️ Il reparto di un'attività che non lo dice è quello della pratica (Q-AG-7, §7.1).
+
 Le decisioni di Tid sono la riga qui sopra e i sotto-reparti (2026-12-27). Le altre regole che seguono la traducono sul modello: sono **precisazioni della sessione BE/FE**, e
 Tid le può cambiare prima del giro DB.
 
@@ -124,6 +132,8 @@ Tid le può cambiare prima del giro DB.
   la scelta.
 
 ## 5. Richiesta al team DB
+
+> ⚠️ Letta insieme a §7.2, che ne corregge i punti 1 … 5.
 
 La forma è una proposta: nomi e divisione in oggetti li decide il team DB.
 
@@ -165,3 +175,47 @@ Dopo l'apply. Nessun calcolo di date o fasce in Python o in JavaScript.
 - [ ] la rilettura a ogni ritorno in home; niente aggiornamento periodico, che è fuori dal perimetro
 - [ ] una lettura fallita si dice, e non diventa «niente da fare»
 - [ ] catalogo dei building block, pagina API, test
+
+---
+
+## 7. La rilettura critica del team DB (2026-12-27)
+
+Letta sulla doc auto-generata, sul catalogo dello scratch e, in sola lettura, sul backend. Il modello regge: una lettura
+sola, nessuna tabella, nessun job. Tre casi restavano fuori dall'agenda o ne falsavano i numeri: li ha decisi Tid (§7.1).
+
+### 7.1 Le decisioni Q-AG-6 … Q-AG-8 (Tid, 2026-12-27)
+
+Accettate come proposte.
+
+| # | Che cosa risulta | Domanda | Decisione |
+| --- | --- | --- | --- |
+| Q-AG-6 | Una pratica nasce **senza step** (`pratiche.fn_crea_pratica`, `crea_pratica` nel backend), con responsabile e scadenza; gli step si aggiungono dal percorso. L'agenda di §3 legge solo gli step: una pratica in carico a qualcuno, scaduta e senza step aperti, non compare. Non la mostra nemmeno la coda | La pratica senza step aperti è una voce dell'agenda di chi l'ha in carico? | **Sì**, un tipo in più: «pratica da portare avanti», alla scadenza della pratica. Appena ha uno step aperto valgono gli step, così non si conta due volte |
+| Q-AG-7 | Il reparto dello step (`flussi.unita_organizzativa_id`) può mancare, e uno step generato da un'altra pratica nasce sempre senza reparto né assegnatario (`fn_genera_pratica_da_flusso`). Con la regola di §4.1 quelle attività non compaiono al reparto, nemmeno se la pratica è del reparto | Di quale reparto è un'attività che non lo dice? | **Quello della pratica**: prima lo step, poi la pratica, come per la scadenza. Se manca anche quello, l'attività sta nella vista del reparto solo se è assegnata a una sua persona |
+| Q-AG-8 | Una richiesta senza data scade il giorno stesso (D-AO-3). Dal giorno dopo chi ha chiesto legge «1 scaduta» su una cosa che non può fare lui: tocca all'amministratore | Le richieste inviate entrano nei conteggi delle scadenze di chi ha chiesto? | **No**: restano visibili, in un gruppo «in attesa di risposta», fuori dalle fasce e dai conteggi. Per il `SUPER_ADMIN` le richieste da chiudere contano |
+
+### 7.2 Le correzioni a §3 … §5 (non chiedono una decisione)
+
+| # | Classe | Il brief dice | Che cosa si fa |
+| --- | --- | --- | --- |
+| 1 | B | le sospese sono gli step sospesi (Q-AG-4) | conta anche lo stato della pratica: su una pratica `SOSPESA` si può aggiungere uno step, che nasce `DA_ESEGUIRE`. È sospesa la voce il cui step **o** la cui pratica è sospesa |
+| 2 | B | richieste «aperte di ogni azienda» (§3) | la funzione che le legge rende anche le sospese. Vanno fra le sospese, non fra le fasce |
+| 3 | B | una cosa compare una volta sola (§3) | manca un caso: il `SUPER_ADMIN` che ha inviato la richiesta la vedrebbe come inviata e come da chiudere. Vale «da chiudere» |
+| 4 | A | nella vista del reparto nessuna richiesta all'amministratore (§4.1) | si escludono le pratiche **riservate** (`pratiche.riservata`), non il solo tipo richiesta: chi guarda può essere il richiedente o un `SUPER_ADMIN`, e la RLS gliele mostra |
+| 5 | B | step da eseguire o in corso (§3) | anche `ERRORE`: la matrice lo fa ripartire (`ERRORE` → `IN_CORSO`), quindi è lavoro da fare. Senza, sparisce |
+| 6 | B | soglie con override per azienda (Q-AG-1) | in «tutti gli emittenti» le righe sono di più aziende. Le soglie sono **una coppia per lettura**, dell'azienda di chi agisce, e il default se non ce n'è una (guida permessi §7.1): con soglie per riga il conteggio «entro 5 giorni» non avrebbe un significato solo. Va gestita la seconda soglia più bassa della prima |
+| 7 | B | il numero di quelle da prendere (§5, punto 3) | la coda prende **una** azienda: si chiama una volta per azienda del perimetro, senza ricopiarne i criteri |
+| 8 | B | l'azione accanto ad `assegna_pratica` (§4.1) | quelle azioni chiedono l'area a `TUTTO`. Questa è una consultazione: `livello_minimo_area` = `LETTURA` |
+| 9 | C | il rifiuto del DB protegge la vista (§5, punto 1) | è vero per la funzione, non per i dati: chi ha l'area legge già gli step dei colleghi dalle liste. L'azione dà uno strumento, non una riservatezza, e il `COMMENT` lo dice |
+| 10 | C | «pratica viva»: due occorrenze (§5, punto 4) | nel DB sono quattro (coda, richieste di tutte le aziende, invio, `trgfn_flussi_guard_pratica_terminale`), più una nel backend (`richieste_amministratore_repository.py`). Si estrae e si ritirano le quattro del DB nello stesso giro: cambia il corpo della coda, non firma né risultato. Quella del backend è una richiesta al BE/FE |
+| 11 | C | i cicli dei reparti (§5, punto 1) | un guard non c'è. Basta la discesa che non ripassa da un reparto già visto; il guard non entra nel giro |
+| 12 | C | gli indici (§5, punto 5) | confermato: `pratiche.flussi` ha solo la chiave primaria, e le sue FK sono `DA_DECIDERE`. Servono `risorsa_umana_id`, `unita_organizzativa_id` e `pratica_id`, da `fk_index_policy.csv` |
+
+Il reparto di chi guarda ha già una sede, `script.fn_get_uo_id_for_user`. L'azione si controlla con `script.fn_guard_azione`: nessun codice
+d'errore nuovo.
+
+**pgTAP in più**, oltre a §5 punto 6: un caso per ogni riga 1 … 7 qui sopra, e uno per ciascuna delle tre decisioni di §7.1.
+
+### 7.3 La forma proposta
+
+Una funzione sola calcola le voci con la loro fascia, senza tetto. L'elenco e i conteggi leggono tutti e due da lì, quindi non possono
+divergere; il tetto sta solo sull'elenco.
