@@ -2,9 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27, il giro DB è applicato (§9)
 
-**Riparte: il BE/FE**, con la forma 8 della stampa (4e, §9.2). ⚠️ **È urgente**: il modello standard è già in forma 8, e la fattura
-standard non si stampa finché il backend non ci passa. Poi, senza ordine, la dichiarazione nel recupero (6b) e il prezzo della nota di
-credito (4c-2). Dopo la 4e Tid lancia lo script delle copie. La 3b (§3) aspetta che Tid abbia visto la lista.
+**Riparte: il BE**, col prezzo della nota di credito (4c-2, §9.2). La forma 8 della stampa (4e) e la dichiarazione nel recupero (6b) sono
+chiuse (2026-12-27); la 6b è da provare a video, dopo il riavvio del backend. La 3b (§3) aspetta che Tid abbia visto la lista.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -20,10 +19,10 @@ credito (4c-2). Dopo la 4e Tid lancia lo script delle copie. La 3b (§3) aspetta
 | ~~4c-1~~ | ✅ BE | D-RF-7: la spezzatura del plafond coi prezzi alti corregge il prezzo (2026-12-27) | §4.11 | — |
 | 4c-2 | ✅ DB, poi BE | il reso di una riga spezzata dal plafond: IVA e quantità di tutte le parti (applicato, 2026-12-27); resta il prezzo, nel backend | §4.11, §8.1, §9.2 | — |
 | ~~4d~~ | ✅ DB, Tid | il modello standard della fattura: dentro «Arrotondamento» e «Totale a pagare», via «Sconto»: applicato (2026-12-27) | §4.10, §8.2, §9 | — |
-| 4e | ⚠️ BE, poi Tid | la forma 8 del contesto di stampa; poi lo script delle copie | §9.2 | — |
+| ~~4e~~ | ✅ BE, Tid | la forma 8 del contesto di stampa, il riavvio e lo script delle copie (2026-12-27) | §9.2 | — |
 | ~~5~~ | ✅ sessione DB | la gara fra due sessioni vere: eseguita il 2026-12-26, nessun difetto | §5 | — |
 | ~~6a~~ | ✅ Tid | le risposte fiscali (2026-12-27) | §6 | — |
-| 6b | ✅ DB, poi BE/FE | D-RF-6: il recupero con un PDF già uscito chiede la dichiarazione dell'operatore. Il DB è applicato (2026-12-27); fino al campo nel payload quel recupero è rifiutato | §6.1, §8.3, §9.2 | — |
+| ~~6b~~ | ✅ DB, BE/FE | D-RF-6: il recupero con un PDF già uscito chiede la dichiarazione dell'operatore (2026-12-27, non provato a video) | §6.1, §8.3, §9.2 | — |
 | 7 | Tid | la guida dello SDI e quella dei legami della fattura | §7 | senza fretta |
 
 **Decisioni aperte di Tid:** le righe 2, 3b e 7. D-RF-8 e D-RF-9 sono decise (§8).
@@ -476,7 +475,7 @@ conferma esplicita, non un divieto. ✅ Forma decisa da Tid il 2026-12-27.
 * [x] (2026-12-27, §9) **DB**: `vendite.fn_recupera_numeri_fatture` riceve la dichiarazione «nessun cliente ha più una
   copia: non è stata consegnata, oppure è stata eliminata». Se l'insieme ha `pdf_uscito` e la dichiarazione manca, rifiuta con un codice
   suo. La dichiarazione resta nella traccia del recupero, con chi l'ha fatta.
-* [ ] **BE/FE**, dopo il DB: il campo nel payload e la casella in `RecuperoNumeriDialog.vue`, solo quando c'è l'avviso; policy e ripiego
+* [x] (2026-12-27, §9.2) **BE/FE**, dopo il DB: il campo nel payload e la casella in `RecuperoNumeriDialog.vue`, solo quando c'è l'avviso; policy e ripiego
   del codice nuovo; il testo di `recupero_avviso.pdf_uscito`.
 * [x] (2026-12-27, §9) La guida [fatturazione](../../guide/fatturazione.md), «Che cosa avvisa e non ferma», nel giro DB.
 
@@ -563,7 +562,7 @@ giro; [iva-risolutore-di-riga](../../guide/iva-risolutore-di-riga.md) non dice c
 ### 9.1 Che cosa si è applicato
 
 * [x] (2026-12-27) Apply di `20261227-08 … -16` e dei due CSV, pgTAP verdi, doc rigenerata (Tid).
-* [ ] Lo script delle copie, dopo la forma 8 del backend (Tid).
+* [x] (2026-12-27) Lo script delle copie, dopo la forma 8 del backend (Tid).
 
 | ChangeSet | Che cosa |
 | --- | --- |
@@ -613,23 +612,28 @@ modifiche dichiarate.
 **Non provato**: il database da zero, il giro del backend.
 
 **Dopo la 4e**: su dbdev due copie di emittenti (modelli 77 e 2527, misura del 2026-12-27) sono alla forma 7, col riquadro dei totali uguale
-allo standard. Le porta alla 8 `scripts/sql/una-tantum/sql-una-tantum-copie-fattura-forma-8.sql`, **dopo** il riavvio del backend.
+allo standard. Le porta alla 8 `scripts/sql/una-tantum/2026/sql-una-tantum-copie-fattura-forma-8.sql`, **dopo** il riavvio del backend.
 
 ### 9.2 La richiesta al BE/FE
 
 **La forma 8 della stampa (4e)**, per prima
 
-* [ ] `fattura_document_context_builder.py`: `CONTEXT_VERSION = 8`; `totali.fondi`, formattato come gli altri importi (`"0,00"` se non ce ne
+* [x] (2026-12-27) `fattura_document_context_builder.py`: `CONTEXT_VERSION = 8`; `totali.fondi`, formattato come gli altri importi (`"0,00"` se non ce ne
   sono); via `totali.sconto`. La somma la fa il DB: `vendite.fn_get_totale_fondi_fattura`, da leggere in `get_fattura_testata`.
-* [ ] `docs/it/backend/vendite/manual/template_fattura_contratto.md` e i test del builder.
-* [ ] Poi Tid lancia lo script delle copie.
+* [x] (2026-12-27) `docs/it/backend/vendite/manual/template_fattura_contratto.md` e i test del builder. Il campo della testata è
+  `fondi_tot`, e arriva anche nel dettaglio della fattura. `test_plafond_ricalcolo_db` rende il modello standard vero su due fatture
+  costruite con fondo e arrotondamento: le voci e il totale a pagare tornano.
+* [x] (2026-12-27) Backend riavviato e script delle copie lanciato (Tid). Lo standard e i modelli 77 e 2527 stampano dalla forma 8, e
+  nessuno legge più `totali.sconto`; `smoke-fatturazione-render-stampa` è verde.
 
 **La dichiarazione nel recupero (6b)**
 
-* [ ] `recupero_numeri_repository.py` (`recupera`) e il payload: il settimo argomento, `p_dichiarata_nessuna_copia`.
-* [ ] `RecuperoNumeriDialog.vue`: la casella quando fra gli avvisi c'è `PDF_USCITO`, e la conferma spenta finché non è segnata.
+* [x] (2026-12-27) `recupero_numeri_repository.py` (`recupera`) e il payload: il settimo argomento, `p_dichiarata_nessuna_copia`.
+* [x] (2026-12-27) `RecuperoNumeriDialog.vue`: la casella quando fra gli avvisi c'è `PDF_USCITO`, e la conferma spenta finché non è segnata.
   ⚠️ Il PDF può uscire fra la domanda e la conferma: su `E_RECUPERO_COPIA_NON_DICHIARATA` si rilegge la domanda e si mostra la casella.
-* [ ] Policy e testo di ripiego del codice nuovo (il file generato), e `recupero_avviso.pdf_uscito` in `it.json` e `en.json`.
+  Il rifiuto nomina un campo (`dichiarata_nessuna_copia`), e il dialog non rileggeva dopo un rifiuto con un campo: ora l'eccezione vale
+  per il solo motivo. La dichiarazione si azzera a ogni lettura dell'insieme: vale per ciò che l'operatore ha davanti.
+* [x] (2026-12-27) Policy e testo di ripiego del codice nuovo (il file generato), e `recupero_avviso.pdf_uscito` in `it.json` e `en.json`.
 
 **Il prezzo della nota di credito (4c-2)**
 

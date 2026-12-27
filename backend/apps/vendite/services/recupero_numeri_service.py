@@ -156,6 +156,11 @@ class RecuperoNumeriService:
             non_valida="Elenco delle fatture da liberare non valido.",
             function_name=funzione,
         )
+        # «Nessun cliente ha piu' una copia» (D-RF-6). Assente = non dichiarata:
+        # se serviva lo dice il verbo, sotto i lucchetti.
+        dichiarata = self._v.optional_bool(
+            payload, "dichiarata_nessuna_copia", function_name=funzione,
+        )
         return self.repo.recupera(
             registro_id=registro_id,
             anno=anno,
@@ -165,6 +170,7 @@ class RecuperoNumeriService:
             numero_da=numero_da,
             motivo=motivo,
             fatture_attese=fatture_attese,
+            dichiarata_nessuna_copia=bool(dichiarata),
         )
 
     # =================================================================
