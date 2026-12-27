@@ -9,7 +9,7 @@ Alla chiusura, vitest è verde (338 file, 2196 test). Django: 8342 test, due ros
 `test_il_file_generato_e_allineato_al_catalogo` e `test_finestra_chiusa_altra_azienda`. Altri trenta errori erano deadlock fra
 gruppi di test lanciati insieme: rilanciate da sole, quelle classi sono verdi. I pgTAP li ha eseguiti Tid dopo l'apply.
 Ciò che resta è in
-[brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md); ciò che aspetta lo SDI
+[brief-db-be-residui-fattura-numerata](brief-db-be-residui-fattura-numerata.md); ciò che aspetta lo SDI
 sta nel §7.19. L'azione `correggi_fattura_numerata` ora si può dare ai profili degli operatori: il seed non la dà a nessuno.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -96,7 +96,7 @@ Il testo intero è nel brief del recupero, §3 e §6.2.
 
 ## 4. Decisioni aperte di Tid
 
-> ⚠️ Passati a [brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md) (2026-12-26).
+> ⚠️ Passati a [brief-db-be-residui-fattura-numerata](brief-db-be-residui-fattura-numerata.md) (2026-12-26).
 
 * **Le risposte fiscali** (D-4, brief del recupero, §3): le quattro di prassi aspettano la conferma del commercialista,
   senza fermare il lavoro.
@@ -104,7 +104,7 @@ Il testo intero è nel brief del recupero, §3 e §6.2.
 
 ## 5. Residui del recupero dei numeri
 
-> ⚠️ Passati a [brief-db-be-residui-fattura-numerata](../../work-in-progress/brief-db-be-residui-fattura-numerata.md) (2026-12-26).
+> ⚠️ Passati a [brief-db-be-residui-fattura-numerata](brief-db-be-residui-fattura-numerata.md) (2026-12-26).
 
 * ✅ **Gli utenti `pgtap_…`** [DB]: chiuso (2026-12-26). Dopo la pulizia del 25 sono ancora zero alle 18:38 del 26, col giro
   notturno passato fra le 03:00 e le 03:05: la causa già tolta era la sola (brief del recupero, §13.7 B). ⚠️ I cinque utenti

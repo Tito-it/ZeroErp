@@ -267,7 +267,9 @@ lotto** e sta nella traccia dei recuperi (`vendite.recuperi_numeri_fatture`): è
 lotto non ha ritrovato. Una fattura recuperata e ancora nel suo lotto dà `null`, perché si rigenera da lì.
 
 Il `FatturaDrawer` lo dice in testa: senza, mostrerebbe una fattura vuota senza spiegare perché. Lettore:
-`VenditeRepository.get_fattura_uscita_dal_lotto`, dopo il cancello della testata.
+`VenditeRepository.get_fattura_uscita_dal_lotto`, dopo il cancello della testata. La regola la dà la colonna
+`uscita_dal_lotto` di `vendite.vw_fatture_lista`, la stessa della [lista](api_fatture_list.md): il lettore aggiunge solo
+il numero e la data di prima.
 
 ### `contatori` — i badge senza un secondo round-trip
 

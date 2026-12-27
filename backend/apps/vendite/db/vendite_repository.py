@@ -4962,9 +4962,10 @@ class VenditeRepository:
     #        non-inviata, K-15): la testata che la rigenerazione del lotto non
     #        ha ritrovato. Risponde l'ULTIMO recupero, col numero e la data che
     #        la fattura portava.
-    # ⭐ Tutte le condizioni insieme: senza numero, senza righe, senza lotto, e
-    #    nella traccia dei recuperi. Una fattura recuperata e ancora nel suo
-    #    lotto si rigenera da se', e qui non risponde.
+    # ⭐ Se la fattura e' uscita dal lotto lo dice la vista della lista
+    #    (`uscita_dal_lotto`), sede unica della regola: qui non si ricalcola.
+    #    Una fattura recuperata e ancora nel suo lotto si rigenera da se', e
+    #    qui non risponde.
     # ⚠️ La traccia nomina la fattura per id, senza chiave esterna: si legge
     #    DOPO il cancello della testata, come gli altri satelliti.
     def get_fattura_uscita_dal_lotto(self, fattura_id: int) -> dict[str, Any] | None:
@@ -4974,14 +4975,10 @@ class VenditeRepository:
                    vendite.fn_numero_documento_fattura(rf.numero, rf.serie)
                                             AS numero_documento,
                    rf.data                  AS data_documento
-              FROM vendite.fatture f
-              JOIN vendite.recuperi_numeri_fatture rf ON rf.fattura_id = f.id
-             WHERE f.id = %s
-               AND f.numero IS NULL
-               AND NOT EXISTS (SELECT 1 FROM vendite.fatturazione_lotti_fatture lf
-                                WHERE lf.fattura_id = f.id)
-               AND NOT EXISTS (SELECT 1 FROM vendite.fatture_righe r
-                                WHERE r.fattura_id = f.id)
+              FROM vendite.vw_fatture_lista v
+              JOIN vendite.recuperi_numeri_fatture rf ON rf.fattura_id = v.id
+             WHERE v.id = %s
+               AND v.uscita_dal_lotto
              ORDER BY rf.id DESC
              LIMIT 1
         """
