@@ -21,7 +21,7 @@
 | 2 | ✅ | il via al brief e ai due difetti della coda (Tid, 2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) | — |
 | 3 | ✅ | le capacità del motore e la richiesta, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.5, §7.7 | — |
 | 4 | Tid | il collaudo a video, pratiche e richiesta insieme | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
-| 4-bis | team DB | l'agenda dell'operatore, con la consultazione del reparto per chi è autorizzato, e gli avvisi al login | [brief](brief-db-agenda-operatore-e-avvisi.md) | — |
+| 4-bis | ✅ | l'agenda dell'operatore, con la consultazione del reparto per chi è autorizzato, e gli avvisi al login: DB (2026-12-27) e BE/FE (2026-12-28) | [brief](brief-db-agenda-operatore-e-avvisi.md) §8 | — |
 | 5 | da definire | il resto dell'agenda: rinvii, assenze, gli altri compiti del responsabile, la vista della direzione | §2 … §6 | 4 |
 
 **Decisioni aperte di Tid:** nessuna; Q-AG-1 … Q-AG-5 sono decise, nel brief dell'agenda.

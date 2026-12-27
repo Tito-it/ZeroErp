@@ -435,6 +435,21 @@ export const STATO_FLUSSO = {
   ERRORE: 'ERRORE',
 }
 
+// Agenda dell'operatore (`pratiche.fn_agenda_voci`): le viste, i tipi di voce che
+// il frontend distingue, le fasce coi conteggi (`pratiche.fn_agenda_conteggi`).
+export const VISTA_AGENDA = Object.freeze({ PERSONALE: 'PERSONALE', REPARTO: 'REPARTO' })
+export const TIPO_VOCE_AGENDA = Object.freeze({
+  PRATICA: 'PRATICA',
+  RICHIESTA_DA_CHIUDERE: 'RICHIESTA_DA_CHIUDERE',
+})
+export const FASCIA_AGENDA = Object.freeze({
+  RISPOSTA: 'RISPOSTA',
+  SCADUTA: 'SCADUTA',
+  OGGI: 'OGGI',
+  PRESTO: 'PRESTO',
+  DA_PRENDERE: 'DA_PRENDERE',
+})
+
 // Stato edizione workflow versionata (pratiche.workflow_definizioni.stato).
 export const STATO_DEFINIZIONE = {
   BOZZA: 'BOZZA',
@@ -889,6 +904,8 @@ export const MANAGE_ICONS = {
   // Riportare i residui al periodo successivo. ⛔ Non `pi-replay`
   // (`CORREZIONE`): i residui vanno avanti nel calendario, non si correggono.
   RIPORTA: 'pi pi-calendar-plus',
+  // L'agenda dell'operatore, in home.
+  AGENDA: 'pi pi-calendar',
   // La scheda «fondi da decidere» del tool di fatturazione: denaro in attesa
   // di destinazione. ⛔ Non `pi-wallet` (Distinte, conti bancari).
   FONDI: 'pi pi-euro',

@@ -3453,6 +3453,27 @@ a {
   background: var(--app-voce-registro-bg);
 }
 
+/* La voce di registro coi suoi gesti a destra: le voci dell'agenda. Il testo va
+ * a capo, il gesto resta in alto. */
+.app-voce-azioni {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.app-voce-azioni__testo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.app-voce-azioni__riga {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* Elenco di voci su una riga ciascuna, col bordo: i file di una stampa, gli
  * allegati di una mail, i contatti proposti. Un `<ul class="app-elenco-voci">`
  * di `<li class="app-elenco-voce">`; dentro, l'elemento col nome prende

@@ -8,6 +8,7 @@
 
 from django.urls import path
 
+from apps.pratiche.api.views_agenda import ApiAgenda
 from apps.pratiche.api.views_definizioni import (
     ApiDefinizioneArcoDetail,
     ApiDefinizioneArchi,
@@ -78,6 +79,8 @@ from apps.pratiche.api.views import (
 )
 
 urlpatterns = [
+    # --- Agenda dell'operatore (home) ---
+    path("agenda/", ApiAgenda.as_view(), name="pratiche-agenda"),
     # --- Coda lavoro e competenze ---
     path("coda-lavoro/", ApiCodaLavoro.as_view(), name="pratiche-coda-lavoro"),
     path("operatori/", ApiOperatoriReparto.as_view(), name="pratiche-operatori-reparto"),

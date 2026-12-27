@@ -94,7 +94,7 @@ alla vista `script.vw_flusso_doc_sorgente` vive nel wrapper SQL del repository).
 - `pratiche.competenze_flussi` — matrice competenze operatore
 - `pratiche.flussi` — flussi pendenti
 - `pratiche.pratiche` — testata pratica con display fields
-- `anagrafiche.identita_digitali` + `anagrafiche.risorse_umane` — utente → risorsa umana (`get_risorsa_umana_id`) (⚠️ fino al 2026-09-12 qui c'era la vista `anagrafiche.risorse_umane_auth_user`, il nome vecchio del ponte, in ritiro — analisi-software-per-dati-morti §2.1)
+- [script.fn_get_risorsa_umana_id_for_user](/dbzero/script/funzioni/fn_get_risorsa_umana_id_for_user) — utente → risorsa umana (`get_risorsa_umana_id`)
 
 ## Note di migrazione
 

@@ -5,14 +5,13 @@
 > **Tipo:** brief di cantiere. Il modello sta nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1 e §10.6: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-27
+> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-28
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: il team BE/FE**, con l'endpoint e il pannello in home (§6, §7.5). Il giro DB è chiuso: `20261227-62` … `-66`
-applicati, test verdi, doc auto-generata rigenerata (2026-12-27, §7.6).
+**Riparte: Tid**, col collaudo a video. Il giro BE/FE è scritto e provato, da committare (§8).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -23,11 +22,12 @@ applicati, test verdi, doc auto-generata rigenerata (2026-12-27, §7.6).
 | 2 | ✅ | la lettura dell'agenda, personale e del reparto, i conteggi, i pgTAP, la doc: scritti e provati (2026-12-27) | §7.4 | — |
 | 2-bis | ✅ | `/verifica-db` in una sessione nuova (2026-12-27): tre difetti corretti, un building block in più | §7.6 | — |
 | 3 | ✅ | apply, pgTAP e doc auto-generata (Tid, 2026-12-27) | §7.6 | — |
-| 4 | team BE/FE | endpoint e pannello in home | §6, §7.5 | — |
-| 5 | Tid | il collaudo a video | — | 4 |
+| 4 | ✅ | endpoint e pannello in home (2026-12-28) | §8 | — |
+| 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-28): quattro difetti corretti | §8.4 | — |
+| 5 | Tid | il commit, poi il collaudo a video | §8.3 | 4 |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente, lato DB.
+**Decisioni aperte di Tid:** Q-AG-9, la coda del `SUPER_ADMIN` che ha scelto un'azienda (§8.4). Non ferma il collaudo.
+**Da committare:** il giro BE/FE (§8).
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -169,14 +169,14 @@ La forma è una proposta: nomi e divisione in oggetti li decide il team DB.
 
 Dopo l'apply. Nessun calcolo di date o fasce in Python o in JavaScript.
 
-- [ ] un endpoint in lettura, senza l'area `pratiche` per le richieste; per le attività vale Q-AG-5
-- [ ] il pannello in home: i conteggi in testa, le voci per fascia, un'etichetta per tipo. `RichiesteAmministratorePanel` ci entra
+- [x] un endpoint in lettura, senza l'area `pratiche` per le richieste; per le attività vale Q-AG-5
+- [x] il pannello in home: i conteggi in testa, le voci per fascia, un'etichetta per tipo. `RichiesteAmministratorePanel` ci entra
       coi suoi gesti e non resta accanto come secondo pannello
-- [ ] la scelta Personale / Tutto il reparto, visibile solo a chi ha l'azione, con assegnatario e reparto su ogni riga del reparto
-- [ ] il click su un'attività apre la pratica col passo evidenziato, col link che la coda usa già (`pratica_id`, `flusso_id`)
-- [ ] la rilettura a ogni ritorno in home; niente aggiornamento periodico, che è fuori dal perimetro
-- [ ] una lettura fallita si dice, e non diventa «niente da fare»
-- [ ] catalogo dei building block, pagina API, test
+- [x] la scelta Personale / Tutto il reparto, visibile solo a chi ha l'azione, con assegnatario e reparto su ogni riga del reparto
+- [x] il click su un'attività apre la pratica col passo evidenziato, col link che la coda usa già (`pratica_id`, `flusso_id`)
+- [x] la rilettura a ogni ritorno in home; niente aggiornamento periodico, che è fuori dal perimetro
+- [x] una lettura fallita si dice, e non diventa «niente da fare»
+- [x] catalogo dei building block, pagina API, test
 
 ---
 
@@ -290,3 +290,54 @@ Arriva dal CSV `fk_index_policy`.
 
 **Dopo l'apply (2026-12-27).** I cinque changeSet, i tre indici, l'azione 49 e i parametri 78 e 79 ci sono su dbdev e sullo scratch.
 I test li ha lanciati Tid: verdi. Del «Non provato» di §7.4 resta il database costruito da zero, che lo prova la CI.
+
+---
+
+## 8. Il giro BE/FE (2026-12-28)
+
+### 8.1 Che cosa è scritto
+
+- **Backend:** `GET /api/v1/pratiche/agenda/` ([api_agenda](../../backend/pratiche/manual/api_agenda.md)). In una lettura sola: voci,
+  conteggi, e `vista_reparto_disponibile` (l'azione **e** un reparto). `vista` si valida prima della query; il rifiuto del reparto
+  resta del database.
+- **Le due copie di §7.5, ritirate:** «pratica viva» ora si legge da `pratiche.vw_stati_pratica_vivi`; `get_risorsa_umana_id` chiama
+  `script.fn_get_risorsa_umana_id_for_user`.
+- **Frontend:** `AgendaPanel` in home. `RichiesteAmministratorePanel` è ritirato: la riga coi gesti è
+  `RichiestaAmministratoreVoce`. Da che parte sta chi legge ora lo dice il **tipo della voce**, non l'essere `SUPER_ADMIN`: un
+  amministratore può segnare letta la risposta a una sua richiesta, cosa che il pannello di prima non offriva.
+- **Guide:** `gestione-pratiche` **aggiornata** (dove si vede, stato dei componenti); `architettura-permessi-e-autorizzazioni`
+  **coerente**.
+
+### 8.2 Scelte di questa sessione, che Tid può cambiare
+
+- Tornando in home resta la vista scelta; si parte da Personale a ogni ingresso o ricarica della pagina.
+- Una richiesta inviata e già oltre la data non porta più il segno «Scaduta» per chi ha chiesto (Q-AG-8): resta «Entro il …».
+- Il `SUPER_ADMIN` legge il numero di quelle da prendere senza il rimando: «Le mie attività» mostra la coda solo a chi ha un
+  emittente suo, e lui non ce l'ha nemmeno dopo averne scelto uno (Q-AG-9, §8.4).
+- Si leggono fino a 200 voci, 25 alla volta. Oltre, il pannello dice quante non sono mostrate.
+- `GET …/richieste-amministratore/` e `…/tutte-le-aziende/` restano nel backend, ma il frontend non li chiama più.
+
+### 8.3 Da guardare al collaudo
+
+- [ ] un operatore con attività scadute, di oggi, senza data e sospese: numeri in testa e sezioni
+- [ ] il click su un'attività (passo evidenziato) e su una pratica senza passi
+- [ ] il reparto: dare `vedi_agenda_reparto` dal pannello dei permessi a chi ha un reparto; assegnatario, «Non assegnata», sotto-reparti
+- [ ] chi ha l'area `pratiche` bloccata: le sole richieste
+- [ ] il `SUPER_ADMIN`: una richiesta di un'altra azienda (solo «Passa a …»), poi presa in carico e risposta
+- [ ] il `SUPER_ADMIN` con «tutti gli emittenti»: l'azienda su ogni attività
+- [ ] telefono e tema scuro
+
+### 8.4 La verifica in una sessione nuova (2026-12-28)
+
+Quattro difetti nel frontend, corretti, ognuno col suo test in `AgendaPanel.spec.js`:
+
+| Classe | Caso | Prima | Ora |
+| --- | --- | --- | --- |
+| B | «tutti gli emittenti» | l'azienda della voce non compariva mai: il pannello guardava se il blocco `emittente_attivo` c'è, e c'è sempre | la dice `perimetroMultiEmittente` |
+| B | `SUPER_ADMIN` con un'azienda scelta e attività da prendere | leggeva «scegli un emittente dalla barra in alto», già fatto e inutile | il solo numero |
+| B | «Mostra altre» o il cambio di vista falliti | la finestra restava avanti: vicino al tetto il pulsante spariva, e le voci mancanti sembravano oltre il tetto | si torna alla finestra delle voci a video, e si può riprovare |
+| B | richiesta col passo sospeso, pratica aperta | sotto «Sospese» ma col segno «In attesa» o «In carico» | «Sospesa» |
+
+**Q-AG-9, aperta:** il `SUPER_ADMIN` che ha scelto un'azienda deve avere la sua coda in «Le mie attività»? Oggi il database gli conta
+le attività da prendere, ma home e lista delle pratiche leggono solo l'emittente di permesso (`emittenteCorrente`), che lui non ha.
+Se sì, cambia lo store delle pratiche, fuori da questo giro; se no, resta il numero senza rimando.

@@ -15,16 +15,14 @@ from django.db import connection
 from apps.core.db._helpers import lista_paginata, row_to_dict
 from apps.core.db.sql_write_helpers import esegui_verbo
 
-# «Da seguire»: aspetta una risposta (lo stato della pratica ha ancora
-# un'uscita attiva, la regola di `fn_richieste_amministratore_di_tutte_le_aziende`)
-# oppure l'ha avuta e chi ha chiesto non l'ha ancora letta.
+# «Da seguire»: aspetta una risposta (la pratica e' ancora viva,
+# `pratiche.vw_stati_pratica_vivi`) oppure l'ha avuta e chi ha chiesto non l'ha
+# ancora letta.
 _DA_SEGUIRE = """
     (v.risposta_da_leggere OR EXISTS (
         SELECT 1
-          FROM config.stati_pratiche sp
-          JOIN config.transizioni_stati_pratiche t ON t.stato_da_id = sp.id
-         WHERE sp.codice_interno = v.stato_pratica
-           AND t.attivo))
+          FROM pratiche.vw_stati_pratica_vivi vv
+         WHERE vv.codice_interno = v.stato_pratica))
 """
 
 

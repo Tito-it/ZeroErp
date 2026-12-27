@@ -15,6 +15,8 @@ corpo, chiama il verbo e traduce il rifiuto.
 | invia, ritira, segna letta, le proprie | ogni operatore, **senza** l'area `pratiche` (`skip_area_check`): agisce solo sulle sue richieste |
 | tutte le aziende, chiudi | `SUPER_ADMIN` (`AdminAPIView`) |
 
+La home non chiama le due letture: prende le richieste dall'[agenda](api_agenda.md), nella colonna `richiesta`.
+
 La presa in carico resta quella dei flussi, [api_prendi_in_carico](api_prendi_in_carico.md), col `flusso_id` della riga.
 
 ## Endpoint
@@ -100,3 +102,4 @@ Risposta: `{"data": {"status": "ok"}}`.
 - [pratiche.fn_segna_letta_risposta_amministratore](/dbzero/pratiche/funzioni/fn_segna_letta_risposta_amministratore)
 - [pratiche.fn_richieste_amministratore_di_tutte_le_aziende](/dbzero/pratiche/funzioni/fn_richieste_amministratore_di_tutte_le_aziende)
 - [pratiche.vw_richieste_amministratore](/dbzero/pratiche/views/vw_richieste_amministratore)
+- [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi): quali richieste sono «da seguire»
