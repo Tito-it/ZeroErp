@@ -20,6 +20,8 @@
 //  4. modifica: l'azienda della riga, dal dettaglio
 //  5. creazione: la valuta proposta dal backend, senza sembrare una modifica;
 //     non sopra una scelta dell'operatore
+//  6. la scheda di A arriva dopo che si e' aperta B: resta B (gara)
+//  7. la scheda di B non si legge: niente dati di A a video, «Salva» spento
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -98,7 +100,8 @@ async function voceRegime(dettaglio) {
 }
 
 describe('FornitoreDrawer — il regime fiscale che il fornitore ha', () => {
-  beforeEach(() => fetchDetail.mockReset())
+  // Le graffe: un mock RESTITUITO, Vitest lo chiamerebbe a fine prova.
+  beforeEach(() => { fetchDetail.mockReset() })
 
   it('1. la voce dal dettaglio: codice interno, codice a video e descrizione distinti', async () => {
     // Costruito apposta con codice e codice interno diversi: nel seed coincidono.
@@ -159,5 +162,43 @@ describe('FornitoreDrawer — una riga per azienda', () => {
     rispondi({ data: { data: { valuta_id: 7 } } })
     await flushPromises()
     expect(valuta(w).props('modelValue')).toBe(9)
+  })
+})
+
+describe('FornitoreDrawer — da una scheda all\'altra', () => {
+  // Le graffe: un mock RESTITUITO, Vitest lo chiamerebbe a fine prova.
+  beforeEach(() => { fetchDetail.mockReset() })
+  const regime = (w) => w.findAllComponents(LookupSelectFinta)
+    .find((c) => c.props('rel') === 'config.regimi_fiscali').props('modelValue')
+  const passaAllaSei = async (w) => {
+    await w.setProps({ visible: false })
+    await w.setProps({ visible: true, fornitoreId: 6 })
+    await flushPromises()
+  }
+
+  it('6. la risposta di A in ritardo non copre B', async () => {
+    let arrivaA
+    fetchDetail.mockImplementation((id) => (id === 5
+      ? new Promise((r) => { arrivaA = r })
+      : Promise.resolve({ id: 6, regime_fiscale_rf: 'RF06' })))
+    const w = await apri({ mode: 'edit', fornitoreId: 5 })
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
+    await passaAllaSei(w)
+    arrivaA({ id: 5, regime_fiscale_rf: 'RF05' })
+    await flushPromises()
+    expect(regime(w)).toBe('RF06')
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(false)
+  })
+
+  it('7. B non si legge: niente dati di A, «Salva» spento', async () => {
+    fetchDetail.mockImplementation((id) => (id === 5
+      ? Promise.resolve({ id: 5, regime_fiscale_rf: 'RF05' })
+      : Promise.reject({ response: { status: 500, data: { error: { code: 'E_X', message: 'no' } } } })))
+    const w = await apri({ mode: 'edit', fornitoreId: 5 })
+    expect(regime(w)).toBe('RF05')
+    await passaAllaSei(w)
+    expect(regime(w)).toBeNull()
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
+    expect(w.findComponent(AppDrawerFinto).props('modificato')).toBe(false)
   })
 })

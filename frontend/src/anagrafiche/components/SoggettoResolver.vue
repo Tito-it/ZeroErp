@@ -192,6 +192,10 @@ async function caricaConfig() {
 }
 
 // Ogni apertura riparte da zero.
+// ⚠️ `immediate`: il resolver puo' nascere GIA' aperto. I drawer lo montano solo
+//    in creazione (`v-if="!isEdit"`): da una scheda in modifica a «Nuovo» si
+//    rimonta con `visible` gia' vero, e senza `immediate` la config non si
+//    leggeva: ogni soggetto spento, senza un motivo (fino al 2026-12-27).
 watch(() => props.visible, (val) => {
   if (!val) return
   // «Crea nuovo» dipende dai livelli sui figli: si rileggono (D-SO-17).
@@ -202,7 +206,7 @@ watch(() => props.visible, (val) => {
   searched.value = false
 
   caricaConfig()
-})
+}, { immediate: true })
 
 // Scopo: selezione di una riga della lista inline. Natura bloccata = non
 // selezionabile; ruolo duplicato = solo avviso (lo stesso soggetto puo' avere

@@ -311,8 +311,9 @@ watch([() => props.visible, () => props.mode, () => props.clienteId], async ([va
     utilities.reload()
   }
   if (isEdit.value && props.clienteId) {
-    const d = await store.fetchDetail(props.clienteId)
-    if (!fgFv.isCurrent(v)) return
+    // Non letto: l'errore va in toast, e il form non si monta.
+    const d = await execute(() => store.fetchDetail(props.clienteId))
+    if (!fgFv.isCurrent(v) || !d) return
     detail.value = d
     // Refactor operatore-emittenti: in edit le utility vengono dal BA
     // (filtrate per emittente associato + parametri override). Attendiamo

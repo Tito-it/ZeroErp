@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import { useEmittentiFiscaliStore } from '../stores/emittentiFiscali'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { DRAWER_WIDTH, TIPO_RUOLO, MANAGE_ICONS, FIELD_LENGTH } from '../../core/constants'
 import { getEmittenteFormDefaults } from '../api/amministrazione'
@@ -204,17 +205,23 @@ const soggettoHasPartitaIva = computed(() => {
 //    rimandava all'«interceptor axios globale»: ma quello non mostra toast, e un
 //    dettaglio che non arrivava lasciava il drawer vuoto senza un motivo.
 //    `execute` accetta anche l'azione di uno store (il dato gia' estratto).
+// ⚠️ Da una scheda all'altra (/verifica 2026-12-27): il form si svuota PRIMA
+//    della lettura e una risposta in ritardo si scarta (`useFetchVersion`).
+//    Senza, chiusa la scheda di A e aperta quella di B, i dati di A restavano
+//    a video (o ci tornavano) e il Salva li scriveva su B. Finche' il
+//    dettaglio non c'e' il Salva e' spento; se non si legge, l'errore va in toast.
+const dettaglioFv = useFetchVersion()
 watch(() => props.visible, async (val) => {
+  const v = dettaglioFv.tag()
   if (!val) return
   if (isEdit.value && props.emittenteId) {
+    resetForm()
+    fissa()
     const d = await execute(() => store.fetchDetail(props.emittenteId))
-    if (d) {
-      detail.value = d
-      populateFormFromDetail(d)
-      fissa()
-    } else {
-      detail.value = null
-    }
+    if (!dettaglioFv.isCurrent(v) || !d) return
+    detail.value = d
+    populateFormFromDetail(d)
+    fissa()
   } else {
     resetForm()
     // ⚠️ Prima dei default (che aspettano il backend): il drawer resta chiuso
@@ -244,7 +251,7 @@ watch(() => form.value.bollo_auto, (v) => {
 const canSave = computed(() => {
   // Il regime e' NOT NULL a DB: in modifica non si svuota (il select non ha
   // «pulisci»), in creazione si sceglie.
-  if (isEdit.value) return !!form.value.regime_fiscale_rf
+  if (isEdit.value) return !!detail.value && !!form.value.regime_fiscale_rf
   return !!soggettoSelezionato.value
       && soggettoHasPartitaIva.value
       && codiceEmittenteInForma(form.value.codice)

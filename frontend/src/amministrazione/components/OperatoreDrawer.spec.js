@@ -40,6 +40,10 @@
 //  13) si vede la sola ricerca; il drawer si apre dopo la scelta, con l'email
 //      del soggetto nell'accesso
 //  14) ricerca annullata senza scelta: il drawer si chiude
+//
+//   Da una scheda all'altra (/verifica 2026-12-27):
+//  15) la scheda di A arriva dopo che si e' aperta B: resta B (gara)
+//  16) la scheda di B non si legge: niente dati di A, non si salva
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -397,5 +401,41 @@ describe('OperatoreDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
     ricerca.vm.$emit('update:visible', false)
     await flushPromises()
     expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+})
+
+describe('OperatoreDrawer — da una scheda all\'altra', () => {
+  const B = 43
+  const passaAB = async (w) => {
+    await w.setProps({ visible: false })
+    await w.setProps({ visible: true, authUserId: B })
+    await flushPromises()
+  }
+  const stato = (w) => w.vm.$.setupState
+
+  it('la risposta di A in ritardo non copre B', async () => {
+    const w = await apri(operatore())
+    await w.setProps({ visible: false })
+    let arrivaA
+    getOperatore.mockReset().mockImplementation((id) => (id === ID
+      ? new Promise((r) => { arrivaA = r })
+      : Promise.resolve(comeAxios(operatore({ auth_user_id: B, email: 'b@example.invalid' })))))
+    await w.setProps({ visible: true })
+    await flushPromises()
+    await passaAB(w)
+    arrivaA(comeAxios(operatore()))
+    await flushPromises()
+    expect(stato(w).form.email).toBe('b@example.invalid')
+    expect(stato(w).store.currentOperatore.auth_user_id).toBe(B)
+    expect(stato(w).canSave).toBe(true)
+  })
+
+  it('B non si legge: niente dati di A, non si salva', async () => {
+    const w = await apri(operatore())
+    getOperatore.mockReset().mockRejectedValue(new Error('no'))
+    await passaAB(w)
+    expect(stato(w).form.email).toBe('')
+    expect(stato(w).canSave).toBe(false)
+    expect(stato(w).modificatoTutto).toBe(false)
   })
 })
