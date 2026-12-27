@@ -377,7 +377,7 @@ Non si comincia qui, e nessuna tabella di questo brief dipende dalle sue rispost
 
 ## 8-bis. Le azioni dei documenti: un building block solo, prima di quelle d'acquisto
 
-> Arriva da [brief-db-be-capability-documenti-vendita](brief-db-be-capability-documenti-vendita.md) §2 (Tid, 2026-12-27). Si fa
+> Arriva da [brief-db-be-capability-documenti-vendita](../work-done/2026/brief-db-be-capability-documenti-vendita.md) §2 (Tid, 2026-12-27). Si fa
 > **dopo** i giri di questo brief e **prima** del secondo brief (§8): le azioni dei documenti d'acquisto nascono sul building
 > block, non come nona copia. Origine: Q-S-4 di [brief-db-revisione-script](../work-done/2026/brief-db-revisione-script.md).
 >

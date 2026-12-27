@@ -1,10 +1,9 @@
 # Brief DB + BE/FE — Le azioni dei documenti di vendita: un contratto solo, e due richieste ereditate
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ✅ Chiuso e archiviato — 2026-12-27
 
-**Riparte: la sessione DB**, che archivia (passo 8). Policy e ripieghi del BE sono allineati (passo 7, 2026-12-27).
-Il DB è applicato (2026-12-27). Il cantiere delle otto funzioni è **spostato** in
-[brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) §8-bis (Tid, 2026-12-27).
+**Riparte: nessuno, da qui.** Le due richieste ereditate sono fatte, DB e BE/FE. Il cantiere delle otto funzioni è in
+[brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) §8-bis (Tid, 2026-12-27).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -15,15 +14,15 @@ Il DB è applicato (2026-12-27). Il cantiere delle otto funzioni è **spostato**
 | 5 | — | I lettori del contratto nuovo: spostato (2026-12-27) | brief acquisti, §8-bis.3 | — |
 | 6 | sessione DB, poi Tid | ✅ Tre descrizioni di seed rimaste indietro: applicate, test verdi, doc rigenerata (Tid, 2026-12-27) | §1.4 | — |
 | 7 | team BE | ✅ Policy e ripieghi dei messaggi allineati (2026-12-27) | §1.4 | — |
-| 8 | sessione DB | Archiviazione, dopo la suite intera della chiusura | — | — |
+| 8 | sessione DB | ✅ Archiviazione, chiesta da Tid, che segue la CI (2026-12-27) | — | — |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente (2026-12-27); il passo 7 è su `dev/backend-tid`.
+**Da committare:** niente.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-12-27. **A chi:** Tid, team DB, team BE/FE.
-> **Origine:** la chiusura di [brief-db-revisione-script](../work-done/2026/brief-db-revisione-script.md): Q-S-4 (accolta da Tid il 2026-12-20 come
+> **Origine:** la chiusura di [brief-db-revisione-script](brief-db-revisione-script.md): Q-S-4 (accolta da Tid il 2026-12-20 come
 > cantiere a sé, in un brief nuovo alla chiusura) e le due richieste al BE/FE che quel brief lascia aperte (C1-3 e Q-S-17).
-> **Brief vicini:** [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) porta il cantiere delle
+> **Brief vicini:** [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) porta il cantiere delle
 > azioni dei documenti, con le guide da verificare (§8-bis).
 
 ## 1. Le due richieste ereditate
@@ -107,6 +106,6 @@ si può aggiungere anche dopo.
 
 ## 2. Il cantiere delle otto funzioni: spostato
 
-⚠️ Spostato il 2026-12-27 (Tid) in [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) §8-bis, con
+⚠️ Spostato il 2026-12-27 (Tid) in [brief-db-acquisti-allineamento-tabelle](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) §8-bis, con
 le divergenze, le scelte D-CV-1 … D-CV-3 e il percorso: si fa dopo le tabelle d'acquisto e prima delle loro funzioni. Qui non
 resta niente da fare.
