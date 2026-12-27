@@ -4,7 +4,7 @@
 
 # Zero ERP
 
-> **Ultimo aggiornamento**: 10 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 Benvenuto nella documentazione di **Zero ERP** — un ERP open-source (AGPL v3, con doppia licenza commerciale) per
 aziende italiane, costruito **DB-first**: le regole di dominio vivono nel
