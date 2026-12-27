@@ -30,6 +30,10 @@ fermano nessun lotto di qui.
 `integrazione-con-sistemi-esterni.md`, `registro-residui-aperti.md`, `mappa-concentrica.md` e la voce dell'area
 clienti in `.codex/PROJECT_CONTEXT.md`.
 
+**Il posto nell'ordine degli sviluppi** (Tid, 2026-12-27): il negozio è il **passo 2** della
+[roadmap](a-roadmap-2026.md), dopo il primo blocco della gestione operativa. Passa davanti se il pilota ha
+un cliente che aspetta; il lotto DB della fase 1 può partire durante il collaudo a video delle pratiche.
+
 ## 0. Il piano da percorrere
 
 - **Fase 0 — Il modello** (Tid)

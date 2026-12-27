@@ -219,6 +219,10 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 
 **Fermi o non iniziati**
 
+- ⭐ **L'ordine dei prossimi sviluppi** (`work-in-progress/a-roadmap-2026.md`, Tid 2026-12-27): prima il primo
+  blocco della gestione operativa (richiesta all'amministratore, agenda dell'operatore, avvisi al login), poi il
+  negozio dell'area clienti, la privacy per ultima. Il cantiere principale non è ordinato da quella pagina.
+
 - 📝 **I residui della fattura numerata** (`work-in-progress/brief-db-be-residui-fattura-numerata.md`): le testate sganciate dal lotto,
   da mostrare con un filtro. Il recupero dei numeri, la correzione e il conto delle fatture uscite vuote sono chiusi.
   Le righe sempre a 2 decimali e il riporto che compensa: `20261226-89 … -94` e un CSV applicati (§4.7), il BE/FE

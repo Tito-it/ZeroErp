@@ -24,7 +24,11 @@ dell'agenda (§2 … §6). Le decisioni D-AO-1 … D-AO-7 sono prese.
 | 5 | da definire | il resto dell'agenda: rinvii, assenze, viste del responsabile e della direzione | §2 … §6 | 4 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente.
+**Da committare:** il rimando alla roadmap, qui sotto.
+
+**Il posto nell'ordine degli sviluppi** (Tid, 2026-12-27): questo è il **passo 1** della
+[roadmap](a-roadmap-2026.md), limitato alla richiesta all'amministratore, all'agenda dell'operatore e agli
+avvisi al login (§2, §3.1, §10). Il resto dell'agenda (§3.2 … §6) è fuori dalla roadmap.
 
 ---
 
