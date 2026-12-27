@@ -336,7 +336,12 @@ watch(() => props.emittenteId, async (id) => {
           </template>
         </Column>
 
-        <Column :header="t('amministrazione.emittenti_fiscali.ut_col_dec')" style="width: 120px; min-width: 120px;">
+        <Column style="width: 120px; min-width: 120px;">
+          <template #header>
+            <span v-tooltip.bottom="t('amministrazione.emittenti_fiscali.ut_col_dec_hint')">
+              {{ t('amministrazione.emittenti_fiscali.ut_col_dec') }}
+            </span>
+          </template>
           <template #body="{ data }">
             <InputNumber
               v-if="isEditing(data)"
@@ -354,7 +359,12 @@ watch(() => props.emittenteId, async (id) => {
           </template>
         </Column>
 
-        <Column :header="t('amministrazione.emittenti_fiscali.ut_col_metodo')" style="width: 170px; min-width: 170px;">
+        <Column style="width: 170px; min-width: 170px;">
+          <template #header>
+            <span v-tooltip.bottom="t('amministrazione.emittenti_fiscali.ut_col_metodo_hint')">
+              {{ t('amministrazione.emittenti_fiscali.ut_col_metodo') }}
+            </span>
+          </template>
           <template #body="{ data }">
             <EmittenteRoundingModeSelect
               v-if="isEditing(data)"

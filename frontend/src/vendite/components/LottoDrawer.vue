@@ -719,6 +719,7 @@ const {
   // sede sola, condivisa col kebab della lista); qui si rende soltanto.
   numeraDialog,
   confermaNumera,
+  testoEliminazioneFattura,
   testoEsclusione,
 } = useLottoAzioni({
   onDone: async () => {
@@ -797,15 +798,7 @@ function eliminaFattura(row) {
     onAccept: async () => {
       const res = await execute(() => eliminaFatturaDaLotto(props.lottoId, row.fattura_id))
       if (res !== null) {
-        // Una fattura recuperata e gia' stampata non si cancella: esce dal
-        // lotto, vuota (`fatture_conservate`), e il messaggio lo dice.
-        const esito = res?.fatture_conservate
-          ? 'vendite.lotti.reset_fattura_esito_conservata'
-          : 'vendite.lotti.reset_fattura_esito'
-        notify.success(t(esito, {
-          attivita: res?.updated_attivita ?? 0,
-          riemesse: res?.riemesse_attivita ?? 0,
-        }))
+        notify.success(testoEliminazioneFattura(res))
         await reloadFatture()
         emit('changed')
       }

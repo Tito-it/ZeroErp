@@ -24,6 +24,8 @@
 //  10) senza conservate la frase in più non c'è
 //  11) esito parziale: il consuntivo delle uscite E il motivo del primo rifiuto
 //  12) tutti rifiutati: solo il motivo, nessun consuntivo a zero
+//  13) «togli la fattura»: eliminata, oppure conservata vuota con la sua frase;
+//      i conti assenti valgono zero
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
@@ -163,5 +165,19 @@ describe('useLottoAzioni.testoEsclusione — il consuntivo di «togli dal giro»
   it('12) tutti rifiutati: solo il motivo', () => {
     expect(testoEsclusione({ ok: 0, totale: 1, falliti: [rifiuto], usciti: [] }))
       .toBe('vendite.lotti.gruppo_escludi_non_usciti {"ko":1,"totale":1,"motivo":"Non è in errore."}')
+  })
+})
+
+describe('useLottoAzioni.testoEliminazioneFattura — l\'esito di «togli la fattura»', () => {
+  const { testoEliminazioneFattura } = useLottoAzioni()
+
+  it.each([
+    ['eliminata', { fatture_conservate: 0, updated_attivita: 3, riemesse_attivita: 2 },
+      'vendite.lotti.reset_fattura_esito {"attivita":3,"riemesse":2}'],
+    ['conservata', { fatture_conservate: 1, updated_attivita: 3, riemesse_attivita: 2 },
+      'vendite.lotti.reset_fattura_esito_conservata {"attivita":3,"riemesse":2}'],
+    ['conti assenti', {}, 'vendite.lotti.reset_fattura_esito {"attivita":0,"riemesse":0}'],
+  ])('13) %s', (_caso, res, atteso) => {
+    expect(testoEliminazioneFattura(res)).toBe(atteso)
   })
 })

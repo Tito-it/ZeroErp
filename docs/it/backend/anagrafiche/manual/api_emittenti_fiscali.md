@@ -682,8 +682,8 @@ non anticipa il «in uso»: lo decide la FK alla cancellazione.
 | Campo | Tipo | Obbligatorio | Note |
 | --- | --- | --- | --- |
 | `utility_id` | int | Si | FK `config.utilities` (ammessa per il ruolo `EF`) |
-| `arrotondamento_importi_dec` | int \| null | No | Decimali degli importi (0..2, CHECK DB) |
-| `metodo_arrotondamento_importi` | string \| null | No | `HALF_UP`, `HALF_DOWN`, `UP`, `DOWN` (CHECK DB) |
+| `arrotondamento_importi_dec` | int \| null | No | Decimali del **totale a pagare** (0..2, CHECK DB). Le righe di fattura sono sempre a 2 decimali |
+| `metodo_arrotondamento_importi` | string \| null | No | Metodo di arrotondamento del **totale a pagare**: `HALF_UP`, `HALF_DOWN`, `UP`, `DOWN` (CHECK DB) |
 | `minimo_soglia_min` | numeric \| null | No | Soglia minima |
 | `minimo_soglia_max` | numeric \| null | No | Soglia massima (`>= minimo_soglia_min`) |
 | `aperta_iscrizione` | bool | No | Apre l'utility a chi si iscrive da se' (default `false`). Mai `null`: la colonna e' NOT NULL. Un'utility che chiede il PDP non si apre: `409 E_UTILITY_PDP_NON_APRIBILE` col campo, dal guard del DB |

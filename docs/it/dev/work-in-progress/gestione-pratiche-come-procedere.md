@@ -1,6 +1,6 @@
 # Gestione Pratiche — Come procedere (stato attuale + roadmap)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-14
+## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: nessuno.** Il cantiere pratiche è fermo; alla ripresa Tid sceglie la direzione (§5.4) e fa il collaudo a
 video (§2).
@@ -9,7 +9,7 @@ video (§2).
 |---|---|---|---|---|
 | 1 | Tid | collaudo a video delle pratiche (il giro UI reale, mai fatto) | §2 | la ripresa del cantiere |
 | 2 | Tid | la direzione: in profondità (OFFERTA, poi CONTRATTO/ORDINE) o in ampiezza (Fase F, secondo consumatore) | §5.4 | — |
-| 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine` | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
+| 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine`; più i due del 2026-12-27 (riattivazione, ordine della coda) | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
 | 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
 | 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
 | 6 | team BE | il perimetro emittente letto anche lato Python: tre anomalie di forma, nessun buco (le RLS reggono), mezza giornata | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) §4 | la ripresa del cantiere (Tid, 2026-09-21) |
@@ -18,8 +18,7 @@ video (§2).
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
 abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3); profondità o ampiezza (§5.4);
 se l'emittente della lista pratiche resta obbligatorio per il FE (brief perimetro emittente, §4.3 del brief).
-**Da committare:** la riorganizzazione dei documenti del 2026-12-08 (questo file, l'indice cancellato, valutazione-stato
-e anello3 archiviati).
+**Da committare:** niente.
 
 > **Tipo documento**: operativo "come procedere" — **unico documento vivo del dominio pratiche** (dal 2026-12-08
 > assorbe l'indice delle attività, cancellato, e le voci aperte di valutazione-stato e di anello3, archiviati).
@@ -174,6 +173,14 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
     `pratiche.fn_copia_definizione` (oggi eseguibile da PUBLIC, mentre `fn_fork_definizione` che la usa è
     riservata all'app) e la cancellazione della pagina `pratiche/manual/trgfn_sospensioni_giornale`, che descrive
     una funzione che nel DB non c'è.
+- **Due difetti letti nel codice il 2026-12-27** (verifica di
+  [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md); non provati in transazione):
+  - ⚠️ **riattivare la pratica riattiva anche i flussi sospesi da soli** (classe B):
+    `pratiche.trgfn_sospensioni_riattiva` riporta allo stato precedente ogni flusso `SOSPESO` della pratica, senza
+    guardare se ha una sospensione sua ancora aperta. Il flusso riparte e quella sospensione resta senza fine;
+  - **la coda di lavoro ordina la priorità per nome** (classe B): `pratiche.fn_coda_lavoro_operatore` usa
+    `codice_interno DESC`, che dà URGENTE, NORMALE, BASSA, ALTA. La colonna giusta è
+    `config.priorita_pratiche.sequenza`.
 - **Split natura** (handoff 0609): manca il **dialog FE di smistamento
   riga-per-riga** (l'endpoint/fn accettano già `righe_ids`); coordinamento
   multi-sorgente alla consegna.
@@ -194,7 +201,7 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
 | questo file | l'unico documento vivo del dominio: stato, urgenze, residui, roadmap | 🟢 vivo |
 | [brief-design-guida-rollout-multidominio](brief-design-guida-rollout-multidominio.md) | GUIDA (avanzamento sullo stato proiettato del documento) su OFFERTA / ORDINE / CONTRATTO, con i residui di MOSTRA | 🟢 deciso, non avviato: è il dettaglio del ramo «in profondità» di §5 |
 | [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md) | lo scope emittente nel BE delle pratiche: `list_pratiche` che si fida dell'emittente mandato dal client, cinque satelliti che rispondono `200 []` fuori perimetro, il dettaglio scritto nella view | ⏸️ differito da Tid il 2026-09-21, riverificato sul codice il 2026-11-25: non superato |
-| [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) | l'anello esterno: agenda, avvisi, posticipazione, sospensione del singolo flusso, ferie e riallocazione | 🟡 analisi, non realizzata |
+| [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) | l'anello esterno: agenda, avvisi, posticipazione, sospensione del singolo flusso, ferie e riallocazione; in §10 la richiesta all'amministratore, candidata al ramo «in ampiezza» di §5.4 | 🟡 analisi, non realizzata; aspetta D-AO-4 … D-AO-6 |
 | [crm-ticketing-pratiche](crm-ticketing-pratiche.md) | lo schema `assistenza` (ticketing) come secondo consumatore del motore | 🟡 bozza di marzo: è il ramo «in ampiezza» di §5.4 |
 | [Guida Gestione Pratiche](../../guide/gestione-pratiche.md), [Configurazione](../../guide/gestione-pratiche-configurazione.md) | il modello del dominio com'è oggi | guide |
 | [analisi-pratiche-domini-anello3](../work-done/2026/analisi-pratiche-domini-anello3.md) | la visione dell'aggancio dei domini al motore (pattern, giornale, convenzioni) | 📦 archiviata il 2026-12-08; le regole ancora valide in §4.3 |

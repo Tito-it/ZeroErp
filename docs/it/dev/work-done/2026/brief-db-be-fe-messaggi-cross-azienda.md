@@ -35,6 +35,10 @@ I giri di prima sono chiusi: il DB di §4.1 (`20261226-66 … -77`) e di §8 (`2
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente.
 
+**Lo sviluppo che nasce da qui (Tid, 2026-12-27):** dal rifiuto l'operatore potrà inviare la richiesta all'amministratore, e
+ricevere la risposta. Sta in [analisi-gestione-operativa-attivita](../../work-in-progress/analisi-gestione-operativa-attivita.md) §10 e **non tiene
+aperto questo brief**.
+
 **Brief vicini verificati:** `brief-be-fe-db-verifica-sicurezza-2026-12` (§6.14: la regola nasce lì; D-VS-13 e D-VS-14 restano
 lì, il resto sta qui perché quel brief si possa chiudere); `brief-be-pratiche-perimetro-emittente-lato-python` (il perimetro
 delle pratiche in lettura, non i messaggi); `brief-db-revisione-script-censimento` (la revisione dello schema `script`).

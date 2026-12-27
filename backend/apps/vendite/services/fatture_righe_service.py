@@ -244,9 +244,7 @@ class FattureRigheService:
             "competenza_dal": _to_iso(row.competenza_dal) if use_competenza else None,
             "competenza_al": _to_iso(row.competenza_al) if use_competenza else None,
             "calcolo_qta_padre": row.calcolo_qta_padre,
-            "arrotondamento_importi_dec": row.arrotondamento_importi_dec,
             "arrotondamento_quantita_dec": row.arrotondamento_quantita_dec,
-            "metodo_arrotondamento_importi": row.metodo_arrotondamento_importi,
             "metodo_arrotondamento_quantita": row.metodo_arrotondamento_quantita,
             "fattura_riga_rettificata_id": row.fattura_riga_rettificata_id,
             # `None` fuori dalla rettifica, non `0`: la riga normale non ha uno

@@ -48,13 +48,16 @@
 from __future__ import annotations
 
 import logging
-from decimal import Context, Decimal
+from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 from typing import Any, NamedTuple, cast
 
 from django.db import transaction
 
 from apps.core.services.error_manager import ErrorManager
-from apps.vendite.db.pipeline_repository import VenditePipelineRepository
+from apps.vendite.db.pipeline_repository import (
+    META_PREZZO_CONCORDATO,
+    VenditePipelineRepository,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +67,11 @@ _FN = "vendite.plafond_fattura_service.consuma_lotto"
 #    la precisione di default (28 cifre) puo' arrotondare il prodotto di una
 #    frazione lunga, e due componenti direbbero due numeri di kit diversi.
 _ESATTO = Context(prec=100)
+# La scala di `fatture_righe.qta` e `.prezzo_unitario` (numeric(18,6)), e quella
+# dell'importo di riga (D-RF-1).
+_PASSO = Decimal("0.000001")
+_CENTESIMO = Decimal("0.01")
+_TENTATIVI = 200
 
 
 class PlafondFatturaService:
@@ -405,9 +413,8 @@ class PlafondFatturaService:
     #    (`trgfn_fatture_righe_importo`), e quel rapporto sposterebbe la
     #    capofila di un centesimo dal suo movimento; al rilancio la madre
     #    vedrebbe una frazione diversa da 1 e spezzerebbe di nuovo.
-    #    ⚠️ Non vale con meno di 2 decimali di riga, ne' con un prezzo unitario
-    #    sopra i 10.000 circa (`qta` ne ha 6): difetto aperto, del database
-    #    (brief-db-be-residui-fattura-numerata §4.2).
+    #    ⭐ Quando i 6 decimali della quantita' non bastano (prezzo unitario
+    #    alto) si corregge il PREZZO della parte (D-RF-7): vedi `_dividi`.
     #    Vale per ogni segno: su una riga negativa quota e prezzo (o quota e
     #    quantita') hanno segni che si compensano. Solo a prezzo effettivo ZERO
     #    (un omaggio, uno sconto del 100%) non c'e' una quota da invertire — e'
@@ -455,11 +462,31 @@ class PlafondFatturaService:
             riga_id=riga.get("id"),
         )
         assert qta_totale is not None and prezzo_eff is not None and coperta is not None
+        prezzo = _dec(riga.get("prezzo_unitario"))
+        prezzo_coperta = prezzo_residua = prezzo
         if prezzo_eff == 0:
             qta_coperta = _ESATTO.multiply(qta_totale, frazione)
+            qta_residua = qta_totale - qta_coperta
         else:
-            qta_coperta = coperta / prezzo_eff
-        qta_residua = qta_totale - qta_coperta
+            imponibile = _dec(riga.get("imponibile_riga"))
+            assert prezzo is not None and imponibile is not None
+            divisa = _dividi(
+                qta=qta_totale, prezzo=prezzo,
+                sconto=_dec(riga.get("sconto_percentuale")) or Decimal(0),
+                coperta=coperta, residua=imponibile - coperta,
+            )
+            _richiedi(
+                divisa is not None,
+                message="Riga non spezzabile.",
+                detail=(
+                    f"riga {riga.get('id')}: nessuna quantita' e nessun prezzo "
+                    f"danno {coperta} coperti su {imponibile}"
+                ),
+                fattura_id=fattura_id,
+                riga_id=riga.get("id"),
+            )
+            assert divisa is not None
+            (qta_coperta, prezzo_coperta), (qta_residua, prezzo_residua) = divisa
 
         kit_qta = _dec(riga.get("kit_qta"))
         kit_qta_coperta: Decimal | None = None
@@ -472,6 +499,7 @@ class PlafondFatturaService:
         self.repository.aggiorna_capofila_plafond(
             riga_id=int(riga["id"]),
             qta=qta_coperta,
+            prezzo_unitario=prezzo_coperta,
             iva_id=parte_titolo.get("iva_id"),
             kit_qta=kit_qta_coperta,
             # ⛔ NIENTE marcatore «e' una spezzatura» nel `meta`, ed e' una
@@ -482,15 +510,81 @@ class PlafondFatturaService:
             #    fatto sono due sorgenti che divergono: basta un `UPDATE` sulla
             #    colonna senza il `meta` (o viceversa) e la riga si racconta in
             #    due modi, senza che niente sollevi.
-            meta=_meta_parte(meta_base, parte_titolo),
+            meta=_meta_prezzo(
+                _meta_parte(meta_base, parte_titolo), prezzo, prezzo_coperta),
         )
         self.repository.insert_parte_plafond(
             riga_capofila_id=int(riga["id"]),
             qta=qta_residua,
+            # ⛔ Sempre esplicito: la capofila puo' averlo gia' corretto.
+            prezzo_unitario=prezzo_residua,
             iva_id=parte_ordinaria.get("iva_id"),
             kit_qta=kit_qta_residua,
-            meta=_meta_parte(meta_base, parte_ordinaria),
+            meta=_meta_prezzo(
+                _meta_parte(meta_base, parte_ordinaria), prezzo, prezzo_residua),
         )
+
+
+# Scopo: quantita' e prezzo delle due parti di una riga, tali che ognuna
+#        ricalcoli ESATTAMENTE il suo importo (D-RF-7,
+#        brief-db-be-residui-fattura-numerata §4.11). None se non esistono.
+#
+# ⭐ Il prezzo resta quello della riga finche' la quantita' basta. Sopra i
+#    10.000 circa un centesimo vale meno del sesto decimale della quantita':
+#    li' si corregge il prezzo della parte che non torna.
+# ⚠️ Con decine di migliaia di pezzi e' il prezzo a non bastare: si prova la
+#    quantita' vicina, un milionesimo alla volta.
+# ⚠️ Una parte che vale qualcosa ha almeno un milionesimo di quantita': con
+#    zero nessun prezzo darebbe il suo importo.
+def _dividi(
+    *, qta: Decimal, prezzo: Decimal, sconto: Decimal, coperta: Decimal, residua: Decimal,
+) -> tuple[tuple[Decimal, Decimal], tuple[Decimal, Decimal]] | None:
+    if coperta == 0:
+        return (Decimal(0), prezzo), (qta, prezzo)
+    if residua == 0:
+        return (qta, prezzo), (Decimal(0), prezzo)
+    with localcontext(_ESATTO):
+        netto = 1 - sconto / 100
+        base = (coperta / (prezzo * netto)).quantize(_PASSO, ROUND_HALF_UP)
+        for n in range(_TENTATIVI):
+            # 0, +1, -1, +2, -2 … milionesimi.
+            scarto = (n + 1) // 2 * (1 if n % 2 else -1)
+            qta_coperta = base + scarto * _PASSO
+            # Tutte e due le parti col segno della riga.
+            if not 0 < qta_coperta / qta < 1:
+                continue
+            qta_residua = qta - qta_coperta
+            prezzo_c = _prezzo_per(qta_coperta, prezzo, netto, coperta)
+            prezzo_r = _prezzo_per(qta_residua, prezzo, netto, residua)
+            if prezzo_c is not None and prezzo_r is not None:
+                return (qta_coperta, prezzo_c), (qta_residua, prezzo_r)
+    return None
+
+
+# Scopo: il prezzo con cui `qta` vale `importo`: quello della riga se basta, se
+#        no quello corretto, se no None.
+def _prezzo_per(
+    qta: Decimal, prezzo: Decimal, netto: Decimal, importo: Decimal
+) -> Decimal | None:
+    corretto = (importo / (qta * netto)).quantize(_PASSO, ROUND_HALF_UP)
+    for p in (prezzo, corretto):
+        # La formula di `vendite.trgfn_fatture_righe_importo`: qui si verifica
+        # soltanto, l'importo lo scrive il DB.
+        if (qta * p * netto).quantize(_CENTESIMO, ROUND_HALF_UP) == importo:
+            return p
+    return None
+
+
+# Scopo: sulla parte col prezzo corretto resta scritto quello CONCORDATO.
+# ⛔ Lo legge la nota di credito (`_GROUP_ATTIVITA_SELECT`): rende anche tutti i
+#    pezzi della riga, e il prezzo corretto vale solo per la quantita' della
+#    parte. Su 10 pezzi da 250.000 sbaglierebbe anche di centinaia di euro.
+def _meta_prezzo(
+    meta: dict[str, Any], concordato: Decimal | None, scritto: Decimal | None
+) -> dict[str, Any]:
+    if scritto == concordato:
+        return meta
+    return {**meta, META_PREZZO_CONCORDATO: str(concordato)}
 
 
 # Scopo: un gruppo nel secchio di un titolo, con i due trattamenti che il

@@ -17,7 +17,7 @@ La logica di `vendite.fn_group_attivita_fatturabili()` (funzione DB **rimossa**)
 
 ## Output
 - `group_key` strutturata (dict): articolo, destinazione, uom, prezzo, **IVA**,
-  competenza, regole di arrotondamento, rettifica e **atto**.
+  competenza, regole di arrotondamento delle **quantità**, rettifica e **atto**.
 
 ## Regole
 - Deterministica e stabile.

@@ -1,26 +1,31 @@
 # Brief DB + BE/FE — I residui della fattura numerata (recupero e correzione)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27, righe 1 e 4 chiuse, riga 4b: il primo giro DB è applicato
+## ⏭️ Chi riparte — aggiornato al 2026-12-27, righe 1, 4 e 4b-2 chiuse: riparte il DB
 
-**Riparte: il BE/FE**, con le righe 4b-2 (§4.8) e 3 (§3). `20261226-89 … -94` e il CSV sono applicati, pgTAP verdi, doc rigenerata
-(Tid, 2026-12-27).
+**Riparte: il DB**, con le righe 4d (§4.10) e 6b (§6.1), che non aspettano niente, la 4b-3 (§4.9) e la 4c-2 (§4.11) quando il BE/FE è pushato, e la 3b
+(§3) quando Tid ha visto la lista. Il BE/FE riparte dopo, con la 4e e la casella della 6b.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | ~~1a~~ | ✅ Tid | apply di `20261226-78`, pgTAP verdi, doc rigenerata (2026-12-26) | §1.1 | — |
 | ~~1b~~ | ✅ BE/FE | `fatture_conservate` nell'esito di «escludi dal giro», e la frase (2026-12-26, non provato a video) | §1.2 | il commit |
 | 2 | Tid, poi DB e BE/FE | le testate sganciate dal lotto: chi le vede e chi le chiude | §2 | la decisione |
-| 3 | FE | il messaggio di «togli la fattura» senza spec; il bollino multi-emittente dei recuperi | §3 | — |
+| ~~3a~~ | ✅ FE | il messaggio di «togli la fattura» ha il suo spec (2026-12-27) | §3 | il commit |
+| 3b | Tid, poi DB | il bollino multi-emittente dei recuperi: è un campo del seed, non del frontend | §3 | la lista vista su dati veri |
 | ~~4~~ | ✅ BE | il ricalcolo dopo il plafond (K-19), provato sul database vero: nessun difetto (2026-12-26) | §4.1 | il commit |
 | ~~4b-1~~ | ✅ Tid | apply di `20261226-89 … -94` e del CSV dei legami, pgTAP verdi, doc rigenerata (2026-12-27) | §4.7 | — |
-| 4b-2 | BE/FE | via i parametri d'importo della riga, la voce «Arrotondamento», i test | §4.8 | — |
-| 4b-3 | DB | il ritiro di `vendite.fn_parametri_importo_riga` e delle due colonne d'importo (D-RF-5) | §4.9 | 4b-2 |
-| 4c | Tid, poi DB | la spezzatura del plafond coi prezzi unitari alti | §4.2 a | la decisione |
+| ~~4b-2~~ | ✅ BE/FE | via i parametri d'importo della riga, la voce «Arrotondamento», i test (2026-12-27, non provato a video) | §4.8 | il commit |
+| 4b-3 | DB | il ritiro di `vendite.fn_parametri_importo_riga` e delle due colonne d'importo (D-RF-5) | §4.9 | il push di 4b-2 |
+| ~~4c-1~~ | ✅ BE | D-RF-7: la spezzatura del plafond coi prezzi alti corregge il prezzo (2026-12-27) | §4.11 | il commit |
+| 4c-2 | DB | il reso copia il prezzo concordato, non quello corretto | §4.11 | il push di 4c-1 |
+| 4d | DB | il modello standard della fattura: dentro «Arrotondamento» e «Totale a pagare», via «Sconto» (✅ deciso, Tid 2026-12-27) | §4.10 | — |
+| 4e | BE | via `totali.sconto` dal contesto di stampa; la riga del fondo che spiega il totale a pagare | §4.10 | 4d applicata |
 | ~~5~~ | ✅ sessione DB | la gara fra due sessioni vere: eseguita il 2026-12-26, nessun difetto | §5 | — |
-| 6 | Tid | le risposte fiscali da far confermare al commercialista | §6 | il commercialista |
+| ~~6a~~ | ✅ Tid | le risposte fiscali (2026-12-27) | §6 | — |
+| 6b | DB, poi BE/FE | D-RF-6: il recupero con un PDF già uscito chiede la dichiarazione dell'operatore (✅ deciso, Tid 2026-12-27) | §6.1 | — |
 | 7 | Tid | la guida dello SDI e quella dei legami della fattura | §7 | senza fretta |
 
-**Decisioni aperte di Tid:** le righe 2, 4c, 6 e 7.
+**Decisioni aperte di Tid:** le righe 2, 3b e 7. Il lavoro BE/FE del 2026-12-27 è da committare.
 
 > **Origine:** la chiusura di
 > [brief-db-be-correzione-fattura-numerata](../work-done/2026/brief-db-be-correzione-fattura-numerata.md), che portava anche
@@ -87,8 +92,11 @@ decidere chi la vede e chi la chiude. La lista delle fatture non ha un segno per
 
 ## 3. Due rifiniture del frontend
 
-* Il messaggio di «togli la fattura» nel drawer del lotto non ha uno spec. Il gesto è provato a video.
-* Il bollino multi-emittente della lista dei recuperi è spento: si poteva accendere dopo averla vista su dati veri.
+* [x] (2026-12-27) Il messaggio di «togli la fattura» si compone in `useLottoAzioni.testoEliminazioneFattura`, accanto agli altri
+  esiti del lotto, e lo spec ne prova i tre casi.
+* [ ] Il bollino multi-emittente della lista dei recuperi è spento: si poteva accendere dopo averla vista su dati veri. ⚠️ **È lavoro
+  DB, non del frontend**: è la colonna `multi_emittente` della riga 129 di `80_data/sql/ui/lista_definizione.csv`, e l'applicazione
+  non la può scrivere. Aspetta che Tid abbia visto la lista a video.
 
 ## 4. K-19, il ricalcolo dopo il plafond
 
@@ -107,7 +115,7 @@ tutti verdi. **Il ricalcolo è giusto**: nessuna modifica al codice.
 ### 4.2 Due difetti trovati provando, tutti e due nel database (classe A)
 
 Non li ha portati K-19 e non dipendono dal ricalcolo. Il caso lo ammette il modello: i decimali dell'emittente vanno da 0 a 2,
-e il prezzo unitario non ha un tetto. Le righe a 2 decimali (§4.3) e il riporto (§4.4) sono decisi; il plafond coi prezzi alti aspetta Tid (riga 4c).
+e il prezzo unitario non ha un tetto. Le righe a 2 decimali (§4.3) e il riporto (§4.4) sono decisi, e il plafond coi prezzi alti si corregge col prezzo (D-RF-7, §4.11).
 
 **a) La spezzatura del plafond e il registro dicono due importi diversi.** `anagrafiche.fn_consuma_plafond_titolo_iva_righe`
 dà la quota coperta ai centesimi. Il backend ne ricava la quantità della riga (`quota / prezzo`), e
@@ -168,10 +176,10 @@ riporto non li vede.
 
 **Lato BE, dopo il primo punto del DB**
 
-* [ ] `backend/apps/vendite/db/pipeline_repository.py` (`_GROUP_ATTIVITA_SELECT` e `GroupAttivitaInput`),
+* [x] `backend/apps/vendite/db/pipeline_repository.py` (`_GROUP_ATTIVITA_SELECT` e `GroupAttivitaInput`),
   `backend/apps/vendite/types.py`, `backend/apps/vendite/services/fatture_righe_service.py`: via i due parametri d'importo.
-* [ ] `backend/apps/vendite/tests/db/test_group_attivita_parametri_importo_db.py`: prova la regola revocata.
-* [ ] `backend/apps/vendite/tests/db/test_plafond_ricalcolo_db.py`: il caso a 0 decimali può usare una capienza coi centesimi.
+* [x] `backend/apps/vendite/tests/db/test_group_attivita_parametri_importo_db.py`: prova la regola revocata.
+* [x] `backend/apps/vendite/tests/db/test_plafond_ricalcolo_db.py`: il caso a 0 decimali può usare una capienza coi centesimi.
 
 ### 4.4 D-RF-2: il riporto dell'arrotondamento si conteggia correttamente (Tid, 2026-12-26)
 
@@ -205,7 +213,7 @@ decimali, 103,00 dovuti:
 
 **Lato BE/FE**
 
-* [ ] `test_plafond_ricalcolo_db.py`, `test_fondo_e_arrotondamento`: il saldo atteso diventa la somma di precedente più attuale.
+* [x] `test_plafond_ricalcolo_db.py`, `test_fondo_e_arrotondamento`: il saldo atteso diventa la somma di precedente più attuale.
 * ⚠️ Stampa e drawer leggono solo l'attuale, non i due importi: superato da §4.8.
 
 ### 4.5 La precisione a monte resta (Tid, 2026-12-26)
@@ -309,29 +317,49 @@ Note di dominio: `_iscrizione` e `_emittente-del-billing-account` nominano la ta
 **All'apply**: su dbdev un ambito ha un saldo diverso da zero e nessuna fattura con arrotondamento (misura del 2026-12-26): il
 `-94` lo ha riportato a zero.
 
-### 4.8 La richiesta al BE/FE
+### 4.8 La richiesta al BE/FE (✅ 2026-12-27)
+
+**Com'è venuta**: `get_fattura_testata` porta `arrotondamento`, precedente più attuale, **al posto** di `arrotondamento_attuale`,
+che non aveva altri lettori. La chiave del contesto di stampa resta `totali.arrotondamento`. Nel drawer la voce sta fra i due totali.
+
+**Garanzia ritirata**: il gruppo delle attività non rifiuta più quella senza utility risolta (`E_CONFIG_MANCANTE`). Non ne dipende
+nessuno: senza emittente si ferma la risoluzione dell'IVA, e l'utility la controlla il ricalcolo dei totali (§4.7).
+
+**Censimento di `totale_a_pagare`**: nel backend solo proiezioni e ordinamenti, nessun confronto col segno. In `pagamenti` il verso
+di una rata si legge già dal segno del suo importo, non dalla natura del documento (`etichette.js`, `rataACreditoDelCliente`). Niente
+da adeguare.
+
+**Provato**: sul database vero `test_plafond_ricalcolo_db` (10 test; a 0 decimali con capienza 1400,64 e riporto non zero, più la
+testata letta dal repository e le due letture del gruppo a confronto) e `test_correzione_fattura_db`; i moduli Django che leggono
+la testata o il gruppo; gli spec toccati, eslint, chiavi i18n e mypy. **Non provato**: il giro a video.
+
+**Revisione** (2026-12-27): le due etichette corrette erano quelle del pannello di configurazione (`config_panel.campi`). La scheda
+dove si scrivono i parametri **dell'azienda** (`EmittenteFiscaleUtilitiesTab.vue`, colonne «Dec.» e «Metodo») non diceva su che
+cosa valgono: ora lo dice il suggerimento delle due intestazioni.
+
+La richiesta di partenza:
 
 Sostituisce le liste «Lato BE» di §4.3 e «Lato BE/FE» di §4.4.
 
-* [ ] ⚠️ **Da riguardare all'apply**: `test_plafond_ricalcolo_db.py`, `test_fondo_e_arrotondamento`. Il saldo atteso diventa la
+* [x] ⚠️ **Da riguardare all'apply**: `test_plafond_ricalcolo_db.py`, `test_fondo_e_arrotondamento`. Il saldo atteso diventa la
   somma di precedente più attuale, e a 0 decimali le righe restano ai centesimi: il caso può usare una capienza coi centesimi.
-* [ ] `test_group_attivita_parametri_importo_db.py` si toglie coi due parametri. Dall'apply **resta verde**, perché la funzione
+* [x] `test_group_attivita_parametri_importo_db.py` si toglie coi due parametri. Dall'apply **resta verde**, perché la funzione
   che legge c'è ancora: non dice niente sull'importo di riga.
-* [ ] Via i due parametri d'importo dal gruppo delle attività: `pipeline_repository.py` (`_GROUP_ATTIVITA_SELECT`,
+* [x] Via i due parametri d'importo dal gruppo delle attività: `pipeline_repository.py` (`_GROUP_ATTIVITA_SELECT`,
   `GroupAttivitaInput`), `types.py`, `fatture_righe_service.py`, col loro errore «Parametri di arrotondamento dell'importo non risolti».
   ⛔ I due delle **quantità** restano.
-* [ ] La voce «Arrotondamento» (D-RF-4): `vendite_repository.py` legge
+* [x] La voce «Arrotondamento» (D-RF-4): `vendite_repository.py` legge
   `vendite.fn_contributo_arrotondamento(f.arrotondamento_precedente, f.arrotondamento_attuale)`; la usano il contesto di stampa
   (`fattura_document_context_builder.py`, `totali.arrotondamento`) e `FatturaDrawer.vue`, che la mostra quando non è zero. Non si
   somma in Python né in Vue. ⚠️ Il drawer oggi la nasconde se il solo attuale è zero.
-* [ ] Il commento di `FatturaDrawer.vue` dice che `totale_doc` include bollo e arrotondamento: l'arrotondamento non c'è, sta fra
+* [x] Il commento di `FatturaDrawer.vue` dice che `totale_doc` include bollo e arrotondamento: l'arrotondamento non c'è, sta fra
   `totale_doc` e `totale_a_pagare`. La voce va mostrata fra i due.
-* [ ] Le etichette dei parametri dell'azienda per l'utility (`it.json`, `en.json`: «Decimali degli importi», «Arrotondamento degli
+* [x] Le etichette dei parametri dell'azienda per l'utility (`it.json`, `en.json`: «Decimali degli importi», «Arrotondamento degli
   importi»): valgono sul **totale a pagare**.
-* [ ] `docs/it/backend/vendite/manual/api_fattura_dettaglio.md`, `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`,
+* [x] `docs/it/backend/vendite/manual/api_fattura_dettaglio.md`, `docs/it/backend/anagrafiche/manual/api_emittenti_fiscali.md`,
   `docs/it/backend/vendite/manual/fn_group_attivita_fatturabili.md` (le «regole di arrotondamento» del gruppo: restano le quantità).
-* [ ] `backend/apps/vendite/tests/services/test_fattura_document_context_builder.py`: la fixture porta il solo attuale.
-* [ ] Censire i lettori di `vendite.fatture.totale_a_pagare` che contano su «una fattura non nota di credito chiede sempre un
+* [x] `backend/apps/vendite/tests/services/test_fattura_document_context_builder.py`: la fixture porta il solo attuale.
+* [x] Censire i lettori di `vendite.fatture.totale_a_pagare` che contano su «una fattura non nota di credito chiede sempre un
   importo positivo»: col riporto può essere negativo anche senza fondi.
 
 ### 4.9 Il secondo giro DB, dopo il BE
@@ -342,6 +370,49 @@ Sostituisce le liste «Lato BE» di §4.3 e «Lato BE/FE» di §4.4.
   nomina (`80_data/changelog/20260721-10`).
 * [ ] Due fixture scrivono quelle colonne per provare che non contano, e vanno adattate prima del `DROP`: il test 11 di
   `vendite/test-parametri-importo-utility-v1` e il 22 di `anagrafiche/test-consuma-plafond-titolo-iva-righe-v1`.
+
+### 4.10 Il modello standard della fattura non spiega il totale a pagare (trovato il 2026-12-27)
+
+Il modello di seed `STANDARD` della fattura (`80_data/changelog/20261020-18`, poi `20261028-01` e `20261208-59`) stampa imponibile,
+sconto, IVA e totale documento. **Non stampa né l'arrotondamento né il totale a pagare**, che il contesto gli dà già
+(`totali.arrotondamento`, `totali.a_pagare`). Le rate invece seguono il totale a pagare: con un arrotondamento o un fondo, la loro
+somma non è il totale stampato, e il cliente non legge perché. D-RF-4 chiede la voce in stampa: per il modello standard è un seed
+del database.
+
+* [ ] **DB, deciso (Tid, 2026-12-27)**: le due voci nel modello standard, «Arrotondamento» quando non è zero e «Totale a pagare» quando
+  è diverso dal totale documento. ⚠️ Nel contesto gli importi sono **testi già formattati** (`"0,00"`), non numeri. ⚠️ Anche i **fondi** separano i due totali, e il contesto di stampa non li porta: per dirli serve prima il BE.
+* [ ] **DB, deciso (Tid, 2026-12-27)**: nella stessa revisione del modello si toglie la voce **sconto**, che stampa sempre «-».
+  `vendite.fatture` non ha uno sconto di testata, e `totali.sconto` è sempre vuoto. Lo sconto di riga resta.
+* [ ] **BE, dopo il DB**: via `totali.sconto` da `fattura_document_context_builder.py`. ⛔ Non prima: il motore rifiuta una chiave
+  mancante, e la stampa si fermerebbe. Prima si cerca chi la legge ancora fra le versioni di modello in uso, comprese quelle
+  personalizzate delle aziende.
+
+### 4.11 D-RF-7: coi prezzi alti si corregge il prezzo della parte (Tid, 2026-12-27)
+
+Chiude il difetto a) di §4.2. La quantità ha 6 decimali e da circa 10.000 di prezzo unitario non sa dire un centesimo. **Tid ha scelto di
+correggere il prezzo, così l'importo calcolato è la quota esatta.** Scartate: ridurre la quota coperta (lascia plafond inutilizzato), più
+decimali alla quantità (sposta solo la soglia), l'importo scritto a mano (rompe `qta × prezzo`).
+
+Esempio: 10 pezzi da 250.000, coperti 1.000.000,01. Esce 4 × 250.000,0025 al titolo e 6 × 249.999,998333 all'ordinaria.
+
+**Lato BE (✅ 2026-12-27)**, `plafond_fattura_service.py`, `_dividi`
+
+* [x] Il prezzo resta quello della riga finché la quantità basta. Se no si corregge la sola parte che non torna. Con decine di migliaia di
+  pezzi si prova la quantità vicina, un milionesimo alla volta. Se niente torna il giro si ferma senza scrivere.
+* [x] Ogni parte si verifica prima di scriverla: coperta e scoperta ricalcolano il loro importo, e le quantità sommano la riga.
+* [x] ⚠️ **La correzione non è sempre di frazioni di centesimo.** Con una quota piccola cresce: 100,01 coperti su un pezzo da 250.000 danno
+  0,0004 × 250.025. Per questo la riga conserva in `meta.prezzo_unitario_concordato` il prezzo di prima, e la nota di credito legge
+  quello: rende anche i pezzi dell'altra parte, e su 10 pezzi il prezzo corretto darebbe 250 euro di troppo.
+
+**Provato**: `test_plafond_ricalcolo_db` sul database vero (prezzo alto, kit, secondo giro, numerazione, prezzo letto dalla nota di credito)
+e i casi di `PlafondPrezzoTests` (sconto, riga negativa, un centesimo coperto o scoperto, 20.000 pezzi). **Non provato**: un reso intero,
+dalla merce alla nota di credito.
+
+**Lato DB**
+
+* [ ] `vendite.fn_accredita_riga_reso` copia `fatture_righe.prezzo_unitario` sull'attività di rettifica (N-1). Deve copiare
+  `COALESCE((fr.meta->>'prezzo_unitario_concordato')::numeric, fr.prezzo_unitario)`. La nota di credito esce già giusta, perché il
+  prezzo lo decide il backend: fino ad allora è l'attività di commessa a portare il prezzo corretto. Un pgTAP col reso di una riga spezzata.
 
 ## 5. La gara fra due sessioni
 
@@ -377,13 +448,34 @@ I tre casi di partenza:
 * l'apertura di una correzione contro la numerazione di una successiva dello stesso cliente;
 * il salvataggio di una stampa contro l'apertura di una correzione o un recupero.
 
-## 6. Le risposte del commercialista
+## 6. Le risposte fiscali (✅ portate da Tid il 2026-12-27)
 
-Non fermano il lavoro (D-4, brief del recupero, §3):
+Chiudono le conferme lasciate aperte da D-4 (brief del recupero, §3).
 
-* le quattro risposte di prassi sul recupero;
-* il plafond di una fattura scartata dallo SDI, che la correzione cancella e riconsuma (S-7);
-* la scartata corretta con lo stesso numero e la stessa data anche se il cliente ha già una successiva.
+| # | Domanda | Risposta | Il programma |
+| --- | --- | --- | --- |
+| 1 | la scartata si rimanda con lo stesso numero e la stessa data, entro cinque giorni | sì. Oltre il termine c'è la sanzione, e non si può fare diversamente | resta un avviso: è dello sviluppo SDI |
+| 2 | il numero mai trasmesso si riusa | sì. ⚠️ **Se la fattura è stata consegnata al cliente**, prima ci si assicura che abbia eliminato la copia; se non è possibile, **non si rinumera** | **da adeguare**, §6.1 |
+| 3 | la fattura rinumerata tiene la sua data, e fuori termine si avvisa | sì | com'è |
+| 4 | se la data non è più ammessa si sceglie fra la precedente e la successiva del registro | sì | com'è |
+| 5 | il plafond della scartata si annulla e si ricalcola sulla fattura corretta | sì (S-7) | com'è |
+| 6 | la scartata si corregge anche se il cliente ha già una successiva | nessuna controindicazione | com'è |
+
+### 6.1 D-RF-6: la copia uscita, da avviso a conferma obbligatoria (Tid, 2026-12-27)
+
+Oggi il recupero **avvisa e non ferma** (S-6 e P-4, 2026-12-23): `pdf_uscito` conta i PDF scaricati o spediti per mail, e l'operatore
+può proseguire senza dichiarare niente. La risposta 2 **corregge S-6 e P-4**: con una copia dal cliente il recupero chiede una
+dichiarazione, e senza non si fa.
+
+Il programma sa che il PDF è uscito dal sistema, non se è arrivato al cliente: lo sa l'operatore. Quindi è una
+conferma esplicita, non un divieto. ✅ Forma decisa da Tid il 2026-12-27.
+
+* [ ] **DB**: `vendite.fn_recupera_numeri_fatture` riceve la dichiarazione «nessun cliente ha più una
+  copia: non è stata consegnata, oppure è stata eliminata». Se l'insieme ha `pdf_uscito` e la dichiarazione manca, rifiuta con un codice
+  suo. La dichiarazione resta nella traccia del recupero, con chi l'ha fatta.
+* [ ] **BE/FE**, dopo il DB: il campo nel payload e la casella in `RecuperoNumeriDialog.vue`, solo quando c'è l'avviso; policy e ripiego
+  del codice nuovo; il testo di `recupero_avviso.pdf_uscito`.
+* [ ] La guida [fatturazione](../../guide/fatturazione.md), «Che cosa avvisa e non ferma», nel giro DB.
 
 ## 7. Due guide
 
