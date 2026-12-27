@@ -99,7 +99,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_conto_bancario_predefinito(p_soggetto_ruolo_id bigint, p_uso character varying, p_istanza_utility_id bigint)
-IS 'Selezione conto bancario con cascata 7 livelli (istanza_utility_id): ruolo+istanza+uso, ruolo+generico+uso, soggetto+uso, poi fallback GENERICO. Un ruolo che chi chiama non vede: E_SOGGETTO_RUOLO_NON_TROVATO (script.fn_guard_ruolo_in_perimetro), mai il ripiego sul soggetto.';
+IS 'Il conto bancario da usare per un soggetto-ruolo e un uso (p_uso, GENERICO se vuoto), da anagrafiche.vw_conti_bancari_per_ruolo. Si ferma al primo che trova: 1) del ruolo per quell''uso e quell''istanza utility, se p_istanza_utility_id e'' data; 2) del ruolo per quell''uso, senza istanza; 3) del soggetto per quell''uso; poi, se l''uso non era gia'' GENERICO, gli stessi tre passi con l''uso GENERICO. A parita'' vince il predefinito, poi il piu'' recente. NULL se non ne trova. Un ruolo che chi chiama non vede: E_SOGGETTO_RUOLO_NON_TROVATO (script.fn_guard_ruolo_in_perimetro), mai il ripiego sul soggetto. STABLE, INVOKER.';
 ```
 
 </div>

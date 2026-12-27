@@ -56,7 +56,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_componenti_propaga_qta()
-IS 'Trigger function AFTER UPDATE su riga padre, WHEN (OLD.quantita IS DISTINCT FROM NEW.quantita): propaga quantita ai figli attivi come coeff_qta_snapshot * NEW.quantita. TG_ARGV[0]=schema [1]=tab_figli [2]=col_fk_figli->padre. Usata su 5 tabelle sorgente CASO A (preventivi, ordini, DDT, contratti, eccezioni d''offerta). Rev 2026-10-04 (brief-db-esclusioni-implicite): i trigger erano AFTER UPDATE OF quantita, che non scatta quando quantita la riscrive un trigger BEFORE (trgfn_qta_from_operativa da qta_operativa): cambiare solo qta_operativa lasciava i componenti con la quantita'' vecchia.';
+IS 'Trigger AFTER UPDATE della riga di un kit, WHEN (OLD.quantita IS DISTINCT FROM NEW.quantita): riporta la quantita'' sui componenti attivi, coeff_qta_snapshot * NEW.quantita. TG_ARGV: [0] schema, [1] tabella dei componenti, [2] colonna del componente verso la riga. Montato sulle righe di preventivi, ordini, bolle, contratti e sulle eccezioni d''offerta. ⚠️ Il trigger guarda la riga finale e non «UPDATE OF quantita»: la quantita'' la riscrive un trigger BEFORE a partire da qta_operativa, e un UPDATE OF non se ne accorgerebbe.';
 ```
 
 </div>

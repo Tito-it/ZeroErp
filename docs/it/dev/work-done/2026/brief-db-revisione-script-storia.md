@@ -2,8 +2,8 @@
 
 > **Ultima revisione: 2026-12-26.** Archivio dei giri chiusi del brief di revisione dello schema `script`, aperto il
 > 2026-12-20. Il documento vivo, con chi riparte, il piano a spunta, i lavori ancora da fare e le decisioni da
-> costruire, è [brief-db-revisione-script.md](../../work-in-progress/brief-db-revisione-script.md); i rapporti delle nove
-> aree sono nel suo allegato [brief-db-revisione-script-censimento.md](../../work-in-progress/brief-db-revisione-script-censimento.md).
+> costruire, è [brief-db-revisione-script.md](brief-db-revisione-script.md); i rapporti delle nove
+> aree sono nel suo allegato [brief-db-revisione-script-censimento.md](brief-db-revisione-script-censimento.md).
 > Quattro spostamenti, tutti di Tid e senza riscrivere il contenuto: i numeri dentro sono fatti datati.
 > * **Il 2026-12-20**, in testa: la forma della documentazione com'era al censimento (§2), la doc falsa da correggere
 >   (§3.2), le guide non coerenti (§3.6), le verifiche della sessione che coordina (§3.7), EH-12 (§4.1), come si è
@@ -57,7 +57,7 @@
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | ✅ sessione DB | Il censimento in sola lettura: forma delle pagine, chiamanti, nove aree lette da agenti, verifiche a campione (2026-12-20) | §2, §3, [censimento](../../work-in-progress/brief-db-revisione-script-censimento.md) | — |
+| 1 | ✅ sessione DB | Il censimento in sola lettura: forma delle pagine, chiamanti, nove aree lette da agenti, verifiche a campione (2026-12-20) | §2, §3, [censimento](brief-db-revisione-script-censimento.md) | — |
 | 2 | ✅ Tid | EH-12: il preambolo comune va in un BB nel giro della mail, prima dell'apply; nota scritta in testa a [brief-db-email-documenti-stampati](brief-db-email-documenti-stampati.md) (2026-12-20) | §4.1 | — |
 | 3 | ✅ Tid | Le decisioni del §5: accolte come proposte, tranne Q-S-6 e Q-S-11 (2026-12-20) | §5 | 1 |
 | 3-bis | ✅ Tid | Il via al giro 0, da A1 a G in ordine (2026-12-20) | §6 | 3 |
@@ -617,7 +617,7 @@ citano «§4.2» o «§8.1» del brief trovano qui il testo. I rimandi dentro i 
 ### 0. Il piano a spunta com'era al 2026-12-22
 
 * [x] **Fasi 1-3** — censimento, decisioni Q-S-1 … Q-S-5, Q-S-7 … Q-S-10, Q-S-12 ed EH-12, giro 0 della
-  documentazione su tutte le aree, doc auto-generata rigenerata (2026-12-20, [storia](../work-done/2026/brief-db-revisione-script-storia.md))
+  documentazione su tutte le aree, doc auto-generata rigenerata (2026-12-20, [storia](brief-db-revisione-script-storia.md))
 * [x] **Analisi critica del piano** — i buchi fra censimento e giri, le decisioni nascoste nel giro 1, le ricadute BE
   mancanti, i censimenti per Q-S-15 e Q-S-18 (2026-12-20, §9, §4.6, §5.1)
 * **Fase 2-bis — Le decisioni aperte** (§5)
@@ -702,7 +702,7 @@ voce è nel §4.2. D-3 resta fuori: aspetta il FE (§7). Le decisioni del §5 so
 aperta, salvo la sede della veste di sessione (Q-S-2), che per decisione aspetta la misura del costo nelle policy
 (fase 5). Il giro 0, la documentazione, è chiuso su tutte e nove le aree e committato, con la doc auto-generata
 rigenerata (2026-12-20): il suo racconto, area per area, sta nell'archivio
-[brief-db-revisione-script-storia](../work-done/2026/brief-db-revisione-script-storia.md). Il piano dei giri è stato
+[brief-db-revisione-script-storia](brief-db-revisione-script-storia.md). Il piano dei giri è stato
 rivisto lo stesso giorno (§9): ogni scoperta verificata ha un giro (§4.6). Le correzioni al brief sono committate col giro 1a.
 
 ### «Chi riparte» com'era al 2026-12-22: le righe chiuse
@@ -795,21 +795,21 @@ Tutti nell'allegato, con la citazione. Qui quelli che cambiano un comportamento 
 
 | Id | Oggetto | Il fatto | Stato |
 | --- | --- | --- | --- |
-| F-1 | `fn_search_stradario`, `fn_search_stradario_generale` | il termine si confronta grezzo con `indirizzo_normalizzato`: una via con apostrofo o accento non si trova | verificato ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)) |
-| A1-1 | `fn_get_uo_id_for_user` | la veste si giudica da `attivo`, non da `fn_veste_utilizzabile`: una veste scaduta dà ancora il reparto, che entra nelle policy di `email_outbox` ed `email_log` | verificato ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)) |
+| F-1 | `fn_search_stradario`, `fn_search_stradario_generale` | il termine si confronta grezzo con `indirizzo_normalizzato`: una via con apostrofo o accento non si trova | verificato ([storia §3.7](brief-db-revisione-script-storia.md)) |
+| A1-1 | `fn_get_uo_id_for_user` | la veste si giudica da `attivo`, non da `fn_veste_utilizzabile`: una veste scaduta dà ancora il reparto, che entra nelle policy di `email_outbox` ed `email_log` | verificato ([storia §3.7](brief-db-revisione-script-storia.md)) |
 | A1-2 | `fn_check_azione_processo` | per il super admin, `true` anche su un codename fuori catalogo; la doc dice «negata» | verificato dall'agente |
 | A2-1 | `fn_get_setup_status` | conta i super admin globali fra gli operatori «non assegnati»; il presidio gemello li esclude | verificato dall'agente |
 | A2-2 | `fn_riattiva_utente_tecnico` | non ricontrolla che il processo sia eleggibile; senza veste o legame risponde successo senza fare niente | verificato dall'agente |
-| B-1 | `trgfn_guard_emittente_scope` | con una colonna sbagliata in `TG_ARGV[1]` lascia passare tutto in silenzio; il gemello rifiuta il montaggio | verificato ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)): i 36 montaggi di oggi sono giusti, è una **fragilità** |
+| B-1 | `trgfn_guard_emittente_scope` | con una colonna sbagliata in `TG_ARGV[1]` lascia passare tutto in silenzio; il gemello rifiuta il montaggio | verificato ([storia §3.7](brief-db-revisione-script-storia.md)): i 36 montaggi di oggi sono giusti, è una **fragilità** |
 | C1-1 | `trgfn_doc_guard_emittente_ba` | sulla bolla il messaggio dice «DDT_VENDITA 123», codice al posto dell'etichetta | verificato dall'agente |
 | C2-1 | `fn_check_preventivo_annullabile` | motivi senza `valori`: il messaggio esce con `%s` letterale | verificato sui corpi |
-| C2-2 | `fn_check_ddt_emittibile` | il punto 5 non filtra `dr.attivo`: un componente senza prezzo di una riga spenta blocca la bolla | verificato ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)) |
+| C2-2 | `fn_check_ddt_emittibile` | il punto 5 non filtra `dr.attivo`: un componente senza prezzo di una riga spenta blocca la bolla | verificato ([storia §3.7](brief-db-revisione-script-storia.md)) |
 | D-1, D-21 | `script.trgfn_componenti_guard_pending` | a denylist; mancano `listino_versione_id`, `listino_riga_id`, `prezzo_resolver_context`: in attesa di prezzo la provenienza si cambia | verificato dall'agente; le copie in §3.3 |
 | D-3 | `fn_check_riga_erogazione` | motivi senza `reason_key`, che `fn_check_articolo_riga` e `fn_check_righe_documento` promettono | verificato dall'agente |
 | G-1 | `fn_get_snapshot_as_of`, `fn_get_record_id_as_of` | non filtrano `origine_schema`: sulle shadow condivise fra `acquisti` e `vendite` danno la versione dell'altra madre (oggi senza lettori di produzione) | verificato dall'agente |
 | G-3, G-4 | `trgfn_config_sistema_codici_sync_gen_codice`, `fn_generate_codice` | `DROP TRIGGER` a mano su una tabella che non esiste più; due generatori sulla stessa tabella si sovrascrivono; `lpad` tronca oltre le cifre previste e i codici si ripetono | verificato dall'agente |
 | G-5 | `fn_get_parameter_full` | i due valori di `E_ERRORE_PARAMETRI_TABELLA` in ordine invertito | verificato dall'agente |
-| G-6 | `fn_job_run_end` | con un id inesistente non dà errore e non rilascia il lucchetto | verificato ([storia §3.7](../work-done/2026/brief-db-revisione-script-storia.md)) |
+| G-6 | `fn_job_run_end` | con un id inesistente non dà errore e non rilascia il lucchetto | verificato ([storia §3.7](brief-db-revisione-script-storia.md)) |
 | EH-1 | `fn_check_annullo_movimento_titolo_iva` | `E_TITOLO_IVA_ANNULLO_INCOERENTE` usato come guard sui parametri: un codice, due cause | verificato dall'agente |
 
 I sospetti (D-2 cambio d'articolo, D-4/D-5 componenti, F-5 subentro, C2-15…17, A2-4, gli altri) sono nell'allegato:
@@ -1084,7 +1084,7 @@ del §4.4 di `sviluppo-multi-face-auth`, il giro dei metadati aspetta i ritiri, 
 Q-S-17, Q-S-19 e Q-S-20, spiegate una per una in chiaro. **Non resta nessuna domanda aperta del §5.** Restano le
 domande di dettaglio dei rapporti (§4.5), che si decidono quando il giro tocca il loro oggetto.
 
-**Nate dal giro 0** (2026-12-20; il fatto, verificato sul catalogo, è nella [storia, §8](../work-done/2026/brief-db-revisione-script-storia.md)):
+**Nate dal giro 0** (2026-12-20; il fatto, verificato sul catalogo, è nella [storia, §8](brief-db-revisione-script-storia.md)):
 
 | # | Domanda | Da | Proposta della sessione DB | Esito |
 | --- | --- | --- | --- | --- |
@@ -1159,7 +1159,7 @@ domande di dettaglio dei rapporti (§4.5), che si decidono quando il giro tocca 
   `backend/apps/core/services/error_policies_generated.py` (si rigenera con `manage.py genera_error_policies`, dopo
   l'apply), `backend/apps/core/services/error_messages_fallback.py` (una riga a mano, senza segnaposto: «La corsa non
   esiste: non si può chiudere.»). ✅ Tutti e due fatti il 2026-12-20 notte dal giro BE/FE del reseller, che ha
-  rigenerato il modulo ([brief-db-reseller](../work-done/2026/brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
+  rigenerato il modulo ([brief-db-reseller](brief-db-reseller.md) §6.6.9; `39a9ac8cf`). L'unico chiamante, `backend/apps/core/services/job_run.py`, cattura già l'errore
   della chiusura; i test di `backend/apps/core/tests/db/` chiudono corse vere e non cambiano;
 
 ### 7. Ricadute su BE e FE: il giro 1b e la scorciatoia del super admin (fatte il 2026-12-21)
@@ -1284,7 +1284,7 @@ domande di dettaglio dei rapporti (§4.5), che si decidono quando il giro tocca 
   `test-registro-forma-numero-immutabile-v1` ha cinque casi in più (13). Undici pgTAP vicini identici con e senza.
 * Nato dalla verifica critica del giro qui sopra (2026-12-21): la tabella dei contatori si lascia abbassare e
   cancellare, e il motore da solo non lo fa mai. Va in un brief suo,
-  [brief-db-contatori-non-arretrano](../work-done/2026/brief-db-contatori-non-arretrano.md), chiuso il 2026-12-22.
+  [brief-db-contatori-non-arretrano](brief-db-contatori-non-arretrano.md), chiuso il 2026-12-22.
 * ✅ `fn_check_listino_cambiabile`: motivi senza `reason_key`, come D-3; scritto nello stesso giro (`20261221-29`).
 * La ricerca (`fn_search_soggetti_universale`, `fn_search_stradario`): `%` e `_` del termine fanno da jolly; va con F-1.
 * D-21, più largo del censimento: **nessuna** delle quattro copie del guard del prezzo in attesa blocca
@@ -1403,7 +1403,7 @@ G-30 si fa dentro Q-S-17. Il
 team FE ha la richiesta delle cifre in aumento (§7), il team BE la rigenerazione delle policy d'errore per
 `E_NUMERO_DOCUMENTO_CIFRE_ESAURITE`, per `E_TITOLO_IVA_ANNULLO_NON_INVOCABILE` e per i due testi di D-21, con le righe
 di fallback (§7).** Le righe chiuse della tabella e il racconto dei giri chiusi sono nell'archivio
-([storia](../work-done/2026/brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-22»).
+([storia](brief-db-revisione-script-storia.md), §«Spostato dal documento vivo il 2026-12-22»).
 
 ### «Chi riparte» com'era al 2026-12-24: le righe chiuse
 

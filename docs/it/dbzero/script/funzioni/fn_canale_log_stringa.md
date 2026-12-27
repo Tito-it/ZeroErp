@@ -31,7 +31,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_canale_log_stringa()
-IS 'La stringa di connessione del canale di log fuori transazione (dblink), se il canale e'' ACCESO; NULL se e'' spento o non configurato. La regola e'' una: acceso se c''e'' una stringa non vuota e myapp.log_with_dblink non vale ''off'' (maiuscole e spazi non contano); l''interruttore assente vale acceso. La stringa e'' myapp.logconn se valorizzata, altrimenti myapp.dblink_log_connection. Restituisce la stringa e non un booleano perche'' chi chiede se il canale e'' acceso la usa subito per connettersi: due letture separate tornerebbero a divergere. La leggono script.fn_ensure_logconn, dbops.fn_get_or_create_session_tx_id, script.fn_log_error_only e maintenance.fn_job_run_log_failure; dbops.fn_audit_log_once no, finche'' non si decide il suo ramo dblink. Non apre connessioni.';
+IS 'La stringa di connessione del canale di log fuori transazione (dblink), se il canale e'' acceso; NULL se e'' spento o non configurato. La regola e'' una: acceso se c''e'' una stringa non vuota e myapp.log_with_dblink non vale ''off'' (maiuscole e spazi non contano); l''interruttore assente vale acceso. La stringa e'' myapp.logconn se valorizzata, altrimenti myapp.dblink_log_connection. Restituisce la stringa e non un booleano, perche'' chi chiede se il canale e'' acceso la usa subito per connettersi. La leggono script.fn_ensure_logconn, dbops.fn_get_or_create_session_tx_id, script.fn_log_error_only e maintenance.fn_job_run_log_failure. Non apre connessioni. STABLE.';
 ```
 
 </div>

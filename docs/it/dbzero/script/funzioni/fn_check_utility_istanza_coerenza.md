@@ -36,7 +36,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_check_utility_istanza_coerenza(p_istanza_utility_id bigint, p_utility_id integer)
-IS 'Pure check (no raise): true se la coppia (istanza_utility_id, utility_id) ha il suo billing account. ⚠️ rev 2026-10-08: fino a quel giorno le fonti erano tre (billing_account, istanze_dati_precontrattuali, clienti); con la regola di Tid «istanza e BA nascono insieme, per coppia» (D-2) le altre due implicano il BA per FK, e la fonte e'' una. Non e'' la regola del constraint trigger dell''istanza (almeno un BA): questa guarda la coppia. Chiamanti: vendite.trgfn_preventivi_guard_utility_istanza_coerenza e il backend (lookup istanze per utility, pre-validazione del preventivo). Brief: brief-db-istanza-nasce-col-ba (R-1).';
+IS 'true se la coppia (istanza_utility_id, utility_id) ha il suo billing account: istanza e billing account nascono insieme, per coppia. false con un argomento NULL. Guarda la coppia; che l''istanza abbia almeno un billing account e'' la regola di un altro trigger. La leggono vendite.trgfn_preventivi_guard_utility_istanza_coerenza e il backend, per proporre le istanze di una utility e per controllare il cliente di un documento prima di scriverlo. Non solleva. STABLE, INVOKER.';
 ```
 
 </div>

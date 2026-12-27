@@ -117,7 +117,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_doc_stato_iniziale()
-IS 'BB della nascita (BEFORE INSERT, fascia _a05_): un documento nasce nel suo stato iniziale. Stato assente: mette lo stato iniziale del vocabolario (script.fn_stato_iniziale_id); stato iniziale: passa; altro stato: E_DOC_STATO_INIZIALE_NON_VALIDO (TECNICO). Chi ha bisogno di un documento gia'' avanti lo crea e poi lo porta avanti coi passaggi della matrice, nella stessa transazione. Montaggio: [0] colonna di stato della testata, [1] vocabolario degli stati; montaggio sbagliato o vocabolario senza stato iniziale: E_SCRIPT_CHIAMATA_NON_VALIDA. Montato sulle testate di vendita e d''acquisto (trg_<tabella>_a05_stato_iniziale_ins). Brief: brief-modello-documento-vendita §4-bis/§4-ter (N-1 … N-3, P-2, Tid 2026-10-24).';
+IS 'Il trigger della nascita (BEFORE INSERT, fascia a05): un documento nasce nel suo stato iniziale. Stato assente: mette quello del vocabolario (script.fn_stato_iniziale_id); stato iniziale: passa; altro stato: E_DOC_STATO_INIZIALE_NON_VALIDO. Chi ha bisogno di un documento gia'' avanti lo crea e poi lo porta avanti coi passaggi della matrice, nella stessa transazione. Argomenti: [0] colonna di stato della testata, [1] vocabolario degli stati; argomenti sbagliati o vocabolario senza stato iniziale: E_SCRIPT_CHIAMATA_NON_VALIDA. Montato sulle testate di vendita, sulle versioni di listino e sulle testate d''acquisto (trg_<tabella>_a05_stato_iniziale_ins).';
 ```
 
 </div>

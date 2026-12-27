@@ -33,7 +33,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_bersaglio_di_riga(p_schema name, p_tabella name, p_colonna name, p_valore text)
-IS 'Building block: il bersaglio di un errore che riguarda una riga, nella forma del canale (un array con un oggetto tipo + id), o NULL. Il tipo lo dichiara il catalogo: config.tipi_entita.tabella per un tipo non sorgente; config.sorgenti.target_table, se la sorgente ha una pagina (apribile), per un tipo sorgente. Vale solo se la colonna e'' la chiave del tipo (key_selector) e il tipo non e'' ritirato; con nessun tipo, o con piu'' di uno, restituisce NULL. Lo chiamano i guard ATTIVO sul ramo del rifiuto (dbops.trgfn_child_requires_active_parent, dbops.trgfn_child_requires_non_obsolete_parent). SECURITY DEFINER, eseguibile da tutti come gli altri helper dei guard: il bersaglio non deve mai togliere il rifiuto a chi scrive. STABLE.';
+IS 'Building block: il bersaglio di un errore che riguarda una riga, nella forma del canale (un array con un oggetto tipo + id), o NULL. Il tipo lo dichiara il catalogo: config.tipi_entita.tabella per un tipo non sorgente; config.sorgenti.target_table, se la sorgente ha una pagina (apribile), per un tipo sorgente. Vale solo se la colonna e'' la chiave del tipo (key_selector) e il tipo non e'' ritirato; con nessun tipo, o con piu'' di uno, restituisce NULL. Lo chiamano, sul ramo del rifiuto, i guard generici sul padre attivo o non ritirato (dbops.trgfn_child_requires_*) e i guard di dominio che devono indicare la riga da aprire. SECURITY DEFINER, search_path bloccato, eseguibile da tutti come gli altri helper dei guard: il bersaglio non deve mai togliere il rifiuto a chi scrive. BEGIN ATOMIC, STABLE.';
 ```
 
 </div>

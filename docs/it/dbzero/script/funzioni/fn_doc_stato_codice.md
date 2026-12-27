@@ -52,7 +52,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_doc_stato_codice(p_testata regclass, p_stato_id bigint)
-IS 'BB del modello del documento: il codice_interno (la chiave stabile del vocabolario) dello stato con quell''id nel vocabolario degli stati di una testata, letto dalla mappa script.fn_doc_stato_modello. Gemello inverso di script.fn_doc_stato_id: la traduzione id <-> codice sta in questa coppia. NULL se l''id e'' NULL o il vocabolario non lo ha: decide il chiamante. Nessun filtro sugli attivi: uno stato spento come destinazione lo rifiuta il verbo (U-3). Testata fuori mappa: E_SCRIPT_CHIAMATA_NON_VALIDA. Consumatore: il backend, che compone fn_doc_stato_codice(t, script.fn_stato_emissione_id(t)) per lo stato chiesto da «Emetti». Brief: brief-modello-documento-vendita §8.11 (V-1 di Tid, 2026-10-25).';
+IS 'Building block del modello del documento: il codice_interno (la chiave stabile) dello stato con quell''id nel vocabolario degli stati di una testata, letto dalla mappa script.fn_doc_stato_modello. Inverso di script.fn_doc_stato_id: la traduzione fra id e codice sta in questa coppia. NULL se l''id e'' NULL o il vocabolario non lo ha: decide il chiamante. Nessun filtro sugli attivi: uno stato spento come destinazione lo rifiuta il verbo. Testata fuori mappa: E_SCRIPT_CHIAMATA_NON_VALIDA. La leggono i verbi e i guard di stato, e il backend. STABLE, INVOKER.';
 ```
 
 </div>

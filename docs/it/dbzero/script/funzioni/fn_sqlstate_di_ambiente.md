@@ -30,7 +30,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_sqlstate_di_ambiente(p_sqlstate text)
-IS 'Se uno SQLSTATE e'' un guasto dell''AMBIENTE, cioe'' una cosa che rimedia chi gestisce il server o il database: classe 08 (connessione), 53 (risorse), 57 (intervento dell''operatore), 58 (sistema), piu'' 42501 (privilegio mancante: un diritto al ruolo e'' provisioning) e 55P03 (lock non ottenuto: contesa d''esercizio, D10). Il deadlock 40P01 e le altre 42xxx restano fuori: sono programma. NULL -> false. ⭐ Sede UNICA della lista (regola del 2): la usano la causa di maintenance.vw_job_run_da_guardare e i gestori WHEN others del framework automazioni, che rilanciano l''errore originale quando questa funzione dice si''. Brief: brief-db-presidio-job-run-a-chi-tocca (D8, D10).';
+IS 'Uno SQLSTATE e'' un guasto dell''ambiente, cioe'' una cosa che rimedia chi gestisce il server o il database? true per le classi 08 (connessione), 53 (risorse), 57 (intervento dell''operatore), 58 (sistema), e per 42501 (privilegio mancante) e 55P03 (lock non ottenuto). Il deadlock 40P01 e gli altri codici della classe 42 restano fuori: sono difetti del programma. NULL -> false. Sede unica della lista: la usano la causa di maintenance.vw_job_run_da_guardare, i gestori d''errore delle automazioni (dbops.fn_run_automations_*), che rilanciano l''errore originale quando risponde si'', e il backend. IMMUTABLE, PARALLEL SAFE.';
 ```
 
 </div>

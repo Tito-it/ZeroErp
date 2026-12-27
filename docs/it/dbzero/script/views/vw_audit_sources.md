@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Vista pubblica delle storico audit-abili dal drawer admin. Espone (code, label_key, area_funzionale, storico_table). ⭐ `storico_table` e' entrata il 2026-09-02 e prima non c'era: il backend il nome fisico se lo costruiva concatenando `code`, che e' l'identita' LOGICA della sorgente (ci ordina e ci filtra l'API). Finche' i due coincidono la scorciatoia sembra funzionare; alla prima storico rinominata si separano, e la separazione non da' un avviso — da' un errore a valle su un database ricostruito, che e' esattamente cio' che e' successo con la vecchia storico.risorse_umane_auth_user quando la sua madre fu rinominata (ponte poi ritirato del tutto il 12-09-2026). ⚠️ Chi costruisce un `FROM` dinamico deve leggere QUESTA colonna, mai `code`. ⛔ E chi modifica questa vista usi `CREATE OR REPLACE`: un DROP porterebbe via i GRANT di zeroerp_app e zeroerp_batch_fatturazione, e nessun changeSet li ri-concede.
+> Le tabelle dello storico consultabili dal drawer di amministrazione, dal registro dbops.audit_sources, solo le attive: code, label_key, area_funzionale, storico_table. ⚠️ code e' l'identita' logica della sorgente, quella su cui l'API ordina e filtra; il nome fisico della tabella e' storico_table, e chi costruisce una query dinamica legge quello, mai code: i due possono differire. ⛔ Chi modifica questa vista usa CREATE OR REPLACE: un DROP porterebbe via i GRANT dei ruoli applicativi.
 
 > 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
 

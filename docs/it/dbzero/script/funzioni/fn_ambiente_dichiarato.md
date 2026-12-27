@@ -26,7 +26,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_ambiente_dichiarato()
-IS 'L''ambiente di questa installazione (SVILUPPO o PRODUZIONE) letto da dbops.installazione, oppure NULL se la fase post del provisioning non l''ha ancora dichiarato. Per chi DESCRIVE senza decidere (il panorama dei processi, il presidio dbops.vw_ambiente_non_dichiarato): un''installazione non dichiarata e'' proprio la cosa da mostrare, non un motivo per morire. NULL non e'' un valore di ripiego: chi DECIDE in base all''ambiente usa script.fn_ambiente_installazione(), che fallisce con E_CONFIG_MANCANTE. Brief: brief-db-processi-accensione-per-ambiente (R-1).';
+IS 'L''ambiente di questa installazione (SVILUPPO o PRODUZIONE) letto da dbops.installazione, oppure NULL se la fase post del provisioning non l''ha ancora dichiarato. Per chi descrive senza decidere (il panorama dei processi, il presidio dbops.vw_ambiente_non_dichiarato): un''installazione non dichiarata e'' proprio la cosa da mostrare. NULL non e'' un valore di ripiego: chi decide in base all''ambiente usa script.fn_ambiente_installazione(), che solleva E_CONFIG_MANCANTE. STABLE, INVOKER.';
 ```
 
 </div>

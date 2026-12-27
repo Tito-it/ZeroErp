@@ -38,7 +38,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_doc_stato_modello(p_testata regclass)
-IS 'BB del modello del documento: per una testata, dove sta il suo stato (colonna_stato, vocabolario) e quale matrice ne dice i passaggi (matrice, con i nomi delle sue colonne da / a / passaggio vivo, e il filtro in piu'' della fattura e del lotto, che condividono config.stati_doc_fiscale_transizioni). Nessuna riga: la testata non ha una matrice. E'' codice, non configurazione: una testata nuova entra riscrivendo la funzione. Consumatori: il verbo comune (script.fn_doc_passaggio, script.fn_doc_scrivi_stato), la porta script.trgfn_doc_stato_solo_dal_verbo, la fixture dbops.fn_pgtap_porta_a_stato. Testate: le otto di vendita col lotto di fatturazione, e dal 2026-10-28 la versione di listino (20261028-06, §16). Brief: brief-modello-documento-vendita §7 (S-2, Tid 2026-10-25).';
+IS 'Building block del modello del documento: la mappa. Per una testata dice dove sta il suo stato (colonna_stato, vocabolario) e quale matrice ne dice i passaggi (matrice, coi nomi delle sue colonne da / a / passaggio vivo, e il filtro in piu'' della fattura e del lotto, che condividono config.stati_doc_fiscale_transizioni). Nessuna riga: la tabella non e'' un documento con una matrice. E'' codice, non configurazione: una testata nuova entra riscrivendo la funzione. Testate: preventivo, offerta, contratto, ordine, bolla, reso, commessa, fattura, lotto di fatturazione e versione di listino. Ci poggiano tutti i lettori del modello, la porta script.trgfn_doc_stato_solo_dal_verbo e il backend. STABLE, INVOKER.';
 ```
 
 </div>

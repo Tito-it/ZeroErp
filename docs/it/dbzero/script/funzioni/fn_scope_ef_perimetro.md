@@ -39,7 +39,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION script.fn_scope_ef_perimetro(p_perimetro bigint[], p_emittente_fiscale_id bigint)
-IS 'Funzione di scope delle policy ef_whitelist (linee-guida-sql §10.3): l''emittente della riga sta nel perimetro dell''operatore? Il perimetro (script.fn_get_emittenti_scope_pk_ids: NULL = tutti, ''{}'' = nessuno) lo passa la policy in UNA sottoquery scalare non correlata, valutata una volta per istruzione (InitPlan); per riga resta questa chiamata pura (~1,5 µs). Emittente NULL -> false salvo perimetro tutti. Rev 2026-10-18 (20261018-24, D-3b-2c): sostituisce la firma a tre argomenti, che calcolava il perimetro due volte per istruzione.';
+IS 'Il confronto delle policy del perimetro: l''azienda della riga sta nel perimetro di chi guarda? Il perimetro (script.fn_get_emittenti_scope_pk_ids: NULL = tutte, ''{}'' = nessuna) lo passa la policy in una sottoquery scalare non correlata, valutata una volta per istruzione; per riga resta questa chiamata, che non legge tabelle. Azienda NULL -> false, salvo perimetro di tutte. Lo stesso confronto lo usano script.fn_check_user_emittente_scope e le funzioni di scope delle note, della posta e della coda dei lavori. IMMUTABLE.';
 ```
 
 </div>

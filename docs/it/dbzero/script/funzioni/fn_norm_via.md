@@ -22,6 +22,9 @@ AS $function$
   SELECT script.fn_norm_testo(coalesce(p_topo,'') || ' ' || coalesce(p_via,''));
 
 $function$
+
+COMMENT ON FUNCTION script.fn_norm_via(p_topo text, p_via text)
+IS 'La forma normalizzata di una via: il tipo di strada e la denominazione uniti da uno spazio e passati da script.fn_norm_testo. NULL vale vuoto. La scrive config.trgfn_stradario_generale_normalize in config.stradario_generale.indirizzo_normalizzato, dove la cercano le ricerche delle vie. IMMUTABLE.';
 ```
 
 </div>
