@@ -12,20 +12,19 @@
 
 from __future__ import annotations
 
-from io import BytesIO
 from typing import Any
 
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
-from PIL import Image, ImageOps
 
 from apps.core.api.constants import DEFAULT_LIMIT
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.immagini import ImmagineNonLeggibile, miniatura_png
 from apps.core.services.list_helpers import validate_enum_param
 from apps.core.services.payload_helpers import PayloadValidator
 from apps.documenti.db.documenti_repository import DocumentiRepository
 from apps.documenti.services._scope import resolve_emittente_scope
 from apps.documenti.services.context_builders import versione_contesto_registrata
-from apps.documenti.services.storage import DocumentStorage, get_storage, leggi_da_storage
+from apps.core.services.storage import DocumentStorage, get_storage, leggi_da_storage
 
 E_VALIDATION = "E_DOCUMENTI_VALIDATION"
 
@@ -298,35 +297,16 @@ class TemplateService:
         )
         if mime_type == "image/svg+xml":
             return {"etag": etag, "file_bytes": contenuto, "mime_type": mime_type}
+        try:
+            miniatura = miniatura_png(contenuto, lato=LATO_MINIATURA)
+        except ImmagineNonLeggibile as exc:
+            ErrorManager.raise_error(
+                code="E_DOCUMENTI_RENDER_FAILED",
+                message="Miniatura non generabile: il file non e' un'immagine leggibile.",
+                detail=f"asset_id={asset_id} {exc}",
+            )
         return {
             "etag": etag,
-            "file_bytes": _miniatura_png(contenuto, asset_id),
+            "file_bytes": miniatura,
             "mime_type": "image/png",
         }
-
-
-
-# Scopo: Riduce un'immagine raster a PNG di lato al massimo `LATO_MINIATURA`,
-#        conservando le proporzioni e la trasparenza (i loghi la usano).
-#        L'orientamento EXIF si applica prima: una foto girata dal telefono
-#        resterebbe storta. Di una GIF animata si prende il primo fotogramma.
-#        Un file che Pillow non sa leggere (corrotto, o abbastanza grande da
-#        far scattare la guardia contro le «decompression bomb") e'
-#        E_DOCUMENTI_RENDER_FAILED.
-def _miniatura_png(contenuto: bytes, asset_id: int) -> bytes:
-    try:
-        with Image.open(BytesIO(contenuto)) as originale:
-            originale.draft("RGB", (LATO_MINIATURA, LATO_MINIATURA))
-            immagine = ImageOps.exif_transpose(originale)
-            immagine.thumbnail((LATO_MINIATURA, LATO_MINIATURA))
-            if immagine.mode not in ("RGB", "RGBA", "L", "LA", "P"):
-                immagine = immagine.convert("RGBA")
-            uscita = BytesIO()
-            immagine.save(uscita, format="PNG", optimize=True)
-    except (OSError, ValueError, Image.DecompressionBombError) as exc:
-        ErrorManager.raise_error(
-            code="E_DOCUMENTI_RENDER_FAILED",
-            message="Miniatura non generabile: il file non e' un'immagine leggibile.",
-            detail=f"asset_id={asset_id} {type(exc).__name__}: {exc}",
-        )
-    return uscita.getvalue()

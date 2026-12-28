@@ -345,7 +345,12 @@ scope emittente dell'operatore. `contatti`, `indirizzi` e `conti_bancari` escono
     "can_verifica_soggetto": true,
     "can_verifica_soggetto_reason": null,
     "can_verifica_soggetto_reason_key": null,
-    "can_verifica_soggetto_dettaglio": null
+    "can_verifica_soggetto_dettaglio": null,
+    "immagine_sha256": null,
+    "can_modifica_immagine": true,
+    "can_modifica_immagine_reason": null,
+    "can_modifica_immagine_reason_key": null,
+    "can_modifica_immagine_dettaglio": null
   },
   "meta": { "request_id": "..." }
 }
@@ -1660,6 +1665,39 @@ il drawer del cliente lo **propone** dopo aver creato un cliente su un soggetto 
 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   "https://host/api/v1/anagrafiche/soggetti/a1b2c3d4-.../verifica/"
 ```
+
+---
+
+## 16. Immagine del soggetto
+
+Il logo di un'azienda o la foto di una persona, dal 2026-12-29. Tre porte sulla stessa immagine:
+
+| Rotta | Di chi | Permesso |
+|---|---|---|
+| `GET` / `PUT` / `DELETE` `/api/v1/anagrafiche/soggetti/{soggetto_id}/immagine/` | un soggetto qualunque | livello sul soggetto: `LETTURA` per leggere, `TUTTO` per scrivere |
+| `GET` / `PUT` / `DELETE` `/api/v1/anagrafiche/immagine-propria/` | chi è collegato, dalla sessione | nessuna area; ogni veste legge la propria, la cambia il solo operatore |
+| `GET` `/api/v1/anagrafiche/emittenti-fiscali/{emittente_fiscale_id}/logo/` | un'azienda nel perimetro dell'operatore | nessuna area; fuori perimetro 404 |
+
+Chi può scrivere lo decide comunque il verbo del DB (`anagrafiche.fn_check_immagine_soggetto_modificabile`): il logo di
+un'azienda emittente che non è la propria è riservato all'amministratore. Il dettaglio del soggetto (§3) lo dice prima,
+con `can_modifica_immagine`, e porta l'impronta in `immagine_sha256` (`null` = nessuna immagine).
+
+**GET**: PNG di lato massimo 256 px, con `ETag` e `Cache-Control: private, no-cache`; `304` con `If-None-Match` uguale. Il
+permesso si controlla prima dell'`ETag`. Senza immagine: 404 `E_ANAG_NOT_FOUND`.
+
+**PUT** (`multipart/form-data`, campo `file`): carica o sostituisce. Il formato si riconosce dai byte; l'immagine si
+riscrive nello stesso formato, dritta, di lato massimo 1024 px e senza metadati. Risposta:
+`{"data": {"immagine_sha256": "..."}}`.
+
+**DELETE**: toglie; ripeterla non è un errore. Risposta: `{"data": {"immagine_sha256": null}}`.
+
+| Codice | HTTP | Quando |
+|---|---|---|
+| `E_SOGGETTO_IMMAGINE_FORMATO_NON_AMMESSO` | 400 | non è PNG, JPEG o WebP (`config.soggetti_immagini_formati`); `fields: ["file"]` |
+| `E_ANAG_VALIDAZIONE` | 400 | file assente, vuoto, rovinato, oltre `soggetto_immagine_upload_max_mb` o oltre 40 milioni di pixel; `fields: ["file"]` |
+| `E_PERMESSO_NEGATO`, `E_MODIFICA_RISERVATA_AMMINISTRATORE` | 403 | il rifiuto del verbo |
+| `E_SOGGETTO_NOT_FOUND` | 404 | il soggetto non esiste |
+| `E_DOCUMENTI_STORAGE_FAILED` | 500 | il file salvato non si legge dallo storage |
 
 ---
 

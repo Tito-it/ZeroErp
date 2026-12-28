@@ -21,6 +21,7 @@ from django.conf import settings
 
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.error_messages_fallback import USER_MESSAGE_FALLBACK
+from apps.core.services.storage import get_storage, leggi_da_storage
 
 # Il codice degli errori operativi sulle email: lo usano le view
 # (`email_views`), che lo importano da qui.
@@ -68,12 +69,8 @@ def percorso_allegato(rel_path: str) -> str:
 # ⚠️ Il file mancante: `OSError` dal disco delle mail (l'invio lo registra
 #    FAILED, il download lo dice col suo codice), `E_DOCUMENTI_STORAGE_FAILED`
 #    dallo storage dei documenti. Chi chiama sa quale dei due gli serve.
-# ⚠️ L'import dello storage e' nel corpo: `core` non dipende da `documenti` al
-#    caricamento (come `coda_lavori.gestione_service` con `vendite`).
 def contenuto_allegato(allegato: dict) -> bytes:
     if allegato.get("documento_generato_file_id") is not None:
-        from apps.documenti.services.storage import get_storage, leggi_da_storage
-
         return leggi_da_storage(
             get_storage(), allegato["storage_key"],
             message="Il file del documento allegato non si legge dallo storage.",

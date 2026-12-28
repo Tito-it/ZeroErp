@@ -177,10 +177,12 @@ class EmittenteAttivoRepository:
                 SELECT ef.id,
                        ef.codice,
                        s.ragione_sociale_completa,
-                       ef.soggetto_ruolo_id
+                       ef.soggetto_ruolo_id,
+                       si.sha256
                   FROM anagrafiche.emittenti_fiscali ef
                   JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
                   JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
+                  LEFT JOIN anagrafiche.soggetti_immagini si ON si.soggetto_id = s.id
                  WHERE ef.attivo
                    AND script.fn_check_user_emittente_scope(%s, ef.id)
                    AND (%s::bigint IS NULL OR ef.id = %s::bigint)
@@ -197,6 +199,32 @@ class EmittenteAttivoRepository:
                 # Il ruolo dell'emittente (`soggetti_ruoli.id`), NON la PK:
                 # e' la chiave dei listini (`emittente_soggetto_ruolo_id`).
                 "soggetto_ruolo_id": int(r[3]),
+                # L'impronta del logo, None se non c'e': dice al frontend se
+                # chiederlo (`emittenti-fiscali/<id>/logo/`) e quando cambia.
+                "immagine_sha256": r[4],
             }
             for r in rows
         ]
+
+    # Scopo: il soggetto di un'azienda in cui l'utente ha diritto di lavorare,
+    #        None se fuori perimetro o inesistente. Lo scope e' quello di
+    #        DIRITTO: la combo mostra il logo anche delle aziende in cui non si
+    #        sta lavorando ora.
+    # ⚠️ Senza `ef.attivo`, a differenza di `list_selezionabili`: l'operatore di
+    #    un'azienda spenta ne vede ancora il nome nella barra, e il logo con lui.
+    def get_soggetto_in_perimetro(
+        self, auth_user_id: int, emittente_fiscale_id: int
+    ) -> str | None:
+        with _cursore_scope_di_diritto() as cursor:
+            cursor.execute(
+                """
+                SELECT sr.soggetto_id::text
+                  FROM anagrafiche.emittenti_fiscali ef
+                  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
+                 WHERE ef.id = %s
+                   AND script.fn_check_user_emittente_scope(%s, ef.id)
+                """,
+                [emittente_fiscale_id, auth_user_id],
+            )
+            row = cursor.fetchone()
+        return row[0] if row else None

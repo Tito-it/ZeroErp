@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 28 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -757,6 +757,9 @@ quelli che per chi legge sono bloccati. Vedi [Permessi §4.3](/guide/architettur
 
 Un soggetto può avere **un'immagine**: il logo se è un'azienda, la foto se è una persona. È del soggetto, non del ruolo,
 quindi è una sola e comune a tutte le aziende. Chi non ce l'ha si mostra col nome o con le iniziali.
+
+Si carica dalla scheda del soggetto, in formato PNG, JPEG o WebP, e vale subito, senza premere «Salva». Il file si
+conserva rimpicciolito e **senza i suoi metadati**: la foto di un telefono porta scritto dove è stata scattata.
 
 | Chi agisce | Che cosa può cambiare |
 | --- | --- |

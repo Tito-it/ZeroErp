@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from apps.core.services.error_manager import ErrorManager
-from apps.documenti.services.storage.base import DocumentStorage
+from apps.core.services.storage.base import DocumentStorage
 
 
 class FilesystemDocumentStorage(DocumentStorage):

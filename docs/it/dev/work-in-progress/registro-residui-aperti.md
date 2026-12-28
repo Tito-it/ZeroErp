@@ -626,6 +626,14 @@
   mostra l'indirizzo fisico dell'istanza, poi quello del ruolo o del soggetto: uno scritto sulla sola fornitura (residenza, sede legale,
   domicilio fiscale) non si vede. Tid decide se aggiungere la fornitura, al prossimo giro DB che tocca la funzione, o lasciare com'è.
 
+- **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`** [Tid] (ereditati il 2026-12-29 dalla chiusura): il collaudo a video (§6).
+  Provati il logo di un'azienda emittente e lo schermo piccolo. Il resto è provato dai test, o non lo è affatto (le misure sono CSS):
+  - **una foto scattata in verticale dal telefono**: resta dritta;
+  - **un operatore senza accesso alle anagrafiche**: vede il logo e cambia la propria foto;
+  - **tolta l'immagine**, tornano iniziali e nome;
+  - **telefono**: azienda senza logo e «Tutti gli emittenti», da operatore e da super admin;
+  - **desktop**: nome corto, su due righe, troncato; un logo orizzontale, uno quadrato, uno nero su trasparente.
+
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di
 ciascuna; qui solo la riga, perché un promemoria di stato lungo marcisce —

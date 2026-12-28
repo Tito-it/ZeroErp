@@ -11,7 +11,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Ripartono: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda laterale e calendario; **il BE/FE**, con gli eventi (§10.5): il database è applicato.
+**Riparte: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda, calendario ed eventi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -28,11 +28,12 @@
 | 5 | Tid | il collaudo a video, sul copione da spuntare | [copione](collaudo-in-app-agenda-operatore-e-calendario.md) | 4-ter |
 | 6 | ✅ | il calendario completo (giorno, settimana, mese) in una pagina sua: FE (2026-12-28) | §9.2-bis | — |
 | 6-bis | ✅ | `/verifica` di agenda laterale e calendario (2026-12-28): quattro difetti corretti | §9.5 | — |
-| 7 | ✅ | gli eventi dell'operatore: il giro DB (`20261228-01` … `-11`), scritto, verificato e applicato coi pgTAP verdi (Tid, 2026-12-28) | §10 | — |
-| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §10.5 | — |
+| 7 | ✅ | gli eventi dell'operatore: il modello, applicato (DB, 2026-12-28) | §10 | — |
+| 8 | ✅ | leggere, creare e modificare un evento, dal pannello e dal calendario: BE/FE (2026-12-29) | §10.7 | — |
+| 9 | ✅ | `/verifica` degli eventi in una sessione nuova (2026-12-29): un difetto corretto | §10.8 | — |
 
 **Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
-**Da committare:** solo l'aggiornamento di questa testata. Gli eventi, lato DB, sono nel commit `442df50c2`.
+**Da committare:** niente. Gli eventi (§10.7) sono nello stesso commit dell'immagine del soggetto (2026-12-29).
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -600,3 +601,37 @@ settimane del 2100 rendevano 26.705 righe a tutto il reparto.
 
 **Il test dell'immagine del soggetto**, rosso dopo l'apply, era un difetto del test: una riga stampata cominciava per `ok` e `pg_prove` la
 contava. Corretto, 33 su 33 su dbdev come applicazione.
+
+### 10.7 Il giro BE/FE (2026-12-29)
+
+**Che cosa è scritto**
+
+- **Backend:** `agenda/eventi/` ([api_eventi_agenda](../../backend/pratiche/manual/api_eventi_agenda.md)): lettura per periodo, crea,
+  riscrivi, elimina, salta una data. La modifica è un `PUT` e **rifiuta un corpo senza tutti i campi**: il verbo svuota ciò che non riceve.
+- **Frontend:** `EventoAgendaDialog` (il form), `EventoAgendaVoce` (la voce coi suoi gesti), `PraticaLookup`, `useEventoAgenda`. «Nuovo
+  evento» sta nel pannello e nel calendario. Un gesto annuncia l'evento cambiato, e rileggono tutti e due.
+- **Voci, conteggi e numeri in testa non cambiano.** Un evento è un elemento a parte, col suo colore: niente fascia, niente «scaduto». Se
+  dura più giorni sta in ognuno. Nella settimana lo dice un punto.
+- I due codici d'errore erano già rigenerati, nel giro dell'immagine del soggetto: qui non sono stati toccati.
+
+**Scelte di questa sessione, che Tid può cambiare**
+
+- Il clic su un proprio evento nel calendario apre il form; su quello di un collega apre il giorno, dove si legge coi dettagli.
+- Dal collegamento a un cliente si apre la scheda del suo **soggetto**: la lettura dà quello, non l'id della lista clienti.
+- Spostando l'inizio la durata resta. Un evento nuovo dura un'ora: dalla prossima se è per oggi, altrimenti dalle 9.
+- Nel mese il tetto di tre per giorno vale per eventi e voci insieme, con gli eventi davanti.
+- Il calendario non ha ancora una griglia delle ore: l'orario è scritto sull'evento.
+
+**Le prove:** endpoint col repository finto (9) e sul DB vero, in transazione annullata (6): serie saltata fino all'ultima data,
+collegamento conservato senza la lettura, rifiuti col loro campo, evento di un altro. Frontend: form (9), voce (6), pannello, calendario e
+colonna laterale. **Non provato:** niente è stato visto a video; il copione è in [§10-bis](collaudo-in-app-agenda-operatore-e-calendario.md).
+
+**Guide verificate** (2026-12-29): `gestione-pratiche` **guida indietro** (non diceva dove si scrive un evento), aggiornata;
+`architettura-permessi-e-autorizzazioni` §7.1 **coerente**.
+
+### 10.8 La verifica degli eventi in una sessione nuova (2026-12-29)
+
+**Un difetto corretto (B), nel form:** un evento a cavallo della notte, reso «Tutto il giorno» e poi spostato, perdeva un giorno: l'ora
+rimasta sotto accorciava lo spostamento. A giornata intera ora contano i soli giorni (caso 10 di `EventoAgendaDialog.spec`, rosso prima).
+
+Backend, verbi e guide degli eventi: letti a confronto, nessuna differenza dal contratto di §10.5.
