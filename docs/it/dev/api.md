@@ -1419,10 +1419,9 @@ Per chi consuma l'API:
 Per chi scrive un endpoint:
 
 * ⚠️ la RLS è il cancello uniforme; il filtro applicativo (`get_emittenti_*`) sta sulle **liste
-  di testata** di `vendite` e `anagrafiche`, e sui satelliti vale l'**ordine** di lettura
+  di testata** di `vendite`, `anagrafiche` e `pratiche`, e sui satelliti vale l'**ordine** di lettura
   (§Un SATELLITE legge prima la sua testata). ⛔ Un doppio filtro Python su ogni endpoint non è la
-  regola. `pratiche` non ha ancora il filtro applicativo sulle sue liste di testata: lavoro
-  aperto in `work-in-progress/brief-be-pratiche-perimetro-emittente-lato-python.md`;
+  regola;
 * ⭐ **un pre-check Python di una regola che il DB fa rispettare usa il codice del DB**. «Le
   righe si toccano solo in bozza» è `E_RIGA_DOC_NON_BOZZA` sia dal trigger
   `trgfn_doc_righe_lock_fuori_bozza` sia dai pre-check di ordini, DDT, preventivi, contratti e

@@ -525,8 +525,8 @@ il motore fuori dalle vendite.
 ### 10.8 Vicini e guide
 
 **Brief vicini verificati (2026-12-27):** i messaggi cross azienda (archiviato il 2026-12-27: porta solo un rimando);
-`gestione-pratiche-come-procedere` (il motore, §10.7); `brief-be-pratiche-perimetro-emittente-lato-python` (differito alla
-riapertura del cantiere: tocca il parametro emittente delle liste, lo stesso che D-AO-5 cambia; aggiunto il 2026-12-27);
+`gestione-pratiche-come-procedere` (il motore, §10.7); `work-done/2026/brief-be-pratiche-perimetro-emittente-lato-python` (chiuso il
+2026-12-28: tocca il parametro emittente delle liste, lo stesso che D-AO-5 cambia; aggiunto il 2026-12-27);
 `crm-ticketing-pratiche` (le richieste dei **clienti**, con uno schema
 suo: non copre quelle interne); `work-done/2026/brief-design-coda-lavoro-mie-attivita` (la coda per assegnazione).
 

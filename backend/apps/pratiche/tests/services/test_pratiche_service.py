@@ -384,6 +384,7 @@ class PraticheServiceTests(SimpleTestCase):
         with self.assertRaises(ServiceError) as ctx:
             pratiche_service.cerca_pratiche(
                 emittente_fiscale_id=1,
+                auth_user_id=42,
                 soggetto_ruolo_id=10,
                 istanza_utility_id=20,
             )
@@ -401,7 +402,7 @@ class PraticheServiceTests(SimpleTestCase):
         repo = MockRepo.return_value
         repo.list_pratiche.return_value = ([], 0)
 
-        pratiche_service.cerca_pratiche(emittente_fiscale_id=1, soggetto_ruolo_id=10)
+        pratiche_service.cerca_pratiche(emittente_fiscale_id=1, auth_user_id=42, soggetto_ruolo_id=10)
 
         kwargs = repo.list_pratiche.call_args.kwargs
         self.assertEqual(kwargs["soggetto_ruolo_id"], 10)
@@ -416,7 +417,7 @@ class PraticheServiceTests(SimpleTestCase):
         repo.list_pratiche.return_value = ([], 0)
 
         pratiche_service.cerca_pratiche(
-            emittente_fiscale_id=1, priorita_id=3, risorsa_umana_id=7,
+            emittente_fiscale_id=1, auth_user_id=42, priorita_id=3, risorsa_umana_id=7,
         )
 
         kwargs = repo.list_pratiche.call_args.kwargs
@@ -479,7 +480,7 @@ class PraticheServiceTests(SimpleTestCase):
         repo = MockRepo.return_value
         repo.list_pratiche.return_value = ([_mock_pratica_row()], 1)
 
-        items, total = pratiche_service.cerca_pratiche(emittente_fiscale_id=10)
+        items, total = pratiche_service.cerca_pratiche(emittente_fiscale_id=10, auth_user_id=42)
 
         self.assertEqual(total, 1)
         self.assertEqual(len(items), 1)
@@ -491,7 +492,7 @@ class PraticheServiceTests(SimpleTestCase):
         repo = MockRepo.return_value
         repo.list_pratiche.return_value = ([_mock_pratica_row()], 1)
 
-        pratiche_service.cerca_pratiche(emittente_fiscale_id=10, search="PRA-000")
+        pratiche_service.cerca_pratiche(emittente_fiscale_id=10, auth_user_id=42, search="PRA-000")
 
         call_kwargs = repo.list_pratiche.call_args[1]
         self.assertEqual(call_kwargs["search"], "PRA-000")

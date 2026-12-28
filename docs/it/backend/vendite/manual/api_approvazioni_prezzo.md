@@ -170,7 +170,7 @@ offerta sono speculari (cambiano tabella riga e codice not-found,
 - Filtra automaticamente:
   - `tipo_prestazione_id = 9001` (codice `APPROVAZIONE_PREZZO`)
   - `stato_codice_interno = 'APERTA'`
-  - `emittente_fiscale_id` derivato da `PermissionResolver.get_emittente_for_user` (operatore singolo emittente)
+  - `emittente_fiscale_id` derivato da `PermissionResolver.get_emittente_for_user` (operatore singolo emittente); lo scope dell'utente si somma al filtro (`cerca_pratiche(auth_user_id=…)`)
 - **Capability per item (Fase 5.B1)**: ogni item della coda ha `can_approve`/`can_reject`/`action_reason` **e `sorgente`** (`preventivo`/`contratto`/`offerta`, per il routing endpoint lato FE). Permesso utente calcolato 1 volta (azione `approva_prezzo_override`); per-item la verifica della chiave riga corretta per la sorgente (`riga_preventivo_id`/`riga_contratto_id`/`riga_offerta_id`; nessun ripiego sulla vecchia chiave `riga_id`).
 Poiché la coda pretende già `approva_prezzo_override`, `PERMESSO_MANCANTE` è di fatto difensivo. Codici stabili `action_reason` esposti come costanti modulo BE (`ACTION_REASON_PERMESSO_MANCANTE`, `ACTION_REASON_RIGA_NON_LINKATA`):
 
@@ -184,7 +184,7 @@ Poiché la coda pretende già `approva_prezzo_override`, `PERMESSO_MANCANTE` è 
   - `E_PERMISSION_DENIED` (403) — utente senza `approva_prezzo_override` (cancello della view)
   - `E_VENDITE_VALIDATION` (400) — `order_by` fuori whitelist (validato prima della risoluzione utente/emittente)
   - `E_UI_LISTA_EMITTENTE_DA_SCEGLIERE` (422) — cancello perimetro emittente
-  - `E_APPROVAZIONE_PREZZO_NON_AMMESSA` (409) — admin globale senza emittente assegnato (la coda è multi-tenant per emittente; admin globale deve usare `cerca_pratiche` generico per cross-tenant)
+  - `E_APPROVAZIONE_PREZZO_NON_AMMESSA` (409) — admin globale senza emittente assegnato (la coda è di un'azienda per volta: l'admin globale sceglie prima un emittente; una lettura su più aziende non c'è, nemmeno sulla lista pratiche)
 
 ---
 
@@ -205,6 +205,6 @@ Poiché la coda pretende già `approva_prezzo_override`, `PERMESSO_MANCANTE` è 
 
 - Pattern richiesta dal preventivo: vedi `api_preventivi.md` §8 (aggiungi riga) e §9 (aggiorna riga)
 - Service backend: `apps/vendite/services/approvazioni_prezzo_service.py`
-- Building block: [catalogo-building-block-backend](../../../dev/backend/catalogo-building-block-backend) sezione `approvazioni_prezzo_service.*`
+- Building block: [catalogo-building-block-backend](../../../dev/backend/catalogo-building-block-backend.md) sezione `approvazioni_prezzo_service.*`
 - Guida utente: [gestione-listini §6.2](/guide/gestione-listini#62-l3-workflow-approvazione-out-of-policy)
 - ChangeSet DB: `20260422-03..07` + seed CSV `azioni_processo` id 10 + `tipi_prestazione` id 9001 + `messaggi_errore` 389/390

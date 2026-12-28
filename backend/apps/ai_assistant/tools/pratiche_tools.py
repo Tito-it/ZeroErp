@@ -20,6 +20,7 @@ from apps.pratiche.api.views import (
     ApiPraticaStato,
     ApiPraticheList,
 )
+from apps.core.api.endpoint_helpers import get_scope_user_id
 from apps.core.db._helpers import RICERCA_MIN_CARATTERI
 from apps.core.services.perimetro_emittente import emittente_per_scrivere
 from apps.core.services.list_helpers import collezione_completa, pagina_con_totale
@@ -95,6 +96,7 @@ class CercaPraticheTool(AITool):
 
         items, total = pratiche_service.cerca_pratiche(
             emittente_fiscale_id=emittente_di_lettura(request),
+            auth_user_id=get_scope_user_id(request),
             stato_codice_interno=params.get("stato"),
             search=self.termine_ricerca(params),
             data_da=params.get("data_da"),
@@ -200,11 +202,16 @@ class CercaFlussiPraticaTool(AITool):
         emittente_id = pratica.get("emittente_fiscale_id") if pratica else None
         return int(emittente_id) if emittente_id is not None else None
 
-    # Scopo: Elenca i flussi di una pratica dal repository.
+    # Scopo: Elenca i flussi di una pratica dal repository, dopo la testata:
+    #        una pratica inesistente o fuori perimetro e' «non trovata», come
+    #        nel gemello (404), non un elenco vuoto che al modello dice «questa
+    #        pratica non ha step».
     def execute(self, params: dict[str, Any], request: Any) -> dict[str, Any]:
         from apps.pratiche.db.pratiche_repository import PraticheRepository
 
         repo = PraticheRepository()
+        if repo.get_pratica(params["pratica_id"]) is None:
+            return {"error": "Pratica non trovata."}
         flussi = repo.list_flussi(params["pratica_id"])
 
         simplified = []

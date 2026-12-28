@@ -7,8 +7,8 @@
 #        sulla whitelist, pagina e conteggio in UNA query col ripiego sullo
 #        stesso FROM/WHERE. Mocka `fetch_paged_with_total`, nessun DB reale.
 # Note: ⛔ Il caso che conta e' il JOIN su `pratiche.pratiche` nel conteggio:
-#       `pratiche.flussi` non ha RLS, la pratica si'. Un COUNT sulla sola
-#       `flussi` direbbe «12» a chi, sotto RLS, non vede nessuna riga.
+#       il ripiego usa lo stesso FROM/WHERE della pagina, o totale e righe
+#       potrebbero dissentire.
 # ------------------------------------------------------------
 """
 Indice test:

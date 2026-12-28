@@ -83,7 +83,7 @@ class FlussiApiTests(JwtMockedApiTest):
     # Scopo: Verifica GET lista flussi per pratica: envelope paginato col
     #        totale del repository (non `len(results)`), default `sequenza`.
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(f"{_VIEWS}.PraticheRepository", autospec=True)
+    @patch(f"{_SVC}.PraticheRepository", autospec=True)
     def test_get_lista_flussi_ok(self, MockRepo, _auth):
         repo = MockRepo.return_value
         repo.list_flussi_pagina.return_value = ([_mock_flusso_row()], 7)
@@ -101,7 +101,7 @@ class FlussiApiTests(JwtMockedApiTest):
     #        arrivano; `emittente_fiscale_id` NON e' un filtro (lo legge il
     #        cancello di perimetro), quindi al repository non arriva.
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(f"{_VIEWS}.PraticheRepository", autospec=True)
+    @patch(f"{_SVC}.PraticheRepository", autospec=True)
     def test_get_lista_flussi_parametri_lista(self, MockRepo, _auth):
         repo = MockRepo.return_value
         repo.list_flussi_pagina.return_value = ([], 0)

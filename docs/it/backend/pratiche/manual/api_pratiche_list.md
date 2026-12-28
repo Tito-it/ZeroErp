@@ -36,16 +36,16 @@ per restituire dati pronti per la UI con display fields. La POST delega a
   - `priorita_id` (int, opzionale) — filtro priorità pratica (fix 2026-06-12:
     prima inviato dalla dashboard ma ignorato dalla view)
   - `risorsa_umana_id` (int, opzionale) — filtro operatore assegnato
-  - `search` (string, opzionale) — ricerca ILIKE su codice, descrizione, ragione_sociale soggetto
+  - `search` (string, opzionale) — ricerca libera sulle colonne che il catalogo della lista accende per l'operatore
+    (`ricerca_full`); sotto la soglia della lista il termine non filtra
   - `data_da` (string ISO date, opzionale) — filtro data inserimento, dal giorno indicato
   - `data_a` (string ISO date, opzionale) — filtro data inserimento, fino al giorno indicato **incluso**
   - i giorni sono giorni **dell'azienda** (fuso `SYSTEM_FUSO_ORARIO`, confini calcolati dal DB col BB `predicato_giorno_operativo`, dal 2026-10-09); una data malformata e' `400 E_VALIDATION_INPUT` (prima arrivava al DB come stringa: `500`)
   - `limit` (int, opzionale) — righe per pagina, default `25`, max `200`
   - `offset` (int, opzionale) — offset paginazione, default `0`
   - `order_by` (string, opzionale) — colonna ordinamento, default `data_insert`
-  - `order_dir` (string, opzionale) — direzione (`asc`/`desc`); senza, il default
-    `data_insert` e le colonne data partono `DESC` (fino al 2026-10-20 la lista senza
-    ordinamento partiva `ASC`)
+  - `order_dir` (string, opzionale) — direzione (`asc`/`desc`); senza, `data_insert` parte
+    `DESC` e ogni altra colonna `ASC`, date comprese
 
 ### POST — Creazione pratica
 
@@ -137,7 +137,13 @@ Envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione
 
 ## Regole
 
-- `emittente_fiscale_id` obbligatorio su GET; se assente → 400.
+- `emittente_fiscale_id` obbligatorio su GET; se assente → 400. Si legge un'azienda per volta.
+- `emittente_fiscale_id` è un **filtro**, non lo scope: lo scope lo risolve il server dall'utente
+  (`get_scope_user_id` → `add_emittente_scope_condition`) e si somma al filtro, su righe e conteggio. Un emittente
+  fuori dal perimetro dell'operatore dà una lista vuota.
+- La view dichiara `lista_emittente_param = "emittente_fiscale_id"`: il cancello di perimetro sa che l'emittente è già
+  fissato e non chiede di sceglierlo (`422 E_UI_LISTA_EMITTENTE_DA_SCEGLIERE`). ⚠️ Il cancello vale per ogni metodo e
+  legge solo la **query**: sulla POST, chi vede più aziende passa `emittente_fiscale_id` anche in query, oltre che nel corpo.
 - Su POST, `emittente_fiscale_id` e `tipo_prestazione_id` sono obbligatori e > 0;
   `priorita_id`, se presente, > 0.
 - Lo stato iniziale della pratica e' `APERTA`, risolto automaticamente da `config.stati_pratiche`

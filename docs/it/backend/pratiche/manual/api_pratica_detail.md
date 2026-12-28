@@ -6,7 +6,7 @@ Esporre via HTTP il dettaglio e l'aggiornamento di una singola pratica.
 
 ## Contesto
 
-GET restituisce la pratica dal repository. PATCH delega a `pratiche_service.aggiorna_pratica` che verifica esistenza e aggiorna solo i campi consentiti. Entrambi i metodi operano su `pratiche.pratiche`.
+GET delega a `pratiche_service.get_pratica`. PATCH delega a `pratiche_service.aggiorna_pratica` che verifica esistenza e aggiorna solo i campi consentiti. Entrambi i metodi operano su `pratiche.pratiche`.
 
 ## Input
 
