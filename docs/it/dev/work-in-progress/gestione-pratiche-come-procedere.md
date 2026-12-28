@@ -1,6 +1,6 @@
 # Gestione Pratiche — Come procedere (stato attuale + roadmap)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
 **Riparte: Tid**, col collaudo a video (§2): il cantiere pratiche si riprende (Tid, 2026-12-28) e il passo 6 è fatto. La direzione è
 decisa, in ampiezza (§5.4).
@@ -11,7 +11,7 @@ decisa, in ampiezza (§5.4).
 | 2 | ✅ | la direzione: **in ampiezza**, con la richiesta all'amministratore come secondo consumatore (Tid, 2026-12-27); offerta, contratto e ordine vengono dopo | §5.4 | — |
 | 3 | team DB | i difetti DB della revisione `manual/`, a partire da `flussi.data_fine` | §3 | le decisioni di Tid su `data_fine` e `QUALSIASI` |
 | 3-bis | ✅ | i due difetti del 2026-12-27 (riattivazione, ordine della coda): `20261227-17` e `-18` applicati, pgTAP verdi (Tid, 2026-12-27) | [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md) §3 | — |
-| 4 | team BE | generalizzare gli handler accetta/push | §5.3 | la scelta del secondo dominio |
+| 4 | team BE | estrarre l'aggancio del documento a valle da `PostSmistamentoHandler`, se il giro di OFFERTA lo ripete | §5.3 | la strada scelta per l'offerta ([brief GUIDA](brief-design-guida-rollout-multidominio.md) §7, R3) |
 | 5 | doc | portare nella guida Gestione Pratiche le regole ancora valide di anello3 | §4.3 | la ripresa del cantiere |
 | 6 | ✅ | il perimetro emittente letto anche lato Python (2026-12-28): 404 sui satelliti, scope del server sulla lista | [brief-be-pratiche-perimetro-emittente-lato-python](../work-done/2026/brief-be-pratiche-perimetro-emittente-lato-python.md) §6 | — |
 | 7 | Tid | collaudo a video dell'editor delle definizioni: i sei tab e il rientro nell'editor (punti 3 e 4 del C-4 di PrimeVue) | §2 | la ripresa del cantiere (Tid, 2026-12-14) |
@@ -20,11 +20,11 @@ decisa, in ampiezza (§5.4).
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
 abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3).
 **Deciso il 2026-12-28:** l'emittente della lista pratiche resta obbligatorio, un'azienda per volta (brief perimetro emittente, §4).
-**Da committare:** niente (il passo 6 è in `7f800d0c0`).
+**Da committare:** la revisione del 2026-12-29 (solo doc); il passo 6 è in `7f800d0c0`.
 
 > **Tipo documento**: operativo "come procedere" — **unico documento vivo del dominio pratiche** (dal 2026-12-08
 > assorbe l'indice delle attività, cancellato, e le voci aperte di valutazione-stato e di anello3, archiviati).
-> · **Data**: 2026-06-20 (revisione 2026-12-08: i documenti del dominio riuniti qui, il brief BE del perimetro emittente nella mappa e fra i passi, le voci chiuse marcate, §4
+> · **Data**: 2026-06-20 (revisione 2026-12-29: il pattern di §5 allineato a GUIDA, handler accetta/push ritirati; prima, 2026-12-08: i documenti del dominio riuniti qui, il brief BE del perimetro emittente nella mappa e fra i passi, le voci chiuse marcate, §4
 > riscritto; prima, 2026-11-29: §3, il ripiego sul `tx_id` del giornale chiuso; 2026-11-08: la bozza abbandonata dal
 > flusso e le segnalazioni della revisione delle pagine `manual/`) · **Stato**: 🟢 vivo.
 >
@@ -61,7 +61,11 @@ FE), perché la dashboard e il container pratica sono già **generici per
 | **Coda lavoro** + pannello **"Le mie attività"** | ✅ committato `acec053c2` | (questa sessione) |
 | **PREVENTIVI end-to-end**: richiesta → preventivo → accetta → CONFERMA → commessa emittibile → fattura | ✅ validato runtime (Fase E) | anello3 §8.5 |
 
-**Catena PREVENTIVI nel dettaglio** (il pattern di riferimento per gli altri domini):
+**Catena PREVENTIVI nel dettaglio** (com'era alla validazione di giugno):
+
+> ⚠️ **Superata nei punti 1 e 2** (annotato il 2026-12-29): i due handler sono spenti. Oggi `APPROVAZIONE_CLIENTE`
+> avanza **per proiezione** dallo stato del preventivo (GUIDA) e il push passa dallo step `SMISTAMENTO`, con
+> l'handler `vendita.post_smistamento` che aggancia l'ordine. Il pattern da replicare è in §5.1.
 
 1. **Accettazione** = completamento del flusso `APPROVAZIONE_CLIENTE` con esito
    `POSITIVO` → dispatch dell'handler event-driven **`vendita.accetta_preventivo`**
@@ -103,8 +107,8 @@ Oltre alle urgenze §2, item minori tracciati negli handoff (tutti su funzionali
   ✅ La pulizia dei flussi generici legacy è chiusa dal 2026-06-15
   ([brief-db-pratiche-flussi-generici-legacy](../work-done/2026/brief-db-pratiche-flussi-generici-legacy.md)).
 - **Aggancio documento↔flusso** (handoff 0617): backfill dei 13 ROOT storici non
-  fatto (testare con pratiche **nuove**); handler accetta/push ancora **per-pratica**
-  (da generalizzare quando nascono offerta/contratto).
+  fatto (testare con pratiche **nuove**); gli handler accetta/push
+  per-pratica sono stati ritirati (2026-12-29: vedi §5.3).
 - **La bozza abbandonata dal flusso resta agganciata** (aggiunto il 2026-11-08, dal
   giro P.1 di [brief-db-sorgente-documento-e-riga](../work-done/2026/brief-db-sorgente-documento-e-riga.md),
   §8.16 BE-P.1-e). Dal passo PREVENTIVAZIONE il drawer crea la bozza del preventivo e al
@@ -272,19 +276,19 @@ nuova: è cablaggio del doc-type sul motore esistente (regola del 2).
 - `pratiche.tipi_prestazione`: il nuovo tipo (es. `CONTRATTO_STANDARD`).
 - `pratiche.template_flussi` + `template_flussi_prerequisiti` (esito-aware): gli step
   del percorso, con `azione_ui_id` (apri documento) e `handler_id`/eventi dove serve.
-- `pratiche.handler_flussi`: la `handler_key` del nuovo handler (es.
-  `vendita.accetta_offerta`).
-- `template_flussi_handler_eventi`: binding evento→handler per le azioni di
-  completamento (come `accetta_preventivo` su COMPLETATO+POSITIVO).
+- **accettazione = GUIDA, senza handler**: lo step-milestone dichiara il documento che aspetta
+  (`template_flussi.attende_sorgente_tipo_id`), con la riga in `template_flussi_avanzamento_proiezione` e il trigger
+  `trgfn_documento_reconcile_proiezione` sulla tabella del documento. Il dettaglio è nel
+  [brief GUIDA](brief-design-guida-rollout-multidominio.md) §6.
+- `pratiche.handler_flussi` + `template_flussi_handler_eventi`: solo per un'azione **a valle** di uno step (come
+  `vendita.post_smistamento`). Sullo stesso step la proiezione e un handler su COMPLETATO si escludono.
 
-**BE (apps/vendite/handlers/)**:
-- nuovo/i handler che implementano `BaseFlussoHandler.execute(...)`, **delegando** ai
-  service/fn esistenti (mai reimplementare il dominio):
-  - **accettazione** → handler event-driven su COMPLETATO (specchio di
-    `accetta_preventivo_handler.py`);
-  - **conferma/push** → orchestratore su IN_CORSO (specchio di
-    `push_preventivo_handler.py`), che riusa le conversioni già pronte.
-- registrazione in `HANDLER_MAP` via `apps/vendite/apps.py:ready()` (lazy import,
+**BE (apps/vendite/)**:
+- **accettazione** → nessun handler: «Accetta/Rifiuta» dentro la pratica chiama il cambio di stato del documento
+  (specchio di `ApiPreventivoStatoDaPratica`), e lo step avanza da solo;
+- **azione a valle** → se serve, un handler che implementa `BaseFlussoHandler.execute(...)`, **delegando** ai
+  service/fn esistenti (specchio di `post_smistamento_handler.py`; mai reimplementare il dominio);
+- registrazione dell'handler in `HANDLER_MAP` via `apps/vendite/apps.py:ready()` (lazy import,
   pattern già stabilito).
 
 **FE (`src/<dominio>/iscrizioni.js`)**:
@@ -301,12 +305,13 @@ avvolgerli in un percorso:
 - **OFFERTA** → la conversione **offerta→ordine** è già fatta
   (`crea_ordine_da_offerta`, `fn_offerta_righe_espanse`, prezzi negoziati
   preservati, **1:1** con UNIQUE parziale). Pratica `OFFERTA_*`: richiesta →
-  offerta → accettazione (handler `accetta_offerta`) → genera ordine. Nota XOR:
+  offerta → accettazione (per proiezione, §5.1) → genera ordine o contratto. Nota XOR:
   da un'offerta nascono **o** ordine **o** contratto, mai entrambi.
 - **CONTRATTO** → è la destinazione del **SERVIZIO_RICORRENTE** (modello: il
   ricorrente non sta nel preventivo, passa per offerta→contratto). Pratica
-  `CONTRATTO_*`: percorso di sottoscrizione/attivazione; l'handler attiva il
-  contratto e aggancia ROOT/COLLEGATO.
+  `CONTRATTO_*`: percorso di sottoscrizione/attivazione; il contratto lo attiva
+  l'operatore con «Emetti» (`fn_cambia_stato_contratto`), e il milestone segue il suo stato
+  ([brief GUIDA](brief-design-guida-rollout-multidominio.md) F3).
 - **ORDINE** → la conversione **preventivo→ordine** è già nel push natura (ramo
   MERCE). Una pratica `ORDINE_*` standalone (ordine non originato da preventivo)
   avrebbe un percorso più corto: inserimento → conferma → push a commessa/DDT.
@@ -315,10 +320,11 @@ avvolgerli in un percorso:
 
 ### 5.3 Generalizzazione necessaria (debito noto)
 
-Gli handler accetta/push oggi sono **per-pratica PREVENTIVI** (handoff 0617). Prima
-del secondo dominio conviene **estrarre il frammento condiviso** (risoluzione
-ROOT/sorgenti, aggancio `pratiche_sorgenti`, scrittura giornale `DOMINIO_*`) per
-non duplicarlo — è la "regola del 2" applicata agli handler.
+Corretto il 2026-12-29: gli handler accetta/push del preventivo non esistono più, quindi non c'è niente da
+generalizzare **prima** del secondo dominio. Resta `PostSmistamentoHandler`, che risolve il preventivo ROOT e aggancia
+l'ordine come `COLLEGATO`. Se il giro di OFFERTA ripete quel frammento, lo si **estrae nello stesso giro** (regola del
+2). Se l'aggancio lo scrive il DB, non serve: lo decide R3 del
+[brief GUIDA](brief-design-guida-rollout-multidominio.md) §7.
 
 ### 5.4 Direzione alternativa documentata
 
@@ -339,7 +345,7 @@ priorità di business: estensione **in profondità** (vendite: offerta/contratto
 1. **Chiudere lo smoke E2E** della base (UI pratiche + ordini conferma/push) — §2.
 2. ~~**Aggiornare i 2 doc** allo stato attuale~~ ✅ 2026-12-08: i documenti del dominio sono riuniti qui (§4); resta
    da portare nella guida le regole di anello3 (§4.3).
-3. **Generalizzare gli handler** accetta/push (§5.3) — prerequisito pulito al 2° dominio.
+3. **Decidere l'aggancio** del documento nato dall'offerta (§5.3; brief GUIDA §7, R3).
 4. **Predisporre la prima pratica nuova** (raccomandata: **OFFERTA**, perché la
    conversione a valle è già pronta) replicando il pattern §5.1.
 5. Valutare CONTRATTO e l'opportunità di una pratica ORDINE standalone (§5.2).
@@ -356,5 +362,5 @@ priorità di business: estensione **in profondità** (vendite: offerta/contratto
 
 ---
 
-*Gestione Pratiche — come procedere — ZeroERP (2026-06-20, rev. 2026-12-08). Documento vivo:
+*Gestione Pratiche — come procedere — ZeroERP (2026-06-20, rev. 2026-12-29). Documento vivo:
 aggiornare quando si chiude un'urgenza §2 o si avvia un nuovo dominio-pratica §5.*

@@ -1,6 +1,6 @@
 # Collaudo in-app · Magazzino: la merce entra, esce e rientra
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video del magazzino: si tiene aperto accanto
 > all'applicazione e si spunta, dall'alto in basso. Non è il piano: il *perché* sta
@@ -10,7 +10,7 @@
 >   [brief-db-magazzino-lotto-2-bis-be-fe.md](../work-done/2026/brief-db-magazzino-lotto-2-bis-be-fe.md)
 >   (R-1 … R-7);
 > - per la **Parte II** (bolla e reso, Lotti 3 e 3-bis) in
->   [piano-be-fe-magazzino-lotto-3.md](piano-be-fe-magazzino-lotto-3.md) (giri A1 … C2) e nei due
+>   [piano-be-fe-magazzino-lotto-3.md](../work-done/2026/piano-be-fe-magazzino-lotto-3.md) (giri A1 … C2) e nei due
 >   brief DB chiusi
 >   [brief-db-magazzino-lotto-3-scarico-da-ddt.md](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md)
 >   (D-L3-a … D-L3-k) e
@@ -28,8 +28,8 @@
 > monta i drawer**: la barra delle azioni di inventario e rettifica, le sezioni Prelievi e
 > Rientri, i motivi dei pulsanti e la tendina del magazzino reggono sui **nomi** dei campi. Un
 > nome sbagliato non fa fallire niente: lascia una sezione che non compare, o un pulsante
-> spento che sembra una regola. E il magazzino **non è mai stato aperto a video**: nessuna merce
-> è ancora entrata, uscita o rientrata da lì.
+> spento che sembra una regola. A video è passato il solo **trasferimento interno** (prova di Tid
+> del 2026-12-12): inventario, rettifica, bolla e reso non risultano ancora provati.
 >
 > **Un copione solo, in tre parti.** La Parte I carica la merce che la Parte II muove: si
 > eseguono in quest'ordine, sullo stesso dato. Se la Parte I non carica, **fermati lì**. La
@@ -456,7 +456,7 @@ col livello «tutto» sulle causali di magazzino.
 | **Motivi del reso** | Chiuso lato DB (`20261014-07` applicato e pgTAP verde): la «Conferma» porta `reasons` coi `valori`, come la «Emetti» della bolla. Si conferma a video al §11.3 e al §11.7. | [brief-db-reso-motivi-conferma-con-valori](../work-done/2026/brief-db-reso-motivi-conferma-con-valori.md) (archiviato, il collaudo è passato qui) |
 | ~~**Bolle senza merce**~~ | ✅ Superato il 2026-10-25. Il 28-09 il permesso all'emissione di una bolla che non muove merce lo controllava il backend. Ora lo chiede il verbo su ogni emissione (`fn_cambia_stato_ddt`, il passaggio con `emetti_ddt`): si prova al §14.1 | brief del Lotto 3, §9 (28-09); brief-modello-documento-vendita §7 |
 | **Merce presso terzi** | Conto visione, riparazione, conto lavoro non muovono (§7.8): decisione a sé | D-L3-g |
-| **Merce in viaggio** | Nessuna vista la mostra fra il §8.4 e il §8.6: nasce col suo lettore (P-13.2) | [piano §5](piano-be-fe-magazzino-lotto-3.md) |
+| **Merce in viaggio** | Nessuna vista la mostra fra il §8.4 e il §8.6: nasce col suo lettore (P-13.2) | [registro dei residui](registro-residui-aperti.md) |
 | **Seriali** | Nessuna schermata li crea. Il verbo `fn_aggiungi_asset` c'è dal 2026-11-22, ma nessuna rotta lo espone: il §0 passa dal building block in SQL | brief tutte-le-scritture-dal-verbo (chiuso), D-L2-l |
 | **Testata** | Fuori da bozza la testata (data, descrizione) **a DB** resta modificabile: è una scelta (Q-2). A video il form è in sola lettura | [piano del Lotto 2](../work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md) §10, Q-2 |
 | **Prontezza** | Il presidio `NESSUNO_MARCATO` non ha UI: suona nel digest settimanale finché nessun articolo è gestito a magazzino | [piano del Lotto 2](../work-done/2026/piano-be-fe-magazzino-lotto-2-motore.md) §6 |
@@ -480,3 +480,4 @@ Le righe fino al 2026-11-25 usano la numerazione del loro file d'origine (vedi l
 | **2026-12-11** | 🔄 **Parti I e II riallineate** ai giri 1-4 della revisione (su richiesta di Tid). **§0** lo schema delle date; **§1-§4, §6** un giorno per ogni documento; passi nuovi **1.10** (il giorno non è finito), **4.5** e **7.10** (il giorno è chiuso), **9.10** (la merce scaffale per scaffale), **12.6-12.8** (il beneficiario passa e consuma, la sola nota ferma tutti); **§12.4** con un altro cliente. **R5.2-R5.3** dopo la correzione del pannello. Numeri dei passi esistenti invariati. **Niente visto a video** |
 | **2026-12-12** | 🔄 **R4.10** dal giro 5 di `brief-db-revisione-magazzino`: «Annulla» sul reso con la merce ripartita è spento col motivo, non più rifiutato al clic. **Niente visto a video** |
 | **2026-12-12** | 🔄 Dal §16.13 di `brief-db-revisione-magazzino`: **1.5** «Annulla» assente da confermato, **1.10** e **4.5** si riapre prima di annullare (Q27); **R2.5 … R2.8** nuovi, il trasferimento da un magazzino a sé stesso (§16.9). **Niente visto a video** |
+| **2026-12-29** | 🔄 Il piano BE/FE dei Lotti 3 e 3-bis è archiviato: questo copione resta il solo documento aperto. Corretta la testata: il trasferimento interno è già passato a video il 2026-12-12. Passi invariati |

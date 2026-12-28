@@ -25,7 +25,7 @@ sono state prese il 2026-10-14 (§6), il codice è nel commit `5e8d5094d`.
   processo è `OK` e `da_guardare = false`.
 
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-10-14. **A chi:** Tid, poi il team DB.
-> **Origine:** **D15** di [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md),
+> **Origine:** **D15** di [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md),
 > emersa il 2026-09-22 chiudendo D14 ([brief della partita di merce](brief-db-partita-merce-per-documento.md)
 > §15). Nel registro D15 resta come voce che rimanda qui.
 > **Stato:** ✅ chiuso il 2026-10-15: applicato su dbdev, pgTAP verdi, job notturno provato.

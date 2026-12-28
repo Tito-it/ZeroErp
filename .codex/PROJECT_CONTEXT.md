@@ -175,8 +175,8 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
 - ⏳ **Magazzino, Lotti 1, 2, 3 e 3-bis** (il motore; la merce esce con la bolla e rientra col reso): DB e BE/FE
   fatti, i brief in `work-done/2026/`; API in `docs/it/backend/magazzino/manual/api_magazzino.md`. Restano il
   collaudo a video di Tid, `work-in-progress/collaudo-in-app-magazzino.md` (Parte I i Lotti 1-2, Parte II i Lotti 3
-  e 3-bis), e i residui di `work-in-progress/piano-be-fe-magazzino-lotto-3.md` §5 (la vista della merce in viaggio,
-  in pausa).
+  e 3-bis, Parte III il ritiro e le causali), e due voci del registro dei residui (la merce in viaggio, la merce
+  presso terzi).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
   (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
   `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); poi il building
@@ -323,6 +323,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`**: le assegnazioni esplicite `user_update = current_user`; i COMMENT storici delle viste ricreate dal blocco 2b
 - **L'unità catastale lasciata da un'istanza cancellata** [DB]
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
+- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`**: D7, i rossi noti dei pgTAP, i test da rileggere, i 37 che su un database vuoto saltano, due cancelli; D9, il guard per-figlia e la fase dei trigger; D11, due registri senza un verso e sette `W_` senza messaggio
+- **Residui di `work-done/2026/piano-be-fe-magazzino-lotto-3.md`**: la vista della merce in viaggio; la merce presso terzi
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`**: i due ripieghi del BE dopo la Q27; la prova a video del ritiro e del pannello; il pulsante «Registra» acceso su un seriale che l'operatore non vede
 - **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE]
 - **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su tre tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]

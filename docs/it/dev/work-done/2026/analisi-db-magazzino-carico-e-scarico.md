@@ -2382,7 +2382,7 @@ DOCUMENTO che lo causa e le decisioni di dominio.*
   [piano BE/FE del Lotto 2](piano-be-fe-magazzino-lotto-2-motore.md),
   [Lotto 3](brief-db-magazzino-lotto-3-scarico-da-ddt.md),
   [Lotto 3-bis](brief-db-magazzino-lotto-3-bis-carico-da-reso.md),
-  [piano BE/FE del Lotto 3](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md),
+  [piano BE/FE del Lotto 3](piano-be-fe-magazzino-lotto-3.md),
   [registro anello interno](brief-db-magazzino-registro-anello-interno.md),
   [sorgente documento e riga](brief-db-sorgente-documento-e-riga.md) (lotto M),
   [tutte le scritture dal verbo](brief-db-magazzino-tutte-le-scritture-dal-verbo.md),

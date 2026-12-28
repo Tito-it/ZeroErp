@@ -16,7 +16,7 @@
 > (`docs/it/dbzero/**`, prodotte da `scripts/gen_db_docs.py`) e i changeSet
 > Liquibase (`db/changelog/**`). Misure datate **2026-09-20**.
 >
-> **Perché esiste.** [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
+> **Perché esiste.** [migliorie-generali-da-test-valutazione.md](../work-done/2026/migliorie-generali-da-test-valutazione.md)
 > ha valutato lo strato DB sul **governo** (catalogo, policy, GRANT, fixture,
 > copertura dei test) e parte di quelle voci ha generato lavoro chiuso. Questa
 > guarda l'altra metà, che nessuno ha mai misurato: **la forma dei dati** —

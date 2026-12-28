@@ -11,7 +11,7 @@
 > **Chi scrive:** sessione DB (`dev/db-tid`), 2026-10-15. **A chi:** il team DB e Tid.
 > **Origine:** il debito residuo della chiusura di
 > [brief-db-ruoli-di-sistema](brief-db-ruoli-di-sistema.md) (§18, §19 e la tabella in testa).
-> Voce-rimando: D35 in [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> Voce-rimando: D35 in [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).
 > **Ricadute BE/FE:** nessuna.
 > **Stato:** ✅ chiuso il 2026-10-15 (proposta della parte 1 approvata da Tid lo stesso giorno).
 

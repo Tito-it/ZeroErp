@@ -4,11 +4,11 @@
 > possiamo lasciare così»). Chiuso **il giro 2**, non D7: il debito che resta —
 > **18 file rossi** del lotto 2 da guardare uno per uno, elencati in coda al §11
 > («Stato di chiusura») — torna nel documento principale,
-> [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md)
+> [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
 > §3 D7, e il registro `baseline-rossi-ci.tsv` (361) cala solo con la corsa CI.
 >
 > **Da leggere per primo: §3 — la forma, e perché non sta nella riga di contesto.**
-> Origine: [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md)
+> Origine: [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
 > §3 D7 («la ricetta per file»), figlio del brief madre
 > [brief-db-fixture-che-costruiscono-d7-d6-d4.md](brief-db-fixture-che-costruiscono-d7-d6-d4.md)
 > (giro 1, chiuso il 12-09) e della rev `20260920-01`, che ha insegnato alla riga

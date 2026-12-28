@@ -63,7 +63,7 @@ due mappe.
 > **Brief vicini verificati:** nessun brief aperto ha per tema gli oggetti di `documenti`.
 > [brief-db-stati-documento-dal-vocabolario](brief-db-stati-documento-dal-vocabolario.md) ha toccato le versioni dei
 > template il 2026-11-14 (stampabilità dalla validità, obsolete immutabili): è applicato, e le pagine descrivono lo
-> stato dopo quel giro. Nel [registro dei residui](registro-residui-aperti.md) stanno già quattro voci dello schema,
+> stato dopo quel giro. Nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) stanno già quattro voci dello schema,
 > che qui non si ricopiano (§3.5).
 
 ⚠️ Il DDL e il corpo di ogni oggetto si prendono dalla doc auto-generata (`docs/it/dbzero/documenti/…`), fresca al
@@ -1124,7 +1124,7 @@ delle fasi tardive); pagine `manual/` di `fn_pubblica_template_documento_version
   `guard_sorgente`, che rifiuta una riga che non è del documento; lo snapshot la confronta con lo stesso
   `IS DISTINCT FROM` di `generato_da_user_id`, provato); il DELETE di una bozza usata da una stampa (dal giro 4 una
   stampa nasce solo dalla versione in uso: il ramo resta per le stampe di prima).
-* **Fuori perimetro, segnalato:** `work-in-progress/migliorie-generali-da-test-valutazione.md` (§3 D7, riga 1 del
+* **Fuori perimetro, segnalato:** `work-done/2026/migliorie-generali-da-test-valutazione.md` (§3 D7, riga 1 del
   suo «Chi riparte») nomina `catalogo/test-comment-al-presente-catalogo-v1` come la regressione che tiene rossa la
   CI dall'11-11, con la causa «non letta». La causa la scrive la testata del `20261114-98` (un COMMENT di `80_data`
   che vinceva da zero), e il file non c'è più: il suo perimetro è nel presidio di `dbops`. Il documento è

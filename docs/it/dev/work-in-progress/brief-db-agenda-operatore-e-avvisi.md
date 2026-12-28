@@ -5,13 +5,13 @@
 > **Tipo:** brief di cantiere. Il modello sta nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1 e §10.6: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-28
+> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-29
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Ripartono: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda laterale e calendario; **il team DB**, con gli eventi (§9.4).
+**Ripartono: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda laterale e calendario; **il BE/FE**, con gli eventi (§10.5): il database è applicato.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -28,11 +28,11 @@
 | 5 | Tid | il collaudo a video, sul copione da spuntare | [copione](collaudo-in-app-agenda-operatore-e-calendario.md) | 4-ter |
 | 6 | ✅ | il calendario completo (giorno, settimana, mese) in una pagina sua: FE (2026-12-28) | §9.2-bis | — |
 | 6-bis | ✅ | `/verifica` di agenda laterale e calendario (2026-12-28): quattro difetti corretti | §9.5 | — |
-| 7 | DB | gli eventi dell'operatore: il modello | §9.4 | — |
-| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §9.4 | 6, 7 |
+| 7 | ✅ | gli eventi dell'operatore: il giro DB (`20261228-01` … `-11`), scritto, verificato e applicato coi pgTAP verdi (Tid, 2026-12-28) | §10 | — |
+| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §10.5 | — |
 
 **Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
-**Da committare:** il copione del collaudo. L'agenda laterale e il calendario (§9) sono nel commit `48d28e9801`.
+**Da committare:** solo l'aggiornamento di questa testata. Gli eventi, lato DB, sono nel commit `442df50c2`.
 
 **Brief vicini verificati (2026-12-27):**
 

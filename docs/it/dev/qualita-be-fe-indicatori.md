@@ -228,6 +228,6 @@ uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura prece
 Lo strato DB ha il suo documento gemello,
 [qualita-db-indicatori.md](qualita-db-indicatori.md) (dal 2026-10-23), con lo stesso formato e
 `scripts/indicatori-qualita-db.sh`; la sua lettura zero,
-[migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md),
-è ancora aperta. Un indicatore di confine vive in uno solo dei due. Il punto d'incontro è la
+[migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md),
+è archiviata dal 2026-12-29. Un indicatore di confine vive in uno solo dei due. Il punto d'incontro è la
 [mappa concentrica](../mappa-concentrica.md) §4 «La qualità si misura».

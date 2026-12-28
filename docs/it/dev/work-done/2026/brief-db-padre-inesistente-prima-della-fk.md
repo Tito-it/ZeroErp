@@ -49,7 +49,7 @@ brief. Applicato su dbdev lo stesso giorno, suite intera verde (Tid). **Committa
 >   **spento** che si ferma solo al COMMIT, perché il require ATTIVO è differito. È il gemello di questo sul momento
 >   (`BEFORE` contro differito), per un'altra regola (spento, non inesistente): l'analisi lo legge, e se le due cure
 >   sono la stessa forma lo dice a Tid.
-> * [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md) (D9): il costo dei trigger
+> * [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md) (D9): il costo dei trigger
 >   generici istanziati una volta per figlia. Un guard per FK ne aggiunge: l'analisi ne tiene conto.
 > * `listini-fornitori`, `analisi-ruolo-agente`: nominano il require ATTIVO come pattern, per altri temi.
 >

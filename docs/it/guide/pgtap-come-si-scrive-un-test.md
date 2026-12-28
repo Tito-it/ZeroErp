@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -109,6 +109,19 @@ test sul guard di perimetro con un emittente altrui lavora su una bolla senza
 conto: sull'ordine risponde prima il guard che lega emittente e conto.
 
 ### Il mondo si costruisce, non si cerca — e prima del contesto
+
+⛔ **Un test si costruisce sempre i suoi dati** (Tid, 2026-12-29). Non esistono «test di macchina»: nessun file
+dipende da una partita IVA, un cliente, un documento o un punto di fornitura che c'è solo su un certo database. Dal
+database si legge il solo catalogo di seed.
+
+`skip()` perché **mancano i dati** non è ammesso: su un database vuoto il file risulta verde senza aver provato
+niente. Resta per due casi, col motivo scritto:
+
+* manca un pezzo dell'**ambiente** (pgAgent, il canale `dblink`, un ruolo di sistema, una tabella di Django);
+* il **modello non ammette più** quel caso, e il controllo resta solo come difesa.
+
+Si verifica sullo scratch, che non ha dati di lavoro: `pg_prove -v` stampa ogni `# SKIP` col suo motivo, mentre la
+corsa normale li riassume soltanto.
 
 Su un database ricostruito dai changelog (la CI, un'installazione nuova) il
 **catalogo** c'è tutto e le **anagrafiche** sono a zero: nessun emittente,

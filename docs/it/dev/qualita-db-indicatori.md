@@ -1,6 +1,7 @@
 # Qualità del database — indicatori e lezioni
 
-> **Ultimo aggiornamento**: 26 dicembre 2026 — rilettura completa: gli indicatori di §2 e la
+> **Ultimo aggiornamento**: 29 dicembre 2026 — la lettura zero è archiviata e «che cosa non è un
+> difetto» passa qui (§4); i numeri restano quelli del 26-12. Quella rilettura è completa: gli indicatori di §2 e la
 > scorecard di §3 coi numeri del 26-12 (salgono Postura di sicurezza a 9,5 e Documentazione a 9).
 > Il repo è letto al commit `de01a6d45`. La precedente: 10-12.
 >
@@ -18,8 +19,9 @@
 > * [Trappole: cosa non fare](trappole.md) e [Ricette: dove intervenire](ricette-dove-intervenire.md)
 >   — il lato **costruire**: qui si legge se il lavoro sta peggiorando, lì come non sbagliarlo.
 > * Il gemello applicativo: [Qualità BE/FE — indicatori e lezioni](qualita-be-fe-indicatori.md).
-> * La **lettura zero**: [migliorie generali DB](work-in-progress/migliorie-generali-da-test-valutazione.md)
->   (08-09-2026 →, ancora aperta), con i difetti trovati e come si chiudono.
+> * La **lettura zero**: [migliorie generali DB](work-done/2026/migliorie-generali-da-test-valutazione.md)
+>   (08-09 → 29-12-2026, archiviata), con i difetti trovati e come si sono chiusi. Quelli aperti
+>   sono nel [registro dei residui](work-in-progress/registro-residui-aperti.md).
 
 ---
 
@@ -28,13 +30,14 @@
 Questo documento non serve a dare un voto al database: serve a **non dimenticare le lezioni**
 e a tenere d'occhio, nel tempo, i parametri che dicono se il lavoro sta peggiorando in silenzio.
 
-Ha tre parti:
+Ha quattro parti:
 
 1. **le lezioni** (§1), che non scadono;
 2. **gli indicatori** (§2): che cosa si legge, in che verso deve andare, chi lo presidia. I
    valori li stampa `scripts/indicatori-qualita-db.sh`, e il comando **è** la definizione
    dell'indicatore;
-3. **la scorecard pesata** (§3), riscritta a ogni rilettura.
+3. **la scorecard pesata** (§3), riscritta a ogni rilettura;
+4. **che cosa non è un difetto** (§4): le scelte che da fuori sembrano un errore.
 
 ⛔ **Regola zero** ([AGENTS.md](../../../.codex/AGENTS.md)): questi numeri **trovano gli errori,
 non disegnano il progetto**. Un indicatore che peggiora è una domanda («perché?»), mai il motivo
@@ -128,13 +131,13 @@ RLS su `anagrafiche.fornitori`). Il repo invece è quello del 26-12, senza quei 
 | Indicatore | Verso | Chi lo presidia | 26-12 |
 | --- | --- | --- | --- |
 | file pgTAP | colore | la suite in `ci-validate` | 1.345 (1.243) |
-| rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 14 a registro (3 `ERRORE_FIXTURE`, 11 `ASSERZIONE`). ⚠️ La corsa `52018192146` del 26-12 ne misura **12** su 1.345: nessuna regressione, due rientrati ancora da togliere (`anagrafiche/test-identita-digitali-guard-coerenza`, `vendite/test-snapshot-indirizzi-fattura-v1`) |
+| rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 14 a registro (3 `ERRORE_FIXTURE`, 11 `ASSERZIONE`). ⚠️ La corsa `52018192146` del 26-12 ne misura **12** su 1.345: nessuna regressione, due rientrati (`anagrafiche/test-identita-digitali-guard-coerenza`, `vendite/test-snapshot-indirizzi-fattura-v1`), tolti il 29-12: 12 a registro |
 | ultimo commit del registro della CI | non più vecchio dell'ultima corsa CI | ⚠️ nessun presidio | 09-12: **più vecchio** dell'ultima corsa, che ha due rientrati. La suite è verde in ogni corsa in cui è girata dal 22-12. ⚠️ Nel periodo 11–26 dicembre le corse di `Tito-dev` sono 114 rosse su 139: 48 per i test Django, 31 per il pre-commit, 7 per il cancello B-7, 3 per la sola suite pgTAP, le altre per migrate, driver, mypy e forme |
 | rossi noti sullo scratch (`baseline-rossi-scratch.tsv`) | ↓ | `scripts/ci-local.sh` su `zeroerp_ruoli` | 11 (1 `ERRORE_FIXTURE` / 10 `ASSERZIONE`) (12) |
 | rossi noti in sviluppo (`baseline-rossi.tsv`) | ↓ fino a 0 | la corsa su dbdev | 2 (1 / 1) |
 | soglia dei `throws_ok` senza discriminante | ↓, a cricchetto | `guardrail_pgtap_preambolo.py` | 93: ferma |
 | file con `pgtap-runner: owner` | si **legge**: ogni motivo dev'essere ancora vero | il motivo scritto nel file | 276 (261): il 20,5% della suite (21,0%). Dei 108 file nuovi 13 sono `owner`, il 12%: al 10-12 erano il 30% |
-| file con uno `skip()` | si **legge**: su un DB vuoto contano verdi | — | 129 (128) |
+| file con uno `skip()` | si **legge**: su un DB vuoto contano verdi | — | 129 (128). Il 29-12, lanciati sullo scratch senza dati, **37** saltano 128 asserzioni perché i dati mancano |
 | file con l'utente `'1'` fisso | = 0 | — ⚠️ nessun presidio | 0 |
 | schemi senza nessun file pgTAP | colore: dice dove il comportamento non è ancora scritto | — | nessuno; `acquisti` resta a un file solo |
 
@@ -174,7 +177,7 @@ I messaggi per lingua li legge il gemello BE/FE: un numero, una sede.
 | --- | --- | --- | --- |
 | codici nominabili dal DB (`vw_codici_errore_da_dichiarare`) — ⛔ **misura, non debito** | colore: cresce col dominio | — (il debito è `codici_errore_senza_policy`, a **0**, presidiato da `test_error_codes_db_policy_guardrail`) | 1.104 (995) |
 | FK da decidere, o decise e non applicate | ↓ | `vw_fk_da_decidere` (dal 9-11: la vista di prima, `vw_fk_con_indice_missing_policy`, contava le FK già coperte ed è ritirata) | 509 (513): scende di poco, ancora senza un verso |
-| indici ridondanti per prefisso | = 0 | `vw_indici_ridondanti_prefisso` (⚠️ coda di lavoro, nessun pgTAP la tiene a zero) | 1 (1): lo stesso, `ix_vendite_preventivi_righe_preventivo_id` |
+| indici ridondanti per prefisso | = 0 | `vw_indici_ridondanti_prefisso` (⚠️ coda di lavoro, nessun pgTAP la tiene a zero) | 1 (1): lo stesso, `ix_vendite_preventivi_righe_preventivo_id`. Tolto da `20261228-12`, applicato il 29-12: 0 |
 | processi che bypassano la RLS | = 0 | `vw_processi_che_bypassano` | 0 |
 | tabelle con RLS / con `FORCE` | `FORCE` = 0 (invariante dell'owner, Q-3) | presidio di postura (D17) | 199 / 0 (187 / 0); `acquisti` resta a 0 tabelle su 9 |
 | trigger / con la fase nel nome / dai due guard per-figlia | la fase ↑; il per-figlia è colore (D9) | — | 3.547 / 2.709 / 941 (3.454 / 2.627 / 927): la fase resta al 76% |
@@ -195,8 +198,8 @@ I messaggi per lingua li legge il gemello BE/FE: un numero, una sede.
 ## 3. La scorecard pesata — rilettura del 2026-12-26
 
 Il **peso** è la conseguenza di un difetto nell'area. Un voto che si muove dice il suo perché;
-uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura precedente (10-12). Il
-dettaglio di ogni voto sta nella lettura zero, §5.
+uno fermo dice che cosa lo tiene fermo. «Era» è il voto della rilettura precedente (10-12). Le
+sigle D1 … D36 sono i difetti della lettura zero.
 
 | Area | Peso | Voto | Era | Che cosa lo tiene dov'è |
 | --- | --- | --- | --- | --- |
@@ -215,7 +218,35 @@ dettaglio di ogni voto sta nella lettura zero, §5.
 
 ---
 
-## 4. Quando e come si rilegge
+## 4. Che cosa non è un difetto
+
+* ⛔ **`contabilita` vuoto.** Fuori perimetro per decisione: se servirà, sarà un
+  aggancio a una contabilità esterna, con la forma dettata dal sistema di
+  destinazione. Zero test su zero oggetti non è un gap.
+* ⛔ **Un dominio modellato che aspetta il suo turno** (`acquisti`, e
+  `magazzino` prima dei suoi lotti). Il progetto è nato DB-first per scelta
+  (Tid, chiarita il 2026-10-04): un anno sul solo DB per fissare nomi,
+  trigger e regole, e poi BE e FE. Proprio l'assenza di consumatori ha reso
+  economici i refactor pesanti — rinomine di colonne, la ripartenza in
+  `migrations_v2` — che con BE e FE già scritti molti non si sarebbero fatti.
+  L'ordine di costruzione non si vota (§3); il difetto, se c'è, è una decisione
+  di `vendite` non riportata su `acquisti` (D8).
+* ⛔ **Il numero di trigger per tabella, di per sé.** È la conseguenza del numero
+  di figlie. Il difetto è la *forma* del pattern (D9), non il conteggio.
+* ⚠️ **Il mix `VARCHAR + CHECK` vs tabella-lookup.** Febbraio chiedeva una guida:
+  il criterio è oggi scritto in `linee-guida-sql.md` §«esiste già una chiave
+  stabile per-design?» e in memoria (JSONB vs tabella-vocabolario). Voce chiusa.
+* ⚠️ **`relforcerowsecurity = false` ovunque.** È corretto: l'owner deve poter
+  fare manutenzione. Il pgTAP che deve esercitare le policy accende `FORCE` da
+  sé. Non confondere questo con le policy inerti (D4), che sono tutt'altro.
+* ⚠️ **Il `makefile` locale usa `--contexts="!test AND !provision"`** e quindi
+  carica anche `dati_macchina`, mentre la CI usa
+  `--contexts="!provision and !dati_macchina"`. È **voluto**: sul DB di sviluppo i
+  dati di macchina servono.
+
+---
+
+## 5. Quando e come si rilegge
 
 * **Quando**: alla chiusura di un cantiere DB grosso, dopo una corsa CI che tocca `db/`, o
   quando un indicatore si muove senza che nessuno sappia perché. Non a calendario: una
@@ -228,12 +259,12 @@ dettaglio di ogni voto sta nella lettura zero, §5.
 * ⛔ **Un indicatore del catalogo** legge struttura o un registro di presidio, mai le righe di
   lavoro: «quante fatture ci sono» non è qualità.
 * ⭐ Un difetto trovato rileggendo **non si scrive qui**: va nel brief del suo tema (regola «un
-  tema, un brief», [AGENTS.md](../../../.codex/AGENTS.md)) o, finché è aperta, nella lettura
-  zero. Qui pesa solo sul voto.
+  tema, un brief», [AGENTS.md](../../../.codex/AGENTS.md)) o nel
+  [registro dei residui](work-in-progress/registro-residui-aperti.md). Qui pesa solo sul voto.
 
 ---
 
-## 5. Il lato applicativo
+## 6. Il lato applicativo
 
 Backend e frontend hanno il loro documento gemello,
 [qualita-be-fe-indicatori.md](qualita-be-fe-indicatori.md), con lo stesso formato. Un indicatore

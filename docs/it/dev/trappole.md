@@ -75,7 +75,7 @@ da `script.fn_porta_manutenzione_aperta`. La ricetta è in
 [Permessi e autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) §7.4, «Le porte».
 ✅ Dal 2026-11-27 nessuna porta si apre più con la sola GUC, salvo le due eccezioni che §7.4
 dichiara (D17 Q-2 della
-[valutazione DB](/dev/work-in-progress/migliorie-generali-da-test-valutazione), chiusa).
+[valutazione DB](/dev/work-done/2026/migliorie-generali-da-test-valutazione), chiusa).
 
 ### Non contare su `UPDATE OF colonna` per dire «quando la colonna cambia»
 

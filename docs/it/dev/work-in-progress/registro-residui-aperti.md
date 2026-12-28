@@ -12,6 +12,13 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-29, dopo (chiusa `migliorie-generali-da-test-valutazione`: passano qui D7, D9 e D11; lo stesso giorno si
+> chiudono l'apply di `20261228-12` e il ramo «ultimo SUPER_ADMIN», e Tid decide che nessun test dipende dai dati di
+> una macchina, nell'archivio).
+>
+> Ultima revisione: 2026-12-29 (chiuso `piano-be-fe-magazzino-lotto-3`: passano qui la vista della merce in viaggio e la
+> merce presso terzi).
+>
 > Ultima revisione: 2026-12-27, sera (chiuso `brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore`: passa qui
 > l'indirizzo del cliente nella ricerca universale).
 >
@@ -95,6 +102,57 @@
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
   I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
   2026-12-14 (archivio del registro).
+- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`** (dalla chiusura, 2026-12-29, §3 e §6). D8 sta nel brief delle tabelle di
+  `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
+  - **D7, i rossi noti dei pgTAP**: i 12 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e i 2 di
+    sviluppo (`baseline-rossi.tsv`). Da guardare con loro: in `vw-af-merce-per-riga` le asserzioni filtrano per id di
+    riga sintetici senza il documento del test; il test 3 di `trgfn-preventivi-default-emittente` non distingue «non
+    sovrascrive». Team DB;
+  - **D7, i test da rileggere o migrare**: i 276 file `pgtap-runner: owner` (il motivo scritto è ancora vero?), le copie a
+    mano di ordine, preventivo, commessa e attività al posto dei builder. Team DB;
+  - **D7, due cancelli da disegnare**: un pgTAP che pesca con `LIMIT 1` senza un builder è rosso, con una soglia che
+    cala; la finestra differita dopo la riga di contesto (il censimento del 21-09 dava 7 falsi positivi su 9). Il
+    cancello dichiara le scritture che non vede. Tid, poi team DB;
+  - **D7, i test verdi che su un database vuoto saltano**: 37 file, 128 asserzioni, misurati il 2026-12-29 sullo scratch
+    senza dati. Cercano clienti, commesse, lotti, fatture o righe invece di costruirli: 34 risultano verdi senza aver
+    provato quei casi, 3 sono già fra i rossi noti della CI. Si riscrivono coi builder (regola di Tid del 2026-12-29, guida
+    `docs/it/guide/pgtap-come-si-scrive-un-test.md`), a partire da chi salta tutto o quasi. Team DB. Fra parentesi, le
+    asserzioni saltate sul totale:
+    `anagrafiche/test-emittente-denominazione-da-soggetto-v1` (1/14), `anagrafiche/test-emittenti-fiscali` (5/15),
+    `anagrafiche/test-sync-auth-user-is-active-multi-role` (7/11),
+    `config/test-fn-get-parameter-full-categoria-cliente-v1` (2/10), `dbops/test-coda-archiviazione` (2/18),
+    `dbops/test-vw-fatture-stampa-coda-da-guardare` (6/6), `pratiche/test-coda-esclude-pratiche-terminali` (2/5),
+    `pratiche/test-lista-pratiche-contesto` (1/8), `script/test-componenti-helpers-v1` (3/12),
+    `script/test-fn-audit-summary` (1/7), `script/test-fn-get-uo-id-for-user` (2/7),
+    `script/test-guard-emittente-senza-utente` (1/10), `shop/test-canale-origine-immutable` (4/5),
+    `vendite/offerte_commerciali/test_offerte_eccezioni_qta_from_operativa` (1/13),
+    `vendite/test-af-emit-batch-marchio-v1` (6/8), `vendite/test-available-actions-lotto-v1` (7/16),
+    `vendite/test-bozza-non-operativa-e-preview-contratto-v1` (6/8), `vendite/test-colonne-lineage-liste-v1` (1/47),
+    `vendite/test-contratti-righe-componenti-v1` (7/37), `vendite/test-contratti-righe-guard-pending-v1` (5/8),
+    `vendite/test-ddt-righe-componenti-v1` (4/31), `vendite/test-documento-lineage-seminata-v1` (1/22),
+    `vendite/test-documento-lineage-v1` (3/48), `vendite/test-elimina-fattura-da-lotto-v1` (7/12),
+    `vendite/test-event-log-append-only` (5/5), `vendite/test-event-log-deriva-scope` (4/8),
+    `vendite/test-event-log-function-v1` (6/8), `vendite/test-fn-contratto-righe-preview-nuovi-campi-v1` (6/8),
+    `vendite/test-fn-init-componenti-jsonb-override-v1` (2/5), `vendite/test-fn-prepare-sdi-payload-v1` (4/10),
+    `vendite/test-guard-esclusione-figlio-bundle-v1` (3/5), `vendite/test-indirizzi-documenti-simmetria-v1` (2/14),
+    `vendite/test-offerta-righe-espanse` (1/10), `vendite/test-ordini-righe-componenti-v1` (4/31),
+    `vendite/test-ponte-riconsegna-copre-riga-v1` (1/2), `vendite/test-preventivi-righe-componenti-v1` (2/30),
+    `vendite/test-registro-documento-previsto-v1` (3/11);
+  - **D9, il guard per-figlia**: valutare una primitiva unica che ricava le figlie da `pg_constraint` al posto di un
+    trigger per figlia, partendo da `catalogo.articoli` (56 trigger). Team DB;
+  - **D9-bis, la fase nel nome dei trigger** (`_a10_`, `_z90_`): manca sul 24%, dove l'ordine di scatto lo decide
+    l'alfabeto. Si aggiunge, o si dichiara che lì l'ordine è indifferente. Team DB;
+  - **D11, due registri senza un verso**: i `throws_ok` senza discriminante (93) e le FK da decidere (509). Si dice chi
+    li abbassa e di quanto, o si dichiarano congelati col motivo. Team DB;
+  - **D11-bis, i sette codici `W_` senza messaggio**: si scrive nel CSV dei messaggi, o si dichiara nel `note` che
+    nessun operatore li vede. Team DB.
+- **Residui di `work-done/2026/piano-be-fe-magazzino-lotto-3.md`** (dalla chiusura, 2026-12-29, §5), nessuno bloccante:
+  - **la vista della merce in viaggio** (P-13.2 di `work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md`): fra
+    l'emissione e la consegna di una bolla di trasferimento la merce non è in nessuna giacenza, e nessuna schermata la
+    mostra. È una vista di lettura (i `transfer_uid` con la sola uscita), non un presidio: la merce in viaggio è
+    normale. In pausa, nasce col suo lettore. Team DB, poi BE/FE;
+  - **la merce presso terzi** (D-L3-g dello stesso brief): conto visione, riparazione e conto lavoro si emettono senza
+    muovere merce, quindi il registro non dice che è fuori. È una decisione a sé. Di Tid.
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`** (dalla chiusura, 2026-12-13, §19), nessuno bloccante:
   - **i due ripieghi del BE dopo la Q27**: in `backend/apps/core/services/error_messages_fallback.py` le soluzioni di
     `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` ed `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` dicono ancora «annullare il
