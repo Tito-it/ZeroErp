@@ -80,6 +80,10 @@ Restituisce l'elenco paginato dei soggetti con ricerca full-text e filtro per ti
 }
 ```
 
+**`ruoli`** porta i soli ruoli che chi chiama vede: il cliente, il fornitore e il reseller di un'azienda fuori dal suo
+perimetro non ci sono. Gli altri ruoli si vedono da ogni azienda. La stessa regola vale per il dettaglio (§3), per
+l'export e per la lista dei ruoli (§9.1).
+
 **Il soggetto senza natura** è in elenco, con `tipo_descrizione`, `tipo_soggetto_dettaglio_id` e
 `natura_soggetto` a `null`: va visto per completarlo, perché finché la natura manca non riceve ruoli
 (`E_RUOLO_NATURA_TIPO_DET_NULL`). Non c'è invece il soggetto di un processo automatico, cioè chi **non ha
@@ -257,7 +261,7 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 ## 3. Dettaglio soggetto
 
 Restituisce il soggetto completo con contatti, indirizzi, ruoli, dati societari,
-conti bancari e titoli IVA (tutti, senza paginazione). I ruoli CL sono filtrati per
+conti bancari e titoli IVA (tutti, senza paginazione). I ruoli CL, FO e RE sono filtrati per
 scope emittente dell'operatore. `contatti`, `indirizzi` e `conti_bancari` escono **vuoti**
 (`[]`) se chi legge ha quell'oggetto `BLOCCATO`: un elenco vuoto non vuol dire che non ce ne sono.
 
@@ -969,7 +973,8 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" \
 
 ### 9.1 Lista ruoli
 
-Restituisce i ruoli assegnati al soggetto (es. Cliente, Fornitore, Vettore).
+Restituisce i ruoli assegnati al soggetto (es. Cliente, Fornitore, Vettore) che chi chiama vede: il cliente, il
+fornitore e il reseller di un'azienda fuori dal suo perimetro non ci sono.
 
 | | |
 |---|---|

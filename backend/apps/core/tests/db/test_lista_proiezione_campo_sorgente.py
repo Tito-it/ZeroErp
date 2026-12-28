@@ -581,7 +581,8 @@ _ESERCIZI: dict[str, Esercizio] = {
         chiama=lambda ob, od: _r(
             "apps.pratiche.db.pratiche_repository", "PraticheRepository"
         ).list_pratiche(
-            emittente_fiscale_id=_ID_FINTO, limit=1, offset=0, **_ordine(ob, od)
+            emittente_fiscale_id=_ID_FINTO, auth_user_id=_UTENTE_FINTO,
+            limit=1, offset=0, **_ordine(ob, od),
         ),
     ),
     # ---------- core / tracciamento ----------
@@ -824,7 +825,8 @@ _ESERCIZI: dict[str, Esercizio] = {
         chiama=lambda ob, od: _r(
             "apps.pratiche.db.pratiche_repository", "PraticheRepository"
         ).list_pratiche(
-            emittente_fiscale_id=_ID_FINTO, limit=1, offset=0, **_ordine(ob, od)
+            emittente_fiscale_id=_ID_FINTO, auth_user_id=_UTENTE_FINTO,
+            limit=1, offset=0, **_ordine(ob, od),
         ),
     ),
     "vendite.fatture_stampa_coda": Esercizio(

@@ -436,6 +436,9 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "home": {
+      "agenda": "Agenda"
+    },
     "portale": {
       "home": "Home",
       "profile": "Il mio profilo"
@@ -740,6 +743,7 @@
       "prefisso": "Prefisso",
       "primo_offset_giorni": "Primo offset (giorni)",
       "privato_ammesso": "Ammesso per un privato",
+      "profilo_richiesto": "Profilo richiesto",
       "rea_policy": "Regola REA",
       "regole_match": "Regole di abbinamento (JSON)",
       "riapre_residuo": "Riapre il residuo",
@@ -753,6 +757,7 @@
       "ripartizione": "Ripartizione",
       "ripetibilita": "Ripetibilità",
       "rifiuto": "Stato di rifiuto",
+      "riservata": "Riservata a chi la apre e agli amministratori",
       "scadenza": "Stato di scadenza",
       "schema_db": "Schema DB",
       "schema_tabella": "Schema tabella",
@@ -1186,6 +1191,7 @@
     "open_detail_short": "Apri",
     "col_actions": "Azioni",
     "detail_code": "Codice",
+    "detail_company": "Azienda",
     "detail_instance": "Istanza",
     "detail_utility": "Utility",
     "detail_address": "Indirizzo",
@@ -6661,6 +6667,8 @@
       "tab_asset": "Asset documentali"
     },
     "tipi_entita": {
+      "psp": "PSP",
+      "istanza_utility": "Istanza di servizio",
       "fattura": "Fattura",
       "commessa": "Commessa",
       "lotto": "Lotto",
@@ -6783,8 +6791,14 @@
     "hint_browser_default": "Il file verra' salvato nella cartella download del browser. Per cambiare la posizione abilita \"Chiedi sempre dove salvare ogni file\" nelle impostazioni del browser."
   },
   "anagrafiche": {
+    "nascita": {
+      "recapiti_comuni": "Il soggetto ha già questo ruolo: gli indirizzi sono comuni a tutte le aziende e restano quelli. Si modificano dalla scheda dopo il salvataggio, e la modifica vale per tutte."
+    },
     "clienti": {
       "banner_emittente_corrente": "Il nuovo cliente verra' associato all'emittente fiscale {nome}.",
+      "altre_forniture_avviso": "Il soggetto è già cliente di questa azienda: {forniture}. L'indirizzo che scrivi qui per chi vale?",
+      "indirizzo_solo_questa": "Solo per questa fornitura",
+      "indirizzo_tutte": "Per tutte le sue forniture con questa azienda, comprese quelle elencate",
       "banner_scegli_emittente": "Per creare un cliente scegli prima, in alto, l'emittente fiscale su cui lavorare: con «Tutti gli emittenti» non si sa a quale associarlo.",
       "search_placeholder": "Cerca per nome, CF, codice...",
       "filtro_utility": "Utility",
@@ -6865,6 +6879,7 @@
       "placeholder_codice": "Inserire codice fornitore",
       "col_ragione_sociale": "Ragione Sociale",
       "col_id_fiscale": "Id. Fiscale",
+      "col_emittente_fiscale": "Azienda",
       "col_modalita_pagamento": "Mod. Pagamento",
       "col_stato": "Stato",
       "col_attivo": "Attivo",
@@ -7399,6 +7414,101 @@
     }
   },
   "core": {
+    "agenda": {
+      "titolo": "La tua agenda",
+      "titolo_reparto": "L'agenda del reparto",
+      "scegli_vista": "Di chi è l'agenda",
+      "viste": {
+        "PERSONALE": "Personale",
+        "REPARTO": "Tutto il reparto"
+      },
+      "tipi": {
+        "ATTIVITA": "Attività",
+        "PRATICA": "Pratica",
+        "RICHIESTA_DA_CHIUDERE": "Richiesta da chiudere",
+        "RICHIESTA_INVIATA": "Richiesta inviata",
+        "RISPOSTA_DA_LEGGERE": "Risposta"
+      },
+      "fasce": {
+        "RISPOSTA": "Risposte da leggere",
+        "SCADUTA": "Scadute",
+        "OGGI": "Oggi",
+        "PRESTO": "Entro 1 giorno | Entro {n} giorni",
+        "PROSSIMA": "Entro 1 giorno | Entro {n} giorni",
+        "OLTRE": "Più avanti",
+        "SENZA_DATA": "Senza data",
+        "IN_ATTESA": "In attesa di risposta",
+        "SOSPESA": "Sospese"
+      },
+      "scadenza": "Scadenza {data}",
+      "in_ritardo": "1 giorno di ritardo | {n} giorni di ritardo",
+      "non_assegnata": "Non assegnata",
+      "apri_pratica": "Apri la pratica {codice}",
+      "da_prendere": "1 attività da prendere | {n} attività da prendere",
+      "vuota": "Non hai niente in agenda.",
+      "vuota_reparto": "Il reparto non ha niente in agenda.",
+      "errore_lettura": "Non è stato possibile leggere l'agenda: ciò che vedi può non essere aggiornato.",
+      "mostra_altre": "Mostra altre",
+      "oltre_il_tetto": "Un'altra voce non è mostrata. | Altre {n} voci non sono mostrate.",
+      "chiudi": "Chiudi l'agenda",
+      "apri_coi_numeri": "Apri l'agenda: {scadute} scadute, {oggi} per oggi",
+      "giorno_vuoto": "Niente in scadenza in questo giorno.",
+      "n_scadenze": "nessuna scadenza | 1 scadenza | {n} scadenze",
+      "settimana_precedente": "Settimana precedente",
+      "settimana_successiva": "Settimana successiva",
+      "settimana_tagliata": "In questa settimana un'altra voce non è mostrata. | In questa settimana altre {n} voci non sono mostrate.",
+      "calendario": {
+        "apri": "Apri il calendario",
+        "scegli_modo": "Quanto mostra il calendario",
+        "modi": {
+          "GIORNO": "Giorno",
+          "SETTIMANA": "Settimana",
+          "MESE": "Mese"
+        },
+        "precedente": "Periodo precedente",
+        "successivo": "Periodo successivo",
+        "altre": "un'altra | altre {n}",
+        "senza_data": "Una voce senza data non è nel calendario: è nel pannello dell'agenda. | {n} voci senza data non sono nel calendario: sono nel pannello dell'agenda."
+      }
+    },
+    "richiesta_amministratore": {
+      "chiedi": "Chiedi all'amministratore",
+      "spiegazione": "La richiesta arriva agli amministratori con l'oggetto su cui sei stato fermato. La risposta la trovi nella tua agenda.",
+      "nota": "Che cosa ti serve",
+      "nota_aiuto": "Scrivi la modifica che volevi fare e perché.",
+      "scadenza": "Entro quando",
+      "scadenza_aiuto": "Senza una data, la richiesta scade oggi.",
+      "invia": "Invia la richiesta",
+      "inviata": "Richiesta inviata all'amministratore.",
+      "gia_aperta": "Avevi già una richiesta aperta per lo stesso motivo: è quella, in attesa di risposta.",
+      "in_attesa": "In attesa",
+      "in_carico": "In carico",
+      "sospesa": "Sospesa",
+      "da_chi": "{chi}, per {azienda}",
+      "entro": "Entro il {data}",
+      "prendi": "Prendi in carico",
+      "presa": "Richiesta presa in carico.",
+      "rispondi": "Rispondi",
+      "risposta": "Risposta",
+      "risposta_inviata": "Risposta inviata.",
+      "esito": "Esito",
+      "esiti": {
+        "ESEGUITA": "Eseguita",
+        "SBLOCCATA": "Sbloccata",
+        "RIFIUTATA": "Rifiutata"
+      },
+      "esiti_aiuto": {
+        "ESEGUITA": "Hai fatto tu la modifica.",
+        "SBLOCCATA": "Hai tolto ciò che la fermava: chi ha chiesto può riprovare.",
+        "RIFIUTATA": "La modifica non si fa."
+      },
+      "avviso_altre_aziende": "La risposta la legge chi ha chiesto: non nominare altre aziende.",
+      "passa_azienda": "Passa a {nome}",
+      "segna_letta": "Segna come letta",
+      "ritira": "Ritira la richiesta",
+      "ritira_conferma": "La richiesta viene annullata. Potrai mandarne un'altra.",
+      "ritirata": "Richiesta ritirata."
+    },
     "documento_drawer": {
       "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."
     },

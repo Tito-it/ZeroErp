@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_segment_key_sorgente.md" %}
 # ⚙️ Funzione `fn_segment_key_sorgente`
 
 ```sql

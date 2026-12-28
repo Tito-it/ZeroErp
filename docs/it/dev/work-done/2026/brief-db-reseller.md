@@ -7,7 +7,9 @@
 reseller (§6.6.13): applicato da Tid lo stesso giorno, test verdi, doc auto-generata rigenerata.
 
 **Il residuo:** fornitore, venditore e distributore per azienda (D-R-27, D-R-28) passano a
-[brief-db-fornitore-venditore-distributore-per-azienda](../../work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md), aperto, non iniziato.
+due brief (divisi da Tid il 2026-12-27; il primo è chiuso lo stesso giorno):
+[brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md) e
+[brief-db-venditore-distributore-per-azienda](../../work-in-progress/brief-db-venditore-distributore-per-azienda.md).
 
 *Prima, 2026-12-21:* **ripartiva Tid**, con la PR da `dev/backend-tid` del giro BE/FE di §6.6.12 (la lista dei soggetti, passo 5-novies: fatta, provata e committata il 2026-12-21). Poi la sessione DB con l'archiviazione (passo 8), che vuole la suite intera.
 *Prima, 2026-12-21:* **ripartiva il team BE/FE**, dopo la PR di Tid verso `Tito-dev`, con la lista dei soggetti (passo 5-novies; la richiesta in §6.6.10 e, corretta, in fondo a §6.6.11). Poi l'archiviazione (passo 8). Il giro DB `20261221-25` … `-27` coi CSV è applicato il 2026-12-21: pgTAP verdi, doc auto-generata rigenerata, committato su `dev/db-tid`. Il giro BE/FE di §6.6.9 è committato e mergiato (`39a9ac8cf`, PR #523).

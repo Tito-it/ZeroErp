@@ -31,6 +31,7 @@ vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false
 vi.mock('./useNotify', () => ({ useNotify: () => notifiche }))
 vi.mock('../bersagli', () => ({ estraiBersagli: () => [] }))
 vi.mock('../bersaglioGesto', () => ({ azioniDaBersagli: () => [] }))
+vi.mock('../richiestaAmministratore', () => ({ azioniRichiestaAmministratore: () => [] }))
 
 const { useForzaturaConfermata, CONFERMA_E_RIPETI } = await import('./useForzaturaConfermata')
 

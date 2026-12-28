@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Building block: lo stato di ogni ruolo di anagrafiche.soggetti_ruoli, una riga per ruolo. Il ruolo non ha un suo attivo: l'acceso sta nella sua specializzazione (fornitori, gestori, emittenti_fiscali, resellers, vettori, psp, risorse_umane; la mappa per codice_interno sta nella vista). Il reseller ha una riga per azienda sullo stesso ruolo: il ruolo e' acceso se una delle sue righe lo e', e ritirato se lo sono tutte le accese. Il soggetto non entra: un ruolo nasce su un soggetto acceso e un soggetto con ruoli non si spegne. Colonne: specializzazione (schema.tabella attesa per il tipo, NULL se il tipo non ne ha: VE, DI, PROC_AUTO, e CL e BANK_B, che hanno piu' righe per ruolo e lo stato sulla riga), attivo (NULL se la riga della specializzazione manca; il gestore, che non ha interruttore, e' acceso se la riga c'e'), obsoleto_dal (il ritiro, dove la specializzazione lo ha: l'emittente e il reseller). acceso = il tipo non ha specializzazione, oppure una sua riga c'e' ed e' accesa. ritirato = script.fn_e_obsoleto(obsoleto_dal). utilizzabile = acceso e non ritirato: il ruolo si sceglie per il nuovo. security_invoker: chi e' filtrato dalla row level security del reseller vede lo stato del ruolo nelle righe della sua azienda; i guard che devono vederle tutte la leggono da SECURITY DEFINER (anagrafiche.trgfn_soggetti_guard_ruoli_accesi). La leggono i picker dei ruoli, quel guard e anagrafiche.trgfn_conti_legami_guard_ruolo_acceso. Presidio: db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql.
+> Building block: lo stato di ogni ruolo di anagrafiche.soggetti_ruoli, una riga per ruolo. Il ruolo non ha un suo attivo: l'acceso sta nella sua specializzazione (fornitori, gestori, emittenti_fiscali, resellers, vettori, psp, risorse_umane; la mappa per codice_interno sta nella vista). Il fornitore e il reseller hanno una riga per azienda sullo stesso ruolo: il ruolo e' acceso se una delle sue righe lo e'; quello del reseller e' ritirato se lo sono tutte le accese. Il soggetto non entra: un ruolo nasce su un soggetto acceso e un soggetto con ruoli non si spegne. Colonne: specializzazione (schema.tabella attesa per il tipo, NULL se il tipo non ne ha: VE, DI, PROC_AUTO, e CL e BANK_B, che hanno piu' righe per ruolo e lo stato sulla riga), attivo (NULL se la riga della specializzazione manca; il gestore, che non ha interruttore, e' acceso se la riga c'e'), obsoleto_dal (il ritiro, dove la specializzazione lo ha: l'emittente e il reseller). acceso = il tipo non ha specializzazione, oppure una sua riga c'e' ed e' accesa. ritirato = script.fn_e_obsoleto(obsoleto_dal). utilizzabile = acceso e non ritirato: il ruolo si sceglie per il nuovo. security_invoker: chi e' filtrato dalla row level security del fornitore e del reseller vede lo stato del ruolo nelle righe della sua azienda; i guard che devono vederle tutte la leggono da SECURITY DEFINER (anagrafiche.trgfn_soggetti_guard_ruoli_accesi). La leggono i picker dei ruoli, quel guard e anagrafiche.trgfn_conti_legami_guard_ruolo_acceso. Presidio: db/pgtap/anagrafiche/test-ruolo-acceso-v1.sql.
 
 > 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
 
@@ -18,9 +18,10 @@ WITH specializzazioni(codice_interno, specializzazione) AS (
          VALUES ('FO'::text,'anagrafiche.fornitori'::text), ('GE'::text,'anagrafiche.gestori'::text), ('EF'::text,'anagrafiche.emittenti_fiscali'::text), ('RE'::text,'anagrafiche.resellers'::text), ('VT'::text,'anagrafiche.vettori'::text), ('PSP'::text,'anagrafiche.psp'::text), ('RIS_UMANA'::text,'anagrafiche.risorse_umane'::text)
         ), righe AS (
          SELECT f.soggetto_ruolo_id,
-            f.attivo,
+            bool_or(f.attivo) AS attivo,
             NULL::date AS obsoleto_dal
            FROM anagrafiche.fornitori f
+          GROUP BY f.soggetto_ruolo_id
         UNION ALL
          SELECT g.soggetto_ruolo_id,
             true,

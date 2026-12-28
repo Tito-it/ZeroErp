@@ -19,6 +19,7 @@ Indice test eseguiti:
 5) al rientro senza link il percorso della pratica selezionata si rilegge (D18)
 5-bis) al rientro con un link che non apre una pratica (la lente, un flusso non trovato) anche
 6) la vista dichiara lo store di casa (`{ diCasa: true }`, D8)
+7) un gesto su uno step annuncia che la pratica e' cambiata (l'agenda si rilegge)
 */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -80,6 +81,11 @@ vi.mock('../components/FlussoDrawer.vue', () => finto('FlussoDrawer'))
 globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }
 
 const { default: PraticheDashboard } = await import('./PraticheDashboard.vue')
+const { default: FlussoDrawer } = await import('../components/FlussoDrawer.vue')
+const { default: PraticaPercorso } = await import('../components/PraticaPercorso.vue')
+const { createFlusso, getFlusso } = await import('../api/pratiche-api')
+const { useTabEvents } = await import('../../core/composables/useTabEvents')
+const { TAB_ENTITIES } = await import('../../core/constants')
 
 const montati = []
 async function monta() {
@@ -187,5 +193,23 @@ describe('PraticheDashboard — i link d\'arrivo', () => {
   it('6) la vista dichiara lo store di casa', async () => {
     await monta()
     expect(usePraticheStore).toHaveBeenCalledWith({ diCasa: true })
+  })
+
+  it('7) un gesto su uno step annuncia che la pratica e\' cambiata', async () => {
+    const annunci = vi.fn()
+    const smetti = useTabEvents().onDataChanged((e) => annunci(e.entityType, e.entityId))
+    await monta()
+    store.selectedPraticaId = 12
+    await flushPromises()
+    const vista = montati.at(-1)
+    vista.findComponent(FlussoDrawer).vm.$emit('saved')
+    await flushPromises()
+    expect(annunci.mock.calls).toEqual([[TAB_ENTITIES.PRATICA, 12]])
+    createFlusso.mockResolvedValue({ flusso_id: 30 })
+    getFlusso.mockResolvedValue({ id: 30 })
+    vista.findComponent(PraticaPercorso).vm.$emit('create-flusso', 4)
+    await flushPromises()
+    expect(annunci).toHaveBeenCalledTimes(2)
+    smetti()
   })
 })

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_codice_fiscale_coerente`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -49,8 +49,8 @@ regola:
 | carattere di controllo | `script.fn_codice_fiscale_controllo` |
 
 Le stesse parti le compongono `script.fn_codice_fiscale_calcolato`, che propone il codice dai dati, e la fixture
-dei pgTAP `dbops.fn_pgtap_cf_libero`. Le parti sono dettagli: le descrive il loro commento nella scheda, e non
-hanno una pagina propria. Questa funzione le confronta con il codice scritto.
+dei pgTAP `dbops.fn_pgtap_cf_libero`. La regola di ogni parte la racconta la sua pagina. Questa
+funzione le confronta con il codice scritto.
 
 ---
 

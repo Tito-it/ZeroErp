@@ -1,0 +1,65 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA RISORSA UMANA DI CHI AGISCE, IN UNA SEDE SOLA
+#   Brief: brief-db-agenda-operatore-e-avvisi §7.4.
+#
+# Dalla credenziale alla risorsa umana della sua veste OPERATORE. La ricerca era scritta dentro
+# pratiche.fn_chiudi_richiesta_amministratore; l'agenda sarebbe la seconda copia. La prima si
+# ritira nella 20261227-64. Criteri identici: veste e rapporto accesi, la veste piu' vecchia se
+# ce ne fosse piu' d'una. Il backend ha la sua, get_risorsa_umana_id: il brief gliela segnala.
+# Il COMMENT sta in un secondo sql: un BEGIN ATOMIC va da solo (linee-guida-sql §5c).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261227-63-create-fn-get-risorsa-umana-id-for-user-mctit.yaml
+
+  - changeSet:
+      id: 20261227-63-create-fn-get-risorsa-umana-id-for-user
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La risorsa umana accesa della veste OPERATORE di una credenziale. Brief: brief-db-agenda-
+        operatore-e-avvisi §7.4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_risorsa_umana_id_for_user(
+                  p_auth_user_id anagrafiche.identita_digitali.auth_user_id%TYPE)
+               RETURNS anagrafiche.risorse_umane.id%TYPE
+               LANGUAGE sql
+               STABLE
+              BEGIN ATOMIC
+                  SELECT ru.id
+                    FROM anagrafiche.identita_digitali idg
+                    JOIN anagrafiche.risorse_umane ru ON ru.soggetto_ruolo_id = idg.soggetto_ruolo_id
+                   WHERE idg.auth_user_id = p_auth_user_id
+                     AND idg.ruolo_applicativo = 'OPERATORE'::config.ruolo_applicativo
+                     AND idg.attivo
+                     AND ru.attivo
+                   ORDER BY idg.id
+                   LIMIT 1;
+              END;
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_get_risorsa_umana_id_for_user(anagrafiche.identita_digitali.auth_user_id%TYPE) IS
+                  'La risorsa umana di una credenziale: quella della sua veste OPERATORE accesa, col rapporto acceso. NULL se non ce n''e'' una, o senza credenziale: decide chi legge. Non guarda le date della veste e del rapporto: se la veste sia utilizzabile oggi lo dice script.fn_veste_utilizzabile. Verso opposto: script.fn_get_auth_user_id_for_risorsa_umana. Il reparto: script.fn_get_uo_id_for_user. BEGIN ATOMIC, STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_get_risorsa_umana_id_for_user(integer);

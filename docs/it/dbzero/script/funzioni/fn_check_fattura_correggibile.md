@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_check_fattura_correggibile.md" %}
 # ⚙️ Funzione `fn_check_fattura_correggibile`
 
 ```sql

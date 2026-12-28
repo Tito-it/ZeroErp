@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_iscrizione_parametri.md" %}
 # ⚙️ Funzione `fn_iscrizione_parametri`
 
 ```sql

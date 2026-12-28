@@ -35,6 +35,14 @@
 //     reseller e il ritiro; «Cambia» apre il dialog; spento col motivo del DB
 //     quando il cliente ha documenti; in sola lettura non c'e'
 // 13. reseller salvato: si rilegge il dettaglio, il form non si ripopola
+// 14. soggetto mai cliente dell'azienda: nessuna domanda sull'indirizzo
+// 15. soggetto gia' cliente: l'avviso nomina le forniture; «solo per questa» e'
+//     il predefinito e non manda la chiave, «per tutte» la manda su ogni indirizzo
+// 16. il Salva aspetta la lettura delle altre forniture; se fallisce lo dice e
+//     si riaccende; cambiato soggetto la scelta torna al predefinito
+// 17. salvato «per tutte» e riaperto in modifica: il form non risulta
+//     modificato, nemmeno se il dettaglio non si legge (/verifica 2026-12-27)
+// 18. in modifica il dettaglio non si legge: l'errore si dice, niente Salva
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,6 +54,7 @@ const warn = vi.fn()
 const lookupUtility = vi.fn()
 const formDefaults = vi.fn()
 const systemError = vi.fn()
+const altreForniture = vi.fn()
 const fetchDetail = vi.fn()
 const chiediVerifica = vi.fn()
 // Il gesto della verifica ha il suo spec (`useVerificaSoggetto.spec`): qui si
@@ -93,6 +102,7 @@ vi.mock('../api/anagrafiche', async (originale) => ({
   ...(await originale()),
   listUtilitiesPerBillingAccount: vi.fn(),
   getClienteFormDefaults: (...a) => formDefaults(...a),
+  listAltreFornitureCliente: (...a) => altreForniture(...a),
 }))
 
 // I due form inline finti: il contatto si «compila» scrivendo nel suo form.
@@ -131,7 +141,11 @@ const { default: ClienteDrawer } = await import('./ClienteDrawer.vue')
 // Il guscio: il corpo com'e', e un Salva che fa cio' che fa quello vero.
 const AppDrawerFinto = defineComponent({
   name: 'AppDrawerFinto',
-  props: { visible: { type: Boolean, default: false }, saveDisabled: { type: Boolean, default: false } },
+  props: {
+    visible: { type: Boolean, default: false },
+    saveDisabled: { type: Boolean, default: false },
+    modificato: { type: Boolean, default: false },
+  },
   emits: ['save', 'update:visible'],
   setup(_, { slots, emit }) {
     return () => h('div', [
@@ -202,6 +216,7 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
     lookupUtility.mockReset().mockResolvedValue({ data: { data: [{ id: 9, descrizione: 'Gas' }] } })
     formDefaults.mockReset().mockResolvedValue({ data: { data: { garanzia_tipo: 'F' } } })
     systemError.mockReset()
+    altreForniture.mockReset().mockResolvedValue({ data: { data: { count: 0, results: [] } } })
     fetchDetail.mockReset()
     chiediVerifica.mockReset()
   })
@@ -370,6 +385,100 @@ describe('ClienteDrawer — creazione dal soggetto (D-BE-T13-5)', () => {
       .find((s) => s.props('rel') === 'config.tipi_garanzia')
     expect(tendina.props('modelValue')).toBe('D')
     expect(tendina.props('voceCorrente')).toEqual({ codice_interno: 'D', codice: 'D', descrizione: 'Deposito' })
+  })
+})
+
+// === Le altre forniture (D-F-7 di brief-db-fornitore-per-azienda) ===
+const GAS = { cliente_id: 7, ba_codice: 'BAC/7', utility_descrizione: 'Gas' }
+const conForniture = (...results) => ({ data: { data: { count: results.length, results } } })
+
+describe('ClienteDrawer — l\'indirizzo di chi e\' gia\' cliente', () => {
+  beforeEach(() => {
+    livello.value = 'TUTTO'
+    create.mockReset().mockResolvedValue({ id: 50 })
+    lookupUtility.mockReset().mockResolvedValue({ data: { data: [{ id: 9, descrizione: 'Gas' }] } })
+    formDefaults.mockReset().mockResolvedValue({ data: { data: {} } })
+    altreForniture.mockReset()
+    systemError.mockReset()
+  })
+  const tutte = (w) => w.find('#indirizzo-tutte')
+
+  it('14. mai cliente dell\'azienda: nessuna domanda', async () => {
+    altreForniture.mockResolvedValue(conForniture())
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    expect(altreForniture).toHaveBeenCalledWith('u-1')
+    expect(tutte(w).exists()).toBe(false)
+  })
+
+  it('15. gia\' cliente: solo per questa di partenza; per tutte su ogni indirizzo', async () => {
+    altreForniture.mockResolvedValue(conForniture(GAS))
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    expect(w.find('#indirizzo-solo-questa').element.checked).toBe(true)
+    stato.indirizzo.hasIndirizzi.value = true
+    await salva(w)
+    expect(create.mock.calls[0][0].indirizzi).toEqual([{ tipo: 'SL' }])
+    await tutte(w).setValue(true)
+    await salva(w)
+    expect(create.mock.calls[1][0].indirizzi).toEqual([{ tipo: 'SL', tutte_le_forniture: true }])
+  })
+
+  it('16. il Salva aspetta la lettura, e la scelta non passa a un altro soggetto', async () => {
+    let rispondi
+    altreForniture.mockReturnValueOnce(new Promise((r) => { rispondi = r }))
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    const spento = () => w.findComponent(AppDrawerFinto).props('saveDisabled')
+    expect(spento()).toBe(true)
+    rispondi(conForniture(GAS))
+    await flushPromises()
+    expect(spento()).toBe(false)
+    await tutte(w).setValue(true)
+
+    altreForniture.mockResolvedValueOnce(conForniture(GAS))
+    w.findComponent(ResolverFinto).vm.$emit('soggetto-selezionato', { id: 'u-9', ragione_sociale: 'Verdi' })
+    await flushPromises()
+    expect(w.find('#indirizzo-solo-questa').element.checked).toBe(true)
+
+    altreForniture.mockRejectedValueOnce({
+      response: { status: 500, data: { error: { code: 'E_X', message: 'no' } } },
+    })
+    w.findComponent(ResolverFinto).vm.$emit('soggetto-selezionato', { id: 'u-10', ragione_sociale: 'Neri' })
+    await flushPromises()
+    expect(systemError).toHaveBeenCalled()
+    expect(tutte(w).exists()).toBe(false)
+    expect(spento()).toBe(false)
+  })
+
+  it('17. salvato «per tutte», in modifica il form non risulta modificato', async () => {
+    altreForniture.mockResolvedValue(conForniture(GAS))
+    // Il dettaglio non arriva: la fotografia resta quella del Salva.
+    fetchDetail.mockReset().mockReturnValue(new Promise(() => {}))
+    const w = await apriInCreazione()
+    await scegliSoggettoECategoria(w)
+    await tutte(w).setValue(true)
+    const modificato = () => w.findComponent(AppDrawerFinto).props('modificato')
+    expect(modificato()).toBe(true)
+    await salva(w)
+    expect(modificato()).toBe(false)
+    await w.setProps({ mode: 'edit', clienteId: 50 })
+    await flushPromises()
+    expect(modificato()).toBe(false)
+  })
+})
+
+describe('ClienteDrawer — il dettaglio che non si legge', () => {
+  it('18. l\'errore si dice, e non si salva', async () => {
+    systemError.mockReset()
+    fetchDetail.mockReset().mockRejectedValueOnce({
+      response: { status: 500, data: { error: { code: 'E_X', message: 'no' } } },
+    })
+    const w = await apriInCreazione()
+    await w.setProps({ mode: 'edit', clienteId: 50 })
+    await flushPromises()
+    expect(systemError).toHaveBeenCalled()
+    expect(w.findComponent(AppDrawerFinto).props('saveDisabled')).toBe(true)
   })
 })
 

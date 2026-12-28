@@ -22,6 +22,7 @@ un'altra entità, legata via `soggetti_ruoli`).
 | `GET` | `/api/v1/anagrafiche/clienti/` | Lista paginata (search + filtri, scope emittente) |
 | `POST` | `/api/v1/anagrafiche/clienti/` | Crea cliente completo (istanza + BA + cliente) |
 | `GET` | `/api/v1/anagrafiche/clienti/form-defaults/` | I valori che il form di un cliente nuovo propone (il tipo di garanzia) |
+| `GET` | `/api/v1/anagrafiche/clienti/altre-forniture/?soggetto_id=` | Le forniture non chiuse che un soggetto ha già con l'azienda di lavoro |
 | `GET` | `/api/v1/anagrafiche/clienti/{id}/` | Dettaglio completo |
 | `PATCH` | `/api/v1/anagrafiche/clienti/{id}/` | Aggiorna campi editabili + categoria BA |
 | `GET` | `/api/v1/anagrafiche/clienti/{id}/reseller/lookup/` | I reseller che il cliente può prendere (picker) |
@@ -77,7 +78,8 @@ Compone la catena **istanza → BA → cliente** in **una `transaction.atomic()`
 | `servizio_da_fatturare` | — | Booleano JSON; se la chiave è presente non può essere `null` né `"true"`/`1` (400) |
 | `garanzia_tipo` | — | Il `codice_interno` di un tipo di [`config.tipi_garanzia`](/dbzero/config/manual/tipi_garanzia). Assente o `null`: il DB scrive il tipo proposto (parametro `GARANZIA_TIPO_PROPOSTO`, lo stesso di `GET /clienti/form-defaults/`) |
 | `garanzia_importo` | — | Importo della garanzia |
-| `contatto`, `indirizzi` | — | Contatto + indirizzi ruolo inline (opzionali, da drawer) |
+| `contatto`, `indirizzi` | — | Contatto + indirizzi inline (opzionali, da drawer). Gli indirizzi del **primo** cliente sono del ruolo; se il soggetto è già cliente, della sola fornitura nuova |
+| `indirizzi[].tutte_le_forniture` | — | Booleano JSON (altro → 400 col campo). `true`: l'indirizzo si scrive su ogni fornitura non chiusa del soggetto **con la stessa azienda**. Assente o `false`: solo sulla nuova. Quali sono le altre lo dice `GET /clienti/altre-forniture/` |
 
 ¹ Solo se `billing_account_id` è assente (BA nuovo). Se il BA è pre-esistente la categoria
 è già sul BA e il valore qui è ignorato.
@@ -113,7 +115,7 @@ una scelta che non aveva effetto.
 | Codice | HTTP | Quando |
 | --- | --- | --- |
 | `E_PERMESSO_NEGATO` | 403 | Manca la scrittura su `contatto` o `indirizzo` |
-| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` non booleano; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); utility con PDP in creazione manuale |
+| `E_ANAG_VALIDAZIONE` | 400 | Chiave fuori contratto; `soggetto_id`/`utility_id`/`ba_categoria_cliente_id` mancanti; `servizio_da_fatturare` o `indirizzi[].tutte_le_forniture` non booleani; `modalita_pagamento_id`/`termine_pagamento_id` non interi o oltre il tipo, `garanzia_importo` non numerico, `garanzia_tipo` non stringa o più lungo di 40 caratteri (col campo; fino al 2026-12-01 erano `E_DATABASE`, e in nascita un `garanzia_tipo` non stringa si scartava). `garanzia_tipo` si legge com'è: il valore ammesso lo giudica il DB (righe sotto); utility con PDP in creazione manuale |
 | `E_PADRE_INESISTENTE` | 400 | `termine_pagamento_id`, `modalita_pagamento_id`, `stato_cliente_id` o `garanzia_tipo` non esistono nei loro cataloghi (col campo; dal 2026-12-01, prima `E_DATABASE`; per `garanzia_tipo` dal 2026-12-03, prima `E_CLIENTE_GARANZIA_TIPO_INESISTENTE`, ritirato) |
 | `E_CATALOGO_OBSOLETO_NUOVA_ISTANZA` | 409 | Il tipo di garanzia è ritirato (`obsoleto_dal`): resta sui clienti che lo hanno, non si sceglie. Vale anche per il tipo **proposto**, se l'installazione lo ritira senza cambiare il parametro |
 | `E_ANAG_NOT_FOUND` | 404 | `istanza_utility_id` pre-esistente non trovato |
@@ -121,6 +123,7 @@ una scelta che non aveva effetto.
 | `E_BA_ADMIN_GLOBALE_VIETATO` | 403 | Creazione BA senza un emittente fiscale di lavoro (super admin in «Tutti gli emittenti») con emittenti presenti: scegliere l'emittente in alto |
 | `E_ANAG_DUPLICATO` | 409 | Esiste già un cliente per il billing account (`uq_clienti_billing_account`, dal 2026-10-08: un cliente per BA, un'istanza ha tanti clienti quanti BA) |
 | `E_ISTANZA_CONTO_GIA_PRESENTE` | 409 | Istanza pre-esistente la cui utility ha già il suo billing account, senza indicarlo: il cliente si aggancia a quel BA, passandone l'id. Campo `istanza_utility_id`; il messaggio porta il codice dell'istanza e quello del conto. Lo dice il guard del DB (dal 2026-12-26; prima `E_ANAG_DUPLICATO`, dal vincolo `uq_billing_instance_utility` tradotto dal service). Solo se chi agisce vede quel conto |
+| `E_INDIRIZZO_RUOLO_TIPO_GIA_PRESENTE` | 400 | Istanza pre-esistente che ha già un altro indirizzo di quel tipo, o su cui vive un altro cliente non chiuso che cambierebbe indirizzo. Campo `tipo_indirizzo_codice_interno`. Si passa con `tutte_le_forniture: true` o con un'istanza nuova. Il drawer non manda istanze esistenti |
 | `E_PDP_OCCUPATO` | 409 | Il punto di prelievo dell'istanza ha già un altro cliente in un giorno del periodo, anche sullo stesso billing account. Campo `istanza_utility_id`; quando cambia solo il periodo, `data_attivazione` o `data_chiusura`. Il messaggio porta il punto e il conto del cliente presente (dal 2026-12-26; prima il vincolo `ex_clienti_no_overlap_stesso_pdp`, cioè `E_DATABASE`). Solo se chi agisce vede quel cliente |
 | `E_ISTANZA_EMITTENTI_DIVERSI` / `E_ISTANZA_FITTIZIA_PIU_UTILITY` | 409 | Istanza pre-esistente che ha già un billing account di un'altra azienda, oppure istanza fittizia che ne ha già uno di un'altra utility. Solo se chi agisce vede quel billing account |
 | `E_MODIFICA_RISERVATA_AMMINISTRATORE` | 403 | Gli stessi casi (le tre righe qui sopra), quando il billing account o il cliente è di un'azienda che chi agisce non vede: il messaggio non lo dice ([permessi §6.5](/guide/architettura-permessi-e-autorizzazioni), dal 2026-12-26). Il `SUPER_ADMIN` legge i codici sopra |
@@ -150,6 +153,21 @@ livello «funzione», e un override per funzione darebbe due tipi diversi.
 | --- | --- | --- |
 | `E_CONFIG_MANCANTE` | 500 | Il parametro manca o è vuoto |
 | `E_DEFAULT_ERRATO` | 500 | Il parametro nomina un tipo che il catalogo non ha |
+
+---
+
+## Altre forniture — `GET /clienti/altre-forniture/?soggetto_id=<uuid>`
+
+Le forniture che un indirizzo dato «per tutte» cambierebbe: il drawer del cliente nuovo le nomina e
+chiede se l'indirizzo vale anche per loro. Permesso `view` sul cliente. Risposta: collezione intera
+`{count, results}`, ogni riga con `cliente_id`, `ba_codice`, `utility_id`, `utility_descrizione`,
+`stato_codice_interno`, `stato_descrizione`.
+
+Le regole sono quelle di `anagrafiche.fn_crea_cliente`: la sola azienda a cui nascerebbe legato il
+cliente (`script.fn_get_ba_nuovo_emittente_sr_id`), e le sole forniture il cui **stato** non è chiuso
+(`anagrafiche.fn_stati_cliente_chiusi`). Elenco vuoto: nessuna domanda, anche se il soggetto è cliente
+di un'altra azienda. `soggetto_id` mancante: `400 E_ANAG_VALIDAZIONE`; non un uuid:
+`400 E_VALIDATION_INPUT`.
 
 ---
 

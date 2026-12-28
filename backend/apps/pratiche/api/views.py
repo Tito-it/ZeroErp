@@ -14,7 +14,11 @@ from rest_framework.request import Request
 from apps.core.api.constants import DEFAULT_LIMIT_EVENTI, MAX_LIMIT
 from apps.core.api.base_views import DomainAPIView
 
-from apps.core.api.endpoint_helpers import get_risorsa_umana_id, handle_post_json
+from apps.core.api.endpoint_helpers import (
+    get_risorsa_umana_id,
+    get_scope_user_id,
+    handle_post_json,
+)
 from apps.core.api.payload_validators import (
     pagina_da_query,
     optional_bool,
@@ -32,7 +36,7 @@ from apps.core.api.openapi_params import param_ricerca_full, parametri_finestra,
 from apps.core.api.success_responses import success_response
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import PayloadValidator
-from apps.pratiche.db.pratiche_repository import FLUSSI_ORDER_COLS, PraticheRepository
+from apps.pratiche.db.pratiche_repository import FLUSSI_ORDER_COLS, PRATICHE_ORDER_COLS, PraticheRepository
 from apps.pratiche.services import generazione_service, pratiche_service
 from apps.core.services.list_helpers import pagina_con_totale
 
@@ -59,6 +63,10 @@ class ApiPraticheList(DomainAPIView):
     model_permission = ("pratiche", "pratica")
     is_search_endpoint = True
     lista_codice = "pratiche.pratiche"
+    # L'emittente lo fissa la richiesta (obbligatorio): il cancello di
+    # perimetro lo legge da qui e non chiede di sceglierne uno gia' scelto.
+    # ⚠️ Resta un FILTRO: lo scope lo mette il server, da `get_scope_user_id`.
+    lista_emittente_param = "emittente_fiscale_id"
 
     @extend_schema(
         parameters=[
@@ -71,7 +79,11 @@ class ApiPraticheList(DomainAPIView):
             OpenApiParameter(name="solo_interne", type=bool, required=False, description="Lente contesto: solo pratiche interne, senza soggetto (esclusiva con ruolo/istanza)."),
             OpenApiParameter(name="priorita_id", type=int, required=False, description="Filtro priorita' pratica."),
             OpenApiParameter(name="risorsa_umana_id", type=int, required=False, description="Filtro operatore assegnato."),
+            param_ricerca_full(),
+            OpenApiParameter(name="data_da", type=str, required=False, description="Inserite dal giorno indicato (YYYY-MM-DD, giorno dell'azienda)."),
+            OpenApiParameter(name="data_a", type=str, required=False, description="Inserite fino al giorno indicato, incluso (YYYY-MM-DD, giorno dell'azienda)."),
             *parametri_finestra(),
+            *parametri_ordinamento(PRATICHE_ORDER_COLS, senza="data_insert DESC", verso="asc; desc su data_insert"),
         ],
         responses={200: inline_serializer(
             name="PraticheListResponse",
@@ -111,6 +123,7 @@ class ApiPraticheList(DomainAPIView):
 
         items, total = pratiche_service.cerca_pratiche(
             emittente_fiscale_id=emittente_fiscale_id,
+            auth_user_id=get_scope_user_id(request),
             stato_codice_interno=stato,
             tipo_prestazione_id=tipo_prestazione_id,
             soggetto_id=soggetto_id,
@@ -200,15 +213,7 @@ class ApiPraticaDetail(DomainAPIView):
     )
     # Scopo: Restituisce via GET il dettaglio di una pratica.
     def get(self, request: Request, pratica_id: int) -> JsonResponse:
-        repo = PraticheRepository()
-        pratica = repo.get_pratica(pratica_id)
-        ErrorManager.require(
-            pratica is not None,
-            code="E_PRATICA_NOT_FOUND",
-            message=f"Pratica {pratica_id} non trovata",
-        )
-        assert pratica is not None
-        return success_response(pratica)
+        return success_response(pratiche_service.get_pratica(pratica_id))
 
     @extend_schema(
         request=inline_serializer(
@@ -406,7 +411,7 @@ class ApiPraticaFlussiList(DomainAPIView):
     #        e' la posizione del flusso nella pratica (`sequenza`).
     def get(self, request: Request, pratica_id: int) -> JsonResponse:
         p = parse_list_params(request.query_params, default_order="sequenza")
-        results, total = PraticheRepository().list_flussi_pagina(
+        results, total = pratiche_service.list_flussi_pagina(
             pratica_id,
             search=p["search"],
             order_by=p["order_by"],

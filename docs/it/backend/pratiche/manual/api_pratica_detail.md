@@ -6,7 +6,7 @@ Esporre via HTTP il dettaglio e l'aggiornamento di una singola pratica.
 
 ## Contesto
 
-GET restituisce la pratica dal repository. PATCH delega a `pratiche_service.aggiorna_pratica` che verifica esistenza e aggiorna solo i campi consentiti. Entrambi i metodi operano su `pratiche.pratiche`.
+GET delega a `pratiche_service.get_pratica`. PATCH delega a `pratiche_service.aggiorna_pratica` che verifica esistenza e aggiorna solo i campi consentiti. Entrambi i metodi operano su `pratiche.pratiche`.
 
 ## Input
 
@@ -82,7 +82,8 @@ Stessa proiezione della riga di lista (`_PRATICA_SELECT`). ⛔ Non esiste un cam
 
 - `400`: JSON non valido
 - `401`: JWT mancante o non valido
-- `404`: pratica non trovata (`E_PRATICA_NOT_FOUND`)
+- `404`: pratica non trovata, o non modificabile da chi chiama (`E_PRATICA_NOT_FOUND`): chi ha aperto una pratica
+  riservata la legge ma non la modifica
 
 ### Descrittore documento sorgente `doc_*` (2026-07-02, proiezione V10)
 

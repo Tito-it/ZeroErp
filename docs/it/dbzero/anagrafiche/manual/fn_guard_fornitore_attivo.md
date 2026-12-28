@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_fornitore_attivo`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -37,8 +37,9 @@ domanda: il guard serve dove l'operazione si deve fermare, il check dove l'esito
 ### Chi la usa
 
 Nessun oggetto del database la chiama: è a disposizione dei flussi che devono rifiutare un fornitore non
-utilizzabile (un ordine, un documento del ciclo passivo). Gira coi permessi di chi la chiama; i fornitori non hanno
-visibilità per azienda.
+utilizzabile (un ordine, un documento del ciclo passivo). Prende la riga del fornitore, cioè
+il fornitore di un'azienda. Gira coi permessi di chi la chiama, sotto la visibilità per azienda dei fornitori: per il
+fornitore di un'azienda che chi chiama non vede solleva `E_FORNITORE_NON_TROVATO`.
 
 ---
 

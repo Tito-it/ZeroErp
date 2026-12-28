@@ -3,14 +3,17 @@
 
 > 📝 **Descrizione**
 >
-> Dettaglio fornitore con soggetto, stato, valuta, modalita' e termine di pagamento, ritenuta e regime fiscale (regime_fiscale_rf, il codice RF; regime_fiscale_descrizione da config.regimi_fiscali). Sorgente della lista configurabile anagrafiche.fornitori (id_fiscale_univoco_cf_piva). stato_codice_interno = codice_interno (logica), stato_codice = codice (display). Split payment e instradamento FE non stanno qui: sono del soggetto (anagrafiche.soggetti, anagrafiche.dati_societari).
+> Una riga per fornitore (anagrafiche.fornitori), cioe' per soggetto e azienda, con soggetto, stato, valuta, modalita' e termine di pagamento, ritenuta e regime fiscale (regime_fiscale_rf, il codice RF; regime_fiscale_descrizione da config.regimi_fiscali). Sorgente della lista configurabile anagrafiche.fornitori (id_fiscale_univoco_cf_piva). stato_codice_interno = codice_interno (logica), stato_codice = codice (display). Split payment e instradamento FE non stanno qui: sono del soggetto (anagrafiche.soggetti, anagrafiche.dati_societari). In coda l'azienda della riga (emittente_soggetto_ruolo_id, emittente_ragione_sociale). security_invoker: vale la row security di anagrafiche.fornitori, e l'operatore vede i fornitori delle aziende del suo perimetro.
 
-> 🔐 **Sicurezza**: definer (default delle viste) — le tabelle sotto si leggono con i privilegi dell'owner `zeroerp_owner`, e la RLS che vale e' la sua, non quella di chi interroga.
+> 🔒 **Opzioni di sicurezza**: `security_invoker=true` — reloption non visibile in `pg_get_viewdef`, riportata qui esplicitamente. Va **ri-specificata** in ogni `CREATE OR REPLACE VIEW`, altrimenti PostgreSQL la azzera.
+
+> 🔓 **Sicurezza**: `security_invoker` — le tabelle sotto si leggono con i privilegi e la RLS di chi interroga; owner `zeroerp_owner`.
 
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE VIEW anagrafiche.vw_fornitori_dettaglio AS
+CREATE OR REPLACE VIEW anagrafiche.vw_fornitori_dettaglio
+WITH (security_invoker=true) AS
 SELECT f.id,
     f.uid,
     f.codice,
@@ -41,15 +44,19 @@ SELECT f.id,
     f.qualifica_scadenza,
     f.data_insert,
     f.data_update,
-    s.id_fiscale_univoco_cf_piva
-   FROM (((((((anagrafiche.fornitori f
+    s.id_fiscale_univoco_cf_piva,
+    f.emittente_soggetto_ruolo_id,
+    s_ef.ragione_sociale_completa AS emittente_ragione_sociale
+   FROM (((((((((anagrafiche.fornitori f
      JOIN anagrafiche.soggetti_ruoli sr ON ((sr.id = f.soggetto_ruolo_id)))
      JOIN anagrafiche.soggetti s ON ((s.id = sr.soggetto_id)))
      LEFT JOIN config.stati_fornitore sf ON ((sf.id = f.stato_fornitore_id)))
      LEFT JOIN config.valute v ON ((v.id = f.valuta_id)))
      LEFT JOIN config.modalita_pagamento mp ON ((mp.id = f.modalita_pagamento_id)))
      LEFT JOIN config.termini_pagamento tp ON ((tp.id = f.termine_pagamento_id)))
-     LEFT JOIN config.regimi_fiscali rf ON (((rf.codice_interno)::text = (f.regime_fiscale_rf)::text)));
+     LEFT JOIN config.regimi_fiscali rf ON (((rf.codice_interno)::text = (f.regime_fiscale_rf)::text)))
+     JOIN anagrafiche.soggetti_ruoli sr_ef ON ((sr_ef.id = f.emittente_soggetto_ruolo_id)))
+     JOIN anagrafiche.soggetti s_ef ON ((s_ef.id = sr_ef.soggetto_id)));
 ```
 
 </div>

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_accessi_altri`
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,7 +57,7 @@ senza perimetro per azienda: una credenziale non appartiene a un'azienda.
 | `nome_visualizzato` | nome e cognome della credenziale; se mancano, lo username. Non il soggetto della veste: per il cliente di un'azienda sarebbe l'azienda |
 | `vesti` | una voce per veste, anche spenta, col suo stato, le sue date e il soggetto collegato |
 | `vesti → cliente_ids` | un **elenco**: sullo stesso ruolo ci possono essere più clienti (uno per istanza utility), e sceglierne uno vorrebbe dire scegliere per id |
-| `vesti → fornitore_id` | uno solo: il fornitore è unico sul suo ruolo |
+| `vesti → fornitore_ids` | un **elenco**: sullo stesso ruolo c'è un fornitore per ogni azienda che compra da quel soggetto |
 | `vesti → utilizzabile` | se la veste apre la porta oggi, da `script.fn_veste_utilizzabile`: accesa, dentro le sue date, col soggetto attivo. Lo `stato` dice a che punto è la veste, `utilizzabile` se lascia entrare: una veste `ATTIVO` con `utilizzabile` falso è accesa ma scaduta, o non ancora valida |
 | `vesti_elenco`, `soggetti_elenco` | i tipi di veste e i soggetti in un testo: le colonne su cui la lista filtra e cerca |
 | `nessun_accesso` | la credenziale non ha nessuna veste, nemmeno spenta |
@@ -67,12 +67,12 @@ senza perimetro per azienda: una credenziale non appartiene a un'azienda.
 
 ---
 
-### La visibilità per riga dei clienti
+### La visibilità per riga di clienti e fornitori
 
 La vista è `security_invoker`: legge le tabelle coi permessi di chi la interroga, e attraversa
-`anagrafiche.clienti`, che ha la visibilità per riga. Le righe della vista non cambiano, ma gli elenchi
-`cliente_ids` sì: un operatore vede solo i clienti delle aziende del suo perimetro, e una lettura senza contesto li
-vede vuoti. Un elenco vuoto non vuol dire «nessun cliente».
+`anagrafiche.clienti` e `anagrafiche.fornitori`, che hanno la visibilità per riga. Le righe della vista non cambiano, ma
+gli elenchi `cliente_ids` e `fornitore_ids` sì: un operatore vede solo quelli delle aziende del suo perimetro, e una
+lettura senza contesto li vede vuoti. Un elenco vuoto non vuol dire «nessuno».
 
 ---
 
@@ -123,6 +123,9 @@ riga.
 * `db/pgtap/rls/test-rls-vesti-scope-emittente-v1.sql` — l'operatore di un'azienda vede solo le credenziali con una
   veste sulla sua.
 
+* `db/pgtap/anagrafiche/test-fornitore-per-azienda-v1.sql` — `fornitore_ids`: tutti per il SUPER_ADMIN, i soli della sua
+  azienda per l'operatore.
+
 Nessun test prova gli elenchi dei clienti letti da un operatore col suo perimetro.
 
 ---
@@ -136,6 +139,7 @@ Nessun test prova gli elenchi dei clienti letti da un operatore col suo perimetr
   insieme.
 * 2026-12-18 — la lista si calcola prima delle colonne care: il filtro sull'obbligo non gira più sulle credenziali che
   la lista non mostra (`20261217-33`).
+* 2026-12-27 — `fornitore_ids`, un elenco, al posto di `fornitore_id`: il fornitore ha una riga per azienda.
 
 ---
 

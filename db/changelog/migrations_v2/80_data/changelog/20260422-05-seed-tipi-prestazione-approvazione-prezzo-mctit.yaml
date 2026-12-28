@@ -72,6 +72,8 @@ databaseChangeLog:
               - column: { name: data_update, type: STRING }
               - column: { name: user_update, type: STRING }
               - column: { name: obsoleto_dal, type: DATE }
+              # Nasce in 00_schema/pratiche/20261227-37, prima di 80_data.
+              - column: { name: riservata, type: BOOLEAN }
 
         - sql:
             splitStatements: false

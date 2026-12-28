@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -434,7 +434,7 @@ altri vivono del solo collegamento e delle tabelle trasversali:
 | Ruolo (codice interno) | Specializzazione | Righe per ruolo assegnato |
 | --- | --- | --- |
 | Cliente (`CL`) | `anagrafiche.clienti` | **una per billing account** |
-| Fornitore (`FO`) | `anagrafiche.fornitori` | una |
+| Fornitore (`FO`) | `anagrafiche.fornitori` | **una per azienda** |
 | Gestore (`GE`) | `anagrafiche.gestori` | una |
 | Emittente fiscale (`EF`) | `anagrafiche.emittenti_fiscali` | una |
 | Reseller (`RE`) | `anagrafiche.resellers` | **una per azienda** |
@@ -461,6 +461,11 @@ di una bolla è un vettore vero, non un ruolo qualunque: la bolla punta ad `anag
 **una sua fornitura**: un soggetto con un solo ruolo CLIENTE può avere il gas a casa e la luce
 in ufficio, cioè due billing account e due clienti, tutti sullo stesso ruolo. La regola è **un
 cliente per ogni billing account** (vedi [Generazione di un Cliente](/guide/generazione-cliente)).
+
+**Il fornitore è di un'azienda.** Due aziende che comprano dallo stesso soggetto hanno un ruolo FO solo e due righe in
+`anagrafiche.fornitori`: codice, stato, condizioni di pagamento e qualifica sono di ciascuna. La riga nasce per
+l'azienda di chi la crea e non la cambia più; la vede l'operatore di quell'azienda, e il fornitore, dal portale, vede
+tutte le sue. Contatti, indirizzi e conti restano del ruolo, comuni alle due aziende.
 
 **Il reseller è di un'azienda.** Lo stesso rivenditore che lavora con due aziende ha un ruolo RE solo
 e due righe in `anagrafiche.resellers`, una per azienda, ciascuna col suo codice e il suo ritiro. La
@@ -491,6 +496,8 @@ interruttore: è acceso se la riga c'è. Il soggetto non conta: un ruolo acceso 
 acceso, perché il soggetto non si spegne coi ruoli accesi e una specializzazione non si accende su un
 soggetto spento.
 
+Il fornitore e il reseller hanno una riga per azienda: il loro ruolo è acceso finché una riga lo è.
+
 Il ruolo **si sceglie per il nuovo** quando è acceso e la sua specializzazione non è ritirata. Il
 ritiro ce l'hanno l'emittente e il reseller: un'azienda ritirata resta accesa (incassa, rettifica), ma
 non si propone per un rapporto nuovo; un reseller ritirato resta sui billing account che lo hanno, ma
@@ -515,8 +522,9 @@ la leggono: lì il database non chiede un ruolo acceso.
 
 Fornitore, vettore, PSP e reseller nascono allo stesso modo: si sceglie un soggetto **esistente** e gli si danno, in
 un'operazione sola, il ruolo e la riga della specializzazione, col contatto e gli indirizzi del ruolo. Se il soggetto
-ha già il ruolo senza la riga, il ruolo si riusa: per il reseller anche quando la riga c'è per un'altra azienda,
-perché il reseller nasce per l'azienda di chi lo crea. Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
+ha già il ruolo senza la riga, il ruolo si riusa: per il fornitore e il reseller anche quando la riga c'è per un'altra
+azienda, perché nascono per l'azienda di chi li crea. Chi non lavora su un'azienda non li crea
+(`E_EMITTENTE_NON_RISOLTO`). Il soggetto nuovo nasce prima, dalla sua schermata. Ogni
 specializzazione ha la sua madre
 ([anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore),
 [anagrafiche.fn_crea_vettore](/dbzero/anagrafiche/funzioni/fn_crea_vettore),
@@ -529,7 +537,8 @@ lei (il fornitore nasce «in verifica»). I passi li fa un solo building block,
 * Gli indirizzi obbligatori sono quelli del catalogo del ruolo, sulla natura del soggetto: si copiano dal primo
   indirizzo passato, e la completezza si controlla alla conferma.
 * Serve `TUTTO` sulla specializzazione, sul contatto e sull'indirizzo, come per il soggetto e per il cliente.
-* La natura che il ruolo non ammette, la seconda riga sullo stesso ruolo e il codice già usato si rifiutano con i
+* La natura che il ruolo non ammette, la seconda riga sullo stesso ruolo (per fornitore e reseller, sullo stesso ruolo
+  e la stessa azienda) e il codice già usato si rifiutano con i
   vincoli che ci sono già.
 
 Vettori e PSP hanno ciascuno la sua lista: i vettori fra le anagrafiche, accanto ai fornitori
@@ -628,7 +637,7 @@ tabelle che portano lo SR id: fatture, commesse e listini traducono la loro colo
 [script.fn_resolve_emittente_fiscale_id](/dbzero/script/funzioni/fn_resolve_emittente_fiscale_id),
 e gli ordini confrontano la loro `emittente_fiscale_id`. La versione SR la usano solo le policy
 della famiglia del billing account: billing account, clienti, dati precontrattuali e consumi, che
-chiedono l'emittente del conto come SR id, e identità digitali, iscrizioni e reseller, che portano
+chiedono l'emittente del conto come SR id, e identità digitali, iscrizioni, fornitori e reseller, che portano
 l'emittente come SR id in colonna.
 
 ---
@@ -650,13 +659,18 @@ Il soggetto tocca un emittente solo **attraverso qualcosa**: i suoi billing acco
 suo titolo IVA, che è presentato a un emittente preciso. Le altre tabelle di `anagrafiche` che
 nominano un emittente parlano dell'emittente stesso, non del soggetto:
 `emittenti_fiscali_utilities` (le regole dell'emittente per utility),
-`categorie_clienti_listini` (il listino di una categoria presso un emittente) e `resellers` (il
-reseller di un'azienda: lo stesso soggetto ha una riga per ogni azienda con cui lavora).
+`categorie_clienti_listini` (il listino di una categoria presso un emittente), `fornitori` e `resellers`
+(il fornitore e il reseller di un'azienda: lo stesso soggetto ha una riga per ogni azienda con cui lavora).
 
 ⭐ **Contatti, indirizzi e conti bancari di un ruolo seguono il ruolo.** Chi non vede il cliente non
 ne vede né ne scrive i figli: la risposta è «Ruolo non trovato.», la stessa di un ruolo che non
 esiste. Il ruolo cliente si vede quando è visibile **un suo billing account**, anche prima che il
 cliente nasca (la fase del preventivo); gli altri ruoli si vedono da ogni emittente.
+
+L'**etichetta** del ruolo nella lista e nella scheda dei soggetti è più stretta: «Fornitore» e «Reseller», come
+«Cliente», compaiono solo a chi vede una riga di quel soggetto per una sua azienda. Così un'azienda non viene a sapere
+da chi compra un'altra. Chi crea un fornitore o un reseller che lo è già per un'altra azienda trova però il ruolo coi suoi
+indirizzi, che sono comuni: il drawer lo dice e non li chiede.
 
 La regola la tiene anche il database, con le policy delle tre tabelle; per un ruolo solo la dice
 [script.fn_ruolo_in_perimetro](/dbzero/script/funzioni/fn_ruolo_in_perimetro). ⚠️ Un ruolo che non si vede **non è** un
@@ -782,7 +796,7 @@ non entra in niente di nuovo e resta leggibile.
   [anagrafiche.vw_soggetti_ruoli_stato](/dbzero/anagrafiche/views/vw_soggetti_ruoli_stato)
   (`E_SOGGETTO_RUOLI_ACCESI`, con quanti e quali). Il ruolo con un interruttore (fornitore, azienda,
   reseller, vettore, PSP, risorsa umana) si spegne prima. Il controllo vede i ruoli di tutte le
-  aziende: il reseller acceso presso un'altra azienda ferma anche l'operatore che non lo vede,
+  aziende: il fornitore o il reseller acceso presso un'altra azienda ferma anche l'operatore che non lo vede,
   che però non legge quale ruolo sia (`E_MODIFICA_RISERVATA_AMMINISTRATORE`).
 * **Lo fermano anche** le risorse umane attive e, finché esistono, le istanze e le pratiche, anche
   cessate o chiuse.
@@ -942,6 +956,7 @@ erDiagram
     fornitori {
         bigint id PK
         bigint soggetto_ruolo_id FK
+        bigint emittente_soggetto_ruolo_id FK
     }
 
     emittenti_fiscali {
@@ -987,7 +1002,7 @@ erDiagram
 
     soggetti ||--o{ soggetti_ruoli : "ha ruoli"
     soggetti_ruoli ||--o{ clienti : "uno per billing account"
-    soggetti_ruoli ||--o| fornitori : "specializza"
+    soggetti_ruoli ||--o{ fornitori : "uno per azienda"
     soggetti_ruoli ||--o| emittenti_fiscali : "specializza"
     soggetti_ruoli ||--o{ bank_branches : "una per filiale"
     soggetti_ruoli ||--o{ identita_digitali : "veste"

@@ -297,6 +297,9 @@ SELECT lives_ok('SET CONSTRAINTS ALL IMMEDIATE',
 -- legale, ammette il domicilio fiscale; la societa' li ammette tutti e due.
 SELECT pg_temp.matrice_ruolo('FO', 'DOMFISC', false, NULL);
 SELECT pg_temp.matrice_ruolo('FO', 'SEDELEG', true, 'DOMFISC');
+-- La fatturazione obbligatoria, col ripiego sede legale: la seconda riga del requisito
+-- (nel seed per il fornitore e' facoltativa, dal 2026-12-27).
+SELECT pg_temp.matrice_ruolo('FO', 'FATT', true, 'SEDELEG');
 
 SELECT is(pg_temp.requisito('FO', pg_temp.natura('SC')),
           'SEDELEG>DOMFISC,FATT>SEDELEG',
@@ -318,12 +321,16 @@ SELECT ok(
     '17) obbligatorio per il ruolo, sul privato: il ripiego si'', il tipo che la natura vieta no');
 
 -- Il fornitore privato dal verbo del flusso Fornitori, con la sola fatturazione.
+-- Il fornitore e' dell'azienda di chi lo crea (D-R-27): lo crea un operatore, che ne ha
+-- una; poi si torna SUPER_ADMIN senza azienda scelta, come in testa.
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL DEFERRED;
 CREATE TEMP TABLE _fo ON COMMIT DROP AS
 SELECT (SELECT soggetto_ruolo_id FROM anagrafiche.fn_crea_fornitore(
             s.pr, '{}'::jsonb, NULL,
             jsonb_build_array(pg_temp.el('FATT', 'Via Privato pgTAP 2')))) AS pr
   FROM _s s;
+DO $sa$ BEGIN PERFORM dbops.fn_pgtap_entra_come_super_admin('obbligatori'); END $sa$;
 SELECT lives_ok('SET CONSTRAINTS ALL IMMEDIATE',
     '18) il fornitore privato nasce completo');
 

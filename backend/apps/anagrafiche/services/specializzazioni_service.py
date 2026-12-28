@@ -12,7 +12,7 @@
 #       `anagrafiche.fn_crea_specializzazione_ruolo` (D-T13-5). Nessuna regola
 #       del dominio qui: natura ammessa, chiavi della madre, PSP con canali
 #       accesi, reseller nominato, codice, ruolo e azienda bloccati, l'azienda
-#       di chi crea il reseller li decide il DB; qui si leggono le
+#       di chi crea fornitore e reseller li decide il DB; qui si leggono le
 #       chiavi del payload e si traducono i vincoli.
 # ------------------------------------------------------------
 
@@ -81,11 +81,16 @@ class Specializzazione:
         )
 
 
+# Il fornitore e' una riga per soggetto e AZIENDA (D-R-27), come il reseller:
+# l'azienda e' quella di lavoro di chi lo crea, la risolve la madre
+# (`E_EMITTENTE_NON_RISOLTO`).
 SPEC_FORNITORE = Specializzazione(
     sorgente=SORGENTE_FORNITORE,
     nome="Fornitore",
     vincoli={
-        "uq_fornitori_soggetto_ruolo_id": "Esiste gia' un fornitore per questo soggetto.",
+        "uq_fornitori_ruolo_emittente": (
+            "Questo soggetto e' gia' un fornitore dell'azienda su cui lavori."
+        ),
         "uq_fornitori_codice": ("Esiste gia' un fornitore con questo codice.", "codice"),
     },
     ripiego_integrita="Esiste gia' un fornitore con questi dati.",

@@ -8,6 +8,7 @@
 
 from django.urls import path
 
+from apps.pratiche.api.views_agenda import ApiAgenda
 from apps.pratiche.api.views_definizioni import (
     ApiDefinizioneArcoDetail,
     ApiDefinizioneArchi,
@@ -34,6 +35,13 @@ from apps.pratiche.api.views_definizioni import (
     ApiStepHandlerEventiListaView,
     ApiStepPrerequisitiListaExportView,
     ApiStepPrerequisitiListaView,
+)
+from apps.pratiche.api.views_richieste_amministratore import (
+    ApiRichiestaAmministratoreChiudi,
+    ApiRichiestaAmministratoreLetta,
+    ApiRichiestaAmministratoreRitira,
+    ApiRichiesteAmministratore,
+    ApiRichiesteAmministratoreTutteLeAziende,
 )
 from apps.pratiche.api.views import (
     ApiCodaLavoro,
@@ -71,11 +79,19 @@ from apps.pratiche.api.views import (
 )
 
 urlpatterns = [
+    # --- Agenda dell'operatore (home) ---
+    path("agenda/", ApiAgenda.as_view(), name="pratiche-agenda"),
     # --- Coda lavoro e competenze ---
     path("coda-lavoro/", ApiCodaLavoro.as_view(), name="pratiche-coda-lavoro"),
     path("operatori/", ApiOperatoriReparto.as_view(), name="pratiche-operatori-reparto"),
     path("competenze-flussi/", ApiCompetenzeFlussiList.as_view(), name="pratiche-competenze-flussi-list"),
     path("competenze-flussi/<int:competenza_id>/", ApiCompetenzaFlussoDetail.as_view(), name="pratiche-competenza-flusso-detail"),
+    # --- Richiesta all'amministratore ---
+    path("richieste-amministratore/", ApiRichiesteAmministratore.as_view(), name="pratiche-richieste-amministratore-list"),
+    path("richieste-amministratore/tutte-le-aziende/", ApiRichiesteAmministratoreTutteLeAziende.as_view(), name="pratiche-richieste-amministratore-tutte-le-aziende"),
+    path("richieste-amministratore/<int:pratica_id>/chiudi/", ApiRichiestaAmministratoreChiudi.as_view(), name="pratiche-richiesta-amministratore-chiudi"),
+    path("richieste-amministratore/<int:pratica_id>/ritira/", ApiRichiestaAmministratoreRitira.as_view(), name="pratiche-richiesta-amministratore-ritira"),
+    path("richieste-amministratore/<int:pratica_id>/letta/", ApiRichiestaAmministratoreLetta.as_view(), name="pratiche-richiesta-amministratore-letta"),
     # --- Formule tempo ---
     path("formule-tempo/", ApiFormuleTempo.as_view(), name="pratiche-formule-tempo"),
     # --- Definizioni workflow versionate (admin, Fase 2) ---

@@ -9,6 +9,8 @@ import { useFornitoriStore } from '../stores/fornitori'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
 import { useNascitaRuolo } from '../composables/useNascitaRuolo'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
+import { getFornitoreFormDefaults } from '../api/anagrafiche'
 import { useCodiceField } from '../../core/composables/useCodiceField'
 import { DRAWER_WIDTH, TIPO_RUOLO, DATE_FORMAT } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
@@ -18,6 +20,7 @@ import { voceDalDettaglio, VOCE_REGIME_FISCALE } from '../../core/utils/voceDalD
 import SoggettoPreviewBadges from './SoggettoPreviewBadges.vue'
 import NascitaSoggettoSezione from './NascitaSoggettoSezione.vue'
 import SceltaSoggettoResolver from './SceltaSoggettoResolver.vue'
+import NascitaAziendaCampo from './NascitaAziendaCampo.vue'
 import NascitaRecapitiSezione from './NascitaRecapitiSezione.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
@@ -31,12 +34,20 @@ import Tag from 'primevue/tag'
 const { t } = useI18n()
 const store = useFornitoriStore()
 const { execute, loading, campiErrati } = useApiHandler()
+// Le proposte del form hanno il loro handler: non accendono il `loading` del Salva.
+const { execute: executeProposti } = useApiHandler()
+const propostiFv = useFetchVersion()
+const dettaglioFv = useFetchVersion()
 // ⭐ La nascita del ruolo (soggetto scelto, contatto e indirizzo inline, il
 //    picker degli indirizzi che segue la natura del soggetto) e' del BB
 //    `useNascitaRuolo` (D-BE-T13-1, 2026-11-30), comune a vettore e PSP.
 // Annullata la ricerca aperta all'avvio senza un soggetto, la creazione si
 // chiude (D-BE-T13-5 (a)).
-const nascita = useNascitaRuolo(TIPO_RUOLO.FORNITORE, { onAbbandono: () => emit('update:visible', false) })
+// Il fornitore e' una riga per soggetto e azienda: nasce per l'azienda di
+// lavoro, e senza non si salva (`perAzienda`).
+const nascita = useNascitaRuolo(TIPO_RUOLO.FORNITORE, {
+  onAbbandono: () => emit('update:visible', false), perAzienda: true,
+})
 const soggettoSelezionato = nascita.soggetto
 const codiceField = useCodiceField('anagrafiche', 'fornitori')
 
@@ -110,11 +121,20 @@ const voceRegimeCorrente = computed(() => voceDalDettaglio(detail.value, VOCE_RE
 // modifica (`useDrawerSavedListRefresh` → `editRow`) col drawer GIA' visibile,
 // e col solo `visible` il dettaglio non si rileggeva (codice e stato assenti,
 // form ancora quello della creazione).
+// ⚠️ Da una scheda all'altra (/verifica 2026-12-27): il form si svuota PRIMA
+//    della lettura e una risposta in ritardo si scarta (`useFetchVersion`).
+//    Senza, chiusa la scheda di A e aperta quella di B, i dati di A restavano
+//    a video (o ci tornavano) e il Salva li scriveva su B. Finche' il
+//    dettaglio non c'e' il Salva e' spento; se non si legge, l'errore va in toast.
 watch([() => props.visible, () => props.mode, () => props.fornitoreId], async ([val]) => {
+  const v = dettaglioFv.tag()
   if (!val) return
   if (!codiceField.loaded.value) codiceField.load()
   if (isEdit.value && props.fornitoreId) {
-    const d = await store.fetchDetail(props.fornitoreId)
+    resetForm()
+    fissa()
+    const d = await execute(() => store.fetchDetail(props.fornitoreId))
+    if (!dettaglioFv.isCurrent(v) || !d) return
     detail.value = d
     populateFormFromDetail(d)
   } else {
@@ -122,9 +142,26 @@ watch([() => props.visible, () => props.mode, () => props.fornitoreId], async ([
     // soggetto (`seguiSoggettoDelRuolo`): prima la sezione non c'e'.
     resetForm()
     nascita.avvia()
+    fissa()
+    await proponiDefaults()
+    return
   }
   fissa()
 })
+
+// Scopo: la valuta proposta per un fornitore nuovo (quella dell'azienda, dal
+//        backend). Solo se il campo e' ancora vuoto, e se il drawer e' ancora
+//        in quella creazione. Una proposta non e' una modifica dell'operatore:
+//        si rifissa la fotografia solo se non ha ancora toccato niente.
+async function proponiDefaults() {
+  const v = propostiFv.tag()
+  const proposti = await executeProposti(() => getFornitoreFormDefaults(), { silent: true })
+  if (!propostiFv.isCurrent(v) || !props.visible || isEdit.value) return
+  if (proposti?.valuta_id == null || form.value.valuta_id != null) return
+  const intatto = !modificato.value
+  form.value.valuta_id = proposti.valuta_id
+  if (intatto) fissa()
+}
 
 // Scopo: Costruisce il payload dei campi editabili.
 function buildEditablePayload() {
@@ -181,7 +218,9 @@ async function onSave() {
 }
 
 const canSave = computed(() =>
-  isEdit.value || (!!soggettoSelezionato.value && !nascita.motivoPermesso.value))
+  isEdit.value
+    ? !!detail.value
+    : (!!soggettoSelezionato.value && !nascita.motivoPermesso.value && !nascita.senzaAzienda.value))
 
 </script>
 
@@ -212,6 +251,14 @@ const canSave = computed(() =>
         :nascita="nascita"
         :soggetto-del-ruolo="isEdit ? detail : null"
         :titolo="t('anagrafiche.fornitori.section_soggetto')"
+      />
+
+      <!-- === Azienda === (in modifica quella della riga, in creazione quella di lavoro) -->
+      <NascitaAziendaCampo
+        v-if="isEdit ? !!detail : !!soggettoSelezionato"
+        :nascita="nascita"
+        :dettaglio="isEdit ? detail : null"
+        :etichetta="t('anagrafiche.fornitori.col_emittente_fiscale')"
       />
 
       <!-- === Codice manuale (solo create, se non auto-generato) === -->

@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -132,6 +132,7 @@ Esempi:
 | `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
 | `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
 | `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |
+| `vedi_agenda_reparto`  | pratiche  | Consultazione dell'agenda di tutto il reparto. Nessun profilo la riceve alla nascita |
 
 Le azioni sono righe di `config.azioni_processo`, la sola sede del catalogo:
 non hanno un legame con i permessi di Django (`auth_permission`). Ognuna ha un
@@ -972,6 +973,17 @@ prezzi di **tutte** le aziende, ognuno col suo nome accanto, senza togliere la s
 distinta si aprono solo con un'azienda scelta: senza l'eccezione nessuno potrebbe chiudere un legame prezzato da due
 aziende. Vale solo per questo verbo ([Distinta dei kit](/guide/distinta-dei-kit) §4.3): il perimetro non cambia.
 
+⭐ **Una seconda eccezione: leggere le richieste.** Chi e' fermato puo' mandare una
+[richiesta all'amministratore](/guide/gestione-pratiche). Il `SUPER_ADMIN` che ha scelto un'azienda legge comunque le
+richieste di **tutte**, con
+[pratiche.fn_richieste_amministratore_di_tutte_le_aziende](/dbzero/pratiche/funzioni/fn_richieste_amministratore_di_tutte_le_aziende):
+senza, quelle delle altre gli resterebbero invisibili. L'eccezione e' della sola lettura: per prendere in carico e
+rispondere passa all'azienda della richiesta.
+
+**Il rifiuto dice su quale oggetto e' avvenuto**, quando lo conosce: e' l'oggetto che l'operatore sta modificando, e da li'
+parte la richiesta: il messaggio d'errore offre «Chiedi all'amministratore», e la risposta arriva nella sua agenda. Non e' mai
+quello dell'altra azienda. Per chiedere non serve l'area `pratiche`.
+
 **Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.
 
 **Come si costruisce.** Una check compone il motivo completo e, quando il dato e' fuori dal perimetro di chi agisce, lo
@@ -1028,8 +1040,9 @@ I rami, nell'ordine:
    e non scrive niente. Anche un lavoro automatico ha un utente, quello tecnico
    della sua azienda.
 2. **Un emittente diverso da quello scelto nella sessione** → `FALSE`: se
-   l'utente ha selezionato un'azienda, lavora solo su quella. L'unica
-   eccezione non sta qui ma nel verbo che chiude un legame di distinta (§6.5).
+   l'utente ha selezionato un'azienda, lavora solo su quella. Le due
+   eccezioni non stanno qui, ma nel verbo che chiude un legame di distinta e nella lettura
+   delle richieste all'amministratore (§6.5).
 3. **`SUPER_ADMIN`** → `TRUE`: e' l'unico punto in cui la selezione puo'
    restringere chi vede tutto.
 4. **Utente senza una veste di operatore attiva** → `FALSE`.

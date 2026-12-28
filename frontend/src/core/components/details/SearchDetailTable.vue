@@ -31,6 +31,9 @@ const { detailRows, loading } = useSearchDetail(props)
       <Column v-if="variant === 'cliente'" field="istanza_codice" :header="t('search.detail_instance')" style="width: 120px" />
       <Column v-if="variant === 'cliente'" field="utility_descrizione" :header="t('search.detail_utility')" style="width: 80px" />
 
+      <!-- Il fornitore e' una riga per azienda: e' l'azienda a distinguerle -->
+      <Column v-if="variant === 'fornitore'" field="emittente_ragione_sociale" :header="t('search.detail_company')" style="width: 180px" />
+
       <!-- Colonna descrizione solo per generic -->
       <Column v-if="variant === 'generic'" field="descrizione" :header="t('search.detail_description')" />
 

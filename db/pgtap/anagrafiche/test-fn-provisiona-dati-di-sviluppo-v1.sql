@@ -19,7 +19,7 @@
 --   puo'. I test che lo chiamano si dichiarano con skip() motivato; la forma
 --   (1-2) si prova sempre. Il mondo con django e' dbdev e lo scratch.
 --
--- Elenco test (plan 24):
+-- Elenco test (plan 25):
 --   forma
 --    1) SECURITY DEFINER
 --    2) search_path fissato, pg_catalog per primo
@@ -52,6 +52,8 @@
 --   23) ... il rilancio riaccende quelle dell'elenco e spegne quelle sulle societa':
 --       l'obbligo se ne va
 --   24) ... spente, non revocate; una veste su un soggetto che non e' di prova resta accesa
+--   il fornitore di prova (20261227-36)
+--   25) il fornitore 1 ha una riga per DEVA, una sola anche dopo i rilanci
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -60,7 +62,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(24);
+SELECT plan(25);
 
 
 -- Il mondo: c'e' django.auth_user?
@@ -409,6 +411,19 @@ SELECT CASE WHEN (SELECT django FROM t_mondo) THEN
           FROM t_vecchie v JOIN anagrafiche.identita_digitali idg ON idg.id = v.id),
        'f:t:f,t:f:f,t:f:f',
        '24. spente e non revocate; la veste su un soggetto che non e'' di prova resta accesa')
+  ELSE skip('mondo CI: django.auth_user non c''e''', 1) END;
+
+-- ============================================================
+-- Il fornitore di prova e' dell'azienda A
+-- ============================================================
+SELECT CASE WHEN (SELECT django FROM t_mondo) THEN
+    is((SELECT count(*)::int
+          FROM dbops.soggetti_di_prova sp
+          JOIN anagrafiche.soggetti_ruoli sr ON sr.soggetto_id = sp.soggetto_id
+          JOIN anagrafiche.fornitori f ON f.soggetto_ruolo_id = sr.id
+          JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = f.emittente_soggetto_ruolo_id
+         WHERE sp.chiave = 'DEV-FORNITORE-1' AND ef.codice = 'DEVA'),
+       1, '25. il fornitore 1 ha una riga per DEVA, una sola anche dopo i rilanci')
   ELSE skip('mondo CI: django.auth_user non c''e''', 1) END;
 
 SELECT * FROM finish();

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_crea_reseller`
 
-> **Ultimo aggiornamento**: 19 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > * [anagrafiche.fn_crea_specializzazione_ruolo](/dbzero/anagrafiche/funzioni/fn_crea_specializzazione_ruolo) — il building block che fa i passi
 > * [anagrafiche.fn_crea_psp](/dbzero/anagrafiche/funzioni/fn_crea_psp) — la madre gemella del PSP
+> * [script.fn_guard_azienda_di_lavoro](/dbzero/script/funzioni/fn_guard_azienda_di_lavoro) — l'azienda di chi crea, o il rifiuto
 >
 > Guide:
 >

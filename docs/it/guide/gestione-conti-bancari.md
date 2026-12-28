@@ -1,6 +1,6 @@
 # Guida — Gestione dei Conti Bancari
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -186,7 +186,8 @@ L'azienda e la filiale del canale sono quelle del conto.
 * **Il ruolo di un legame del ruolo è acceso quando il legame nasce** (`E_CONTO_LEGAME_RUOLO_SPENTO`): un fornitore,
   un vettore o un PSP spento non riceve un conto nuovo. Conta l'acceso, non il ritiro: un'azienda ritirata incassa, e
   il suo conto nasce. Il verso opposto non c'è: un ruolo spento dopo resta sui suoi legami, come i legami chiusi
-  restano sul conto. Che cosa vuol dire «ruolo acceso» lo dice
+  restano sul conto. Il fornitore e il reseller hanno una riga per azienda, e il conto è del ruolo, comune a tutte: basta
+  che il ruolo sia acceso presso un'azienda, anche una che chi lega il conto non vede. Che cosa vuol dire «ruolo acceso» lo dice
   [Soggetti e ruoli anagrafici](/guide/soggetti-e-ruoli-anagrafici).
 
 La cancellazione di un conto legato, e di un legame del ruolo che un canale di incasso o un mandato nomina, la

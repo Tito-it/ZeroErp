@@ -12,16 +12,17 @@
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: Tid, col collaudo a video delle pratiche (riga 1).** È ciò che sblocca il primo passo.
+**Riparte: Tid, col collaudo a video (riga 2): il passo 1 è scritto, DB e BE/FE.** Pratiche, richiesta all'amministratore e
+agenda si collaudano insieme.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Il collaudo a video delle pratiche | [come procedere](gestione-pratiche-come-procedere.md) | — |
-| 2 | sessione DB, poi BE/FE | Passo 1: la richiesta all'amministratore | [brief](brief-db-richiesta-all-amministratore.md) | 1 |
-| 3 | da definire | Passo 1: l'agenda dell'operatore e gli avvisi al login | [analisi](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6 | 2 |
-| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, fasi 1 … 3 | [analisi](analisi-negozio-area-clienti.md) §0 | il via di Tid; D-N7 e D-N8 prima dell'import |
+| 1 | ✅ | Passo 1: la richiesta all'amministratore, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
+| 2 | Tid | Il collaudo a video: pratiche, richiesta e agenda insieme | [come procedere](gestione-pratiche-come-procedere.md) §2, [richiesta](brief-db-richiesta-all-amministratore.md) §7.7, [agenda](brief-db-agenda-operatore-e-avvisi.md) §8.3 | — |
+| 3 | ✅ | Passo 1: l'agenda dell'operatore e gli avvisi al login, DB (2026-12-27) e BE/FE (2026-12-28) | [brief](brief-db-agenda-operatore-e-avvisi.md) §8 | — |
+| 4 | sessione DB, poi BE/FE | Passo 2: il negozio, in due giri | [brief](brief-negozio-area-clienti.md) | il via di Tid; per l'import, un file del gestionale di origine |
 | 5 | da definire | Passo 3: la privacy | [bozza](sviluppare-privacy-gdpr.md) | l'analisi sul DB reale (§8) e le decisioni D-1 … D-14 |
 
 **Decisioni aperte di Tid:** nessuna su questa pagina. Quelle di ogni sviluppo stanno nel suo documento.
@@ -44,7 +45,7 @@ prendere impegni.
 
 | Sviluppo | Giorni | Che cosa migliora nell'uso | Che cosa lo ferma |
 | --- | --- | --- | --- |
-| Gestione operativa, primo blocco | 10–14 | Ogni operatore, ogni giorno: chi è fermato da una regola chiede dal software, e al login vede che cosa scade | Il collaudo a video delle pratiche |
+| Gestione operativa, primo blocco | 10–14 | Ogni operatore, ogni giorno: chi è fermato da una regola chiede dal software, e al login vede che cosa scade | Il via di Tid |
 | Gestione operativa, il resto (rinvii, sospensione con riattivazione, responsabile di reparto, assenze e riallocazione) | 13–20 | Serve dove un reparto ha più persone | Il responsabile di reparto non è nel modello |
 | Negozio, fasi 1 … 3 | 19–29 | Un cliente ordina da sé: ma solo alla fine della fase 3 | Fase 1: il via. Import: D-N7 e D-N8 |
 | Negozio, fasi 4 … 6 | 6–8 | Completa il percorso | Le fasi prima |
@@ -62,36 +63,38 @@ prendere impegni.
 - **Il negozio rende solo quando il cliente può ordinare.** Il primo lotto da solo è un catalogo in sola
   lettura con dati caricati a mano. La parte più incerta è l'import, che dipende da D-N8.
 - **La privacy è la più lunga e la più rischiosa.** Il suo lotto 2 (anonimizzazione su storico, audit e
-  righe temporali; cessazione per emittente) poggia sui ruoli per azienda, che per fornitore, venditore e
-  distributore non ci sono ancora
-  ([brief](brief-db-fornitore-venditore-distributore-per-azienda.md), non iniziato).
+  righe temporali; cessazione per emittente) poggia sui ruoli per azienda, che per venditore e
+  distributore non ci sono ancora ([brief](brief-db-venditore-distributore-per-azienda.md), non iniziato). Il fornitore è
+  per azienda dal 2026-12-27 ([brief chiuso](../work-done/2026/brief-db-fornitore-per-azienda.md)).
 
 ## 4. I tre passi
 
 ### Passo 1 — La gestione operativa, primo blocco
 
-- [ ] Il collaudo a video delle pratiche (Tid)
 - [ ] La richiesta all'amministratore: [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md)
+- [ ] Il collaudo a video, pratiche e richiesta insieme (Tid)
 - [ ] L'agenda dell'operatore a fasce e gli avvisi al login, nello stesso pannello in home:
-  [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1, §10.6
+  [brief-db-agenda-operatore-e-avvisi](brief-db-agenda-operatore-e-avvisi.md)
 
-**Ci si ferma qui.** Rinvii, sospensione con riattivazione, viste del responsabile e della direzione,
+- [ ] L'agenda a destra in ogni pagina, il calendario completo e gli eventi dell'operatore (aggiunti da Tid il 2026-12-28, stesso brief, §9)
+
+**Ci si ferma qui.** Dell'agenda del reparto entra la sola consultazione (Tid, 2026-12-27). Rinvii, sospensione con
+riattivazione, gli altri compiti del responsabile, la vista della direzione,
 assenze e riallocazione (§3.2 … §6 dell'analisi) restano fuori da questa roadmap: prima va deciso come
 entra nel modello il responsabile di reparto (§10.10 dell'analisi).
 
 ### Passo 2 — Il negozio dell'area clienti
 
-Il piano a spunta è in [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §0.
+Il piano a spunta è in [brief-negozio-area-clienti](brief-negozio-area-clienti.md); il modello nell'[analisi](analisi-negozio-area-clienti.md).
 
-- [ ] Fase 1: il catalogo col prezzo del cliente
-- [ ] D-N7 e D-N8 (Tid), poi fase 2: l'import
-- [ ] Fase 3: il carrello e l'ordine
-- [ ] Fasi 4 … 6: il freno sulla merce, la richiesta del prezzo, guide e collaudo
+- [ ] Giro 1: tutta la vendita, dal catalogo all'ordine e alla richiesta del prezzo
+- [ ] Giro 2: l'import e l'esportazione
+- [ ] Guide e collaudo
 
 Due eccezioni all'ordine, tutte e due di Tid:
 
 - **se il pilota ha un cliente che aspetta**, il negozio passa davanti al passo 1;
-- **il lotto DB della fase 1 può partire durante il collaudo delle pratiche**: non tocca gli stessi oggetti.
+- **il giro DB 1 può partire durante il collaudo delle pratiche**: non tocca gli stessi oggetti.
 
 ### Passo 3 — La privacy
 

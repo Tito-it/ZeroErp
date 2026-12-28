@@ -34,7 +34,7 @@
 --   13) ... col campo stato_fornitore_id sul canale COLUMN
 --   14) soggetto NULL: E_SCRIPT_CHIAMATA_NON_VALIDA
 --   15) contatto incompleto: E_CONTATTO_INCOMPLETO (la regola del BB)
---   16) un secondo fornitore sullo stesso soggetto: uq_fornitori_soggetto_ruolo_id
+--   16) un secondo fornitore dello stesso soggetto per la stessa azienda: uq_fornitori_ruolo_emittente
 --   i doppioni ritirati e il regime (20261121-03 … -06, brief-db-fornitore-
 --   doppioni-del-soggetto, giro B)
 --   17) le sei chiavi dei doppioni e il nome vecchio del regime: E_CAMPO_NON_AMMESSO
@@ -64,17 +64,17 @@ EXCEPTION WHEN SQLSTATE 'P0001' THEN
     RETURN v_c;
 END $$;
 
--- ⚠️ rev 2026-11-17 (brief-db-fornitore-privato-indirizzi §8.3-bis, la (C)): nel seed il
---   fornitore ha un solo obbligatorio (FATT), e con uno solo la copia degli
---   obbligatori non si esercita (il test passerebbe per sottrazione). Il secondo
---   (POSTA, che la societa' del test ammette) lo scrive il test, prima di leggerli.
+-- ⚠️ Nel seed nessun tipo e' obbligatorio per il fornitore (rev 2026-12-27), e con meno di
+--   due la copia degli obbligatori non si esercita: il test passerebbe per sottrazione. Le due
+--   righe (FATT e POSTA, che la societa' del test ammette) le scrive il test, prima di leggerle.
 DELETE FROM config.tipi_ruolo_tipi_indirizzo
  WHERE tipo_ruolo_id = (SELECT id FROM config.tipi_ruoli WHERE codice_interno = 'FO')
-   AND tipo_indirizzo_id = (SELECT id FROM config.tipi_indirizzi WHERE codice_interno = 'POSTA');
+   AND tipo_indirizzo_id IN (SELECT id FROM config.tipi_indirizzi WHERE codice_interno IN ('FATT', 'POSTA'));
 INSERT INTO config.tipi_ruolo_tipi_indirizzo (id, tipo_ruolo_id, tipo_indirizzo_id, obbligatorio, attivo)
-SELECT (SELECT COALESCE(max(m.id), 0) + 1 FROM config.tipi_ruolo_tipi_indirizzo m), tr.id, ti.id, true, true
+SELECT (SELECT COALESCE(max(m.id), 0) FROM config.tipi_ruolo_tipi_indirizzo m) + row_number() OVER (ORDER BY ti.id),
+       tr.id, ti.id, true, true
   FROM config.tipi_ruoli tr, config.tipi_indirizzi ti
- WHERE tr.codice_interno = 'FO' AND ti.codice_interno = 'POSTA';
+ WHERE tr.codice_interno = 'FO' AND ti.codice_interno IN ('FATT', 'POSTA');
 
 -- I tipi obbligatori del fornitore, dalla matrice.
 CREATE TEMP TABLE t_obbl AS
@@ -225,8 +225,8 @@ SELECT is(
 
 SELECT is(
     dbops.fn_pgtap_codice_errore($$SELECT * FROM anagrafiche.fn_crea_fornitore((SELECT s_ruolo FROM t_s))$$),
-    'uq_fornitori_soggetto_ruolo_id',
-    '16. un secondo fornitore sullo stesso soggetto: uq_fornitori_soggetto_ruolo_id');
+    'uq_fornitori_ruolo_emittente',
+    '16. un secondo fornitore dello stesso soggetto per la stessa azienda: uq_fornitori_ruolo_emittente');
 
 -- ============================================================
 -- I doppioni ritirati e il regime (giro B)

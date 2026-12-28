@@ -73,7 +73,8 @@ Output JSONB `{tipo_ruolo, righe}` con struttura variabile per tipo ruolo. `tipo
 e' il `codice_interno` del tipo ruolo (`CL`, `FO`, ...). Tutti i tipi includono indirizzo e
 comune risolti con logica specifica:
 
-- **CL** (cliente): l'indirizzo dell'istanza; se manca, il primo fra residenza, sede legale e domicilio fiscale
+- **CL** (cliente): l'indirizzo fisico dell'istanza (`indirizzo_dettaglio_id`); se manca, il primo fra residenza,
+  sede legale e domicilio fiscale, del ruolo o del soggetto. Un indirizzo scritto sulla sola fornitura non compare
 - **FO** (fornitore): il primo fra sede operativa, residenza, sede legale e domicilio fiscale
 - **Generico**: il primo fra residenza, sede legale e domicilio fiscale
 
@@ -82,7 +83,7 @@ Campi di ogni riga per ramo:
 | Ramo | Campi |
 |---|---|
 | `CL` | `cliente_id`, `soggetto_ruolo_id`, `codice` (billing account), `istanza_codice`, `istanza_id`, `utility_id`, `utility_codice_interno`, `utility_codice`, `utility_descrizione`, `stato_cliente_id`, `stato_codice_interno`, `stato_descrizione`, `stato_macro`, `indirizzo`, `comune`, `data_attivazione`, `data_sospensione`, `data_riattivazione`, `data_chiusura` |
-| `FO` | `fornitore_id`, `soggetto_ruolo_id`, `codice`, `attivo`, `stato_descrizione` (`ATTIVO`/`INATTIVO`), `indirizzo`, `comune` |
+| `FO` | `fornitore_id`, `soggetto_ruolo_id`, `codice`, `emittente_soggetto_ruolo_id`, `emittente_ragione_sociale` (l'azienda della riga, a video nella colonna «Azienda»), `attivo`, `stato_descrizione` (`ATTIVO`/`INATTIVO`), `indirizzo`, `comune` |
 | altri | una riga con `soggetto_ruolo_id`, `soggetto_id`, `indirizzo`, `comune`; in piu' `entita_detail` a livello radice (da `fn_get_entita_ruolo_detail`) |
 
 **«Non c'e'» e lista vuota sono due risposte diverse** (contratto deciso da Tid il
@@ -91,7 +92,7 @@ Campi di ogni riga per ramo:
 * **404 `E_SEARCH_NOT_FOUND`** quando il soggetto, con quel ruolo, non risulta a
   chi guarda: non esiste, non ha quel ruolo, o il ruolo non ha nessuna riga
   della sua entita' visibile (per `CL` nessun cliente nel perimetro, per `FO`
-  nessuna riga in `fornitori`). Inesistente e fuori perimetro escono uguali, di
+  nessuna riga di `fornitori` nel perimetro). Inesistente e fuori perimetro escono uguali, di
   proposito: il 404 non rivela un cliente di un'altra azienda;
 * **200 con `righe: []`** solo quando il soggetto c'e' e il filtro `utility_id` non
   trova righe.
@@ -100,12 +101,14 @@ Campi di ogni riga per ramo:
 brief-db-codici-non-trovato-email-e-permessi), la stessa per lista e dettaglio:
 il BB `script.fn_predicato_soggetto_ruolo_visibile` legge
 `config.tipi_ruoli.entita_esistenza` — la tabella che fa esistere il ruolo (CL →
-`clienti`, FO → `fornitori`, VT → `vettori`, BANK_B → `bank_branches`) — e il
-soggetto-ruolo si mostra se ne ha almeno una riga visibile; un ruolo senza
-entita' si mostra se esiste. Il perimetro lo fa la **RLS** di quella tabella
-(per i clienti quella di `anagrafiche.clienti`); `fornitori`, `vettori` e
-`bank_branches` non portano un'azienda nel modello e non si filtrano per
-emittente. Lo stato dell'entita' non conta: un cliente chiuso o un fornitore
+`clienti`, FO → `fornitori`, RE → `resellers`, VT → `vettori`, BANK_B →
+`bank_branches`) — e il soggetto-ruolo si mostra se ne ha almeno una riga
+visibile; un ruolo senza entita' si mostra se esiste. Il perimetro lo fa la
+**RLS** di quella tabella: `clienti`, `fornitori` e `resellers` sono di
+un'azienda, e il soggetto-ruolo si mostra a chi ha nel perimetro almeno una sua
+riga; `vettori` e `bank_branches` non portano un'azienda nel modello e non si
+filtrano per emittente. Il fornitore e' una riga per azienda (dal 2026-12-27):
+il ramo `FO` ne rende una per ogni azienda del perimetro di chi guarda. Lo stato dell'entita' non conta: un cliente chiuso o un fornitore
 disattivato si trovano, col loro stato. Lo stesso BB valida il tipo ruolo
 (inesistente o non ricercabile → 404): il backend non lo pre-controlla piu'.
 Prova sul DB vero: `core/tests/db/test_search_detail_non_trovato_db.py`.

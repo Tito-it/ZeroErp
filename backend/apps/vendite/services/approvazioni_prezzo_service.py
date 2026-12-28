@@ -293,7 +293,6 @@ def _crea_richiesta_approvazione_impl(
     prezzo_resolver: Decimal | None,
     prezzo_manuale: Decimal,
     violazione: dict[str, Any],
-    auth_user_id: int | None,
 ) -> int:
     cfg = _require_sorgente(sorgente)
     descrizione = (
@@ -314,7 +313,6 @@ def _crea_richiesta_approvazione_impl(
         "prezzo_resolver": str(prezzo_resolver) if prezzo_resolver is not None else None,
         "prezzo_manuale": str(prezzo_manuale),
         "violazione": violazione,
-        "richiedente_auth_user_id": auth_user_id,
     }
 
     pratica_id = crea_pratica(
@@ -356,7 +354,6 @@ def crea_richiesta_approvazione(
     prezzo_resolver: Decimal | None,
     prezzo_manuale: Decimal,
     violazione: dict[str, Any],
-    auth_user_id: int | None,
 ) -> int:
     repo = PreventiviRepository()
     testata = testata_o_not_found(
@@ -391,7 +388,6 @@ def crea_richiesta_approvazione(
         prezzo_resolver=prezzo_resolver,
         prezzo_manuale=prezzo_manuale,
         violazione=violazione,
-        auth_user_id=auth_user_id,
     )
 
 
@@ -408,7 +404,6 @@ def crea_richiesta_approvazione_contratto(
     prezzo_resolver: Decimal | None,
     prezzo_manuale: Decimal,
     violazione: dict[str, Any],
-    auth_user_id: int | None,
 ) -> int:
     from apps.vendite.db.contratti_repository import ContrattiRepository
     repo = ContrattiRepository()
@@ -444,7 +439,6 @@ def crea_richiesta_approvazione_contratto(
         prezzo_resolver=prezzo_resolver,
         prezzo_manuale=prezzo_manuale,
         violazione=violazione,
-        auth_user_id=auth_user_id,
     )
 
 
@@ -462,7 +456,6 @@ def crea_richiesta_approvazione_offerta(
     prezzo_resolver: Decimal | None,
     prezzo_manuale: Decimal,
     violazione: dict[str, Any],
-    auth_user_id: int | None,
 ) -> int:
     from apps.vendite.db.offerte_repository import OfferteRepository
     repo = OfferteRepository()
@@ -495,7 +488,6 @@ def crea_richiesta_approvazione_offerta(
         prezzo_resolver=prezzo_resolver,
         prezzo_manuale=prezzo_manuale,
         violazione=violazione,
-        auth_user_id=auth_user_id,
     )
 
 
@@ -655,6 +647,7 @@ def lista_coda(
 
     risultati, total = cerca_pratiche(
         emittente_fiscale_id=emittente_id,
+        auth_user_id=auth_user_id,
         tipo_prestazione_id=_get_tipo_prestazione_id(),
         stato_codice_interno=_STATO_PRATICA_INIZIALE,
         limit=limit,

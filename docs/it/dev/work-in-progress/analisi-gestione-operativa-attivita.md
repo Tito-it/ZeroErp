@@ -9,8 +9,8 @@
 ## ⏭️ Chi riparte — aggiornato al 2026-12-27
 
 **Riparte: nessuno, qui.** La richiesta all'amministratore (§10) prosegue nel suo brief,
-[brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md). Questa analisi resta aperta per il resto
-dell'agenda (§2 … §6). Le decisioni D-AO-1 … D-AO-7 sono prese.
+[brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md); l'agenda dell'operatore e gli avvisi al login nel
+[loro](brief-db-agenda-operatore-e-avvisi.md). Questa analisi resta aperta per il resto (§3.2 … §6). Le decisioni D-AO-1 … D-AO-7 sono prese.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -19,11 +19,12 @@ dell'agenda (§2 … §6). Le decisioni D-AO-1 … D-AO-7 sono prese.
 | 1-ter | ✅ | l'analisi critica (2026-12-27): D-AO-7 decisa, le richieste convergono sulla pratica; due errori di fatto corretti | §10.10 | — |
 | 1-quater | ✅ | D-AO-4 … D-AO-6 decise come proposte (Tid, 2026-12-27) | §10.9 | — |
 | 2 | ✅ | il via al brief e ai due difetti della coda (Tid, 2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) | — |
-| 3 | DB | le capacità del motore e la richiesta: nel brief, dopo il collaudo a video delle pratiche | [brief](brief-db-richiesta-all-amministratore.md) §4 | il collaudo |
-| 4 | BE/FE | il pulsante accanto al rifiuto, la chiusura con la risposta, il pannello in home | §10.5 | 3 |
-| 5 | da definire | il resto dell'agenda: rinvii, assenze, viste del responsabile e della direzione | §2 … §6 | 4 |
+| 3 | ✅ | le capacità del motore e la richiesta, DB e BE/FE (2026-12-27) | [brief](brief-db-richiesta-all-amministratore.md) §7.5, §7.7 | — |
+| 4 | Tid | il collaudo a video, pratiche e richiesta insieme | [brief](brief-db-richiesta-all-amministratore.md) §7.7 | — |
+| 4-bis | ✅ | l'agenda dell'operatore, con la consultazione del reparto per chi è autorizzato, e gli avvisi al login: DB (2026-12-27) e BE/FE (2026-12-28) | [brief](brief-db-agenda-operatore-e-avvisi.md) §8 | — |
+| 5 | da definire | il resto dell'agenda: rinvii, assenze, gli altri compiti del responsabile, la vista della direzione | §2 … §6 | 4 |
 
-**Decisioni aperte di Tid:** nessuna.
+**Decisioni aperte di Tid:** nessuna; Q-AG-1 … Q-AG-5 sono decise, nel brief dell'agenda.
 **Da committare:** il rimando alla roadmap, qui sotto.
 
 **Il posto nell'ordine degli sviluppi** (Tid, 2026-12-27): questo è il **passo 1** della
@@ -93,6 +94,9 @@ I dati di partenza esistono gia nel nucleo:
 ## 2. Agenda Attivita
 
 ### 2.1 Concetto
+
+> ⚠️ Superato il 2026-12-28 (Tid): l'agenda ha anche un calendario e, più avanti, gli eventi dell'operatore
+> ([brief](brief-db-agenda-operatore-e-avvisi.md) §9).
 
 Ogni operatore al login vede la propria agenda: un quadro delle attivita organizzate per urgenza temporale. Non e un calendario classico — e una vista operativa orientata all'azione.
 
@@ -510,6 +514,8 @@ crearne un'altra. È una proposta, da confermare nel brief.
 
 ### 10.6 Un solo pannello in home
 
+> ⚠️ Superato il 2026-12-28 (Tid): il pannello è a destra, in ogni pagina ([brief](brief-db-agenda-operatore-e-avvisi.md) §9).
+
 L'agenda di §2 e le richieste stanno nella **stessa area**: un pannello verticale ordinato per data, con le fasce di §2.2 e
 un'etichetta per tipo di voce: attività di pratica, richieste, risposte e, più avanti, appuntamenti.
 È la «voce d'agenda» del punto 3 dello Stato in testa: più sorgenti, un solo asse delle date. «Le mie attività» resta nelle
@@ -524,8 +530,8 @@ il motore fuori dalle vendite.
 ### 10.8 Vicini e guide
 
 **Brief vicini verificati (2026-12-27):** i messaggi cross azienda (archiviato il 2026-12-27: porta solo un rimando);
-`gestione-pratiche-come-procedere` (il motore, §10.7); `brief-be-pratiche-perimetro-emittente-lato-python` (differito alla
-riapertura del cantiere: tocca il parametro emittente delle liste, lo stesso che D-AO-5 cambia; aggiunto il 2026-12-27);
+`gestione-pratiche-come-procedere` (il motore, §10.7); `work-done/2026/brief-be-pratiche-perimetro-emittente-lato-python` (chiuso il
+2026-12-28: tocca il parametro emittente delle liste, lo stesso che D-AO-5 cambia; aggiunto il 2026-12-27);
 `crm-ticketing-pratiche` (le richieste dei **clienti**, con uno schema
 suo: non copre quelle interne); `work-done/2026/brief-design-coda-lavoro-mie-attivita` (la coda per assegnazione).
 

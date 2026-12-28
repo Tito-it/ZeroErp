@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Vista `anagrafiche.vw_fornitori_dettaglio`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -54,19 +54,13 @@ colonne senza far sparire il fornitore.
 
 ### Chi vede che cosa
 
-La vista gira coi permessi del proprietario (non è `security_invoker`). Nessuna delle tabelle che legge
-(`anagrafiche.fornitori`, `anagrafiche.soggetti_ruoli`, `anagrafiche.soggetti`) ha la visibilità per azienda, e chi
-interroga vede tutti i fornitori.
+La vista è `security_invoker`: vale la policy di `anagrafiche.fornitori`, e l'operatore vede i fornitori delle aziende
+del suo perimetro. In coda ci sono l'azienda della riga (`emittente_soggetto_ruolo_id`) e la sua ragione sociale
+(`emittente_ragione_sociale`): lo stesso soggetto, fornitore di due aziende, ha due righe, e sono loro a distinguerle.
+Soggetto e azienda si leggono con JOIN interne: le due colonne sono obbligatorie e le loro tabelle non hanno row
+security, quindi non tolgono righe.
 
----
-
-### ⚠️ Che cosa oggi non copre
-
-* **La vista non eredita una visibilità futura.** Senza `security_invoker`, una policy aggiunta alle tabelle che
-  legge non vale per chi interroga la vista, e nessun test lo segnala.
-* **L'applicazione ha la scrittura su una vista che non si scrive.** `zeroerp_app` ha `INSERT`, `UPDATE` e
-  `DELETE` sulla vista, che unisce più tabelle e non ha trigger di scrittura: il permesso non serve a niente e non
-  dovrebbe esserci.
+L'applicazione ha solo `SELECT`.
 
 ---
 
@@ -74,6 +68,8 @@ interroga vede tutti i fornitori.
 
 * `db/pgtap/ui/test-lista-fornitori-seed.sql` — la lista configurabile dei fornitori legge questa vista, con la
   colonna dell'identificativo fiscale.
+* `db/pgtap/anagrafiche/test-fornitore-per-azienda-v1.sql` — l'operatore di A vede la riga di A con la sua azienda, non
+  quella di B dello stesso soggetto; la vista è `security_invoker`.
 
 ---
 

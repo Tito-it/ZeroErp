@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_doc_lock_condizione_vale.md" %}
 # ⚙️ Funzione `fn_doc_lock_condizione_vale`
 
 ```sql

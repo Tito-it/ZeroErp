@@ -1,6 +1,6 @@
 # Indice — Catalogo Building Block — Backend
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > ⛔ **File generato: non si modifica a mano.** Si corregge
 > [catalogo-building-block-backend.md](catalogo-building-block-backend.md) e si rigenera con
@@ -20,7 +20,7 @@
 - L22 `get_actor_user_id` — L'utente che agisce (`None` solo se anonimo): lo passano le scritture a gate prezzi…
 - L23 `utente_autenticato` · `utente_autenticato_id` — L'utente AUTENTICATO della richiesta, col tipo vero (`User`; l'id `int`): sulle view col…
 - L24 `utente_per_id(auth_user_id)` — L'utente Django dato il suo id, fuori da una richiesta (service, worker, comandi)…
-- L25 `get_risorsa_umana_id` — Risolve risorsa_umana_id dall'utente con cache per-request
+- L25 `get_risorsa_umana_id` — Risolve risorsa_umana_id dall'utente con cache per-request. La regola sta nel database…
 
 ### Viste base, perimetro emittente e paginazione
 

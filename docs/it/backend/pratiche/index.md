@@ -1,6 +1,7 @@
 # Area 'pratiche' (Backend)
 
 ## API
+- [api_agenda](manual/api_agenda.md) — Dà al pannello dell'agenda le voci di chi è collegato, o del suo reparto, coi numeri per fascia che fanno da avvisi al login. Il modello è nella guida Gestione pratiche, «L'agenda dell'operatore».
 - [api_coda_lavoro](manual/api_coda_lavoro.md) — Esporre via HTTP la coda di lavoro dell'operatore autenticato, organizzata su quattro livelli di priorita': flussi assegnati, flussi per competenza, flussi del reparto, flussi liberi.
 - [api_competenze_flussi](manual/api_competenze_flussi.md) — Esporre via HTTP la gestione della matrice competenze flussi: per ogni tipo di flusso e reparto, quali operatori sono abilitati a eseguire il flusso. Configurazione statica, scrivibile da chi ha il livello d'area pratic…
 - [api_definizioni_workflow](manual/api_definizioni_workflow.md) — Espone l'amministrazione delle **edizioni di workflow versionate** (pratiche.workflow_definizioni): elenco con drift, dettaglio strutturale (step + figli + archi), azioni di ciclo di vita (fork / nuova versione / pubbli…
@@ -30,6 +31,7 @@
 - [api_pratiche_note](manual/api_pratiche_note.md) — Esporre via HTTP il CRUD note associate a una pratica. Le note sono annotazioni testuali con tipo (GENERALE, INTERNA, CLIENTE, TECNICA, LEGALE) registrate nel giornale automaticamente dal trigger DB.
 - [api_prendi_in_carico](manual/api_prendi_in_carico.md) — Esporre via HTTP la presa in carico di un flusso DA_ESEGUIRE da parte dell'operatore autenticato.
 - [api_regole_generazione](manual/api_regole_generazione.md) — Esporre via HTTP le regole di generazione cross-pratica applicabili a un flusso.
+- [api_richieste_amministratore](manual/api_richieste_amministratore.md) — Chi è fermato da E_MODIFICA_RISERVATA_AMMINISTRATORE chiede dal software, e un amministratore risponde. Il modello è nella guida Gestione pratiche, «La richiesta all'amministratore».
 
 ## Altri contenuti
 - [generazione_service](manual/generazione_service.md) — Servizio per generazione cross-pratica: regole applicabili, generazione manuale e lookup pratiche generate.

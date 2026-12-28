@@ -25,6 +25,7 @@ import {
   nomeGiornoSettimana, nomiMesi, oggiAziendale, oggiAziendaleString, oraAziendaleComeIstante,
   toDateString, toMeseString,
 } from './date'
+import * as date from './date'
 
 // Scopo: ferma l'orologio all'istante `iso`.
 function adessoE(iso) {
@@ -110,5 +111,18 @@ describe('date nel fuso dell\'azienda', () => {
     expect(fusoAziendale()).toBeNull()
     expect(errore).toHaveBeenCalled()
     errore.mockRestore()
+  })
+})
+
+describe('giorni di calendario: periodo e aritmetica', () => {
+  it('il periodo dice mese e anno una volta sola quando sono gli stessi, senza zeri', () => {
+    expect(date.displayIntervalloGiorni('2026-12-28', '2027-01-03', 'it-IT')).toMatch(/^28 dicembre 2026\s*[–-]\s*3 gennaio 2027$/)
+    expect(date.displayIntervalloGiorni('2026-01-05', '2026-01-11', 'it-IT')).toMatch(/^5\s*[–-]\s*11 gennaio 2026$/)
+  })
+
+  it('il lunedi’ della settimana, anche di domenica e a cavallo d’anno', () => {
+    expect(date.lunediDi('2027-01-03')).toBe('2026-12-28')
+    expect(date.lunediDi('2026-12-28')).toBe('2026-12-28')
+    expect(date.giorniDa('2026-12-31', 2)).toEqual(['2026-12-31', '2027-01-01'])
   })
 })

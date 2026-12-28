@@ -127,14 +127,20 @@ class LookupTipiIndirizzoTipoRuoloView(DomainAPIView):
     # Scopo: Il picker dei tipi di indirizzo dell'assegnazione di un ruolo
     #        (crea cliente, crea fornitore), sul tipo di ruolo e sul soggetto
     #        a cui si assegna (`fn_tipi_indirizzo_proponibili_tipo_ruolo`).
+    #        `ruolo_gia_presente`: il soggetto il ruolo ce l'ha gia'.
     #        `soggetto_id` non uuid: 400 (un `%s::uuid` su una stringa
     #        qualunque sarebbe un 500).
     def get(self, request: Request, tipo_ruolo_codice: str) -> JsonResponse:
         soggetto_id = qp_uuid_optional(request.query_params.get("soggetto_id"), "soggetto_id")
-        results = LookupRepository().list_tipi_indirizzo_proponibili_tipo_ruolo(
+        repo = LookupRepository()
+        results = repo.list_tipi_indirizzo_proponibili_tipo_ruolo(
             tipo_ruolo_codice, soggetto_id,
         )
-        return success_response({"results": results})
+        # Col soggetto, anche se il ruolo ce l'ha gia': i suoi indirizzi ci sono.
+        presente = soggetto_id is not None and repo.ruolo_gia_presente(
+            tipo_ruolo_codice, soggetto_id,
+        )
+        return success_response({"results": results, "ruolo_gia_presente": presente})
 
 
 class LookupUtilitiesPerRuoloView(DomainAPIView):

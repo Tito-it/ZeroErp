@@ -40,6 +40,8 @@ class LookupTipiIndirizzoTipoRuoloApiTests(JwtMockedApiTest):
         mock_repo_cls.return_value.list_tipi_indirizzo_proponibili_tipo_ruolo.return_value = []
         resp = self.client.get(_URL)
         self.assertEqual(resp.status_code, 200)
+        self.assertIs(resp.json()["data"]["ruolo_gia_presente"], False)
+        mock_repo_cls.return_value.ruolo_gia_presente.assert_not_called()
         mock_repo_cls.return_value.list_tipi_indirizzo_proponibili_tipo_ruolo.assert_called_once_with(
             "FO", None,
         )
@@ -48,8 +50,11 @@ class LookupTipiIndirizzoTipoRuoloApiTests(JwtMockedApiTest):
     @patch(_REPO, autospec=True)
     def test_col_soggetto(self, mock_repo_cls, _auth):
         mock_repo_cls.return_value.list_tipi_indirizzo_proponibili_tipo_ruolo.return_value = []
+        mock_repo_cls.return_value.ruolo_gia_presente.return_value = True
         resp = self.client.get(_URL, {"soggetto_id": f" {_SOGGETTO.upper()} "})
         self.assertEqual(resp.status_code, 200)
+        self.assertIs(resp.json()["data"]["ruolo_gia_presente"], True)
+        mock_repo_cls.return_value.ruolo_gia_presente.assert_called_once_with("FO", _SOGGETTO)
         mock_repo_cls.return_value.list_tipi_indirizzo_proponibili_tipo_ruolo.assert_called_once_with(
             "FO", _SOGGETTO,
         )

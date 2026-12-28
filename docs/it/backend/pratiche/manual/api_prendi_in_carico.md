@@ -52,6 +52,7 @@ quel template; altrimenti decide l'appartenenza al reparto (o la presa libera).
 - `409`: Flusso gia' assegnato ad altro operatore (`E_FLUSSI_GIA_ASSEGNATO`, CONFLITTO_STATO)
 - `403`: Operatore non abilitato per il tipo di flusso — casi A/D (`E_FLUSSI_COMPETENZA_MANCANTE`, NON_PERMESSO)
 - `403`: Presa non consentita, operatore fuori dal reparto instradato — caso B (`E_FLUSSI_PRESA_NON_ELIGIBILE`, NON_PERMESSO)
+- `403`: Lo step è riservato a un profilo che l'operatore non ha (`E_FLUSSI_PROFILO_RICHIESTO`, NON_PERMESSO)
 - `400`: Flusso non trovato (`E_VALORE_MANCANTE`)
 - `401`: JWT mancante o non valido
 
@@ -81,7 +82,7 @@ Area `pratiche` + permesso modello `add` su `pratiche.pratica` (il `POST` mappa 
 - `anagrafiche.risorse_umane` — reparto anagrafico dell'operatore (eligibilità caso B)
 - `pratiche.flussi` — `unita_organizzativa_id` (instradamento) + UPDATE `risorsa_umana_id`
 - `config.stati_flussi_pratiche` — risoluzione stato DA_ESEGUIRE
-- `anagrafiche.identita_digitali` + `anagrafiche.risorse_umane` — utente → risorsa umana (`get_risorsa_umana_id`) (⚠️ fino al 2026-09-12 qui c'era la vista `anagrafiche.risorse_umane_auth_user`, il nome vecchio del ponte, in ritiro — analisi-software-per-dati-morti §2.1)
+- [script.fn_get_risorsa_umana_id_for_user](/dbzero/script/funzioni/fn_get_risorsa_umana_id_for_user) — utente → risorsa umana (`get_risorsa_umana_id`)
 
 ## Note di migrazione
 

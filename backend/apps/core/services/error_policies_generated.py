@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1502, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1506, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1184,6 +1184,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_FLUSSI_PRESA_CARICO_STATO_ERRATO": "CONFLITTO_STATO",
     # <- FLUSSI_PRESA_NON_ELIGIBILE  (vivo)
     "E_FLUSSI_PRESA_NON_ELIGIBILE": "NON_PERMESSO",
+    # pratiche.trgfn_flussi_guard_profilo_richiesto: lo step chiede un profilo (template_flussi.profilo_richiesto, oggi solo SUPER_ADMIN) e la risorsa umana a cui si assegna il flusso non ce l'ha. Vale per presa in carico, assegnazione e nascita. Campo risorsa_umana_id. VALORI: la descrizione dello step. Nasce il 2026-12-27 (brief-db-richiesta-all-amministratore, §7.3).
+    "E_FLUSSI_PROFILO_RICHIESTO": "NON_PERMESSO",
     # <- FLUSSI_TEMPLATE_FUORI_DEFINIZIONE  (vivo)
     "E_FLUSSI_TEMPLATE_FUORI_DEFINIZIONE": "CONFLITTO_STATO",
     # <- FLUSSI_TRANSIZIONE_NON_AMMESSA  (vivo)
@@ -2085,6 +2087,12 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_RESO_VALIDAZIONE": "DATO_ERRATO",
     # shop.trgfn_ricevute_guard_soggetto_da_verificare, alla nascita della ricevuta: il soggetto del conto porta il segno da_verificare. La ricevuta e' emessa quando nasce, e segue la regola della fattura (E_FATTURA_SOGGETTO_DA_VERIFICARE). I VALORI: il nome del cliente. Brief: brief-db-accessi-area-clienti §5.15 (L3).
     "E_RICEVUTA_SOGGETTO_DA_VERIFICARE": "CONFLITTO_STATO",
+    # pratiche.fn_ritira_richiesta_amministratore: lo step della richiesta è già cominciato. VALORI: il codice della pratica. Nasce il 2026-12-27 (brief-db-richiesta-all-amministratore, §7.3).
+    "E_RICHIESTA_AMMINISTRATORE_IN_LAVORAZIONE": "CONFLITTO_STATO",
+    # pratiche.fn_chiudi_richiesta_amministratore e fn_ritira_richiesta_amministratore: la pratica della richiesta non è APERTA. VALORI: il codice della pratica, la descrizione del suo stato. Nasce il 2026-12-27 (brief-db-richiesta-all-amministratore, §7.3).
+    "E_RICHIESTA_AMMINISTRATORE_NON_APERTA": "CONFLITTO_STATO",
+    # pratiche.fn_segna_letta_risposta_amministratore: l'amministratore non ha ancora risposto, o la richiesta è stata ritirata. VALORI: il codice della pratica. Nasce il 2026-12-27 (brief-db-richiesta-all-amministratore, §7.3).
+    "E_RICHIESTA_AMMINISTRATORE_SENZA_RISPOSTA": "CONFLITTO_STATO",
     # script.trgfn_guard_riferimento_stesso_emittente: il riferimento di una riga (lotto_id, asset_id) non e' dell'emittente della riga, oppure non esiste. Le due cose rispondono uguale (no-leak): chi scrive non deve sapere se il riferimento esiste in un'altra azienda. DATO_ERRATO, campo = la colonna del riferimento: il lotto o il seriale li sceglie una persona nel form. ⛔ Frase CHIUSA, senza segnaposto: il guard e' un BB e non conosce le etichette dei riferimenti; tabella e id vanno nel contesto dell'errore. Brief: brief-db-magazzino-lotto-dell-azienda, D-L4 e D-L5.
     "E_RIFERIMENTO_DI_ALTRO_EMITTENTE": "DATO_ERRATO",
     # script.trgfn_righe_guard_periodicita_canone (trigger _a10_ BEFORE INSERT OR UPDATE OF tipo_erogazione, periodicita su vendite.contratti_righe e vendite.offerte_commerciali_eccezioni; 2026-11-01, brief-db-contratto-righe-periodiche-in-commessa §6.11, passo 4, la (b) di Tid del 2026-10-29): una riga a canone dice ogni quanto si addebita. ADESIONE e OVERRIDE la ereditano dal listino quando la dice; l'AGGIUNTA la scrive l'operatore (F-9). Rete: i CHECK chk_contrighe_canone_periodicita e chk_offerte_eccezioni_canone_periodicita. * DATO_ERRATO: c'e' un campo da correggere, campo = periodicita nel contesto (con riga_id, contratto_id o offerta_id, articolo_id, tipo_eccezione). * Frase chiusa, nessun valore: l'operatore e' gia' sulla riga.

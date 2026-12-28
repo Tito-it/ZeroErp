@@ -33,7 +33,7 @@
 --    5) tre vesti su una credenziale (due aziende, una spenta) e una fornitore:
 --       ruolo, azienda, stato, utilizzabile, nell'ordine ruolo e id
 --    6) cliente_ids: il cliente dell'azienda della veste, e solo su quella
---    7) fornitore_id solo sulla veste FORNITORE_PORTALE
+--    7) fornitore_ids: i fornitori del ruolo della veste (qui nessuno ha la riga)
 --    8) secondo_fattore_obbligatorio: vero dove e' imposto (u1) e per chi entra per
 --       un'azienda (multi, fornitore societa'); falso per i clienti privati
 --    9) vesti e i riassunti (vesti_elenco, stato_accesso) leggono le stesse vesti,
@@ -200,8 +200,9 @@ SELECT is(
 
 SELECT is(
     (SELECT string_agg(concat_ws(':', e ->> 'ruolo_applicativo',
-                                 ((e ->> 'fornitore_id')::bigint IS NOT DISTINCT FROM
-                                  (SELECT f.id FROM anagrafiche.fornitori f
+                                 (e -> 'fornitore_ids' =
+                                  (SELECT COALESCE(jsonb_agg(f.id ORDER BY f.id), '[]'::jsonb)
+                                     FROM anagrafiche.fornitori f
                                     WHERE f.soggetto_ruolo_id = (e ->> 'soggetto_ruolo_id')::bigint))::text,
                                  ((e ->> 'soggetto_ruolo_id')::bigint = (SELECT sr_id FROM _fo))::text), ','
                        ORDER BY e ->> 'ruolo_applicativo', e ->> 'identita_id')
@@ -209,7 +210,7 @@ SELECT is(
        CROSS JOIN LATERAL jsonb_array_elements(v.vesti) e
       WHERE v.auth_user_id = pg_temp.u('multi')),
     'CLIENTE:true:false,CLIENTE:true:false,FORNITORE_PORTALE:true:true',
-    '7) fornitore_id e'' quello del ruolo della veste');
+    '7) fornitore_ids sono i fornitori del ruolo della veste');
 
 SELECT is(
     (SELECT string_agg(c.nome || '=' || v.secondo_fattore_obbligatorio::text, ',' ORDER BY c.nome)

@@ -269,7 +269,8 @@ function onFavoriteDragEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 100%;
+  /* Lo spazio che resta sotto il percorso: col 100% la pagina sbordava. */
+  flex: 1 0 auto;
   width: 100%;
 }
 

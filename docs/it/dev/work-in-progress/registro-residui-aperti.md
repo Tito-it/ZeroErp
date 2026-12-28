@@ -12,6 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-27, sera (chiuso `brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore`: passa qui
+> l'indirizzo del cliente nella ricerca universale).
+>
 > Ultima revisione: 2026-12-27, dopo (chiuso `brief-db-be-residui-fattura-numerata`: passa qui il suo collaudo a video).
 >
 > Ultima revisione: 2026-12-27 (chiuso `brief-db-revisione-script`: i suoi quattro residui di classe C passano qui).
@@ -559,6 +562,11 @@
   - **il recupero con un PDF già uscito** (§9.2, 6b): la casella della dichiarazione, e la conferma spenta finché non è segnata.
 
   ⚠️ Nessuna stampa di fattura si spedisce per mail finché l'invio SDI non scrive `INVIATA` (parte dello sviluppo SDI).
+
+- **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`** [Tid, poi DB] (ereditato il 2026-12-27 dalla
+  chiusura, classe C, sola lettura): **l'indirizzo del cliente nella ricerca universale** (§4.3). `script.fn_get_search_detail`, ramo `CL`,
+  mostra l'indirizzo fisico dell'istanza, poi quello del ruolo o del soggetto: uno scritto sulla sola fornitura (residenza, sede legale,
+  domicilio fiscale) non si vede. Tid decide se aggiungere la fornitura, al prossimo giro DB che tocca la funzione, o lasciare com'è.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 26 dicembre 2026
 
 **ERP open-source per aziende italiane, progettato con approccio DB-first e sviluppo concentrico.**
 
@@ -13,7 +13,7 @@ L'obiettivo e` ridurre la complessita` superflua mantenendo rigore su dati, rego
 
 > **Sviluppo attivo — DB, backend e frontend operativi su core, anagrafiche, catalogo, ciclo attivo completo (preventivi, offerte, contratti, ordini, DDT, resi, fatture, commesse), pratiche, documenti e presentazione configurabile. Non ancora rilasciato per produzione.**
 >
-> *Ultima revisione: **10 dicembre 2026**.*
+> *Ultima revisione: **26 dicembre 2026**.*
 >
 > La fotografia dettagliata, lo stato per componente e la roadmap sono mantenuti in
 > un'unica fonte: la [Mappa Concentrica](mappa-concentrica.md) (stato per anello +
@@ -155,14 +155,14 @@ datata è nel suo [changelog](dev/mappa-concentrica-changelog.md).
 - **Coda lavori generica**: operativa — job queue DB-native transazionale, senza broker: la fondazione asincrona dell'ERP
 - **Errori come contratto**: il significato di un errore è **a catalogo**, diviso in classi; status HTTP e reazione della UI si **derivano**, e l'errore porta un **bersaglio** che la UI trasforma in un gesto
 - **Test DB**: pgTAP in CI, eseguiti **come l'applicazione** — quindi con le policy RLS attive a ogni corsa; i test rossi sono un debito dichiarato, con il suo registro
-- **Una scrittura, un verbo**: le tabelle che danno l'accesso, i documenti interni di magazzino, gli override dei permessi e lo storico non si scrivono più dall'applicazione per strade laterali — ogni scrittura passa da una funzione del database col suo permesso, e lo storico l'app lo legge soltanto
+- **Una scrittura, un verbo**: le tabelle che danno l'accesso, i documenti interni di magazzino, gli incassi, gli override dei permessi e lo storico non si scrivono più dall'applicazione per strade laterali — ogni scrittura passa da una funzione del database col suo permesso, e lo storico l'app lo legge soltanto
 - **Storico**: una versione nasce solo quando la riga cambia davvero, e un documento comincia ad avere una storia quando viene emesso, non mentre è in bozza
 
 **Accessi e dati di base**
 
-- **Autenticazione**: completa (JWT, multi-veste, email, reset/invito/cambio password, secondo fattore, token monouso); dopo il secondo fattore si sceglie **per chi** si entra, e la veste si cambia in sessione. Il cliente entra dalla **porta** della sua azienda e può iscriversi da sé, confermando l'email
-- **Permessi**: tre livelli — area funzionale, oggetto, azione di processo — con **RLS operatori attiva** a scope emittente fiscale
-- **Anagrafiche**: soggetti e ruoli, indirizzi, contatti, conti bancari, risorse umane, emittenti fiscali, billing account, **titoli IVA del soggetto** con registro movimenti append-only; il privato può essere fornitore senza una sede legale inventata, ogni azienda dichiara le utility che gestisce, e l'azienda che smette o il conto chiuso **si ritirano** con una data, come gli articoli. Il codice fiscale è calcolato e controllato dal database, e chi si iscrive da sé resta **da verificare** finché un operatore non lo conferma: fino ad allora non riceve documenti fiscali
+- **Autenticazione**: completa (JWT, multi-veste, email, reset/invito/cambio password, secondo fattore, token monouso); dopo il secondo fattore si sceglie **per chi** si entra, e la veste si cambia in sessione. Il cliente entra dalla **porta** della sua azienda e può iscriversi da sé, confermando l'email; per chi entra per un'azienda il secondo fattore è obbligatorio
+- **Permessi**: tre livelli — area funzionale, oggetto, azione di processo — con **RLS operatori attiva** a scope emittente fiscale; indirizzi, contatti e conti bancari hanno un livello loro, e un rifiuto non racconta i dati di un'altra azienda
+- **Anagrafiche**: soggetti e ruoli, indirizzi, contatti, conti bancari, risorse umane, emittenti fiscali, billing account, **titoli IVA del soggetto** con registro movimenti append-only; il privato può essere fornitore senza una sede legale inventata, ogni azienda dichiara le utility che gestisce, e l'azienda che smette o il conto chiuso **si ritirano** con una data, come gli articoli. Il reseller è di un'azienda, e un conto cliente ne ha al più uno. Il codice fiscale è calcolato e controllato dal database, e chi si iscrive da sé resta **da verificare** finché un operatore non lo conferma: fino ad allora non riceve documenti fiscali
 - **Catalogo**: articoli, unità di misura e conversioni, distinte base, note — la distinta e il fattore di conversione hanno la loro **storia**, e un articolo si **ritira** con una data invece di sparire
 - **Presentazione configurabile**: liste personalizzabili per profilo/emittente/utente e **dashboard home** a card KPI; la stessa pagina si apre in **più schede**, ognuna con i suoi filtri
 
@@ -170,22 +170,23 @@ datata è nel suo [changelog](dev/mappa-concentrica-changelog.md).
 
 - **Ciclo attivo completo**: preventivi, offerte commerciali, contratti, ordini, DDT, **resi**, fatture e **note di credito** — DB + backend + frontend, con la numerazione governata dal registro e l'IVA di riga decisa da un risolutore
 - **Un modello per tutti i documenti di vendita**: ogni cambio di stato passa da un verbo del database, si emette da un solo punto, un documento nasce nel suo stato iniziale, il significato di uno stato si legge dal vocabolario — le regole stanno in [una guida](guide/modello-documento-di-vendita.md), e tutti i documenti, fattura e listino compresi, la seguono
-- **Righe dei documenti**: si riordinano con le frecce, la descrizione si corregge riga per riga, e le note segnate «in stampa» arrivano fino alla fattura. Resta da completare la stampa delle note di un kit in fattura — la regola sta in [una guida](guide/righe-del-documento.md)
-- **Contratti a canone**: una riga di contratto si addebita una tantum o a periodi (mensile, trimestrale…), con il recupero degli arretrati e lo storno quando la fine si sposta
-- **Fatturazione**: pipeline batch a corsie, lotti, **cockpit da cui si agisce** (fattura adesso, rendi definitive, stampa massiva), tre lenti di lettura; una nota di credito restituisce il plafond alla dichiarazione d'intento che la fattura aveva usato
+- **Righe dei documenti**: si riordinano con le frecce, la descrizione si corregge riga per riga, e le note segnate «in stampa» arrivano fino alla fattura, kit compresi — la regola sta in [una guida](guide/righe-del-documento.md)
+- **Contratti a canone**: una riga di contratto si addebita una tantum o a periodi (mensile, trimestrale…), con il recupero degli arretrati e lo storno quando la fine si sposta; il prezzo segue il listino in vigore, salvo i prezzi bloccati
+- **Fatturazione**: pipeline batch a corsie, lotti, **cockpit da cui si agisce** (fattura adesso, rendi definitive, stampa massiva), tre lenti di lettura; una nota di credito restituisce il plafond alla dichiarazione d'intento che la fattura aveva usato; una fattura numerata e non ancora inviata si corregge tenendo il numero, oppure libera il numero
 - **Commesse**: multi-sorgente, quantità immutabili dopo la fatturazione, oneri manuali con la propria IVA; gli oneri (trasporto, spese) viaggiano anche come righe di ordine e bolla
 - **Motore pratiche**: operativo e **validato dal primo consumatore reale** (pratica PREVENTIVI); il secondo è ciò che ne promuoverà le astrazioni a contratti
-- **Motore documentale**: template versionati, asset per emittente, PDF, con tre percorsi di stampa distinti
+- **Motore documentale**: template versionati, asset per emittente, PDF, con tre percorsi di stampa distinti; un documento stampato si spedisce per mail dall'applicazione
 - **Genealogia dei documenti**: da dove viene e dove è andato ogni documento del ciclo, con **una** grammatica della provenienza per tutte le righe che «nascono da»
-- **Magazzino**: la bolla scarica e il reso ricarica la merce, con il registro di magazzino come servizio che non conosce i suoi consumatori; il valore della merce è scritto su ogni movimento, e un inventario vale alla chiusura del giorno contato
+- **Magazzino**: la bolla scarica e il reso ricarica la merce, con il registro di magazzino come servizio che non conosce i suoi consumatori; il valore della merce è scritto su ogni movimento, un inventario vale alla chiusura del giorno contato, e magazzini e ubicazioni si ritirano — la regola sta in [una guida](guide/gestione-magazzino.md)
+- **Incassi**: distinte, abbinamento alle rate, sistemazione delle eccedenze; un movimento registrato non si modifica, si ripensa con una distinta nuova
 
 **Aree aperte**
 
-- **Incassi e contabili di pagamento** — riscossioni, saldo delle rate, sistemazioni
-- **Area clienti** — portale e shop sono diventati una porta sola e l'iscrizione da sé è costruita; restano la prova dalla porta vera e ciò che il cliente vede una volta entrato
-- **Magazzino** — la revisione è in corso: il ritiro di magazzini e ubicazioni e i documenti interni
+- **Incassi e contabili di pagamento** — il codice è chiuso; restano la prova con un operatore, lo scadenzario e i promemoria
+- **Area clienti** — portale e shop sono diventati una porta sola e l'iscrizione da sé è costruita; restano il collaudo a video e ciò che il cliente vede una volta entrato
+- **Magazzino** — la revisione è chiusa; restano il collaudo a video e la vista della merce in viaggio
 - **Fatturazione elettronica SDI** — invio e ricezione dell'esito
-- **Acquisti** — il ciclo passivo, simmetrico al ciclo attivo
+- **Acquisti** — il ciclo passivo, simmetrico al ciclo attivo: si parte dall'allineamento delle tabelle
 - **Integrazione AI v2** — contesto dinamico e nuovi strumenti, sopra la v1 operativa
 - ⛔ **Contabilità: fuori perimetro.** Non è un modulo a metà: se un giorno
   servirà, sarà un **aggancio a una contabilità esterna**, e la forma del piano

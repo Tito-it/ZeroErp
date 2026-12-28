@@ -149,10 +149,10 @@ non saprebbe esprimere il vincolo, quindi hanno un path proprio.
 | endpoint | risponde |
 |---|---|
 | `GET /api/v1/core/lookup/tipi-soggetto-dettaglio/{tipo_soggetto_dettaglio_id}/indirizzi/` | tipi indirizzo **ammessi e obbligatori** per quel tipo soggetto dettaglio |
-| `GET /api/v1/core/lookup/tipi-ruolo/{tipo_ruolo_codice}/indirizzi/` | idem, ma per **tipo ruolo** (chiave = `codice_interno`, non id) |
+| `GET /api/v1/core/lookup/tipi-ruolo/{tipo_ruolo_codice}/indirizzi/` | idem, ma per **tipo ruolo** (chiave = `codice_interno`, non id). Con `?soggetto_id=<uuid>` i tipi seguono la natura del soggetto, e accanto a `results` c'è `ruolo_gia_presente` (bool): il soggetto ha già quel ruolo, quindi i suoi indirizzi, comuni a tutte le aziende. Il ruolo cliente di un'azienda che chi chiama non vede risulta `false` |
 | `GET /api/v1/core/lookup/tipi-ruolo/{tipo_ruolo_codice}/utilities/` | utility ammesse per quel ruolo, filtro strict su `config.utilities_tipi_ruolo` |
 
-Risposta: envelope standard con `results`. Nessun parametro di query: la
+Risposta: envelope standard con `results`. Nessun altro parametro di query: la
 matrice si chiede per intero, e il FE la usa per costruire i form indirizzo
 giusti **prima** che l'operatore sbagli.
 

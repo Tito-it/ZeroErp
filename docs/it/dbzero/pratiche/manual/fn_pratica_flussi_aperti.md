@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_pratica_flussi_aperti`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -9,8 +9,9 @@
 > * [pratiche.flussi](/dbzero/pratiche/tabelle/flussi) — le istanze di flusso della pratica
 > * [config.transizioni_stati_flussi_pratiche](/dbzero/config/tabelle/transizioni_stati_flussi_pratiche) — da qui si capisce se uno stato è terminale
 >
-> Approfondimento funzioni:
+> Approfondimento viste e funzioni:
 >
+> * [pratiche.vw_stati_flusso_aperti](/dbzero/pratiche/views/vw_stati_flusso_aperti) — quando uno step è ancora aperto
 > * [pratiche.fn_check_pratica_chiudibile](/dbzero/pratiche/funzioni/fn_check_pratica_chiudibile) — l'autochiusura e il guard pre-completamento
 > * [pratiche.trgfn_pratiche_guard_chiusura_flussi](/dbzero/pratiche/funzioni/trgfn_pratiche_guard_chiusura_flussi) — la chiusura manuale
 > * [pratiche.fn_check_chiusura_pratica](/dbzero/pratiche/funzioni/fn_check_chiusura_pratica) — il controllo complementare, sui template obbligatori
@@ -26,9 +27,8 @@ non terminale, cioè il lavoro ancora pendente. È un predicato puro: non sollev
 
 ### Terminale si legge dal grafo degli stati
 
-Uno stato è terminale quando non ha nessuna transizione in uscita attiva in
-`config.transizioni_stati_flussi_pratiche`: è la stessa definizione del guard sulla pratica terminale,
-e nessuno stato è scritto per nome. Se il grafo cambia, la nozione di terminale si adegua da sola.
+Uno stato è terminale quando non è in `pratiche.vw_stati_flusso_aperti`, cioè quando non ha nessuna
+transizione in uscita attiva. È la stessa forma della regola sulla pratica terminale, e nessuno stato è scritto per nome. Se il grafo cambia, la nozione di terminale si adegua da sola.
 
 Nel catalogo di oggi i terminali sono `COMPLETATO` e `ANNULLATO`. `ERRORE` ha uscite, quindi non è
 terminale: un flusso in errore è lavoro pendente e blocca la chiusura della pratica.
@@ -45,7 +45,8 @@ Escludendolo, il controllo non blocca il suo stesso completamento.
 
 ### ⭐ Una sola definizione di «lavoro pendente»
 
-La funzione è la sede unica del predicato «flusso aperto», e la condividono l'autochiusura
+Quando uno stato è aperto lo dice la vista, che legge anche l'agenda. La funzione elenca i flussi aperti di
+una pratica, e la condividono l'autochiusura
 (`pratiche.fn_check_pratica_chiudibile`) e la chiusura manuale
 (`pratiche.trgfn_pratiche_guard_chiusura_flussi`): le due strade non possono dissentire.
 
@@ -65,6 +66,8 @@ ragiona sulle istanze aperte, anche quelle opzionali.
 
 * 2026-07-01 — nasce con la regola «una pratica non si chiude con lavoro pendente»
   (brief-db-chiusura-pratica-nessun-lavoro-pendente).
+* 2026-12-27 — la regola «step aperto» si legge dalla vista comune; i risultati non cambiano
+  (brief-db-agenda-operatore-e-avvisi).
 
 ---
 

@@ -173,9 +173,7 @@ export function fetchCodaLavoro(params = {}) {
   return api.get(`${BASE}/coda-lavoro/`, { params })
 }
 
-export function prendiInCaricoFlusso(flussoId) {
-  return api.post(`${BASE}/flussi/${flussoId}/prendi-in-carico/`, {})
-}
+export { prendiInCaricoFlusso } from '../../core/api/flussi'
 
 // Operatori (risorse umane attive) di un reparto, per il picker di
 // assegnazione del flusso a un operatore specifico del reparto.

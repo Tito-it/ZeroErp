@@ -212,6 +212,29 @@ class LookupRepository:
             return []
         return self.list_tipi_indirizzo_proponibili("tipo_ruolo", row[0], soggetto_id)
 
+    # Scopo: Il soggetto ha gia' il ruolo, per chi agisce? Il ruolo e' uno per
+    #        soggetto e tipo, comune alle aziende, e con lui contatti e
+    #        indirizzi: chi fa nascere un fornitore o un reseller che lo e' gia'
+    #        per un'altra azienda li trova fatti, e il form non li chiede.
+    #        Il ruolo cliente di un'altra azienda non si dice: la regola e' del
+    #        DB (`script.fn_ruolo_in_perimetro`, la stessa degli indirizzi).
+    def ruolo_gia_presente(self, tipo_ruolo_codice: str, soggetto_id: str) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM anagrafiche.soggetti_ruoli sr
+                      JOIN config.tipi_ruoli tr ON tr.id = sr.tipo_ruolo_id
+                     WHERE sr.soggetto_id = %s::uuid
+                       AND tr.codice_interno = %s
+                       AND script.fn_ruolo_in_perimetro(sr.id))
+                """,
+                [soggetto_id, tipo_ruolo_codice],
+            )
+            row = cursor.fetchone()
+        return bool(row and row[0])
+
     # Scopo: Lista utility per un billing account "guidata da emittente"
     #        (refactor operatore-emittenti, sez. 3 del WIP).
     #        Wrapper Python su anagrafiche.fn_lookup_utilities_per_ba.

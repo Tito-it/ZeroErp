@@ -125,6 +125,16 @@ describe('useIndirizzoSoggettoForm — il ruolo da assegnare segue il soggetto',
     expect(lookupTipiIndirizzoTipoRuolo).not.toHaveBeenCalled()
   })
 
+  it('ruoloGiaPresente dalla stessa lettura; il reset lo spegne', async () => {
+    lookupTipiIndirizzoTipoRuolo.mockResolvedValue({ data: { data: { results: [], ruolo_gia_presente: true } } })
+    const s = useIndirizzoSoggettoForm()
+    expect(s.ruoloGiaPresente.value).toBe(false)
+    await s.loadMatriceRuolo('FO', 'sogg-1')
+    expect(s.ruoloGiaPresente.value).toBe(true)
+    s.reset()
+    expect(s.ruoloGiaPresente.value).toBe(false)
+  })
+
   it('la lettura senza soggetto che arriva dopo non sovrascrive quella col soggetto', async () => {
     let rispondiVecchia
     lookupTipiIndirizzoTipoRuolo

@@ -1,5 +1,19 @@
 # Brief BE — Pratiche: il perimetro emittente letto anche lato Python
 
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
+
+**Nessuno: il brief è chiuso e archiviato il 2026-12-28**, committato in `7f800d0c0`
+(`dev/backend-tid`).
+
+| # | Chi | Che cosa | Dove | Aspetta |
+|---|---|---|---|---|
+| 1 | ✅ BE | testata letta prima: wrapper, `get_pratica` nel service, i sei satelliti e la lista flussi | §4, punti 1 e 2 | — |
+| 2 | ✅ BE | la lista pratiche: scope del server, emittente **obbligatorio** come prima | §4, punto 3 | — |
+| 3 | ✅ BE | pagine `manual/`, `api.md`, catalogo BB | §4, punto 4 | — |
+| 4 | ✅ BE | suite Django intera e archiviazione | §6 | — |
+
+**Decisioni aperte di Tid:** nessuna.
+
 > **Destinatari:** backend (`dev/backend-tid`). Nessuna richiesta al team DB:
 > le policy RLS su `pratiche.*` ci sono già e reggono da sole (§2).
 >
@@ -10,8 +24,14 @@
 > e ha lasciato `pratiche` come unico dominio con un'anomalia di **forma**
 > ancora aperta.
 >
-> **Stato:** ⏸️ in attesa — si apre quando si riapre il cantiere pratiche.
-> Nessuna riga scritta, per scelta.
+> **Stato:** chiuso il 2026-12-28 (§6). La condizione del differimento è caduta: il
+> cantiere pratiche si riprende (Tid, 2026-12-28).
+>
+> **Riverificato sul codice il 2026-12-28:** prima dello sviluppo le tre anomalie del §3 erano ancora
+> tutte aperte, e i satelliti erano **sei**, non cinque (§3.2, `get_percorso`).
+> Decisione di Tid dello stesso giorno: la lista su più aziende non serve,
+> l'emittente resta obbligatorio (§4, punto 3). Le policy sul DB non sono state
+> riguardate in questo giro.
 >
 > **Riverificato sul codice il 2026-11-25:** il brief **non è superato**. Le
 > tre anomalie del §3 sono ancora tutte aperte; righe e riferimenti sono
@@ -40,9 +60,9 @@ Python che legge una delle 119 tabelle con RLS, `storico` escluso) ha dato:
 ⚠️ Il numero **non è il problema**, ed è la cosa da non fraintendere: la regola
 del progetto è *«RLS come cancello uniforme, filtro Python sulle liste di
 testata e ordine di lettura sui satelliti»* ([api.md §«Scope
-emittente»](../api.md)). Il doppio filtro su ogni endpoint è esattamente il
+emittente»](../../api.md)). Il doppio filtro su ogni endpoint è esattamente il
 pattern che l'analisi RLS ha dichiarato fragile
-([analisi-attivazione-rls-operatori.md §2.3](../work-done/2026/analisi-attivazione-rls-operatori.md)).
+([analisi-attivazione-rls-operatori.md §2.3](analisi-attivazione-rls-operatori.md)).
 Quello che il censimento ha trovato in `pratiche` sono **tre anomalie di
 forma**, non venti buchi.
 
@@ -77,7 +97,7 @@ non lo è.
 
 ### 3.1 `list_pratiche` riceve l'emittente dal client e non lo verifica
 
-[views.py:89](../../../../backend/apps/pratiche/api/views.py#L89) (`ApiPraticheList.get`) — la lista
+[views.py:89](../../../../../backend/apps/pratiche/api/views.py#L89) (`ApiPraticheList.get`) — la lista
 pretende `emittente_fiscale_id` in query string, obbligatorio e `> 0`, e lo
 passa al repository come **filtro**. Nessun punto Python lo confronta con la
 whitelist dell'operatore (`get_emittenti_pk_ids`).
@@ -98,7 +118,7 @@ Ma la forma è sbagliata sul modello, e in due modi:
    mentre il client lo ha già detto. È lo stesso caso risolto sui tab-lista
    dei drawer emittente (`base_views.py`, attributo `lista_emittente_param`).
 
-### 3.2 Cinque satelliti rispondono `200 []` a una pratica fuori perimetro
+### 3.2 Sei satelliti rispondono `200 []` a una pratica fuori perimetro
 
 Stessa classe dei dieci satelliti di `vendite` chiusi il 21-09: passano dritti
 al repository senza leggere la testata.
@@ -110,8 +130,12 @@ al repository senza leggere la testata.
 | `get_allegati_pratica` | 1129 | idem |
 | `get_sospensioni` | 1431 | idem |
 | `get_calcoli_tempo` | 1440 | idem |
+| `get_percorso` | 947 | idem: controlla solo `pratica_id > 0` (aggiunto il 2026-12-28) |
 
-Più `ApiPraticaFlussiList.get` ([views.py:409](../../../../backend/apps/pratiche/api/views.py#L409)),
+Le righe si sono spostate di una decina: al 2026-12-28 i primi cinque stanno a
+1056, 1067, 1120, 1422 e 1431. Fa fede il nome della funzione.
+
+Più `ApiPraticaFlussiList.get` ([views.py:409](../../../../../backend/apps/pratiche/api/views.py#L409)),
 che chiama `PraticheRepository().list_flussi_pagina(pratica_id, …)` **dalla
 view**, senza service e senza testata — due deviazioni in una riga (tre layer,
 e ordine di lettura).
@@ -129,12 +153,12 @@ Il BB c'è già: `testata_o_not_found` in
 `_get_testata_or_raise(repo, id, *, op)` — stesso nome in ordini, DDT,
 preventivi, resi. In `pratiche` il codice è `E_PRATICA_NOT_FOUND` (già a
 catalogo, classe `NON_TROVATO`), e la view di dettaglio
-([views.py:204](../../../../backend/apps/pratiche/api/views.py#L204)) contiene già
+([views.py:204](../../../../../backend/apps/pratiche/api/views.py#L204)) contiene già
 il blocco inline da cui il wrapper nasce.
 
 ### 3.3 Il dettaglio della pratica è scritto nella view
 
-`ApiPraticaDetail.get` ([views.py:202](../../../../backend/apps/pratiche/api/views.py#L202))
+`ApiPraticaDetail.get` ([views.py:202](../../../../../backend/apps/pratiche/api/views.py#L202))
 fa `repo.get_pratica` + `ErrorManager.require` **nella view** — il service non ha un `get_pratica`. È il punto in cui il wrapper del
 §3.2 va a vivere: una volta che esiste nel service, la view torna a una riga.
 
@@ -147,14 +171,14 @@ mandare `emittente_fiscale_id`, cambia solo cosa il server ne fa).
 1. **`_get_testata_or_raise` in `pratiche_service`** su `testata_o_not_found`
    (`E_PRATICA_NOT_FOUND`, «Pratica non trovata.», `pratica_id`); `get_pratica`
    nel service; `ApiPraticaDetail.get` a una riga.
-2. **I cinque satelliti** del §3.2 lo chiamano prima del repository;
+2. **I sei satelliti** del §3.2 lo chiamano prima del repository;
    `ApiPraticaFlussiList` passa da un metodo di service sopra
    `list_flussi_pagina` (stessa firma: `pratica_id`, ricerca, ordinamento,
    finestra) che legge prima la testata. Test: per ciascuno, testata `None` → `ServiceError`
    `E_PRATICA_NOT_FOUND` e repository non chiamato (calco:
    `OrdiniSatellitiTestataTests` in `test_ordini_service.py`).
-3. **`list_pratiche`**: `emittente_fiscale_id` resta un filtro **facoltativo**
-   del client; lo scope lo mette il server con
+3. **`list_pratiche`**: `emittente_fiscale_id` resta **obbligatorio** (decisione
+   qui sotto); in più, lo scope lo mette il server con
    `add_emittente_scope_condition(..., auth_user_id=get_scope_user_id(request),
    column="p.emittente_fiscale_id", convention="pk")` nel repository, su righe
    **e** conteggio; `ApiPraticheList` dichiara `lista_emittente_param =
@@ -167,17 +191,24 @@ mandare `emittente_fiscale_id`, cambia solo cosa il server ne fa).
    dichiara.
    Test nei due versi (clausola presente con whitelist, assente con `None`,
    fail-closed con `[]`), calco: `test_offerte_scope_emittente.py`.
-   ⚠️ **Decisione da prendere allora, non qui**: se il parametro resti
-   obbligatorio per il FE (oggi la dashboard pratiche lo manda sempre) o
-   diventi facoltativo come nelle liste di `vendite`. Sul modello è un filtro,
-   quindi facoltativo; ma il FE va guardato prima di togliere il `require`.
+   ✅ **Deciso (Tid, 2026-12-28): il parametro resta obbligatorio, e la lista su
+   più aziende non si fa.** È la regola delle altre liste: chi ha più aziende
+   nel perimetro, il super admin compreso, ne sceglie una prima di entrare. Il
+   `require` della view resta, il FE non cambia, e non serve toccare
+   `pratiche.fn_lista_pratiche_per_contesto`, che pretende anch'essa
+   l'emittente.
 4. Aggiornare `docs/it/backend/pratiche/manual/` (scheda della lista) e la
-   riga di `pratiche` in [api.md §«Scope emittente»](../api.md).
+   riga di `pratiche` in [api.md §«Scope emittente»](../../api.md).
 
 Stima: **mezza giornata**, BE-only.
 
 ## 5. Cosa NON entra
 
+- La lista pratiche su più aziende (Tid, 2026-12-28; §4, punto 3).
+- La coda di lavoro (`ApiCodaLavoro`): riceve anch'essa un emittente
+  obbligatorio dal client, e resta com'è per la stessa regola, un'azienda per
+  volta. La lettura delle richieste all'amministratore su tutte le aziende
+  (D-AO-5) è un'altra porta, già costruita, e non cambia.
 - Nessun doppio filtro sui getter by-id (`get_pratica`, `get_flusso`): sono
   già 404 via RLS (`None` dal repository), come in `vendite`.
 - Nessuna modifica alle policy: sono `FOR ALL` e coprono i satelliti.
@@ -187,3 +218,22 @@ Stima: **mezza giornata**, BE-only.
   guardato `vendite` per intero e `pratiche` perché era l'unico dominio con un
   parametro di emittente scelto dal client. Se si vorrà, è un censimento a
   parte, con lo stesso metodo (§3.2: satellite → legge la testata?).
+
+## 6. Fatto (2026-12-28)
+
+- I tre punti del §4 come scritti. Le anomalie del §3 descrivono il codice di prima.
+- **Oltre il brief:** `cerca_pratiche` ha altri due chiamanti, la coda approvazioni prezzo
+  (`approvazioni_prezzo_service.lista_coda`) e il tool AI `cerca_pratiche`. `auth_user_id` è obbligatorio e
+  senza default, quindi passano anche loro lo scope.
+- `aggiorna_pratica` usa lo stesso wrapper: era una seconda copia del blocco «pratica non trovata».
+- **Dalla `/verifica` dello stesso giorno:** il tool AI `cerca_flussi_pratica` rispondeva un elenco vuoto su una pratica
+  non visibile, ora «Pratica non trovata.»; l'OpenAPI della lista dichiara anche `search`, `data_da`, `data_a` e
+  l'ordinamento; i commenti che negavano la RLS di `pratiche.flussi` (c'è dal 2026-09-10) sono corretti. Una richiesta
+  al team DB sul messaggio di un flusso creato su una pratica che non c'è: `gestione-pratiche-come-procedere` §3.
+- **Guide verificate:** `gestione-pratiche` §Multi-company, coerente (un'azienda per volta, il filtro resta).
+- Test: `pratiche/tests/services/test_pratiche_perimetro_emittente.py` (sette letture a 404, scope nei due versi).
+  Suite Django intera coi test sul DB vero accesi, prima della `/verifica`: 8399 test, un rosso estraneo a questo giro
+  (`test_ogni_colonna_ha_l_etichetta_in_entrambi_i_locales`: in `it.json` ed `en.json` mancavano le etichette
+  `config_panel.campi` di `profilo_richiesto` e `riservata`). Etichette aggiunte nello stesso commit, test verde.
+  Prima del commit, sui moduli toccati e sul DB vero: 381 test, verdi; vitest 2261, verdi. Un secondo
+  giro della suite Django intera, dopo la `/verifica`, qui non è registrato. Nessuna prova a video.

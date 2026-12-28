@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_denominazione_della_credenziale.md" %}
 # ⚙️ Funzione `fn_denominazione_della_credenziale`
 
 ```sql

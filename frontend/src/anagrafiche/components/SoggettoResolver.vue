@@ -111,6 +111,9 @@ const nessunaNaturaAmmessa = computed(() => tipiAmmessiIds.value?.length === 0)
 
 // Scopo: i soggetti trovati, ciascuno col giudizio sul ruolo: natura di
 //        dettaglio non ammessa (non si sceglie) e ruolo gia' presente (avviso).
+// ⚠️ «Gia' presente» per chi guarda: il backend rende i soli ruoli che si
+//    vedono (il fornitore e il reseller di un'altra azienda no). Fino al
+//    2026-12-27 il fornitore di un'altra azienda risultava «gia' registrato».
 // ⭐ Calcolato, non scritto all'arrivo della ricerca: se la ricerca torna
 //    prima della config, il giudizio si rifa' quando la config arriva. Fino
 //    al 2026-12-21 restava quello dato a config assente, cioe' tutti spenti.
@@ -189,6 +192,10 @@ async function caricaConfig() {
 }
 
 // Ogni apertura riparte da zero.
+// ⚠️ `immediate`: il resolver puo' nascere GIA' aperto. I drawer lo montano solo
+//    in creazione (`v-if="!isEdit"`): da una scheda in modifica a «Nuovo» si
+//    rimonta con `visible` gia' vero, e senza `immediate` la config non si
+//    leggeva: ogni soggetto spento, senza un motivo (fino al 2026-12-27).
 watch(() => props.visible, (val) => {
   if (!val) return
   // «Crea nuovo» dipende dai livelli sui figli: si rileggono (D-SO-17).
@@ -199,7 +206,7 @@ watch(() => props.visible, (val) => {
   searched.value = false
 
   caricaConfig()
-})
+}, { immediate: true })
 
 // Scopo: selezione di una riga della lista inline. Natura bloccata = non
 // selezionabile; ruolo duplicato = solo avviso (lo stesso soggetto puo' avere

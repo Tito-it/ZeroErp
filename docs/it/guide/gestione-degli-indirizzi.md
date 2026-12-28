@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -88,6 +88,15 @@ di differenziare indirizzi per **istanza di servizio**: ad esempio il cliente Ti
 indirizzo di fatturazione per il contratto GAS di Corridonia è uno diverso per il contratto GAS di
 Civitanova (stessa utility, istanze diverse). Con `istanza_utility_id = NULL` l'indirizzo è generico
 del ruolo e fa da fallback per tutte le istanze che non hanno un override specifico.
+
+Quando un soggetto diventa cliente una seconda volta, per un'altra fornitura, gli indirizzi del ruolo non cambiano:
+quello scritto col nuovo cliente nasce sulla **fornitura nuova**. Chi lo scrive può volerlo per **tutte** le forniture non chiuse
+con la stessa azienda, e allora si scrive su ciascuna; quelle con un'altra azienda non si toccano mai. Se è uguale a quello
+che la fornitura userebbe già, di norma non si scrive ([`fn_crea_cliente`](/dbzero/anagrafiche/funzioni/fn_crea_cliente)).
+
+L'indirizzo di una fornitura è dell'istanza, quindi vale per **tutte le utility** di quell'istanza. Chi aggiunge una utility
+sull'istanza di un cliente non chiuso non può dare un indirizzo diverso solo alla nuova: il sistema lo rifiuta, e si sceglie se vale
+per tutte o se la nuova fornitura va su un'istanza sua.
 
 I tipi di indirizzo ammessi dipendono dal tipo di ruolo e dalla natura del soggetto: la matrice `config.tipi_ruolo_tipi_indirizzo` definisce quali tipi sono consentiti per ciascun tipo di ruolo, e un tipo che la natura del soggetto non ammette non si scrive nemmeno sul ruolo ([R5](#r5-validazione-tipo-indirizzo-per-ruolo)). Un privato fornitore, per esempio, non ha una sede legale né sul soggetto né sul ruolo.
 
@@ -360,7 +369,7 @@ Il trigger `trgfn_indirizzi_guard_tipo_ruolo_tipi_indirizzo` verifica che il `ti
 
 Regola: se la matrice non ha righe per quel tipo di ruolo, tutti i tipi sono ammessi (adozione progressiva). Se ha almeno una riga, sono ammessi solo quelli elencati come attivi e in periodo di validità.
 
-Lo stesso trigger guarda poi la **natura del soggetto** del ruolo, con la regola di [R6](#r6-validazione-tipo-indirizzo-per-soggetto) e lo stesso codice (`E_TIPO_INDIRIZZO_TIPO_SOGGETTO_NON_PERMESSO`): un indirizzo che il soggetto non potrebbe avere non lo può avere nemmeno un suo ruolo. Gli indirizzi **obbligatori** di un ruolo dipendono anche dalla natura del soggetto: la regola è in [R9](#r9-gli-indirizzi-obbligatori). Il cliente e il fornitore chiedono sul ruolo la sola fatturazione: l'indirizzo fiscale (sede legale per una società, domicilio fiscale per una persona fisica) è un dato del soggetto, dove la natura lo rende obbligatorio, e un documento lo trova con la [cascata](#policy-di-risoluzione-masterfallback).
+Lo stesso trigger guarda poi la **natura del soggetto** del ruolo, con la regola di [R6](#r6-validazione-tipo-indirizzo-per-soggetto) e lo stesso codice (`E_TIPO_INDIRIZZO_TIPO_SOGGETTO_NON_PERMESSO`): un indirizzo che il soggetto non potrebbe avere non lo può avere nemmeno un suo ruolo. Gli indirizzi **obbligatori** di un ruolo dipendono anche dalla natura del soggetto: la regola è in [R9](#r9-gli-indirizzi-obbligatori). Il cliente chiede sul ruolo la sola fatturazione, il fornitore nessun tipo (al fornitore non si emette fattura): l'indirizzo fiscale (sede legale per una società, domicilio fiscale per una persona fisica) è un dato del soggetto, dove la natura lo rende obbligatorio, e un documento lo trova con la [cascata](#policy-di-risoluzione-masterfallback).
 
 Quando un soggetto cambia natura, un indirizzo di un suo ruolo che la natura nuova non ammette ferma il cambio, come un indirizzo del soggetto: l'operatore lo elimina e riprova ([`fn_check_cambio_natura_soggetto`](/dbzero/anagrafiche/funzioni/fn_check_cambio_natura_soggetto)).
 

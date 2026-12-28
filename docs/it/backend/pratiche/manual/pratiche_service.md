@@ -26,13 +26,15 @@ Il servizio delega tutte le operazioni DB al `PraticheRepository` e le operazion
 | `aggiorna_pratica(pratica_id, data)` | pratica_id, dict campi | `None` | Aggiorna campi consentiti |
 | `cambia_stato_pratica(pratica_id, nuovo_stato)` | pratica_id, codice_interno stato | `None` | Transizione stato pratica |
 | `assegna_pratica(pratica_id, ...)` | pratica_id, risorsa_umana_id?, unita_organizzativa_id? | `None` | Assegna risorsa/UO |
-| `cerca_pratiche(...)` | emittente_fiscale_id, filtri, limit, offset | `(list, int)` | Ricerca paginata |
+| `get_pratica(pratica_id)` | pratica_id | `dict` | Dettaglio con display fields, o `E_PRATICA_NOT_FOUND` |
+| `cerca_pratiche(...)` | emittente_fiscale_id, auth_user_id, filtri, limit, offset | `(list, int)` | Ricerca paginata: `emittente_fiscale_id` filtra, `auth_user_id` (obbligatorio) porta lo scope |
 
 ### Flussi
 
 | Funzione | Input | Output | Descrizione |
 |---|---|---|---|
 | `crea_flusso(...)` | pratica_id, template_flusso_id (**obbligatorio**, > 0), ... | `int` (flusso_id) | Crea flusso con stato DA_ESEGUIRE |
+| `list_flussi_pagina(pratica_id, search?, order_by?, order_dir?, limit, offset)` | pratica_id, finestra | `(list, int)` | Pagina della lista `pratiche.flussi` |
 | `avvia_flusso(flusso_id, user?)` | flusso_id | `dict \| None` | Transizione → IN_CORSO (+ dispatch handler; auto-completa con `esito_default` se handler ok **o** `modalita_esito = AUTOMATICO`) |
 | `avvia_e_completa_flusso(flusso_id, esito, note_esito?, user?)` | flusso_id, esito | `None` | **CONTESTUALE** (2026-06-17): DA_ESEGUIRE → IN_CORSO → COMPLETATO in una transazione; riusa `completa_flusso`. NON esegue l'handler di avvio (esito deciso dall'operatore) |
 | `completa_flusso(flusso_id, esito, note_esito?, user?)` | flusso_id, esito | `None` | Transizione → COMPLETATO (+ dispatch handler evento COMPLETATO). Esito validato da `_require_esito_valido` (`ESITI_FLUSSO_AMMESSI`) |
@@ -76,6 +78,7 @@ Il servizio delega tutte le operazioni DB al `PraticheRepository` e le operazion
 ## Regole
 
 - Tutte le funzioni di scrittura sono wrappate in `@transaction.atomic()`.
+- Le letture dei satelliti (`get_percorso`, `get_giornale`, `get_note_pratica`, `get_allegati_pratica`, `get_sospensioni`, `get_calcoli_tempo`, `list_flussi_pagina`) leggono prima la testata (`_get_testata_or_raise`): pratica inesistente o fuori perimetro → `E_PRATICA_NOT_FOUND` (404), non una lista vuota.
 - Validazione con `ErrorManager.require` + `assert` per type safety.
 - Esiti flusso ammessi: `POSITIVO`, `NEGATIVO`, `PARZIALE`, `NON_APPLICABILE`.
 - `dispatch_handler`: import inline di `handler_registry.get_handler` per evitare import circolari; ritorna `None` se il flusso non ha template, non ha handler_key, o l'handler non e' registrato.

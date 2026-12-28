@@ -436,6 +436,9 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "home": {
+      "agenda": "Agenda"
+    },
     "portale": {
       "home": "Home",
       "profile": "My profile"
@@ -740,6 +743,7 @@
       "prefisso": "Prefix",
       "primo_offset_giorni": "First offset (days)",
       "privato_ammesso": "Allowed for a private individual",
+      "profilo_richiesto": "Required profile",
       "rea_policy": "REA policy",
       "regole_match": "Matching rules (JSON)",
       "riapre_residuo": "Reopens the residual",
@@ -753,6 +757,7 @@
       "ripartizione": "Split",
       "ripetibilita": "Repeatability",
       "rifiuto": "Rejection state",
+      "riservata": "Restricted to the opener and administrators",
       "scadenza": "Expiry state",
       "schema_db": "DB schema",
       "schema_tabella": "Table schema",
@@ -1186,6 +1191,7 @@
     "open_detail_short": "Open",
     "col_actions": "Actions",
     "detail_code": "Code",
+    "detail_company": "Company",
     "detail_instance": "Instance",
     "detail_utility": "Utility",
     "detail_address": "Address",
@@ -6661,6 +6667,8 @@
       "tab_asset": "Document assets"
     },
     "tipi_entita": {
+      "psp": "PSP",
+      "istanza_utility": "Service instance",
       "fattura": "Invoice",
       "commessa": "Job",
       "lotto": "Batch",
@@ -6783,8 +6791,14 @@
     "hint_browser_default": "The file will be saved in your browser's download folder. To change the location enable \"Always ask where to save each file\" in your browser settings."
   },
   "anagrafiche": {
+    "nascita": {
+      "recapiti_comuni": "The party already has this role: addresses are shared by all companies and stay as they are. Edit them from the record after saving; the change applies to every company."
+    },
     "clienti": {
       "banner_emittente_corrente": "The new client will be associated with fiscal issuer {nome}.",
+      "altre_forniture_avviso": "The party is already a customer of this company: {forniture}. Who does the address you enter here apply to?",
+      "indirizzo_solo_questa": "This supply only",
+      "indirizzo_tutte": "All its supplies with this company, including those listed",
       "banner_scegli_emittente": "To create a client, first choose the fiscal issuer to work on (top bar): with «All issuers» it is not known which one to associate it with.",
       "search_placeholder": "Search by name, tax ID, code...",
       "filtro_utility": "Utility",
@@ -6865,6 +6879,7 @@
       "placeholder_codice": "Enter supplier code",
       "col_ragione_sociale": "Business name",
       "col_id_fiscale": "Tax ID",
+      "col_emittente_fiscale": "Company",
       "col_modalita_pagamento": "Payment method",
       "col_stato": "Status",
       "col_attivo": "Active",
@@ -7399,6 +7414,101 @@
     }
   },
   "core": {
+    "agenda": {
+      "titolo": "Your agenda",
+      "titolo_reparto": "Department agenda",
+      "scegli_vista": "Whose agenda",
+      "viste": {
+        "PERSONALE": "Personal",
+        "REPARTO": "Whole department"
+      },
+      "tipi": {
+        "ATTIVITA": "Task",
+        "PRATICA": "Case",
+        "RICHIESTA_DA_CHIUDERE": "Request to answer",
+        "RICHIESTA_INVIATA": "Request sent",
+        "RISPOSTA_DA_LEGGERE": "Answer"
+      },
+      "fasce": {
+        "RISPOSTA": "Answers to read",
+        "SCADUTA": "Overdue",
+        "OGGI": "Today",
+        "PRESTO": "Within 1 day | Within {n} days",
+        "PROSSIMA": "Within 1 day | Within {n} days",
+        "OLTRE": "Later",
+        "SENZA_DATA": "No date",
+        "IN_ATTESA": "Waiting for an answer",
+        "SOSPESA": "Suspended"
+      },
+      "scadenza": "Due {data}",
+      "in_ritardo": "1 day late | {n} days late",
+      "non_assegnata": "Not assigned",
+      "apri_pratica": "Open case {codice}",
+      "da_prendere": "1 task to take on | {n} tasks to take on",
+      "vuota": "There is nothing in your agenda.",
+      "vuota_reparto": "There is nothing in the department agenda.",
+      "errore_lettura": "The agenda could not be read: what you see may be out of date.",
+      "mostra_altre": "Show more",
+      "oltre_il_tetto": "One more item is not shown. | {n} more items are not shown.",
+      "chiudi": "Close the agenda",
+      "apri_coi_numeri": "Open the agenda: {scadute} overdue, {oggi} due today",
+      "giorno_vuoto": "Nothing due on this day.",
+      "n_scadenze": "nothing due | 1 item due | {n} items due",
+      "settimana_precedente": "Previous week",
+      "settimana_successiva": "Next week",
+      "settimana_tagliata": "One more item this week is not shown. | {n} more items this week are not shown.",
+      "calendario": {
+        "apri": "Open the calendar",
+        "scegli_modo": "How much the calendar shows",
+        "modi": {
+          "GIORNO": "Day",
+          "SETTIMANA": "Week",
+          "MESE": "Month"
+        },
+        "precedente": "Previous period",
+        "successivo": "Next period",
+        "altre": "1 more | {n} more",
+        "senza_data": "One item without a date is not in the calendar: it is in the agenda panel. | {n} items without a date are not in the calendar: they are in the agenda panel."
+      }
+    },
+    "richiesta_amministratore": {
+      "chiedi": "Ask the administrator",
+      "spiegazione": "The request goes to the administrators with the item you were stopped on. You will find the answer in your agenda.",
+      "nota": "What you need",
+      "nota_aiuto": "Write the change you wanted to make and why.",
+      "scadenza": "Needed by",
+      "scadenza_aiuto": "Without a date, the request is due today.",
+      "invia": "Send request",
+      "inviata": "Request sent to the administrator.",
+      "gia_aperta": "You already had an open request for the same reason: it is still waiting for an answer.",
+      "in_attesa": "Waiting",
+      "in_carico": "Taken on",
+      "sospesa": "Suspended",
+      "da_chi": "{chi}, for {azienda}",
+      "entro": "Due by {data}",
+      "prendi": "Take on",
+      "presa": "Request taken on.",
+      "rispondi": "Answer",
+      "risposta": "Answer",
+      "risposta_inviata": "Answer sent.",
+      "esito": "Outcome",
+      "esiti": {
+        "ESEGUITA": "Done",
+        "SBLOCCATA": "Unblocked",
+        "RIFIUTATA": "Rejected"
+      },
+      "esiti_aiuto": {
+        "ESEGUITA": "You made the change yourself.",
+        "SBLOCCATA": "You removed what was blocking it: the requester can try again.",
+        "RIFIUTATA": "The change will not be made."
+      },
+      "avviso_altre_aziende": "The requester will read the answer: do not name other companies.",
+      "passa_azienda": "Switch to {nome}",
+      "segna_letta": "Mark as read",
+      "ritira": "Withdraw request",
+      "ritira_conferma": "The request will be cancelled. You can send another one.",
+      "ritirata": "Request withdrawn."
+    },
     "documento_drawer": {
       "caricamento_fallito": "The document could not be opened. Reload the page and try again."
     },

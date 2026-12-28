@@ -80,7 +80,6 @@ class CreaRichiestaApprovazioneTests(TestCase):
                 "limite_pct": "15",
                 "kind_label": "Sconto",
             },
-            auth_user_id=42,
         )
 
         self.assertEqual(pratica_id, 12345)
@@ -117,7 +116,6 @@ class CreaRichiestaApprovazioneTests(TestCase):
                 prezzo_resolver=None,
                 prezzo_manuale=Decimal("100"),
                 violazione={"tipo_violazione": "SCONTO"},
-                auth_user_id=42,
             )
         self.assertEqual(ctx.exception.code, "E_APPROVAZIONE_PREZZO_NON_AMMESSA")
 
@@ -400,6 +398,7 @@ class ListaCodaTests(TestCase):
         self.assertEqual(len(result["results"]), 1)
         cerca_kwargs = mock_cerca.call_args.kwargs
         self.assertEqual(cerca_kwargs["emittente_fiscale_id"], 11)
+        self.assertEqual(cerca_kwargs["auth_user_id"], 42)
         self.assertEqual(cerca_kwargs["tipo_prestazione_id"], 5)
         self.assertEqual(cerca_kwargs["stato_codice_interno"], "APERTA")
         # Fase 5.B1: capability arricchite per item.

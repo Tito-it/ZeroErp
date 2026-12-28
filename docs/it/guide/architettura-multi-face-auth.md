@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -377,7 +377,7 @@ sistemazioni) e su `shop.ricevute`. Ogni tabella ha una policy per veste:
 | --- | --- | --- |
 | `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS |
 | `CLIENTE` | `FOR SELECT`, sul perimetro dei conti: `rls_<tabella>_ba_ownership` (la famiglia delle fatture, e i movimenti registrati su di loro), `rls_<tabella>_cliente_ownership` (la famiglia degli ordini), `rls_<tabella>_self_ownership` (`billing_account`, `clienti`, `shop.ricevute`), `rls_note_cliente` | le tabelle i cui dati arrivano a un conto del cliente |
-| `FORNITORE_PORTALE` | `rls_acquisti_<tabella>_fornitore_ownership` | `acquisti.ordini`, `acquisti.ddt`: **scritte ma non attive**, perché su quelle tabelle la RLS non è accesa |
+| `FORNITORE_PORTALE` | `FOR SELECT`, sul soggetto-ruolo della veste: `rls_fornitori_self_ownership`; `rls_acquisti_<tabella>_fornitore_ownership` | `anagrafiche.fornitori`; `acquisti.ordini` e `acquisti.ddt`, dove sono **scritte ma non attive**, perché su quelle tabelle la RLS non è accesa |
 
 **Anche le vesti sono sotto la RLS.** Una veste `CLIENTE` è un dato dell'azienda che ha concesso
 l'accesso, come il conto: la vede l'operatore che ha quell'azienda nel suo perimetro (il SUPER_ADMIN tutte,
@@ -386,6 +386,10 @@ dei fornitori le vedono tutti. I legami di una veste a un profilo
 (`config.profili_accesso_bindings`) **seguono la veste**: si vedono e si
 scrivono se si vede la veste; un legame di reparto o di tipo di veste non appartiene a una veste e resta
 per tutti.
+
+**Anche il fornitore è sotto la RLS.** La riga di `anagrafiche.fornitori` è di un'azienda (lo stesso soggetto ha una
+riga per ogni azienda che compra da lui): la vede e la scrive la veste `OPERATORE` che ha quell'azienda nel suo
+perimetro. Il fornitore, dal portale, legge tutte le sue, perché la sua veste non ha un'azienda, e non le scrive.
 
 **Anche il reseller è sotto la RLS.** La riga di `anagrafiche.resellers` è di un'azienda (lo stesso rivenditore ha
 una riga per ogni azienda con cui lavora): la vede e la scrive solo la veste `OPERATORE` che ha quell'azienda nel
@@ -878,7 +882,7 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
   B2C, carrello, checkout): chiedono decisioni di design (quali dati esporre, prezzi B2C, ricevute) e si
   affronteranno quando servirà. Non chiedono di rifare l'auth: si aggiungono endpoint sotto
   `/api/v1/portale/` o `/api/v1/shop/`, sulle loro basi;
-* la **RLS del fornitore**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
+* la **RLS del fornitore sui documenti**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
   tabelle va accesa con le API del fornitore;
 
 **Evoluzioni possibili:**

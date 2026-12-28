@@ -16,7 +16,9 @@ import { useUtilityDefaultId } from '../../core/composables/useUtilityDefaultId'
 import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
 import { motivoBloccoRiga, bloccoAttivo } from '../../core/utils/bloccoMotivo'
-import { listUtilitiesPerBillingAccount, getClienteFormDefaults } from '../api/anagrafiche'
+import {
+  listUtilitiesPerBillingAccount, getClienteFormDefaults, listAltreFornitureCliente,
+} from '../api/anagrafiche'
 import { lookupUtilitiesPerEmittente } from '../../core/apiCore'
 import { DRAWER_WIDTH, TIPO_RUOLO, STATUS_ICONS } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
@@ -34,6 +36,7 @@ import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import Checkbox from 'primevue/checkbox'
+import RadioButton from 'primevue/radiobutton'
 import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
@@ -139,6 +142,50 @@ async function loadUtilitiesBaDriven(billingAccountId) {
 const utilityOptions = computed(() => isEdit.value ? utilitiesBaDriven.value : utilities.items.value)
 const utilityLoading = computed(() => isEdit.value ? utilitiesBaLoading.value : utilities.loading.value)
 
+// === Le altre forniture del soggetto (D-F-7 di brief-db-fornitore-per-azienda) ===
+// Chi e' gia' cliente ha indirizzi che servono altre forniture: quello scritto
+// qui vale per la sola fornitura nuova, e il form chiede se vale per tutte.
+// ⭐ Quali sono lo dice il backend: non chiuse, e della sola azienda di lavoro.
+//    Nessuna: nessuna domanda.
+const altreForniture = ref([])
+const altreFornitureInLettura = ref(false)
+const tutteLeForniture = ref(false)
+const { execute: executeAltre } = useApiHandler()
+const fgAltre = useFetchVersion()
+const altreFornitureTesto = computed(() =>
+  altreForniture.value.map((f) => `${f.utility_descrizione} (${f.ba_codice})`).join(', '))
+
+watch(
+  () => [soggettoSelezionato.value?.id ?? null, auth.emittenteScritturaId, isEdit.value],
+  async ([soggettoId, emittenteId]) => {
+    const v = fgAltre.tag()
+    // ⚠️ In modifica la domanda non c'e' e la scelta NON si azzera: dopo il
+    //    Salva della creazione il padre porta `mode` a 'edit' a drawer aperto,
+    //    e il form appena salvato risulterebbe modificato (`formSalvato`).
+    //    La creazione successiva la azzera, col soggetto.
+    if (isEdit.value) return
+    altreForniture.value = []
+    tutteLeForniture.value = false
+    altreFornitureInLettura.value = false
+    if (!soggettoId || emittenteId == null) return
+    // ⚠️ Il Salva aspetta la risposta: prima, la scelta non si e' ancora vista.
+    altreFornitureInLettura.value = true
+    const dati = await executeAltre(() => listAltreFornitureCliente(soggettoId))
+    if (!fgAltre.isCurrent(v)) return
+    altreForniture.value = dati?.results ?? []
+    altreFornitureInLettura.value = false
+  },
+)
+
+// Scopo: il pezzo di payload della nascita, con la scelta su ogni indirizzo.
+function payloadNascita() {
+  const p = nascita.payload()
+  if (tutteLeForniture.value && p.indirizzi) {
+    p.indirizzi = p.indirizzi.map((i) => ({ ...i, tutte_le_forniture: true }))
+  }
+  return p
+}
+
 // Form unificato (usato sia in create che in edit/view)
 const form = ref({})
 const detail = ref(null) // dati extra solo per visualizzazione
@@ -152,6 +199,7 @@ const detail = ref(null) // dati extra solo per visualizzazione
 const formSalvato = computed(() => ({
   ...form.value,
   ...nascita.fotografia(),
+  tutte_le_forniture: tutteLeForniture.value,
 }))
 const { fissa, modificato, chiudiConConferma } = useDrawerFormPreserve(formSalvato, { visibile: () => props.visible })
 
@@ -263,8 +311,9 @@ watch([() => props.visible, () => props.mode, () => props.clienteId], async ([va
     utilities.reload()
   }
   if (isEdit.value && props.clienteId) {
-    const d = await store.fetchDetail(props.clienteId)
-    if (!fgFv.isCurrent(v)) return
+    // Non letto: l'errore va in toast, e il form non si monta.
+    const d = await execute(() => store.fetchDetail(props.clienteId))
+    if (!fgFv.isCurrent(v) || !d) return
     detail.value = d
     // Refactor operatore-emittenti: in edit le utility vengono dal BA
     // (filtrate per emittente associato + parametri override). Attendiamo
@@ -352,7 +401,7 @@ async function onSave() {
     if (!soggettoSelezionato.value || !form.value.utility_id) return
     // Soggetto, e contatto e indirizzi solo se compilati: il pezzo della nascita.
     const payload = {
-      ...nascita.payload(),
+      ...payloadNascita(),
       utility_id: form.value.utility_id,
       indirizzo_dettaglio_id: form.value.indirizzo_dettaglio_id || null,
       ba_categoria_cliente_id: form.value.ba_categoria_cliente_id,
@@ -391,6 +440,7 @@ const canSave = computed(() => {
   if (!isEdit.value && !form.value.ba_categoria_cliente_id) return false
   if (!isEdit.value && auth.emittenteScritturaId == null) return false
   if (!isEdit.value && nascita.motivoPermesso.value) return false
+  if (altreFornitureInLettura.value) return false
   return true
 })
 
@@ -624,7 +674,23 @@ const eventoStatoDetail = computed(() => {
         </div>
 
         <!-- === Contatto e indirizzo inline (solo creazione, BB della nascita) === -->
-        <NascitaRecapitiSezione v-if="!isEdit" :nascita="nascita" :campi-errati="campiErrati" />
+        <NascitaRecapitiSezione v-if="!isEdit" :nascita="nascita" :campi-errati="campiErrati">
+          <template #prima-indirizzo>
+            <Message v-if="altreForniture.length" severity="info" :closable="false">
+              <p class="altre-forniture-testo">
+                {{ t('anagrafiche.clienti.altre_forniture_avviso', { forniture: altreFornitureTesto }) }}
+              </p>
+              <div class="altre-forniture-scelta">
+                <RadioButton v-model="tutteLeForniture" :value="false" input-id="indirizzo-solo-questa" />
+                <label for="indirizzo-solo-questa">{{ t('anagrafiche.clienti.indirizzo_solo_questa') }}</label>
+              </div>
+              <div class="altre-forniture-scelta">
+                <RadioButton v-model="tutteLeForniture" :value="true" input-id="indirizzo-tutte" />
+                <label for="indirizzo-tutte">{{ t('anagrafiche.clienti.indirizzo_tutte') }}</label>
+              </div>
+            </Message>
+          </template>
+        </NascitaRecapitiSezione>
 
         </template><!-- fine v-if="isEdit || soggettoSelezionato" -->
 
@@ -657,6 +723,17 @@ const eventoStatoDetail = computed(() => {
 </template>
 
 <style scoped>
+.altre-forniture-testo {
+  margin: 0 0 0.5rem;
+}
+
+.altre-forniture-scelta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
 .cliente-servizio-row {
   display: flex;
   gap: 0.75rem;

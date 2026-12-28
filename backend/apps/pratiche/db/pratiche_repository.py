@@ -25,6 +25,7 @@ from apps.core.db._helpers import (
     rows_to_list,
     sql_order_clause,
 )
+from apps.core.db.emittente_scope_helpers import add_emittente_scope_condition
 from apps.core.services.error_manager import ErrorManager
 from apps.pratiche.types import RUOLO_LINK_ROOT
 
@@ -235,10 +236,14 @@ class PraticheRepository:
     # Scopo: Restituisce elenco pratiche paginato con filtri opzionali.
     # Perimetro: sola lettura, nessun side-effect.
     # Risultato: tuple (lista PraticaRow, conteggio totale).
+    # ⭐ `emittente_fiscale_id` e' il FILTRO scelto dal client; lo scope e'
+    #    `auth_user_id`, risolto dal DB, e vale su righe E conteggio. Senza
+    #    default: un chiamante che lo dimentica e' un TypeError.
     def list_pratiche(
         self,
         *,
         emittente_fiscale_id: int,
+        auth_user_id: int | None,
         stato_codice_interno: str | None = None,
         tipo_prestazione_id: int | None = None,
         soggetto_id: str | None = None,
@@ -268,6 +273,12 @@ class PraticheRepository:
 
         conditions: list[str] = ["p.emittente_fiscale_id = %s"]
         params: list[Any] = [emittente_fiscale_id]
+        add_emittente_scope_condition(
+            conditions, params,
+            auth_user_id=auth_user_id,
+            column="p.emittente_fiscale_id",
+            convention="pk",
+        )
 
         # Lente di contesto canonica (D1): la verita' del filtro vive nella fn
         # DB fn_lista_pratiche_per_contesto (bucket ruolo/istanza/interne);
@@ -415,6 +426,14 @@ class PraticheRepository:
         """  # noqa: S608 — SET dalla whitelist locale allowed_fields, valori come parametri
         with connection.cursor() as cursor:
             cursor.execute(sql, params)
+            # Zero righe = nessuna modifica, e va detto: chi ha aperto una
+            # pratica riservata la legge ma non la modifica (RLS), e senza
+            # questo controllo riceverebbe un 200 su una scrittura mai avvenuta.
+            ErrorManager.require(
+                cursor.rowcount > 0,
+                code="E_PRATICA_NOT_FOUND",
+                message=f"Pratica {pratica_id} non trovata",
+            )
 
     # Scopo: Aggiorna lo stato di una pratica tramite codice_interno dello stato.
     # Risolve lo stato prima dell'UPDATE per evitare SET NULL su colonna NOT NULL.
@@ -497,12 +516,11 @@ class PraticheRepository:
     #        paginati, ordinati sulla whitelist e con la ricerca del catalogo.
     #        Restituisce (righe, totale).
     #
-    # ⛔ IL JOIN SU `pratiche.pratiche` RESTA ANCHE NEL CONTEGGIO, ed e' la
-    #    stessa ragione di `get_pratica_di_flusso`: `pratiche.flussi` non ha
-    #    RLS, la pratica si'. Un `COUNT` sulla sola `flussi` conterebbe i
-    #    flussi di una pratica fuori perimetro e direbbe «12» mostrandone 0.
-    #    Per questo il ripiego del conteggio usa lo STESSO frammento
-    #    FROM+JOIN+WHERE della pagina, non uno riscritto piu' magro.
+    # ⛔ IL JOIN SU `pratiche.pratiche` RESTA ANCHE NEL CONTEGGIO: il ripiego
+    #    usa lo STESSO frammento FROM+JOIN+WHERE della pagina, non uno
+    #    riscritto piu' magro, o totale e righe potrebbero dissentire.
+    #    (Dal 2026-09-10 `pratiche.flussi` ha una RLS sua, via pratica: il
+    #    perimetro non dipende piu' da questo JOIN.)
     # ⚠️ Default = l'ordine storico del tab (`sequenza`, poi `id`): e' la
     #    posizione del flusso nella pratica, ed e' come la si legge.
     def list_flussi_pagina(
@@ -580,11 +598,11 @@ class PraticheRepository:
     #    sotto. (2) ⛔ VISIBILITA': la sua risposta dipende anche da join che con
     #    la domanda non c'entrano, e qui la domanda e' una sola.
     #
-    # ⛔ IL JOIN SU `pratiche` NON E' DECORATIVO — misurato il 2026-08-24:
-    #    `pratiche.flussi` **non ha RLS**, `pratiche.pratiche` si'. Una lettura
-    #    del solo `flussi` risponderebbe per QUALUNQUE flusso, anche di una
-    #    pratica fuori dal perimetro di chi chiede: un id di troppo, e un
-    #    pulsante che porta su una schermata che rifiutera' di aprirsi.
+    # ⛔ IL JOIN SU `pratiche` lega la risposta alla visibilita' della PRATICA,
+    #    che e' la schermata su cui il pulsante porta: senza, un id di troppo
+    #    aprirebbe una pagina che rifiuta. Dal 2026-09-10 anche
+    #    `pratiche.flussi` ha una RLS sua, via pratica (prima no, e questo JOIN
+    #    era l'unico cancello).
     #    Con il join la RLS della pratica decide, e un flusso non raggiungibile
     #    e' indistinguibile da uno che non esiste — che per chi opera e' la
     #    stessa cosa.

@@ -1368,7 +1368,6 @@ class OfferteService:
                 articolo_id=articolo_id,
                 prezzo_finale=esito_prezzo.prezzo,
                 prezzo_meta=dict(esito_prezzo.meta),
-                auth_user_id=auth_user_id,
                 riga_id_for_link=riga_id_for_link,
             )
             payload["stato_approvazione_prezzo"] = STATO_APPROVAZIONE_PENDING
@@ -1901,7 +1900,6 @@ def _orchestrate_l3_request_offerta(
     articolo_id: Any,
     prezzo_finale: Any,
     prezzo_meta: dict[str, Any],
-    auth_user_id: int | None,
     riga_id_for_link: int | None = None,
 ) -> int:
     from apps.vendite.services.approvazioni_prezzo_service import (
@@ -1916,7 +1914,6 @@ def _orchestrate_l3_request_offerta(
         if prezzo_meta.get("prezzo_base_resolver") else None,
         prezzo_manuale=Decimal(str(prezzo_finale)),
         violazione=prezzo_meta["violazione_l2"],
-        auth_user_id=auth_user_id,
     )
     if riga_id_for_link is not None:
         link_riga_a_pratica(

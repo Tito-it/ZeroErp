@@ -52,6 +52,17 @@ SELECT dbops.fn_pgtap_crea_soggetto_pg('pgTAP resolved codice interno') AS sogge
 
 UPDATE _f SET sr_id = dbops.fn_pgtap_crea_soggetto_ruolo(soggetto_id, 'FO');
 
+-- L'indirizzo del ruolo lo scrive il test: per il fornitore nessun tipo e' obbligatorio,
+-- e il builder non ne scrive.
+--   La plurale, che salta un tipo gia' presente: una matrice che lo rende obbligatorio
+--   l'avrebbe fatto scrivere al builder.
+SELECT anagrafiche.fn_crea_indirizzi_ruolo(
+           _f.sr_id,
+           jsonb_build_array(jsonb_build_object('tipo_indirizzo_codice_interno', 'FATT',
+                              'indirizzo_libero', 'Via Resolved pgTAP 1', 'stato_id', 1)
+           || (SELECT jsonb_strip_nulls(to_jsonb(frm)) FROM dbops.fn_pgtap_indirizzo_libero_forma(1) frm)))
+  FROM _f;
+
 -- Gli indirizzi della fixture, dalle tabelle (non dalle viste esaminate).
 CREATE TEMP TABLE _righe ON COMMIT DROP AS
 SELECT 'RUOLO'::text AS scope, i.id AS indirizzo_id, i.tipo_indirizzo_id

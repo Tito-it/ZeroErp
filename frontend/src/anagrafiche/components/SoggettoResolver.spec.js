@@ -24,6 +24,9 @@
 //  7. senza un ruolo (la pratica) niente si giudica: ogni soggetto si sceglie
 //  8. la config non si legge: avviso, soggetti spenti SENZA motivo e «Crea
 //     nuovo» spento; «Riprova» la rilegge e il giudizio si rifa'
+//  9. «gia' registrato» solo a chi ha QUEL ruolo fra quelli che il backend rende
+// 10. montato GIA' aperto (il drawer torna dalla modifica alla creazione): la
+//     config si legge e i soggetti si scelgono
 // ------------------------------------------------------------
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -121,6 +124,16 @@ describe('SoggettoResolver — la natura di dettaglio ammessa dal ruolo', () => 
     })
   })
 
+  it('«gia\' registrato» solo a chi ha quel ruolo fra quelli resi', async () => {
+    const w = await cerca([DITTA], [
+      { ...soggetto('a', DITTA), ruoli: [{ codice: 'RE', descrizione: 'Reseller' }] },
+      { ...soggetto('b', DITTA), ruoli: [{ codice: 'VT', descrizione: 'Vettore' }] },
+    ])
+    expect(righe(w).map(r => [r.bloccato, r.motivo])).toEqual([
+      [false, 'resolver.already_role'], [false, null],
+    ])
+  })
+
   it('nessuna natura di dettaglio ammessa: ogni soggetto e\' bloccato, mai «tutti ammessi»', async () => {
     const w = await cerca([])
     expect(righe(w).map(r => r.bloccato)).toEqual([true, true])
@@ -204,5 +217,20 @@ describe('SoggettoResolver — la natura di dettaglio ammessa dal ruolo', () => 
     expect(w.text()).not.toContain('resolver.config_non_letta')
     expect(righe(w).map(r => r.bloccato)).toEqual([true, false])
     expect(creaNuovo(w).attributes('disabled')).toBeUndefined()
+  })
+
+  it('montato gia\' aperto: la config si legge e i soggetti si scelgono', async () => {
+    api.getConfigResolver.mockResolvedValue(risposta({
+      tipi_soggetto_dettaglio: [{ id: PRIVATO, natura_soggetto: 'PF' }], min_search_length: 3,
+    }))
+    api.listSoggetti.mockResolvedValue(risposta({ results: [soggetto('a', PRIVATO)] }))
+    const w = monta(SoggettoResolver, { visible: true, tipoRuoloCodice: 'CL' })
+    await flushPromises()
+    await w.find('input').setValue('sogg')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(api.getConfigResolver).toHaveBeenCalledTimes(1)
+    await w.find('li.resolver-suggestion').trigger('click')
+    expect(righe(w)).toEqual([{ bloccato: false, scelto: true, motivo: null }])
   })
 })

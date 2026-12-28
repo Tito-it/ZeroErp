@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_guard_pdp_libero_nel_periodo`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 27 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,6 +32,14 @@ resta per due scritture contemporanee. Senza punto o senza periodo non c'è nien
 * **Se i clienti che lo occupano sono più d'uno**, parla di quello che chi agisce vede.
 * **Non conta la sola riga che si scrive.** Un secondo cliente sullo stesso billing account occupa il punto come un altro: il
   vincolo unico del billing account (`uq_clienti_billing_account`) parla solo dove non c'è un punto.
+
+---
+
+### Su quale oggetto
+
+L'istanza del cliente che si scrive arriva come ultimo parametro, facoltativo, e il rifiuto la porta come bersaglio. L'istanza
+dell'altro cliente non si nomina mai. Dal bersaglio parte la richiesta all'amministratore, quando il motivo è riservato
+([Gestione pratiche](/guide/gestione-pratiche)).
 
 ---
 

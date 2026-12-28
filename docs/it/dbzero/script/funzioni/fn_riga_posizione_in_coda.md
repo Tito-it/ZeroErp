@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_riga_posizione_in_coda.md" %}
 # ⚙️ Funzione `fn_riga_posizione_in_coda`
 
 ```sql

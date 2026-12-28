@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO LA COPPIA ATTIVO DEL FORNITORE PER AZIENDA
+#   anagrafiche.fornitori.emittente_soggetto_ruolo_id -> anagrafiche.emittenti_fiscali
+#   Brief: brief-db-fornitore-per-azienda §7.2 (D-R-27 di Tid, 2026-12-19).
+#
+# La FK e' nuova (00_schema/20261227-20): un fornitore acceso non nasce per un'azienda
+#   spenta, e un'azienda con fornitori accesi non si spegne. Su dbdev il ci_apply non
+#   rigira le automazioni. Si chiama il RUNNER, come 20261219-23; figlia e padre sono
+#   tutti e due in anagrafiche.
+#   ⚠️ Il giro converge TUTTE le coppie ATTIVO di anagrafiche, non solo questa.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261227-31-provision-attivo-fornitore-per-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261227-31-provision-attivo-fornitore-per-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Provisiona subito la coppia ATTIVO (require sulla figlia, block sul padre) della FK del
+        fornitore verso la sua azienda, chiamando il runner su anagrafiche. Brief: brief-db-fornitore-
+        per-azienda §7.2.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 1
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_constraint c
+               WHERE c.contype = 'f'
+                 AND c.conrelid  = 'anagrafiche.fornitori'::regclass
+                 AND c.conname   = 'fk_fornitori_emittente'
+                 AND c.confrelid = 'anagrafiche.emittenti_fiscali'::regclass;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_attivo('AUTO', ARRAY['anagrafiche'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- I trigger li governa il runner, che li ritira quando la FK non c'e' piu'
+              -- (dbops.fn_ritira_attivo_orfani). Qui non si tocca niente.
+              SELECT 1;

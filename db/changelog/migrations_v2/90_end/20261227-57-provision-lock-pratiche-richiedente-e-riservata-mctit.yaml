@@ -1,0 +1,59 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO I LUCCHETTI DI richiedente_auth_user_id E riservata
+#   -> E_COLONNA_NON_MODIFICABILE
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 2.
+#
+# Le due colonne si scrivono alla nascita e non cambiano: da loro dipende chi legge la pratica.
+# Le righe del registro sono in 80_data/sql/dbops/automation_lock_columns.csv. Si chiama il
+# runner, che converge: senza, su un database vivo resterebbero modificabili fino al giro
+# serale delle automazioni. Con lui il runner di PADRI_ESISTENTI, per la tabella nuova
+# pratiche.richieste_amministratore.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261227-57-provision-lock-pratiche-richiedente-e-riservata-mctit.yaml
+
+  - changeSet:
+      id: 20261227-57-provision-lock-pratiche-richiedente-e-riservata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Provisiona subito i lucchetti di colonna di pratiche.pratiche, richiedente e riservata. Brief:
+        brief-db-richiesta-all-amministratore §7.3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: 2
+            sql: |
+              SELECT count(*) FROM dbops.automation_lock_columns
+               WHERE enabled IS TRUE
+                 AND upper(btrim(exec_mode)) = 'AUTO'
+                 AND target_schema = 'pratiche' AND target_table = 'pratiche'
+                 AND column_name IN ('richiedente_auth_user_id', 'riservata')
+                 AND error_code = 'E_COLONNA_NON_MODIFICABILE';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['pratiche'], false);
+              -- La tabella nuova riceve subito anche il guard della chiave che il padre non ha.
+              SELECT dbops.fn_run_automations_padri_esistenti('AUTO', ARRAY['pratiche'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- I trigger li governa il registro: si spengono le righe di automation_lock_columns e si
+              -- rigira il runner. Qui non si tocca niente.
+              SELECT 1;

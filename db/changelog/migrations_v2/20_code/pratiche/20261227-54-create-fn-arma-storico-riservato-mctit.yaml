@@ -1,0 +1,108 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA STORIA DI UNA PRATICA RISERVATA E' RISERVATA
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 3 (D-AO-6 di Tid).
+#
+# L'applicazione legge le shadow di storico, che hanno la sola policy dell'azienda. Le shadow le
+# crea l'automazione, quando serve e su ogni database: per questo non un changeSet di policy,
+# ma una funzione idempotente, chiamata in 90_end e a ogni ci_apply dopo l'automazione.
+# La chiave della pratica in una shadow sta nello snapshot, non in una colonna. La regola
+# nasconde solo cio' che e' riservato: la storia di una pratica normale cancellata resta. Una
+# pratica riservata e i suoi flussi non si cancellano (20261227-40), quindi la pratica da cui
+# dipende la risposta c'e' sempre.
+# pratiche.richieste_amministratore non ha una shadow: non e' in config.storico_set_storicizza.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261227-54-create-fn-arma-storico-riservato-mctit.yaml
+
+  - changeSet:
+      id: 20261227-54-create-fn-arma-storico-riservato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La funzione che mette le policy riservata sulle shadow di storico delle pratiche. Brief:
+        brief-db-richiesta-all-amministratore §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.fn_arma_storico_riservato()
+               RETURNS integer  -- quante policy ha creato: nessuna colonna
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+              AS $function$
+              DECLARE
+                  -- Riga del VALUES qui sotto: nessuna tabella.
+                  r         record;
+                  v_policy  pg_catalog.pg_policy.polname%TYPE;
+                  v_chi     text;     -- shadow e policy, per i building block di sessione
+                  v_create  integer := 0;
+              BEGIN
+                  -- Scopo: ogni shadow delle pratiche che esiste ha la sua policy
+                  --   RESTRICTIVE di lettura. Dove c'e' gia' non fa niente.
+                  FOR r IN
+                      SELECT * FROM (VALUES
+                          ('pratiche',          'pratica', 'pratiche_id'),
+                          ('flussi',            'pratica', '(snapshot ->> ''pratica_id'')::bigint'),
+                          ('sospensioni',       'pratica', '(snapshot ->> ''pratica_id'')::bigint'),
+                          ('note_pratiche',     'pratica', '(snapshot ->> ''pratica_id'')::bigint'),
+                          ('pratiche_sorgenti', 'pratica', '(snapshot ->> ''pratica_id'')::bigint'),
+                          ('note_flussi',       'flusso',  '(snapshot ->> ''flusso_id'')::bigint')
+                      ) AS x(tabella, modo, chiave)
+                  LOOP
+                      CONTINUE WHEN to_regclass(format('storico.%I', r.tabella)) IS NULL;
+                      v_policy := format('rls_sto_%s_riservata', r.tabella);
+                      CONTINUE WHEN EXISTS (
+                          SELECT 1 FROM pg_catalog.pg_policy p
+                           WHERE p.polrelid = to_regclass(format('storico.%I', r.tabella))
+                             AND p.polname = v_policy);
+
+                      v_chi := format('storico.%s.%s', r.tabella, v_policy);
+                      EXECUTE format(
+                          $p$CREATE POLICY %I ON storico.%I AS RESTRICTIVE FOR SELECT
+                              USING (script.fn_scope_pratica_riservata_via(
+                                  %L, %s,
+                                  (SELECT script.fn_utente_di_sessione(%L)),
+                                  (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione(%L)))))$p$,
+                          v_policy, r.tabella, r.modo, r.chiave, v_chi, v_chi);
+                      EXECUTE format('COMMENT ON POLICY %I ON storico.%I IS %L', v_policy, r.tabella,
+                          'Restringe la policy dell''azienda: la storia di una pratica riservata la legge solo chi ha aperto la pratica o un SUPER_ADMIN. La crea pratiche.fn_arma_storico_riservato.');
+                      v_create := v_create + 1;
+                  END LOOP;
+
+                  RETURN v_create;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_arma_storico_riservato() IS
+                  'Mette sulle shadow di storico delle pratiche (pratiche, flussi, sospensioni, note_pratiche, note_flussi, pratiche_sorgenti) la policy RESTRICTIVE rls_sto_<tabella>_riservata: la storia di una pratica riservata la legge solo chi l''ha aperta o un SUPER_ADMIN (script.fn_scope_pratica_riservata_via). Idempotente: salta una shadow che non c''e'' e una policy che c''e'' gia''; rende quante ne ha create. La chiama il migrate, dopo l''automazione dello storico. INVOKER: riesce solo al proprietario delle shadow.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $r$
+              DECLARE
+                  v_nome text;  -- il nome nudo di una shadow: nessuna colonna
+              BEGIN
+                  FOREACH v_nome IN ARRAY ARRAY['pratiche','flussi','sospensioni','note_pratiche','pratiche_sorgenti','note_flussi']
+                  LOOP
+                      IF to_regclass(format('storico.%I', v_nome)) IS NOT NULL THEN
+                          EXECUTE format('DROP POLICY IF EXISTS %I ON storico.%I',
+                                         format('rls_sto_%s_riservata', v_nome), v_nome);
+                      END IF;
+                  END LOOP;
+              END
+              $r$;
+              DROP FUNCTION IF EXISTS pratiche.fn_arma_storico_riservato();

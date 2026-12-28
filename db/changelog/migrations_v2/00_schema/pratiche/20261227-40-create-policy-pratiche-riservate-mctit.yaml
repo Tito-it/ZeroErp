@@ -1,0 +1,454 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UNA PRATICA RISERVATA LA LEGGE CHI L'HA APERTA E IL SUPER_ADMIN
+#   Brief: brief-db-richiesta-all-amministratore §7.3, passo 3 (D-AO-6 di Tid).
+#
+# Policy RESTRICTIVE accanto a quelle dell'azienda (rls_*_ef_whitelist), che non cambiano:
+# PostgreSQL le combina in AND, quindi tolgono soltanto. Su una pratica non riservata passano.
+# Lettura e modifica sono due regole: chi ha chiesto vede la sua pratica, ma non la chiude da
+# se'. Con una regola sola, «vedo la pratica quindi scrivo», l'UPDATE diretto dello step gli
+# riusciva (provato il 2026-12-27, §7.4 del brief). Per la stessa ragione i flussi e gli altri
+# satelliti hanno, oltre alla FOR ALL di lettura, una policy per UPDATE e una per DELETE.
+# Il SUPER_ADMIN con un'altra azienda scelta non la vede da qui: le richieste di tutte le
+# aziende le rende pratiche.fn_richieste_amministratore_di_tutte_le_aziende (D-AO-5).
+# Le shadow di storico: pratiche.fn_arma_storico_riservato, chiamata in 90_end.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pratiche/20261227-40-create-policy-pratiche-riservate-mctit.yaml
+
+  - changeSet:
+      id: 20261227-40-create-policy-pratiche-riservate
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le policy RESTRICTIVE delle pratiche riservate su pratiche.pratiche e i nove satelliti, e la
+        lettura di pratiche.richieste_amministratore. Brief: brief-db-richiesta-all-amministratore
+        §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- La pratica: legge chi l'ha aperta o il SUPER_ADMIN; modifica il SUPER_ADMIN;
+              --   una riservata non si cancella.
+
+              CREATE POLICY rls_pratiche_riservata_sel ON pratiche.pratiche
+                  AS RESTRICTIVE FOR SELECT
+                  USING (script.fn_scope_pratica_riservata(
+                      riservata, richiedente_auth_user_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_riservata_sel'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_riservata_sel'::text)))));
+
+              COMMENT ON POLICY rls_pratiche_riservata_sel ON pratiche.pratiche IS
+                  'Restringe la policy dell''azienda: una pratica riservata la vede solo chi l''ha aperta o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_pratiche_riservata_ins ON pratiche.pratiche
+                  AS RESTRICTIVE FOR INSERT
+                  WITH CHECK (script.fn_scope_pratica_riservata(
+                      riservata, richiedente_auth_user_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_riservata_ins'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_riservata_ins'::text)))));
+
+              COMMENT ON POLICY rls_pratiche_riservata_ins ON pratiche.pratiche IS
+                  'Una pratica riservata nasce solo a nome di chi la apre, o di un SUPER_ADMIN.';
+
+              CREATE POLICY rls_pratiche_riservata_upd ON pratiche.pratiche
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata(
+                      riservata, richiedente_auth_user_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata(
+                      riservata, richiedente_auth_user_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche.rls_pratiche_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_pratiche_riservata_upd ON pratiche.pratiche IS
+                  'Una pratica riservata la modifica solo un SUPER_ADMIN: chi l''ha aperta la legge, e la ritira col verbo.';
+
+              CREATE POLICY rls_pratiche_riservata_dlt ON pratiche.pratiche
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata(
+                      riservata, richiedente_auth_user_id, NULL::integer, false));
+
+              COMMENT ON POLICY rls_pratiche_riservata_dlt ON pratiche.pratiche IS
+                  'Una pratica riservata non si cancella: le sue righe di storico restano riservate finche'' la pratica c''e''.';
+
+              -- I satelliti: si vede e si aggiunge cio' che e' di una pratica che si puo' leggere;
+              --   modifica e cancella il SUPER_ADMIN.
+
+              CREATE POLICY rls_flussi_riservata ON pratiche.flussi
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_riservata'::text)))));
+
+              COMMENT ON POLICY rls_flussi_riservata ON pratiche.flussi IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_flussi_riservata_upd ON pratiche.flussi
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.flussi.rls_flussi_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_flussi_riservata_upd ON pratiche.flussi IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_flussi_riservata_dlt ON pratiche.flussi
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via('pratica', pratica_id, NULL::integer, false));
+
+              COMMENT ON POLICY rls_flussi_riservata_dlt ON pratiche.flussi IS
+                  'Il flusso di una pratica riservata non si cancella: da lui si risale alla pratica per le sue note e i suoi allegati, anche nello storico.';
+
+              CREATE POLICY rls_giornale_riservata ON pratiche.giornale
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata'::text)))));
+
+              COMMENT ON POLICY rls_giornale_riservata ON pratiche.giornale IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_giornale_riservata_upd ON pratiche.giornale
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_giornale_riservata_upd ON pratiche.giornale IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_giornale_riservata_dlt ON pratiche.giornale
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.giornale.rls_giornale_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_giornale_riservata_dlt ON pratiche.giornale IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_note_pratiche_riservata ON pratiche.note_pratiche
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata'::text)))));
+
+              COMMENT ON POLICY rls_note_pratiche_riservata ON pratiche.note_pratiche IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_note_pratiche_riservata_upd ON pratiche.note_pratiche
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_note_pratiche_riservata_upd ON pratiche.note_pratiche IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_note_pratiche_riservata_dlt ON pratiche.note_pratiche
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_pratiche.rls_note_pratiche_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_note_pratiche_riservata_dlt ON pratiche.note_pratiche IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_allegati_pratiche_riservata ON pratiche.allegati_pratiche
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata'::text)))));
+
+              COMMENT ON POLICY rls_allegati_pratiche_riservata ON pratiche.allegati_pratiche IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_allegati_pratiche_riservata_upd ON pratiche.allegati_pratiche
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_allegati_pratiche_riservata_upd ON pratiche.allegati_pratiche IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_allegati_pratiche_riservata_dlt ON pratiche.allegati_pratiche
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_pratiche.rls_allegati_pratiche_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_allegati_pratiche_riservata_dlt ON pratiche.allegati_pratiche IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_sospensioni_riservata ON pratiche.sospensioni
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata'::text)))));
+
+              COMMENT ON POLICY rls_sospensioni_riservata ON pratiche.sospensioni IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_sospensioni_riservata_upd ON pratiche.sospensioni
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_sospensioni_riservata_upd ON pratiche.sospensioni IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_sospensioni_riservata_dlt ON pratiche.sospensioni
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.sospensioni.rls_sospensioni_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_sospensioni_riservata_dlt ON pratiche.sospensioni IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_calcoli_tempo_riservata ON pratiche.calcoli_tempo
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata'::text)))));
+
+              COMMENT ON POLICY rls_calcoli_tempo_riservata ON pratiche.calcoli_tempo IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_calcoli_tempo_riservata_upd ON pratiche.calcoli_tempo
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_calcoli_tempo_riservata_upd ON pratiche.calcoli_tempo IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_calcoli_tempo_riservata_dlt ON pratiche.calcoli_tempo
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.calcoli_tempo.rls_calcoli_tempo_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_calcoli_tempo_riservata_dlt ON pratiche.calcoli_tempo IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_pratiche_sorgenti_riservata ON pratiche.pratiche_sorgenti
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata'::text)))));
+
+              COMMENT ON POLICY rls_pratiche_sorgenti_riservata ON pratiche.pratiche_sorgenti IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_pratiche_sorgenti_riservata_upd ON pratiche.pratiche_sorgenti
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_pratiche_sorgenti_riservata_upd ON pratiche.pratiche_sorgenti IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_pratiche_sorgenti_riservata_dlt ON pratiche.pratiche_sorgenti
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'pratica', pratica_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.pratiche_sorgenti.rls_pratiche_sorgenti_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_pratiche_sorgenti_riservata_dlt ON pratiche.pratiche_sorgenti IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_note_flussi_riservata ON pratiche.note_flussi
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata'::text)))));
+
+              COMMENT ON POLICY rls_note_flussi_riservata ON pratiche.note_flussi IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_note_flussi_riservata_upd ON pratiche.note_flussi
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_note_flussi_riservata_upd ON pratiche.note_flussi IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_note_flussi_riservata_dlt ON pratiche.note_flussi
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.note_flussi.rls_note_flussi_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_note_flussi_riservata_dlt ON pratiche.note_flussi IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_allegati_flussi_riservata ON pratiche.allegati_flussi
+                  AS RESTRICTIVE FOR ALL
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id,
+                      (SELECT script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata'::text)),
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata'::text)))));
+
+              COMMENT ON POLICY rls_allegati_flussi_riservata ON pratiche.allegati_flussi IS
+                  'Restringe la policy dell''azienda: la riga di una pratica riservata la vede solo chi ha aperto la pratica o un SUPER_ADMIN.';
+
+              CREATE POLICY rls_allegati_flussi_riservata_upd ON pratiche.allegati_flussi
+                  AS RESTRICTIVE FOR UPDATE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata_upd'::text)))))
+                  WITH CHECK (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata_upd'::text)))));
+
+              COMMENT ON POLICY rls_allegati_flussi_riservata_upd ON pratiche.allegati_flussi IS
+                  'La riga di una pratica riservata la modifica solo un SUPER_ADMIN.';
+
+              CREATE POLICY rls_allegati_flussi_riservata_dlt ON pratiche.allegati_flussi
+                  AS RESTRICTIVE FOR DELETE
+                  USING (script.fn_scope_pratica_riservata_via(
+                      'flusso', flusso_id, NULL::integer,
+                      (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.allegati_flussi.rls_allegati_flussi_riservata_dlt'::text)))));
+
+              COMMENT ON POLICY rls_allegati_flussi_riservata_dlt ON pratiche.allegati_flussi IS
+                  'La riga di una pratica riservata la cancella solo un SUPER_ADMIN.';
+
+              -- La richiesta: sola lettura, l'azienda della pratica e la sua riservatezza.
+              CREATE POLICY rls_richieste_amministratore_ef_whitelist ON pratiche.richieste_amministratore
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('pratiche.richieste_amministratore.rls_richieste_amministratore_ef_whitelist'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND script.fn_scope_ef_perimetro(
+                              (SELECT script.fn_get_emittenti_scope_pk_ids(
+                                          script.fn_utente_di_sessione('pratiche.richieste_amministratore.rls_richieste_amministratore_ef_whitelist'::text))),
+                              script.fn_resolve_emittente_fiscale_id('pratica', pratica_id))
+                      AND script.fn_scope_pratica_riservata_via(
+                              'pratica', pratica_id,
+                              (SELECT script.fn_utente_di_sessione('pratiche.richieste_amministratore.rls_richieste_amministratore_ef_whitelist'::text)),
+                              (SELECT script.fn_is_super_admin(script.fn_utente_di_sessione('pratiche.richieste_amministratore.rls_richieste_amministratore_ef_whitelist'::text)))));
+              COMMENT ON POLICY rls_richieste_amministratore_ef_whitelist ON pratiche.richieste_amministratore IS
+                  'Veste OPERATORE, sola lettura: la richiesta si vede se si vede la sua pratica, cioe'' se l''azienda e'' nel perimetro e chi guarda l''ha aperta o e'' SUPER_ADMIN. Nessuna policy di scrittura: la scrivono i verbi del proprietario.';
+              ALTER TABLE pratiche.richieste_amministratore ENABLE ROW LEVEL SECURITY;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP POLICY IF EXISTS rls_pratiche_riservata_sel ON pratiche.pratiche;
+              DROP POLICY IF EXISTS rls_pratiche_riservata_ins ON pratiche.pratiche;
+              DROP POLICY IF EXISTS rls_pratiche_riservata_upd ON pratiche.pratiche;
+              DROP POLICY IF EXISTS rls_pratiche_riservata_dlt ON pratiche.pratiche;
+              DROP POLICY IF EXISTS rls_flussi_riservata ON pratiche.flussi;
+              DROP POLICY IF EXISTS rls_flussi_riservata_upd ON pratiche.flussi;
+              DROP POLICY IF EXISTS rls_flussi_riservata_dlt ON pratiche.flussi;
+              DROP POLICY IF EXISTS rls_giornale_riservata ON pratiche.giornale;
+              DROP POLICY IF EXISTS rls_giornale_riservata_upd ON pratiche.giornale;
+              DROP POLICY IF EXISTS rls_giornale_riservata_dlt ON pratiche.giornale;
+              DROP POLICY IF EXISTS rls_note_pratiche_riservata ON pratiche.note_pratiche;
+              DROP POLICY IF EXISTS rls_note_pratiche_riservata_upd ON pratiche.note_pratiche;
+              DROP POLICY IF EXISTS rls_note_pratiche_riservata_dlt ON pratiche.note_pratiche;
+              DROP POLICY IF EXISTS rls_allegati_pratiche_riservata ON pratiche.allegati_pratiche;
+              DROP POLICY IF EXISTS rls_allegati_pratiche_riservata_upd ON pratiche.allegati_pratiche;
+              DROP POLICY IF EXISTS rls_allegati_pratiche_riservata_dlt ON pratiche.allegati_pratiche;
+              DROP POLICY IF EXISTS rls_sospensioni_riservata ON pratiche.sospensioni;
+              DROP POLICY IF EXISTS rls_sospensioni_riservata_upd ON pratiche.sospensioni;
+              DROP POLICY IF EXISTS rls_sospensioni_riservata_dlt ON pratiche.sospensioni;
+              DROP POLICY IF EXISTS rls_calcoli_tempo_riservata ON pratiche.calcoli_tempo;
+              DROP POLICY IF EXISTS rls_calcoli_tempo_riservata_upd ON pratiche.calcoli_tempo;
+              DROP POLICY IF EXISTS rls_calcoli_tempo_riservata_dlt ON pratiche.calcoli_tempo;
+              DROP POLICY IF EXISTS rls_pratiche_sorgenti_riservata ON pratiche.pratiche_sorgenti;
+              DROP POLICY IF EXISTS rls_pratiche_sorgenti_riservata_upd ON pratiche.pratiche_sorgenti;
+              DROP POLICY IF EXISTS rls_pratiche_sorgenti_riservata_dlt ON pratiche.pratiche_sorgenti;
+              DROP POLICY IF EXISTS rls_note_flussi_riservata ON pratiche.note_flussi;
+              DROP POLICY IF EXISTS rls_note_flussi_riservata_upd ON pratiche.note_flussi;
+              DROP POLICY IF EXISTS rls_note_flussi_riservata_dlt ON pratiche.note_flussi;
+              DROP POLICY IF EXISTS rls_allegati_flussi_riservata ON pratiche.allegati_flussi;
+              DROP POLICY IF EXISTS rls_allegati_flussi_riservata_upd ON pratiche.allegati_flussi;
+              DROP POLICY IF EXISTS rls_allegati_flussi_riservata_dlt ON pratiche.allegati_flussi;
+              ALTER TABLE pratiche.richieste_amministratore DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_richieste_amministratore_ef_whitelist ON pratiche.richieste_amministratore;

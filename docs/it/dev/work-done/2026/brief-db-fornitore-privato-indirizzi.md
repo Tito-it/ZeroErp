@@ -357,6 +357,9 @@ fatti di **struttura**, non conteggi.
 
 ### 8.3-bis La proposta (C), speculare al cliente — ✅ confermata da Tid il 2026-11-16
 
+> ⚠️ *Rivista il 2026-12-27 (Tid):* anche `FO` × `FATT` diventa facoltativa, perché al fornitore non si emette fattura
+> ([brief-db-fornitore-per-azienda](brief-db-fornitore-per-azienda.md) §9.8 e §10).
+
 > ⚠️ **Revoca D-1** e rende **senza oggetto D-2 e D-3** (decise lo stesso giorno, prima di questa verifica):
 > restano scritte sopra come storia. Sostituisce la (A) e la (B) del §4.1.
 

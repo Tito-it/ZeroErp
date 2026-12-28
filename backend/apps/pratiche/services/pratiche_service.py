@@ -21,6 +21,7 @@ from apps.core.services.db_error_fields import diagnostica_db
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.payload_helpers import PayloadValidator, map_integrity_error
 from apps.core.services.service_errors import ServiceError
+from apps.core.services.testata_guard import pagina_dopo_testata, testata_o_not_found
 from apps.anagrafiche.services.billing_account_service import istanza_del_billing_account
 from apps.pratiche.db.pratiche_repository import (
     PRATICA_UPDATE_SET,
@@ -462,13 +463,7 @@ def aggiorna_pratica(pratica_id: int, data: dict[str, Any]) -> None:
 
     repo = PraticheRepository()
     # Verifica esistenza pratica.
-    pratica = repo.get_pratica(pratica_id)
-    ErrorManager.require(
-        pratica is not None,
-        code="E_PRATICA_NOT_FOUND",
-        message=f"Pratica {pratica_id} non trovata",
-    )
-    assert pratica is not None
+    _get_testata_or_raise(repo, pratica_id, op="aggiorna_pratica")
 
     # ⛔ Una chiave fuori contratto e' un 400, e un PATCH senza campi pure (Tid,
     #    2026-10-20, brief-be-verifica-documentazione-api §A2/§B2): fino a quel
@@ -546,6 +541,7 @@ def assegna_pratica(
 def cerca_pratiche(
     *,
     emittente_fiscale_id: int,
+    auth_user_id: int | None,
     stato_codice_interno: str | None = None,
     tipo_prestazione_id: int | None = None,
     soggetto_id: str | None = None,
@@ -584,6 +580,7 @@ def cerca_pratiche(
     repo = PraticheRepository()
     return repo.list_pratiche(
         emittente_fiscale_id=emittente_fiscale_id,
+        auth_user_id=auth_user_id,
         stato_codice_interno=stato_codice_interno,
         tipo_prestazione_id=tipo_prestazione_id,
         soggetto_id=soggetto_id,
@@ -602,7 +599,40 @@ def cerca_pratiche(
     )
 
 
+# Scopo: Carica la testata della pratica o solleva E_PRATICA_NOT_FOUND (BB core
+#        `testata_o_not_found`: qui solo codice e messaggio del dominio).
+# ⭐ I satelliti (giornale, note, allegati, sospensioni, calcoli tempo,
+#    percorso, lista flussi) la leggono PRIMA delle loro righe: una pratica
+#    fuori perimetro e' un 404, non un pannello vuoto (api.md §«Scope emittente»).
+def _get_testata_or_raise(
+    repo: PraticheRepository, pratica_id: int, *, op: str,
+) -> dict[str, Any]:
+    return testata_o_not_found(
+        repo.get_pratica, pratica_id,
+        code="E_PRATICA_NOT_FOUND", message="Pratica non trovata.",
+        id_name="pratica_id", function_name=f"pratiche_service.{op}",
+    )
+
+
+# Scopo: Dettaglio di una pratica con display fields, o 404.
+def get_pratica(pratica_id: int) -> dict[str, Any]:
+    return _get_testata_or_raise(PraticheRepository(), pratica_id, op="get_pratica")
+
+
 # -- FLUSSI ----------------------------------------------------------
+
+
+# Scopo: Una PAGINA dei flussi di una pratica (lista `pratiche.flussi`):
+#        ricerca, ordinamento e finestra dal repository, dopo la testata.
+#        Ritorna `(righe, totale)`.
+def list_flussi_pagina(
+    pratica_id: int, **opzioni: Any,
+) -> tuple[list[dict[str, Any]], int]:
+    repo = PraticheRepository()
+    return pagina_dopo_testata(
+        lambda: _get_testata_or_raise(repo, pratica_id, op="list_flussi_pagina"),
+        repo.list_flussi_pagina, pratica_id, **opzioni,
+    )
 
 
 # Scopo: Crea un nuovo flusso per una pratica.
@@ -950,7 +980,9 @@ def get_percorso(pratica_id: int) -> list[dict[str, Any]]:
         code="E_INVALID_ID",
         message="pratica_id deve essere > 0",
     )
-    return PraticheRepository().get_percorso_pratica(pratica_id)
+    repo = PraticheRepository()
+    _get_testata_or_raise(repo, pratica_id, op="get_percorso")
+    return repo.get_percorso_pratica(pratica_id)
 
 
 # Scopo: Carica il flusso per il dispatch handler, con guard di esistenza.
@@ -1057,7 +1089,10 @@ def get_giornale(
     pratica_id: int, *, limit: int = DEFAULT_LIMIT_EVENTI, offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
     repo = PraticheRepository()
-    return repo.get_giornale_pratica(pratica_id, limit=limit, offset=offset)
+    return pagina_dopo_testata(
+        lambda: _get_testata_or_raise(repo, pratica_id, op="get_giornale"),
+        repo.get_giornale_pratica, pratica_id, limit=limit, offset=offset,
+    )
 
 
 # -- NOTE PRATICHE --------------------------------------------------------
@@ -1067,6 +1102,7 @@ def get_giornale(
 def get_note_pratica(pratica_id: int) -> list[dict[str, Any]]:
     ErrorManager.require(pratica_id > 0, code="E_INVALID_ID", message="pratica_id deve essere > 0")
     repo = PraticheRepository()
+    _get_testata_or_raise(repo, pratica_id, op="get_note_pratica")
     return repo.list_note_pratica(pratica_id)
 
 
@@ -1120,6 +1156,7 @@ def elimina_nota_pratica(nota_id: int, pratica_id: int) -> None:
 def get_allegati_pratica(pratica_id: int) -> list[dict[str, Any]]:
     ErrorManager.require(pratica_id > 0, code="E_INVALID_ID", message="pratica_id deve essere > 0")
     repo = PraticheRepository()
+    _get_testata_or_raise(repo, pratica_id, op="get_allegati_pratica")
     return repo.list_allegati_pratica(pratica_id)
 
 
@@ -1305,8 +1342,7 @@ def verifica_flusso_pratica(
 #        risponde a una domanda sola — «dove vive questa cosa?» — e chi la fa
 #        prosegue dalla porta principale.
 #
-#        ⛔ LA VISIBILITA' LA DECIDE LA PRATICA, non il flusso — misurato:
-#        `pratiche.flussi` non ha RLS, `pratiche.pratiche` si'. La lettura e'
+#        ⛔ LA VISIBILITA' LA DECIDE LA PRATICA, non il flusso: la lettura e'
 #        agganciata alla pratica apposta (vedi `get_pratica_di_flusso`), cosi'
 #        un flusso fuori perimetro e' indistinguibile da uno che non esiste.
 #        Per chi opera e' la stessa cosa; per chi non deve vederlo, anche.
@@ -1421,6 +1457,7 @@ def riattiva_flusso(pratica_id: int, flusso_id: int) -> None:
 # Scopo: Restituisce le sospensioni di una pratica.
 def get_sospensioni(pratica_id: int) -> list[dict[str, Any]]:
     repo = PraticheRepository()
+    _get_testata_or_raise(repo, pratica_id, op="get_sospensioni")
     return repo.list_sospensioni(pratica_id)
 
 
@@ -1430,6 +1467,7 @@ def get_sospensioni(pratica_id: int) -> list[dict[str, Any]]:
 # Scopo: Restituisce i calcoli tempo di una pratica con stato_tempo live.
 def get_calcoli_tempo(pratica_id: int) -> list[dict[str, Any]]:
     repo = PraticheRepository()
+    _get_testata_or_raise(repo, pratica_id, op="get_calcoli_tempo")
     return repo.list_calcoli_tempo(pratica_id)
 
 

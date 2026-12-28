@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/script/manual/fn_note_riga_testata.md" %}
 # ⚙️ Funzione `fn_note_riga_testata`
 
 ```sql

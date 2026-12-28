@@ -446,6 +446,13 @@
 #   proprietario. Forward su dev `90_end/20261226-37`; terza sede il blocco del
 #   provisioning; pgTAP `db/pgtap/vendite/test-correzione-fattura-v1.sql`.
 #
+# ── ⭐ LE RICHIESTE ALL'AMMINISTRATORE (dal 2026-12-27) ──────────────────────
+#   Brief: brief-db-richiesta-all-amministratore, §7.3
+#   `pratiche.richieste_amministratore` entra in `v_tabelle_sola_lettura_app`: la
+#   scrivono i verbi della richiesta, da proprietario. Forward su dev
+#   `90_end/20261227-56`; terza sede il blocco del provisioning; pgTAP
+#   `db/pgtap/pratiche/test-richiesta-amministratore-riservatezza-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` nove funzioni che l'app raggiunge solo dai
@@ -876,7 +883,11 @@ databaseChangeLog:
                   --   delle sue attivita': le scrivono i verbi della correzione.
                   --   Brief: brief-db-be-correzione-fattura-numerata (20261226-37).
                   'vendite.correzioni_fatture',
-                  'vendite.correzioni_fatture_attivita'
+                  'vendite.correzioni_fatture_attivita',
+                  -- ⭐ Dal 2026-12-27 le RICHIESTE ALL'AMMINISTRATORE: le scrivono i verbi
+                  --   della richiesta (brief-db-richiesta-all-amministratore). Forward
+                  --   90_end/20261227-56.
+                  'pratiche.richieste_amministratore'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

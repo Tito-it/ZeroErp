@@ -39,7 +39,7 @@ La logica e` implementata in `apps/core/api/endpoint_helpers.py` e viene usata d
 ## Altri helper del modulo
 
 - `get_scope_user_id(request)`: `auth_user_id` per il filtro di scope emittente; `None` solo se la richiesta non è autenticata.
-- `get_risorsa_umana_id(request)`: la risorsa umana dell'utente (identita' OPERATORE attiva → `risorse_umane` attiva), con cache per richiesta; `None` se non associato.
+- `get_risorsa_umana_id(request)`: la risorsa umana dell'utente (dal database, `script.fn_get_risorsa_umana_id_for_user`), con cache per richiesta; `None` se non associato.
 
 ## Dipendenze DB
 - `dbops.fn_idempotency_prenota` e `dbops.idempotency_keys` (solo con strong idempotency attiva)

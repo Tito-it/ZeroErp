@@ -160,7 +160,9 @@ nello stesso gesto).
 
 ### POST `/api/v1/anagrafiche/fornitori/{fornitore_id}/invita-portale/`
 
-Simmetrico al precedente per `FORNITORE_PORTALE`.
+Simmetrico al precedente per `FORNITORE_PORTALE`. `fornitore_id` è la riga di un'azienda (il fornitore è
+una riga per soggetto e azienda), ma la veste non ha un'azienda: è una sola per ruolo. Dalla riga di
+un'altra azienda si vedono, si invitano e si disattivano gli stessi referenti.
 
 ---
 
@@ -461,7 +463,7 @@ Simmetrici ai precedenti del portale, con tipi token `INVITO_SHOP` /
 | Codice | HTTP | Quando |
 | --- | --- | --- |
 | `E_CLIENTE_NON_TROVATO` | 404 | `cliente_id` (PK di `anagrafiche.clienti`) inesistente: invito, reinvio, stato accessi, disattivazione (dal 2026-10-08; prima 400 `E_INVITO_PORTALE`) |
-| `E_FORNITORE_NON_TROVATO` | 404 | `fornitore_id` (PK di `anagrafiche.fornitori`) inesistente, stessi endpoint |
+| `E_FORNITORE_NON_TROVATO` | 404 | `fornitore_id` (PK di `anagrafiche.fornitori`) inesistente o di un'azienda fuori dal perimetro, stessi endpoint |
 | `E_INVITO_PORTALE` | 400 | Validazione lato admin (email assente, veste della stessa credenziale gia' accesa, veste non supportata). Un altro auth_user sullo stesso cliente non e' piu' un errore: e' un referente in piu' (D-M7, 2026-11-28) |
 | `E_VESTE_NON_TROVATA` | 404 | Disattivazione: l'`identita_id` del corpo non e' una veste di questo soggetto e di questo tipo |
 | `E_ATTIVAZIONE_PORTALE` | 400 | Token portale assente, che non è testo, invalido, scaduto o senza veste (colonna `identita_id`); password vuota, diversa dalla conferma o rifiutata dalle regole |

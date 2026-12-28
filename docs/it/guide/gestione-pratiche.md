@@ -1,6 +1,6 @@
 # Guida — Gestione Pratiche e Workflow
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -36,6 +36,7 @@
 > * [pratiche.formule_tempo](/dbzero/pratiche/tabelle/formule_tempo) — i tempi attesi tra coppie di flussi
 > * [pratiche.calcoli_tempo](/dbzero/pratiche/tabelle/calcoli_tempo) — i tempi netti, calcolati dai trigger
 > * [pratiche.reconcile_errori](/dbzero/pratiche/tabelle/reconcile_errori) — gli errori di riconciliazione
+> * [pratiche.richieste_amministratore](/dbzero/pratiche/tabelle/richieste_amministratore) — l'oggetto di una richiesta all'amministratore
 >
 > **Vedi anche** — funzioni e trigger DB:
 >
@@ -43,6 +44,15 @@
 > * [pratiche.fn_guard_prerequisiti_flusso](/dbzero/pratiche/funzioni/fn_guard_prerequisiti_flusso) — li verifica e si ferma se non sono soddisfatti
 > * [pratiche.fn_genera_pratica_da_flusso](/dbzero/pratiche/funzioni/fn_genera_pratica_da_flusso) — la generazione cross-pratica
 > * [pratiche.fn_calcola_tempo_netto_da_a](/dbzero/pratiche/funzioni/fn_calcola_tempo_netto_da_a) · [pratiche.fn_valuta_tempo_esecuzione_da_a](/dbzero/pratiche/funzioni/fn_valuta_tempo_esecuzione_da_a) — i tempi netti e il semaforo
+> * [pratiche.fn_coda_lavoro_operatore](/dbzero/pratiche/funzioni/fn_coda_lavoro_operatore) · [pratiche.fn_prendi_in_carico_flusso](/dbzero/pratiche/funzioni/fn_prendi_in_carico_flusso) — la coda di lavoro e la presa in carico
+> * [pratiche.fn_agenda_voci](/dbzero/pratiche/funzioni/fn_agenda_voci) · [pratiche.fn_agenda_conteggi](/dbzero/pratiche/funzioni/fn_agenda_conteggi) · [pratiche.fn_agenda_contesto](/dbzero/pratiche/funzioni/fn_agenda_contesto) — l'agenda dell'operatore e gli avvisi al login
+> * [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi) — quando una pratica è ancora viva
+> * [pratiche.vw_stati_flusso_aperti](/dbzero/pratiche/views/vw_stati_flusso_aperti) — quando uno step è ancora aperto
+> * [pratiche.trgfn_pratiche_richiedente_e_riservata](/dbzero/pratiche/funzioni/trgfn_pratiche_richiedente_e_riservata) · [script.fn_scope_pratica_riservata](/dbzero/script/funzioni/fn_scope_pratica_riservata) — chi ha aperto la pratica, e chi la legge
+> * [pratiche.trgfn_flussi_guard_profilo_richiesto](/dbzero/pratiche/funzioni/trgfn_flussi_guard_profilo_richiesto) — lo step riservato a un profilo
+> * [pratiche.fn_check_profilo_richiesto](/dbzero/pratiche/funzioni/fn_check_profilo_richiesto) — la regola che leggono il guard e la coda
+> * [pratiche.fn_invia_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_invia_richiesta_amministratore) · [pratiche.fn_chiudi_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_chiudi_richiesta_amministratore) · [pratiche.fn_ritira_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_ritira_richiesta_amministratore) · [pratiche.fn_segna_letta_risposta_amministratore](/dbzero/pratiche/funzioni/fn_segna_letta_risposta_amministratore) — la richiesta all'amministratore
+> * [pratiche.vw_richieste_amministratore](/dbzero/pratiche/views/vw_richieste_amministratore) · [pratiche.fn_richieste_amministratore_di_tutte_le_aziende](/dbzero/pratiche/funzioni/fn_richieste_amministratore_di_tutte_le_aziende) — le richieste da leggere
 > * [pratiche.trgfn_pratiche_giornale_ins](/dbzero/pratiche/funzioni/trgfn_pratiche_giornale_ins) — il giornale, alimentato dai trigger (una funzione per evento)
 > * [pratiche.fn_stato_sorgente](/dbzero/pratiche/funzioni/fn_stato_sorgente) — lo stato di un documento nel vocabolario comune
 > * [script.vw_stato_sorgente](/dbzero/script/views/vw_stato_sorgente) · [script.vw_pratica_doc_sorgente](/dbzero/script/views/vw_pratica_doc_sorgente) · [script.vw_flusso_doc_sorgente](/dbzero/script/views/vw_flusso_doc_sorgente) — i resolver di dominio e il documento di una pratica e di un milestone
@@ -1034,7 +1044,7 @@ La distinzione e':
 
 ## Multi-company
 
-Il campo `emittente_fiscale_id` su `pratiche.pratiche` garantisce la segregazione dati. Le query filtrano sempre per emittente. Il catalogo (tipi_prestazione, template_flussi, handler_flussi) e' condiviso.
+Il campo `emittente_fiscale_id` su `pratiche.pratiche` garantisce la segregazione dati. Le query filtrano sempre per emittente. L'unica lettura che va oltre l'azienda scelta è quella delle [richieste all'amministratore](#la-richiesta-allamministratore), riservata al `SUPER_ADMIN`. Dentro l'azienda che ha scelto, il `SUPER_ADMIN` ha la lista, la sua coda di lavoro e la creazione delle pratiche, come un operatore; su «Tutti gli emittenti» no, perché una pratica è sempre di un'azienda sola. Il catalogo (tipi_prestazione, template_flussi, handler_flussi) e' condiviso.
 
 ---
 
@@ -1065,6 +1075,71 @@ Non serve toccare il nucleo pratiche: tutto avviene per configurazione.
 
 ---
 
+## La richiesta all'amministratore
+
+Un operatore fermato da una regola che rimanda a un amministratore (per esempio perché la modifica toccherebbe
+un'altra azienda, [Permessi](/guide/architettura-permessi-e-autorizzazioni) §6.5) chiede dal software. La richiesta
+è una **pratica interna**, con un solo step: la risposta.
+
+1. **Invio.** Dal messaggio d'errore, «Chiedi all'amministratore». Porta l'oggetto su cui è avvenuto il rifiuto e una nota,
+   dove chi chiede scrive la modifica voluta. È dell'azienda di chi
+   chiede e scade il giorno stesso, salvo una data indicata. Chiedere due volte la stessa cosa riporta alla richiesta
+   già aperta.
+2. **Arrivo.** La vedono nell'agenda tutti i `SUPER_ADMIN`, qualunque azienda abbiano scelto. Chi la prende in carico lo segnala agli
+   altri, ma non la blocca: può chiuderla chiunque di loro.
+3. **Lavoro.** Dentro l'azienda della richiesta, l'amministratore apre l'oggetto, riprova la modifica e legge il motivo
+   completo, che all'operatore non è stato detto.
+4. **Risposta.** Uno di tre esiti (eseguita, sbloccata, rifiutata) e una frase. La pratica si chiude da sé, e chi ha
+   chiesto segna la risposta come letta.
+
+Finché nessuno ha cominciato a lavorarla, chi ha chiesto la può ritirare. Salvare la modifica non chiude la richiesta.
+
+### Tre capacità che valgono per ogni pratica
+
+* **Chi l'ha aperta.** Ogni pratica porta il suo richiedente, scritto dal database.
+* **La lettura riservata.** La sceglie il tipo di pratica. Una pratica riservata, con note, allegati, giornale e storia, la
+  leggono solo chi l'ha aperta e i `SUPER_ADMIN`. Chi l'ha aperta la legge e non la modifica: non può chiudersela da sé.
+* **Lo step riservato a un profilo.** Lo ha in carico solo chi ha quel profilo, che lo prenda da sé o glielo assegni un
+  altro. Agli altri la coda di lavoro non lo propone.
+
+---
+
+## L'agenda dell'operatore
+
+La **coda di lavoro** dice a un operatore che cosa gli tocca e che cosa può prendere. L'**agenda** dice che cosa scade, e quando:
+sono due domande sullo stesso lavoro.
+
+**Che cosa c'è.** Gli step aperti assegnati a chi guarda, le pratiche che ha in carico e che non hanno ancora uno step aperto, e
+le richieste all'amministratore. Una cosa compare una volta sola. Uno step senza una sua scadenza prende quella della pratica.
+
+**Le fasce.** Scadute, oggi, entro 5 giorni, entro 10, oltre, senza data. Le due soglie sono parametri, e ogni azienda può avere
+le sue. Tre gruppi stanno fuori dalle scadenze: le risposte da leggere, le richieste che aspettano un amministratore, e il lavoro
+sospeso. Gli **avvisi al login** sono il numero di voci di ogni fascia.
+
+**Personale o reparto.** Si parte sempre dal proprio lavoro. Chi ha l'azione `vedi_agenda_reparto` può passare a tutto il reparto,
+coi sotto-reparti a ogni livello: vede anche il lavoro che nessuno ha preso. Uno step che non dice il reparto prende quello della
+pratica. Le pratiche riservate restano fuori.
+
+> **Esempio.** Una pratica del reparto Attivazioni scade venerdì, e il suo step «Verifica dati» non ha né un assegnatario né una
+> data. Chi coordina Attivazioni lo trova nella vista del reparto alla data di venerdì, senza un assegnatario. Quando Rossi lo
+> prende in carico, la voce compare anche nell'agenda personale di Rossi.
+
+**Dove si vede.** A destra, in ogni pagina. In home nasce aperta, nelle altre pagine chiusa: resta una striscia coi numeri di scadute
+e oggi, e ognuna delle due ricorda l'ultima scelta. Su uno schermo stretto, o con due schede affiancate, si apre dalla barra in alto.
+
+**Il calendario.** Dal pannello si apre una pagina con lo stesso lavoro per giorno, settimana o mese. Le voci si aprono, non si
+trascinano: la scadenza è della pratica, e si cambia lì. Le voci senza data restano nel pannello.
+
+**Come si legge.** In testa i numeri per fascia e quante attività si possono prendere, poi i sette giorni della settimana. Sotto stanno le
+risposte da leggere e le scadute, qualunque giorno si guardi, e le voci del giorno scelto. Il clic su un numero mostra solo quella fascia: così
+si trovano le voci senza data, le sospese e quelle in attesa, che in un giorno del calendario non ci sono. Da un'attività si apre la pratica
+sul suo passo; le richieste all'amministratore si lavorano da lì. Si aggiorna ogni cinque minuti, tornando in home e quando si modifica una pratica.
+
+⚠️ La vista del reparto serve a controllare, non a proteggere: chi può leggere le pratiche dell'azienda legge già gli step dei
+colleghi. E non dà diritti in più.
+
+---
+
 ## Sviluppi aperti
 
 **Il pattern previsto per i dati strutturati dei flussi (`ext_*`).** Nessuna di queste tabelle esiste
@@ -1079,7 +1154,7 @@ tabella di estensione con FK verso `pratiche.flussi(id)`:
 * `pratiche.ext_spedizione` — corriere, tracking, stato consegna
 
 Gli altri pezzi non ancora arrivati in fondo sono le ultime righe della tabella qui sotto
-(handler concreti, endpoint manuale di generazione, agenda operativa).
+(handler concreti, endpoint manuale di generazione).
 
 ---
 
@@ -1103,7 +1178,8 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Macchina a stati rigida           | Transizioni validate da trigger DB       | **DB**                 | Enforced su tutte le operazioni, non richiede backend dedicato                                                                                                       |
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
-| Agenda attivita'                  | Vista operativa per operatore/reparto    | **Analisi**            | Non ancora progettata                                                                                                                                                |
+| Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dall'agenda si segue, si ritira e si risponde |
+| Agenda attivita'                  | Scadenze per operatore e reparto         | **DB + Backend + API + UI** | Pannello a destra in ogni pagina, e calendario; gli avvisi al login sono i suoi conteggi |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.
 

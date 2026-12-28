@@ -92,6 +92,7 @@ import unittest
 from django.db import connection, transaction
 
 from apps.core.db._helpers import add_ricerca_full_condition, soglia_ricerca
+from apps.core.tests._helpers.perimetro_admin_globale_di_prova import perimetro_admin_globale_di_prova
 from apps.core.tests.db_e2e import (
     Annulla,
     apri_contesto_operatore,
@@ -311,7 +312,8 @@ class RicercaFullDbTests(unittest.TestCase):
                 )
                 ind_normalizzato, ind_comune = cur.fetchone()
                 cur.execute("SELECT soggetto_ruolo_id FROM dbops.fn_pgtap_crea_emittente_operatore('RFB')")
-                cur.execute("SELECT script.fn_pgtap_registro_fattura(%s)", [cur.fetchone()[0]])
+                azienda_sr = cur.fetchone()[0]
+                cur.execute("SELECT script.fn_pgtap_registro_fattura(%s)", [azienda_sr])
                 registro = cur.fetchone()[0]
                 cur.execute(
                     "UPDATE vendite.registri_fatturazione "
@@ -337,9 +339,10 @@ class RicercaFullDbTests(unittest.TestCase):
                 cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_pg('Fornitore ricragfor')")
                 cur.execute("SELECT dbops.fn_pgtap_crea_soggetto_ruolo(%s, 'FO', 1)", [cur.fetchone()[0]])
                 cur.execute(
-                    "INSERT INTO anagrafiche.fornitori (soggetto_ruolo_id, stato_fornitore_id) "
-                    "SELECT %s, id FROM config.stati_fornitore WHERE codice_interno = 'VE' RETURNING id",
-                    [cur.fetchone()[0]],
+                    "INSERT INTO anagrafiche.fornitori "
+                    "  (soggetto_ruolo_id, emittente_soggetto_ruolo_id, stato_fornitore_id) "
+                    "SELECT %s, %s, id FROM config.stati_fornitore WHERE codice_interno = 'VE' RETURNING id",
+                    [cur.fetchone()[0], azienda_sr],
                 )
                 fornitore = cur.fetchone()[0]
                 cur.execute(
@@ -570,8 +573,10 @@ class RicercaFullDbTests(unittest.TestCase):
                     self, cur, "pratiche.pratiche", pratica,
                     {"codice": pratica_codice, "descrizione": "ricdescpra",
                      "soggetto_display": ba_ragione},
-                    lambda t: PraticheRepository().list_pratiche(
-                        emittente_fiscale_id=mondo["emittente_fiscale_id"], search=t, limit=200, offset=0)[0],
+                    # Qui si prova la ricerca, non lo scope.
+                    perimetro_admin_globale_di_prova()(lambda t: PraticheRepository().list_pratiche(
+                        emittente_fiscale_id=mondo["emittente_fiscale_id"], auth_user_id=1,
+                        search=t, limit=200, offset=0)[0]),
                 )
                 verifica_ricerca_colonna_per_colonna(
                     self, cur, "anagrafiche.emittenti_fiscali", mondo["emittente_fiscale_id"],

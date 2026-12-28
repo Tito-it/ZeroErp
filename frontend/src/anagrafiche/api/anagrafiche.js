@@ -408,11 +408,23 @@ export function getCliente(id) {
   return api.get(`${BASE}/clienti/${id}/`)
 }
 
+// Scopo: i valori che il form di un fornitore NUOVO propone (la valuta
+// dell'azienda di chi lavora, come nei documenti).
+export function getFornitoreFormDefaults() {
+  return api.get(`${BASE}/fornitori/form-defaults/`)
+}
+
 // Scopo: i valori che il form di un cliente NUOVO propone (oggi il tipo di
 // garanzia, dal parametro GARANZIA_TIPO_PROPOSTO letto dal DB come lo legge il
 // DEFAULT della colonna).
 export function getClienteFormDefaults() {
   return api.get(`${BASE}/clienti/form-defaults/`)
+}
+
+// Scopo: le forniture non chiuse che un soggetto ha gia' con l'azienda di
+// lavoro: il form di un cliente nuovo chiede se l'indirizzo vale anche per loro.
+export function listAltreFornitureCliente(soggettoId) {
+  return api.get(`${BASE}/clienti/altre-forniture/`, { params: { soggetto_id: soggettoId } })
 }
 
 export function createCliente(payload) {

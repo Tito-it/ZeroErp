@@ -42,6 +42,22 @@ competenze_op AS (
      WHERE cf.risorsa_umana_id = p_risorsa_umana_id
        AND cf.attivo = true
 ),
+-- ⛔ Le due tabelle sotto policy si leggono una volta ciascuna: riprese in join
+--   fra loro, la policy si rivaluta per ogni coppia di righe.
+pratiche_vive AS MATERIALIZED (
+    SELECT p.id, p.codice, p.descrizione, p.data_scadenza, p.risorsa_umana_id,
+           p.priorita_id, p.tipo_prestazione_id
+      FROM pratiche.pratiche p
+     WHERE p.emittente_fiscale_id = p_emittente_fiscale_id
+       AND p.stato_id IN (SELECT vv.stato_id FROM pratiche.vw_stati_pratica_vivi vv)
+),
+passi AS MATERIALIZED (
+    SELECT f.id, f.pratica_id, f.template_flusso_id, f.risorsa_umana_id,
+           f.unita_organizzativa_id, f.sequenza, f.data_scadenza, f.stato_id
+      FROM pratiche.flussi f
+     WHERE f.stato_id IN (SELECT sp.id FROM stati_pendenti sp)
+       AND (f.risorsa_umana_id = p_risorsa_umana_id OR f.risorsa_umana_id IS NULL)
+),
 flussi_base AS (
     SELECT
         f.id AS flusso_id,
@@ -55,14 +71,9 @@ flussi_base AS (
         sf.codice         AS stato_codice,
         sf.descrizione    AS stato_descrizione,
         p.risorsa_umana_id AS pratica_risorsa
-    FROM pratiche.flussi f
+    FROM passi f
     JOIN stati_pendenti sf ON sf.id = f.stato_id
-    JOIN pratiche.pratiche p ON p.id = f.pratica_id
-    WHERE p.emittente_fiscale_id = p_emittente_fiscale_id
-      AND EXISTS (
-          SELECT 1 FROM config.transizioni_stati_pratiche t
-           WHERE t.stato_da_id = p.stato_id AND t.attivo
-      )
+    JOIN pratiche_vive p ON p.id = f.pratica_id
 ),
 classificati AS (
     SELECT
@@ -111,11 +122,15 @@ SELECT
     COALESCE(c.flusso_scadenza, p.data_scadenza),
     NULL::text
 FROM classificati c
-JOIN pratiche.pratiche p ON p.id = c.pratica_id
+JOIN pratiche_vive p ON p.id = c.pratica_id
 JOIN config.priorita_pratiche pp ON pp.id = p.priorita_id
 JOIN pratiche.tipi_prestazione tp ON tp.id = p.tipo_prestazione_id
 LEFT JOIN pratiche.template_flussi tf ON tf.id = c.template_flusso_id
 WHERE c.livello IS NOT NULL
+  -- Si propone solo cio' che si puo' prendere: la stessa check del guard
+  --   sull'assegnatario. Cio' che e' gia' assegnato resta.
+  AND (c.livello = 'ASSEGNATO'
+       OR pratiche.fn_check_profilo_richiesto(tf.profilo_richiesto, p_risorsa_umana_id))
 ORDER BY
     CASE c.livello
         WHEN 'ASSEGNATO'  THEN 1
@@ -131,7 +146,7 @@ ORDER BY
 $function$
 
 COMMENT ON FUNCTION pratiche.fn_coda_lavoro_operatore(p_risorsa_umana_id bigint, p_emittente_fiscale_id bigint)
-IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso e quelli delle pratiche terminali. Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidio dell''ordine: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql.';
+IS 'Coda di lavoro di un operatore per un emittente, su quattro livelli: ASSEGNATO, COMPETENZA (competenza attiva sul template), REPARTO (reparto anagrafico dell''operatore, template senza competenze attive), LIBERO (flusso senza reparto né competenze, a chi ha in carico la pratica). Ogni flusso compare in un solo livello, il più alto che gli si applica. Restano fuori i flussi che non sono da eseguire né in corso, quelli delle pratiche terminali e, nei tre livelli da prendere, gli step che chiedono un profilo che l''operatore non ha (pratiche.fn_check_profilo_richiesto). Ordine: livello, priorità della pratica dalla più alta (config.priorita_pratiche.sequenza), scadenza del flusso o, se manca, della pratica, con le righe senza data in fondo, sequenza del flusso. Espone stato_flusso_codice_interno (logica), stato_flusso_codice e stato_flusso_descrizione (da mostrare). Presidi: db/pgtap/pratiche/test-coda-ordine-priorita-v1.sql (ordine), db/pgtap/pratiche/test-coda-profilo-richiesto-v1.sql (profilo).';
 ```
 
 </div>
