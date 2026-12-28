@@ -21,6 +21,7 @@
 > * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo di chi è entrato, nella veste della sessione
 > * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) · [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — l'invito e la nascita di una veste esterna
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i suoi conti con l'azienda della veste
+> * [script.fn_get_identita_soggetti_perimetro](/dbzero/script/funzioni/fn_get_identita_soggetti_perimetro) · [script.fn_scope_soggetto_perimetro](/dbzero/script/funzioni/fn_scope_soggetto_perimetro) — il cliente sulle righe che portano un soggetto: il suo e quello dell'azienda della veste
 > * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro del fornitore
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili di un utente, in ordine di priorità
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — il flag di login di Django
@@ -344,6 +345,7 @@ Ogni perimetro è scritto **una volta**, in building block che le policy compong
 | --- | --- | --- | --- |
 | operatore | `script.fn_get_emittenti_scope_pk_ids` (gli emittenti dell'utente) | `script.fn_resolve_emittente_fiscale_id` | `script.fn_scope_ef_perimetro` |
 | cliente | `script.fn_get_identita_ba_perimetro` (i conti del suo cliente con l'azienda della veste, se la veste è utilizzabile) | la colonna del conto, o `script.fn_resolve_controparte_ba_id` (il conto del documento padre) | `script.fn_scope_ba_perimetro` |
+| cliente, sulle righe che portano un soggetto (l'immagine) | `script.fn_get_identita_soggetti_perimetro` (il suo soggetto e quello dell'azienda della veste, se la veste è utilizzabile) | la colonna del soggetto sulla riga | `script.fn_scope_soggetto_perimetro` |
 | fornitore | `script.fn_get_identita_sr_perimetro` (il `soggetto_ruolo` della veste, se utilizzabile) | la colonna del soggetto sulla riga | `script.fn_scope_sr_perimetro` |
 
 Il perimetro si calcola in una sottoquery non correlata, valutata una volta per istruzione (Linee guida

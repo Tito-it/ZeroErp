@@ -46,6 +46,9 @@
 > * [pratiche.fn_calcola_tempo_netto_da_a](/dbzero/pratiche/funzioni/fn_calcola_tempo_netto_da_a) · [pratiche.fn_valuta_tempo_esecuzione_da_a](/dbzero/pratiche/funzioni/fn_valuta_tempo_esecuzione_da_a) — i tempi netti e il semaforo
 > * [pratiche.fn_coda_lavoro_operatore](/dbzero/pratiche/funzioni/fn_coda_lavoro_operatore) · [pratiche.fn_prendi_in_carico_flusso](/dbzero/pratiche/funzioni/fn_prendi_in_carico_flusso) — la coda di lavoro e la presa in carico
 > * [pratiche.fn_agenda_voci](/dbzero/pratiche/funzioni/fn_agenda_voci) · [pratiche.fn_agenda_conteggi](/dbzero/pratiche/funzioni/fn_agenda_conteggi) · [pratiche.fn_agenda_contesto](/dbzero/pratiche/funzioni/fn_agenda_contesto) — l'agenda dell'operatore e gli avvisi al login
+> * [pratiche.eventi_agenda](/dbzero/pratiche/tabelle/eventi_agenda) · [pratiche.fn_agenda_eventi](/dbzero/pratiche/funzioni/fn_agenda_eventi) · [pratiche.fn_evento_occorrenze](/dbzero/pratiche/funzioni/fn_evento_occorrenze) — gli eventi dell'agenda, e in quali giorni cadono
+> * [pratiche.fn_salva_evento_agenda](/dbzero/pratiche/funzioni/fn_salva_evento_agenda) · [pratiche.fn_salta_data_evento_agenda](/dbzero/pratiche/funzioni/fn_salta_data_evento_agenda) · [pratiche.fn_elimina_evento_agenda](/dbzero/pratiche/funzioni/fn_elimina_evento_agenda) — i verbi degli eventi
+> * [script.fn_scope_evento_agenda](/dbzero/script/funzioni/fn_scope_evento_agenda) · [script.fn_get_uo_superiori_ids_for_user](/dbzero/script/funzioni/fn_get_uo_superiori_ids_for_user) — chi legge un evento
 > * [pratiche.vw_stati_pratica_vivi](/dbzero/pratiche/views/vw_stati_pratica_vivi) — quando una pratica è ancora viva
 > * [pratiche.vw_stati_flusso_aperti](/dbzero/pratiche/views/vw_stati_flusso_aperti) — quando uno step è ancora aperto
 > * [pratiche.trgfn_pratiche_richiedente_e_riservata](/dbzero/pratiche/funzioni/trgfn_pratiche_richiedente_e_riservata) · [script.fn_scope_pratica_riservata](/dbzero/script/funzioni/fn_scope_pratica_riservata) — chi ha aperto la pratica, e chi la legge
@@ -1138,6 +1141,26 @@ sul suo passo; le richieste all'amministratore si lavorano da lì. Si aggiorna o
 ⚠️ La vista del reparto serve a controllare, non a proteggere: chi può leggere le pratiche dell'azienda legge già gli step dei
 colleghi. E non dà diritti in più.
 
+### Gli eventi
+
+Un **evento** è un appunto a una data: una riunione, un promemoria, un'assenza. Non è un'attività: non ha una scadenza né uno stato, non
+entra nei numeri delle fasce e, passato, non è scaduto. Ha un orario oppure dura giornate intere, e si può collegare a un cliente o
+a una pratica della stessa azienda.
+
+**Chi lo vede.** «Solo io» vale per tutti: non lo legge nemmeno un `SUPER_ADMIN`. «Il mio reparto» lo mostra ai colleghi del reparto e dei
+sotto-reparti, nella stessa azienda, non a chi sta sopra. Lo cambia e lo elimina solo chi l'ha creato. Chi cambia reparto lascia
+al vecchio gli eventi che aveva condiviso.
+
+> **Esempio.** Rossi, del reparto Attivazioni, condivide «Riunione del lunedì». La vedono i colleghi di Attivazioni e del suo
+> sotto-reparto Sopralluoghi. Il responsabile, che sta nel reparto Operazioni sopra Attivazioni, non la vede.
+
+**La ripetizione.** Ogni tanti giorni, settimane, mesi o anni, fino a una data o senza fine. Si modifica e si elimina la serie intera; di
+una serie si può saltare una data. Per spostarne una sola la si salta e si crea un evento singolo. Chi si ripete il 31 salta i
+mesi che non ce l'hanno. L'ora resta la stessa anche dopo il cambio dell'ora legale. Chi si ripete dura meno dell'intervallo con cui si
+ripete: ogni settimana, al massimo da lunedì a domenica.
+
+**Il collegamento non dà diritti.** Chi vede l'evento ma non può leggere la pratica sa che un collegamento c'è, e nient'altro.
+
 ---
 
 ## Sviluppi aperti
@@ -1180,6 +1203,7 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
 | Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dall'agenda si segue, si ritira e si risponde |
 | Agenda attivita'                  | Scadenze per operatore e reparto         | **DB + Backend + API + UI** | Pannello a destra in ogni pagina, e calendario; gli avvisi al login sono i suoi conteggi |
+| Eventi dell'agenda                | Appunti a una data, propri o del reparto | **DB**                 | Tabella, verbi e lettura per periodo; endpoint e schermate da sviluppare |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.
 

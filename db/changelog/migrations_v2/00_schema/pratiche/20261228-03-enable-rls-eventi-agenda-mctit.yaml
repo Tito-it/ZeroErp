@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA POLICY DEGLI EVENTI: SOLA LETTURA, SOLO A CHI LI PUO' LEGGERE
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.2 (Q-AG-10, Q-AG-12 di Tid, 2026-12-28).
+#
+# Una policy FOR SELECT e nessuna di scrittura: scrivono i verbi, da proprietario. Chi guarda si
+# calcola una volta per istruzione, in sottoquery (linee-guida-sql §10.3).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pratiche/20261228-03-enable-rls-eventi-agenda-mctit.yaml
+
+  - changeSet:
+      id: 20261228-03-enable-rls-eventi-agenda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Row level security di pratiche.eventi_agenda: chi l'ha creato e, se condiviso, il suo reparto.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_eventi_agenda_lettori ON pratiche.eventi_agenda
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('pratiche.eventi_agenda.rls_eventi_agenda_lettori'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND script.fn_scope_evento_agenda(
+                              proprietario_auth_user_id, visibilita, emittente_soggetto_ruolo_id, unita_organizzativa_id,
+                              (SELECT script.fn_utente_di_sessione('pratiche.eventi_agenda.rls_eventi_agenda_lettori'::text)),
+                              (SELECT script.fn_get_uo_superiori_ids_for_user(
+                                          script.fn_utente_di_sessione('pratiche.eventi_agenda.rls_eventi_agenda_lettori'::text))),
+                              (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                          script.fn_utente_di_sessione('pratiche.eventi_agenda.rls_eventi_agenda_lettori'::text)))));
+
+              ALTER TABLE pratiche.eventi_agenda ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_eventi_agenda_lettori ON pratiche.eventi_agenda IS
+                  'La sessione OPERATORE legge gli eventi che ha creato e quelli condivisi col suo reparto o con uno sopra il suo, nelle aziende del suo perimetro (script.fn_scope_evento_agenda). Un evento PERSONALE di un altro non lo legge nessuno, nemmeno il SUPER_ADMIN. Sola lettura: scrivono i verbi.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pratiche.eventi_agenda DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_eventi_agenda_lettori ON pratiche.eventi_agenda;

@@ -2,20 +2,23 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: la sessione DB, col giro del §3 (riga 1).** Niente è costruito. Il BE/FE aspetta la tabella e i due verbi.
+**Riparte: il team BE/FE** (righe 3 e 4). Il giro DB (`20261227-68` … `-77`, §3.7) è verificato e applicato
+(2026-12-28), col pgTAP 33 su 33 come applicazione.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 0 | ✅ | Le decisioni D-IS-1 … D-IS-7 (Tid, 2026-12-28) | §2 | — |
-| 1 | sessione DB | La tabella, i due verbi, le policy, i pgTAP | §3 | — |
-| 2 | Tid | `/verifica-db`, l'apply, la doc rigenerata | §3 | 1 |
-| 3 | team BE/FE | Storage e miniature in comune, le rotte, il profilo | §4 | 2 |
+| 1 | ✅ | La tabella, i due verbi, le policy, i pgTAP: scritti e provati (2026-12-28) | §3.7 | — |
+| 1-bis | ✅ | `/verifica-db` in una sessione nuova (2026-12-28): nessun difetto nel codice, due pagine e due guide completate | §3.7 | — |
+| 2 | ✅ | l'apply, il pgTAP come applicazione, la doc rigenerata (Tid, 2026-12-28) | §3.7 | — |
+| 3 | team BE/FE | Storage e miniature in comune, le rotte, il profilo | §4 | — |
 | 4 | team BE/FE | Il componente, la barra in alto, la scheda dell'utente e del soggetto | §5 | 3 |
 | 5 | Tid | Il collaudo a video, su telefono vero | §6 | 4 |
 | 6 | chi chiude | Guide, standard FE, cataloghi BB, archiviazione | §7 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** questo brief e il rimando in `.codex/PROJECT_CONTEXT.md`.
+**Da committare:** niente. Il giro DB è nello stesso commit degli eventi dell'agenda (`20261228-01` … `-11`), perché i
+CSV dei registri, `provision_zeroerp.sql` e il loop dei grant sono in comune.
 
 > **Aperto il** 2026-12-28 · **Chi scrive:** sessione BE/FE (`dev/backend-tid`), su richiesta di Tid.
 > **A chi:** la sessione DB (§3), poi il team BE/FE (§4, §5).
@@ -60,6 +63,8 @@ di login. Se servirà una seconda immagine, si aggiunge un tipo alla tabella.
 | D-IS-7 | Chi cambia il logo di un'azienda emittente | Il super admin, e l'operatore che può modificare i soggetti **solo se quell'azienda è la sua** (Tid, 2026-12-28). Il soggetto è comune a tutte le aziende: con la regola generale un operatore di A cambierebbe il logo di B, che gli utenti di B vedono in ogni pagina |
 
 ## 3. Il giro DB
+
+> ⚠️ I §3.1 … §3.5 sono la richiesta com'era. Dove il costruito è diverso o più preciso, vale il §3.7.
 
 ### 3.1 La tabella
 
@@ -123,14 +128,15 @@ commento e dalla pagina `manual/`, o qualcuno lo metterà lì.
 
 ### 3.6 Il piano da spuntare
 
-- [ ] La tabella, la FK, i vincoli, i trigger di standard
-- [ ] La RLS (§3.3)
-- [ ] I due verbi e la lettura «posso?» (§3.2)
-- [ ] Le impronte nel profilo (§3.4)
-- [ ] I codici d'errore nel catalogo: formato non ammesso, chi non può
-- [ ] Il parametro del peso massimo in `config.parameters` (§4.3)
-- [ ] Il commento di `brand_meta` (§3.5)
-- [ ] La pagina `manual/` della tabella e la guida *Soggetti e ruoli anagrafici*
+- [x] La tabella, la FK, i vincoli, i trigger di standard (2026-12-28)
+- [x] La RLS (§3.3) (2026-12-28)
+- [x] I due verbi e la lettura «posso?» (§3.2) (2026-12-28)
+- [x] Le impronte nel profilo (§3.4) (2026-12-28)
+- [x] I codici d'errore nel catalogo: formato non ammesso; «chi non può» usa i codici che c'erano (2026-12-28)
+- [x] Il parametro del peso massimo in `config.parameters` (§4.3) (2026-12-28)
+- [x] Il commento di `brand_meta` (§3.5) (2026-12-28)
+- [x] Le pagine `manual/` e la guida *Soggetti e ruoli anagrafici* (2026-12-28)
+- [ ] L'apply, e i pgTAP come applicazione (Tid)
 
 I pgTAP che contano:
 
@@ -141,7 +147,55 @@ I pgTAP che contano:
 5. sostituire risponde la chiave di prima; togliere due volte risponde `NULL` e non solleva;
 6. due soggetti con lo stesso file sono ammessi; SVG è rifiutato.
 
+### 3.7 Che cosa è costruito (2026-12-28)
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261227-68`, `-75` | `config.soggetti_immagini_formati` e il suo seed: PNG, JPEG, WebP. Il BE legge da qui, con `config.formati_file` |
+| `-69`, `-71` | `anagrafiche.soggetti_immagini` e le due policy (operatore, cliente), sola lettura |
+| `-70` | `script.fn_get_identita_soggetti_perimetro` e `script.fn_scope_soggetto_perimetro`, per la policy del cliente |
+| `-72` | la check «posso?» e i due verbi |
+| `-73` | `script.fn_get_user_profile`: `soggetto.immagine_sha256` ed `emittente.immagine_sha256` |
+| `-74` | il commento di `brand_meta` senza il logo |
+| `-76`, `-77` | la postura (sola lettura per l'app) e il lucchetto su `soggetto_id` |
+
+Nei CSV: `E_SOGGETTO_IMMAGINE_FORMATO_NON_AMMESSO`, il parametro `soggetto_immagine_upload_max_mb` (5), il lucchetto,
+l'eccezione ATTIVO. Il pgTAP è `db/pgtap/anagrafiche/test-soggetti-immagini-v1.sql` (33 asserzioni).
+
+**Scelte fatte costruendo:**
+
+- **La lettura «posso?»** è `anagrafiche.fn_check_immagine_soggetto_modificabile(soggetto_id)`: elenco vuoto = può. I verbi
+  ne sollevano il primo motivo.
+- **Nessuno storico**: chi ha messo l'immagine lo dice l'audit.
+- **Un soggetto con l'immagine non si cancella** (`ON DELETE RESTRICT`): a cascata il file resterebbe nello storage.
+- **Il rifiuto di D-IS-7 non nomina l'altra azienda**: `E_MODIFICA_RISERVATA_AMMINISTRATORE`, la forma comune dei rifiuti
+  fuori perimetro, col soggetto come bersaglio. Senza livello è `E_PERMESSO_NEGATO`. Nessuna chiave i18n nuova.
+- **La propria immagine la cambia da sé solo l'operatore** (D-IS-4 parla di lui): il cliente la vede e non la scrive. Il
+  §3.2 diceva «la persona collegata», più largo.
+- **La regola «la propria» legge la veste della sessione**: senza `app.current_identita_id` non vale.
+- **La stessa `storage_key` di prima è rifiutata**: il BE cancellerebbe il file appena scritto.
+- **La veste del fornitore** non vede immagini: il §3.3 non la nomina.
+
+**La prova (2026-12-28, scratch, in `ROLLBACK`):** estratto intero, poi il pgTAP e ventinove test vicini o trasversali.
+Da proprietario la RLS non si esercita: le policy sono provate con `FORCE` nella transazione, e allora è rosso il solo
+test 3, che chiede `FORCE` spento. Tre mutanti (senza eccezione ATTIVO, senza la regola di D-IS-7, policy del cliente
+larga) fanno cadere i casi giusti. Seed e automazioni erano simulati; il caricamento dei CSV e la
+corsa come applicazione li ha provati l'apply (Tid, 2026-12-28).
+
+**La verifica in una sessione nuova (2026-12-28):** il pgTAP è 33 su 33 anche con la RLS, forzata solo mentre si legge. Mancavano le
+pagine `manual/` di `fn_get_identita_soggetti_perimetro` e `fn_scope_soggetto_perimetro`, scritte. **Guide indietro**, aggiornate:
+*Architettura multi-face auth* §5.2 e *Contratto GUC app*, che elencano i perimetri del cliente.
+
 ## 4. Il giro backend
+
+> **Dal giro DB (2026-12-28), da fare nel vostro giro:**
+>
+> - rigenerare le policy d'errore: c'è `E_SOGGETTO_IMMAGINE_FORMATO_NON_AMMESSO` (DATO_ERRATO, campo `mime_type`);
+> - i verbi si chiamano con la veste nella sessione, o «la propria» immagine è rifiutata;
+> - il pulsante legge `anagrafiche.fn_check_immagine_soggetto_modificabile`;
+> - l'impronta della barra è in `/me/`: `soggetto.immagine_sha256`, `emittente.immagine_sha256`. Il cliente non ha il
+>   blocco `emittente`: il logo della sua azienda lo legge dalla tabella, che la RLS gli apre;
+> - la guida *Risorse umane e accessi* e la barra in *Emittenti fiscali* si aggiornano a fine giro FE (§7).
 
 ### 4.1 Lo storage e la miniatura diventano comuni
 

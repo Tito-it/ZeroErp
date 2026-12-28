@@ -1,0 +1,60 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# UN EVENTO CHE SI RIPETE DURA MENO DEL SUO PASSO
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.6 (Q-AG-14 di Tid, 2026-12-28).
+#
+# Senza limite, una serie con l'anno di fine sbagliato si sovrappone a se' stessa sempre di piu', e
+# ogni lettura rende migliaia di righe a tutto il reparto.
+#   - Il passo si conta sul calendario dalla prima occorrenza: ogni tre mesi, un evento puo'
+#     durare tutto il trimestre.
+#   - Con un orario si confrontano le ore sull'orologio, come fa la ripetizione: il cambio
+#     dell'ora non sposta il limite. Tolta l'ora d'inizio dalla fine, il confronto e' fra giorni,
+#     lo stesso delle giornate intere.
+#   - giorno_al e' compreso: una giornata intera si ripete ogni giorno.
+# Il rifiuto col suo campo lo da' pratiche.fn_salva_evento_agenda (20261228-11).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/pratiche/20261228-10-add-chk-eventi-agenda-ricorrenza-durata-mctit.yaml
+
+  - changeSet:
+      id: 20261228-10-add-chk-eventi-agenda-ricorrenza-durata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Un evento dell'agenda che si ripete dura meno dell'intervallo con cui si ripete.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pratiche.eventi_agenda
+                  ADD CONSTRAINT chk_eventi_agenda_ricorrenza_durata
+                  CHECK (ripeti_unita IS NULL
+                         OR coalesce((fine AT TIME ZONE fuso) - (inizio AT TIME ZONE fuso)::time, giorno_al)
+                            < CASE ripeti_unita
+                                WHEN 'GIORNO'    THEN coalesce(giorno_dal, (inizio AT TIME ZONE fuso)::date) + ripeti_ogni
+                                WHEN 'SETTIMANA' THEN coalesce(giorno_dal, (inizio AT TIME ZONE fuso)::date) + 7 * ripeti_ogni
+                                WHEN 'MESE'      THEN script.fn_mesi_dopo(coalesce(giorno_dal, (inizio AT TIME ZONE fuso)::date), ripeti_ogni)
+                                WHEN 'ANNO'      THEN script.fn_mesi_dopo(coalesce(giorno_dal, (inizio AT TIME ZONE fuso)::date), 12 * ripeti_ogni)
+                              END);
+
+              COMMENT ON COLUMN pratiche.eventi_agenda.ripeti_unita IS
+                  'Ogni quanto si ripete: GIORNO, SETTIMANA, MESE o ANNO, contati da ripeti_ogni. Vuota: non si ripete. Chi si ripete dura meno di questo intervallo, contato sul calendario dalla prima occorrenza.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE pratiche.eventi_agenda DROP CONSTRAINT IF EXISTS chk_eventi_agenda_ricorrenza_durata;
+              COMMENT ON COLUMN pratiche.eventi_agenda.ripeti_unita IS
+                  'Ogni quanto si ripete: GIORNO, SETTIMANA, MESE o ANNO, contati da ripeti_ogni. Vuota: non si ripete.';
