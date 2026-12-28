@@ -96,6 +96,7 @@ Senza ordinamento: `sequenza` ASC, spareggio su `id`.
   del template. Guard `trgfn_flussi_guard_prerequisiti`; messaggio parlante con
   l'elenco dei template mancanti.
 - `401`: JWT mancante o non valido
+- `404`: pratica inesistente o fuori dal perimetro dell'operatore (`E_PRATICA_NOT_FOUND`): la testata si legge prima delle righe (sulla GET)
 - `409`: **flusso non ripetibile** (`E_PRATICHE_FLUSSO_NON_RIPETIBILE`, catalogo
   DB id 483, workflow v2 D3): la regola `template_flussi.ripetibilita` vieta
   una nuova istanza — `MAI` = esiste gia' un'istanza non annullata;
@@ -110,8 +111,9 @@ Senza ordinamento: `sequenza` ASC, spareggio su `id`.
 - GET (dal 2026-09-27): lista a catalogo `pratiche.flussi` con envelope
   di lista (`count`/`results`, `pagina_con_totale` dal 2026-11-24); default
   `sequenza ASC, id ASC` (la posizione del flusso nella pratica). Il conteggio
-  usa lo stesso FROM+JOIN della pagina: il JOIN su `pratiche.pratiche` (con
-  RLS) resta anche nel `COUNT`, perche' `pratiche.flussi` non ha RLS propria.
+  usa lo stesso FROM+JOIN della pagina, cosi' totale e righe non possono
+  dissentire. Il perimetro lo mettono le RLS di `pratiche.pratiche` e di
+  `pratiche.flussi` (la seconda dal 2026-09-10, via pratica).
 - GET (2026-06-15): ogni riga espone, oltre ai display fields, il contesto
   data-driven per la UI: `template_azione_ui_key` (catalogo `pratiche.azioni_ui` —
   attività/drawer di dominio apribile dal flusso; `null` se nessuna) e il contesto

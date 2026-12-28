@@ -78,7 +78,8 @@ La tabella `pratiche.allegati_pratiche` supporta gli allegati con versionamento 
 
 - `400`: validazione (`E_PRATICA_VALIDATION`, col campo: nome_file vuoto, `tipo_allegato_codice` assente o non trovato)
 - `401`: JWT mancante
-- `404`: allegato non trovato o non appartiene alla pratica
+- `404`: allegato non trovato o non appartiene alla pratica; sulla GET, pratica inesistente o fuori dal perimetro dell'operatore
+  (`E_PRATICA_NOT_FOUND`): la testata si legge prima delle righe
 
 ## Regole
 

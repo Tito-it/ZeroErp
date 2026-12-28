@@ -84,7 +84,8 @@ Le tabelle `pratiche.note_pratiche` e `config.tipi_nota` supportano le note. Il 
 
 - `400`: validazione (`E_PRATICA_VALIDATION`, col campo: contenuto vuoto, `tipo_nota_codice` assente o non trovato)
 - `401`: JWT mancante
-- `404`: nota non trovata o non appartiene alla pratica
+- `404`: nota non trovata o non appartiene alla pratica; sulla GET, pratica inesistente o fuori dal perimetro dell'operatore
+  (`E_PRATICA_NOT_FOUND`): la testata si legge prima delle righe
 
 ## Regole
 

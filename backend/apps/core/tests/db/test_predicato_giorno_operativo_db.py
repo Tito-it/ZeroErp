@@ -170,7 +170,7 @@ class GiunturaSediTests(TestCase):
             "movimenti magazzino": lambda: MagazzinoRepository().list_movimenti(
                 auth_user_id=self.user_id, data_da=ieri, data_a=oggi, limit=5, offset=0),
             "pratiche": lambda: PraticheRepository().list_pratiche(
-                emittente_fiscale_id=0, data_da=ieri, data_a=oggi, limit=5, offset=0),
+                emittente_fiscale_id=0, auth_user_id=self.user_id, data_da=ieri, data_a=oggi, limit=5, offset=0),
             "articoli": lambda: CatalogoRepository().list_articoli(
                 attivo=None, is_composito=None, tipo_voce_id=None, gruppo_voce_id=None,
                 listino_tipologia_id=None, search=None, data_da=ieri, data_a=oggi,

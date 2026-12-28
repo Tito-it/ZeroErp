@@ -41,6 +41,7 @@ Endpoint di sola lettura che delega a `pratiche_service.get_sospensioni`. Restit
 ```
 
 - `401`: JWT mancante o non valido
+- `404`: pratica inesistente o fuori dal perimetro dell'operatore (`E_PRATICA_NOT_FOUND`): la testata si legge prima delle righe
 
 ## Regole
 

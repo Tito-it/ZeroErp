@@ -80,6 +80,7 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
 - Ogni step porta anche i campi `doc_*` (sotto).
 - `400`: `pratica_id` non valido (`E_INVALID_ID`).
 - `401`: JWT mancante o non valido.
+- `404`: pratica inesistente o fuori dal perimetro dell'operatore (`E_PRATICA_NOT_FOUND`): la testata si legge prima delle righe.
 
 ### Campi workflow v2 (2026-06-12, D3/D4 analisi-pratiche-workflow-v2)
 

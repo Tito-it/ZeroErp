@@ -24,6 +24,8 @@
 #      (come il tab Flussi, che lo fissa col `lista_emittente_param`)
 #   9) un emittente fissato dal tool non vale dove la view non lo dichiara
 #  10) la query della richiesta di chat non fissa niente
+#  11) cerca_flussi_pratica: pratica non visibile, «non trovata» e non elenco vuoto
+#  12) cerca_flussi_pratica: pratica visibile, i suoi flussi
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ from apps.ai_assistant.tools.pratiche_tools import (
     CreaPraticaTool,
 )
 from apps.core.services.service_errors import ServiceError
+from apps.pratiche.api.views import ApiPraticheList
 
 _EMITTENTE = "apps.core.services.permissions_resolver.PermissionResolver.get_emittente_for_user"
 _GUARD = "apps.core.services.perimetro_emittente.guard_lista_per_codice"
@@ -108,6 +111,7 @@ class CercaPraticheEmittenteTests(unittest.TestCase):
         ) as cerca:
             CercaPraticheTool().execute({}, _richiesta())
         self.assertEqual(cerca.call_args.kwargs["emittente_fiscale_id"], 32)
+        self.assertEqual(cerca.call_args.kwargs["auth_user_id"], 5)
 
     def test_operatore_senza_emittente_rifiuto_parlante(self):
         with patch(_EMITTENTE, return_value=None), patch(
@@ -142,11 +146,14 @@ class EmittenteFissatoTests(unittest.TestCase):
         ):
             self.assertIsNone(CercaFlussiPraticaTool().emittente_fissato({"pratica_id": 7}))
 
-    # `ApiPraticheList` non dichiara `lista_emittente_param`: la schermata non
-    # puo' fissare un emittente, e nemmeno il tool.
+    # Una view che non dichiara `lista_emittente_param`: la schermata non puo'
+    # fissare un emittente, e nemmeno il tool. `ApiPraticheList` lo dichiara dal
+    # 2026-12-28, quindi qui glielo si toglie: si prova la regola, non la view.
     def test_fissato_ignorato_dove_la_view_non_lo_dichiara(self):
         tool = CercaPraticheTool()
-        with patch.object(tool, "emittente_fissato", return_value=32), patch(_GUARD) as guard:
+        with patch.object(tool, "emittente_fissato", return_value=32), patch.object(
+            ApiPraticheList, "lista_emittente_param", None,
+        ), patch(_GUARD) as guard:
             tool.cancello_del_gemello(_richiesta(), {})
         self.assertIsNone(guard.call_args.kwargs["emittente_esplicito"])
 
@@ -160,6 +167,27 @@ class EmittenteFissatoTests(unittest.TestCase):
         ), patch(_GUARD) as guard:
             CercaFlussiPraticaTool().cancello_del_gemello(richiesta, {"pratica_id": 7})
         self.assertIsNone(guard.call_args.kwargs["emittente_esplicito"])
+
+
+_REPO = "apps.pratiche.db.pratiche_repository.PraticheRepository"
+
+
+class CercaFlussiTestataTests(unittest.TestCase):
+
+    def test_pratica_non_visibile_non_e_un_elenco_vuoto(self):
+        with patch(f"{_REPO}.get_pratica", autospec=True, return_value=None), patch(
+            f"{_REPO}.list_flussi", autospec=True, return_value=[],
+        ) as flussi:
+            esito = CercaFlussiPraticaTool().execute({"pratica_id": 7}, _richiesta())
+        self.assertEqual(esito, {"error": "Pratica non trovata."})
+        flussi.assert_not_called()
+
+    def test_pratica_visibile_i_suoi_flussi(self):
+        with patch(f"{_REPO}.get_pratica", autospec=True, return_value={"id": 7}), patch(
+            f"{_REPO}.list_flussi", autospec=True, return_value=[{"id": 1, "sequenza": 0}],
+        ):
+            esito = CercaFlussiPraticaTool().execute({"pratica_id": 7}, _richiesta())
+        self.assertEqual([r["id"] for r in esito["results"]], [1])
 
 
 if __name__ == "__main__":

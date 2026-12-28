@@ -257,7 +257,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   conto padre a video, le azioni di permesso del cliente. Non iniziato.
 - **GUIDA roll-out multi-dominio** (`work-in-progress/brief-design-guida-rollout-multidominio.md`): il milestone della
   pratica avanza sullo stato del documento anche per offerta, contratto e ordine, in quest'ordine. Il cantiere
-  pratiche è fermo, e alla ripresa viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
+  pratiche si riprende (Tid, 2026-12-28; il perimetro emittente lato Python è chiuso), e viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
   (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da

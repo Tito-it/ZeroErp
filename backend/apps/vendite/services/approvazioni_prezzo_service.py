@@ -647,6 +647,7 @@ def lista_coda(
 
     risultati, total = cerca_pratiche(
         emittente_fiscale_id=emittente_id,
+        auth_user_id=auth_user_id,
         tipo_prestazione_id=_get_tipo_prestazione_id(),
         stato_codice_interno=_STATO_PRATICA_INIZIALE,
         limit=limit,

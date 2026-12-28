@@ -37,8 +37,8 @@
   resto dell'agenda (rinvii, assenze, viste del responsabile); questo brief ne costruisce il §10.
 - [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md): il documento del motore. I due difetti della fase 0
   erano suoi (§3); il collaudo a video (§2) e la scelta della direzione (§5.4) restano lì.
-- [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md): differito alla
-  riapertura del cantiere. Tocca il parametro emittente delle liste di pratiche, lo stesso che la coda su più aziende cambia:
+- [brief-be-pratiche-perimetro-emittente-lato-python](../work-done/2026/brief-be-pratiche-perimetro-emittente-lato-python.md): chiuso il
+  2026-12-28. Tocca il parametro emittente delle liste di pratiche, lo stesso che la coda su più aziende cambia:
   le due cose vanno al BE insieme (§6).
 - [crm-ticketing-pratiche](crm-ticketing-pratiche.md): le richieste dei clienti, con uno schema suo. Non copre quelle interne.
 - `work-done/2026/brief-db-be-fe-messaggi-cross-azienda`: archiviato; da lì viene il rifiuto `E_MODIFICA_RISERVATA_AMMINISTRATORE`.

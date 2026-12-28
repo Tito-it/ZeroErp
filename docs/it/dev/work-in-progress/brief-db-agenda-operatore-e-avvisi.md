@@ -36,7 +36,7 @@
 - [brief-db-richiesta-all-amministratore](brief-db-richiesta-all-amministratore.md): costruito, aspetta il solo collaudo. Il suo
   pannello in home è quello che qui diventa l'agenda.
 - [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md): il motore. Nessuna sovrapposizione.
-- [brief-be-pratiche-perimetro-emittente-lato-python](brief-be-pratiche-perimetro-emittente-lato-python.md): tocca il parametro
+- [brief-be-pratiche-perimetro-emittente-lato-python](../work-done/2026/brief-be-pratiche-perimetro-emittente-lato-python.md): tocca il parametro
   emittente delle liste. L'agenda non lo riceve dal client (§5): non dipende da quel lavoro.
 - `work-done/2026/brief-design-coda-lavoro-mie-attivita`: la coda per assegnazione. Resta com'è (§2).
 

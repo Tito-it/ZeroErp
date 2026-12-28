@@ -35,6 +35,7 @@ from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
 
 _AUTH = "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate"
 _VIEWS = "apps.pratiche.api.views"
+_SVC = "apps.pratiche.services.pratiche_service"
 
 
 def _mock_pratica_row(pratica_id: int = 1) -> dict:
@@ -167,7 +168,7 @@ class PraticheApiTests(JwtMockedApiTest):
 
     # Scopo: Verifica GET dettaglio pratica con esito positivo.
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(f"{_VIEWS}.PraticheRepository", autospec=True)
+    @patch(f"{_SVC}.PraticheRepository", autospec=True)
     def test_get_dettaglio_pratica_ok(self, MockRepo, _auth):
         repo = MockRepo.return_value
         repo.get_pratica.return_value = _mock_pratica_row(1)
@@ -179,7 +180,7 @@ class PraticheApiTests(JwtMockedApiTest):
 
     # Scopo: Verifica che il dettaglio pratica contenga i campi display.
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(f"{_VIEWS}.PraticheRepository", autospec=True)
+    @patch(f"{_SVC}.PraticheRepository", autospec=True)
     def test_get_dettaglio_pratica_display_fields(self, MockRepo, _auth):
         repo = MockRepo.return_value
         repo.get_pratica.return_value = _mock_pratica_row(1)
@@ -196,7 +197,7 @@ class PraticheApiTests(JwtMockedApiTest):
 
     # Scopo: Verifica errore dettaglio pratica non trovata.
     @patch(_AUTH, return_value=(Mock(), None))
-    @patch(f"{_VIEWS}.PraticheRepository", autospec=True)
+    @patch(f"{_SVC}.PraticheRepository", autospec=True)
     def test_get_dettaglio_pratica_non_trovata(self, MockRepo, _auth):
         repo = MockRepo.return_value
         repo.get_pratica.return_value = None
