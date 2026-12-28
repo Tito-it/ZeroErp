@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Catalogo del negozio, schermo largo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#EEF2F0}
+a{color:#14201A;text-decoration:none}a:hover{color:#157A4C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #EEF2F0; font-family: Inter, system-ui, sans-serif; color: #14201A; padding: 14px 20px 40px; box-sizing: border-box">
+<div style="max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+  <header style="min-height: 60px; border-radius: 30px; padding: 8px 8px 8px 16px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; background: #FFFFFF; border: 1px solid #D9E0DC; box-shadow: 0 8px 24px rgba(20, 40, 30, 0.08)">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg role="img" aria-label="ZeroErp" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#3DBF7F"></circle><circle cx="16" cy="16" r="11" fill="none" stroke="#14201A" stroke-width="1.5"></circle><circle cx="16" cy="16" r="6.5" fill="none" stroke="#14201A" stroke-width="1"></circle><circle cx="16" cy="16" r="2" fill="#14201A"></circle></svg>
+      <span style="font-size: 16px; font-weight: 700">Negozio</span>
+    </div>
+    <nav aria-label="Navigazione del negozio" style="display: flex; gap: 4px">
+      <a href="#catalogo" aria-current="page" style="height: 44px; padding: 0 16px; border-radius: 22px; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center">Catalogo</a>
+      <a href="#ordini" style="height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 500; display: flex; align-items: center">I miei ordini</a>
+      <a href="#documenti" style="height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 500; display: flex; align-items: center">Fatture</a>
+    </nav>
+    <label style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; background: #EEF2F0; border-radius: 22px">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#55635B" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input type="search" aria-label="Cerca nel catalogo" placeholder="Cerca per nome o codice" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #14201A">
+    </label>
+    <button style="height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: transparent; text-align: left; display: flex; flex-direction: column; justify-content: center; color: #14201A">
+      <span style="font-size: 11px; color: #55635B">{{saluto}}</span>
+      <span style="font-size: 14px; font-weight: 600">{{nomeCliente}}</span>
+    </button>
+    <a href="Cart.dc.html" style="height: 44px; padding: 0 18px; border-radius: 22px; background: {{accent}}; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h3l2.5 11h9.5l2-8H7"></path><circle cx="10" cy="19" r="1.5"></circle><circle cx="17" cy="19" r="1.5"></circle></svg>Carrello · 3</a>
+    <button aria-label="Menu utente" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600">MR</button>
+  </header>
+
+  <div id="catalogo" style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+    <aside style="flex: 1 1 200px; max-width: 240px; display: flex; flex-direction: column; gap: 4px">
+      <h2 style="margin: 0 0 6px; padding: 0 14px; font-size: 13px; font-weight: 600; color: #55635B">Categorie</h2>
+      <a href="#catalogo" aria-current="true" style="min-height: 44px; padding: 0 14px; border-radius: 12px; background: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between">Tutti gli articoli</a>
+      <a href="#catalogo" style="min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14px; display: flex; align-items: center">Idraulica</a>
+      <a href="#catalogo" style="min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14px; display: flex; align-items: center">Elettrico</a>
+      <a href="#catalogo" style="min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14px; display: flex; align-items: center">Utensili</a>
+      <a href="#catalogo" style="min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14px; display: flex; align-items: center">Fissaggio</a>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+        <h1 style="margin: 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Catalogo</h1>
+        <p style="margin: 0; font-size: 14px; color: #55635B">{{notaPrezzi}}</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px">
+        <sc-for list="{{ articoli }}" as="a" hint-placeholder-count="8">
+          <div style="background: #FFFFFF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <div aria-hidden="true" style="aspect-ratio: 4 / 3; border-radius: 12px; background: {{ a.tinta }}"></div>
+            <span style="font-size: 12px; color: #55635B">{{ a.codice }}</span>
+            <span style="font-size: 15px; line-height: 1.3; font-weight: 600; min-height: 40px">{{ a.nome }}</span>
+            <sc-if value="{{ a.haPrezzo }}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                <div><span style="font-size: 18px; font-weight: 700">€ {{ a.prezzo }}</span> <span style="font-size: 12px; color: #55635B">/ {{ a.um }}</span></div>
+                <button aria-label="Aggiungi al carrello" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: {{accent}}; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+              </div>
+            </sc-if>
+            <sc-if value="{{ a.senzaPrezzo }}" hint-placeholder-val="{{ false }}">
+              <button style="height: 44px; border-radius: 22px; border: 1.5px solid #14201A; background: #FFFFFF; color: #14201A; font-size: 14px; font-weight: 600">Chiedi il prezzo</button>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </main>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#157A4C","options":["#157A4C","#1D5FD1","#14201A"]},"cliente":{"editor":"enum","options":["azienda","privato"],"default":"azienda"},"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const privato = (this.props.cliente ?? 'azienda') === 'privato';
+    const ivato = (p) => (parseFloat(p.replace(',', '.')) * 1.22).toFixed(2).replace('.', ',');
+    const dati = [
+      ['VLV-0012', 'Valvola a sfera 1/2" F-F', '8,90', 'pz', '#DCEBFA'],
+      ['CAV-3G25', 'Cavo FG16 3G2,5 in matassa', '1,42', 'm', '#FBE5D0'],
+      ['UTN-0180', 'Trapano avvitatore 18 V', '129,00', 'pz', '#E3F0DC'],
+      ['PMP-2560', 'Pompa di circolazione 25-60', null, 'pz', '#EFE3F7'],
+      ['FIS-0810', 'Tasselli nylon 8 mm, conf. 100', '6,30', 'conf', '#FDECC8'],
+      ['NAS-1925', 'Nastro isolante 19 mm × 25 m', '1,15', 'pz', '#DDEFEF'],
+      ['RAC-0034', 'Raccordo a compressione 16 mm', '2,75', 'pz', '#DCEBFA'],
+      ['INT-0116', 'Interruttore magnetotermico 16 A', '11,60', 'pz', '#FBE5D0']
+    ];
+    return {
+      accent: this.props.accent ?? '#157A4C',
+      saluto: privato ? 'Ciao' : 'Stai ordinando per',
+      nomeCliente: privato ? 'Mario Rossi' : 'Rossi Impianti Srl ▾',
+      notaPrezzi: privato ? 'Prezzi IVA inclusa.' : 'I prezzi sono quelli del tuo listino, IVA esclusa.',
+      articoli: dati.map(([codice, nome, prezzo, um, tinta]) => ({ codice, nome, prezzo: prezzo !== null && privato ? ivato(prezzo) : prezzo, um, tinta, haPrezzo: prezzo !== null, senzaPrezzo: prezzo === null }))
+    };
+  }
+}
+</script>
+</body>
+</html>

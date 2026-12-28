@@ -1,0 +1,96 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# shop: 9 COMMENT riscritti al presente
+#   Brief: brief-negozio-area-clienti §10.1, la revisione dello schema shop.
+#
+# Descrivevano il negozio come canale B2C separato (decisione del 2026-04-20,
+#   revocata il 2026-11-25) e davano per esistente un «service shop» che genera il
+#   numero e controlla il conto. Riletti sul catalogo: cambia solo il COMMENT.
+#   Fuori schema, vendite.ordini.canale_origine: citava la policy dello shop,
+#   ritirata; il testo segue quello di anagrafiche.billing_account.canale_origine.
+# Sta in 20_code anche per schema, tabella e colonne: su un database da zero viene
+#   dopo gli ultimi changeSet che scrivono questi COMMENT; nessuna fase tardiva li tocca.
+# Con questo giro shop entra nel presidio dbops/test-comment-al-presente-v1.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261227-67-comment-shop-al-presente-mctit.yaml
+
+  - changeSet:
+      id: 20261227-67-comment-shop-al-presente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        9 COMMENT di shop e di vendite.ordini.canale_origine descrivono l'oggetto com'e' oggi.
+        Brief: brief-negozio-area-clienti §10.1.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON SCHEMA shop IS
+                'Il negozio dell''area clienti. Oggi contiene le sole ricevute (shop.ricevute). Il negozio è una funzione dell''area clienti, non un canale separato: chi vede un dato lo decide il conto con l''azienda, non il canale da cui è nato.';
+
+              COMMENT ON TABLE shop.ricevute IS
+                'Le ricevute: il documento fiscale del cliente privato che non chiede la fattura. Non passa dallo SDI, non ha righe, bozza né stato: una riga è una ricevuta già emessa. L''azienda che emette e la visibilità si ricavano dal conto (billing_account_id). Predisposta: nessuna funzione la scrive, e la row level security non ha policy di scrittura; la sola policy, in lettura, è della veste CLIENTE. Alla nascita il conto deve essere del canale SHOP (shop.trgfn_ricevute_guard_ba_canale) e il suo soggetto non da verificare (shop.trgfn_ricevute_guard_soggetto_da_verificare).';
+
+              COMMENT ON COLUMN shop.ricevute.numero IS
+                'Il numero della ricevuta, unico su tutta la tabella e non per azienda. Lo porta chi scrive la riga: non c''è un registro né un generatore.';
+
+              COMMENT ON COLUMN shop.ricevute.data_emissione IS
+                'Il giorno di emissione della ricevuta. Se manca vale la data operativa (script.fn_data_operativa).';
+
+              COMMENT ON COLUMN shop.ricevute.billing_account_id IS
+                'Il conto del cliente a cui la ricevuta è legata. Da qui si ricavano l''azienda che emette, il soggetto e chi può leggere la riga. Deve essere del canale SHOP: lo controlla shop.trgfn_ricevute_guard_ba_canale. Che sia il conto del cliente di soggetto_ruolo_id non lo controlla nessun vincolo.';
+
+              COMMENT ON COLUMN shop.ricevute.ordine_shop_id IS
+                'L''ordine da cui nasce la ricevuta (vendite.ordini); NULL se non ne ha uno. Il canale e il cliente dell''ordine non sono controllati.';
+
+              COMMENT ON COLUMN shop.ricevute.pagamento_metodo IS
+                'Il metodo di pagamento, testo libero (per esempio CARTA, PAYPAL, CONTANTI, BONIFICO): nessun vincolo ne elenca i valori.';
+
+              COMMENT ON COLUMN vendite.ordini.canale_origine IS
+                'Il canale da cui è nato l''ordine (config.canale_origine: ADMIN, PORTALE, SHOP; ADMIN di default). È un dato della nascita, non decide chi vede l''ordine. Non cambia dopo la nascita (script.trgfn_canale_origine_immutable).';
+
+              COMMENT ON FUNCTION shop.trgfn_ricevute_guard_ba_canale() IS
+                'Guard di shop.ricevute, all''inserimento e quando si scrive billing_account_id: il conto deve essere del canale SHOP, altrimenti E_SHOP_RICEVUTA_BA_CANALE_INVALIDO, con la ricevuta e il canale trovato. Legge il conto coi permessi di chi scrive: un conto che la row level security nasconde vale come canale mancante, e la ricevuta è rifiutata. INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON SCHEMA shop IS
+                'Canale self-service B2C autonomo (shop online). Ospita ricevute consumer (no fatture elettroniche), ordini shop, carrelli e entita specifiche del canale retail. Separato da vendite (B2B fiscale) e anagrafiche (identita/soggetti condivisi). Decisione 20-04-2026 — guida multi-face §6.4.';
+
+              COMMENT ON TABLE shop.ricevute IS
+                'Ricevute consumer emesse dal canale shop B2C. Documento fiscale leggero (no SdI, no XML, no partita IVA emittente sul doc). Decisione dominio 20-04-2026: shop e'' canale B2C autonomo. BA collegato deve avere canale_origine=SHOP (verifica service-side). Numerazione dedicata, generata lato service shop.';
+
+              COMMENT ON COLUMN shop.ricevute.numero IS
+                'Numero ricevuta (formato es. ''2026-00001''). Unico globale. Generazione sequenziale lato service shop.';
+
+              COMMENT ON COLUMN shop.ricevute.data_emissione IS
+                'Data emissione ricevuta. Coincide con data del pagamento per shop (no flussi differiti).';
+
+              COMMENT ON COLUMN shop.ricevute.billing_account_id IS
+                'FK al BA shop del cliente (BA con canale_origine=''SHOP''). Coerenza verificata lato service.';
+
+              COMMENT ON COLUMN shop.ricevute.ordine_shop_id IS
+                'FK opzionale a vendite.ordini (canale_origine=''SHOP''). Puo essere NULL per ricevute estemporanee senza ordine formale.';
+
+              COMMENT ON COLUMN shop.ricevute.pagamento_metodo IS
+                'Metodo di pagamento (es. CARTA, PAYPAL, CONTANTI, BONIFICO). Enum libero gestito lato service.';
+
+              COMMENT ON COLUMN vendite.ordini.canale_origine IS
+                'Canale di creazione dell''ordine. Immutabile post-INSERT. Usato dalla policy RLS shop per filtro visibilita''.';
+
+              COMMENT ON FUNCTION shop.trgfn_ricevute_guard_ba_canale() IS
+                'Trigger function: blocca INSERT/UPDATE di shop.ricevute se billing_account_id punta a un BA con canale_origine != SHOP. Applicata BEFORE INSERT + UPDATE OF billing_account_id. Codice errore E_SHOP_RICEVUTA_BA_CANALE_INVALIDO (id 386).';

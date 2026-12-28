@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -650,7 +650,7 @@ un marcatore di revisione (`rev`), l'id di un changeSet, l'hash di un commit.
   (dal `20261111-18`) non le porta, in nessuno schema. Ferma il debito **nuovo**; il pregresso non
   blocca. Un'eccezione vera si dichiara in testa al file: `# comment-al-presente: ammesso — <perché>`.
 * `db/pgtap/dbops/test-comment-al-presente-v1.sql`, sul database vivo: nessun COMMENT degli schemi
-  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `pagamenti` e `script`), degli oggetti fuori
+  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `script` e `shop`), degli oggetti fuori
   schema riscritti con loro, né di quelli che `dbops.fn_storico_arma_scope` scrive sulle shadow di
   `storico`, le porta. Uno schema entra nella lista del file quando la sua famiglia è riscritta: il
   presidio è uno, col perimetro in elenco, non un file per schema. ⚠️ Lo schema di un trigger e di una

@@ -1,6 +1,6 @@
 # Brief FE — L'interfaccia del negozio dell'area clienti
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
 **Riparte: dal piano di sviluppo, [brief-negozio-area-clienti](brief-negozio-area-clienti.md).** L'ordine del lavoro, il contratto col DB e chi riparte stanno di
 là. Questo brief tiene l'interfaccia: principi, navigazione, schermi, decisioni D-FE-1 … D-FE-6, approvate con la bozza
@@ -25,6 +25,8 @@ a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il
 > (D-N1 … D-N17, S-1 … S-10) stanno nell'[analisi](analisi-negozio-area-clienti.md) e qui non si ricopiano.
 > **La bozza a video:** <https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM> (privata di Tid): quattro schermi con
 > dati di prova. È un disegno, non codice del progetto: i calcoli che contiene non si portano nel frontend (§3).
+> **La copia nel repo (2026-12-28):** i sorgenti dei quattro schermi stanno in
+> [allegati/negozio-bozza-interfaccia](allegati/negozio-bozza-interfaccia/README.md), dove è scritto quale versione è.
 >
 > **Brief vicini verificati (2026-12-27):**
 >
