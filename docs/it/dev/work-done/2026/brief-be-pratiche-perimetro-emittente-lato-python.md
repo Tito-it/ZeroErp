@@ -2,7 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Nessuno: il brief è chiuso e archiviato il 2026-12-28.** Resta il commit di Tid.
+**Nessuno: il brief è chiuso e archiviato il 2026-12-28**, committato in `7f800d0c0`
+(`dev/backend-tid`).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 |---|---|---|---|---|
@@ -26,8 +27,8 @@
 > **Stato:** chiuso il 2026-12-28 (§6). La condizione del differimento è caduta: il
 > cantiere pratiche si riprende (Tid, 2026-12-28).
 >
-> **Riverificato sul codice il 2026-12-28:** le tre anomalie del §3 sono ancora
-> tutte aperte, e i satelliti sono **sei**, non cinque (§3.2, `get_percorso`).
+> **Riverificato sul codice il 2026-12-28:** prima dello sviluppo le tre anomalie del §3 erano ancora
+> tutte aperte, e i satelliti erano **sei**, non cinque (§3.2, `get_percorso`).
 > Decisione di Tid dello stesso giorno: la lista su più aziende non serve,
 > l'emittente resta obbligatorio (§4, punto 3). Le policy sul DB non sono state
 > riguardate in questo giro.
@@ -231,7 +232,8 @@ Stima: **mezza giornata**, BE-only.
   al team DB sul messaggio di un flusso creato su una pratica che non c'è: `gestione-pratiche-come-procedere` §3.
 - **Guide verificate:** `gestione-pratiche` §Multi-company, coerente (un'azienda per volta, il filtro resta).
 - Test: `pratiche/tests/services/test_pratiche_perimetro_emittente.py` (sette letture a 404, scope nei due versi).
-  Suite Django intera coi test sul DB vero accesi: 8399 test, **un rosso estraneo a questo giro**
-  (`test_ogni_colonna_ha_l_etichetta_in_entrambi_i_locales`: mancano in `it.json` le etichette
-  `config_panel.campi` di `profilo_richiesto` e `riservata`). Etichette aggiunte lo stesso giorno in `it.json` ed
-  `en.json`: quel test è verde.
+  Suite Django intera coi test sul DB vero accesi, prima della `/verifica`: 8399 test, un rosso estraneo a questo giro
+  (`test_ogni_colonna_ha_l_etichetta_in_entrambi_i_locales`: in `it.json` ed `en.json` mancavano le etichette
+  `config_panel.campi` di `profilo_richiesto` e `riservata`). Etichette aggiunte nello stesso commit, test verde.
+  Prima del commit, sui moduli toccati e sul DB vero: 381 test, verdi; vitest 2261, verdi. Un secondo
+  giro della suite Django intera, dopo la `/verifica`, qui non è registrato. Nessuna prova a video.

@@ -20,7 +20,7 @@ decisa, in ampiezza (§5.4).
 **Decisioni aperte di Tid:** chi scrive `flussi.data_fine`; il significato di `QUALSIASI`; la scelta C sulla bozza
 abbandonata (§3); se le convenzioni «immutabili» degli allegati diventano regole (§3).
 **Deciso il 2026-12-28:** l'emittente della lista pratiche resta obbligatorio, un'azienda per volta (brief perimetro emittente, §4).
-**Da committare:** il passo 6.
+**Da committare:** niente (il passo 6 è in `7f800d0c0`).
 
 > **Tipo documento**: operativo "come procedere" — **unico documento vivo del dominio pratiche** (dal 2026-12-08
 > assorbe l'indice delle attività, cancellato, e le voci aperte di valutazione-stato e di anello3, archiviati).
