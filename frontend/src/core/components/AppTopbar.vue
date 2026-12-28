@@ -289,6 +289,17 @@ onMounted(async () => {
 <template>
   <header class="app-topbar">
     <div class="topbar-left">
+      <!-- Il menu su mobile: primo a sinistra, dal lato da cui si apre il suo
+           drawer (Tid, 2026-12-28; prima stava a destra, accanto al kebab). -->
+      <button
+        v-if="showHamburger"
+        type="button"
+        class="app-accent-icon-btn topbar-menu-btn"
+        :aria-label="t('nav.apri_menu')"
+        @click="emit('toggle-menu')"
+      >
+        <i :class="MANAGE_ICONS.MENU"></i>
+      </button>
       <i v-if="!showHamburger" class="topbar-emittente-icon" :class="MANAGE_ICONS.BUILDING"></i>
       <EmittenteAttivoSelect />
 
@@ -441,15 +452,6 @@ onMounted(async () => {
         </button>
       </div>
 
-      <!-- Hamburger su mobile: a destra, subito prima del kebab. -->
-      <button
-        v-if="showHamburger"
-        class="app-accent-icon-btn"
-        @click="emit('toggle-menu')"
-      >
-        <i :class="MANAGE_ICONS.MENU"></i>
-      </button>
-
       <!-- Kebab utente: preferiti (submenu) + lingua + dark/light + informazioni.
            Standard di kebab (stessa palette `app-menu-item-action`).
            Sempre visibile, subito prima del logout. -->
@@ -516,6 +518,16 @@ onMounted(async () => {
 .topbar-left i {
   font-size: 0.9rem;
   color: var(--app-icon-color);
+}
+
+/* Il pulsante del menu resta un pulsante-icona come quelli a destra: la regola
+   qui sopra gli darebbe il colore e la misura delle icone di contorno. */
+.topbar-left .topbar-menu-btn {
+  flex: none;
+}
+.topbar-left .topbar-menu-btn i {
+  font-size: inherit;
+  color: inherit;
 }
 
 /* La combo emittente e' del figlio (scoped): qui si impone solo che si
