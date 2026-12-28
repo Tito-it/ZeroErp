@@ -138,6 +138,11 @@ SELECT is(
           --   `emittente_codice`), che il test 6 riconosce. Un API_CLIENT senza
           --   perimetro ha la cella vuota, come il super admin fra gli operatori.
           'anagrafiche.accessi_sistema',
+          -- ⭐ 2026-12-27 — brief-db-fornitore-per-azienda: il fornitore e' una riga
+          --   per azienda, come il reseller. Il biglietto e' la colonna «Azienda»
+          --   (id 1317, campo_sorgente `emittente_ragione_sociale`, attiva), nata
+          --   col flag. La riga qui mancava: rosso nella corsa del 2026-12-28.
+          'anagrafiche.fornitori',
           -- ⭐ 2026-09-18 — D-3 di Tid, brief-db-perimetro-emittente-cataloghi-
           --   globali: ogni operatore ha UN emittente, ma la lista ne mescola
           --   di aziende diverse quando il super admin la apre su «Tutti», e

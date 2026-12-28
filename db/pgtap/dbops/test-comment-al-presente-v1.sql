@@ -46,13 +46,14 @@ SELECT plan(8);
 
 -- Gli schemi la cui famiglia di COMMENT e' riscritta.
 CREATE TEMP TABLE _schemi ON COMMIT DROP AS
-SELECT unnest(ARRAY['anagrafiche', 'dbops', 'maintenance', 'catalogo', 'documenti', 'ui', 'magazzino', 'pagamenti', 'script']) AS nome;
+SELECT unnest(ARRAY['anagrafiche', 'dbops', 'maintenance', 'catalogo', 'documenti', 'ui', 'magazzino', 'pagamenti', 'script', 'shop']) AS nome;
 
 -- Gli oggetti fuori da quegli schemi riscritti con una famiglia: quelli nati col ritiro
--- degli articoli (obsoleto_dal), riscritti con catalogo.
+-- degli articoli (obsoleto_dal), riscritti con catalogo; il canale dell'ordine, con shop.
 CREATE TEMP TABLE _fuori ON COMMIT DROP AS
 SELECT unnest(ARRAY[
     'acquisti.ddt_righe.sorgente_tipo_id',
+    'vendite.ordini.canale_origine',
     'vendite.fn_clona_versione_listino(bigint,character varying,pg_catalog.date,pg_catalog.date)',
     'trg_commesse_attivita_a10_onere_articolo_non_obsoleto_ins_upd on vendite.commesse_attivita',
     'trg_listini_kit_a10_articoli_require_non_obsoleto_ins_upd on vendite.listini_kit'

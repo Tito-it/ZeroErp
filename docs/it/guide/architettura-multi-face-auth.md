@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -12,6 +12,7 @@
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
 > * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — inviti, attivazioni, reset, conferma di una domanda d'iscrizione
+> * [shop.ricevute](/dbzero/shop/tabelle/ricevute) — la ricevuta, il documento fiscale del privato
 >
 > **Vedi anche** — funzioni DB:
 >
@@ -375,7 +376,7 @@ sistemazioni) e su `shop.ricevute`. Ogni tabella ha una policy per veste:
 
 | Veste | Policy | Dove |
 | --- | --- | --- |
-| `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS |
+| `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS, tranne `shop.ricevute`: lì l'operatore non ha ancora una policy, e non vede niente |
 | `CLIENTE` | `FOR SELECT`, sul perimetro dei conti: `rls_<tabella>_ba_ownership` (la famiglia delle fatture, e i movimenti registrati su di loro), `rls_<tabella>_cliente_ownership` (la famiglia degli ordini), `rls_<tabella>_self_ownership` (`billing_account`, `clienti`, `shop.ricevute`), `rls_note_cliente` | le tabelle i cui dati arrivano a un conto del cliente |
 | `FORNITORE_PORTALE` | `FOR SELECT`, sul soggetto-ruolo della veste: `rls_fornitori_self_ownership`; `rls_acquisti_<tabella>_fornitore_ownership` | `anagrafiche.fornitori`; `acquisti.ordini` e `acquisti.ddt`, dove sono **scritte ma non attive**, perché su quelle tabelle la RLS non è accesa |
 
@@ -457,10 +458,11 @@ rifiuta la modifica: la colonna racconta l'origine, non l'ultimo che ha toccato 
 `PORTALE` modificato da un operatore resta `PORTALE`; l'ultimo editor è in `user_update` e nel giornale
 pratiche.
 
-**Le ricevute dello shop stanno in una tabella loro**, `shop.ricevute`, non in `vendite.fatture`: lo shop
-emette ricevute consumer, mai fatture elettroniche. Così `vendite.fatture` resta la tabella fiscale B2B
-(emittente, SdI, XML). La ricevuta è legata a un conto, e il cliente la vede come il resto: dal perimetro
-dei suoi conti. La ricevuta è un documento fiscale emesso quando nasce: il cliente
+**Le ricevute stanno in una tabella loro**, `shop.ricevute`, non in `vendite.fatture`: la ricevuta è il
+documento del privato che non chiede la fattura, e non passa dallo SDI. La tabella è predisposta: nessuna
+funzione e nessun endpoint la scrive ancora, e pretende un conto del canale `SHOP`. La ricevuta è legata a
+un conto, e il cliente la vede come il resto: dal perimetro dei suoi conti. È un documento fiscale emesso
+quando nasce: il cliente
 **da verificare** non la riceve finché un operatore non lo verifica (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`,
 vedi [Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)).
 

@@ -1,6 +1,6 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
 **Riparte: Tid, col collaudo a video (riga 1).** Il modello degli accessi è deciso e costruito su DB, backend e
 frontend: nessun team ha un giro aperto. Il **negozio** non sta più qui: ha la sua analisi,
@@ -266,7 +266,9 @@ sessione DB, di classe C: si corregge quando il lavoro tocca l'oggetto.
 - `config/manual/profili_accesso.md`, `profili_accesso_bindings.md`, `profili_accesso_aree.md`,
   `profili_accesso_azioni.md`: il preset `SHOP_CUSTOMER_STANDARD`, tolto dal `20261203-57`;
 - `config/manual/trgfn_profili_accesso_bindings_guard_coerenza.md`: gli esempi coi tipi ritirati;
-- `shop/manual/ricevute.md`, `shop/manual/trgfn_ricevute_guard_ba_canale.md`: si riscrivono con D-M6.
+- ✅ `shop/manual/`: riscritte sullo stato di oggi il 2026-12-28; si aggiornano quando D-M6 è decisa;
+- `anagrafiche/manual/billing_account.md` e `clienti.md`: nominano `rls_billing_account_shop` e `rls_clienti_shop`, ritirate
+  (trovate il 2026-12-28).
 
 ⚠️ L'elenco viene da una ricerca dei nomi `SHOP_CUSTOMER` e `rls_ordini_shop`: una pagina che descrive il modello
 vecchio senza nominarli non c'è.
@@ -295,7 +297,7 @@ verificate». Qui lo stato al 2026-12-26.
 | --- | --- | --- |
 | D-M4 | Il nome della veste cliente unica: si tiene `CLIENTE_PORTALE` o si rinomina? | ✅ **Tid, 2026-11-25: si rinomina, `CLIENTE`** |
 | D-M5 | Il secondo fattore è obbligatorio per chi entra per un'azienda? | ✅ **Tid, 2026-11-25: sì.** Il secondo fattore è della credenziale: chi ha anche una veste aziendale lo usa sempre. Per i privati: D-M9. ✅ **Costruita** (2026-12-18, [brief DB](../work-done/2026/brief-db-secondo-fattore-vesti-aziendali.md)): sul soggetto della veste e non sul profilo (la veste `CLIENTE` è una sola per privati e aziende), il motivo `SOGGETTO` di `script.fn_totp_obbligatorio` |
-| D-M6 | Il negozio lo vedono tutti i clienti dell'area, o solo quelli abilitati? E la ricevuta a che cosa si lega, se non a un conto del canale shop? | 🟡 **Tid, 2026-12-27, la prima metà: lo vedono tutti i clienti che hanno un accesso all'area, iscritti da sé o invitati** (D-N1, [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §2 e §4). ⏳ La seconda, la ricevuta, resta aperta: le ricevute sono fuori dal pilota |
+| D-M6 | Il negozio lo vedono tutti i clienti dell'area, o solo quelli abilitati? E la ricevuta a che cosa si lega, se non a un conto del canale shop? | 🟡 **Tid, 2026-12-27, la prima metà: lo vedono tutti i clienti che hanno un accesso all'area, iscritti da sé o invitati** (D-N1, [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §2 e §4). ⏳ La seconda, la ricevuta, resta aperta: le ricevute sono fuori dal pilota. Che cosa va chiuso insieme a lei (SH-1 … SH-7) è nel [brief del negozio](brief-negozio-area-clienti.md) §10.2 |
 | D-M7 | Un'azienda può avere più referenti con accesso (più vesti accese sullo stesso cliente)? | ✅ **Tid, 2026-11-25: sì.** Costruita |
 | D-M8 | La stessa generalizzazione (un referente per più soggetti) vale per la porta dei fornitori? | ✅ **Tid, 2026-11-25: sì**, con lo stesso indice; la porta resta separata |
 | D-M9 | **L'accesso sicuro dei privati.** Il secondo fattore lo si impone anche a loro, o si offre l'accesso con Google, Microsoft, Apple? | ✅ **Tid, 2026-11-28: come proposto.** La proposta: il privato sceglie fra (a) un provider, e allora la sicurezza dell'accesso è del provider (secondo fattore, passkey) e l'email è già verificata, senza la nostra email di conferma; (b) email e password, col secondo fattore **proposto con forza ma non imposto**. Diventa obbligatorio se un giorno si salvano metodi di pagamento. Per le aziende il nostro secondo fattore resta obbligatorio anche dopo il provider (Q-9 del piano OAuth, proposta di aprile). Fatti a sostegno: il pagamento con carta lo conferma la banca (3-D Secure) e i dati della carta non passano da ZeroErp, quindi l'account privato rubato espone dati personali, non pagamenti. L'accesso con Google chiede una dipendenza nuova (`django-allauth`, ok di Tid) e la verifica delle condizioni del provider. ⏳ **Non costruita**: (a) è il piano OAuth, (b) non ha un brief |

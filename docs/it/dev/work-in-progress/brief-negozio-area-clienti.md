@@ -1,6 +1,6 @@
 # Brief — Il negozio dell'area clienti: il piano di sviluppo
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
 **Riparte: Tid, col via al giro DB 1 e alla base del frontend (riga 1).** Le sei proposte del §7 sono approvate (Tid,
 2026-12-27). Lo sviluppo **non è iniziato**, per scelta di Tid: niente è costruito.
@@ -8,6 +8,8 @@
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 0 | ✅ | Le proposte Q-1 … Q-6, approvate (Tid, 2026-12-27) | §7 | — |
+| 0-bis | ✅ sessione DB | La revisione dello schema `shop` com'è oggi: pagine `manual/` e guida riallineate (2026-12-28) | §10 | — |
+| 0-ter | ✅ Tid | L'apply di `20261227-67` (i `COMMENT`), i pgTAP verdi, la doc rigenerata (2026-12-28) | §10.1 | — |
 | 1 | Tid | Il via allo sviluppo | — | — |
 | 2 | team BE/FE | La base dell'area clienti: layout, navigazione, token | §5.1 | il via; non aspetta il DB |
 | 3 | sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo | §3 | 1 |
@@ -20,10 +22,9 @@
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9 |
 
 **Decisioni aperte di Tid:** nessuna. Manca il via, e per il giro DB 2 un file vero del gestionale di origine.
-**Da committare:** questo brief e i rimandi in `analisi-negozio-area-clienti.md`, `brief-fe-negozio-interfaccia.md`,
-`a-roadmap-2026.md` e `.codex/PROJECT_CONTEXT.md`.
+**Da committare:** niente.
 
-> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-27
+> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-28
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
 >
 > **I tre documenti del negozio, e che cosa tiene ciascuno:**
@@ -315,6 +316,46 @@ Vuoto. Il BE/FE le aggiunge qui mentre lavora; il DB le chiude insieme (riga 8).
 
 | # | Che cosa | Dove è nata | Esito |
 | --- | --- | --- | --- |
+
+## 10. La revisione dello schema `shop` com'è oggi — 2026-12-28
+
+Chiesta da Tid prima di cominciare il negozio, sul modello delle revisioni degli altri schemi. Sta qui e non in un brief
+suo perché il giro DB 1 riapre lo stesso schema. Letto dal catalogo di dbdev, in sola lettura.
+
+**Il perimetro:** `shop.ricevute` e i suoi due guard, `trgfn_ricevute_guard_ba_canale` e
+`trgfn_ricevute_guard_soggetto_da_verificare`. **Guide verificate:** `architettura-multi-face-auth` era indietro in due punti
+(§6.1, §6.4), corretta; `_soggetto-da-verificare` è coerente.
+
+### 10.1 La doc, riallineata
+
+- [x] `ricevute` e `trgfn_ricevute_guard_ba_canale` riscritte sullo stato di oggi; scritta la pagina che mancava,
+  `trgfn_ricevute_guard_soggetto_da_verificare` (2026-12-28). Dicevano il falso su: RLS «in prova» (è accesa), veste
+  `SHOP_CUSTOMER` (ritirata), visibilità dal soggetto (è dal conto), storico in classe `E` (è `C`), un «service shop» e un
+  checkout che non esistono, il filtro del backend per l'operatore (non c'è)
+- [x] Rigenerata la doc auto-generata, con la pagina nuova e gli indici (Tid, 2026-12-28)
+- [x] I `COMMENT` falsi o di cronaca: 9, in `20261227-67` (lo schema, la tabella, cinque colonne, il guard del canale e,
+  fuori schema, `vendite.ordini.canale_origine`). `shop` entra nel presidio `dbops/test-comment-al-presente-v1`.
+  Scritti e provati sullo scratch, ritorno compreso (2026-12-28)
+- [x] Il pgTAP che mancava, `shop/test-ricevute-guard-conto-canale-v1`: verde da proprietario e da applicazione sullo
+  scratch, rosso col guard spento (2026-12-28)
+- [x] Apply di `20261227-67` e pgTAP verdi su dbdev (Tid, 2026-12-28)
+
+### 10.2 Il codice: che cosa non regge quando la ricevuta avrà un verbo
+
+Oggi niente di questo fa danno: nessuna funzione scrive la tabella, e l'app è ferma alla RLS. La classe dice che cosa
+succede il giorno in cui qualcuno la scrive. Si chiudono con la seconda metà di D-M6
+([analisi dell'area clienti](analisi-modello-area-clienti.md) §7), non nel giro DB 1.
+
+| # | Classe | Il fatto | Che cosa serve |
+| --- | --- | --- | --- |
+| SH-1 | A | Il cliente (`soggetto_ruolo_id`) e il conto non sono legati: la ricevuta di un cliente può stare sul conto di un altro, che la vede. Ordini, DDT e resi hanno la FK composta `fk_*_ba_cliente` | la stessa FK; vuole anche `utility_id`, che la ricevuta non ha |
+| SH-2 | A | Importi, numero e intestazione si possono cambiare, e la riga cancellare, dopo l'emissione | l'immutabilità, nel verbo o in un guard |
+| SH-3 | A | Il freno sul soggetto da verificare scatta solo all'inserimento: cambiando il conto lo si aggira | l'evento anche su `UPDATE OF billing_account_id` |
+| SH-4 | B | Il guard pretende un conto `SHOP`, ma chi si iscrive da sé ha un conto `PORTALE`: non può ricevere una ricevuta | è la domanda di D-M6 |
+| SH-5 | B | L'operatore non ha una policy: vede zero ricevute, senza errore | la policy sulle sue aziende |
+| SH-6 | B | `numero` non ha un generatore, ed è unico su tutte le aziende: due aziende non possono avere lo stesso numero | la numerazione per azienda, come gli altri documenti |
+| SH-7 | C | Le tre FK sono `DA_DECIDERE` in `dbops.fk_index_policy` | l'indice sul conto serve: ci filtrano la policy e il lettore dei documenti fiscali |
+| SH-8 | C | `shop/test-canale-origine-immutable` accetta un errore qualunque e usa la prima riga che trova, saltando se manca | il codice atteso e una riga costruita |
 
 ---
 {% include-markdown "signature-core.md" %}

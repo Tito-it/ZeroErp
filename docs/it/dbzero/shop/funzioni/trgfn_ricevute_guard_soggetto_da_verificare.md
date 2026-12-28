@@ -1,3 +1,4 @@
+{% include-markdown "it/dbzero/shop/manual/trgfn_ricevute_guard_soggetto_da_verificare.md" %}
 # ⚙️ Funzione `trgfn_ricevute_guard_soggetto_da_verificare`
 
 ```sql
