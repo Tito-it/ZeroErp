@@ -266,7 +266,7 @@ class SoggettoImmagineDbTests(unittest.TestCase):
         self.assertEqual(200, r.status_code, r.content)
         with (
             patch(f"{_SERVICE}.get_storage", side_effect=RuntimeError("non configurato")),
-            patch(f"{_SERVICE}.SoggettiImmaginiRepository.togli") as togli,
+            patch(f"{_SERVICE}.SoggettiImmaginiRepository.togli", autospec=True) as togli,
             self.assertRaises(RuntimeError),
         ):
             SoggettiImmaginiService().togli(self.a["persona"])

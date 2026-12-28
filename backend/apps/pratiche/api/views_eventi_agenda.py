@@ -18,7 +18,7 @@ from rest_framework.request import Request
 
 from apps.core.api.base_views import DomainAPIView
 from apps.core.api.endpoint_helpers import handle_post_json
-from apps.core.api.payload_validators import qp_iso_date_optional, qp_str_upper
+from apps.core.api.payload_validators import corpo_oggetto, qp_iso_date_optional, qp_str_upper
 from apps.core.api.schema_da_contratto import Tipi, data, intero, schema_da_contratto, testo
 from apps.core.api.success_responses import success_response
 from apps.pratiche.services import eventi_agenda_service as service
@@ -118,9 +118,8 @@ class ApiEventoAgendaDetail(DomainAPIView):
     # Scopo: Riscrive l'evento intero. PUT e non PATCH: un campo assente non
     #        resta com'era, e il service lo rifiuta.
     def put(self, request: Request, evento_uid: UUID) -> JsonResponse:
-        return handle_post_json(
-            request,
-            handler=lambda payload: {"evento_uid": service.riscrivi(str(evento_uid), payload)})
+        return success_response(
+            {"evento_uid": service.riscrivi(str(evento_uid), corpo_oggetto(request))})
 
     @extend_schema(responses={200: inline_serializer(
         name="EventoAgendaEliminaResp",
