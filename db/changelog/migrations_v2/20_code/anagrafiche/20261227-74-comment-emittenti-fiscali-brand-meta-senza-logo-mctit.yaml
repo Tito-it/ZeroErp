@@ -1,0 +1,47 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# brand_meta NON E' LA SEDE DEL LOGO
+#   Brief: brief-db-be-fe-immagine-del-soggetto §3.5.
+#
+# Il COMMENT della colonna nominava il logo fra i dati di branding. Il logo ha due sedi: per
+# le stampe documenti.template_asset, per il video anagrafiche.soggetti_immagini. Solo
+# COMMENT ON COLUMN.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261227-74-comment-emittenti-fiscali-brand-meta-senza-logo-mctit.yaml
+
+  - changeSet:
+      id: 20261227-74-comment-emittenti-fiscali-brand-meta-senza-logo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il COMMENT di anagrafiche.emittenti_fiscali.brand_meta senza il logo, che ha le sue sedi.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: soggetti_immagini
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.brand_meta IS
+                  'I dati d''impaginazione dei documenti dell''azienda: contatti, disclaimer, note di pagamento. Il logo non sta qui: quello delle stampe e'' una risorsa dei modelli (documenti.template_asset), quello a video e'' l''immagine del soggetto (anagrafiche.soggetti_immagini).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali.brand_meta IS
+                  'Dati di branding/layout (logo, contatti, disclaimer, note pagamento, etc.).';

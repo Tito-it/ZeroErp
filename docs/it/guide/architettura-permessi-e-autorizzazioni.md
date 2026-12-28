@@ -1077,6 +1077,11 @@ chi non ha un'azienda. Il super admin senza azienda scelta e l'operatore non
 ancora configurato non hanno un'azienda su cui scrivere, e il loro profilo
 (`fn_get_user_profile`) non ne mostra nessuna.
 
+⭐ **Una riga che è di una persona, non dell'azienda.** Negli eventi dell'agenda (`pratiche.eventi_agenda`) il
+`SUPER_ADMIN` non ha un trattamento suo: un evento «solo io» lo legge soltanto chi l'ha creato. Chi l'ha creato lo legge con qualunque azienda
+scelta, anche diversa da quella dell'evento. Per quelli condivisi col reparto valgono insieme il reparto e l'azienda. La regola è in
+[fn_scope_evento_agenda](/dbzero/script/funzioni/fn_scope_evento_agenda).
+
 ### 7.2 Trigger guard per ambito emittente
 
 > Struttura completa: [trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope)

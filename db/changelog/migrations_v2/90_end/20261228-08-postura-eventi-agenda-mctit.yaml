@@ -1,0 +1,62 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI EVENTI LI SCRIVONO I VERBI
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.3.
+#
+# Su un database vivo la porta vale subito, senza aspettare il ci_apply. Le altre due sedi della
+# postura: v_tabelle_sola_lettura_app nel loop ci_apply/20260205-41 e il blocco «POSTURA
+# DICHIARATA» di scripts/sql/provision_zeroerp.sql.
+# Presidio: db/pgtap/pratiche/test-eventi-agenda-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261228-08-postura-eventi-agenda-mctit.yaml
+
+  - changeSet:
+      id: 20261228-08-postura-eventi-agenda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Postura degli eventi dell'agenda: tabella in sola lettura per l'app, verbi e lettura eseguibili.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: salto la porta degli eventi dell''agenda.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE pratiche.eventi_agenda TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE ON TABLE pratiche.eventi_agenda FROM zeroerp_app;
+                  GRANT EXECUTE ON FUNCTION
+                      script.fn_get_uo_superiori_ids_for_user(integer),
+                      script.fn_scope_evento_agenda(integer, text, bigint, integer, integer, integer[], bigint[]),
+                      pratiche.fn_evento_occorrenze(date, text, integer, integer[], date, date, date),
+                      pratiche.fn_salva_evento_agenda(text, text, timestamptz, timestamptz, date, date, text, text, integer, integer[], date, bigint, bigint, uuid),
+                      pratiche.fn_salta_data_evento_agenda(uuid, date),
+                      pratiche.fn_elimina_evento_agenda(uuid),
+                      pratiche.fn_agenda_eventi(date, date, text)
+                     TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Senza togliere le voci dal loop 20260205-41 e dal provisioning la passata ci_apply
+              -- successiva richiude la porta.
+              GRANT INSERT, UPDATE, DELETE ON TABLE pratiche.eventi_agenda TO zeroerp_app;

@@ -1,0 +1,74 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI VEDE L'IMMAGINE DI UN SOGGETTO
+#   Brief: brief-db-be-fe-immagine-del-soggetto §3.3.
+#
+#   - rls_soggetti_immagini_operatore: la veste OPERATORE legge ogni immagine, come legge
+#     ogni soggetto: il soggetto e' comune a tutte le aziende;
+#   - rls_soggetti_immagini_cliente: la veste CLIENTE legge la propria immagine e quella
+#     dell'azienda da cui entra, mai quella di un operatore o di un altro cliente.
+# Solo lettura: la tabella la scrivono i due verbi, da proprietario. Nessun'altra veste la
+# vede. FORCE resta spento (linee guida SQL §10.5).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261227-71-enable-rls-soggetti-immagini-mctit.yaml
+
+  - changeSet:
+      id: 20261227-71-enable-rls-soggetti-immagini
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.soggetti_immagini in row level security, la legge l'operatore, e il cliente la sua e quella della sua azienda.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: soggetti_immagini
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_scope_soggetto_perimetro';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_soggetti_immagini_operatore ON anagrafiche.soggetti_immagini
+                  FOR SELECT
+                  USING ((SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.soggetti_immagini.rls_soggetti_immagini_operatore'::text) = 'OPERATORE'::config.ruolo_applicativo));
+
+              CREATE POLICY rls_soggetti_immagini_cliente ON anagrafiche.soggetti_immagini
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('anagrafiche.soggetti_immagini.rls_soggetti_immagini_cliente'::text) = 'CLIENTE'::config.ruolo_applicativo)
+                      AND script.fn_scope_soggetto_perimetro(
+                              (SELECT script.fn_get_identita_soggetti_perimetro(
+                                          script.fn_identita_di_sessione('anagrafiche.soggetti_immagini.rls_soggetti_immagini_cliente'::text))),
+                              soggetto_id));
+
+              ALTER TABLE anagrafiche.soggetti_immagini ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_soggetti_immagini_operatore ON anagrafiche.soggetti_immagini IS
+                  'La sessione OPERATORE legge l''immagine di ogni soggetto: il soggetto e'' comune a tutte le aziende, e la sua immagine con lui. Sola lettura.';
+              COMMENT ON POLICY rls_soggetti_immagini_cliente ON anagrafiche.soggetti_immagini IS
+                  'La sessione CLIENTE legge l''immagine del proprio soggetto e quella dell''azienda che le concede l''accesso (script.fn_get_identita_soggetti_perimetro, calcolato una volta per istruzione). Sola lettura.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.soggetti_immagini DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_soggetti_immagini_cliente ON anagrafiche.soggetti_immagini;
+              DROP POLICY IF EXISTS rls_soggetti_immagini_operatore ON anagrafiche.soggetti_immagini;

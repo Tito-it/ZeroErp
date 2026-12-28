@@ -2012,7 +2012,11 @@ USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<poli
                mittente_soggetto_ruolo_id))
 ```
 
-⚠️ In tutte e due il perimetro `NULL` (o vuoto) vuol dire **nessuno**, non tutti.
+Una riga che porta il **soggetto** (uuid) e non il conto, come l'immagine del soggetto, ha per la veste `CLIENTE` la
+coppia `script.fn_get_identita_soggetti_perimetro` (il suo soggetto e quello della sua azienda) e
+`script.fn_scope_soggetto_perimetro`, nella stessa forma.
+
+⚠️ In tutte il perimetro `NULL` (o vuoto) vuol dire **nessuno**, non tutti.
 Pagine: [`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro),
 [`fn_scope_ba_perimetro`](/dbzero/script/funzioni/fn_scope_ba_perimetro),
 [`fn_resolve_controparte_ba_id`](/dbzero/script/funzioni/fn_resolve_controparte_ba_id),

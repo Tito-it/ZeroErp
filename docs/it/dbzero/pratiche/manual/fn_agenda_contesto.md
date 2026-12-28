@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `pratiche.fn_agenda_contesto`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -13,6 +13,7 @@
 >
 > * [pratiche.fn_agenda_voci](/dbzero/pratiche/funzioni/fn_agenda_voci) — le voci
 > * [pratiche.fn_agenda_conteggi](/dbzero/pratiche/funzioni/fn_agenda_conteggi) — i conteggi
+> * [pratiche.fn_agenda_eventi](/dbzero/pratiche/funzioni/fn_agenda_eventi) — gli eventi di un periodo
 > * [script.fn_guard_azione](/dbzero/script/funzioni/fn_guard_azione) — il rifiuto senza il permesso
 > * [script.fn_data_operativa](/dbzero/script/funzioni/fn_data_operativa) — che giorno è oggi
 >
@@ -25,7 +26,7 @@
 ### 🎯 Scopo Principale
 
 Raccoglie, una volta per lettura, ciò che l'agenda deve sapere di chi guarda: chi è, se può leggere le pratiche, che giorno è e
-quali soglie valgono. La leggono sia le voci sia i conteggi, quindi non possono partire da premesse diverse.
+quali soglie valgono. La leggono le voci, i conteggi e gli eventi, quindi non possono partire da premesse diverse.
 
 ---
 

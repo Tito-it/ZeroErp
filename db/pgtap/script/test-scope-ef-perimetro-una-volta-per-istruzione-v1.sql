@@ -128,7 +128,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(9);
 
 -- La funzione di scope col perimetro, in tutte le sue forme (vedi testata).
-CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|ruolo|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
+CREATE TEMP TABLE _re AS SELECT 'fn_scope_((note_|note_magazzino_)?ef|sr|ba|ruolo|soggetto|note_cliente|email_ambito|coda_lavori)_perimetro\('::text AS perimetro;
 
 -- ⚠️ Il DEBITO di controparte (test 6): le funzioni di scope che calcolano
 --   ancora il perimetro dell'identita' per riga, curate dai giri successivi
@@ -222,7 +222,7 @@ SELECT is(
                -- La catena di controparte (giro 2), salvo sulle tabelle con una
                --   policy nel debito dichiarato: li' e' ancora per riga, ed e' detto.
                --   Rev 2026-12-04: e quella del cliente sui conti (fn_get_identita_ba_perimetro).
-               OR (bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_identita_sr_perimetro\(|fn_get_identita_ba_perimetro\(|fn_veste_utilizzabile\(')
+               OR (bool_or(riga ~ 'Filter' AND riga ~ 'fn_get_identita_sr_perimetro\(|fn_get_identita_ba_perimetro\(|fn_get_identita_soggetti_perimetro\(|fn_veste_utilizzabile\(')
                    AND NOT EXISTS (SELECT 1 FROM _pol p, _debito_controparte d
                                     WHERE p.rel = tabella AND p.testo ~ (d.nome || '\(')))) x),
   '',

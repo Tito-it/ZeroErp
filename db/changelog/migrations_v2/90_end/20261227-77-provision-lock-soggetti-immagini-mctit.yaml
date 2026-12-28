@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO IL LUCCHETTO DI soggetto_id E LA CHIAVE CHE IL PADRE NON HA
+#   -> E_COLONNA_NON_MODIFICABILE, E_PADRE_INESISTENTE
+#   Brief: brief-db-be-fe-immagine-del-soggetto §3.1.
+#
+# La riga del registro e' in 80_data/sql/dbops/automation_lock_columns.csv. Si chiama il
+# runner, che converge: senza, su un database vivo il soggetto dell'immagine resterebbe
+# modificabile fino al giro serale delle automazioni.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261227-77-provision-lock-soggetti-immagini-mctit.yaml
+
+  - changeSet:
+      id: 20261227-77-provision-lock-soggetti-immagini
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Provisiona subito il lucchetto di anagrafiche.soggetti_immagini.soggetto_id.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM dbops.automation_lock_columns
+               WHERE enabled IS TRUE
+                 AND upper(btrim(exec_mode)) = 'AUTO'
+                 AND target_schema = 'anagrafiche' AND target_table = 'soggetti_immagini'
+                 AND column_name = 'soggetto_id'
+                 AND error_code = 'E_COLONNA_NON_MODIFICABILE';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['anagrafiche'], false);
+              SELECT dbops.fn_run_automations_padri_esistenti('AUTO', ARRAY['anagrafiche', 'config'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- I trigger li governa il registro: si spegne la riga di automation_lock_columns e si
+              -- rigira il runner. Qui non si tocca niente.
+              SELECT 1;

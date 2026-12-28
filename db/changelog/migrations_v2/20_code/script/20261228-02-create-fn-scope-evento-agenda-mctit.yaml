@@ -1,0 +1,95 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI LEGGE UN EVENTO DELL'AGENDA
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.2 (Q-AG-10, Q-AG-11, Q-AG-12 di Tid, 2026-12-28).
+#
+# Un evento di reparto lo legge il reparto dell'evento e chi sta sotto. Visto da chi guarda:
+# il reparto dell'evento e' il suo, o uno sopra il suo. E' il verso opposto della vista del
+# reparto dell'agenda, che scende.
+# Il SUPER_ADMIN non ha un ramo suo: un evento PERSONALE e' solo di chi l'ha creato.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261228-02-create-fn-scope-evento-agenda-mctit.yaml
+
+  - changeSet:
+      id: 20261228-02-create-fn-scope-evento-agenda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il reparto di un operatore con quelli sopra, e la funzione di scope degli eventi dell'agenda.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_uo_superiori_ids_for_user(
+                  p_auth_user_id integer)  -- django.auth_user.id: lo schema django non si ancora
+               RETURNS integer[]           -- config.unita_organizzative.id: un array non si ancora in firma
+               LANGUAGE sql
+               STABLE
+               COST 5000
+              AS $function$
+                  -- Scopo: il reparto di chi guarda e tutti quelli sopra, fino alla radice.
+                  -- UNION e non UNION ALL: un reparto gia' visto non torna, e un ciclo
+                  --   nell'albero si ferma.
+                  WITH RECURSIVE su AS (
+                      SELECT uo.id, uo.parent_id
+                        FROM config.unita_organizzative uo
+                       WHERE uo.id = script.fn_get_uo_id_for_user(p_auth_user_id)
+                      UNION
+                      SELECT uo.id, uo.parent_id
+                        FROM su
+                        JOIN config.unita_organizzative uo ON uo.id = su.parent_id
+                  )
+                  SELECT coalesce(array_agg(su.id), '{}'::integer[]) FROM su
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_uo_superiori_ids_for_user(integer) IS
+                  'Il reparto dell''operatore (script.fn_get_uo_id_for_user) e tutti quelli sopra di lui, fino alla radice dell''albero. Elenco vuoto, mai NULL, per chi non ha un reparto. Un ciclo nell''albero non la blocca. La legge la policy di pratiche.eventi_agenda, una volta per istruzione: un evento condiviso con un reparto lo leggono quel reparto e quelli sotto. STABLE, INVOKER, COST 5000.';
+
+              CREATE FUNCTION script.fn_scope_evento_agenda(
+                  p_proprietario_id        pratiche.eventi_agenda.proprietario_auth_user_id%TYPE,
+                  p_visibilita             pratiche.eventi_agenda.visibilita%TYPE,
+                  p_emittente_soggetto_ruolo_id pratiche.eventi_agenda.emittente_soggetto_ruolo_id%TYPE,
+                  p_unita_organizzativa_id pratiche.eventi_agenda.unita_organizzativa_id%TYPE,
+                  p_auth_user_id           pratiche.eventi_agenda.proprietario_auth_user_id%TYPE,
+                  p_uo_ids                 integer[],  -- i reparti di chi guarda: un array non si ancora in firma
+                  p_perimetro              bigint[])   -- le aziende di chi guarda, come ruoli: un array non si ancora in firma
+               RETURNS boolean
+               LANGUAGE sql
+               IMMUTABLE
+              AS $function$
+                  -- Scopo: chi guarda puo' leggere l'evento? Il proprietario sempre, con
+                  --   ogni azienda scelta; gli altri solo se e' di REPARTO, di un reparto
+                  --   loro o sopra il loro, e di un'azienda del loro perimetro. Mai NULL.
+                  SELECT coalesce(p_proprietario_id = p_auth_user_id, false)
+                      OR (coalesce(p_visibilita = 'REPARTO', false)
+                          AND coalesce(p_unita_organizzativa_id = ANY (p_uo_ids), false)
+                          AND script.fn_scope_ef_perimetro(p_perimetro, p_emittente_soggetto_ruolo_id))
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_evento_agenda(integer, text, bigint, integer, integer, integer[], bigint[]) IS
+                  'Funzione di scope della policy di pratiche.eventi_agenda. Passa chi ha creato l''evento, qualunque azienda abbia scelto; passa un altro se l''evento e'' REPARTO, il reparto dell''evento e'' fra i suoi (p_uo_ids: il suo e quelli sopra, script.fn_get_uo_superiori_ids_for_user) e l''azienda sta nel suo perimetro (script.fn_scope_ef_perimetro; azienda e perimetro come ruoli, script.fn_get_emittenti_scope_sr_ids). Il SUPER_ADMIN non ha un trattamento suo: un evento PERSONALE di un altro non lo legge. Non risponde mai NULL. Pura: chi guarda lo passa la policy, in sottoquery calcolate una volta per istruzione.';
+
+              -- Il COMMENT elenca chi la legge: si aggiunge chi nasce qui.
+              COMMENT ON FUNCTION script.fn_get_uo_id_for_user(integer) IS
+                  'L''unita organizzativa dell''operatore: quella della sua risorsa umana, se la veste OPERATORE dell''auth_user e'' utilizzabile (script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto attivo, rapporto in corso) e il rapporto e'' attivo e in corso alla data operativa. NULL per un auth_user senza veste OPERATORE utilizzabile, senza rapporto in corso o con un rapporto senza UO. La leggono le policy dell''ambito delle email (una volta per istruzione, poi la passano a script.fn_scope_email_ambito_perimetro), script.fn_scope_email_ambito, config.fn_email_destinatari_proposti e config.fn_email_bozza_da_documento; per l''agenda pratiche.fn_agenda_voci, script.fn_get_uo_superiori_ids_for_user e pratiche.fn_salva_evento_agenda.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_evento_agenda(integer, text, bigint, integer, integer, integer[], bigint[]);
+              DROP FUNCTION IF EXISTS script.fn_get_uo_superiori_ids_for_user(integer);
+              COMMENT ON FUNCTION script.fn_get_uo_id_for_user(integer) IS
+                  'L''unita organizzativa dell''operatore: quella della sua risorsa umana, se la veste OPERATORE dell''auth_user e'' utilizzabile (script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto attivo, rapporto in corso) e il rapporto e'' attivo e in corso alla data operativa. NULL per un auth_user senza veste OPERATORE utilizzabile, senza rapporto in corso o con un rapporto senza UO. La leggono le policy dell''ambito delle email (una volta per istruzione, poi la passano a script.fn_scope_email_ambito_perimetro), script.fn_scope_email_ambito, config.fn_email_destinatari_proposti e config.fn_email_bozza_da_documento.';
