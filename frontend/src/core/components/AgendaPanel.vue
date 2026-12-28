@@ -3,93 +3,44 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: l'agenda dell'operatore, in home. In testa quante cose sono scadute,
-//        scadono oggi o fra poco (gli avvisi al login); sotto le voci, una
-//        sezione per fascia, con le richieste all'amministratore dentro. Chi ne
-//        ha il permesso passa dal proprio lavoro a quello di tutto il reparto.
-// Note: voci, fasce, ordine e giorni li calcola il database
-//       (`pratiche.fn_agenda_voci`): qui nessun conto sulle date.
-//       I numeri vengono dai conteggi, che sono di tutto l'insieme, e non dalle
-//       righe lette, che sono una pagina.
-import { computed, onActivated, ref } from 'vue'
-import { useRouter } from 'vue-router'
+// Scopo: il contenuto dell'agenda, nel pannello laterale o nel suo drawer
+//        (`AgendaLaterale`). In testa quante cose sono scadute, scadono oggi o fra
+//        poco; poi la settimana; sotto, le risposte da leggere, le scadute e le
+//        voci del giorno scelto, oppure la sola fascia scelta fra i numeri.
+// Note: voci, fasce, ordine e giorni di ritardo li calcola il database
+//       (`pratiche.fn_agenda_voci`). Lo stato e le letture stanno nello store:
+//       qui si mostra.
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Badge from 'primevue/badge'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
-import AgendaVoce from './AgendaVoce.vue'
-import RichiestaAmministratoreVoce from './RichiestaAmministratoreVoce.vue'
+import AgendaElenco from './AgendaElenco.vue'
+import AgendaSettimana from './AgendaSettimana.vue'
 import RispostaAmministratoreDialog from './RispostaAmministratoreDialog.vue'
-import { getAgenda } from '../api/agenda'
-import { useApiHandler } from '../composables/useApiHandler'
-import { useFetchVersion } from '../composables/useFetchVersion'
+import { useRispostaRichiesta } from '../composables/useRispostaRichiesta'
 import { FASCIA_AGENDA, MANAGE_ICONS, STATUS_ICONS, VISTA_AGENDA } from '../constants'
+import { TETTO_AGENDA, useAgendaStore } from '../stores/agenda'
+import { severityFascia } from '../utils/agenda'
+import { displayGiornoEsteso } from '../utils/date'
+import { intlLocale } from '../i18n'
 import { useAuthStore } from '../../stores/auth'
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const { execute, loading } = useApiHandler()
-const versione = useFetchVersion()
+const store = useAgendaStore()
 
-// Quante voci si leggono; «Mostra altre» ne chiede una pagina in piu', fino al
-// tetto del backend.
-const PASSO = 25
-const TETTO = 200
+// Le fasce che restano in testa qualunque giorno si guardi.
+const FASCE_IN_TESTA = [FASCIA_AGENDA.RISPOSTA, FASCIA_AGENDA.SCADUTA]
 
-// Il colore dice l'urgenza; le altre fasce restano neutre.
-const SEVERITY_FASCIA = {
-  [FASCIA_AGENDA.RISPOSTA]: 'info',
-  [FASCIA_AGENDA.SCADUTA]: 'danger',
-  [FASCIA_AGENDA.OGGI]: 'warn',
-  [FASCIA_AGENDA.PRESTO]: 'info',
-}
-
-const agenda = ref(null)
-const vista = ref(VISTA_AGENDA.PERSONALE)
-const limite = ref(PASSO)
-// La finestra delle voci a video: se una lettura fallisce si torna a questa.
-let limiteLetto = PASSO
-const erroreLettura = ref(false)
-const espanso = ref(true)
-const rispostaVisibile = ref(false)
-const inRisposta = ref(null)
-
-// ⚠️ Una lettura fallita non svuota l'elenco: «non lo so» non e' «niente da
-//    fare». Resta cio' che c'era, con la sua vista e la sua finestra, e il
-//    pannello lo dice.
-async function carica() {
-  const mia = versione.tag()
-  const finestra = limite.value
-  const esito = await execute(
-    () => getAgenda({ vista: vista.value, limit: finestra, offset: 0 }), { silent: true })
-  if (!versione.isCurrent(mia)) return
-  erroreLettura.value = esito === null
-  if (esito === null) {
-    if (agenda.value) vista.value = agenda.value.vista
-    limite.value = limiteLetto
-    return
-  }
-  agenda.value = esito
-  limiteLetto = finestra
-}
-
-function cambiaVista(nuova) {
-  vista.value = nuova
-  limite.value = PASSO
-  carica()
-}
-
-function mostraAltre() {
-  limite.value = Math.min(limite.value + PASSO, TETTO)
-  carica()
-}
-
+const agenda = computed(() => store.agenda)
 const opzioniVista = computed(() => Object.values(VISTA_AGENDA)
   .map(value => ({ value, label: t(`core.agenda.viste.${value}`) })))
-
 const diReparto = computed(() => agenda.value?.vista === VISTA_AGENDA.REPARTO)
 
 // Scopo: il nome di una fascia; quelle con una soglia dicono la loro («Entro 5
@@ -100,176 +51,167 @@ function nomeFascia({ fascia, giorni }) {
 }
 
 const avvisi = computed(() => (agenda.value?.conteggi ?? [])
-  .filter(c => c.numero > 0 && c.fascia !== FASCIA_AGENDA.DA_PRENDERE)
-  .map(c => ({ ...c, nome: nomeFascia(c), severity: SEVERITY_FASCIA[c.fascia] ?? 'secondary' })))
+  .filter(c => c.fascia !== FASCIA_AGENDA.DA_PRENDERE && (c.numero > 0 || c.fascia === store.fascia))
+  .map(c => ({ ...c, nome: nomeFascia(c), severity: severityFascia(c.fascia) })))
 
-const daPrendere = computed(() =>
-  agenda.value?.conteggi.find(c => c.fascia === FASCIA_AGENDA.DA_PRENDERE)?.numero ?? 0)
+const daPrendere = computed(() => store.numeroDi(FASCIA_AGENDA.DA_PRENDERE))
 
 // «Le mie attivita'» mostra la coda solo a chi ha un emittente suo
-// (`PraticheHome`). Il SUPER_ADMIN non ce l'ha, nemmeno dopo averne scelto uno:
-// legge il numero, senza un rimando che non porterebbe a niente.
-const codaApribile = computed(() => !!auth.emittenteCorrente?.id)
+// (`PraticheHome`) o a chi ne ha scelto uno. Il SUPER_ADMIN su «Tutti gli
+// emittenti» legge il numero, senza un rimando che non porterebbe a niente.
+const codaApribile = computed(() => !!auth.emittenteScritturaId)
 
-// Le voci lette, sotto la loro fascia e nell'ordine in cui arrivano.
-const sezioni = computed(() => avvisi.value
+// ⚠️ `count` segue la fascia scelta: «agenda vuota» si dice solo senza.
+const vuota = computed(() => !store.fascia && agenda.value?.count === 0)
+
+// Le voci lette, nell'ordine in cui arrivano, sotto la loro fascia. Senza una
+// fascia scelta l'elenco parte da risposte e scadute, e qui si tengono quelle.
+const daMostrare = computed(() => avvisi.value
+  .filter(a => (store.fascia ? a.fascia === store.fascia : FASCE_IN_TESTA.includes(a.fascia))))
+const sezioni = computed(() => daMostrare.value
   .map(a => ({ ...a, voci: agenda.value.results.filter(v => v.fascia === a.fascia) }))
   .filter(s => s.voci.length > 0))
 
-const altre = computed(() => (agenda.value ? agenda.value.count - agenda.value.results.length : 0))
+// ⚠️ Si conta su `daMostrare`, non su `sezioni`: una fascia di cui non si e' letta
+//    ancora nessuna voce non ha una sezione, ma manca lo stesso.
+const altre = computed(() =>
+  daMostrare.value.reduce((n, a) => n + a.numero, 0)
+  - sezioni.value.reduce((n, s) => n + s.voci.length, 0))
 
-function rispondi(richiesta) {
-  inRisposta.value = richiesta
-  rispostaVisibile.value = true
+const nomeGiorno = computed(() => displayGiornoEsteso(store.giorno, intlLocale(locale.value)))
+const vociDelGiorno = computed(() => store.settimana.results.filter(v => v.data_scadenza === store.giorno))
+const settimanaTagliata = computed(() => store.settimana.count - store.settimana.results.length)
+
+const { rispondi, dialogRisposta } = useRispostaRichiesta()
+
+function apriCalendario() {
+  store.vaiNelCalendario({ giorno: store.giorno })
+  store.drawerVisibile = false
+  router.push({ name: 'agenda' })
 }
-
-// Chiuso il dialog si rilegge, qualunque sia l'esito: dopo un rifiuto («non e'
-// piu' aperta») la riga a video e' vecchia, e il messaggio dice di ricaricare.
-function onDialogRisposta(aperto) {
-  rispostaVisibile.value = aperto
-  if (!aperto) carica()
-}
-
-// La home vive sotto KeepAlive: si rilegge a ogni rientro (scatta anche al
-// primo montaggio).
-onActivated(carica)
 </script>
 
 <template>
-  <section v-if="agenda || erroreLettura" class="agenda-panel">
-    <div class="agenda-header">
-      <h3 class="agenda-title">
-        <i :class="MANAGE_ICONS.AGENDA" aria-hidden="true"></i>
-        <span>{{ t(diReparto ? 'core.agenda.titolo_reparto' : 'core.agenda.titolo') }}</span>
-        <Badge v-if="agenda" :value="agenda.count" severity="secondary" />
-      </h3>
+  <div class="agenda-panel">
+    <Message v-if="store.erroreLettura" severity="warn" :closable="false" size="small">
+      {{ t('core.agenda.errore_lettura') }}
+    </Message>
+
+    <template v-if="agenda">
       <SelectButton
-        v-if="agenda?.vista_reparto_disponibile || diReparto"
-        :model-value="vista"
+        v-if="agenda.vista_reparto_disponibile || diReparto"
+        :model-value="store.vista"
         :options="opzioniVista"
         option-label="label"
         option-value="value"
         :allow-empty="false"
-        :disabled="loading"
+        :disabled="store.loading"
         :aria-label="t('core.agenda.scegli_vista')"
         size="small"
-        @update:model-value="cambiaVista"
+        @update:model-value="store.cambiaVista"
       />
-      <Button
-        :icon="espanso ? MANAGE_ICONS.COLLAPSE : MANAGE_ICONS.EXPAND"
-        text
-        rounded
-        size="small"
-        :aria-label="espanso ? t('sessions.hide_list') : t('sessions.show_list')"
-        v-tooltip.left="espanso ? t('sessions.hide_list') : t('sessions.show_list')"
-        @click="espanso = !espanso"
-      />
-    </div>
 
-    <Message v-if="erroreLettura" severity="warn" :closable="false" size="small">
-      {{ t('core.agenda.errore_lettura') }}
-    </Message>
-
-    <!-- Gli avvisi restano anche a pannello chiuso: sono cio' che si guarda entrando. -->
-    <div v-if="avvisi.length > 0 || daPrendere > 0" class="agenda-avvisi">
-      <Tag
-        v-for="a in avvisi"
-        :key="a.fascia"
-        :value="`${a.nome}: ${a.numero}`"
-        :severity="a.severity"
-      />
-      <Button
-        v-if="daPrendere > 0 && codaApribile"
-        :label="t('core.agenda.da_prendere', { n: daPrendere }, daPrendere)"
-        :icon="MANAGE_ICONS.VAI_A"
-        text
-        size="small"
-        @click="router.push({ name: 'pratiche-home' })"
-      />
-      <small v-else-if="daPrendere > 0" class="app-text-muted">
-        {{ t('core.agenda.da_prendere', { n: daPrendere }, daPrendere) }}
-      </small>
-    </div>
-
-    <template v-if="espanso && agenda">
-      <div v-if="agenda.count === 0" class="app-empty-state">
-        <i :class="STATUS_ICONS.TUTTO_OK" aria-hidden="true"></i>
-        <span>{{ t(diReparto ? 'core.agenda.vuota_reparto' : 'core.agenda.vuota') }}</span>
+      <!-- Gli avvisi: ognuno apre l'elenco della sua fascia, e un secondo clic
+           torna al giorno. -->
+      <div v-if="avvisi.length > 0 || daPrendere > 0" class="agenda-avvisi">
+        <button
+          v-for="a in avvisi"
+          :key="a.fascia"
+          type="button"
+          class="agenda-avviso"
+          :class="{ scelto: a.fascia === store.fascia }"
+          :aria-pressed="a.fascia === store.fascia"
+          @click="store.scegliFascia(a.fascia)"
+        >
+          <Tag :value="`${a.nome}: ${a.numero}`" :severity="a.severity" />
+        </button>
+        <Button
+          v-if="daPrendere > 0 && codaApribile"
+          :label="t('core.agenda.da_prendere', { n: daPrendere }, daPrendere)"
+          :icon="MANAGE_ICONS.VAI_A"
+          text
+          size="small"
+          @click="router.push({ name: 'pratiche-home' })"
+        />
+        <small v-else-if="daPrendere > 0" class="app-text-muted">
+          {{ t('core.agenda.da_prendere', { n: daPrendere }, daPrendere) }}
+        </small>
       </div>
+
+      <AgendaSettimana />
+      <Button
+        v-if="route.name !== 'agenda'"
+        :label="t('core.agenda.calendario.apri')"
+        :icon="MANAGE_ICONS.AGENDA"
+        outlined
+        size="small"
+        @click="apriCalendario"
+      />
 
       <div v-for="s in sezioni" :key="s.fascia" class="agenda-sezione">
         <h4 class="agenda-sezione-titolo">
           {{ s.nome }} <Badge :value="s.numero" :severity="s.severity" />
         </h4>
-        <template v-for="voce in s.voci" :key="`${voce.tipo}:${voce.pratica_id}:${voce.flusso_id}`">
-          <RichiestaAmministratoreVoce
-            v-if="voce.richiesta"
-            :voce="voce"
-            @rispondi="rispondi"
-            @lavorata="carica"
-          />
-          <AgendaVoce
-            v-else
-            :voce="voce"
-            :con-assegnatario="diReparto"
-            :con-emittente="auth.perimetroMultiEmittente"
-          />
-        </template>
+        <AgendaElenco :voci="s.voci" :di-reparto="diReparto" @rispondi="rispondi" />
       </div>
 
       <Button
-        v-if="altre > 0 && limite < TETTO"
+        v-if="altre > 0 && store.limite < TETTO_AGENDA"
         :label="t('core.agenda.mostra_altre')"
         text
         size="small"
-        :loading="loading"
-        @click="mostraAltre"
+        :loading="store.loading"
+        @click="store.mostraAltre"
       />
       <small v-else-if="altre > 0" class="app-text-muted">
         {{ t('core.agenda.oltre_il_tetto', { n: altre }, altre) }}
       </small>
+
+      <div v-if="vuota" class="app-empty-state">
+        <i :class="STATUS_ICONS.TUTTO_OK" aria-hidden="true"></i>
+        <span>{{ t(diReparto ? 'core.agenda.vuota_reparto' : 'core.agenda.vuota') }}</span>
+      </div>
+      <div v-else-if="!store.fascia" class="agenda-sezione" :data-giorno="store.giorno">
+        <h4 class="agenda-sezione-titolo">{{ nomeGiorno }}</h4>
+        <AgendaElenco :voci="vociDelGiorno" :di-reparto="diReparto" @rispondi="rispondi" />
+        <small v-if="vociDelGiorno.length === 0" class="app-text-muted">
+          {{ t('core.agenda.giorno_vuoto') }}
+        </small>
+        <small v-if="settimanaTagliata > 0" class="app-text-muted">
+          {{ t('core.agenda.settimana_tagliata', { n: settimanaTagliata }, settimanaTagliata) }}
+        </small>
+      </div>
     </template>
 
-    <RispostaAmministratoreDialog
-      :visible="rispostaVisibile"
-      :richiesta="inRisposta"
-      @update:visible="onDialogRisposta"
-    />
-  </section>
+    <RispostaAmministratoreDialog v-bind="dialogRisposta" />
+  </div>
 </template>
 
 <style scoped>
 .agenda-panel {
-  width: 100%;
-  margin-bottom: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-
-.agenda-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.agenda-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  margin-right: auto;
-  font-size: var(--app-font-size-base);
-  font-weight: 600;
-  color: var(--app-text-color);
 }
 
 .agenda-avvisi {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.375rem;
+}
+
+.agenda-avviso {
+  padding: 0;
+  border: 0;
+  border-radius: var(--app-border-radius);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.agenda-avviso.scelto {
+  outline: 2px solid var(--app-card-hover-border);
 }
 
 .agenda-sezione {

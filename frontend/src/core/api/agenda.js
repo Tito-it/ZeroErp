@@ -4,7 +4,7 @@
 // Doc: JavaScript
 // Scopo: API dell'agenda dell'operatore
 //        (docs/it/backend/pratiche/manual/api_agenda.md).
-//        Sta in `core`: la legge la home.
+//        Sta in `core`: la legge il pannello laterale.
 // ------------------------------------------------------------
 import api from '../api'
 

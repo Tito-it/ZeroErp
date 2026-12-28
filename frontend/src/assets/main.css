@@ -1360,6 +1360,29 @@ a {
   background: var(--app-accent-hover-bg);
 }
 
+/* Un pulsante-icona coi suoi contatori: uno in alto e uno in basso, sopra
+ * l'icona. Era di AppTopbar; dal 2026-12-28 lo usa anche `AgendaPulsante`.
+ * Uso: <button class="app-accent-icon-btn app-contatore-btn"> con dentro
+ *      <Badge class="app-contatore-badge app-contatore-badge-alto" /> */
+.app-contatore-btn {
+  position: relative;
+}
+.app-contatore-badge.p-badge {
+  position: absolute;
+  font-size: 0.6rem;
+  min-width: 1rem;
+  height: 1rem;
+  line-height: 1rem;
+}
+.app-contatore-badge-alto {
+  top: -4px;
+  right: -6px;
+}
+.app-contatore-badge-basso {
+  bottom: -4px;
+  right: -6px;
+}
+
 /* Pulsante "Genera PDF" / azione PDF (motore documentale).
  * Colori via --app-btn-pdf-* in theme.css. Stesso aspetto del cestino
  * (rosso PDF) ma classe semantica distinta: usata dai pulsanti download PDF nelle toolbar/lista documenti generati.

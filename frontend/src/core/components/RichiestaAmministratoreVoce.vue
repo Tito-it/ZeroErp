@@ -22,7 +22,8 @@ import { azioniDaBersagli } from '../bersaglioGesto'
 import { useApiHandler } from '../composables/useApiHandler'
 import { useCambioEmittente } from '../composables/useCambioEmittente'
 import { useConfirmAction } from '../composables/useConfirmAction'
-import { MANAGE_ICONS, STATO_FLUSSO, STATO_PRATICA, TIPO_VOCE_AGENDA } from '../constants'
+import { useTabEvents } from '../composables/useTabEvents'
+import { MANAGE_ICONS, STATO_FLUSSO, STATO_PRATICA, TAB_ENTITIES, TIPO_VOCE_AGENDA } from '../constants'
 import { displayDate } from '../utils/date'
 import { labelOrCode } from '../utils/i18nLabel'
 import { useAuthStore } from '../../stores/auth'
@@ -31,24 +32,26 @@ const props = defineProps({
   // Una voce di `pratiche.fn_agenda_voci` con la colonna `richiesta` piena.
   voce: { type: Object, required: true },
 })
-// `lavorata`: un gesto e' finito, bene o male; l'elenco va riletto.
-const emit = defineEmits(['rispondi', 'lavorata'])
+const emit = defineEmits(['rispondi'])
 
 const { t, te } = useI18n()
 const auth = useAuthStore()
 const { confirmAction } = useConfirmAction()
 const { chiediCambio, inCorso: cambioInCorso } = useCambioEmittente()
 const { execute, loading } = useApiHandler()
+const { emitDataChanged } = useTabEvents()
 
 const riga = computed(() => props.voce.richiesta)
 const daChiudere = computed(() => props.voce.tipo === TIPO_VOCE_AGENDA.RICHIESTA_DA_CHIUDERE)
 const occupato = computed(() => loading.value || cambioInCorso.value)
 
-// Scopo: un gesto sulla richiesta. Si rilegge anche su un rifiuto: di solito
-//        vuol dire che qualcun altro l'ha gia' lavorata.
+// Scopo: un gesto sulla richiesta. La richiesta e' una pratica: l'annuncio fa
+//        rileggere pannello, calendario e lista delle pratiche. Anche su un
+//        rifiuto: di solito vuol dire che qualcun altro l'ha gia' lavorata.
 async function esegui(chiamata, successMessage) {
+  const { pratica_id } = riga.value
   await execute(chiamata, { successMessage })
-  emit('lavorata')
+  emitDataChanged(TAB_ENTITIES.PRATICA, pratica_id)
 }
 
 function nellaMiaAzienda() {

@@ -60,12 +60,11 @@ export const usePraticheStore = storeDellaScheda('pratiche', (id) => defineStore
   //    di nascita durava fino al primo caricamento (trovato il 18/09 sul
   //    picker delle rate; frontend-standards §Dialog con una lista dentro).
   const lista = useListaStoreCore({
-    // Refactor operatore-emittenti: usa emittenteCorrente (1-a-1
-    // dell'operatore), la sede unica della lettura del blocco `emittente`
-    // del profilo, e non lo rilegge qui.
+    // L'azienda su cui la sessione lavora (`emittenteScritturaId`): quella
+    // dell'operatore, o quella scelta dal SUPER_ADMIN (Q-AG-9, Tid 2026-12-28).
     // E' contesto, non un filtro: per questo sta nella `fetchPage` e non nei
     // `filterDefaults`.
-    fetchPage: (params) => listPratiche({ ...params, emittente_fiscale_id: auth.emittenteCorrente?.id }),
+    fetchPage: (params) => listPratiche({ ...params, emittente_fiscale_id: auth.emittenteScritturaId }),
     startsEmpty: false,
     ricercaCorta: 'ignora',
     misura: USO_MISURA.COMPATTA,
@@ -97,10 +96,11 @@ export const usePraticheStore = storeDellaScheda('pratiche', (id) => defineStore
   })
   const { fetchList: fetchListBase, svuota } = lista
 
-  // Senza emittente corrente non c'e' perimetro: lista vuota, nessuna chiamata.
+  // Senza un'azienda (il SUPER_ADMIN su «Tutti gli emittenti») non c'e'
+  // perimetro: lista vuota, nessuna chiamata.
   // E' stato del chiamante, non un filtro — resta fuori dal BB.
   async function fetchList(opzioni) {
-    if (!auth.emittenteCorrente?.id) {
+    if (!auth.emittenteScritturaId) {
       // `svuota` del BB, non un clear a mano: invalida anche le fetch in volo
       // (una risposta partita con l'emittente ancora impostato non deve
       // ripopolare la lista appena azzerata).
@@ -116,12 +116,11 @@ export const usePraticheStore = storeDellaScheda('pratiche', (id) => defineStore
     return res.data.data
   }
 
-  // Scopo: Crea nuova pratica. emittente_fiscale_id viene dall'identita
-  // 1-a-1 dell'operatore corrente (refactor operatore-emittenti); per
-  // admin globali e' null e la creazione rimane bloccata lato backend.
+  // Scopo: Crea nuova pratica, dell'azienda su cui la sessione lavora. Senza
+  // un'azienda scelta «Nuova pratica» e' spento (perimetro della lista), e il
+  // backend rifiuta.
   async function create(payload) {
-    const emittenteId = auth.emittenteCorrente?.id
-    const res = await createPratica({ ...payload, emittente_fiscale_id: emittenteId })
+    const res = await createPratica({ ...payload, emittente_fiscale_id: auth.emittenteScritturaId })
     emitDataChanged(TAB_ENTITIES.PRATICA, res.data.data.id)
     return res.data.data
   }
@@ -178,12 +177,11 @@ export const usePraticheStore = storeDellaScheda('pratiche', (id) => defineStore
   const codaLoading = ref(false)
 
   // Scopo: Carica coda lavoro dell'operatore corrente su tre livelli.
-  // Usa emittenteCorrente (1-a-1) per coerenza col refactor.
   // Dedup in-flight: home e dashboard la chiamano entrambe all'attivazione
   // (KeepAlive) — se una fetch e' gia' in corso la seconda non riparte.
   async function loadCodaLavoro() {
     if (codaLoading.value) return
-    const emittenteId = auth.emittenteCorrente?.id
+    const emittenteId = auth.emittenteScritturaId
     if (!emittenteId) { codaLavoro.value = []; return }
     codaLoading.value = true
     try {

@@ -21,7 +21,10 @@ export const STORAGE_KEYS = {
   // Stato espanso/collassato del pannello "I tuoi preferiti" in HomeView.
   // User-scoped: l'utente ritrova la sua scelta a logout/login successivi.
   // Default fallback: collassato (coerente col pattern SessioniAttivePanel).
-  FAVORITES_EXPANDED: 'favorites_expanded'
+  FAVORITES_EXPANDED: 'favorites_expanded',
+  // Il pannello laterale dell'agenda, aperto o chiuso: in home, nelle altre
+  // pagine e nel calendario (JSON `{ home, altrove, calendario }`). User-scoped (`core/stores/agenda.js`).
+  AGENDA_APERTA: 'agenda_aperta'
 }
 
 // Le chiavi dove i token stavano fino al 2026-09-28. Un browser che le ha

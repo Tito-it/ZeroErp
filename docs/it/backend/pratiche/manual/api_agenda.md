@@ -2,7 +2,7 @@
 
 ## Scopo
 
-Dà alla home l'agenda di chi è collegato, o del suo reparto, coi numeri per fascia che fanno da avvisi al login.
+Dà al pannello dell'agenda le voci di chi è collegato, o del suo reparto, coi numeri per fascia che fanno da avvisi al login.
 Il modello è nella guida [Gestione pratiche](/guide/gestione-pratiche), «L'agenda dell'operatore».
 
 Che cosa è una voce, in quale fascia cade, in che ordine e chi può vedere il reparto li decide il database. Il backend valida la
@@ -20,7 +20,10 @@ L'utente e l'azienda sono quelli della sessione: non sono parametri.
 ### `GET /api/v1/pratiche/agenda/`
 
 - `vista`: `PERSONALE` (se assente) o `REPARTO`, coi sotto-reparti.
-- `limit` (default 25, massimo 200), `offset`: la finestra sulle voci. I conteggi sono sempre di tutto l'insieme.
+- `fascia`: solo le voci di quella fascia, una di quelle di `conteggi` (non `DA_PRENDERE`).
+- `dal`, `al` (`YYYY-MM-DD`, insieme): solo il lavoro che scade in quei giorni, estremi compresi. Le fasce `RISPOSTA`, `IN_ATTESA` e
+  `SOSPESA` restano fuori anche se hanno una data: chi guarda non ha un lavoro da fare quel giorno.
+- `limit` (default 25, massimo 200), `offset`: la finestra sulle voci. I conteggi sono sempre di tutta la vista, qualunque filtro ci sia.
 
 ```json
 {
@@ -53,7 +56,8 @@ I gesti sulle richieste sono in [api_richieste_amministratore](api_richieste_amm
 | Codice | Status | Quando |
 |---|---|---|
 | `E_PRATICA_VALIDATION` | 400 | `vista` diversa dalle due ammesse |
-| `E_VALIDATION_INPUT` | 400 | `limit` fuori da 1..200, `offset` negativo, oppure `page`/`page_size` |
+| `E_PRATICA_VALIDATION` | 400 | `fascia` ignota; `dal` senza `al` o viceversa; `dal` dopo `al` |
+| `E_VALIDATION_INPUT` | 400 | `dal` o `al` non è una data; `limit` fuori da 1..200, `offset` negativo, oppure `page`/`page_size` |
 | `E_PERMESSO_NEGATO` | 403 | `vista=REPARTO` senza l'azione `vedi_agenda_reparto` |
 
 ## Dipendenze DB

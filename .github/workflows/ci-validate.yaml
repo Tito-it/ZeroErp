@@ -866,11 +866,15 @@ jobs:
       #   quello aziendale differiscono solo fra le 22 e le 24 UTC, e un errore
       #   di fuso nel backend sarebbe rosso quasi mai — com'e' nato il brief.
       #   Qui il parametro si sposta su un fuso il cui giorno ADESSO differisce
-      #   da quello UTC: Kiritimati (+14) dalle 10 UTC in poi, Pago Pago (−11)
-      #   prima — uno dei due differisce sempre, e la scelta lascia almeno
-      #   un'ora di margine alla suite. Stessa idea di `scripts/testpgtap.sh`,
-      #   che sceglie la SESSIONE ostile al parametro; qui la sessione e' fissa e
-      #   si sceglie il parametro.
+      #   da quello UTC: Kiritimati (+14), dalle 10 UTC in poi. Stessa idea di
+      #   `scripts/testpgtap.sh`, che sceglie la SESSIONE ostile al parametro;
+      #   qui la sessione e' fissa e si sceglie il parametro.
+      #   ⛔ Prima delle 10 UTC resta il fuso del seed (Tid, 2026-12-28). Fino ad
+      #   allora si usava Pago Pago (−11), dove l'azienda torna a IERI: il
+      #   migrate ha appena scritto i dati «da oggi» a Roma, e diventavano
+      #   futuri (template standard: rossi il 2026-11-14 e il 2026-12-28). In
+      #   produzione il giorno aziendale non torna indietro. In quella fascia il
+      #   presidio non c'e': c'e' in ogni giro dalle 10 UTC in poi.
       #   ⚠️ Solo per questo passo: il passo dopo rimette il valore di prima,
       #   cosi' la suite pgTAP gira sul seed com'e'. Il backend legge il fuso
       #   all'avvio del processo dei test (`ZeroErpTestRunner`), quindi deve
@@ -886,15 +890,20 @@ jobs:
           prima=$(psql --no-psqlrc -X -A -t -h localhost -p 5432 -U postgres -d zeroerp -v ON_ERROR_STOP=1 -c \
             "SELECT default_value FROM config.parameters WHERE code = 'SYSTEM_FUSO_ORARIO'")
           echo "FUSO_AZIENDALE_SEED=$prima" >> "$GITHUB_ENV"
-          ostile=$(psql --no-psqlrc -X -A -t -h localhost -p 5432 -U postgres -d zeroerp -v ON_ERROR_STOP=1 -c \
-            "SELECT CASE WHEN (now() AT TIME ZONE 'Pacific/Kiritimati')::date <> (now() AT TIME ZONE 'UTC')::date
-                         THEN 'Pacific/Kiritimati' ELSE 'Pacific/Pago_Pago' END")
+          kiritimati_altro_giorno=$(psql --no-psqlrc -X -A -t -h localhost -p 5432 -U postgres -d zeroerp -v ON_ERROR_STOP=1 -c \
+            "SELECT (now() AT TIME ZONE 'Pacific/Kiritimati')::date <> (now() AT TIME ZONE 'UTC')::date")
+          if [[ "$kiritimati_altro_giorno" == "t" ]]; then
+            fuso="Pacific/Kiritimati"
+          else
+            fuso="$prima"
+            echo "::notice::Prima delle 10 UTC il fuso ostile non si applica: i test Django girano nel fuso del seed ($prima)."
+          fi
           # ⚠️ Da stdin e non con `-c`: psql sostituisce `:'fuso'` solo li'.
           psql --no-psqlrc -X -h localhost -p 5432 -U postgres -d zeroerp -v ON_ERROR_STOP=1 \
-            -v fuso="$ostile" <<'SQL'
+            -v fuso="$fuso" <<'SQL'
           UPDATE config.parameters SET default_value = :'fuso' WHERE code = 'SYSTEM_FUSO_ORARIO';
           SQL
-          echo "fuso aziendale per i test Django: $ostile (seed: $prima, adesso UTC: $(date -u +%H:%M))"
+          echo "fuso aziendale per i test Django: $fuso (seed: $prima, adesso UTC: $(date -u +%H:%M))"
 
       - name: Django tests
         working-directory: ./backend

@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -981,7 +981,7 @@ senza, quelle delle altre gli resterebbero invisibili. L'eccezione e' della sola
 rispondere passa all'azienda della richiesta.
 
 **Il rifiuto dice su quale oggetto e' avvenuto**, quando lo conosce: e' l'oggetto che l'operatore sta modificando, e da li'
-parte la richiesta: il messaggio d'errore offre «Chiedi all'amministratore», e la risposta arriva nella home. Non e' mai
+parte la richiesta: il messaggio d'errore offre «Chiedi all'amministratore», e la risposta arriva nella sua agenda. Non e' mai
 quello dell'altra azienda. Per chiedere non serve l'area `pratiche`.
 
 **Se il motivo e' anche nella propria azienda**, chi agisce lo legge per intero, ma solo per la parte che vede.

@@ -24,6 +24,9 @@
   /* ===== Sidebar ===== */
   --app-sidebar-width: 220px;
   --app-sidebar-width-collapsed: 60px;
+  /* L'agenda a destra (`AgendaLaterale`), aperta e chiusa a striscia. */
+  --app-agenda-width: 340px;
+  --app-agenda-width-collapsed: 44px;
   --app-sidebar-bg: var(--p-surface-900);
   --app-sidebar-border: var(--p-surface-700);
   --app-sidebar-item-color: var(--p-text-muted-color);

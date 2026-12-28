@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import Tag from 'primevue/tag'
 import { FASCIA_AGENDA, MANAGE_ICONS, TIPO_VOCE_AGENDA } from '../constants'
+import { rottaVoce, titoloVoce } from '../utils/agenda'
 import { displayDate } from '../utils/date'
 import { prioritaPraticaSeverity, statoFlussoSeverity, statoPraticaSeverity } from '../utils/severity'
 
@@ -26,8 +27,7 @@ const props = defineProps({
 const { t } = useI18n()
 const router = useRouter()
 
-const titolo = computed(() =>
-  props.voce.flusso_descrizione || props.voce.pratica_descrizione || props.voce.tipo_prestazione_descrizione)
+const titolo = computed(() => titoloVoce(props.voce))
 
 // Di che pratica si parla, senza ripetere il titolo.
 const contesto = computed(() => [
@@ -51,14 +51,7 @@ const statoSeverity = computed(() => (
   props.voce.tipo === TIPO_VOCE_AGENDA.PRATICA ? statoPraticaSeverity : statoFlussoSeverity
 )(props.voce.stato_codice_interno))
 
-// Lo stesso link della coda di lavoro (`PraticheHome`).
-function apri() {
-  const { flusso_id, pratica_id } = props.voce
-  router.push({
-    name: 'pratiche-gestione',
-    query: flusso_id ? { pratica_id, flusso_id } : { pratica_id },
-  })
-}
+const apri = () => router.push(rottaVoce(props.voce))
 </script>
 
 <template>

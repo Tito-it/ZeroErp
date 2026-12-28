@@ -12,8 +12,11 @@ Indice test:
  2. test_la_vista_del_reparto_passa_al_database
  3. test_una_vista_ignota_e_un_400
  4. test_il_reparto_si_offre_con_azione_e_reparto
+ 5. test_la_fascia_e_i_giorni_passano_al_repository
+ 6. test_un_filtro_che_non_si_capisce_e_un_400
 """
 
+from datetime import date
 from unittest.mock import patch
 
 from apps.core.services.permissions_resolver import PermissionResolver
@@ -59,7 +62,8 @@ class AgendaApiTests(JwtMockedApiTest):
             "count": 1,
             "results": [{"tipo": "ATTIVITA"}],
         })
-        self.repo.list_voci.assert_called_once_with("PERSONALE", limit=5, offset=0)
+        self.repo.list_voci.assert_called_once_with(
+            "PERSONALE", limit=5, offset=0, fascia=None, dal=None, al=None)
 
     def test_la_vista_del_reparto_passa_al_database(self):
         self.assertEqual(self.client.get(_URL + "?vista=reparto").status_code, 200)
@@ -79,3 +83,20 @@ class AgendaApiTests(JwtMockedApiTest):
                 self.repo.ha_reparto.return_value = reparto
                 dati = self.client.get(_URL).json()["data"]
                 self.assertIs(dati["vista_reparto_disponibile"], azione and reparto)
+
+    def test_la_fascia_e_i_giorni_passano_al_repository(self):
+        resp = self.client.get(_URL + "?fascia=scaduta&dal=2026-12-28&al=2027-01-03")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.repo.list_voci.assert_called_once_with(
+            "PERSONALE", limit=25, offset=0, fascia="SCADUTA",
+            dal=date(2026, 12, 28), al=date(2027, 1, 3))
+        # I conteggi restano di tutta la vista.
+        self.repo.list_conteggi.assert_called_once_with("PERSONALE")
+
+    def test_un_filtro_che_non_si_capisce_e_un_400(self):
+        for query in ("fascia=IERI", "dal=2026-12-28", "al=2026-12-28",
+                      "dal=2027-01-03&al=2026-12-28", "dal=28/12/2026&al=2027-01-03"):
+            with self.subTest(query=query):
+                resp = self.client.get(f"{_URL}?{query}")
+                self.assertEqual(resp.status_code, 400, resp.content)
+        self.repo.list_voci.assert_not_called()

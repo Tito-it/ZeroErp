@@ -438,6 +438,7 @@ export const STATO_FLUSSO = {
 // Agenda dell'operatore (`pratiche.fn_agenda_voci`): le viste, i tipi di voce che
 // il frontend distingue, le fasce coi conteggi (`pratiche.fn_agenda_conteggi`).
 export const VISTA_AGENDA = Object.freeze({ PERSONALE: 'PERSONALE', REPARTO: 'REPARTO' })
+export const MODO_CALENDARIO = Object.freeze({ GIORNO: 'GIORNO', SETTIMANA: 'SETTIMANA', MESE: 'MESE' })
 export const TIPO_VOCE_AGENDA = Object.freeze({
   PRATICA: 'PRATICA',
   RICHIESTA_DA_CHIUDERE: 'RICHIESTA_DA_CHIUDERE',
@@ -447,6 +448,7 @@ export const FASCIA_AGENDA = Object.freeze({
   SCADUTA: 'SCADUTA',
   OGGI: 'OGGI',
   PRESTO: 'PRESTO',
+  SENZA_DATA: 'SENZA_DATA',
   DA_PRENDERE: 'DA_PRENDERE',
 })
 
