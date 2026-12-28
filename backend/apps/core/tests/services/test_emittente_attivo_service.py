@@ -250,10 +250,12 @@ class DatiEmittenteAttivoTests(SimpleTestCase):
         repo = _repo(voci=[{
             "emittente_fiscale_id": 44, "codice": "E44",
             "ragione_sociale": "Rossi Srl", "soggetto_ruolo_id": 910,
+            "immagine_sha256": "a" * 64,
         }])
         d = EmittenteAttivoService(repo).descrivi(_UTENTE, 44)
         self.assertEqual(d["ragione_sociale"], "Rossi Srl")
         self.assertEqual(d["soggetto_ruolo_id"], 910)
+        self.assertEqual(d["immagine_sha256"], "a" * 64)
         repo.list_selezionabili.assert_called_once_with(_UTENTE, solo_id=44)
 
     # 18. In modalita' globale non c'e' un emittente su cui scrivere: le

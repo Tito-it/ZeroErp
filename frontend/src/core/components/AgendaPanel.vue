@@ -6,7 +6,8 @@
 // Scopo: il contenuto dell'agenda, nel pannello laterale o nel suo drawer
 //        (`AgendaLaterale`). In testa quante cose sono scadute, scadono oggi o fra
 //        poco; poi la settimana; sotto, le risposte da leggere, le scadute e le
-//        voci del giorno scelto, oppure la sola fascia scelta fra i numeri.
+//        voci del giorno scelto, coi suoi eventi, oppure la sola fascia scelta fra
+//        i numeri.
 // Note: voci, fasce, ordine e giorni di ritardo li calcola il database
 //       (`pratiche.fn_agenda_voci`). Lo stato e le letture stanno nello store:
 //       qui si mostra.
@@ -20,11 +21,13 @@ import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import AgendaElenco from './AgendaElenco.vue'
 import AgendaSettimana from './AgendaSettimana.vue'
+import EventoAgendaDialog from './EventoAgendaDialog.vue'
 import RispostaAmministratoreDialog from './RispostaAmministratoreDialog.vue'
+import { useEventoAgenda } from '../composables/useEventoAgenda'
 import { useRispostaRichiesta } from '../composables/useRispostaRichiesta'
 import { FASCIA_AGENDA, MANAGE_ICONS, STATUS_ICONS, VISTA_AGENDA } from '../constants'
 import { TETTO_AGENDA, useAgendaStore } from '../stores/agenda'
-import { severityFascia } from '../utils/agenda'
+import { eventiDelGiorno, severityFascia } from '../utils/agenda'
 import { displayGiornoEsteso } from '../utils/date'
 import { intlLocale } from '../i18n'
 import { useAuthStore } from '../../stores/auth'
@@ -62,7 +65,8 @@ const daPrendere = computed(() => store.numeroDi(FASCIA_AGENDA.DA_PRENDERE))
 const codaApribile = computed(() => !!auth.emittenteScritturaId)
 
 // ⚠️ `count` segue la fascia scelta: «agenda vuota» si dice solo senza.
-const vuota = computed(() => !store.fascia && agenda.value?.count === 0)
+// Un evento del giorno si vede anche con l'agenda vuota di lavoro.
+const vuota = computed(() => !store.fascia && agenda.value?.count === 0 && eventi.value.length === 0)
 
 // Le voci lette, nell'ordine in cui arrivano, sotto la loro fascia. Senza una
 // fascia scelta l'elenco parte da risposte e scadute, e qui si tengono quelle.
@@ -80,9 +84,11 @@ const altre = computed(() =>
 
 const nomeGiorno = computed(() => displayGiornoEsteso(store.giorno, intlLocale(locale.value)))
 const vociDelGiorno = computed(() => store.settimana.results.filter(v => v.data_scadenza === store.giorno))
+const eventi = computed(() => eventiDelGiorno(store.eventi, store.giorno))
 const settimanaTagliata = computed(() => store.settimana.count - store.settimana.results.length)
 
 const { rispondi, dialogRisposta } = useRispostaRichiesta()
+const { nuovo, modifica, dialogEvento } = useEventoAgenda()
 
 function apriCalendario() {
   store.vaiNelCalendario({ giorno: store.giorno })
@@ -139,14 +145,23 @@ function apriCalendario() {
       </div>
 
       <AgendaSettimana />
-      <Button
-        v-if="route.name !== 'agenda'"
-        :label="t('core.agenda.calendario.apri')"
-        :icon="MANAGE_ICONS.AGENDA"
-        outlined
-        size="small"
-        @click="apriCalendario"
-      />
+      <div class="agenda-gesti">
+        <Button
+          v-if="route.name !== 'agenda'"
+          :label="t('core.agenda.calendario.apri')"
+          :icon="MANAGE_ICONS.AGENDA"
+          outlined
+          size="small"
+          @click="apriCalendario"
+        />
+        <Button
+          :label="t('core.agenda.evento.nuovo')"
+          :icon="MANAGE_ICONS.ADD"
+          outlined
+          size="small"
+          @click="nuovo(store.giorno)"
+        />
+      </div>
 
       <div v-for="s in sezioni" :key="s.fascia" class="agenda-sezione">
         <h4 class="agenda-sezione-titolo">
@@ -173,7 +188,13 @@ function apriCalendario() {
       </div>
       <div v-else-if="!store.fascia" class="agenda-sezione" :data-giorno="store.giorno">
         <h4 class="agenda-sezione-titolo">{{ nomeGiorno }}</h4>
-        <AgendaElenco :voci="vociDelGiorno" :di-reparto="diReparto" @rispondi="rispondi" />
+        <AgendaElenco
+          :voci="vociDelGiorno"
+          :eventi="eventi"
+          :di-reparto="diReparto"
+          @rispondi="rispondi"
+          @modifica-evento="modifica"
+        />
         <small v-if="vociDelGiorno.length === 0" class="app-text-muted">
           {{ t('core.agenda.giorno_vuoto') }}
         </small>
@@ -184,6 +205,7 @@ function apriCalendario() {
     </template>
 
     <RispostaAmministratoreDialog v-bind="dialogRisposta" />
+    <EventoAgendaDialog v-bind="dialogEvento" />
   </div>
 </template>
 
@@ -199,6 +221,16 @@ function apriCalendario() {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.375rem;
+}
+
+.agenda-gesti {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.agenda-gesti > * {
+  flex: 1 1 auto;
 }
 
 .agenda-avviso {

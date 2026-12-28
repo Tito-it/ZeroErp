@@ -20,6 +20,7 @@ from apps.core.services.error_policies import ErrorPolicyRegistry
 from apps.core.services.non_editable_fields_helper import compute_non_editable_fields
 from apps.anagrafiche.db.conti_bancari_repository import ContiBancariRepository
 from apps.anagrafiche.db.indirizzi_repository import IndirizziRepository
+from apps.anagrafiche.db.soggetti_immagini_repository import SoggettiImmaginiRepository
 from apps.anagrafiche.db.soggetti_repository import (
     CAMPI_PAYLOAD_SOGGETTO,
     CONTATTO_UPDATE_COLS,
@@ -213,6 +214,7 @@ class SoggettiService:
         self._ind = IndirizziRepository()
         self._conti = ContiBancariRepository()
         self._titoli_iva = TitoliIvaRepository()
+        self._immagini = SoggettiImmaginiRepository()
 
     # =================================================================
     # Lista e dettaglio
@@ -295,6 +297,11 @@ class SoggettiService:
         soggetto.update(self._capability_correzione_id_fiscale(soggetto_id))
         soggetto.update(_terna_primo_motivo(
             "can_verifica_soggetto", self._repo.check_verifica_soggetto(soggetto_id)))
+        # L'immagine (logo o foto): l'impronta, None se non c'e', e se chi legge
+        # la puo' cambiare, dalla check che i verbi sollevano.
+        soggetto["immagine_sha256"] = (self._immagini.get(soggetto_id) or {}).get("sha256")
+        soggetto.update(_terna_primo_motivo(
+            "can_modifica_immagine", self._immagini.check_modificabile(soggetto_id)))
         return soggetto
 
     # Scopo: La terna dell'azione «Elimina i dati societari» (famiglia 1 di

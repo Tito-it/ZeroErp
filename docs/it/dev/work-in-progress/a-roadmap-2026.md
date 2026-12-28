@@ -76,7 +76,7 @@ prendere impegni.
 - [ ] L'agenda dell'operatore a fasce e gli avvisi al login, nello stesso pannello in home:
   [brief-db-agenda-operatore-e-avvisi](brief-db-agenda-operatore-e-avvisi.md)
 
-- [ ] L'agenda a destra in ogni pagina, il calendario completo e gli eventi dell'operatore (aggiunti da Tid il 2026-12-28, stesso brief, §9)
+- [x] L'agenda a destra in ogni pagina, il calendario completo e gli eventi dell'operatore (aggiunti da Tid il 2026-12-28, stesso brief, §9 e §10): scritti il 2026-12-29, da collaudare a video
 
 **Ci si ferma qui.** Dell'agenda del reparto entra la sola consultazione (Tid, 2026-12-27). Rinvii, sospensione con
 riattivazione, gli altri compiti del responsabile, la vista della direzione,

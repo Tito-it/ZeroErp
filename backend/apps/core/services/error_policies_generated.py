@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1506, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1509, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -1098,6 +1098,10 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_EVENT_LOG_ENTITY_TYPE_IGNOTO": "TECNICO",
     # vendite.trgfn_event_log_deriva_scope: l'entita' citata dall'evento non esiste, · quindi non c'e' modo di dire DI CHI sia la riga e il giornale la rifiuta. · TECNICO e non DATO_ERRATO: nessuna persona compila entity_type/entity_id in · un form, li mette il codice che scrive il diario — solo un chiamante rotto · ci arriva. ⚠️ E' l'UNICO caso in cui il diario rifiuta: un emittente · disattivato o un documento annullato si registrano lo stesso (D-12).
     "E_EVENT_LOG_SCOPE_NON_RISOLTO": "TECNICO",
+    # I tre verbi degli eventi dell'agenda (pratiche.fn_salva_evento_agenda, fn_salta_data_evento_agenda, fn_elimina_evento_agenda): l'evento non c'è, o è di un altro operatore. Senza valori. Nasce il 2026-12-28 (brief-db-agenda-operatore-e-avvisi, §10.3).
+    "E_EVENTO_AGENDA_NOT_FOUND": "NON_TROVATO",
+    # pratiche.fn_salva_evento_agenda: chi condivide un evento col suo reparto non ne ha uno. Senza valori. Campo visibilita. Nasce il 2026-12-28 (brief-db-agenda-operatore-e-avvisi, §10.3).
+    "E_EVENTO_AGENDA_SENZA_REPARTO": "DATO_ERRATO",
     # Lo solleva il trigger del DELETE di documenti.documenti_generati_eventi, sul building block script.trgfn_prevent_modification_generic.
     "E_EVENTO_DOCUMENTO_DELETE_VIETATA": "CONFLITTO_STATO",
     # Lo solleva il trigger dell'UPDATE di documenti.documenti_generati_eventi, sul building block script.trgfn_prevent_modification_generic.
@@ -2295,6 +2299,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SOGGETTO_ID_FISCALE_GERARCHIA_CONTI": "CONFLITTO_STATO",
     # anagrafiche.trgfn_soggetti_guard_id_fiscale_immutabile: cambio o svuotamento di codice_fiscale / partita_iva gia' scritti, o cambio di stato_id, che la regola anagrafiche.fn_id_fiscale_bloccato rifiuta: chi agisce non e' SUPER_ADMIN e non ha il livello TUTTO sul soggetto (dentro la finestra di correzione), oppure svuota un valore scritto, che resta del SUPER_ADMIN. Quando a bloccare e' la finestra chiusa parla il suo motivo (E_SOGGETTO_ID_FISCALE_DOCUMENTO_FISCALE, _ALTRA_AZIENDA, _GERARCHIA_CONTI). Campo = la colonna. La stessa regola spegne i tre campi nel form (dbops.lock_columns_conditional). Brief: brief-db-accessi-area-clienti §5.15 (L4).
     "E_SOGGETTO_ID_FISCALE_IMMUTABILE": "CONFLITTO_STATO",
+    # anagrafiche.fn_imposta_immagine_soggetto: il tipo MIME del file non è fra quelli di config.soggetti_immagini_formati. VALORI: il nome del file, il formato. Campo mime_type. Nasce il 2026-12-28 (brief-db-be-fe-immagine-del-soggetto, §3.2).
+    "E_SOGGETTO_IMMAGINE_FORMATO_NON_AMMESSO": "DATO_ERRATO",
     # Un soggetto ha sempre almeno un contatto, di qualunque contesto (soggetto, ruolo, istanza), anche senza recapiti. Lo sollevano due guard al COMMIT: anagrafiche.trgfn_soggetti_guard_soggetto_contatti, sulla nascita del soggetto, e anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti, sul contatto che se ne va (cancellato, o passato a un altro soggetto); la cascata della cancellazione del soggetto non si giudica. Nessun campo: la regola e' sulle righe; il soggetto e' nel contesto (soggetto_id) e nel bersaglio SOGGETTO (script.fn_bersaglio_di_riga), perche' l'operatore apre il soggetto e ne corregge i contatti. Brief: brief-db-spegnimento-del-soggetto (D-SP-2); il bersaglio brief-db-accessi-area-clienti-residui (D-RS-3).
     "E_SOGGETTO_NO_CONTATTI": "DATO_ERRATO",
     "E_SOGGETTO_NOT_FOUND": "NON_TROVATO",

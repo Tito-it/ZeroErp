@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 28 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -491,7 +491,7 @@ dominio per portale e shop, che le useranno, non ci sono ancora (§12).
 `/api/v1/<dominio>/`, e sono le permission a chiudergliele. Sulle rotte con un'area lo fa il livello, che per
 una veste non `OPERATORE` è `BLOCCATO` ovunque (§7.3, il profilo). Sulle rotte senza area
 (`skip_area_check`) lo fa la veste: lo skip vale per la sola veste `OPERATORE`, e le rotte su sé stessi
-(profilo, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
+(profilo, propria immagine, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
 Così un cliente non legge dai lookup i dipendenti, i parametri, il piano dei conti. Il registro delle rotte aperte a ogni veste è
 `test_skip_area_check_registro`, e una rotta nuova nasce chiusa al cliente.
 
