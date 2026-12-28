@@ -247,6 +247,7 @@ logica di navigazione.
 ### Topbar
 
 - Altezza fissa 48px
+- Su mobile il pulsante del menu è il **primo a sinistra**, dal lato da cui si apre il suo drawer (Tid, 2026-12-28)
 - Selettore dell'emittente attivo, **titolo dell'area** (il dominio della rotta
   con la sua icona — non la pagina: quella la dicono già la scheda e il
   breadcrumb; decisione di Tid 2026-09-19), chip del contesto globale
