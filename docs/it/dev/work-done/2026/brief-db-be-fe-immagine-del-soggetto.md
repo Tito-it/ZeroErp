@@ -1,9 +1,10 @@
 # Brief — L'immagine del soggetto: logo dell'azienda, foto dell'operatore
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ✅ Chiuso e archiviato — 2026-12-29
 
-**Riparte: Tid, coi punti del collaudo ancora aperti** (riga 5, §6). Il giro DB è applicato (2026-12-28), quello BE/FE è scritto e provato
-(2026-12-29, §8).
+**Riparte: nessuno, da qui.** DB e BE/FE sono fatti; la suite Django intera l'ha lanciata Tid (2026-12-29): due rossi, corretti e
+riprovati coi loro test e coi presidi di `core`, senza un secondo giro intero. I punti del collaudo non provati (§6) sono nel
+[registro](../../work-in-progress/registro-residui-aperti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -14,8 +15,8 @@
 | 3 | ✅ | Storage e miniature in comune, le rotte, il profilo (2026-12-29) | §8 | — |
 | 4 | ✅ | Il componente, la barra in alto, la scheda dell'utente e del soggetto (2026-12-29) | §8 | — |
 | 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-29): quattro difetti corretti | §8.1 | — |
-| 5 | Tid | Il collaudo a video: provati il logo dell'azienda emittente e lo schermo piccolo (2026-12-29); restano gli altri punti | §6 | — |
-| 6 | chi chiude | La suite intera, l'archiviazione (guide, standard e cataloghi sono aggiornati) | §7 | 5 |
+| 5 | ✅ Tid | Il collaudo a video: provati il logo dell'azienda emittente e lo schermo piccolo (2026-12-29); gli altri punti passano al registro | §6 | — |
+| 6 | ✅ | La suite Django (Tid) e l'archiviazione (2026-12-29) | §7 | — |
 
 **Decisioni aperte di Tid:** nessuna.
 **Da committare:** niente. Il giro BE/FE è nello stesso commit degli eventi dell'agenda (2026-12-29), coi file in comune.
@@ -23,8 +24,8 @@
 > **Aperto il** 2026-12-28 · **Chi scrive:** sessione BE/FE (`dev/backend-tid`), su richiesta di Tid.
 > **A chi:** la sessione DB (§3), poi il team BE/FE (§4, §5).
 >
-> **Brief vicini verificati:** [brief-negozio-area-clienti](brief-negozio-area-clienti.md) (`catalogo.articoli_immagini`)
-> e [brief-fe-negozio-interfaccia](brief-fe-negozio-interfaccia.md) (il logo in testata). Le immagini dell'articolo sono
+> **Brief vicini verificati:** [brief-negozio-area-clienti](../../work-in-progress/brief-negozio-area-clienti.md) (`catalogo.articoli_immagini`)
+> e [brief-fe-negozio-interfaccia](../../work-in-progress/brief-fe-negozio-interfaccia.md) (il logo in testata). Le immagini dell'articolo sono
 > un'altra entità: molte per articolo, con un ordine e una principale. In comune hanno la forma della riga e il building
 > block del §4.1: chi arriva secondo lo riusa.
 >
@@ -268,6 +269,8 @@ I file: `AppTopbar.vue`, `EmittenteAttivoSelect.vue`.
 
 ## 6. Il collaudo a video
 
+> ⚠️ Chiuso il brief, i punti senza spunta si seguono nel registro dei residui, non qui.
+
 - [x] Il logo caricato sul soggetto di un'azienda emittente: funziona (Tid, 2026-12-29)
 - [x] Schermo piccolo, azienda col logo: compare il solo logo (Tid, 2026-12-29)
 - [ ] Telefono, gli altri casi: azienda senza logo, «Tutti gli emittenti»; da operatore e da super admin
@@ -280,7 +283,7 @@ I file: `AppTopbar.vue`, `EmittenteAttivoSelect.vue`.
 ## 7. La chiusura
 
 Guide *Emittenti fiscali*, *Risorse umane e accessi*, *Soggetti e ruoli anagrafici*; `frontend-standards.md` §Topbar; i
-due cataloghi BB con gli indici rigenerati; una riga in [brief-negozio-area-clienti](brief-negozio-area-clienti.md) §3.3
+due cataloghi BB con gli indici rigenerati; una riga in [brief-negozio-area-clienti](../../work-in-progress/brief-negozio-area-clienti.md) §3.3
 col building block del §4.1.
 
 ## 8. Che cosa è costruito nel giro BE/FE (2026-12-29)

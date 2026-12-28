@@ -252,9 +252,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).
-- 📝 **L'immagine del soggetto: logo dell'azienda, foto dell'operatore** (`work-in-progress/brief-db-be-fe-immagine-del-soggetto.md`,
-  Tid 2026-12-28): una tabella nuova sul soggetto, poi la barra in alto col logo. Il giro DB (`20261227-68` … `-77`) è applicato e
-  quello BE/FE è scritto (§8, 2026-12-29): il collaudo a video è cominciato, restano i punti aperti del §6.
 - 📝 **Venditore e distributore per azienda** (`work-in-progress/brief-db-venditore-distributore-per-azienda.md`,
   rinominato il 2026-12-27): una specializzazione per azienda (D-R-28 di Tid). Non iniziato; il venditore è legato
   all'analisi dell'agente.
@@ -331,6 +328,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-revisione-script.md`**: il rapporto di lavoro in corso; la sorgente di una tabella; la grammatica della segment key; i presidi deboli
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
 - **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`**: l'indirizzo del cliente nella ricerca universale
+- **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`**: il resto del collaudo a video
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative
