@@ -12,12 +12,14 @@ import Chip from 'primevue/chip'
 import TieredMenu from 'primevue/tieredmenu'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import { useAgendaStore } from '../stores/agenda'
 import { useContextStore } from '../../stores/context'
 import { DOMAINS, NAV_ICONS } from '../navigation'
 import { getAIStatus } from '../api/ai-api'
 import { setAppLanguage, SUPPORTED_LOCALES, intlLocale } from '../i18n'
 import { MANAGE_ICONS, PROCESSI_TABS, READONLY_DOMAINS, SHORTCUTS, STATUS_ICONS } from '../constants'
 import { conScorciatoia } from '../utils/scorciatoie'
+import AgendaPulsante from './AgendaPulsante.vue'
 import SearchDrawer from './SearchDrawer.vue'
 import AiAssistantDrawer from './AiAssistantDrawer.vue'
 import CodeLavoroDrawer from './CodeLavoroDrawer.vue'
@@ -37,6 +39,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const notify = useNotify()
 const ui = useUiStore()
+const agenda = useAgendaStore()
 
 // ⚠️ La ricerca si MONTA alla prima apertura, non con la topbar: legge le
 //    misure di pagina (BB `core/misurePagina`) quando nasce, e la topbar sta
@@ -355,6 +358,14 @@ onMounted(async () => {
 
       <span class="topbar-date">{{ formattedDate }}</span>
 
+      <!-- L'agenda, quando non sta accanto alla pagina (`AgendaLaterale`).
+           Fuori dal gruppo inline, che su mobile sparisce: i suoi numeri sono gli
+           avvisi al login. -->
+      <AgendaPulsante
+        v-if="auth.isOperatoreInterno && !agenda.affiancata"
+        @click="agenda.drawerVisibile = true"
+      />
+
       <!-- Gruppo azioni inline — dark mode e lingua sono nel kebab utente
            (subito dopo). Qui restano solo ricerca universale e assistente AI,
            azioni di lavoro che vivono tra la data e il kebab utente. -->
@@ -364,7 +375,7 @@ onMounted(async () => {
              (area core). Click → drawer rapido. -->
         <button
           v-if="codeDisponibile"
-          class="app-accent-icon-btn topbar-contatore-btn"
+          class="app-accent-icon-btn app-contatore-btn"
           v-tooltip.bottom="workerOk === false
             ? t('strumenti.code.badge_worker_giu')
             : t('strumenti.code.badge_tooltip')"
@@ -375,13 +386,13 @@ onMounted(async () => {
             v-if="lavoriVivi > 0"
             :value="lavoriVivi"
             severity="info"
-            class="topbar-contatore-badge topbar-contatore-badge-alto"
+            class="app-contatore-badge app-contatore-badge-alto"
           />
           <Badge
             v-if="stampaVive > 0"
             :value="stampaVive"
             severity="warn"
-            class="topbar-contatore-badge topbar-contatore-badge-basso"
+            class="app-contatore-badge app-contatore-badge-basso"
           />
         </button>
 
@@ -389,11 +400,11 @@ onMounted(async () => {
              la porta; a zero (`ok`) resta la sola icona, senza badge — come il
              badge code (richiesta di Tid, 2026-10-11). Il «visto e vuoto» lo
              dice il tooltip. Un segmento per allarmi (danger) e uno per non
-             letti (warn), stesse classi del badge code (`topbar-contatore-*`).
+             letti (warn), stesse classi del badge code (`app-contatore-*`).
              Click → «Processi automatici», che c'e' gia'. -->
         <button
           v-if="presidiDisponibile"
-          class="app-accent-icon-btn topbar-contatore-btn"
+          class="app-accent-icon-btn app-contatore-btn"
           v-tooltip.bottom="presidiTooltip"
           @click="apriProcessiAutomatici"
         >
@@ -403,8 +414,8 @@ onMounted(async () => {
             :key="seg.chiave"
             :value="seg.valore"
             :severity="seg.severity"
-            class="topbar-contatore-badge"
-            :class="i === 0 ? 'topbar-contatore-badge-alto' : 'topbar-contatore-badge-basso'"
+            class="app-contatore-badge"
+            :class="i === 0 ? 'app-contatore-badge-alto' : 'app-contatore-badge-basso'"
           />
         </button>
 
@@ -637,30 +648,6 @@ onMounted(async () => {
   color: var(--app-warning-color);
 }
 
-/* Contatori ambientali della topbar (badge code, pallino presidi): stessa
-   geometria per tutti — pulsante relativo, segmento «alto» in alto a destra
-   (lavori · allarmi, o lo zero verde), segmento «basso» in basso a destra
-   (stampa · non letti); pattern AlertScadenzeWidget. ⛔ UNA famiglia di
-   classi: fino al 2026-09-19 il pallino ne aveva una copia identica riga per
-   riga con un altro nome. */
-.topbar-contatore-btn {
-  position: relative;
-}
-.topbar-contatore-badge {
-  position: absolute;
-  font-size: 0.6rem;
-  min-width: 1rem;
-  height: 1rem;
-  line-height: 1rem;
-}
-.topbar-contatore-badge-alto {
-  top: -4px;
-  right: -6px;
-}
-.topbar-contatore-badge-basso {
-  bottom: -4px;
-  right: -6px;
-}
 .topbar-code-icon-warn {
   color: var(--app-severity-danger);
 }

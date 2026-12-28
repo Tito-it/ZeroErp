@@ -1044,7 +1044,7 @@ La distinzione e':
 
 ## Multi-company
 
-Il campo `emittente_fiscale_id` su `pratiche.pratiche` garantisce la segregazione dati. Le query filtrano sempre per emittente. L'unica lettura che va oltre l'azienda scelta è quella delle [richieste all'amministratore](#la-richiesta-allamministratore), riservata al `SUPER_ADMIN`. Il catalogo (tipi_prestazione, template_flussi, handler_flussi) e' condiviso.
+Il campo `emittente_fiscale_id` su `pratiche.pratiche` garantisce la segregazione dati. Le query filtrano sempre per emittente. L'unica lettura che va oltre l'azienda scelta è quella delle [richieste all'amministratore](#la-richiesta-allamministratore), riservata al `SUPER_ADMIN`. Dentro l'azienda che ha scelto, il `SUPER_ADMIN` ha la lista, la sua coda di lavoro e la creazione delle pratiche, come un operatore; su «Tutti gli emittenti» no, perché una pratica è sempre di un'azienda sola. Il catalogo (tipi_prestazione, template_flussi, handler_flussi) e' condiviso.
 
 ---
 
@@ -1085,7 +1085,7 @@ un'altra azienda, [Permessi](/guide/architettura-permessi-e-autorizzazioni) §6.
    dove chi chiede scrive la modifica voluta. È dell'azienda di chi
    chiede e scade il giorno stesso, salvo una data indicata. Chiedere due volte la stessa cosa riporta alla richiesta
    già aperta.
-2. **Arrivo.** La vedono nella home tutti i `SUPER_ADMIN`, qualunque azienda abbiano scelto. Chi la prende in carico lo segnala agli
+2. **Arrivo.** La vedono nell'agenda tutti i `SUPER_ADMIN`, qualunque azienda abbiano scelto. Chi la prende in carico lo segnala agli
    altri, ma non la blocca: può chiuderla chiunque di loro.
 3. **Lavoro.** Dentro l'azienda della richiesta, l'amministratore apre l'oggetto, riprova la modifica e legge il motivo
    completo, che all'operatore non è stato detto.
@@ -1124,8 +1124,16 @@ pratica. Le pratiche riservate restano fuori.
 > data. Chi coordina Attivazioni lo trova nella vista del reparto alla data di venerdì, senza un assegnatario. Quando Rossi lo
 > prende in carico, la voce compare anche nell'agenda personale di Rossi.
 
-**Dove si vede.** Nella home, a ogni ritorno: in testa i numeri per fascia e quante attività si possono prendere, sotto le voci. Da un'attività si apre la pratica sul
-suo passo; le richieste all'amministratore si lavorano da lì. Non c'è un aggiornamento automatico mentre si resta sulla pagina.
+**Dove si vede.** A destra, in ogni pagina. In home nasce aperta, nelle altre pagine chiusa: resta una striscia coi numeri di scadute
+e oggi, e ognuna delle due ricorda l'ultima scelta. Su uno schermo stretto, o con due schede affiancate, si apre dalla barra in alto.
+
+**Il calendario.** Dal pannello si apre una pagina con lo stesso lavoro per giorno, settimana o mese. Le voci si aprono, non si
+trascinano: la scadenza è della pratica, e si cambia lì. Le voci senza data restano nel pannello.
+
+**Come si legge.** In testa i numeri per fascia e quante attività si possono prendere, poi i sette giorni della settimana. Sotto stanno le
+risposte da leggere e le scadute, qualunque giorno si guardi, e le voci del giorno scelto. Il clic su un numero mostra solo quella fascia: così
+si trovano le voci senza data, le sospese e quelle in attesa, che in un giorno del calendario non ci sono. Da un'attività si apre la pratica
+sul suo passo; le richieste all'amministratore si lavorano da lì. Si aggiorna ogni cinque minuti, tornando in home e quando si modifica una pratica.
 
 ⚠️ La vista del reparto serve a controllare, non a proteggere: chi può leggere le pratiche dell'azienda legge già gli step dei
 colleghi. E non dà diritti in più.
@@ -1170,8 +1178,8 @@ una tabella e per un endpoint. La colonna **Stato** distingue tra:
 | Macchina a stati rigida           | Transizioni validate da trigger DB       | **DB**                 | Enforced su tutte le operazioni, non richiede backend dedicato                                                                                                       |
 | Generazione cross-pratica         | Trigger auto + fn_genera_pratica         | **DB**                 | Trigger auto funzionante; endpoint manuale da sviluppare                                                                                                             |
 | Handler Django registry           | Dispatch automatico flussi               | **Design**             | Pattern infrastrutturale pronto (`BaseFlussoHandler`, `get_handler()`, dispatch nel service). Registry vuoto: gli handler concreti arrivano con i domini di Anello 3 |
-| Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dalla home si segue, si ritira e si risponde |
-| Agenda attivita'                  | Scadenze per operatore e reparto         | **DB + Backend + API + UI** | Pannello in home; gli avvisi al login sono i suoi conteggi |
+| Richiesta all'amministratore      | Chi è fermato chiede dal software        | **DB + Backend + API + UI** | Dal messaggio d'errore si invia; dall'agenda si segue, si ritira e si risponde |
+| Agenda attivita'                  | Scadenze per operatore e reparto         | **DB + Backend + API + UI** | Pannello a destra in ogni pagina, e calendario; gli avvisi al login sono i suoi conteggi |
 
 Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anello 2) e si appoggiano sul nucleo senza modificarlo.
 

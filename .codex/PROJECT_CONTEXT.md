@@ -246,7 +246,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   applicato e quello BE/FE è scritto (§7.5 … §7.7, 2026-12-27): resta il collaudo a video, insieme a quello delle pratiche.
 - 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
   pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato.
-  Il giro DB (`20261227-62` … `-66`) è applicato e quello BE/FE è scritto (§8, 2026-12-28): resta il collaudo a video.
+  Il giro DB (`20261227-62` … `-66`) è applicato e quello BE/FE è scritto (§8, 2026-12-28), con l'agenda a destra in ogni pagina e il
+  calendario (§9): restano il collaudo a video e gli eventi dell'operatore, che ripartono dal team DB (§9.4).
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).

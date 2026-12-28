@@ -9,13 +9,13 @@ const route = useRoute()
 const { t } = useI18n()
 
 const crumbs = computed(() => {
-  const { domain, errorKey } = route.meta
+  const { domain, menuKey, errorKey } = route.meta
 
   // Pagine errore
   if (errorKey) return [t(`errors.${errorKey}_title`)]
 
-  // Home
-  if (!domain || domain === 'home') return [t('nav.home')]
+  // Home; una sua pagina (il calendario) aggiunge il secondo segmento, sotto.
+  if (!domain || (domain === 'home' && !menuKey)) return [t('nav.home')]
 
   // Dominio + eventuale voce menu L2 (via utility condivisa)
   const result = [t(`nav.${domain}`)]

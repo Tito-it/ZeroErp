@@ -436,6 +436,9 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "home": {
+      "agenda": "Agenda"
+    },
     "portale": {
       "home": "Home",
       "profile": "My profile"
@@ -7446,11 +7449,31 @@
       "vuota_reparto": "There is nothing in the department agenda.",
       "errore_lettura": "The agenda could not be read: what you see may be out of date.",
       "mostra_altre": "Show more",
-      "oltre_il_tetto": "One more item is not shown. | {n} more items are not shown."
+      "oltre_il_tetto": "One more item is not shown. | {n} more items are not shown.",
+      "chiudi": "Close the agenda",
+      "apri_coi_numeri": "Open the agenda: {scadute} overdue, {oggi} due today",
+      "giorno_vuoto": "Nothing due on this day.",
+      "n_scadenze": "nothing due | 1 item due | {n} items due",
+      "settimana_precedente": "Previous week",
+      "settimana_successiva": "Next week",
+      "settimana_tagliata": "One more item this week is not shown. | {n} more items this week are not shown.",
+      "calendario": {
+        "apri": "Open the calendar",
+        "scegli_modo": "How much the calendar shows",
+        "modi": {
+          "GIORNO": "Day",
+          "SETTIMANA": "Week",
+          "MESE": "Month"
+        },
+        "precedente": "Previous period",
+        "successivo": "Next period",
+        "altre": "1 more | {n} more",
+        "senza_data": "One item without a date is not in the calendar: it is in the agenda panel. | {n} items without a date are not in the calendar: they are in the agenda panel."
+      }
     },
     "richiesta_amministratore": {
       "chiedi": "Ask the administrator",
-      "spiegazione": "The request goes to the administrators with the item you were stopped on. You will find the answer on the home page.",
+      "spiegazione": "The request goes to the administrators with the item you were stopped on. You will find the answer in your agenda.",
       "nota": "What you need",
       "nota_aiuto": "Write the change you wanted to make and why.",
       "scadenza": "Needed by",

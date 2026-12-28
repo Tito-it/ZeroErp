@@ -285,6 +285,13 @@ logica di navigazione.
 - Shortcut (Tid, 2026-11-29): **Alt+PagGiù / Alt+PagSu** scheda successiva / precedente (anche col fuoco in un campo), **Alt+W** chiude la scheda (con la conferma se ha modifiche, come la X), **Alt+Shift+W** chiude lo split. Su Mac Option+fn+↓/↑ e Option+W. Non agiscono con un drawer o un dialog aperti: la tastiera fa ciò che può fare il mouse. ⭐ Le **sezioni** (`Tabs`) di ciò che sta davanti — dialog, drawer o pagina — si guidano con **Alt+Maiusc+PagGiù/PagSu** (Tid, 2026-11-29; `core/utils/sezioniInterne.js`, §Scorciatoie): senza Maiusc fra le schede, con Maiusc dentro la scheda. ⛔ Fino a quel giorno erano Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+W e Ctrl+Shift+W, che il browser si riserva: i due Ctrl+W chiudevano la scheda e la finestra **del browser**. I tasti si dicono nei tooltip della barra, dalla stessa voce di `SHORTCUTS`
 - Tab label derivata automaticamente da route meta via `resolveNavigationLabel()` (a video: `resolveTabDisplayLabel`)
 
+### Agenda a destra
+
+- `AgendaLaterale`, solo per l'operatore, accanto all'area contenuto: larghezze nei token `--app-agenda-width` e
+  `--app-agenda-width-collapsed`. In home nasce aperta, altrove chiusa a striscia
+- Sotto `DESKTOP_SPLIT`, o con lo split attivo, non occupa spazio: pulsante in topbar e `AppDrawer`
+- ⚠️ Sta fuori dal KeepAlive: niente `onActivated`
+
 ### Area contenuto
 
 - Occupa tutto lo spazio rimanente (flex: 1)

@@ -18,8 +18,10 @@ import AppTopbar from './AppTopbar.vue'
 import EmittenteAttivoDialog from './EmittenteAttivoDialog.vue'
 import ContentTabs from './ContentTabs.vue'
 import AppBreadcrumb from './AppBreadcrumb.vue'
+import AgendaLaterale from './AgendaLaterale.vue'
 import SplitReadonlyPanel from './SplitReadonlyPanel.vue'
 import GuidaRapidaDialog from './GuidaRapidaDialog.vue'
+import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { rottaApreScheda, useTabsStore } from '../../stores/tabs'
 import { useKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
@@ -29,6 +31,7 @@ import { SHORTCUTS, BREAKPOINTS } from '../constants'
 import { cambiaSezione, livelloInPrimoPiano } from '../utils/sezioniInterne'
 import { registraConfermaUscita } from '../confermaUscita'
 
+const auth = useAuthStore()
 const ui = useUiStore()
 const tabs = useTabsStore()
 const router = useRouter()
@@ -99,7 +102,7 @@ function sezione(verso) {
 //    restano cliccabili col drawer aperto. L'altezza di quelle due barre non
 //    e' fissa (la barra delle schede non c'e' senza schede, su mobile e' una
 //    tendina, la topbar va a capo): si misura dove comincia il contenuto.
-//    `main` e' l'ultimo figlio di una colonna alta quanto la finestra: ogni
+//    `main` riempie l'ultima riga di una colonna alta quanto la finestra: ogni
 //    cambio d'altezza di cio' che gli sta sopra gli cambia l'altezza, e
 //    l'osservatore se ne accorge. Fuori dal layout la variabile non c'e', e il
 //    velo copre tutto (`AppDrawer`).
@@ -242,25 +245,30 @@ function onDrawerNavigate() {
            qui sopra e la voce del menu utente in topbar. -->
       <GuidaRapidaDialog />
       <ContentTabs />
-      <main ref="contenuto" class="app-content" :class="{ 'split-active': tabs.isSplit }">
-        <!-- Pannello primario (sempre presente) -->
-        <div ref="pannelloPrincipale" class="app-content-panel primary">
-          <AppBreadcrumb />
-          <router-view v-slot="{ Component }">
-            <KeepAlive :include="viveInCache">
-              <component
-                v-if="Component && vistaCorrente"
-                :is="vistaCorrente.contenitore"
-                :key="vistaCorrente.chiave"
-                :vista="Component"
-              />
-            </KeepAlive>
-          </router-view>
-        </div>
+      <div class="app-corpo">
+        <main ref="contenuto" class="app-content" :class="{ 'split-active': tabs.isSplit }">
+          <!-- Pannello primario (sempre presente) -->
+          <div ref="pannelloPrincipale" class="app-content-panel primary">
+            <AppBreadcrumb />
+            <router-view v-slot="{ Component }">
+              <KeepAlive :include="viveInCache">
+                <component
+                  v-if="Component && vistaCorrente"
+                  :is="vistaCorrente.contenitore"
+                  :key="vistaCorrente.chiave"
+                  :vista="Component"
+                />
+              </KeepAlive>
+            </router-view>
+          </div>
 
-        <!-- Pannello secondario read-only (solo se split attivo) -->
-        <SplitReadonlyPanel v-if="tabs.isSplit" />
-      </main>
+          <!-- Pannello secondario read-only (solo se split attivo) -->
+          <SplitReadonlyPanel v-if="tabs.isSplit" />
+        </main>
+
+        <!-- L'agenda, a destra in ogni pagina: e' dell'operatore. -->
+        <AgendaLaterale v-if="auth.isOperatoreInterno" />
+      </div>
     </div>
   </div>
 </template>
@@ -300,8 +308,15 @@ function onDrawerNavigate() {
   min-width: 0;
 }
 
+.app-corpo {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
 .app-content {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow-y: auto;

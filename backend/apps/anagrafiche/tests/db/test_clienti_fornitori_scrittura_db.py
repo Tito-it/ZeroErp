@@ -464,6 +464,10 @@ class ScritturaClientiFornitoriDbTests(unittest.TestCase):
 
         try:
             with transaction.atomic(), connection.cursor() as cur:
+                # Una terza azienda, per prima: su un database senza aziende (la
+                # CI) la prima che nasce diventa la predefinita, e se fosse B il
+                # super amministratore qui sotto troverebbe la sua fornitura.
+                apri_operatore_costruito(cur, sigla="ALP")
                 operatore_b = apri_operatore_costruito(cur, sigla="ALB")
                 operatore_a = apri_operatore_costruito(cur, sigla="ALA")
                 cur.execute("SELECT script.fn_resolve_emittente_for_user(%s)", [operatore_a])

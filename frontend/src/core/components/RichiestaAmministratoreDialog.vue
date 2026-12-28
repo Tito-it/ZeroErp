@@ -14,12 +14,14 @@ import MotivoDialog from './MotivoDialog.vue'
 import { inviaRichiesta } from '../api/richiesteAmministratore'
 import { useApiHandler } from '../composables/useApiHandler'
 import { useNotify } from '../composables/useNotify'
-import { DATE_FORMAT } from '../constants'
+import { useTabEvents } from '../composables/useTabEvents'
+import { DATE_FORMAT, TAB_ENTITIES } from '../constants'
 import { richiestaOggetto, richiestaVisibile } from '../richiestaAmministratore'
 import { oggiAziendale, toDateStringOrNull } from '../utils/date'
 
 const { t } = useI18n()
 const notify = useNotify()
+const { emitDataChanged } = useTabEvents()
 const { execute, loading, campiErrati } = useApiHandler()
 
 const scadenza = ref(null)
@@ -36,6 +38,8 @@ async function invia(nota) {
   }))
   if (esito === null) return
   richiestaVisibile.value = false
+  // La richiesta e' una pratica: l'agenda a destra la mostra subito.
+  emitDataChanged(TAB_ENTITIES.PRATICA, esito.pratica_id)
   if (esito.gia_aperta) notify.info(t('core.richiesta_amministratore.gia_aperta'))
   else notify.success(t('core.richiesta_amministratore.inviata'))
 }

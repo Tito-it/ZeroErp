@@ -11,7 +11,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: Tid**, col collaudo a video. Il giro BE/FE è scritto e provato, da committare (§8).
+**Ripartono: Tid**, col commit e il collaudo a video di agenda laterale e calendario (§9); **il team DB**, con gli eventi (§9.4).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -24,10 +24,15 @@
 | 3 | ✅ | apply, pgTAP e doc auto-generata (Tid, 2026-12-27) | §7.6 | — |
 | 4 | ✅ | endpoint e pannello in home (2026-12-28) | §8 | — |
 | 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-28): quattro difetti corretti | §8.4 | — |
-| 5 | Tid | il commit, poi il collaudo a video | §8.3 | 4 |
+| 4-ter | ✅ | l'agenda laterale, in ogni pagina: BE/FE (2026-12-28) | §9 | — |
+| 5 | Tid | il commit, poi il collaudo a video | §8.3, §9.3 | 4-ter |
+| 6 | ✅ | il calendario completo (giorno, settimana, mese) in una pagina sua: FE (2026-12-28) | §9.2-bis | — |
+| 6-bis | ✅ | `/verifica` di agenda laterale e calendario (2026-12-28): quattro difetti corretti | §9.5 | — |
+| 7 | DB | gli eventi dell'operatore: il modello | §9.4 | — |
+| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §9.4 | 6, 7 |
 
-**Decisioni aperte di Tid:** Q-AG-9, la coda del `SUPER_ADMIN` che ha scelto un'azienda (§8.4). Non ferma il collaudo.
-**Da committare:** il giro BE/FE (§8).
+**Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
+**Da committare:** l'agenda laterale e il calendario (§9).
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -312,12 +317,14 @@ I test li ha lanciati Tid: verdi. Del «Non provato» di §7.4 resta il database
 
 - Tornando in home resta la vista scelta; si parte da Personale a ogni ingresso o ricarica della pagina.
 - Una richiesta inviata e già oltre la data non porta più il segno «Scaduta» per chi ha chiesto (Q-AG-8): resta «Entro il …».
-- Il `SUPER_ADMIN` legge il numero di quelle da prendere senza il rimando: «Le mie attività» mostra la coda solo a chi ha un
-  emittente suo, e lui non ce l'ha nemmeno dopo averne scelto uno (Q-AG-9, §8.4).
+- ⚠️ Superata il 2026-12-28 (§9.6). Il `SUPER_ADMIN` legge il numero di quelle da prendere senza il rimando: «Le mie attività» mostra
+  la coda solo a chi ha un emittente suo, e lui non ce l'ha nemmeno dopo averne scelto uno (Q-AG-9, §8.4).
 - Si leggono fino a 200 voci, 25 alla volta. Oltre, il pannello dice quante non sono mostrate.
 - `GET …/richieste-amministratore/` e `…/tutte-le-aziende/` restano nel backend, ma il frontend non li chiama più.
 
 ### 8.3 Da guardare al collaudo
+
+> ⚠️ Il pannello non è più in home: è a destra, in ogni pagina (§9). I casi da provare restano questi, più quelli di §9.3.
 
 - [ ] un operatore con attività scadute, di oggi, senza data e sospese: numeri in testa e sezioni
 - [ ] il click su un'attività (passo evidenziato) e su una pratica senza passi
@@ -338,6 +345,104 @@ Quattro difetti nel frontend, corretti, ognuno col suo test in `AgendaPanel.spec
 | B | «Mostra altre» o il cambio di vista falliti | la finestra restava avanti: vicino al tetto il pulsante spariva, e le voci mancanti sembravano oltre il tetto | si torna alla finestra delle voci a video, e si può riprovare |
 | B | richiesta col passo sospeso, pratica aperta | sotto «Sospese» ma col segno «In attesa» o «In carico» | «Sospesa» |
 
-**Q-AG-9, aperta:** il `SUPER_ADMIN` che ha scelto un'azienda deve avere la sua coda in «Le mie attività»? Oggi il database gli conta
+> ⚠️ Q-AG-9 è decisa il 2026-12-28: §9.6.
+
+**Q-AG-9:** il `SUPER_ADMIN` che ha scelto un'azienda deve avere la sua coda in «Le mie attività»? Oggi il database gli conta
 le attività da prendere, ma home e lista delle pratiche leggono solo l'emittente di permesso (`emittenteCorrente`), che lui non ha.
 Se sì, cambia lo store delle pratiche, fuori da questo giro; se no, resta il numero senza rimando.
+
+---
+
+## 9. L'agenda laterale (Tid, 2026-12-28)
+
+### 9.1 Le decisioni
+
+Due decisioni di Tid cambiano ciò che era scritto:
+
+| Prima | Ora |
+| --- | --- |
+| un pannello solo, in home (analisi §10.6) | l'agenda sta a **destra, in ogni pagina**, e si apre e si chiude. In home nasce aperta, altrove chiusa |
+| «non è un calendario classico» (analisi §2.1); gli appuntamenti fuori dal perimetro (§1) | la settimana in testa, poi un calendario completo, e **eventi descrittivi** dell'operatore, visibili a lui solo o al suo reparto. In futuro il collegamento a un calendario esterno (Google) |
+
+Le fasce restano: sono i numeri in testa, e il filtro dell'elenco.
+
+### 9.2 Che cosa è scritto
+
+- **Backend:** `GET /pratiche/agenda/` accetta `fascia`, e `dal` con `al`. Coi giorni restano fuori le risposte, le richieste in
+  attesa e le sospese (Q-AG-3, Q-AG-4, Q-AG-8). I conteggi non seguono i filtri. Nessun cambiamento al database.
+- **Frontend:** `AgendaLaterale` nel layout, `AgendaSettimana`, lo store `core/stores/agenda.js`. `AgendaPanel` esce dalla home.
+- **In testa all'elenco** risposte da leggere e scadute, qualunque giorno si guardi; sotto, il giorno scelto. Il clic su un numero
+  mostra solo quella fascia: è la strada per senza data, sospese, in attesa e «più avanti».
+- **Chiusa**, una striscia coi numeri di scadute e oggi. Sotto i 1280 px, o con due schede affiancate, è un drawer che si apre
+  dalla topbar.
+- **Due ricordi per utente**, home e altre pagine, nel browser.
+- ⚠️ **Si aggiorna da sola ogni 5 minuti**, oltre che al ritorno in home e quando cambia una pratica. §6 lo escludeva perché in home
+  bastava la rilettura a ogni ritorno; un pannello sempre a video non ha un ritorno. Non è un avviso periodico: aggiorna i numeri.
+
+**Guide verificate** (2026-12-28): `gestione-pratiche` **guida indietro**, aggiornata; `architettura-permessi-e-autorizzazioni` §6.5
+**guida indietro** (diceva che la risposta arriva nella home), aggiornata.
+
+### 9.2-bis Il calendario (2026-12-28)
+
+- `AgendaView`, rotta `/agenda`, si apre dal pannello sul giorno che si guarda. Solo frontend: legge lo stesso endpoint, con `dal` e `al`.
+- Giorno, settimana, mese; Personale o Tutto il reparto per chi può. È una pagina della home: non apre una scheda.
+- **Niente griglia oraria**: una scadenza ha un giorno, non un'ora. Arriva con gli eventi.
+- Le voci si aprono e non si trascinano: spostarle sarebbe un rinvio, che è fuori.
+- Il mese mostra tre voci per giorno, le altre si aprono col giorno. Si leggono fino a 1.000 voci per periodo; oltre, dice quante mancano.
+- Un periodo non letto dice l'errore e si riprova: non mostra una griglia vuota.
+- Accanto al calendario il pannello nasce chiuso, con un ricordo suo.
+
+### 9.3 Da guardare al collaudo
+
+- [ ] dalla home a un'altra pagina: si ritira; aperta lì, resta aperta cambiando pagina
+- [ ] una lista larga col pannello aperto, a 1280 px e oltre
+- [ ] due schede affiancate, tablet e telefono: il pulsante in topbar e il drawer
+- [ ] il calendario: i tre modi, il reparto, il telefono, il ritorno dopo aver aperto una pratica
+- [ ] la settimana prima e dopo, un giorno passato, il clic su un numero e il ritorno
+
+### 9.4 Che cosa manca
+
+**Gli eventi (richiesta al team DB, forma da proporre).** Un evento non è uno step: ha una tabella sua, fuori da `pratiche.flussi`, e non
+è l'`ext_appuntamento` della guida, che è l'estensione di uno step.
+
+- titolo, note, inizio e fine; oppure giornata intera; il proprietario; visibilità **solo io** o **il mio reparto** (Tid, 2026-12-28),
+  applicata dal database;
+- adatto fin da subito a un calendario esterno: identificativo stabile, istanti col fuso, ricorrenza;
+- entra nell'agenda come un tipo di voce in più, senza una fascia di scadenza: un evento passato non è «scaduto».
+- **Deciso (Tid, 2026-12-28):** «il mio reparto» comprende i **sotto-reparti**, a ogni livello, come la vista di Q-AG-2. Lo modifica e
+  lo elimina **solo chi l'ha creato**: gli altri lo leggono.
+- **Deciso (Tid, 2026-12-28): un collegamento facoltativo a un cliente o a una pratica.** L'evento resta descrittivo; dal
+  collegamento si apre la scheda. Il cliente è il `billing_account`, non il soggetto. Precisazioni della sessione BE/FE, da
+  confermare nel giro DB:
+  - uno dei due, non tutti e due: la pratica porta già il suo cliente;
+  - il collegato è della stessa azienda dell'evento;
+  - l'evento non impedisce di cancellare il collegato: perde il collegamento e resta;
+  - il collegamento non dà diritti: chi legge un evento di reparto ma non può leggere quella pratica (riservata, o area bloccata) vede
+    l'evento senza i dati del collegato. La lettura dice se il collegato c'è ma non è leggibile;
+  - la lettura porta già codice e nome del collegato, per non cercarli a parte.
+
+### 9.5 La verifica (2026-12-28)
+
+Quattro difetti nel frontend, corretti, ognuno col suo test:
+
+- **Un gesto su uno step non aggiornava l'agenda.** Avviare, completare, assegnare o creare uno step non annunciava che la pratica
+  era cambiata: la voce appena completata restava a video fino a cinque minuti. Ora lo annuncia `PraticheDashboard`.
+- **Pannello e calendario non si avvisavano.** Una richiesta lavorata da uno dei due restava com'era nell'altro. Ora il gesto
+  annuncia la pratica cambiata, e rileggono tutti e due: `RichiestaAmministratoreVoce` non emette più `lavorata`, e
+  `useRispostaRichiesta` non riceve più la funzione di rilettura.
+- **Il giorno scelto si perdeva** se lo si sceglieva durante una lettura di sfondo e una lettura falliva.
+- **Passata la settimana**, col pannello aperto, un giorno scelto prima restava fuori dai sette letti, e il pannello diceva «niente in
+  scadenza» di un giorno che non aveva letto.
+
+Un documento salvato dal suo dominio (un preventivo accettato dalle vendite) non annuncia la pratica che ne avanza: lì vale il giro dei
+cinque minuti.
+
+### 9.6 Q-AG-9: il `SUPER_ADMIN` lavora le pratiche dell'azienda scelta (Tid, 2026-12-28)
+
+**Decisa: sì, per coda, lista e creazione.** Dentro l'azienda che ha scelto, il `SUPER_ADMIN` ha la sua coda in «Le mie attività»,
+la lista delle pratiche e «Nuova pratica». Su «Tutti gli emittenti» resta com'era: il numero nell'agenda, senza rimando.
+
+- Solo frontend: lo store delle pratiche, `PraticheHome` e `AgendaPanel` leggono `auth.emittenteScritturaId` (l'azienda dell'operatore,
+  o quella scelta) e non più `emittenteCorrente` (la sola azienda di permesso). Database e backend non cambiano.
+- Provato sul database con un `SUPER_ADMIN` costruito e due aziende: `test_pratiche_super_admin_db`. Frontend: `pratiche.spec.js`.
+- [ ] al collaudo: da `SUPER_ADMIN`, dentro un'azienda e poi su «Tutti gli emittenti»

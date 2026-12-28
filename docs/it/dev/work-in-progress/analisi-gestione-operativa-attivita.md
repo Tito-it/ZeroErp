@@ -95,6 +95,9 @@ I dati di partenza esistono gia nel nucleo:
 
 ### 2.1 Concetto
 
+> ⚠️ Superato il 2026-12-28 (Tid): l'agenda ha anche un calendario e, più avanti, gli eventi dell'operatore
+> ([brief](brief-db-agenda-operatore-e-avvisi.md) §9).
+
 Ogni operatore al login vede la propria agenda: un quadro delle attivita organizzate per urgenza temporale. Non e un calendario classico — e una vista operativa orientata all'azione.
 
 ### 2.2 Fasce temporali
@@ -510,6 +513,8 @@ Una seconda richiesta uguale, sullo stesso oggetto e dello stesso operatore, rip
 crearne un'altra. È una proposta, da confermare nel brief.
 
 ### 10.6 Un solo pannello in home
+
+> ⚠️ Superato il 2026-12-28 (Tid): il pannello è a destra, in ogni pagina ([brief](brief-db-agenda-operatore-e-avvisi.md) §9).
 
 L'agenda di §2 e le richieste stanno nella **stessa area**: un pannello verticale ordinato per data, con le fasce di §2.2 e
 un'etichetta per tipo di voce: attività di pratica, richieste, risposte e, più avanti, appuntamenti.

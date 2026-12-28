@@ -11,11 +11,12 @@ import { useDrawerState } from '../../core/composables/useDrawerState'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useNotify } from '../../core/composables/useNotify'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
+import { useTabEvents } from '../../core/composables/useTabEvents'
 import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
 import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { provideTechnicalMode } from '../../core/composables/useTechnicalMode'
 import { useAuthStore } from '../../stores/auth'
-import { MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATI_PRATICA_TERMINALI, STATO_FLUSSO } from '../../core/constants'
+import { MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATI_PRATICA_TERMINALI, STATO_FLUSSO, TAB_ENTITIES } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
 import { usePraticheStore } from '../stores/pratiche'
 import PraticheSearchTable from '../components/PraticheSearchTable.vue'
@@ -45,6 +46,14 @@ function selezionaPratica(praticaId) {
 }
 
 const { execute } = useApiHandler()
+const { emitDataChanged } = useTabEvents()
+
+// Scopo: un gesto su uno step cambia la pratica selezionata (scadenza, stato,
+//        chi l'ha in carico). L'annuncio fa rileggere la lista
+//        (`PraticheSearchTable`, senza resettare la pagina) e l'agenda.
+function annunciaPraticaCambiata() {
+  emitDataChanged(TAB_ENTITIES.PRATICA, store.selectedPraticaId)
+}
 const notify = useNotify()
 // Permessi: area `pratiche` + oggetto `pratica` (brief-db-be-fe-catalogo-
 // oggetti-permessi §3.3); la lista gestisce il BLOCCATO col suo pannello.
@@ -269,6 +278,7 @@ async function onCreateFlusso(templateFlussoId) {
       { successMessage: t('pratiche.flusso_creato') }
     )
     if (res !== null) {
+      annunciaPraticaCambiata()
       await loadPercorsoPratica(store.selectedPraticaId)
       flussoSelezionato.value = await execute(() => getFlusso(store.selectedPraticaId, res.flusso_id))
       if (flussoSelezionato.value !== null) flussoDrawerVisible.value = true
@@ -282,10 +292,10 @@ async function onFlussoSaved() {
   flussoDrawerVisible.value = false
   if (store.selectedPraticaId) await loadPercorsoPratica(store.selectedPraticaId)
   // Il completamento di un flusso puo' aver auto-chiuso la pratica (APERTA →
-  // CHIUSA, trgfn_flussi_autochiusura_pratica): rinfresca la lista — senza
-  // resettare la pagina — cosi' lo stato in tabella e il readonly derivato
-  // (selectedPraticaReadonly) si aggiornano.
-  if (store.hasSearched) await store.fetchList()
+  // CHIUSA, trgfn_flussi_autochiusura_pratica): con la lista riletta si
+  // aggiornano lo stato in tabella e il readonly derivato
+  // (selectedPraticaReadonly).
+  annunciaPraticaCambiata()
 }
 
 // Contesto cliente della pratica selezionata (BA derivato + istanza), esposti
@@ -327,6 +337,7 @@ async function ensureFlussoInCorso(payload) {
       { successMessage: t('pratiche.flusso_creato') }
     )
     if (created === null) return null
+    annunciaPraticaCambiata()
     flussoId = created.flusso_id
   }
   // Stato AUTOREVOLE dal BE, non da payload: il percorso puo' essere stantio (il
@@ -342,6 +353,7 @@ async function ensureFlussoInCorso(payload) {
       () => cambiaStatoFlusso(store.selectedPraticaId, flussoId, { nuovo_stato: STATO_FLUSSO.IN_CORSO }),
     )
     if (avviato === null) return null
+    annunciaPraticaCambiata()
   }
   return flussoId
 }
@@ -400,6 +412,7 @@ async function onActivitySaved(result) {
     if (ok !== null) activityLinked.value = true
   }
   if (store.selectedPraticaId) await loadPercorsoPratica(store.selectedPraticaId)
+  annunciaPraticaCambiata()
   // Salvataggio/emissione concludono l'interazione col documento → chiudi il
   // drawer attivita' (mirror dello standalone, dove il parent chiude su @saved).
   // Riapribile dall'affordance del percorso (riprende il ROOT agganciato).

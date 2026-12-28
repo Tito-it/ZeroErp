@@ -436,6 +436,9 @@
     "preferiti_tooltip_dominio_voce": "{dominio} · {voce}"
   },
   "nav_menu": {
+    "home": {
+      "agenda": "Agenda"
+    },
     "portale": {
       "home": "Home",
       "profile": "Il mio profilo"
@@ -7446,11 +7449,31 @@
       "vuota_reparto": "Il reparto non ha niente in agenda.",
       "errore_lettura": "Non è stato possibile leggere l'agenda: ciò che vedi può non essere aggiornato.",
       "mostra_altre": "Mostra altre",
-      "oltre_il_tetto": "Un'altra voce non è mostrata. | Altre {n} voci non sono mostrate."
+      "oltre_il_tetto": "Un'altra voce non è mostrata. | Altre {n} voci non sono mostrate.",
+      "chiudi": "Chiudi l'agenda",
+      "apri_coi_numeri": "Apri l'agenda: {scadute} scadute, {oggi} per oggi",
+      "giorno_vuoto": "Niente in scadenza in questo giorno.",
+      "n_scadenze": "nessuna scadenza | 1 scadenza | {n} scadenze",
+      "settimana_precedente": "Settimana precedente",
+      "settimana_successiva": "Settimana successiva",
+      "settimana_tagliata": "In questa settimana un'altra voce non è mostrata. | In questa settimana altre {n} voci non sono mostrate.",
+      "calendario": {
+        "apri": "Apri il calendario",
+        "scegli_modo": "Quanto mostra il calendario",
+        "modi": {
+          "GIORNO": "Giorno",
+          "SETTIMANA": "Settimana",
+          "MESE": "Mese"
+        },
+        "precedente": "Periodo precedente",
+        "successivo": "Periodo successivo",
+        "altre": "un'altra | altre {n}",
+        "senza_data": "Una voce senza data non è nel calendario: è nel pannello dell'agenda. | {n} voci senza data non sono nel calendario: sono nel pannello dell'agenda."
+      }
     },
     "richiesta_amministratore": {
       "chiedi": "Chiedi all'amministratore",
-      "spiegazione": "La richiesta arriva agli amministratori con l'oggetto su cui sei stato fermato. La risposta la trovi nella home.",
+      "spiegazione": "La richiesta arriva agli amministratori con l'oggetto su cui sei stato fermato. La risposta la trovi nella tua agenda.",
       "nota": "Che cosa ti serve",
       "nota_aiuto": "Scrivi la modifica che volevi fare e perché.",
       "scadenza": "Entro quando",

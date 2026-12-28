@@ -355,6 +355,52 @@ export function nomeGiornoSettimana(indice, locale) {
 }
 
 /**
+ * Un giorno di calendario per esteso, nella lingua data: «lunedì 28 dicembre».
+ * Nessun fuso in gioco: e' un giorno, non un istante.
+ *
+ * @param {Date|string|null} d - `'YYYY-MM-DD'` o `Date` locale
+ * @param {string} locale - es. 'it-IT'
+ * @param {object} [parti] - le parti da mostrare (`Intl.DateTimeFormat`)
+ * @returns {string} - vuota se il giorno manca
+ */
+export function displayGiornoEsteso(d, locale, parti = { weekday: 'long', day: 'numeric', month: 'long' }) {
+  return giornoDi(d)?.toLocaleDateString(locale, parti) ?? ''
+}
+
+/**
+ * Due giorni di calendario come un periodo, nella lingua data: «28 dicembre 2026
+ * – 3 gennaio 2027», col mese e l'anno una volta sola quando sono gli stessi.
+ *
+ * @param {Date|string} dal
+ * @param {Date|string} al
+ * @param {string} locale - es. 'it-IT'
+ * @returns {string}
+ */
+export function displayIntervalloGiorni(dal, al, locale) {
+  // ⚠️ In italiano `formatRange` scrive il giorno a due cifre («03 gennaio»)
+  //    quando cambia l'anno, anche con `day: 'numeric'`: si toglie lo zero.
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' })
+    .formatRangeToParts(giornoDi(dal), giornoDi(al))
+    .map(p => (p.type === 'day' ? String(Number(p.value)) : p.value)).join('')
+}
+
+/**
+ * Aritmetica sui giorni di calendario in forma `'YYYY-MM-DD'`, senza fuso:
+ * `piuGiorni` somma (anche negativi), `lunediDi` da' il lunedi' della settimana,
+ * `giorniDa` i `quanti` giorni a partire da uno.
+ */
+export function piuGiorni(iso, n) {
+  const d = parseIsoDate(iso)
+  return toDateString(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))
+}
+export function lunediDi(iso) {
+  return piuGiorni(iso, -((parseIsoDate(iso).getDay() + 6) % 7))
+}
+export function giorniDa(iso, quanti) {
+  return Array.from({ length: quanti }, (_, i) => piuGiorni(iso, i))
+}
+
+/**
  * I dodici nomi dei mesi (gennaio … dicembre) nella lingua data: indice 0 =
  * gennaio. Il gemello di `nomeGiornoSettimana` per i mesi; un giorno di
  * calendario qualunque di ogni mese, quindi nessun fuso in gioco. Estratto il

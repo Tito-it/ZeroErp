@@ -15,7 +15,7 @@ corpo, chiama il verbo e traduce il rifiuto.
 | invia, ritira, segna letta, le proprie | ogni operatore, **senza** l'area `pratiche` (`skip_area_check`): agisce solo sulle sue richieste |
 | tutte le aziende, chiudi | `SUPER_ADMIN` (`AdminAPIView`) |
 
-La home non chiama le due letture: prende le richieste dall'[agenda](api_agenda.md), nella colonna `richiesta`.
+Il pannello dell'agenda non chiama le due letture: prende le richieste dalla [sua](api_agenda.md), nella colonna `richiesta`.
 
 La presa in carico resta quella dei flussi, [api_prendi_in_carico](api_prendi_in_carico.md), col `flusso_id` della riga.
 

@@ -33,16 +33,16 @@ const auth = useAuthStore()
 // BE, coda lavoro compresa (brief-db-be-fe-catalogo-oggetti-permessi §3.3, D-6).
 const { isReadonly, isBlocked } = useReadonlyMode(READONLY_DOMAINS.PRATICHE, READONLY_MODELS.PRATICA)
 
-// Solo l'operatore con emittente 1-a-1 ha una coda lavoro: admin
-// globale/portali → niente colonna Continua.
-const isOperatore = computed(() => !!auth.emittenteCorrente?.id)
+// La coda risponde per un'azienda: quella dell'operatore, o quella scelta dal
+// SUPER_ADMIN. Su «Tutti gli emittenti» non c'e' → niente colonna Continua.
+const haCoda = computed(() => !!auth.emittenteScritturaId)
 
 // Colonne visibili: Comincia richiede il permesso di creare (non readonly),
-// Continua richiede una coda (operatore). Se entrambe mancano, la home mostra
+// Continua richiede una coda (un'azienda). Se entrambe mancano, la home mostra
 // un empty-state esplicito — mai una pagina bianca; il link "Tutte le
 // pratiche" sta nella testata, sempre raggiungibile.
 const showComincia = computed(() => !isReadonly.value)
-const showContinua = computed(() => isOperatore.value)
+const showContinua = computed(() => haCoda.value)
 const soloConsultazione = computed(() => !showComincia.value && !showContinua.value)
 
 // Tile "Comincia": tipi prestazione attivi non obsoleti (selezione per il

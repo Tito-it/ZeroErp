@@ -164,6 +164,14 @@ const routes = [
         component: HomeView,
         meta: { domain: 'home' }
       },
+      // Il calendario dell'agenda: una pagina della home, senza scheda. Come il
+      // pannello non chiede l'area `pratiche`: che cosa si vede lo decide il DB.
+      {
+        path: 'agenda',
+        name: 'agenda',
+        component: () => import('../core/views/AgendaView.vue'),
+        meta: { domain: 'home', menuKey: 'agenda' }
+      },
 
       // --- Amm. Software ---
       // L'area «Accessi» (brief-db-be-fe-area-accessi, A-1): tre schede che
