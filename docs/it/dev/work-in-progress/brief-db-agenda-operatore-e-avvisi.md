@@ -11,8 +11,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Riparte: il BE/FE**, con gli eventi nel pannello e nel calendario (riga 8, contratto in §10.5): il giro DB è applicato. **Tid** ha il
-collaudo a video di agenda laterale e calendario (§9).
+**Ripartono: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda laterale e calendario; **il team DB**, con gli eventi (§9.4).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -26,21 +25,14 @@ collaudo a video di agenda laterale e calendario (§9).
 | 4 | ✅ | endpoint e pannello in home (2026-12-28) | §8 | — |
 | 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-28): quattro difetti corretti | §8.4 | — |
 | 4-ter | ✅ | l'agenda laterale, in ogni pagina: BE/FE (2026-12-28) | §9 | — |
-| 5 | Tid | il collaudo a video | §8.3, §9.3 | 4-ter |
+| 5 | Tid | il collaudo a video, sul copione da spuntare | [copione](collaudo-in-app-agenda-operatore-e-calendario.md) | 4-ter |
 | 6 | ✅ | il calendario completo (giorno, settimana, mese) in una pagina sua: FE (2026-12-28) | §9.2-bis | — |
 | 6-bis | ✅ | `/verifica` di agenda laterale e calendario (2026-12-28): quattro difetti corretti | §9.5 | — |
-| 7 | ✅ | gli eventi dell'operatore: l'analisi e la forma proposta (2026-12-28) | §10 | — |
-| 7-bis | ✅ | Q-AG-10 … Q-AG-13, decise come proposte, e il via al giro DB (Tid, 2026-12-28) | §10.2 | — |
-| 7-ter | ✅ | gli eventi, `20261228-01` … `-09`: scritti e provati (2026-12-28) | §10.4 | — |
-| 7-quater | ✅ | `/verifica-db` in una sessione nuova (2026-12-28): due difetti nel modello corretti | §10.6 | — |
-| 7-quinquies | ✅ | l'apply di `20261228-01` … `-09` (Tid, 2026-12-28) | §10.6 | — |
-| 7-sexies | ✅ | Q-AG-14 decisa; `20261228-10` e `-11` scritti e provati (2026-12-28) | §10.6 | — |
-| 7-septies | ✅ | l'apply di `-10` e `-11`, i pgTAP, la doc auto-generata (Tid, 2026-12-28) | §10.6 | — |
-| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §9.4, §10.5 | — |
+| 7 | DB | gli eventi dell'operatore: il modello | §9.4 | — |
+| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §9.4 | 6, 7 |
 
-**Decisioni aperte di Tid:** nessuna. Q-AG-9 è in §9.6, Q-AG-14 in §10.6.
-**Da committare:** niente. Il giro degli eventi è nello stesso commit dell'immagine del soggetto, perché CSV, grant e provisioning sono in
-comune. Agenda laterale e calendario sono in `48d28e980`.
+**Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
+**Da committare:** il copione del collaudo. L'agenda laterale e il calendario (§9) sono nel commit `48d28e9801`.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -331,6 +323,8 @@ I test li ha lanciati Tid: verdi. Del «Non provato» di §7.4 resta il database
 - `GET …/richieste-amministratore/` e `…/tutte-le-aziende/` restano nel backend, ma il frontend non li chiama più.
 
 ### 8.3 Da guardare al collaudo
+
+> ➡️ Dal 2026-12-28 si spunta nel [copione](collaudo-in-app-agenda-operatore-e-calendario.md), che comprende §8.3, §9.3 e §9.6.
 
 > ⚠️ Il pannello non è più in home: è a destra, in ogni pagina (§9). I casi da provare restano questi, più quelli di §9.3.
 
