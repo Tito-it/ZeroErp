@@ -14,7 +14,7 @@ linee-guida-sql, registro, PROJECT_CONTEXT, questo brief e quello del residuo).
 > **Origine:** il debito residuo di
 > [brief-db-segment-base-commesse-attivita](brief-db-segment-base-commesse-attivita.md)
 > (§8), archiviato il 2026-10-10. Voce nel registro: **D26-2** di
-> [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).
 > **Stato: ✅ chiuso e archiviato il 2026-10-18** (§7). Storia:
 > **(2026-10-10):** 🔎 censimento e misura del §2.1 fatti (§4). **D-4**: primo
 > passo `20261010-44` ✅ applicato da Tid, pgTAP `vendite` rilanciati, misurato (§5.2).

@@ -1,29 +1,30 @@
 # Brief Design — GUIDA roll-out multi-dominio (OFFERTA / ORDINE / CONTRATTO)
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: nessuno, non avviato.** Le quattro decisioni del 2026-07-07 (§5) dicono *come* si fa il roll-out e in
-che ordine (OFFERTA → CONTRATTO → ORDINE), ma non *quando*: il cantiere pratiche è fermo, e il 2026-12-27 Tid ha
-scelto di far passare prima il secondo consumatore non-vendite («in ampiezza»): questa direzione («in profondità»)
-viene dopo (§5.4 del padre [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md)). Lo stato di partenza del §2 è
-riscontrato sul catalogo al 2026-12-09; fino al 2026-12-12 nessun commit ha toccato il meccanismo GUIDA né le
-funzioni di push.
+**Riparte: Tid**, col collaudo a video delle pratiche (padre §2), poi OFFERTA. Il brief è valido e **non avviato**. Le
+quattro decisioni del 2026-07-07 (§5) dicono come si fa il roll-out e in che ordine (OFFERTA → CONTRATTO → ORDINE).
+Il cantiere pratiche si è ripreso il 2026-12-28 e la direzione è decisa (Tid, 2026-12-27; §5.4 del padre
+[gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md)): prima la richiesta all'amministratore, poi questo
+roll-out. Il brief è stato riscontrato su repo e doc auto-generata il 2026-12-29: sono corretti il contratto (§4, F3), la
+lettura dello stato (F4), gli handler e le due uscite dell'offerta (§4, R3).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | La direzione del cantiere pratiche: questo roll-out o il secondo consumatore | padre §5.4 | la ripresa del cantiere |
-| 2 | Tid | I prerequisiti del padre prima del secondo dominio: il collaudo a video della base, gli handler accetta/push generalizzati (regola del 2) | padre §2, §5.3, §6 | 1 |
-| 3 | sessione DB, poi team BE/FE | OFFERTA, Forma S: la pratica-definizione (tipo, edizione pubblicata, step-milestone), il binding e il trigger reconcile; la firma di `fn_push_offerta_a_contratto` col flusso, se G-est.2 vale anche lì (§7, R1); BE/FE come al §6 | §6 | 2 |
-| 4 | sessione DB | Il Passo 0 (G-est.1, avanza-su-fase; G-est.2, `flusso_id` sui COLLEGATO), prerequisito di CONTRATTO e ORDINE | §6 | 3 |
-| 5 | Tid, poi sessione DB | CONTRATTO: quale transizione è il milestone (F3); poi ORDINE con il cutover R2 | §4, §7 | 4 |
+| 1 | ✅ | La direzione: prima la richiesta all'amministratore, poi questo roll-out (Tid, 2026-12-27) | padre §5.4 | — |
+| 2 | Tid | Il collaudo a video della base, insieme a quello della richiesta all'amministratore | padre §2 | — |
+| 3 | Tid | Come si aggancia alla pratica il documento che nasce dall'offerta, ordine o contratto | §7, R3 | 2 |
+| 4 | sessione DB, poi team BE/FE | OFFERTA, Forma S: la pratica-definizione (tipo, edizione pubblicata, step-milestone), il binding e il trigger reconcile; l'aggancio deciso al passo 3; BE/FE come al §6 | §6 | 3 |
+| 5 | sessione DB | Il Passo 0 (G-est.1, avanza-su-fase; G-est.2, `flusso_id` sui COLLEGATO), prerequisito di CONTRATTO e ORDINE | §6 | 4 |
+| 6 | Tid, poi sessione DB | CONTRATTO: conferma del milestone (F3); poi ORDINE con il cutover R2 | §4, §7 | 5 |
 
-**Decisioni aperte di Tid:** la direzione (passo 1); il milestone di CONTRATTO (F3). Alla ripresa, da leggere
-contro il fermo dei temi trasversali sui documenti di vendita (PROJECT_CONTEXT; il perché al §1 di
+**Decisioni aperte di Tid:** l'aggancio del documento nato dall'offerta (R3); il milestone di CONTRATTO (F3, con una
+proposta). Alla ripresa, da leggere contro il fermo dei temi trasversali sui documenti di vendita (PROJECT_CONTEXT; il perché al §1 di
 [brief-modello-documento-vendita](../work-done/2026/brief-modello-documento-vendita.md); scelta C del 2026-10-25): il
 roll-out poggia su un pezzo comune già fatto (il motore e il trigger generico), ma il binding, il trigger, la voce
-FE e l'endpoint si ripetono documento per documento. **Da committare:** niente.
+FE e l'endpoint si ripetono documento per documento. **Da committare:** la revisione del 2026-12-29 (solo doc).
 
-> **Tipo**: brief di design autorevole (modello + sequenza + decisioni → poi brief DB per dominio) · **Data**: 2026-07-07 (rev. 2026-12-09: riscontro sul catalogo; rev. 2026-12-12: pulizia, restano solo lo stato di partenza e ciò che è da fare)
+> **Tipo**: brief di design autorevole (modello + sequenza + decisioni → poi brief DB per dominio) · **Data**: 2026-07-07 (rev. 2026-12-09: riscontro sul catalogo; rev. 2026-12-12: pulizia, restano solo lo stato di partenza e ciò che è da fare; rev. 2026-12-29: riscontro su repo e doc auto-generata)
 >
 > **Owner**: Tid · **Stato**: 🟢 **DECISO (owner, 2026-07-07)**, **non avviato** — le 4 decisioni (§5) sono
 > adottate; quando il roll-out parte, **si parte da OFFERTA**.
@@ -50,7 +51,7 @@ sul documento. **CONTRATTO e ORDINE** chiedono prima il Passo 0 del §6: l'avanz
 condiviso e l'àncora `flusso_id` sui link COLLEGATO. Il collo di bottiglia comune è **definire le pratiche**:
 senza uno step-milestone non c'è nulla su cui mettere il binding.
 
-## 2. Stato di partenza (riscontro sul catalogo, 2026-12-09)
+## 2. Stato di partenza (riscontro sul catalogo, 2026-12-09; su repo e doc auto-generata, 2026-12-29)
 
 **Già fatto, su tutti e quattro i domini** (PREVENTIVI, OFFERTA, ORDINE, CONTRATTO): la riga in `config.sorgenti`
 (`key_selector` `uid` per preventivo e offerta, `id` per ordine e contratto), la normalizzazione degli
@@ -80,6 +81,10 @@ senza uno step-milestone non c'è nulla su cui mettere il binding.
 - **I link COLLEGATO nascono senza `flusso_id`** (fatto datato, 2026-12-09): G-est.2 non è operativo (§7, R1).
 - **`vendite.fn_push_offerta_a_contratto`** ha firma `(p_offerta_id, p_pratica_id, p_chiudi_contratto_esistente
   boolean DEFAULT false)`: scrive il contratto come `COLLEGATO` **senza** `flusso_id` e non riceve il flusso.
+- **`vendite.fn_genera_ordine_da_offerta(p_offerta_id)`**, l'altra uscita dell'offerta, non riceve né la pratica né il
+  flusso: l'ordine che ne nasce non si aggancia a nessuna pratica (§7, R3).
+- **Handler di flusso** (2026-12-29): l'unico registrato è `vendita.post_smistamento`. `vendita.accetta_preventivo` e
+  `vendita.push_preventivo` sono spenti: l'accettazione avanza per proiezione, il push passa dallo SMISTAMENTO.
 - **Lato applicativo** (codice del 2026-12-12): `ordini_service._completa_flusso_ordine_pratica` completa ancora
   in modo imperativo `CONFERMA_ORDINE` (dalla conferma, «Emetti») e `INVIO_COMMESSA`; l'endpoint `da-pratica`
   esiste solo per il preventivo (`ApiPreventivoStatoDaPratica`). Lato FE, le voci di `flussoCompletionRegistry`
@@ -103,11 +108,15 @@ PREVENTIVI (step `CONFERMA_ORDINE` 9013 → ordine, `INVIO_COMMESSA` 9014 → co
 ## 4. Lettura per dominio — non sono simmetrici
 
 - **OFFERTA** — *gemello di PREVENTIVI*. Verdetto cliente netto (`ACCETTATA`/`RIFIUTATA`), `key_selector=uid`.
-  **Forma S** (offerta commerciale → APPROVAZIONE_CLIENTE → push contratto). Binding con `esito_richiesto` NULL
+  **Forma S** (offerta commerciale → APPROVAZIONE_CLIENTE → **contratto oppure ordine**: al più un documento vivo fra
+  i due). Binding con `esito_richiesto` NULL
   (accept+reject) come il pilota. **Primo candidato.**
-- **CONTRATTO** — ciclo `DRAFT → ATTIVO → CESSATO`. `ATTIVO` è **data-driven** (`valido_dal`), non un
-  click-verdetto; `CESSATO` è terminale data-driven. Va **deciso quale transizione è il milestone** e se il suo
-  avanzamento è un *esito* (POSITIVO su attivazione?) o una *transizione temporale* (F3). **Forma S**.
+- **CONTRATTO** — ciclo `DRAFT → ATTIVO → CESSATO`. `ATTIVO` è un **gesto dell'operatore**: ci si arriva
+  solo da «Emetti» (`vendite.fn_cambia_stato_contratto`, azione `emetti_contratto`), non per data. `CESSATO` è
+  terminale e arriva per gesto (`fn_cessa_contratto`, oggi o a data futura) o per scadenza
+  (`fn_cessa_contratti_scaduti`). `ATTIVO` è una **fase** (`IN_CORSO`), non un verdetto: anche con il milestone
+  sull'attivazione (F3) serve G-est.1. **Forma S**. *(Corretto il 2026-12-29: prima diceva `ATTIVO` guidato da
+  `valido_dal`.)*
 - **ORDINE** — tre grane: (a) **niente verdetto-cliente**: un ordine nasce già da un'accettazione a monte; i suoi
   esiti utili sono di **evasione** (`EVASO`/`FATTURATO` = POSITIVO terminale, `ANNULLATO` = NEGATIVO); (b) è
   **COLLEGATO senza `flusso_id`** nella catena PREVENTIVI → **Forma C**, da affrontare dopo G-est.2; (c) ⚠️ **il
@@ -167,11 +176,14 @@ annulla il cambio di stato del documento; non si copiano gli stati del documento
 
 ## 7. Aperto — da sciogliere prima dei brief DB per dominio
 
-- **F3 — CONTRATTO: quale transizione è il milestone** (attivazione? cessazione?) e se è esito o temporale.
+- **F3 — CONTRATTO: quale transizione è il milestone.** Proposta (2026-12-29, da confermare da Tid):
+  l'**attivazione**, `DRAFT → ATTIVO`. È il gesto con cui l'operatore mette in vigore il contratto, e avanza su fase
+  (`IN_CORSO`), quindi dopo G-est.1. La cessazione chiude la vita del contratto, non il percorso che lo fa nascere.
   «DECISO» vale per le 4 decisioni trasversali, non per la prontezza di CONTRATTO.
-- **F4 — MOSTRA lato BE/FE su offerta, ordine, contratto, da verificare.** Il livello di lettura DB è generico,
-  ma l'esposizione del descrittore nei payload BE e il suo consumo FE potrebbero essere solo del preventivo.
-  GUIDA senza MOSTRA = l'operatore guida un documento di cui non vede lo stato. Si verifica per dominio.
+- **F4 — MOSTRA lato BE/FE su offerta, ordine, contratto: il codice è generico, manca la prova a video**
+  (2026-12-29). Il BE espone i campi `doc_*` da `script.vw_flusso_doc_sorgente` per qualunque tipo
+  (`_doc_sorgente_flusso` in `pratiche_repository.py`) e `PraticaPercorso.vue` li mostra senza guardare il dominio.
+  La card resta vuota per i `COLLEGATO` senza `flusso_id` (§8, voce 2). Si prova a video con ogni dominio.
 - **R1 — G-est.2, il `flusso_id` sui COLLEGATO.** `fn_push_preventivo_a_ordine` riceve già `p_flusso_id`, ma è
   dormiente due volte:
   - sul percorso pratica `crea_ordine_da_preventivo` la chiama con `pratica_id=None`, e il link lo scrive
@@ -179,11 +191,15 @@ annulla il cambio di stato del documento; non si copiano gli stati del documento
   - l'handler ha il flusso di **SMISTAMENTO (9012)**, non di **CONFERMA_ORDINE (9013)**: cablarlo così accenderebbe
     il documento sulla card sbagliata. La via corretta è il **pinning per step, con una mappa step→sorgente
     condivisa con GUIDA** (la stessa della voce D4 del §8): design, non due righe.
-  - 🔴 **OFFERTA**: `fn_push_offerta_a_contratto` non ha `p_flusso_id`. Se G-est.2 deve valere anche lì, la firma
-    si progetta nel brief DB di OFFERTA, non dopo: aggiungerla in seguito costa una seconda modifica di firma.
+  - 🔴 **OFFERTA**: nessuna delle due uscite riceve il flusso: si decide con R3.
 - **R2 — ORDINE: cutover imperativo→dichiarativo.** Si neutralizza `_completa_flusso_ordine_pratica` (mirror del
   pilota, che ha disattivato l'handler `accetta_preventivo`). Senza, binding e spinta imperativa scattano entrambi
   sullo **stesso** step 9013/9014, e il guard D-B10 non lo vede.
+- **R3 — OFFERTA: l'aggancio del documento che ne nasce** (2026-12-29). `fn_push_offerta_a_contratto` riceve la pratica
+  ma non il flusso; `fn_genera_ordine_da_offerta` nessuno dei due. Due strade: **(a)** le due funzioni ricevono pratica e
+  flusso e scrivono loro il link; **(b)** il link lo scrive il BE con `PraticheRepository.upsert_pratica_sorgente`, come
+  fa oggi `PostSmistamentoHandler` per l'ordine del preventivo. La strada è **una sola per contratto e ordine**, e si
+  decide prima del brief DB di OFFERTA: una firma aggiunta dopo costa una seconda modifica.
 
 ## 8. Residui di MOSTRA ereditati dal brief-padre
 

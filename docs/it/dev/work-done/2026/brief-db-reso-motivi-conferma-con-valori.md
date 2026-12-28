@@ -17,7 +17,7 @@ magazzino: [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/colla
 **Decisioni aperte di Tid:** nessuna.
 
 > **Chi scrive:** sessione BE (`dev/backend-tid`), 2026-10-13, dal giro B2 del
-> [piano BE/FE del Lotto 3](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md) (3-bis R-1c). **A chi:** team DB.
+> [piano BE/FE del Lotto 3](piano-be-fe-magazzino-lotto-3.md) (3-bis R-1c). **A chi:** team DB.
 > Nessuna ricaduta su BE e FE: leggono gia' la forma richiesta.
 
 ---

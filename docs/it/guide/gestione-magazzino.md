@@ -1,6 +1,6 @@
 # Guida — Il magazzino
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori di magazzino, sviluppatori backend/frontend, DBA
 >
@@ -419,6 +419,10 @@ Oggi l'applicazione le legge soltanto: nessun verbo le scrive.
 * le **operazioni** degli eventi dei seriali (installazione, rientro, sostituzione, manutenzione): gli eventi si
   descrivono, ma non muovono merce;
 * il verbo di modifica del seriale e un verbo per i suoi eventi;
+* una vista della **merce in viaggio**: fra l'emissione e la consegna di una bolla di trasferimento la merce non è in
+  nessuna giacenza, e nessuna schermata la mostra;
+* la **merce presso terzi**: le bolle di conto visione, riparazione e conto lavoro si emettono senza muovere merce, e
+  il registro non dice che è fuori;
 * un verbo per le **note**, che controlli anche che la riga annotata sia del documento annotato;
 * la **vista per il portale dei clienti**: un cliente non vede il magazzino, ma potrà sapere se un articolo è
   disponibile per la consegna immediata, da una vista che espone quel solo dato.

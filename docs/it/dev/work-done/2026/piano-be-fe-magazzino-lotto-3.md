@@ -1,28 +1,29 @@
 # Piano BE/FE — magazzino, Lotti 3 e 3-bis (bolla e reso muovono la merce)
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-29
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: Tid**, col collaudo a video:
-[collaudo-in-app-magazzino](collaudo-in-app-magazzino.md), Parte II (dal 2026-11-29 un copione solo con
-l'inventario del Lotto 2, Parte I, che carica la merce). Il lato BE/FE e' fatto;
-i due brief DB del Lotto 3 e del 3-bis sono **chiusi e archiviati** (2026-10-14), e quel che restava
-loro sta qui, al §5. Questo piano e' l'unico documento aperto dei due lotti.
-Il 2026-11-25 il copione e' stato **riallineato** ai dati di `dbdev` e ai verbi cambiati dopo il 14-10
-(permesso su ogni emissione, `registra_magazzino` alla consegna del trasferimento, ri-consegna dalla
-sola porta del verbo): il dettaglio e' nel suo registro. Il collaudo **non** e' ancora stato eseguito.
+**Riparte: nessuno. Il piano è chiuso e archiviato il 2026-12-29** (su decisione di Tid): i giri A1 … C2 sono fatti.
+Il collaudo a video, di Tid e non ancora eseguito per bolla e reso, prosegue nel suo documento,
+[collaudo-in-app-magazzino](../../work-in-progress/collaudo-in-app-magazzino.md), Parte II. Le due voci aperte, la vista della merce in
+viaggio e la merce presso terzi, sono nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md).
+
+⚠️ Il testo descrive lo stato al 2026-11-29. Dopo, la
+[revisione dello schema `magazzino`](brief-db-revisione-magazzino.md) (chiusa il 2026-12-13) ha
+cambiato anche i blocchi del giro C1: riservano il solo articolo, e li consuma la bolla del beneficiario. Il
+comportamento di oggi sta nella guida [Il magazzino](../../../guide/gestione-magazzino.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ Tid | SQL delle azioni `emetti_ddt` e `conferma_reso` sui profili, su dbdev (2026-10-12) | §2 | — |
 | 2 | ✅ sessione BE | **A1** — ogni cambio di stato della bolla dal verbo (Lotto 3 R-1) | §3 | — |
 | 3 | ✅ sessione BE | **A2** — magazzino sulla testata di bolla e reso (Lotto 3 R-2a, 3-bis R-1a) | §3 | A1 |
-| 4 | Tid | collaudo del blocco A: una bolla che muove merce si emette, senza scelte | §4 | 1, 3 |
+| 4 | ➡️ Tid, nel copione | collaudo del blocco A: una bolla che muove merce si emette, senza scelte | §4 | 1, 3 |
 | 5 | ✅ sessione BE | **B1** — i prelievi della bolla (Lotto 3 R-2b) | §3 | A2 |
-| 6 | ✅ sessione BE · ✅ team DB | **B2** — i rientri del reso (3-bis R-1b) ✅; R-1c ✅: [brief-db-reso-motivi-conferma-con-valori](../work-done/2026/brief-db-reso-motivi-conferma-con-valori.md) applicato e archiviato (2026-10-14), BE/FE senza codice; il tooltip coi numeri si collauda al §11.3/§11.7 del collaudo | §3 | B1 |
-| 7 | Tid | collaudo del blocco B: lotti, seriali, ubicazioni, reso e storno | §4 | 6 |
+| 6 | ✅ sessione BE · ✅ team DB | **B2** — i rientri del reso (3-bis R-1b) ✅; R-1c ✅: [brief-db-reso-motivi-conferma-con-valori](brief-db-reso-motivi-conferma-con-valori.md) applicato e archiviato (2026-10-14), BE/FE senza codice; il tooltip coi numeri si collauda al §11.3/§11.7 del collaudo | §3 | B1 |
+| 7 | ➡️ Tid, nel copione | collaudo del blocco B: lotti, seriali, ubicazioni, reso e storno | §4 | 6 |
 | 8 | ✅ sessione BE | **C1** — blocchi dalla scheda disponibilità (Lotto 3 R-5) | §3 | — |
 | 9 | ✅ sessione BE | **C2** — offerta: cliente in bozza, fornitura, codici delle eccezioni; commenti superati | §3 | — |
-| 10 | Tid | collaudo del blocco C, poi archiviazione dei due brief e di questo piano | — | 8, 9 |
+| 10 | ➡️ Tid, nel copione | collaudo del blocco C; i due brief sono archiviati dal 2026-10-14, questo piano dal 2026-12-29 | — | 8, 9 |
 
 **Decisioni aperte di Tid:** nessuna (2026-10-12: SQL delle azioni preparato qui; lookup dei magazzini
 filtrato sull'emittente del documento; cliente dell'offerta modificabile in bozza; gli endpoint
@@ -31,8 +32,8 @@ il piano procede per blocchi, senza passaggi intermedi: non siamo in produzione)
 **Da committare:** niente: A1…C2, la revisione e il BB `SezioneMerceDocumento` sono in git dal 2026-10-13.
 
 > **Chi scrive:** sessione BE, 2026-10-12, su decisione di Tid. **Origine:** §6 del
-> [brief del Lotto 3](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md) (R-1…R-5) e §6 del
-> [brief del 3-bis](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md) (R-1…R-5), il cui lato DB e'
+> [brief del Lotto 3](brief-db-magazzino-lotto-3-scarico-da-ddt.md) (R-1…R-5) e §6 del
+> [brief del 3-bis](brief-db-magazzino-lotto-3-bis-carico-da-reso.md) (R-1…R-5), il cui lato DB e'
 > applicato e verde dal 28/29-09. Piu' i residui trovati rileggendo la modifica dei documenti (§3, C2).
 
 ---
@@ -147,7 +148,7 @@ sceglie, lotto e seriale si mostrano). R-1c: brief al team DB — `fn_available_
 …/righe/<riga>/rientri/`, `PATCH`/`DELETE …/rientri/<id>/`; vincoli tradotti. Sezione «Rientri» nel drawer
 del reso (`ResoRientriSection` + `ResoRientroVoce`); con un solo prelievo d'origine la scelta e' gia' fatta.
 Lo stile del blocco voce e' una classe sola, `app-voce-merce` in `main.css`, per prelievi e rientri.
-R-1c: [brief-db-reso-motivi-conferma-con-valori](../work-done/2026/brief-db-reso-motivi-conferma-con-valori.md) (chiuso il 2026-10-14).
+R-1c: [brief-db-reso-motivi-conferma-con-valori](brief-db-reso-motivi-conferma-con-valori.md) (chiuso il 2026-10-14).
 
 ### Blocco C — il resto
 
@@ -185,7 +186,7 @@ usera' R-FE-3 dello stesso brief.
 
 ## 4. Collaudo
 
-Il copione sta in [collaudo-in-app-magazzino](collaudo-in-app-magazzino.md), Parte II
+Il copione sta in [collaudo-in-app-magazzino](../../work-in-progress/collaudo-in-app-magazzino.md), Parte II
 (2026-10-14, unificato il 2026-11-29): l'elenco breve che era qui, per blocchi A, B, C, e' diventato i §7 … §14 di quel documento,
 coi dati di partenza (§0) e i casi del modello che l'elenco non aveva (entrata del trasferimento al
 consegnato, storni, ri-consegna, causali che non muovono). Si spunta li', non qui.
@@ -193,22 +194,22 @@ consegnato, storni, ri-consegna, causali che non muovono). Si spunta li', non qu
 ## 5. I residui dei due brief DB chiusi
 
 Raccolti qui all'archiviazione dei brief del
-[Lotto 3](../work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md) e del
-[3-bis](../work-done/2026/brief-db-magazzino-lotto-3-bis-carico-da-reso.md) (2026-10-14): il loro lato DB e'
+[Lotto 3](brief-db-magazzino-lotto-3-scarico-da-ddt.md) e del
+[3-bis](brief-db-magazzino-lotto-3-bis-carico-da-reso.md) (2026-10-14): il loro lato DB e'
 applicato e verde, le richieste a BE/FE (§6 di entrambi) sono i giri del §3. Restava questo.
 
 | Residuo | Da dove | Chi | Stato |
 | --- | --- | --- | --- |
-| Motivi della «Conferma» del reso senza i numeri (3-bis R-1c) | 3-bis §6; giro B2 | team DB | ✅ chiuso il 2026-10-14: [brief-db-reso-motivi-conferma-con-valori](../work-done/2026/brief-db-reso-motivi-conferma-con-valori.md); a video al §11.3/§11.7 del collaudo |
+| Motivi della «Conferma» del reso senza i numeri (3-bis R-1c) | 3-bis §6; giro B2 | team DB | ✅ chiuso il 2026-10-14: [brief-db-reso-motivi-conferma-con-valori](brief-db-reso-motivi-conferma-con-valori.md); a video al §11.3/§11.7 del collaudo |
 | CI da zero (`ci_apply` + suite) che scrive la sua baseline | Lotto 3 e 3-bis, testata | Tid | ✅ fatto (confermato da Tid il 2026-11-29) |
 | La corsa col runner come app di `magazzino/test-reso-carico-kit-seriali-v1` (14/14 sullo scratch il 29-09) | 3-bis, testata | Tid | ✅ fatto (confermato da Tid il 2026-11-29) |
-| La vista di **lettura** della merce in viaggio (`transfer_uid` con la sola uscita) | Lotto 3, P-13.2 | team DB | ⏸️ nasce col suo lettore: non e' un presidio, la merce in viaggio e' normale. Fino ad allora a video non si vede (collaudo §15) |
+| La vista di **lettura** della merce in viaggio (`transfer_uid` con la sola uscita) | Lotto 3, P-13.2 | team DB | ➡️ nel registro dei residui dal 2026-12-29. Nasce col suo lettore: non e' un presidio, la merce in viaggio e' normale. Fino ad allora a video non si vede (collaudo §15) |
 
-Non sono residui, e restano dove sono: la merce presso terzi (D-L3-g), gli eventi asset (D-L2-l), la
+Non sono residui, e restano dove sono: la merce presso terzi (D-L3-g; dal 2026-12-29 nel registro dei residui), gli eventi asset (D-L2-l), la
 ricezione acquisti e il reso a fornitore (Lotto 4), le colonne impegnata / in arrivo (satellite D-17),
 i prelievi proposti alla ri-consegna e l'RMA (3-bis §7). Le scritture delle anagrafiche e dei
 documenti interni di magazzino dal verbo sono un brief a se':
-[brief-db-magazzino-tutte-le-scritture-dal-verbo](../work-done/2026/brief-db-magazzino-tutte-le-scritture-dal-verbo.md).
+[brief-db-magazzino-tutte-le-scritture-dal-verbo](brief-db-magazzino-tutte-le-scritture-dal-verbo.md).
 
 ## 6. Registro
 
@@ -223,7 +224,8 @@ documenti interni di magazzino dal verbo sono un brief a se':
 | 2026-10-13 | ✅ **B2**: endpoint dei rientri (situazione del reso coi prelievi d'origine + CRUD sotto la riga), vincoli tradotti; sezione «Rientri» nel drawer del reso; classe CSS comune `app-voce-merce`. Brief DB R-1c. Prove: test DB (bolla a lotti emessa e consegnata → reso → rientro dal prelievo scelto → conferma: il lotto risale), test del service, spec FE `ResoRientroVoce`; Django 3991, vitest 849, build, mypy |
 | 2026-10-13 | ✅ **B1**: endpoint dei prelievi (situazione della bolla + CRUD sotto la riga), vincoli tradotti; sezione «Prelievi» nel drawer della bolla. Prove: test DB (prelievo dal lotto e scarico di quel lotto; rifiuti con il loro codice), test del service (raggruppamento per voce del kit, coercizione, 404), spec FE `DdtPrelievoVoce`; Django 3988, vitest 845, build, mypy |
 | 2026-10-12 | ✅ **A2**: magazzino di bolla (partenza, arrivo) e reso (rientro) letti nel dettaglio con le etichette e scritti in creazione e modifica; lookup specializzati `magazzino.magazzini` (`emittente_fiscale_id`) e `config.causali_trasporto` (`causale_magazzino`); BB FE `MagazzinoDocumentoSelect` (regola del 2, catalogo FE), arco `vendite -> magazzino` nel guard dei confini; il form del reso spegne per campo. 3-bis R-5: commenti di `resi_service` corretti. Prove: Django 3985 verdi, DB e2e verdi, vitest 840, guard, build, mypy a cricchetto pulito |
-| 2026-10-14 | 📋 **Collaudo scritto e brief DB chiusi** (su richiesta di Tid). Il §4 diventa il copione collaudo-in-app-magazzino-bolla-e-reso (dal 2026-11-29 [collaudo-in-app-magazzino](collaudo-in-app-magazzino.md)); i brief DB del Lotto 3 e del 3-bis vanno in `work-done/`, coi residui raccolti al §5. Il brief tutte-le-scritture-dal-verbo resta aperto: e' un'altra materia, con cinque decisioni di Tid |
+| 2026-10-14 | 📋 **Collaudo scritto e brief DB chiusi** (su richiesta di Tid). Il §4 diventa il copione collaudo-in-app-magazzino-bolla-e-reso (dal 2026-11-29 [collaudo-in-app-magazzino](../../work-in-progress/collaudo-in-app-magazzino.md)); i brief DB del Lotto 3 e del 3-bis vanno in `work-done/`, coi residui raccolti al §5. Il brief tutte-le-scritture-dal-verbo resta aperto: e' un'altra materia, con cinque decisioni di Tid |
 | 2026-11-25 | 🔄 **Copione riallineato, non eseguito** (su richiesta di Tid). Dati di `dbdev` riletti (§0); casi nuovi o cambiati per i verbi successivi al 14-10: §2.6, §5.9, §5.10, §8.1, §8.5, §8.6; §9 «Bolle senza merce» superato. Qui: la testata e il super admin del §2 |
 | 2026-11-29 | ✅ **Residui di Tid del §5 chiusi**: la CI da zero con la sua baseline e la corsa col runner come app di `magazzino/test-reso-carico-kit-seriali-v1`, confermate da Tid. Resta solo il collaudo a video (righe 4, 7, 10) |
-| 2026-11-29 | 🔀 **Copione unificato** (su richiesta di Tid): bolla-e-reso e inventario-e-rettifica diventano [collaudo-in-app-magazzino](collaudo-in-app-magazzino.md); la bolla e il reso sono la Parte II, i §7 … §14. Riferimenti al collaudo rinumerati (§11.3/§11.7, §15) |
+| 2026-11-29 | 🔀 **Copione unificato** (su richiesta di Tid): bolla-e-reso e inventario-e-rettifica diventano [collaudo-in-app-magazzino](../../work-in-progress/collaudo-in-app-magazzino.md); la bolla e il reso sono la Parte II, i §7 … §14. Riferimenti al collaudo rinumerati (§11.3/§11.7, §15) |
+| 2026-12-29 | ✅ **Chiuso e archiviato** (su decisione di Tid). Il collaudo a video resta nel suo copione; la vista della merce in viaggio e la merce presso terzi passano al registro dei residui |

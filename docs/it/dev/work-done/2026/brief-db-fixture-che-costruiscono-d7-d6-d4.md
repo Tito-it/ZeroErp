@@ -2,7 +2,7 @@
 
 > **Da leggere per primo: §6 — cosa resta**, che al 19-09 è **una voce sola**,
 > e ha un brief suo.
-> Origine: [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md),
+> Origine: [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md),
 > decisione di Tid del 2026-09-12: *«fai 1 e 2, poi D4»*.
 >
 > ✅ **CHIUSO e archiviato il 2026-09-19.** Applicato e committato da Tid il

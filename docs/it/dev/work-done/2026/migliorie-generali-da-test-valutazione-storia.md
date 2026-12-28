@@ -1,8 +1,8 @@
 # Migliorie generali da test valutazione — archivio
 
 > **Ultima revisione: 2026-12-09.** Archivio della valutazione dello strato DB aperta il 2026-09-08.
-> Il documento vivo — chi riparte, difetti aperti, scorecard, checklist — è
-> [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> Il documento da cui viene (difetti aperti, scorecard, checklist), archiviato il 2026-12-29, è
+> [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md).
 > Qui, con la numerazione originale: i riallineamenti della testata fino al 2026-10-27, la
 > valutazione di febbraio (§1), ciò che è nato in sette mesi (§2), la valutazione del design del
 > 2026-10-04 (§2-bis), le voci chiuse di §3 (D32), la checklist delle voci chiuse (§6) e le
@@ -758,7 +758,7 @@ il brief d'origine è archiviato in `work-done/` (V-3 di Tid, §8.11).
 
 ### ✅ D18 — La catena delle istanze su un PDP si rompe quando un anello esce o entra — chiusa il 2026-12-01
 
-✅ **Chiusa il 2026-12-01.** Il ricalcolo della catena intera, DEFINER, per PDP e per chiave del cliente manuale, con i guard `E_ISTANZA_PDP_CON_CLIENTE` ed `E_ISTANZA_FITTIZIA_PIU_UTILITY`: [brief-db-catena-istanze-pdp](../work-done/2026/brief-db-catena-istanze-pdp.md) (DB nella PR #318, BE in `ec32618dc`, §8.1). La storia qui sotto resta com'era.
+✅ **Chiusa il 2026-12-01.** Il ricalcolo della catena intera, DEFINER, per PDP e per chiave del cliente manuale, con i guard `E_ISTANZA_PDP_CON_CLIENTE` ed `E_ISTANZA_FITTIZIA_PIU_UTILITY`: [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (DB nella PR #318, BE in `ec32618dc`, §8.1). La storia qui sotto resta com'era.
 
 Trovata il 2026-10-05 verificando il censimento `UPDATE OF` di D17. Su un PDP i
 clienti si succedono, e ogni istanza punta a quella del cliente precedente
@@ -775,7 +775,7 @@ calcolo ha tre difetti, tutti sul modello:
   predecessore di un'altra azienda per chi lavora non esiste.
 
 Proposta nel brief
-[brief-db-catena-istanze-pdp.md](../work-done/2026/brief-db-catena-istanze-pdp.md): un ricalcolo
+[brief-db-catena-istanze-pdp.md](brief-db-catena-istanze-pdp.md): un ricalcolo
 DEFINER della catena intera del PDP, da un trigger `AFTER` senza `OF`. Cinque
 decisioni aperte per Tid.
 
@@ -792,7 +792,7 @@ Spostata dal documento vivo il 2026-12-09, col testo che aveva lì.
 ### ✅ D17 — Q-2: le GUC di bypass che chiunque poteva accendere — chiusa il 2026-11-27
 
 ✅ **Q-2 chiusa il 2026-11-27.** Le dieci GUC censite il 2026-10-04
-([brief-db-esclusioni-implicite](../work-done/2026/brief-db-esclusioni-implicite.md) §4.2) non spengono più
+([brief-db-esclusioni-implicite](brief-db-esclusioni-implicite.md) §4.2) non spengono più
 un blocco per l'applicazione. Due lavori:
 
 * le porte di **manutenzione** del framework (il lucchetto di colonna, il blocco `DELETE` di clienti,
@@ -801,7 +801,7 @@ un blocco per l'applicazione. Due lavori:
   e lasciano una riga in `dbops.porte_manutenzione_passaggi`;
 * le altre cinque (righe contabili, scope degli emittenti, indirizzi, toponomastica, reset del lotto),
   con cinque GUC che quel censimento non aveva (registrazione tardiva, riconsegna, legami della bolla,
-  pubblicazione del template, `tx_id`): [brief-db-porte-aperte-dalla-sola-guc](../work-done/2026/brief-db-porte-aperte-dalla-sola-guc.md) (chiuso il 2026-11-27). Ogni porta del flusso chiede la GUC sulla riga **e** il
+  pubblicazione del template, `tx_id`): [brief-db-porte-aperte-dalla-sola-guc](brief-db-porte-aperte-dalla-sola-guc.md) (chiuso il 2026-11-27). Ogni porta del flusso chiede la GUC sulla riga **e** il
   proprietario, e la accende un verbo `SECURITY DEFINER` col suo permesso; le porte della toponomastica e
   degli indirizzi sono strumenti DBA; il reset del lotto resta un interruttore, ma solo del proprietario
   e solo nella pulizia.
@@ -817,7 +817,7 @@ cioè anche `codice_interno`; il divieto di DELETE su clienti ed emittenti; otto
 guard del lotto e delle fatture…). Il backend non ne accende nessuna, ma un blocco
 che l'applicazione può spegnere da sola protegge solo finché l'applicazione non
 sbaglia. Proposta nel brief
-[brief-db-esclusioni-implicite.md](../work-done/2026/brief-db-esclusioni-implicite.md) §4: un
+[brief-db-esclusioni-implicite.md](brief-db-esclusioni-implicite.md) §4: un
 building block che lega il bypass al **proprietario delle tabelle** (la forma di
 `zeroerp.ddt_cambio_stato`), i verbi del lotto DEFINER (approvato), circa 45 pgTAP
 da riscrivere perché usano quelle GUC come scorciatoia di fixture.

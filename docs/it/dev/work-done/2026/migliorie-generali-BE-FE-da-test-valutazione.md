@@ -24,7 +24,7 @@ questo documento. Lavoro da committare: il riallineamento del 2026-10-23.
 > **schema OpenAPI generato** (`manage.py spectacular`, 615 path / 815
 > operazioni), sui due workflow di CI, sull'esito di `manage.py check --deploy`
 > e su una corsa di CI misurata da GitHub Actions (`34343449743`). È il gemello
-> di [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md),
+> di [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md),
 > che copre il solo strato DB e a cui questo documento rimanda per tutto ciò che
 > sta dentro PostgreSQL.
 >
@@ -999,4 +999,4 @@ e con lei D10-bis) e il **2026-10-23** (numeri datati, scorecard rivotata, blocc
 «⏭️ Chi riparte»). Lo
 strato DB è valutato
 separatamente in
-[migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md).*
+[migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md).*

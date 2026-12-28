@@ -93,7 +93,7 @@ RADICE = pathlib.Path(__file__).resolve().parent.parent / "db" / "pgtap"
 #   duplicato su `uq_articoli_codice`). La sonda che l'ha trovata: sostituire il
 #   discriminante con uno impossibile e leggere dal messaggio di pgTAP lo
 #   SQLSTATE vero. Dettaglio in D11 di
-#   docs/it/dev/work-in-progress/migliorie-generali-da-test-valutazione.md.
+#   docs/it/dev/work-done/2026/migliorie-generali-da-test-valutazione.md.
 # 2026-09-24: 118 -> 117. Il test 1 di
 #   db/pgtap/vendite/test-preventivi-approvazione-prezzo.sql era un
 #   `throws_ok(..., NULL, NULL)`: passava con qualunque errore, anche uno della

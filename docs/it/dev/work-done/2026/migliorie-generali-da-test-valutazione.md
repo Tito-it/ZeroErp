@@ -1,22 +1,30 @@
 # Migliorie generali da test valutazione
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-26
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: il team DB**, con le due righe rientrate da togliere dal registro della CI (riga 1) e i rossi noti (riga 3).
-**Tid** ha le decisioni che tengono ferme D7 e D31. Il cancello B-7 è chiuso: `20261210-55` è applicato, l'elenco dei codici
-del BE è rigenerato, e la suite pgTAP in CI gira ed è verde dal 22-12. L'ultima corsa del periodo in cui è girata,
-`52018192146` (26-12, `91ffe8591`, merge della PR #579), dà 12 rossi su 1.345, tutti noti. La scorecard di §5 è del 26-12.
+**Riparte: nessuno. Il documento è chiuso e archiviato il 2026-12-29** (su decisione di Tid). Dei 36 difetti numerati, 31
+sono chiusi; i cinque aperti hanno un'altra sede:
+
+* **D7, D9, D11** (con D9-bis e D11-bis): nel
+  [registro dei residui](../../work-in-progress/registro-residui-aperti.md);
+* **D8**: nel [brief delle tabelle di `acquisti`](../../work-in-progress/brief-db-acquisti-allineamento-tabelle.md) e
+  nell'[analisi della simmetria](../../work-in-progress/analisi-simmetria-acquisti-vendite.md);
+* **D31**, orario e consumo: nel registro, dove era già.
+
+Lezioni, indicatori, scorecard e «che cosa non è un difetto» continuano in
+[qualita-db-indicatori.md](../../qualita-db-indicatori.md). Il testo qui sotto resta fermo al 2026-12-26, salvo le righe
+1 e 2 della tabella.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | team DB | Togliere dal registro della CI i due rientrati della corsa `52018192146`: `scripts/pgtap-baseline-ci-rientrati.sh 52018192146`, 14 → 12 | `db/pgtap/baseline-rossi-ci.tsv` | — |
+| 1 | ✅ sessione DB | Tolti dal registro della CI i due rientrati, 14 → 12 (2026-12-29, dalla corsa `52353636678` del 28-12: 12 rossi su 1.357) | `db/pgtap/baseline-rossi-ci.tsv` | — |
 | 1-bis | ✅ Tid, team DB, team BE | Il cancello B-7: `20261210-55` applicato, `E_MAG_USCITA_NON_VALIDA` nelle policy e nei ripieghi del BE, cancello verde in CI (letto il 26-12) | `backend/apps/core/services/` | — |
-| 2 | team DB | L'indice ridondante `ix_vendite_preventivi_righe_preventivo_id`: lo copre `uq_preventivi_righe_riga_nr`, nato con `20261208-08` | `dbops.vw_indici_ridondanti_prefisso` | — |
-| 3 | team DB | D7: i rossi noti della CI (12 misurati il 26-12), uno per uno | §3 D7 | — |
-| 4 | Tid | D7: i test legati a dati di macchina; il ramo «ultimo SUPER_ADMIN» | §3 D7 | — |
-| 5 | Tid | D31: le sorgenti di orario e consumo (le domande le prepara il team DB) | §3 D31 | le sorgenti |
+| 2 | ✅ sessione DB · Tid | L'indice ridondante `ix_vendite_preventivi_righe_preventivo_id`: lo copre `uq_preventivi_righe_riga_nr`, nato con `20261208-08`. Lo toglie `20261228-12` (2026-12-29), applicato da Tid lo stesso giorno: la vista è a zero su dbdev e sullo scratch. Toglie anche `ix_prevrighe_preventivo`, il nome che lo stesso indice ha su un database costruito da zero | `dbops.vw_indici_ridondanti_prefisso` | — |
+| 3 | ➡️ registro | D7: i rossi noti della CI (12 misurati il 26-12), uno per uno | §3 D7 | — |
+| 4 | ✅ Tid | D7: i test legati a dati di macchina si riscrivono (2026-12-29; quelli che restano sono nel registro). Il ramo «ultimo SUPER_ADMIN» non è più una domanda: è raggiungibile dal 2026-09-25 e i pgTAP lo provano | §3 D7 | — |
+| 5 | ➡️ registro, Tid | D31: le sorgenti di orario e consumo (le domande le prepara il team DB) | §3 D31 | le sorgenti |
 
-Decisioni aperte di Tid: righe 4 e 5. Lavoro da committare: nessuno.
+Decisioni aperte di Tid: riga 5, nel registro dei residui.
 
 > **Ultima revisione: 2026-12-26** (testata, numeri, §3 D7, checklist e scorecard di §5; il corpo di D8, D9, D11 e D31 è del 2026-11-14). Valutazione dello strato DB, aperta
 > il 2026-09-08. Qui sta
@@ -24,7 +32,7 @@ Decisioni aperte di Tid: righe 4 e 5. Lavoro da committare: nessuno.
 > scorecard (§5) e la checklist delle voci aperte (§6). La valutazione di febbraio (§1), ciò che è
 > nato in sette mesi (§2), la valutazione del design del 04-10 (§2-bis), le voci chiuse (§7) e i
 > riallineamenti della testata sono nell'**archivio**,
-> [migliorie-generali-da-test-valutazione-storia.md](../work-done/2026/migliorie-generali-da-test-valutazione-storia.md), con la stessa numerazione: un
+> [migliorie-generali-da-test-valutazione-storia.md](migliorie-generali-da-test-valutazione-storia.md), con la stessa numerazione: un
 > rimando «§D13» o «§7 D7» da un changeSet o da un brief si legge lì.
 >
 > **Numeri del 2026-12-26** (repo a `de01a6d45`; la CI dalla corsa `52018192146`): in CI **12 rossi su 1.345**, nessuna
@@ -32,7 +40,7 @@ Decisioni aperte di Tid: righe 4 e 5. Lavoro da committare: nessuno.
 > (1 / 10); `baseline-rossi.tsv` a **2**; `SOGLIA_THROWS_SENZA_DISCRIMINANTE` a **93**; 1.345 file pgTAP, 129 con
 > `skip()`, **276** con `pgtap-runner: owner`; `acquisti` ha un file pgTAP. Catalogo di dbdev (letto il 27-12, coi
 > changeSet di quel giorno): 509 FK da decidere, 1 indice ridondante, 199 tabelle con RLS, fase al 76% dei trigger.
-> Gli indicatori vivono in [qualita-db-indicatori.md](../qualita-db-indicatori.md).
+> Gli indicatori vivono in [qualita-db-indicatori.md](../../qualita-db-indicatori.md).
 >
 > ⛔ **Di una vista di presidio si conta il registro, mai la misura** (correzione del 2026-10-27,
 > nell'archivio): `vw_codici_errore_da_dichiarare` è la misura del terzo lato, il debito è
@@ -154,7 +162,7 @@ costruisce se il DB è vuoto, il BB di composizione
 operatore umano, PDP e listino, e dal 2026-10-07 quelli di **ordine, preventivo,
 commessa e attività di commessa**). Resta applicarla, e ciò che il giro 2 ha
 lasciato
-([brief-db-fixture-che-costruiscono-giro-2.md](../work-done/2026/brief-db-fixture-che-costruiscono-giro-2.md)
+([brief-db-fixture-che-costruiscono-giro-2.md](brief-db-fixture-che-costruiscono-giro-2.md)
 §5, §7, §9, §11):
 
 * 🔴 **prima di tutto, le 2 regressioni dell'08-12** (sopra): finché ci sono, la CI non dice niente
@@ -179,7 +187,7 @@ lasciato
   fuori dai commenti (metodo diverso da quello del 07-10, quindi non confrontabile), i file sono
   18 per l'ordine, 46 per il preventivo, 16 per la commessa e 21 per l'attività. I builder ci sono (`dbops.fn_pgtap_crea_ordine`, `_preventivo`,
   `_commessa`, `_commessa_attivita`): si migrano con il lotto 4, per famiglia
-  ([brief-db-fixture-rls-documenti-costruiti.md](../work-done/2026/brief-db-fixture-rls-documenti-costruiti.md)
+  ([brief-db-fixture-rls-documenti-costruiti.md](brief-db-fixture-rls-documenti-costruiti.md)
   §6);
 * ⏳ la **baseline di sviluppo** (`baseline-rossi.tsv`): **2** file al 09-12, tutti e due in
   `anagrafiche` (`test-istanze-dati-precontrattuali`, `ERRORE_FIXTURE`;
@@ -389,7 +397,7 @@ cadeva sul NOT NULL di `competenza_al`). Il lister dei contratti mandava ogni ri
 la competenza di tutto il contratto: un canone diventava un addebito unico. D-2 (a) di Tid: dal
 `20261013-24` il push manda solo le UNA_TANTUM; la generazione per periodo del canone e le quantità di
 orario e consumo dalle loro fonti si progettano nel brief
-[brief-db-contratto-righe-periodiche-in-commessa.md](../work-done/2026/brief-db-contratto-righe-periodiche-in-commessa.md).
+[brief-db-contratto-righe-periodiche-in-commessa.md](brief-db-contratto-righe-periodiche-in-commessa.md).
 ✅ **Al 2026-11-01 il canone è fatto**: decisioni G-0 … G-11 (28-10), lotti L1 … L9 e il giro del §7 lato
 DB, il passaggio BE/FE (§7.6, §7.11, §7.13.4). Brief archiviato il 2026-11-01: il collaudo a video
 (il form della riga a canone, la colonna «Periodicità» della lista 37) è fra i residui di

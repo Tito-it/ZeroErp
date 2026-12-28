@@ -2,7 +2,7 @@
 
 > **Chi scrive:** team DB (`dev/db-tid`), 2026-10-04. **A chi:** Tid (apply, pgTAP, decisioni
 > aperte); poi BE/FE per le ricadute di §9.
-> **Origine:** §2-bis di [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md)
+> **Origine:** §2-bis di [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
 > (valutazione qualitativa scritta dal BE il 2026-10-04), verificata dal team DB sul catalogo di
 > dbdev lo stesso giorno (§2-bis.8 del documento). Voce **D17** del documento.
 > **Decisioni di Tid (2026-10-04):** Q-4 sì (guard); Q-1 sì, come proposto; Q-6
@@ -10,7 +10,7 @@
 > per Q-2 la madre del ritorno a DRAFT diventa DEFINER; Q-3 sì (presidio + §10.5). **Rimandata:** Q-2
 > nel suo insieme («lo facciamo dopo», Tid, 2026-10-04; §4).
 > **Stato:** ✅ **Chiuso e archiviato** il 2026-10-05. Ciò che resta ha una sede propria (§11):
-> Q-2 in D17 del [documento di valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md),
+> Q-2 in D17 del [documento di valutazione](migliorie-generali-da-test-valutazione.md),
 > la catena delle istanze nel
 > [brief-db-catena-istanze-pdp.md](brief-db-catena-istanze-pdp.md).
 > ✅ **DB chiuso per Q-4, Q-1, Q-3, `UPDATE OF`, v1 e Q-6** il 2026-10-04:
@@ -381,7 +381,7 @@ Il brief si chiude il 2026-10-05. Ogni voce aperta ha una sede, e da qui non si 
 
 | Voce | Sede |
 | --- | --- |
-| **Q-2** (§4), rimandata da Tid | D17 in §3 del [documento di valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md); la proposta di §4 resta qui come punto di partenza del suo brief, da `allow_lock_columns_override` e `maintenance_reset_lotto_draft` |
+| **Q-2** (§4), rimandata da Tid | D17 in §3 del [documento di valutazione](migliorie-generali-da-test-valutazione.md); la proposta di §4 resta qui come punto di partenza del suo brief, da `allow_lock_columns_override` e `maintenance_reset_lotto_draft` |
 | ✅ **R-1** al BE (§9): i due codici in `error_policies_generated.py` | chiusa dal team BE il 2026-10-04 (policy rigenerate + ripieghi, `63deeb194`) |
 | 🔴 **La catena delle istanze su un PDP** (§6.2): il trigger che non scatta all'annullamento, il successore che resta agganciato all'anello uscito, il calcolo che legge sotto RLS | [brief-db-catena-istanze-pdp.md](brief-db-catena-istanze-pdp.md); D18 del documento di valutazione |
 | **Dati di dev**: i componenti dei kit con la quantità vecchia (§6.3) | chiuso senza azione: restano così (Tid, 2026-10-04), nessuna correzione a mano |

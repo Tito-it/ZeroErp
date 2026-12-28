@@ -26,7 +26,7 @@ Decisioni aperte di Tid: nessuna. Da committare (Tid): il brief archiviato, i ch
 > **Origine:** il debito residuo di
 > [brief-db-plancache-funzioni-con-query-incorporate](brief-db-plancache-funzioni-con-query-incorporate.md)
 > (D-3b-2, §5quinquies), archiviato il 2026-10-18. Voce nel registro: **D36** di
-> [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).
 > **Ricadute BE/FE:** nessuna prevista.
 
 ## 1. Il difetto, sul modello

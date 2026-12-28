@@ -5,7 +5,7 @@
 > **Tipo:** brief di cantiere. Il modello sta nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1 e §10.6: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-28
+> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-29
 
 ---
 

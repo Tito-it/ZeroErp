@@ -831,7 +831,7 @@ scrive soggetto e contatto prima del proprio `SET CONSTRAINTS`. Terzo file con
 quella forma; il censimento del 21-09 lo mancava perché la scrittura sta
 **dentro** `script.fn_crea_utente_tecnico`, non in un `INSERT` del file.
 Sanato nella stessa forma degli altri due; storia e conseguenze in
-[migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md) §D7.
+[migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md) §D7.
 
 ---
 

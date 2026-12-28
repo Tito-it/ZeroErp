@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-25.** Archivio del
+> **Ultima revisione: 2026-12-29.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,24 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+- **2026-12-29, i test legati a dati di macchina** (dai residui di
+  `work-done/2026/migliorie-generali-da-test-valutazione.md`). Decisa da Tid: un test si costruisce sempre i suoi dati, e
+  la regola è nella guida dei pgTAP. I file che ancora saltano su un database vuoto hanno la loro voce nel registro. Il
+  testo com'era:
+  - **D7, i test legati a dati di macchina** (gestore, CF, PIVA, PDP GAS): si riscrivono o si dichiarano test di
+    macchina? Decisione di Tid;
+
+- **2026-12-29, due voci dei residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`.**
+  L'apply di `20261228-12`: fatto da Tid; riletto su dbdev e sullo scratch, la vista degli indici ridondanti è a zero e
+  la FK resta coperta. Il ramo «ultimo SUPER_ADMIN»: è raggiungibile dal 2026-09-25, quando porta e profili si sono
+  sganciati (`work-done/2026/brief-db-blocco-login-per-credenziale.md` §12.3), e lo provano
+  `config/test-profili-accesso-guard-ultimo-super-admin` (3) e `anagrafiche/test-super-admin-senza-scadenza-v1` (10): la
+  domanda era rimasta aperta per errore. Il testo com'era:
+  - **l'apply di `20261228-12`**: toglie da `vendite.preventivi_righe` l'indice coperto da `uq_preventivi_righe_riga_nr`,
+    nei suoi due nomi (dbdev e database da zero). Scritto e provato. Dopo l'apply si rigenera la doc. Di Tid;
+  - **D7, il ramo «ultimo SUPER_ADMIN»** sull'identità: è raggiungibile o è codice morto? Oggi rifiuta sempre prima il
+    guard generico delle figlie. Decisione di Tid;
 
 - **2026-12-25, la postura di `dbops.presidi`** (dai residui del brief dei testi per chi agisce; la voce resta aperta per
   D-4). Decisa da Tid con D-VS-9 e scritta nei changeSet `20261225-11 … -13`: tutto `dbops` è in sola lettura per

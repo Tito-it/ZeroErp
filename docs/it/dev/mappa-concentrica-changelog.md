@@ -19,8 +19,7 @@
 > documenti ancora in movimento.
 >
 > ⭐ **Un documento aperto non ferma il mese intero** (Tid, 2026-11-01). Alcuni
-> documenti restano in `work-in-progress` per costruzione o senza data: la
-> valutazione dello strato DB è permanente, un copione di collaudo vive finché non
+> documenti restano in `work-in-progress` per costruzione o senza data: un copione di collaudo vive finché non
 > si esegue, un piano può essere fermo su una decisione. Aspettarli vorrebbe dire
 > non compattare mai. Quindi si compattano i temi i cui documenti sono **tutti** in
 > `work-done`, e i paragrafi che citano un documento aperto restano **per intero**,
@@ -192,7 +191,7 @@ togliere dal registro, che ne conta 14.
 **Cantieri aperti al 26 dicembre.** La revisione di `script`, i messaggi fra aziende e i residui della
 fattura numerata (chiusi il giorno dopo). Le [tabelle di `acquisti`](work-in-progress/brief-db-acquisti-allineamento-tabelle.md),
 ferme alle sette decisioni di Tid (dall'11-12). Non iniziati: [fornitore, venditore e distributore per
-azienda](work-in-progress/brief-db-fornitore-venditore-distributore-per-azienda.md) e i [temi del
+azienda](work-in-progress/brief-db-venditore-distributore-per-azienda.md) e i [temi del
 cliente](work-in-progress/clienti-temi-aperti.md). Sei copioni di collaudo da eseguire.
 
 ---
@@ -674,7 +673,7 @@ registro. Scorecard del 14-11: catena di verifica 8,5 → 7,5, postura di sicure
 handling 8,5 → 9. Al 15-11 l'albero `db/pgtap` conta **1.080** file. Nello stesso periodo nasce il
 **registro dei residui aperti** (11-11): ciò che un brief chiuso lascia aperto si scrive lì, e
 PROJECT_CONTEXT ne tiene l'indice, una riga per voce. Vedi
-[migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md),
+[migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md),
 [registro-residui-aperti.md](work-in-progress/registro-residui-aperti.md).
 
 **Trasversale — La qualità di backend e frontend riletta.** La scorecard BE/FE era ferma al 23-10;
@@ -786,7 +785,7 @@ e il resto — la valutazione di febbraio, le voci chiuse, i riallineamenti — 
 lotti 3 e 4: il registro dello scratch scende da 104 a 23 righe, quello di sviluppo da 6 a 4,
 quello della CI da 360 a 358 (le misure del 28-10, qui sotto). Al 31-10 la suite pgTAP conta
 **935** file, i tre registri sono invariati. Vedi
-[migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md),
+[migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md),
 [migliorie-generali-da-test-valutazione-storia.md](work-done/2026/migliorie-generali-da-test-valutazione-storia.md).
 
 ## 28 ottobre 2026
@@ -797,7 +796,7 @@ portano solo ciò che resta, e il chiuso sta qui e nei brief:
 
 - **Catena di verifica**: chiusi D1, D2, D3, D4, D6-registro, D7 col giro 2,
   D10, D13, D14 —
-  [migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md)
+  [migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md)
 - **Osservabilità** esce dalla roadmap: sette passi su sette a codice,
   collaudo in-app chiuso, analisi e diagnostica di produzione archiviate; i
   residui sono sotto «Previsti» —
@@ -955,7 +954,7 @@ solo nel BE del preventivo. Vedi
 [brief-db-reso-motivi-conferma-con-valori.md](work-done/2026/brief-db-reso-motivi-conferma-con-valori.md),
 collaudo-in-app-magazzino-bolla-e-reso.md (dal 2026-11-29 [collaudo-in-app-magazzino.md](work-in-progress/collaudo-in-app-magazzino.md)),
 [collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md](work-done/2026/collaudo-in-app-capability-annidata-e-prezzi-autorizzati.md),
-[piano-be-fe-magazzino-lotto-3.md](work-in-progress/piano-be-fe-magazzino-lotto-3.md).
+[piano-be-fe-magazzino-lotto-3.md](work-done/2026/piano-be-fe-magazzino-lotto-3.md).
 
 ### Nucleo, contratto delle API e verifica — 26 ottobre
 
@@ -1042,7 +1041,7 @@ il lato DB prende il documento gemello:
 valutazione DB, gli indicatori stampati da `scripts/indicatori-qualita-db.sh`
 (il repo; con `--catalogo` anche le viste di presidio di dbdev) e la scorecard
 pesata. La valutazione resta aperta in
-[migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md):
+[migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md):
 è la lettura zero, e ha ancora voci aperte. La riga «Database» della mappa §4
 è agganciata.
 
@@ -1307,7 +1306,7 @@ blocchi A/B/C e dell'inventario, i motivi della conferma del reso senza valori
 [censimento-icone-per-significato.md](work-done/2026/censimento-icone-per-significato.md),
 [collaudo-in-app-osservabilita-giornale-errori-pallino.md](work-done/2026/collaudo-in-app-osservabilita-giornale-errori-pallino.md),
 [collaudo-in-app-casella-ricerca-liste.md](work-done/2026/collaudo-in-app-casella-ricerca-liste.md),
-[piano-be-fe-magazzino-lotto-3.md](work-in-progress/piano-be-fe-magazzino-lotto-3.md),
+[piano-be-fe-magazzino-lotto-3.md](work-done/2026/piano-be-fe-magazzino-lotto-3.md),
 [brief-db-reso-motivi-conferma-con-valori.md](work-done/2026/brief-db-reso-motivi-conferma-con-valori.md).
 
 **In breve, senza un tema proprio** — la valutazione DB prende una parte
@@ -1603,7 +1602,7 @@ passare**. Escono tre difetti d'ambiente che tenevano rossi interi gruppi di fil
 e due building block di fixture riusabili. ⛔ E si scopre la forma peggiore del
 difetto: *un cancello che passa perché non ha misurato niente è peggio di un
 cancello assente*. Vedi
-[migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md).
+[migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md).
 
 *(voce del 14 settembre)* **Anello 0 — La postura degli oggetti si presidia per criterio, e il registro
 della CI cala.** Le tre `SECURITY DEFINER` di `postgres` senza `search_path` —
@@ -1627,7 +1626,7 @@ scrivevano senza permesso — e le famiglie hanno deciso quale delle due parole
 vale; le due vulnerabilità npm e `weasyprint 70` sanate senza dipendenze nuove.
 Vedi
 [brief-db-fixture-che-costruiscono-d7-d6-d4.md](work-done/2026/brief-db-fixture-che-costruiscono-d7-d6-d4.md),
-[migliorie-generali-da-test-valutazione.md](work-in-progress/migliorie-generali-da-test-valutazione.md) §D4-D7 e §D13,
+[migliorie-generali-da-test-valutazione.md](work-done/2026/migliorie-generali-da-test-valutazione.md) §D4-D7 e §D13,
 [migliorie-generali-BE-FE-da-test-valutazione.md](work-done/2026/migliorie-generali-BE-FE-da-test-valutazione.md) §D1, §D15.
 
 *(voce del 19 settembre)* **Anello 3 (`pagamenti`) — Il collaudo in-app scrive venti decisioni di

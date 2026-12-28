@@ -71,7 +71,6 @@
 | ix_preventivi_righe_sorgente_riga | `CREATE INDEX ix_preventivi_righe_sorgente_riga ON vendite.preventivi_righe USING btree (sorgente_tipo_id, sorgente_riga) WHERE (sorgente_riga IS NOT NULL)` |
 | ix_preventivi_righe_sorgente_uid | `CREATE INDEX ix_preventivi_righe_sorgente_uid ON vendite.preventivi_righe USING btree (sorgente_tipo_id, sorgente_uid) WHERE (sorgente_uid IS NOT NULL)` |
 | ix_vendite_preventivi_righe_articolo_id | `CREATE INDEX ix_vendite_preventivi_righe_articolo_id ON vendite.preventivi_righe USING btree (articolo_id)` |
-| ix_vendite_preventivi_righe_preventivo_id | `CREATE INDEX ix_vendite_preventivi_righe_preventivo_id ON vendite.preventivi_righe USING btree (preventivo_id)` |
 | ix_vendite_preventivi_righe_stato_approvazione | `CREATE INDEX ix_vendite_preventivi_righe_stato_approvazione ON vendite.preventivi_righe USING btree (stato_approvazione_prezzo) WHERE (stato_approvazione_prezzo IS NOT NULL)` |
 | pk_preventivi_righe | `CREATE UNIQUE INDEX pk_preventivi_righe ON vendite.preventivi_righe USING btree (id)` |
 | uq_preventivi_righe_riga_nr | `CREATE UNIQUE INDEX uq_preventivi_righe_riga_nr ON vendite.preventivi_righe USING btree (preventivo_id, riga_nr)` |
