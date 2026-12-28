@@ -5,13 +5,16 @@
 > **Tipo:** brief di cantiere. Il modello e le decisioni stanno nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §10: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-27
+> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-28
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
 **Riparte: Tid**, col collaudo a video (giro 3). Il giro 2 (BE/FE) è scritto, provato e committato (§7.7).
+
+**Il team DB qui non ha più niente da fare:** prosegue con gli eventi dell'operatore, nel
+[brief dell'agenda](brief-db-agenda-operatore-e-avvisi.md) §9.4. Riapre questo brief solo se il collaudo trova un difetto del DB.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
