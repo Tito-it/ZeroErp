@@ -214,6 +214,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   ritirato il 2026-12-04: va riallineato sulla veste `CLIENTE` prima di eseguirlo.
 - ⏳ **Listini e prezzi**: i kit, la richiesta e l'approvazione di un prezzo, la sola lettura, i prezzi bloccati
   (`work-in-progress/collaudo-in-app-listini-e-prezzi.md`).
+- ⏳ **Agenda dell'operatore e calendario** (`work-in-progress/collaudo-in-app-agenda-operatore-e-calendario.md`).
 - ⏳ **Titoli IVA**: la nota di credito che rende il plafond; in più il cambio di natura col titolo di un'altra azienda (§7-bis)
   (`work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`).
 

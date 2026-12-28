@@ -11,7 +11,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-28
 
-**Ripartono: Tid**, col commit e il collaudo a video di agenda laterale e calendario (§9); **il team DB**, con gli eventi (§9.4).
+**Ripartono: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda laterale e calendario; **il team DB**, con gli eventi (§9.4).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -25,14 +25,14 @@
 | 4 | ✅ | endpoint e pannello in home (2026-12-28) | §8 | — |
 | 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-28): quattro difetti corretti | §8.4 | — |
 | 4-ter | ✅ | l'agenda laterale, in ogni pagina: BE/FE (2026-12-28) | §9 | — |
-| 5 | Tid | il commit, poi il collaudo a video | §8.3, §9.3 | 4-ter |
+| 5 | Tid | il collaudo a video, sul copione da spuntare | [copione](collaudo-in-app-agenda-operatore-e-calendario.md) | 4-ter |
 | 6 | ✅ | il calendario completo (giorno, settimana, mese) in una pagina sua: FE (2026-12-28) | §9.2-bis | — |
 | 6-bis | ✅ | `/verifica` di agenda laterale e calendario (2026-12-28): quattro difetti corretti | §9.5 | — |
 | 7 | DB | gli eventi dell'operatore: il modello | §9.4 | — |
 | 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §9.4 | 6, 7 |
 
 **Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
-**Da committare:** l'agenda laterale e il calendario (§9).
+**Da committare:** il copione del collaudo. L'agenda laterale e il calendario (§9) sono nel commit `48d28e9801`.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -323,6 +323,8 @@ I test li ha lanciati Tid: verdi. Del «Non provato» di §7.4 resta il database
 - `GET …/richieste-amministratore/` e `…/tutte-le-aziende/` restano nel backend, ma il frontend non li chiama più.
 
 ### 8.3 Da guardare al collaudo
+
+> ➡️ Dal 2026-12-28 si spunta nel [copione](collaudo-in-app-agenda-operatore-e-calendario.md), che comprende §8.3, §9.3 e §9.6.
 
 > ⚠️ Il pannello non è più in home: è a destra, in ogni pagina (§9). I casi da provare restano questi, più quelli di §9.3.
 
