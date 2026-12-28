@@ -1,0 +1,186 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI EVENTI DELL'AGENDA IN UN PERIODO
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.1, §10.3 (2026-12-28).
+#
+# Una lettura a parte da pratiche.fn_agenda_voci: quella rende tutto il lavoro aperto, e una serie
+# senza fine non ha un «tutto». Voci e conteggi non cambiano: un evento passato non e' scaduto.
+# Chi guarda e la vista vengono da pratiche.fn_agenda_contesto, come per le voci.
+# INVOKER: quali eventi si leggono lo decide la row level security, e cosi' il collegato.
+# ⛔ Pratiche e conti si leggono una volta sola, dalle chiavi raccolte: in join la policy si
+#    rivaluterebbe per ogni coppia di righe.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261228-06-create-fn-agenda-eventi-mctit.yaml
+
+  - changeSet:
+      id: 20261228-06-create-fn-agenda-eventi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La lettura degli eventi dell'agenda in un periodo, una riga per occorrenza.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.fn_agenda_eventi(
+                  p_dal   date,  -- il periodo chiesto: nessuna colonna
+                  p_al    date,  -- il periodo chiesto: nessuna colonna
+                  p_vista text DEFAULT 'PERSONALE')  -- la vista dell'agenda: nessuna colonna
+               RETURNS TABLE(
+                  evento_uid            pratiche.eventi_agenda.uid%TYPE,
+                  giorno                pratiche.eventi_agenda.giorno_dal%TYPE,
+                  titolo                pratiche.eventi_agenda.titolo%TYPE,
+                  note                  pratiche.eventi_agenda.note%TYPE,
+                  giornata_intera       boolean,  -- calcolata: nessuna colonna
+                  inizio                pratiche.eventi_agenda.inizio%TYPE,
+                  fine                  pratiche.eventi_agenda.fine%TYPE,
+                  giorno_dal            pratiche.eventi_agenda.giorno_dal%TYPE,
+                  giorno_al             pratiche.eventi_agenda.giorno_al%TYPE,
+                  mio                   boolean,  -- calcolata: nessuna colonna
+                  proprietario          text,     -- la denominazione della credenziale: calcolata
+                  visibilita            pratiche.eventi_agenda.visibilita%TYPE,
+                  reparto               config.unita_organizzative.descrizione%TYPE,
+                  emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE,
+                  emittente_ragione_sociale anagrafiche.soggetti.ragione_sociale_completa%TYPE,
+                  collegato_tipo        text,     -- CLIENTE o PRATICA: calcolata
+                  collegato_leggibile   boolean,  -- calcolata: nessuna colonna
+                  collegato_id          bigint,   -- id del conto cliente o della pratica, secondo il tipo
+                  collegato_codice      text,     -- codice dell'uno o dell'altra, secondo il tipo
+                  collegato_descrizione text,     -- il nome del cliente o la descrizione della pratica
+                  collegato_soggetto_id anagrafiche.soggetti.id%TYPE,
+                  ripeti_unita          pratiche.eventi_agenda.ripeti_unita%TYPE,
+                  ripeti_ogni           pratiche.eventi_agenda.ripeti_ogni%TYPE,
+                  ripeti_giorni         integer[],  -- eventi_agenda.ripeti_giorni: un array non si ancora in firma
+                  ripeti_fino_al        pratiche.eventi_agenda.ripeti_fino_al%TYPE,
+                  serie_inizio          pratiche.eventi_agenda.inizio%TYPE,
+                  serie_fine            pratiche.eventi_agenda.fine%TYPE,
+                  serie_giorno_dal      pratiche.eventi_agenda.giorno_dal%TYPE,
+                  serie_giorno_al       pratiche.eventi_agenda.giorno_al%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               ROWS 50
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'pratiche.fn_agenda_eventi';
+                  v_max_giorni CONSTANT integer := 366;  -- un anno di calendario: nessuna colonna
+                  v_ctx           record;
+                  v_legge_clienti boolean;  -- un permesso risolto: nessuna colonna
+              BEGIN
+                  -- Scopo: gli eventi che chi guarda puo' leggere e che toccano almeno un
+                  --   giorno fra p_dal e p_al, una riga per occorrenza, in ordine.
+                  SELECT * INTO STRICT v_ctx FROM pratiche.fn_agenda_contesto(p_vista);
+
+                  IF (p_al >= p_dal AND p_dal >= DATE '0002-01-01' AND p_al < DATE '9999-12-31'
+                      AND p_al - p_dal < v_max_giorni) IS NOT TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('campo', 'al', 'dal', p_dal, 'al', p_al, 'max_giorni', v_max_giorni),
+                          NULL::uuid,
+                          'il periodo degli eventi: dal primo all''ultimo giorno, al massimo un anno');
+                  END IF;
+
+                  v_legge_clienti := script.fn_livello_arriva_al_minimo(
+                      script.fn_resolve_livello_oggetto(v_ctx.auth_user_id, 'anagrafiche', 'cliente', 'anagrafiche'),
+                      'LETTURA'::config.livello_accesso);
+
+                  RETURN QUERY
+                  WITH ev AS MATERIALIZED (
+                      SELECT e.*,
+                             e.proprietario_auth_user_id = v_ctx.auth_user_id AS e_mio,
+                             e.inizio AT TIME ZONE e.fuso                     AS ora_inizio,
+                             e.fine AT TIME ZONE e.fuso                       AS ora_fine,
+                             coalesce(e.giorno_dal, (e.inizio AT TIME ZONE e.fuso)::date) AS primo,
+                             -- La fine e' esclusa: chi finisce a mezzanotte non tocca il giorno dopo.
+                             coalesce(e.giorno_al,
+                                      ((e.fine AT TIME ZONE e.fuso) - interval '1 microsecond')::date) AS ultimo
+                        FROM pratiche.eventi_agenda e
+                       WHERE NOT v_ctx.di_reparto OR e.visibilita = 'REPARTO'
+                  ),
+                  occ AS MATERIALIZED (
+                      SELECT ev.*, o.giorno AS o_giorno,
+                             -- La prima occorrenza ha gli istanti scritti; le altre la stessa ora sull'orologio.
+                             CASE WHEN o.giorno = ev.primo THEN ev.inizio
+                                  ELSE (o.giorno + ev.ora_inizio::time) AT TIME ZONE ev.fuso END AS o_inizio,
+                             CASE WHEN o.giorno = ev.primo THEN ev.fine
+                                  ELSE (o.giorno + ev.ora_inizio::time + (ev.ora_fine - ev.ora_inizio)) AT TIME ZONE ev.fuso
+                             END AS o_fine
+                        FROM ev
+                       CROSS JOIN LATERAL pratiche.fn_evento_occorrenze(
+                                 ev.primo, ev.ripeti_unita, ev.ripeti_ogni, ev.ripeti_giorni, ev.ripeti_fino_al,
+                                 p_dal - (ev.ultimo - ev.primo), p_al) o
+                       WHERE o.giorno <> ALL (ev.date_saltate)
+                  ),
+                  prat AS MATERIALIZED (
+                      SELECT p.id, p.codice, p.descrizione, p.soggetto_id
+                        FROM pratiche.pratiche p
+                       WHERE v_ctx.legge_attivita
+                         AND p.id = ANY (ARRAY(SELECT occ.pratica_id FROM occ))
+                  ),
+                  conti AS MATERIALIZED (
+                      SELECT ba.id, ba.codice, ba.soggetto_ruolo_id
+                        FROM anagrafiche.billing_account ba
+                       WHERE v_legge_clienti
+                         AND ba.id = ANY (ARRAY(SELECT occ.billing_account_id FROM occ))
+                  )
+                  SELECT o.uid, o.o_giorno, o.titolo, o.note,
+                         o.giorno_dal IS NOT NULL,
+                         o.o_inizio,
+                         -- Nella notte del cambio dell'ora la fine calcolata puo' cadere prima dell'inizio.
+                         greatest(o.o_fine, o.o_inizio),
+                         CASE WHEN o.giorno_dal IS NOT NULL THEN o.o_giorno END,
+                         CASE WHEN o.giorno_dal IS NOT NULL THEN o.o_giorno + (o.giorno_al - o.giorno_dal) END,
+                         o.e_mio,
+                         script.fn_denominazione_della_credenziale(o.proprietario_auth_user_id),
+                         o.visibilita, uo.descrizione,
+                         ef.id, se.ragione_sociale_completa,
+                         CASE WHEN o.billing_account_id IS NOT NULL THEN 'CLIENTE'
+                              WHEN o.pratica_id IS NOT NULL THEN 'PRATICA' END,
+                         CASE WHEN num_nonnulls(o.billing_account_id, o.pratica_id) > 0
+                              THEN num_nonnulls(c.id, p.id) > 0 END,
+                         -- Il proprietario riceve sempre l'id: salvando l'evento lo rimanda, e senza lo perderebbe.
+                         CASE WHEN o.e_mio THEN coalesce(o.billing_account_id, o.pratica_id)
+                              ELSE coalesce(c.id, p.id) END,
+                         coalesce(c.codice::text, p.codice),
+                         CASE WHEN c.id IS NOT NULL THEN sc.ragione_sociale_completa ELSE p.descrizione END,
+                         coalesce(sc.id, p.soggetto_id),
+                         o.ripeti_unita, o.ripeti_ogni, o.ripeti_giorni, o.ripeti_fino_al,
+                         o.inizio, o.fine, o.giorno_dal, o.giorno_al
+                    FROM occ o
+                    LEFT JOIN config.unita_organizzative uo ON uo.id = o.unita_organizzativa_id
+                    LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = o.emittente_soggetto_ruolo_id
+                    LEFT JOIN anagrafiche.soggetti_ruoli sre ON sre.id = ef.soggetto_ruolo_id
+                    LEFT JOIN anagrafiche.soggetti se ON se.id = sre.soggetto_id
+                    LEFT JOIN prat p ON p.id = o.pratica_id
+                    LEFT JOIN conti c ON c.id = o.billing_account_id
+                    LEFT JOIN anagrafiche.soggetti_ruoli src ON src.id = c.soggetto_ruolo_id
+                    LEFT JOIN anagrafiche.soggetti sc ON sc.id = src.soggetto_id
+                   ORDER BY o.o_giorno, o.o_inizio NULLS FIRST, o.titolo, o.id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_agenda_eventi(date, date, text) IS
+                  'Gli eventi dell''agenda che toccano almeno un giorno fra p_dal e p_al, compresi, al massimo un anno: una riga per occorrenza, senza le date saltate, in ordine di giorno, prima quelli a giornata intera e poi per ora. p_vista PERSONALE: i propri e quelli condivisi con chi guarda. REPARTO: i soli condivisi che chi guarda puo'' leggere; chiede l''azione vedi_agenda_reparto. giorno e'' quello in cui l''occorrenza comincia, e la chiave per saltarla (pratiche.fn_salta_data_evento_agenda). inizio e fine, o giorno_dal e giorno_al, sono dell''occorrenza; serie_* sono quelli scritti sull''evento, da rimandare a pratiche.fn_salva_evento_agenda. Le occorrenze tengono la stessa ora sull''orologio nel fuso dell''evento. mio: l''ha creato chi guarda, il solo che lo cambia. collegato_tipo: CLIENTE (il conto cliente) o PRATICA. collegato_leggibile falso: il collegamento c''e'' ma chi guarda non puo'' leggerlo (permesso, azienda o pratica riservata), e codice e descrizione restano vuoti; l''id lo riceve solo il proprietario. Rifiuti: E_PARAMETRO_INVALIDO sul periodo, piu'' quelli di pratiche.fn_agenda_contesto. Non entra nei conteggi: un evento non scade. Non chiede l''area pratiche. STABLE, INVOKER: quali eventi si leggono lo decide la row level security.';
+
+              -- Il COMMENT elenca chi la legge: si aggiunge chi nasce qui.
+              COMMENT ON FUNCTION pratiche.fn_agenda_contesto(text) IS
+                  'Cio'' che l''agenda sa di chi guarda, una riga per lettura: l''utente della sessione, la sua risorsa umana (NULL se non ne ha una), se la vista e'' quella del reparto, se puo'' leggere le pratiche (livello LETTURA sull''oggetto pratiche.pratica), la data operativa e le due soglie delle fasce. Le soglie sono i parametri AGENDA_SCADENZA_PRESTO_GG e AGENDA_SCADENZA_PROSSIMA_GG, col valore dell''azienda di chi agisce (script.fn_resolve_emittente_for_user), una coppia per tutta la lettura; senza un''azienda vale il default. Una seconda soglia sotto la prima vale quanto la prima. p_vista: PERSONALE o REPARTO, altrimenti E_PARAMETRO_INVALIDO. REPARTO chiede l''azione di processo vedi_agenda_reparto: senza, E_PERMESSO_NEGATO. Senza utente di sessione: E_PERMESSO_NEGATO. La leggono pratiche.fn_agenda_voci, pratiche.fn_agenda_conteggi e pratiche.fn_agenda_eventi. STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pratiche.fn_agenda_eventi(date, date, text);
+              COMMENT ON FUNCTION pratiche.fn_agenda_contesto(text) IS
+                  'Cio'' che l''agenda sa di chi guarda, una riga per lettura: l''utente della sessione, la sua risorsa umana (NULL se non ne ha una), se la vista e'' quella del reparto, se puo'' leggere le pratiche (livello LETTURA sull''oggetto pratiche.pratica), la data operativa e le due soglie delle fasce. Le soglie sono i parametri AGENDA_SCADENZA_PRESTO_GG e AGENDA_SCADENZA_PROSSIMA_GG, col valore dell''azienda di chi agisce (script.fn_resolve_emittente_for_user), una coppia per tutta la lettura; senza un''azienda vale il default. Una seconda soglia sotto la prima vale quanto la prima. p_vista: PERSONALE o REPARTO, altrimenti E_PARAMETRO_INVALIDO. REPARTO chiede l''azione di processo vedi_agenda_reparto: senza, E_PERMESSO_NEGATO. Senza utente di sessione: E_PERMESSO_NEGATO. La leggono pratiche.fn_agenda_voci e pratiche.fn_agenda_conteggi. STABLE, INVOKER.';

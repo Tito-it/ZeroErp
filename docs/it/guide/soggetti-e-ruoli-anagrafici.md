@@ -1,6 +1,6 @@
 # Guida — Soggetti e Ruoli Anagrafici
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -19,6 +19,7 @@
 > * [anagrafiche.soggetti_conti_bancari](/dbzero/anagrafiche/tabelle/soggetti_conti_bancari) — i conti legati al soggetto
 > * [anagrafiche.soggetti_ruoli_conti_bancari](/dbzero/anagrafiche/tabelle/soggetti_ruoli_conti_bancari) — i conti legati al ruolo
 > * [anagrafiche.contatti](/dbzero/anagrafiche/tabelle/contatti) — i contatti del soggetto, col ruolo come contesto
+> * [anagrafiche.soggetti_immagini](/dbzero/anagrafiche/tabelle/soggetti_immagini) — il logo dell'azienda, la foto della persona
 > * [config.tipi_soggetto](/dbzero/config/tabelle/tipi_soggetto) — la natura base (PF, PG, ENC)
 > * [config.tipi_soggetto_dettaglio](/dbzero/config/tabelle/tipi_soggetto_dettaglio) — la natura di dettaglio e le regole che porta con sé
 > * [config.forme_giuridiche_tipi_soggetto_dettaglio](/dbzero/config/tabelle/forme_giuridiche_tipi_soggetto_dettaglio) — le forme giuridiche ammesse da ogni natura
@@ -44,6 +45,7 @@
 > * [script.fn_codice_fiscale_cognome](/dbzero/script/funzioni/fn_codice_fiscale_cognome), [script.fn_codice_fiscale_nome](/dbzero/script/funzioni/fn_codice_fiscale_nome), [script.fn_codice_fiscale_data](/dbzero/script/funzioni/fn_codice_fiscale_data), [script.fn_codice_fiscale_luogo](/dbzero/script/funzioni/fn_codice_fiscale_luogo) — le parti del codice fiscale, dai dati della persona
 > * [script.fn_codice_fiscale_controllo](/dbzero/script/funzioni/fn_codice_fiscale_controllo) · [script.fn_codice_fiscale_calcolato](/dbzero/script/funzioni/fn_codice_fiscale_calcolato) — il carattere di controllo, e il codice calcolato che il modulo propone
 > * [anagrafiche.fn_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_verifica_soggetto), [anagrafiche.fn_check_verifica_soggetto](/dbzero/anagrafiche/funzioni/fn_check_verifica_soggetto) — la verifica del soggetto nato da un'iscrizione, e chi può farla
+> * [anagrafiche.fn_imposta_immagine_soggetto](/dbzero/anagrafiche/funzioni/fn_imposta_immagine_soggetto), [anagrafiche.fn_togli_immagine_soggetto](/dbzero/anagrafiche/funzioni/fn_togli_immagine_soggetto), [anagrafiche.fn_check_immagine_soggetto_modificabile](/dbzero/anagrafiche/funzioni/fn_check_immagine_soggetto_modificabile) — l'immagine del soggetto, e chi può cambiarla
 > * [anagrafiche.fn_nature_dettaglio_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_dettaglio_ammesse_per_ruolo) — le nature di dettaglio che un ruolo ammette oggi: la matrice e il privato, in un posto solo
 > * [anagrafiche.fn_nature_ammesse_per_ruolo](/dbzero/anagrafiche/funzioni/fn_nature_ammesse_per_ruolo) — la matrice delle macro-tipologie, letta in un posto solo
 > * [anagrafiche.trgfn_soggetti_ruoli_guard_natura_ammessa](/dbzero/anagrafiche/funzioni/trgfn_soggetti_ruoli_guard_natura_ammessa) — la natura ammessa per il ruolo richiesto
@@ -750,6 +752,24 @@ contabilità fornitori non è quella degli ordini cliente.
 Contatto, indirizzo e conto bancario sono tre oggetti con un **livello di accesso proprio**, lo stesso da
 qualunque scheda: il soggetto e i ruoli li raggruppano, non li limitano. La scheda di un soggetto non mostra
 quelli che per chi legge sono bloccati. Vedi [Permessi §4.3](/guide/architettura-permessi-e-autorizzazioni).
+
+### L'immagine del soggetto
+
+Un soggetto può avere **un'immagine**: il logo se è un'azienda, la foto se è una persona. È del soggetto, non del ruolo,
+quindi è una sola e comune a tutte le aziende. Chi non ce l'ha si mostra col nome o con le iniziali.
+
+| Chi agisce | Che cosa può cambiare |
+| --- | --- |
+| il super admin | ogni immagine |
+| un operatore | la **propria** foto, anche senza permessi sui soggetti |
+| chi può modificare i soggetti | l'immagine di ogni soggetto, tranne il logo di un'azienda emittente che non è la sua |
+
+L'eccezione sul logo c'è perché il soggetto è comune: senza, l'operatore di un'azienda cambierebbe il logo che gli utenti
+di un'altra vedono in ogni pagina. L'operatore **vede** tutte le immagini; il cliente che entra dalla porta di un'azienda
+vede la propria e il logo di quell'azienda.
+
+Il logo che finisce sulle **stampe** è un'altra cosa: sta fra le risorse dei modelli, dove un file non cambia mai. Vedi
+[Documenti e stampe](/guide/documenti-e-stampe).
 
 ---
 

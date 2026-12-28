@@ -1,6 +1,6 @@
 # Guida — Contratto GUC `app.*`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > **Destinatari**: backend Django (authentication class, middleware), autori di funzioni DB e policy RLS
 >
@@ -198,7 +198,7 @@ da una GUC sola:
 | Veste | Il perimetro | Da quale GUC |
 | --- | --- | --- |
 | `OPERATORE` | le aziende del suo scope ([`fn_get_emittenti_scope_pk_ids`](/dbzero/script/funzioni/fn_get_emittenti_scope_pk_ids)), ristrette all'azienda di lavoro se ce n'è una | `app.current_user_id` (e `app.current_emittente_id`) |
-| `CLIENTE` | i **conti** del suo cliente con l'azienda della veste ([`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro)): dalla veste su un'azienda non si vedono i conti dello stesso cliente con un'altra | `app.current_identita_id` |
+| `CLIENTE` | i **conti** del suo cliente con l'azienda della veste ([`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro)): dalla veste su un'azienda non si vedono i conti dello stesso cliente con un'altra. Sulle righe che portano un soggetto, come l'immagine: il suo soggetto e quello dell'azienda della veste ([`fn_get_identita_soggetti_perimetro`](/dbzero/script/funzioni/fn_get_identita_soggetti_perimetro)) | `app.current_identita_id` |
 | `FORNITORE_PORTALE` | il soggetto della veste ([`fn_get_identita_sr_perimetro`](/dbzero/script/funzioni/fn_get_identita_sr_perimetro)) | `app.current_identita_id` |
 
 Una veste spenta, revocata o fuori dal periodo di validità non ha perimetro: `NULL`, nessuna riga.

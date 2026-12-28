@@ -1,0 +1,102 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I SOGGETTI CHE LA VESTE CLIENTE VEDE: IL PROPRIO E LA SUA AZIENDA
+#   Brief: brief-db-be-fe-immagine-del-soggetto §3.3.
+#
+# Le due meta' della forma di linee-guida-sql §10.3, per una riga che porta il soggetto
+# (uuid) e non il soggetto-ruolo ne' il conto:
+#   - script.fn_get_identita_soggetti_perimetro: i soggetti, una volta per istruzione;
+#   - script.fn_scope_soggetto_perimetro: il confronto per riga, puro.
+# Le gemelle: fn_get_identita_ba_perimetro con fn_scope_ba_perimetro (i conti) e
+# fn_get_identita_sr_perimetro con fn_scope_sr_perimetro (il soggetto-ruolo).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261227-70-create-fn-scope-soggetto-perimetro-mctit.yaml
+
+  - changeSet:
+      id: 20261227-70-create-fn-scope-soggetto-perimetro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il perimetro della veste CLIENTE espresso come soggetti, e la sua funzione di scope.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_veste_utilizzabile';
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_get_identita_soggetti_perimetro';
+        - sqlCheck:
+            expectedResult: "0"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script' AND p.proname = 'fn_scope_soggetto_perimetro';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION script.fn_get_identita_soggetti_perimetro(
+                  p_identita_id anagrafiche.identita_digitali.id%TYPE
+              )
+              -- uuid[]: in RETURNS la forma colonna%TYPE[] e' un errore di sintassi
+              RETURNS uuid[]
+              LANGUAGE sql
+              STABLE SECURITY DEFINER COST 5000
+              SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: i soggetti che la veste CLIENTE puo' vedere: il suo, e quello
+                  --   dell'azienda che le concede l'accesso. NULL se la veste non e' CLIENTE o
+                  --   non e' utilizzabile oggi: nessuno.
+                  SELECT array_agg(sr.soggetto_id)
+                    FROM anagrafiche.identita_digitali idg
+                    JOIN anagrafiche.soggetti_ruoli sr
+                      ON sr.id IN (idg.soggetto_ruolo_id, idg.emittente_soggetto_ruolo_id)
+                   WHERE idg.id = p_identita_id
+                     AND idg.ruolo_applicativo = 'CLIENTE'::config.ruolo_applicativo
+                     AND script.fn_veste_utilizzabile(idg.id)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_get_identita_soggetti_perimetro(anagrafiche.identita_digitali.id%TYPE) IS
+                  'Il perimetro della veste CLIENTE come soggetti (anagrafiche.soggetti.id): il soggetto della veste e quello dell''azienda che le concede l''accesso. Risponde se l''identita'' e'' una veste CLIENTE utilizzabile oggi (script.fn_veste_utilizzabile); altrimenti NULL, cioe'' nessun soggetto. Non dipende dalla riga: la policy la passa a script.fn_scope_soggetto_perimetro in una sottoquery non correlata, valutata una volta per istruzione, e controlla da se'' che la sessione sia in veste CLIENTE. SECURITY DEFINER: legge la veste senza la row level security di chi la chiama. I conti della stessa veste li da'' script.fn_get_identita_ba_perimetro.';
+
+              CREATE FUNCTION script.fn_scope_soggetto_perimetro(
+                  p_perimetro   uuid[],  -- un elenco: colonna%TYPE[] in firma e' un errore di sintassi
+                  p_soggetto_id anagrafiche.soggetti.id%TYPE
+              )
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              AS $function$
+                  -- Il soggetto della riga sta fra quelli della veste? COALESCE:
+                  --   perimetro NULL o soggetto NULL -> false, non NULL.
+                  SELECT coalesce(p_soggetto_id = ANY (p_perimetro), false)
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_scope_soggetto_perimetro(uuid[], anagrafiche.soggetti.id%TYPE) IS
+                  'Funzione di scope delle policy della veste CLIENTE sulle righe che portano un soggetto: il soggetto della riga sta nel perimetro della veste? Il perimetro lo passa la policy, calcolato una volta per istruzione da script.fn_get_identita_soggetti_perimetro in una sottoquery non correlata. Pura, incorporata dal pianificatore. Perimetro NULL o vuoto (nessun soggetto) o soggetto NULL: false.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS script.fn_scope_soggetto_perimetro(uuid[], uuid);
+              DROP FUNCTION IF EXISTS script.fn_get_identita_soggetti_perimetro(bigint);

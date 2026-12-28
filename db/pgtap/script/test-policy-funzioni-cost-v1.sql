@@ -123,6 +123,10 @@ INSERT INTO _economiche VALUES
   -- ⭐ Pura e INCORPORATA: la sorella sui conti della veste CLIENTE
   --   (20261203-29). Nel piano resta COALESCE(conto = ANY (perimetro), false).
   ('script', 'fn_scope_ba_perimetro',           'incorporata: 20.000 righe in 3,1-3,2 ms come lo stesso filtro scritto a mano, dbdev come owner, 2026-12-04 (non legge tabelle)'),
+  -- ⭐ Pure: i soggetti della veste CLIENTE (20261227-70) e chi legge un evento
+  --   dell'agenda (20261228-02), con chi guarda gia' calcolato dalla policy.
+  ('script', 'fn_scope_soggetto_perimetro',     'incorporata: 20.000 righe in 1,6 ms (filtro vuoto 1,1-1,3 ms), scratch come owner, 2026-12-28 (non legge tabelle)'),
+  ('script', 'fn_scope_evento_agenda',          'incorporata: 20.000 righe in 9,4-9,6 ms (filtro vuoto 1,8 ms), scratch come owner, 2026-12-28 (non legge tabelle)'),
   -- ⭐ Pura: la regola dell'ambito delle email, con chi guarda gia' calcolato
   --   dalla policy (20261021-41). Non legge tabelle.
   ('script', 'fn_scope_email_ambito_perimetro', '~0,0044 ms/chiamata, 20.000 righe in 92 ms (filtro vuoto 3 ms), scratch come owner, 2026-10-21 (non legge tabelle)'),

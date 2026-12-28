@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'IMMAGINE DEL SOGGETTO LA SCRIVONO I VERBI, I SUOI FORMATI IL CSV
+#   Brief: brief-db-be-fe-immagine-del-soggetto §3.1, §3.2.
+#
+# anagrafiche.soggetti_immagini e config.soggetti_immagini_formati: a zeroerp_app SELECT
+# soltanto. Le funzioni nuove eseguibili dall'applicazione e non da PUBLIC.
+#
+# -- TRE SEDI (linee-guida §11.8) --------------------------------------------
+#   - QUESTO changeSet (subito su un database vivo);
+#   - v_tabelle_sola_lettura_app del loop 90_end/ci_apply/20260205-41;
+#   - il blocco «POSTURA DICHIARATA» di scripts/sql/provision_zeroerp.sql.
+# Le tiene allineate db/pgtap/anagrafiche/test-soggetti-immagini-v1.sql.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261227-76-postura-soggetti-immagini-mctit.yaml
+
+  - changeSet:
+      id: 20261227-76-postura-soggetti-immagini
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Sola lettura per zeroerp_app sull'immagine del soggetto e sui suoi formati; verbi eseguibili.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: anagrafiche
+            tableName: soggetti_immagini
+        - tableExists:
+            schemaName: config
+            tableName: soggetti_immagini_formati
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: salto la porta dell''immagine del soggetto.';
+                      RETURN;
+                  END IF;
+
+                  GRANT SELECT ON TABLE anagrafiche.soggetti_immagini, config.soggetti_immagini_formati
+                     TO zeroerp_app;
+                  REVOKE INSERT, UPDATE, DELETE
+                      ON TABLE anagrafiche.soggetti_immagini, config.soggetti_immagini_formati
+                    FROM zeroerp_app;
+                  REVOKE EXECUTE ON FUNCTION
+                      script.fn_get_identita_soggetti_perimetro(bigint),
+                      script.fn_scope_soggetto_perimetro(uuid[], uuid),
+                      anagrafiche.fn_check_immagine_soggetto_modificabile(uuid),
+                      anagrafiche.fn_imposta_immagine_soggetto(uuid, character varying, text, bigint, text, character varying),
+                      anagrafiche.fn_togli_immagine_soggetto(uuid)
+                    FROM PUBLIC;
+                  GRANT EXECUTE ON FUNCTION
+                      script.fn_get_identita_soggetti_perimetro(bigint),
+                      script.fn_scope_soggetto_perimetro(uuid[], uuid),
+                      anagrafiche.fn_check_immagine_soggetto_modificabile(uuid),
+                      anagrafiche.fn_imposta_immagine_soggetto(uuid, character varying, text, bigint, text, character varying),
+                      anagrafiche.fn_togli_immagine_soggetto(uuid)
+                     TO zeroerp_app;
+              END
+              $porta$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Senza togliere le voci dal loop 20260205-41 e dal provisioning la passata ci_apply
+              -- successiva richiude la porta.
+              GRANT INSERT, UPDATE, DELETE
+                 ON TABLE anagrafiche.soggetti_immagini, config.soggetti_immagini_formati TO zeroerp_app;

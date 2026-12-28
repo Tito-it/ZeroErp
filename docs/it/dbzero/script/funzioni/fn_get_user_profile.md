@@ -260,6 +260,15 @@ BEGIN
       INTO v_soggetto
       FROM script.fn_get_soggetto_dati_by_ruolo(v_soggetto_ruolo_id) t;
 
+    -- L'impronta dell'immagine del soggetto, NULL se non ne ha: chi mostra il
+    --   profilo sa se chiederla, e quando e' cambiata. Sotto la row level
+    --   security della sessione, come la legge chi la mostra.
+    v_soggetto := v_soggetto || jsonb_build_object(
+        'immagine_sha256',
+        (SELECT si.sha256
+           FROM anagrafiche.soggetti_immagini si
+          WHERE si.soggetto_id = (v_soggetto ->> 'soggetto_id')::uuid));
+
     -- 3. L'emittente CONFIGURATO dell'operatore: la sua riga di
     --    config.user_emittenti_fiscali, al piu' una
     --    (uq_user_emittenti_fiscali_auth_user). Senza riga: NULL.
@@ -323,7 +332,12 @@ BEGIN
                 'user_emittente_fiscale_id', v_uef_id,
                 'regime_fiscale_rf',         v_ef_regime,
                 'valuta_id',                 v_ef_valuta_id
-            ) || COALESCE(v_ef_soggetto, '{}'::jsonb);
+            ) || COALESCE(v_ef_soggetto, '{}'::jsonb)
+              || jsonb_build_object(
+                     'immagine_sha256',
+                     (SELECT si.sha256
+                        FROM anagrafiche.soggetti_immagini si
+                       WHERE si.soggetto_id = (v_ef_soggetto ->> 'soggetto_id')::uuid));
         END;
     END IF;
 
@@ -348,7 +362,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_get_user_profile(p_auth_user_id integer)
-IS 'Il profilo (JSONB) della credenziale, nella veste della sessione. La veste e'' quella di app.current_identita_id quando la sessione e'' della credenziale chiesta; senza identita'' di sessione, o per la credenziale di un altro, la veste OPERATORE di riferimento (script.fn_veste_di_riferimento: l''accesa, o la spenta piu'' recente). Da una sessione di portale, o che porta una veste senza il suo tipo, il ripiego sull''operatore non c''e''. La veste della sessione e app.ruolo_applicativo devono concordare. Nessuna veste, i due che non concordano, o un operatore senza risorsa umana: E_ADMIN_VALIDAZIONE. La veste deve essere utilizzabile oggi (script.fn_veste_utilizzabile), altrimenti E_UTENTE_DISABILITATO, col segnaposto lo username. ruolo_applicativo e'' il tipo della veste e soggetto il soggetto del suo ruolo anagrafico. risorse_umane ed emittente sono dell''operatore, NULL per le altre vesti. Il blocco emittente e'' l''emittente configurato dell''operatore, la sua riga di config.user_emittenti_fiscali (al piu'' una), con emittente_descrizione = la ragione_sociale_completa del soggetto emittente; senza riga e'' NULL, anche per il super admin. Non segue l''emittente attivo della sessione: l''emittente di chi agisce e'' script.fn_resolve_emittente_for_user. is_super_admin, permessi_area, azioni_abilitate e permessi_oggetto leggono il contesto della sessione: fuori dalla veste OPERATORE sono false e BLOCCATO. deve_cambiare_password e'' della credenziale (script.fn_get_deve_cambiare_password).';
+IS 'Il profilo (JSONB) della credenziale, nella veste della sessione. La veste e'' quella di app.current_identita_id quando la sessione e'' della credenziale chiesta; senza identita'' di sessione, o per la credenziale di un altro, la veste OPERATORE di riferimento (script.fn_veste_di_riferimento: l''accesa, o la spenta piu'' recente). Da una sessione di portale, o che porta una veste senza il suo tipo, il ripiego sull''operatore non c''e''. La veste della sessione e app.ruolo_applicativo devono concordare. Nessuna veste, i due che non concordano, o un operatore senza risorsa umana: E_ADMIN_VALIDAZIONE. La veste deve essere utilizzabile oggi (script.fn_veste_utilizzabile), altrimenti E_UTENTE_DISABILITATO, col segnaposto lo username. ruolo_applicativo e'' il tipo della veste e soggetto il soggetto del suo ruolo anagrafico. risorse_umane ed emittente sono dell''operatore, NULL per le altre vesti. Il blocco emittente e'' l''emittente configurato dell''operatore, la sua riga di config.user_emittenti_fiscali (al piu'' una), con emittente_descrizione = la ragione_sociale_completa del soggetto emittente; senza riga e'' NULL, anche per il super admin. I blocchi soggetto ed emittente portano immagine_sha256, l''impronta dell''immagine del loro soggetto (anagrafiche.soggetti_immagini), NULL se non ne ha o se la sessione non la vede: una sessione senza veste non ne vede nessuna. Non segue l''emittente attivo della sessione: l''emittente di chi agisce e'' script.fn_resolve_emittente_for_user. is_super_admin, permessi_area, azioni_abilitate e permessi_oggetto leggono il contesto della sessione: fuori dalla veste OPERATORE sono false e BLOCCATO. deve_cambiare_password e'' della credenziale (script.fn_get_deve_cambiare_password).';
 ```
 
 </div>

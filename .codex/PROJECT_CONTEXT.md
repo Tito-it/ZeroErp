@@ -248,12 +248,13 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
   pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato.
   Il giro DB (`20261227-62` … `-66`) è applicato e quello BE/FE è scritto (§8, 2026-12-28), con l'agenda a destra in ogni pagina e il
-  calendario (§9): restano il collaudo a video e gli eventi dell'operatore, che ripartono dal team DB (§9.4).
+  calendario (§9): restano il collaudo a video e gli eventi dell'operatore: il giro DB (`20261228-01` … `-11`) è applicato, manca il BE/FE (§10.5).
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).
 - 📝 **L'immagine del soggetto: logo dell'azienda, foto dell'operatore** (`work-in-progress/brief-db-be-fe-immagine-del-soggetto.md`,
-  Tid 2026-12-28): una tabella nuova sul soggetto, poi la barra in alto col logo. Non iniziato: riparte dal team DB.
+  Tid 2026-12-28): una tabella nuova sul soggetto, poi la barra in alto col logo. Il giro DB è scritto
+  (`20261227-68` … `-77`), verificato e applicato (2026-12-28); poi il BE/FE.
 - 📝 **Venditore e distributore per azienda** (`work-in-progress/brief-db-venditore-distributore-per-azienda.md`,
   rinominato il 2026-12-27): una specializzazione per azienda (D-R-28 di Tid). Non iniziato; il venditore è legato
   all'analisi dell'agente.

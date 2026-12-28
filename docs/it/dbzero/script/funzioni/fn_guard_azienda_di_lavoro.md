@@ -58,7 +58,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_guard_azienda_di_lavoro(p_porta text, p_tabella text)
-IS 'Building block dei verbi che creano una riga di un''azienda: rende l''azienda di lavoro di chi agisce (script.fn_resolve_emittente_for_user) come soggetto_ruolo_id dell''emittente. Nessuna sessione, o un utente senza azienda di lavoro (il super admin che non l''ha scelta): E_EMITTENTE_NON_RISOLTO, campo emittente_soggetto_ruolo_id. La predefinita dell''installazione non e'' un ripiego: per il billing account, che ce l''ha, c''e'' script.fn_get_ba_nuovo_emittente_sr_id. p_porta: il verbo che chiama, per il log. p_tabella: schema.tabella della riga che nasce. La chiamano anagrafiche.fn_crea_fornitore e anagrafiche.fn_crea_reseller. STABLE, INVOKER.';
+IS 'Building block dei verbi che creano una riga di un''azienda: rende l''azienda di lavoro di chi agisce (script.fn_resolve_emittente_for_user) come soggetto_ruolo_id dell''emittente. Nessuna sessione, o un utente senza azienda di lavoro (il super admin che non l''ha scelta): E_EMITTENTE_NON_RISOLTO, campo emittente_soggetto_ruolo_id. La predefinita dell''installazione non e'' un ripiego: per il billing account, che ce l''ha, c''e'' script.fn_get_ba_nuovo_emittente_sr_id. p_porta: il verbo che chiama, per il log. p_tabella: schema.tabella della riga che nasce. La chiamano anagrafiche.fn_crea_fornitore, anagrafiche.fn_crea_reseller, pratiche.fn_invia_richiesta_amministratore e pratiche.fn_salva_evento_agenda. STABLE, INVOKER.';
 ```
 
 </div>

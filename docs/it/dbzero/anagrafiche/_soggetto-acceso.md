@@ -1,6 +1,6 @@
 ### 💡 Il soggetto acceso, i suoi ruoli e i suoi contatti
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 
 Il soggetto è un censimento di pochi dati: il «non più» di un rapporto si dice sul **ruolo** (il fornitore
 spento, il cliente chiuso), non sul soggetto. Il soggetto si spegne (`anagrafiche.soggetti.attivo` a falso)
@@ -40,7 +40,7 @@ Oltre ai ruoli accesi, lo spegnimento lo fermano i blocchi generati dall'automaz
 (`dbops.trgfn_prevent_deactivate_if_children`): le risorse umane attive, i titoli IVA attivi, e finché esistono le
 istanze e le pratiche.
 
-**Le parti del soggetto non lo fermano**: contatti, dati societari, indirizzi, legami dei conti. Restano col
+**Le parti del soggetto non lo fermano**: contatti, dati societari, indirizzi, legami dei conti, immagine. Restano col
 soggetto spento e restano modificabili: il telefono di un ex fornitore si corregge.
 
 ⚠️ Il cliente, l'istituto di credito, il venditore, il distributore, il processo automatico e il gestore non hanno
