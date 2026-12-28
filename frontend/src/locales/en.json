@@ -7470,6 +7470,72 @@
         "successivo": "Next period",
         "altre": "1 more | {n} more",
         "senza_data": "One item without a date is not in the calendar: it is in the agenda panel. | {n} items without a date are not in the calendar: they are in the agenda panel."
+      },
+      "evento": {
+        "nuovo": "New event",
+        "modifica": "Edit the event",
+        "etichetta": "Event",
+        "giornata_intera": "All day",
+        "n_eventi": "no events | 1 event | {n} events",
+        "titolo": "Title",
+        "note": "Notes",
+        "inizio": "Start",
+        "fine": "End",
+        "visibilita": "Who can see it",
+        "visibilita_opzioni": {
+          "PERSONALE": "Only me",
+          "REPARTO": "My department"
+        },
+        "visibilita_aiuto": {
+          "PERSONALE": "Nobody else can see it, not even an administrator.",
+          "REPARTO": "Your colleagues in the department and its sub-departments can see it. Only you can change it."
+        },
+        "serve_azienda": "To share the event or link it, choose a company in the bar at the top.",
+        "ripeti": "Repeats",
+        "ripeti_opzioni": {
+          "MAI": "Never",
+          "GIORNO": "Every day",
+          "SETTIMANA": "Every week",
+          "MESE": "Every month",
+          "ANNO": "Every year"
+        },
+        "ripeti_ogni": {
+          "GIORNO": "Every how many days",
+          "SETTIMANA": "Every how many weeks",
+          "MESE": "Every how many months",
+          "ANNO": "Every how many years"
+        },
+        "ripeti_giorni": "On these days",
+        "ripeti_fino_al": "Until",
+        "ripeti_fino_al_aiuto": "Without a date it repeats forever.",
+        "si_ripete": "Repeats",
+        "tutta_la_serie": "The event repeats: the change applies to the whole series. For a single date, skip it and create a separate event.",
+        "collegato": "Linked to",
+        "collegato_opzioni": {
+          "NESSUNO": "Nothing",
+          "CLIENTE": "A customer",
+          "PRATICA": "A case"
+        },
+        "collegato_nascosto": {
+          "CLIENTE": "Linked to a customer you cannot see.",
+          "PRATICA": "Linked to a case you cannot see."
+        },
+        "apri_collegato": "Open the case",
+        "reparto": "Shared with {reparto}",
+        "di": "By {chi}",
+        "creato": "Event created.",
+        "modificato": "Event updated.",
+        "salta": "Skip this date",
+        "salta_conferma": "\"{titolo}\" will not take place on {giorno}. The other dates stay.",
+        "saltata": "Date skipped.",
+        "saltata_ultima": "It was the last date: the event has been deleted.",
+        "elimina_serie": "Delete the whole series",
+        "elimina_serie_conferma": "\"{titolo}\" repeats: all its dates will be deleted.",
+        "eliminato": "Event deleted."
+      },
+      "pratica_lookup": {
+        "search_placeholder": "Search by code, description or party...",
+        "no_results": "No case found"
       }
     },
     "richiesta_amministratore": {
@@ -7513,9 +7579,19 @@
     "documento_drawer": {
       "caricamento_fallito": "The document could not be opened. Reload the page and try again."
     },
+    "immagine": {
+      "titolo": "Image",
+      "carica": "Upload image",
+      "cambia": "Change image",
+      "togli": "Remove image",
+      "togli_conferma": "The image will be deleted: to put it back you will have to upload the file again.",
+      "salvata": "Image saved.",
+      "tolta": "Image removed."
+    },
     "emittente_attivo": {
       "serve_per_creare": "You are working across all issuers: pick one from the top bar to create records.",
       "tutti": "All issuers",
+      "tutti_breve": "All",
       "aria": "Active issuer",
       "conferma_titolo": "Change working issuer?",
       "cambio_errore": "Could not switch issuer. Please retry.",

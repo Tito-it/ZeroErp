@@ -4,12 +4,14 @@
 -->
 <script setup>
 // Scopo: i sette giorni in testa all'agenda. Ogni giorno dice quante cose ci
-//        scadono; il clic ne mostra l'elenco sotto. Le frecce cambiano settimana.
+//        scadono; un punto dice che c'e' un evento. Il clic ne mostra l'elenco
+//        sotto. Le frecce cambiano settimana.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import { FASCIA_AGENDA, MANAGE_ICONS } from '../constants'
 import { useAgendaStore } from '../stores/agenda'
+import { eventiDelGiorno } from '../utils/agenda'
 import { displayGiornoEsteso, nomeGiornoSettimana, parseIsoDate } from '../utils/date'
 import { intlLocale } from '../i18n'
 
@@ -20,14 +22,19 @@ const lingua = computed(() => intlLocale(locale.value))
 
 const giorni = computed(() => store.giorni.map((iso, i) => {
   const voci = store.settimana.results.filter(v => v.data_scadenza === iso)
+  const eventi = eventiDelGiorno(store.eventi, iso).length
   const nome = displayGiornoEsteso(iso, lingua.value)
   return {
     iso,
     sigla: nomeGiornoSettimana(i, lingua.value).slice(0, 3),
     numero: parseIsoDate(iso).getDate(),
     quante: voci.length,
+    eventi,
     scadute: voci.some(v => v.fascia === FASCIA_AGENDA.SCADUTA),
-    etichetta: `${nome}: ${t('core.agenda.n_scadenze', { n: voci.length }, voci.length)}`,
+    etichetta: `${nome}: ${[
+      t('core.agenda.n_scadenze', { n: voci.length }, voci.length),
+      ...(eventi ? [t('core.agenda.evento.n_eventi', { n: eventi }, eventi)] : []),
+    ].join(', ')}`,
   }
 }))
 
@@ -69,7 +76,7 @@ const mese = computed(() => displayGiornoEsteso(store.giorni[3], lingua.value, {
         @click="store.scegliGiorno(g.iso)"
       >
         <span>{{ g.sigla }}</span>
-        <strong>{{ g.numero }}</strong>
+        <strong :class="{ 'con-evento': g.eventi > 0 }">{{ g.numero }}</strong>
         <small :class="{ scadute: g.scadute }">{{ g.quante || '' }}</small>
       </button>
     </div>
@@ -125,6 +132,22 @@ const mese = computed(() => displayGiornoEsteso(store.giorni[3], lingua.value, {
   height: 1.75rem;
   border-radius: 50%;
   color: var(--app-text-color);
+}
+
+/* Il punto non occupa spazio: con o senza eventi i giorni restano allineati. */
+.agenda-settimana-giorno strong.con-evento {
+  position: relative;
+}
+
+.agenda-settimana-giorno strong.con-evento::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--app-severity-success);
 }
 
 .agenda-settimana-giorno.oggi strong {

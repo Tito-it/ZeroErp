@@ -11,7 +11,7 @@
 //       la home si ritira, e chi la vuole aperta mentre lavora la apre una volta.
 //       ⚠️ Sta nel layout, fuori dal KeepAlive: non ha un «ritorno in pagina» che
 //       la rilegga. Lo fanno il giro periodico, il ritorno in home e ogni
-//       modifica a una pratica.
+//       modifica a una pratica o a un evento.
 import { computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -37,6 +37,7 @@ const titolo = computed(() => t(
 onMounted(agenda.leggiApertura)
 useRefreshPeriodico(agenda.carica, { intervalMs: INTERVALLO_AGENDA_MS, subitoAlMount: true })
 useTabFreshness({ fetchList: agenda.carica }, TAB_ENTITIES.PRATICA)
+useTabFreshness({ fetchList: agenda.carica }, TAB_ENTITIES.EVENTO_AGENDA)
 watch(inHome, (ora) => { if (ora) agenda.carica() })
 // Il drawer copre la pagina: aperta una voce, si toglie di mezzo.
 watch(() => route.fullPath, () => { agenda.drawerVisibile = false })

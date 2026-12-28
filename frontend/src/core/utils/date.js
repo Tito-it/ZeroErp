@@ -385,6 +385,20 @@ export function displayIntervalloGiorni(dal, al, locale) {
 }
 
 /**
+ * Il primo e l'ultimo GIORNO DELL'AZIENDA che un intervallo di istanti tocca.
+ * La fine e' esclusa: chi finisce a mezzanotte non tocca il giorno dopo.
+ *
+ * @param {string|Date} inizio
+ * @param {string|Date} fine
+ * @returns {[string, string]} - `'YYYY-MM-DD'`
+ */
+export function giorniToccati(inizio, fine) {
+  const da = parseIstante(inizio)
+  const a = parseIstante(fine)
+  return [giornoAziendale(da), giornoAziendale(new Date(Math.max(a.getTime() - 1, da.getTime())))]
+}
+
+/**
  * Aritmetica sui giorni di calendario in forma `'YYYY-MM-DD'`, senza fuso:
  * `piuGiorni` somma (anche negativi), `lunediDi` da' il lunedi' della settimana,
  * `giorniDa` i `quanti` giorni a partire da uno.

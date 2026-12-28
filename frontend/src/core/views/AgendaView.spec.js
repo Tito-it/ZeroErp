@@ -15,6 +15,8 @@
 //  7) una risposta arrivata tardi non copre il periodo nuovo
 //  8) la vista del reparto si offre a chi puo', e rilegge
 //  9) una pratica cambiata altrove lo rilegge
+// 10) gli eventi: nei giorni che toccano, prima delle voci, nello stesso tetto
+// 11) il proprio evento si apre nel form, quello di un collega nel suo giorno
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -23,8 +25,9 @@ import SelectButton from 'primevue/selectbutton'
 import { monta } from '../../../test/montaggio'
 
 const getAgenda = vi.hoisted(() => vi.fn())
+const getEventiAgenda = vi.hoisted(() => vi.fn())
 const push = vi.hoisted(() => vi.fn())
-vi.mock('../api/agenda', () => ({ getAgenda }))
+vi.mock('../api/agenda', () => ({ getAgenda, getEventiAgenda }))
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ perimetroMultiEmittente: false }) }))
 vi.mock('../components/RichiestaAmministratoreVoce.vue', () => ({ default: { template: '<div class="finta-richiesta" />' } }))
 vi.mock('vue-router', async (originale) => ({
@@ -32,6 +35,11 @@ vi.mock('vue-router', async (originale) => ({
 }))
 vi.mock('../utils/date', async (originale) => ({ ...await originale(), oggiAziendaleString: () => '2026-01-14' }))
 
+vi.mock('../components/EventoAgendaDialog.vue', () => ({
+  default: { props: ['visible', 'evento', 'giorno'], template: '<div />' },
+}))
+
+const { default: EventoAgendaDialog } = await import('../components/EventoAgendaDialog.vue')
 const { default: AgendaView } = await import('./AgendaView.vue')
 const { useAgendaStore } = await import('../stores/agenda')
 const { useTabEvents } = await import('../composables/useTabEvents')
@@ -51,6 +59,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   progressivo = 0
   push.mockReset()
+  getEventiAgenda.mockReset().mockResolvedValue({ data: { data: { count: 0, results: [] } } })
   getAgenda.mockReset().mockResolvedValue(pagina([]))
 })
 async function montaVista(scelta) {
@@ -154,5 +163,36 @@ describe('AgendaView', () => {
     const prima = getAgenda.mock.calls.length
     useTabEvents().emitDataChanged(TAB_ENTITIES.PRATICA, 1)
     expect(getAgenda.mock.calls.length).toBeGreaterThan(prima)
+  })
+
+  const evento = (titolo, extra) => ({
+    evento_uid: titolo, giorno: '2026-01-13', titolo, giornata_intera: true, mio: true, visibilita: 'PERSONALE',
+    giorno_dal: '2026-01-13', giorno_al: '2026-01-14', ...extra,
+  })
+  const fingeEventi = (...results) =>
+    getEventiAgenda.mockResolvedValue({ data: { data: { count: results.length, results } } })
+
+  it('10) gli eventi nei giorni che toccano', async () => {
+    fingeEventi(evento('Fiera'))
+    getAgenda.mockResolvedValue(pagina(Array.from({ length: 3 }, () => voce('2026-01-13'))))
+    const w = await montaVista({ modo: 'MESE' })
+    expect(getEventiAgenda).toHaveBeenCalledWith({ vista: 'PERSONALE', dal: '2025-12-29', al: '2026-02-01' })
+    const [primo, secondo] = celle(w).slice(15, 17)
+    expect(primo.findAll('.calendario-voce').map(v => v.text())).toEqual(['Fiera', 'Voce 1', 'Voce 2'])
+    expect(primo.find('.calendario-altre').exists()).toBe(true)
+    expect(secondo.findAll('.calendario-voce').map(v => v.text())).toEqual(['Fiera'])
+    expect(w.findAll('.calendario-voce.evento')).toHaveLength(2)
+  })
+
+  it('11) aprire un evento', async () => {
+    fingeEventi(evento('Mio'), evento('Suo', { mio: false, proprietario: 'Rossi' }))
+    const w = await montaVista()
+    const dialogo = w.findComponent(EventoAgendaDialog)
+    const [mio, suo] = w.findAll('.calendario-voce.evento')
+    await mio.trigger('click')
+    expect(dialogo.props()).toMatchObject({ visible: true, evento: { titolo: 'Mio' } })
+    expect(useAgendaStore().calendario.modo).toBe('SETTIMANA')
+    await suo.trigger('click')
+    expect(useAgendaStore().calendario).toEqual({ modo: 'GIORNO', giorno: '2026-01-13' })
   })
 })

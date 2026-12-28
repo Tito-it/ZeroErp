@@ -1,6 +1,6 @@
 # Guida — Gestione Pratiche e Workflow
 
-> **Ultimo aggiornamento**: 28 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1158,6 +1158,9 @@ al vecchio gli eventi che aveva condiviso.
 una serie si può saltare una data. Per spostarne una sola la si salta e si crea un evento singolo. Chi si ripete il 31 salta i
 mesi che non ce l'hanno. L'ora resta la stessa anche dopo il cambio dell'ora legale. Chi si ripete dura meno dell'intervallo con cui si
 ripete: ogni settimana, al massimo da lunedì a domenica.
+
+**Dove si scrive.** «Nuovo evento» sta nel pannello e nel calendario, e parte dal giorno che si guarda. Nei sette giorni del pannello un
+punto dice che c'è un evento. Senza un'azienda scelta si crea solo un evento «solo io», senza collegamento.
 
 **Il collegamento non dà diritti.** Chi vede l'evento ma non può leggere la pratica sa che un collegamento c'è, e nient'altro.
 

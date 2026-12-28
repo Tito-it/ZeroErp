@@ -118,6 +118,9 @@ Nomi proposti; lo schema è `shop`, che oggi ha le sole ricevute.
 | `shop.carrelli` | il cliente, lo stato, l'indirizzo di consegna, l'ordine nato, quando la conferma è partita. **Uno aperto per cliente** | D-N4, D-N9 |
 | `shop.carrelli_righe` | articolo, unità, quantità; per la richiesta del prezzo: quando è chiesta, prezzo dato, scadenza, chi ha risposto | D-N13 |
 
+Le immagini dell'articolo riusano i building block dell'immagine del soggetto (2026-12-29): lo storage e
+`cancella_file_orfani`, `core/services/immagini.py`, `risposta_miniatura`.
+
 Regole comuni:
 
 - RLS su tutto `shop`: il cliente legge ciò che è del suo perimetro e **non scrive** nessuna tabella; l'operatore lavora

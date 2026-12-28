@@ -38,7 +38,7 @@ from apps.core.services.coda_lavori.repository import CodaLavoriRepository
 from apps.core.services.coda_lavori.scope import scope_key_da_emittenti
 from apps.core.services.permissions_resolver import PermissionResolver
 from apps.core.services.processi import PROCESSO_RUN_FATTURAZIONE_BATCH
-from apps.documenti.services.storage import get_storage, leggi_da_storage
+from apps.core.services.storage import get_storage, leggi_da_storage
 from apps.vendite.services.commesse_service import approva_attivita_competenza
 from apps.vendite.services.fatturazione_accodamento_service import accoda_per_azienda
 

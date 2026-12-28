@@ -1,9 +1,9 @@
 # Brief — L'immagine del soggetto: logo dell'azienda, foto dell'operatore
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: il team BE/FE** (righe 3 e 4). Il giro DB (`20261227-68` … `-77`, §3.7) è verificato e applicato
-(2026-12-28), col pgTAP 33 su 33 come applicazione.
+**Riparte: Tid, coi punti del collaudo ancora aperti** (riga 5, §6). Il giro DB è applicato (2026-12-28), quello BE/FE è scritto e provato
+(2026-12-29, §8).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -11,14 +11,14 @@
 | 1 | ✅ | La tabella, i due verbi, le policy, i pgTAP: scritti e provati (2026-12-28) | §3.7 | — |
 | 1-bis | ✅ | `/verifica-db` in una sessione nuova (2026-12-28): nessun difetto nel codice, due pagine e due guide completate | §3.7 | — |
 | 2 | ✅ | l'apply, il pgTAP come applicazione, la doc rigenerata (Tid, 2026-12-28) | §3.7 | — |
-| 3 | team BE/FE | Storage e miniature in comune, le rotte, il profilo | §4 | — |
-| 4 | team BE/FE | Il componente, la barra in alto, la scheda dell'utente e del soggetto | §5 | 3 |
-| 5 | Tid | Il collaudo a video, su telefono vero | §6 | 4 |
-| 6 | chi chiude | Guide, standard FE, cataloghi BB, archiviazione | §7 | 5 |
+| 3 | ✅ | Storage e miniature in comune, le rotte, il profilo (2026-12-29) | §8 | — |
+| 4 | ✅ | Il componente, la barra in alto, la scheda dell'utente e del soggetto (2026-12-29) | §8 | — |
+| 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-29): quattro difetti corretti | §8.1 | — |
+| 5 | Tid | Il collaudo a video: provati il logo dell'azienda emittente e lo schermo piccolo (2026-12-29); restano gli altri punti | §6 | — |
+| 6 | chi chiude | La suite intera, l'archiviazione (guide, standard e cataloghi sono aggiornati) | §7 | 5 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente. Il giro DB è nello stesso commit degli eventi dell'agenda (`20261228-01` … `-11`), perché i
-CSV dei registri, `provision_zeroerp.sql` e il loop dei grant sono in comune.
+**Da committare:** niente. Il giro BE/FE è nello stesso commit degli eventi dell'agenda (2026-12-29), coi file in comune.
 
 > **Aperto il** 2026-12-28 · **Chi scrive:** sessione BE/FE (`dev/backend-tid`), su richiesta di Tid.
 > **A chi:** la sessione DB (§3), poi il team BE/FE (§4, §5).
@@ -188,6 +188,8 @@ pagine `manual/` di `fn_get_identita_soggetti_perimetro` e `fn_scope_soggetto_pe
 
 ## 4. Il giro backend
 
+> ⚠️ Il §4 e il §5 sono il progetto. Dove il costruito è diverso o più preciso, vale il §8.
+
 > **Dal giro DB (2026-12-28), da fare nel vostro giro:**
 >
 > - rigenerare le policy d'errore: c'è `E_SOGGETTO_IMMAGINE_FORMATO_NON_AMMESSO` (DATO_ERRATO, campo `mime_type`);
@@ -266,7 +268,9 @@ I file: `AppTopbar.vue`, `EmittenteAttivoSelect.vue`.
 
 ## 6. Il collaudo a video
 
-- [ ] Telefono: azienda col logo, senza logo, «Tutti gli emittenti»; da operatore e da super admin
+- [x] Il logo caricato sul soggetto di un'azienda emittente: funziona (Tid, 2026-12-29)
+- [x] Schermo piccolo, azienda col logo: compare il solo logo (Tid, 2026-12-29)
+- [ ] Telefono, gli altri casi: azienda senza logo, «Tutti gli emittenti»; da operatore e da super admin
 - [ ] Desktop: nome corto, nome su due righe, nome che si tronca
 - [ ] Un logo orizzontale, uno quadrato, uno nero su trasparente
 - [ ] Una foto dal telefono scattata in verticale: dritta
@@ -278,3 +282,44 @@ I file: `AppTopbar.vue`, `EmittenteAttivoSelect.vue`.
 Guide *Emittenti fiscali*, *Risorse umane e accessi*, *Soggetti e ruoli anagrafici*; `frontend-standards.md` §Topbar; i
 due cataloghi BB con gli indici rigenerati; una riga in [brief-negozio-area-clienti](brief-negozio-area-clienti.md) §3.3
 col building block del §4.1.
+
+## 8. Che cosa è costruito nel giro BE/FE (2026-12-29)
+
+**Le rotte** (contratto in `docs/it/backend/anagrafiche/manual/api_soggetti.md` §16): `soggetti/<id>/immagine/` col livello
+sul soggetto; `immagine-propria/`, dalla sessione; `emittenti-fiscali/<id>/logo/`, in più rispetto al §4.2, perché la barra
+la vede anche chi non ha l'area anagrafiche.
+
+**Scelte fatte costruendo:**
+
+- **La miniatura è di 256 px, non 128**: con 128 un logo 5:1 sarebbe alto 25 px, meno dei 32 della barra. Gli asset dei
+  modelli restano a 128: il lato è un parametro.
+- **Il file originale non si conserva mai**, nemmeno se è già piccolo: porta i metadati. Resta il solo profilo colore, o i
+  colori di una foto cambiano. Lato massimo 1024 px, 40 milioni di pixel.
+- **Il JPEG a più fotogrammi dei telefoni** (`MPO`) è trattato da JPEG; un HEIC no, e il selettore di file chiede i tre
+  formati (gli iPhone convertono da sé).
+- **Lo storage tiene i codici `E_DOCUMENTI_STORAGE_FAILED` e i parametri `documenti_storage_*`** anche in `core`: è lo
+  stesso storage. Rinominarli è un lavoro del DB, e non serve a questo.
+- **La terza copia della pulizia dei file orfani** non è nata: `cancella_file_orfani`, e le due di `documenti` ritirate.
+- **Dopo un cambio il profilo si rilegge con `rileggiProfilo`**, non con `aggiornaPermessi`: chiudere il selettore di file
+  riporta il fuoco alla pagina, che rilegge già i permessi, e quella lettura sarebbe partita prima della scrittura.
+- **Il logo dell'azienda per la veste `CLIENTE` non ha una rotta**: la tabella glielo apre (RLS), ma chi lo mostra è il
+  layout dell'area clienti, che non c'è ancora. Parte dello sviluppo del negozio.
+
+**Le misure della barra** sono provate montando la topbar vera in Chromium a 390, 820 e 1400 px (loghi orizzontali e
+quadrati, nomi lunghi, super admin). Sotto i 1024 px il logo è largo al massimo 4rem. A 390 px, per il super admin, il
+titolo dell'area si riduce alla sua icona: da guardare al collaudo.
+
+**Prove:** `test_soggetto_immagine_db` (dalle rotte al DB vero, sette casi), `test_immagini`, `ImmagineSoggetto.spec`,
+`EmittenteAttivoSelect.spec`.
+
+### 8.1 La verifica in una sessione nuova (2026-12-29)
+
+| Classe | Che cosa | Correzione |
+| --- | --- | --- |
+| A | un file tagliato a metà era accettato e conservato col resto grigio, se il processo aveva già stampato un PDF: WeasyPrint accende `LOAD_TRUNCATED_IMAGES` di Pillow per tutto il processo | `core/services/immagini.py` legge pretendendo il file intero, e rimette l'opzione com'era |
+| A | un PNG grigio a 16 bit diventava tutto bianco, senza errore: Pillow taglia invece di scalare | si porta a 8 bit prima di convertirlo |
+| B | un'immagine oltre il limite di Pillow (179 milioni di pixel) era rifiutata con «il formato image/png non è ammesso» | dice che ha troppi pixel |
+| B | togliendo l'immagine, con lo storage non configurato l'errore arrivava dopo che la riga era già tolta | lo storage si apre prima del verbo |
+
+Ognuno ha un test, rosso sul codice di prima. **Guida indietro**, aggiornata: *Architettura multi-face auth* §7.1 elenca le
+rotte aperte a ogni veste, e non nominava la propria immagine.

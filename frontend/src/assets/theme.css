@@ -231,6 +231,10 @@
    * `app-lookup-badge--utility`): un'etichetta, non una gravita'. */
   --app-utility-color: var(--p-blue-500);
 
+  /* Il fondo su cui sta il logo di un'azienda: bianco nei due modi, perche' un
+   * logo e' disegnato per la carta (nero su trasparente, sullo scuro sparisce). */
+  --app-marchio-bg: #fff;
+
   /* Il badge con le iniziali dell'OPERATORE in topbar: celeste pastello, lo
    * stesso nei due modi (e' un'identita', non una superficie). */
   --app-operatore-badge-color: var(--p-blue-600);

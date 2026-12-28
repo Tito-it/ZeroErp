@@ -1,6 +1,6 @@
 # Collaudo in-app · L'agenda dell'operatore, il calendario e gli avvisi al login
 
-> **Ultimo aggiornamento**: 28 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026 (§10-bis, gli eventi)
 
 > **Cos'è.** Il copione della validazione a video dell'agenda: si tiene aperto accanto all'applicazione e si spunta,
 > dall'alto in basso. Il *perché* sta in
@@ -30,6 +30,7 @@
 | [ ] | 8. Il SUPER_ADMIN | SUPER_ADMIN | | |
 | [ ] | 9. Spazio, telefono, tema | A | | |
 | [ ] | 10. La lettura che fallisce | A | | |
+| [ ] | 10-bis. Gli eventi | A, B, C, SUPER_ADMIN | | |
 
 ---
 
@@ -246,11 +247,38 @@ Strumenti del browser (F12) → *Rete* → **Offline**.
 
 ---
 
+## 10-bis. Gli eventi
+
+Dopo le altre sezioni. Come **A**, salvo dove detto. ⚠️ I numeri in testa **non devono cambiare mai** per un evento.
+
+| ✓ | | Cosa fare | Cosa deve succedere | Se non succede |
+| --- | --- | --- | --- | --- |
+| [ ] | **10b.1** | Pannello, scegli domani → «Nuovo evento» → un titolo → Salva | Il form parte da domani, 09:00 – 10:00. Toast *«Evento creato.»*; compare subito nel giorno, col suo colore, e nella settimana c'è un punto | Compare solo dopo minuti = il salvataggio non annuncia l'evento |
+| [ ] | **10b.2** | Calendario aperto, crea un evento **dal calendario** a giornata intera, da oggi a dopodomani | Sta in **tutti e tre** i giorni, nel calendario e nel pannello accanto | — |
+| [ ] | **10b.3** | Crea un evento **ieri** | Si vede ieri, e **non** è fra le scadute | — |
+| [ ] | **10b.4** | Crea una riunione ogni settimana, il giorno di oggi e un altro, senza fine | C'è in tutte le settimane, in quei due giorni, sempre alla stessa ora | — |
+| [ ] | **10b.5** | Apri un'occorrenza **fra due settimane** → «Modifica» → cambia solo il titolo → Salva | Il form avvisa che vale per tutta la serie, e mostra la data della **prima** volta. Dopo, la serie comincia ancora da lì | La serie comincia dall'occorrenza aperta = il form non parte da `serie_*`: fermati e segnala |
+| [ ] | **10b.6** | Kebab di un'occorrenza → «Salta questa data» | Sparisce solo quella | — |
+| [ ] | **10b.7** | Crea una serie di due date sole e saltale tutte e due | Alla seconda: *«Era l'ultima data: l'evento è stato eliminato.»* | — |
+| [ ] | **10b.8** | Un evento ogni giorno che dura due giorni | Rifiutato, e si accende **Fine** | — |
+| [ ] | **10b.9** | Un evento «Il mio reparto». Poi entra come **B** (sotto-reparto) | B lo legge, con chi l'ha creato e il reparto. Nel kebab **non** ha Modifica né Elimina | — |
+| [ ] | **10b.10** | Un evento «Solo io» di A. Poi entra come `SUPER_ADMIN` nell'azienda X | **Non c'è** | Se c'è, fermati e segnala: è una riservatezza rotta |
+| [ ] | **10b.11** | Come A, «Tutto il reparto» | Restano i soli eventi condivisi | — |
+| [ ] | **10b.12** | Un evento «Il mio reparto» collegato a una **pratica** (cerca con almeno tre caratteri) | La voce dice codice e descrizione; «Apri la pratica» la apre | — |
+| [ ] | **10b.13** | Metti **C** in un sotto-reparto di R e guarda quell'evento | Legge l'evento e *«Collegato a una pratica che non puoi vedere.»*, senza codice | Il codice visibile = il collegamento dà un diritto: segnala |
+| [ ] | **10b.14** | Un evento collegato a un **cliente** | Dal kebab si apre la scheda del soggetto | — |
+| [ ] | **10b.15** | `SUPER_ADMIN` su «Tutti gli emittenti» → «Nuovo evento» | «Il mio reparto» e i collegamenti sono spenti, con la frase che dice di scegliere un'azienda. «Solo io» si salva | — |
+| [ ] | **10b.16** | Cambia un campo del form, poi Esc | Chiede prima di uscire | — |
+| [ ] | **10b.17** | «Elimina tutta la serie» | Chiede conferma nominando l'evento, poi spariscono tutte le date | — |
+| [ ] | **10b.18** | Form, voce e calendario sul telefono e col tema scuro | Si leggono e si usano | — |
+
+---
+
 ## 🔴 I punti già noti, da non scambiare per difetti
 
 | | Cosa | Dove sta scritto |
 | --- | --- | --- |
-| **Eventi e appuntamenti** | Non si creano ancora: aspettano il modello dal team DB. Per questo il calendario non ha le ore | brief §9.4 |
+| **Le ore nel calendario** | Non c'è una griglia oraria: l'orario è scritto sull'evento, e il lavoro ha solo un giorno | brief §10.7 |
 | **Documento salvato fuori dalla pratica** | Un preventivo accettato dalle vendite fa avanzare la pratica, ma l'agenda lo mostra al giro dei 5 minuti | brief §9.5 |
 | **Reparto e riservatezza** | «Tutto il reparto» è uno strumento di controllo: chi legge le pratiche dell'azienda legge già gli step dei colleghi | brief §7.2, riga 9 |
 | **Richieste nel reparto** | Non ci sono, e nemmeno il loro numero | brief §4.1 |
@@ -273,3 +301,4 @@ Strumenti del browser (F12) → *Rete* → **Offline**.
 | Data | Cosa |
 | --- | --- |
 | **2026-12-28** | ✏️ Stesura, dai punti §8.3, §9.3 e §9.6 del brief, estesa ai difetti corretti in §8.4 e §9.5. Numeri attesi ricavati dal codice, **niente visto a video** |
+| **2026-12-29** | ➕ §10-bis, gli eventi, dal §10.7 del brief. **Niente visto a video** |

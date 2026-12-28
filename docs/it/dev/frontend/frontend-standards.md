@@ -3,7 +3,7 @@
 > Questo documento definisce le regole di progettazione e sviluppo dell'interfaccia utente di ZeroERP.
 > È vincolante per qualsiasi contributo al frontend. Le deroghe devono essere documentate e motivate.
 >
-> Ultimo aggiornamento: 26 dicembre 2026
+> Ultimo aggiornamento: 29 dicembre 2026
 >
 > Vedi anche:
 >
@@ -248,10 +248,13 @@ logica di navigazione.
 
 - Altezza fissa 48px
 - Su mobile il pulsante del menu è il **primo a sinistra**, dal lato da cui si apre il suo drawer (Tid, 2026-12-28)
-- Selettore dell'emittente attivo, **titolo dell'area** (il dominio della rotta
+- **L'azienda** (`EmittenteMarchio`, Tid 2026-12-28): logo e nome piccolo su due righe al massimo; sul telefono il
+  solo logo, o il nome troncato se il logo non c'è. Il logo sta su fondo bianco (`--app-marchio-bg`). Chi sceglie
+  l'emittente la trova dentro la combo; chi non sceglie, sul telefono la tocca e legge il nome intero
+- **Titolo dell'area** (il dominio della rotta
   con la sua icona — non la pagina: quella la dicono già la scheda e il
   breadcrumb; decisione di Tid 2026-09-19), chip del contesto globale
-- Iniziali dell'utente (chip `SUPER_ADMIN` per chi lo è) e data
+- Foto dell'utente, o le sue iniziali (chip `SUPER_ADMIN` per chi lo è) e data
 - ⭐ **Il gruppo «salute del sistema»** (`.topbar-actions-inline`), due contatori
   ambientali gemelli, entrambi sopra `useRefreshPeriodico`, entrambi spenti su
   403 per chi non passa la porta: il **badge delle code** (`pi-inbox`, lavori ·

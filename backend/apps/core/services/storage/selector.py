@@ -17,8 +17,8 @@ from django.conf import settings
 
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.parameter_service import ParameterService
-from apps.documenti.services.storage.base import DocumentStorage
-from apps.documenti.services.storage.filesystem import (
+from apps.core.services.storage.base import DocumentStorage
+from apps.core.services.storage.filesystem import (
     build_filesystem_storage,
 )
 

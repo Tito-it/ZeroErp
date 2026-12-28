@@ -13,8 +13,8 @@
 
 from __future__ import annotations
 
-from django.http import HttpResponse, HttpResponseNotModified, JsonResponse
-from django.utils.http import content_disposition_header, parse_etags
+from django.http import HttpResponse, JsonResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -29,6 +29,7 @@ from apps.core.api.payload_validators import (
     qp_str_upper,
 )
 from apps.core.api.openapi_params import param_ricerca_full, parametri_ordinamento
+from apps.core.api.risposta_miniatura import etag_noti, risposta_miniatura
 from apps.core.api.success_responses import success_response
 from apps.core.services.error_manager import ErrorManager
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -926,15 +927,6 @@ class ApiAssetMiniatura(DomainAPIView):
     def get(self, request: Request, asset_id: int) -> HttpResponse:
         result = TemplateService().miniatura_asset(
             request.user, int(asset_id),
-            etag_noti=parse_etags(request.headers.get("If-None-Match", "")),
+            etag_noti=etag_noti(request),
         )
-        response: HttpResponse
-        if result["file_bytes"] is None:
-            response = HttpResponseNotModified()
-        else:
-            response = HttpResponse(
-                result["file_bytes"], content_type=result["mime_type"],
-            )
-        response["ETag"] = result["etag"]
-        response["Cache-Control"] = "private, no-cache"
-        return response
+        return risposta_miniatura(result)

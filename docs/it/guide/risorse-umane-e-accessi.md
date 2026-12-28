@@ -1,6 +1,6 @@
 # Guida — Risorse Umane e Accessi al Software
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -622,10 +622,16 @@ Le password degli utenti di sviluppo (`dev.*`) le genera il comando che li prepa
 resta spento: servono agli accessi automatici delle prove, che si fermerebbero sulla richiesta di
 cambio. Quel comando in produzione è rifiutato.
 
+### La propria foto
+
+Dal **badge dell'utente** in alto a sinistra l'operatore carica, cambia o toglie la propria foto, anche senza permessi
+sui soggetti. Vale subito, e sta al posto delle iniziali. Chi può cambiare quella degli altri:
+[L'immagine del soggetto](/guide/soggetti-e-ruoli-anagrafici).
+
 ### Cambio password volontario
 
 L'operatore puo' cambiare la propria password in qualsiasi momento: clic sul
-**badge dell'utente** in alto a sinistra (le iniziali, o «Super Admin») →
+**badge dell'utente** in alto a sinistra (la foto, o le iniziali) →
 **«Cambia password»** (rotta `/change-password`; «Torna all'applicazione» per
 uscirne senza cambiarla). Il flusso richiede:
 

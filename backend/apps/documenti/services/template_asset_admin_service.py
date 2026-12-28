@@ -44,7 +44,11 @@ from apps.core.services.payload_helpers import (
 )
 from apps.documenti.db.documenti_repository import DocumentiRepository
 from apps.documenti.services._scope import guard_emittente_in_scope_for_user
-from apps.documenti.services.storage import DocumentStorage, get_storage
+from apps.core.services.storage import (
+    DocumentStorage,
+    cancella_file_orfani,
+    get_storage,
+)
 from apps.documenti.services.template_service import TemplateService
 
 logger = logging.getLogger(__name__)
@@ -225,22 +229,8 @@ class TemplateAssetAdminService:
             need_cleanup = False  # commit OK, niente cleanup
         finally:
             if need_cleanup and storage_uri:
-                # File orfano: scritto, ma il commit DB e' fallito.
-                # Best-effort: log + delete. Non solleviamo per non mascherare
-                # l'eccezione originale del commit.
-                try:
-                    storage.delete(storage_uri)
-                    logger.warning(
-                        "documenti.asset.storage_orphan_cleanup_ok "
-                        "storage_uri=%s sha256=%s",
-                        storage_uri, sha,
-                    )
-                except Exception:
-                    logger.exception(
-                        "documenti.asset.storage_orphan_cleanup_failed "
-                        "storage_uri=%s sha256=%s",
-                        storage_uri, sha,
-                    )
+                # Scritto, ma il commit DB e' fallito.
+                cancella_file_orfani(storage, [storage_uri], contesto=f"asset sha256={sha}")
 
         return self._reader.get_asset(user, new_id)
 
