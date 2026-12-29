@@ -339,6 +339,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
 - **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`**: l'indirizzo del cliente nella ricerca universale
 - **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`**: il resto del collaudo a video
+- **Residui di `work-done/2026/valutazione-modello-di-dominio-db.md`**: lo stato sulla riga d'ordine; le tabelle col solo `codice`; `vendite.fatture_stampa_coda.documento_id`
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative
