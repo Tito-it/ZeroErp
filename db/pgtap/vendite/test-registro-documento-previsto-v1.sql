@@ -15,6 +15,7 @@
 --      tutto NULL, nessun ripiego sul «registro di nessuno»
 --   6  la vista attivita' SOPRAVVIVE a una riga senza tipo documento
 --      (era il 500 sull'intera lista)
+--      e la mostra senza sezionale
 --   7  la vista non RE-IMPLEMENTA la data: coincide con fn_calcola_data_documento
 --   8  D-9: dove la riga di fattura esiste, le colonne previsionali sono VUOTE
 --   9  ⭐ D-2 su un caso COSTRUITO: gruppo con due sezionali -> codice e data VUOTI
@@ -22,15 +23,93 @@
 --  11  registri_n e' sempre cardinality(registri_ids)
 --  (security_invoker: presidiato da rls/test-rls-viste-security-invoker.sql,
 --   non piu' qui — vedi la nota in coda al file)
+--
+-- rev 2026-12-29: azienda, sezionali, conti e attivita' si costruiscono (guida pgTAP, «Il
+--   mondo si costruisce»). Prima 4, 9 e 10 si saltavano dove i dati non c'erano, e 3, 7, 8
+--   e 11 contavano zero violazioni su zero righe. Ora ognuno dice anche quante ne guarda.
 -- ------------------------------------------------------------
 
 BEGIN;
 
-DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Un'azienda nuova: nasce col suo sezionale standard, che copre ogni tipo di documento.
+CREATE TEMP TABLE tmp_az AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore();
+DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM tmp_az)); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
 SELECT plan(11);
+
+-- ============================================================
+-- Fixture
+-- ============================================================
+CREATE TEMP TABLE tmp_m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('registro previsto');
+
+-- Il secondo sezionale: prende dallo standard il secondo tipo di documento, natura fattura.
+CREATE TEMP TABLE tmp_reg AS
+SELECT m.registro_id AS standard, min(m.tipo_doc_fiscale_id) OVER () AS tipo_uno, m.tipo_doc_fiscale_id AS tipo_due, m.id AS riga_matrice, NULL::bigint AS secondo
+  FROM vendite.tipi_doc_fiscale_registri m
+  JOIN vendite.registri_fatturazione r ON r.id = m.registro_id
+ WHERE r.emittente_soggetto_ruolo_id = (SELECT soggetto_ruolo_id FROM tmp_az)
+   AND m.natura_doc_id = config.fn_get_natura_doc_fiscale_id('FATTURA')
+ ORDER BY m.tipo_doc_fiscale_id DESC LIMIT 1;
+WITH ins AS (
+    INSERT INTO vendite.registri_fatturazione (codice, descrizione, emittente_soggetto_ruolo_id, prefisso)
+    SELECT 'PGTAP-REG-DUE', 'Fixture pgTAP: secondo sezionale', soggetto_ruolo_id, 'PG2' FROM tmp_az
+    RETURNING id
+)
+UPDATE tmp_reg SET secondo = (SELECT id FROM ins);
+UPDATE vendite.tipi_doc_fiscale_registri SET registro_id = (SELECT secondo FROM tmp_reg)
+ WHERE id = (SELECT riga_matrice FROM tmp_reg);
+
+-- Una commessa con due attivita' dello stesso preventivo (un gruppo fatturabile), una per
+--   sezionale, e una terza di un altro documento, che il test 6 lascia senza tipo.
+CREATE TEMP TABLE tmp_prev AS
+SELECT v.n, p.preventivo_id, p.preventivo_uid, p.billing_account_id
+  FROM (VALUES (1), (2)) v(n), dbops.fn_pgtap_crea_preventivo('registro previsto ' || v.n) p;
+CREATE TEMP TABLE tmp_righe (caso text, n int, riga_id bigint);
+DO $righe$
+DECLARE k record; v_riga bigint;
+BEGIN
+    FOR k IN SELECT * FROM (VALUES ('UNO', 1), ('DUE', 1), ('SENZA_TIPO', 2)) v(caso, n) LOOP
+        INSERT INTO vendite.preventivi_righe (preventivo_id, articolo_id, qta_operativa, prezzo_unitario, iva_id)
+        SELECT p.preventivo_id, dbops.fn_pgtap_crea_articolo('PGT-RDP-' || k.caso, false), 1, 10,
+               (SELECT i.id FROM config.iva i WHERE i.attivo ORDER BY i.id LIMIT 1)
+          FROM tmp_prev p WHERE p.n = k.n
+        RETURNING id INTO v_riga;
+        INSERT INTO tmp_righe VALUES (k.caso, k.n, v_riga);
+    END LOOP;
+END
+$righe$;
+CREATE TEMP TABLE tmp_com AS
+SELECT c.commessa_id FROM tmp_prev p,
+       dbops.fn_pgtap_crea_commessa('registro previsto', NULL, p.billing_account_id) c
+ WHERE p.n = 1;
+CREATE TEMP TABLE tmp_att (caso text, attivita_id bigint);
+DO $att$
+DECLARE k record;
+BEGIN
+    FOR k IN SELECT * FROM tmp_righe LOOP
+        INSERT INTO tmp_att
+        SELECT k.caso, a.attivita_id
+          FROM dbops.fn_pgtap_crea_commessa_attivita((SELECT commessa_id FROM tmp_com),
+                   p_sorgente_codice  => 'PREVENTIVO',
+                   p_sorgente_chiave  => (SELECT preventivo_uid::text FROM tmp_prev WHERE n = k.n),
+                   p_sorgente_riga_id => k.riga_id) a;
+    END LOOP;
+END
+$att$;
+-- Il tipo si scrive a tutte e due: quello che il builder sceglie non e' una premessa.
+UPDATE vendite.commesse_attivita ca
+   SET tipo_doc_fiscale_id = CASE t.caso WHEN 'DUE' THEN r.tipo_due ELSE r.tipo_uno END
+  FROM tmp_att t, tmp_reg r
+ WHERE ca.id = t.attivita_id AND t.caso IN ('UNO', 'DUE');
+
+-- Una seconda commessa, con l'attivita' gia' in fattura (test 8).
+CREATE TEMP TABLE tmp_fatt AS
+SELECT f.* FROM tmp_m m,
+       dbops.fn_pgtap_crea_commessa('registro previsto, fatturata', NULL, m.billing_account_id, true, true) c,
+       dbops.fn_pgtap_fattura_attivita('registro previsto', ARRAY[c.attivita_id]) f;
 
 -- ============================================================
 -- Il taglio lettore / involucro (L0, L1)
@@ -57,7 +136,9 @@ SELECT throws_ok(
 -- 3. Equivalenza su TUTTA la matrice di configurazione (tipo x natura x
 --    emittente): l'estrazione non ha cambiato nessuna risposta.
 SELECT is(
-  (SELECT count(*)::int
+  (SELECT (count(*) > 1)::text || '/' || count(*) FILTER (
+              WHERE v.registro_id IS DISTINCT FROM n.registro_id
+                 OR v.serie       IS DISTINCT FROM n.serie)
      FROM (SELECT DISTINCT m.tipo_doc_fiscale_id, m.natura_doc_id, r.emittente_soggetto_ruolo_id
              FROM vendite.tipi_doc_fiscale_registri m
              JOIN vendite.registri_fatturazione r ON r.id = m.registro_id) c
@@ -70,10 +151,8 @@ SELECT is(
               p_tipo_doc_fiscale_id         => c.tipo_doc_fiscale_id,
               p_natura_doc_id               => c.natura_doc_id,
               p_utility_id                  => NULL,
-              p_emittente_soggetto_ruolo_id => c.emittente_soggetto_ruolo_id) n
-    WHERE v.registro_id IS DISTINCT FROM n.registro_id
-       OR v.serie       IS DISTINCT FROM n.serie),
-  0,
+              p_emittente_soggetto_ruolo_id => c.emittente_soggetto_ruolo_id) n),
+  'true/0',
   'lookup e involucro rispondono identici su tutta la matrice di configurazione'
 );
 
@@ -89,48 +168,33 @@ SELECT is(
 --    emittente diverso verrebbe RIFIUTATO e il test non partirebbe nemmeno.
 
 CREATE TEMP TABLE tmp_albero AS
-WITH padre AS (
-    SELECT ba.id, ba.utility_id, ba.istanza_utility_id, ba.soggetto_ruolo_id,
-           ba.categoria_cliente_id, ba.fatturazione_ordini, ba.canale_origine
-      FROM anagrafiche.billing_account ba
-     WHERE ba.parent_account_id IS NULL
-     ORDER BY ba.id
-     LIMIT 1
-), utility_diversa AS (
-    SELECT u.id FROM config.utilities u, padre p
-     WHERE u.id IS DISTINCT FROM p.utility_id
-     ORDER BY u.id LIMIT 1
-)
-SELECT p.id AS padre_id, p.utility_id AS utility_padre,
-       (SELECT id FROM utility_diversa) AS utility_figlio
-  FROM padre p;
+SELECT m.billing_account_id AS padre_id, m.utility_id AS utility_padre,
+       (SELECT u.id FROM config.utilities u WHERE u.id <> m.utility_id ORDER BY u.id LIMIT 1) AS utility_figlio
+  FROM tmp_m m;
 
-INSERT INTO anagrafiche.billing_account
-       (istanza_utility_id, soggetto_ruolo_id, utility_id, parent_account_id,
-        codice, categoria_cliente_id, fatturazione_ordini, canale_origine)
-SELECT ba.istanza_utility_id, ba.soggetto_ruolo_id, t.utility_figlio, t.padre_id,
-       'ZZ-PGTAP-FIGLIO', ba.categoria_cliente_id, ba.fatturazione_ordini, ba.canale_origine
-  FROM tmp_albero t
-  JOIN anagrafiche.billing_account ba ON ba.id = t.padre_id
- WHERE t.utility_figlio IS NOT NULL;
+-- Il figlio ha la sua istanza (un'istanza senza punto di prelievo tiene un servizio solo), sullo
+--   stesso cliente; poi entra sotto il padre.
+CREATE TEMP TABLE tmp_figlio AS
+SELECT c.billing_account_id AS id
+  FROM tmp_albero t, tmp_m m,
+       dbops.fn_pgtap_crea_cliente_ba('registro previsto, figlio', t.utility_figlio,
+                                      m.emittente_soggetto_ruolo_id, m.cliente_soggetto_ruolo_id) c;
+UPDATE anagrafiche.billing_account SET parent_account_id = (SELECT padre_id FROM tmp_albero)
+ WHERE id = (SELECT id FROM tmp_figlio);
 
 -- 4. ⭐ LA PROVA: il BA di fatturazione viene dal PADRE, la utility dalla RIGA.
 --    ⚠️ Scambiarli non darebbe nessun errore, solo un sezionale sbagliato.
-SELECT CASE
-  WHEN (SELECT utility_figlio FROM tmp_albero) IS NULL
-    THEN skip('una sola utility a catalogo: il caso dei due ancoraggi non e'' costruibile', 1)
-  ELSE is(
+SELECT is(
         (SELECT ARRAY[r.ba_fatturazione_id, r.utility_id::bigint]
            FROM anagrafiche.billing_account f
            CROSS JOIN LATERAL vendite.fn_resolve_registro_documento(
                     f.id,
                     (SELECT min(tipo_doc_fiscale_id) FROM vendite.tipi_doc_fiscale_registri),
                     NULL) r
-          WHERE f.codice = 'ZZ-PGTAP-FIGLIO'),
+          WHERE f.id = (SELECT id FROM tmp_figlio)),
         (SELECT ARRAY[t.padre_id, t.utility_figlio::bigint] FROM tmp_albero t),
         'i due ancoraggi: BA di fatturazione dal PADRE, utility dalla RIGA'
-      )
-END;
+);
 
 -- 5. Billing account non raggiungibile: tutto NULL. ⛔ Non si ripiega sul
 --    livello meno specifico della gerarchia — un sezionale generico sarebbe
@@ -150,30 +214,26 @@ SELECT ok(
 
 -- 6. ⛔ Il difetto che DB-0 esiste per evitare, verificato dove morde: una riga
 --    senza tipo documento non deve spegnere la lista da cui si fattura.
-CREATE TEMP TABLE tmp_senza_tipo AS
-SELECT ca.id
-  FROM vendite.commesse_attivita ca
- WHERE ca.stato_emissione <> 'EMESSA'
- ORDER BY ca.id
- LIMIT 1;
-
 UPDATE vendite.commesse_attivita
    SET stato_approvazione = 'BOZZA', tipo_doc_fiscale_id = NULL
- WHERE id IN (SELECT id FROM tmp_senza_tipo);
+ WHERE id = (SELECT attivita_id FROM tmp_att WHERE caso = 'SENZA_TIPO');
 
-SELECT lives_ok(
-  $$ SELECT count(*) FROM vendite.vw_dash_competenza_attivita $$,
-  'la vista attivita'' si legge anche con una riga senza tipo documento'
+SELECT is(
+  (SELECT string_agg(t.caso || '=' || CASE a.registro_id WHEN r.standard THEN 'standard'
+                                                         WHEN r.secondo  THEN 'secondo'
+                                                         ELSE coalesce(a.registro_id::text, 'nessuno') END,
+                     ' ' ORDER BY t.caso)
+     FROM tmp_att t JOIN vendite.vw_dash_competenza_attivita a ON a.commessa_attivita_id = t.attivita_id, tmp_reg r),
+  'DUE=secondo SENZA_TIPO=nessuno UNO=standard',
+  'la vista attivita'' si legge anche con una riga senza tipo documento, che resta senza sezionale'
 );
 
 -- 7. La vista non RE-IMPLEMENTA il calcolo della data: lo delega.
 --    ⚠️ E' l'asserzione che impedisce a qualcuno di «semplificare» la colonna
 --    con un date_trunc scritto a mano, che il giorno del primo clamp mentirebbe.
 SELECT is(
-  (SELECT count(*)::int
-     FROM vendite.vw_dash_competenza_attivita a
-    WHERE a.registro_id IS NOT NULL
-      AND a.data_documento_prevista IS DISTINCT FROM
+  (SELECT count(*) FILTER (WHERE a.commessa_attivita_id IN (SELECT attivita_id FROM tmp_att)) || '/' ||
+          count(*) FILTER (WHERE a.data_documento_prevista IS DISTINCT FROM
           vendite.fn_calcola_data_documento(
               p_registro_id     => a.registro_id,
               p_competenza_mese => a.competenza_mese,
@@ -186,108 +246,63 @@ SELECT is(
                                                (SELECT ca.natura_doc_id
                                                   FROM vendite.commesse_attivita ca
                                                  WHERE ca.id = a.commessa_attivita_id)) r),
-              p_data_dichiarata => NULL)),
-  0,
+              p_data_dichiarata => NULL))
+     FROM vendite.vw_dash_competenza_attivita a
+    WHERE a.registro_id IS NOT NULL),
+  '2/0',
   'la data prevista e'' quella di fn_calcola_data_documento, non una riscrittura'
 );
 
 -- 8. ✅ D-9: dove il documento ESISTE GIA', nessuna previsione.
 --    ⚠️ Il discriminante e' la riga di fattura, non lo stadio.
 SELECT is(
-  (SELECT count(*)::int
+  (SELECT count(*) FILTER (WHERE fattura_riga_id = (SELECT fattura_riga_id FROM tmp_fatt)) || '/' ||
+          count(*) FILTER (WHERE registro_id IS NOT NULL OR data_documento_prevista IS NOT NULL)
      FROM vendite.vw_dash_competenza_attivita
-    WHERE fattura_riga_id IS NOT NULL
-      AND (registro_id IS NOT NULL OR data_documento_prevista IS NOT NULL)),
-  0,
+    WHERE fattura_riga_id IS NOT NULL),
+  '1/0',
   'D-9: con la riga di fattura gia'' esistente le colonne previsionali sono vuote'
 );
 
 -- ============================================================
 -- ⭐ La vista gruppi (L5) — «uno oppure N», anche qui COSTRUITO
 -- ============================================================
--- ⚠️ Non si cerca un gruppo multi-sezionale nella popolazione: si sceglie un
---    gruppo dove il caso sia COSTRUIBILE e lo si costruisce. ⚠️ E non basta
---    cambiare il tipo documento a caso: con natura NOTA_CREDITO tutti i tipi
---    convergono sullo stesso sezionale, quindi il candidato si cerca a natura
---    INVARIATA e verificando che porti davvero a un registro diverso.
-
-CREATE TEMP TABLE tmp_multi(gruppo_key text, competenza_mese date, stadio text,
-                            reg_uno bigint, reg_due bigint);
-
-DO $costruisci$
-DECLARE
-    c record; v_ca bigint; v_ba bigint; v_natura bigint;
-    v_reg_o bigint; v_reg_n bigint; v_tipo_n bigint;
-BEGIN
-    FOR c IN
-        SELECT g.gruppo_key, g.competenza_mese, g.stadio
-          FROM vendite.vw_dash_competenza_gruppi g
-         WHERE g.n_attivita >= 2 AND g.registri_n = 1 AND g.stadio = 'DA_EMETTERE'
-         ORDER BY g.gruppo_key, g.competenza_mese
-    LOOP
-        SELECT a.commessa_attivita_id, a.registro_id, a.billing_account_id
-          INTO v_ca, v_reg_o, v_ba
-          FROM vendite.vw_dash_competenza_attivita a
-         WHERE a.gruppo_key = c.gruppo_key AND a.competenza_mese = c.competenza_mese
-           AND a.stadio = c.stadio
-         ORDER BY a.commessa_attivita_id LIMIT 1;
-
-        SELECT ca.natura_doc_id INTO v_natura
-          FROM vendite.commesse_attivita ca WHERE ca.id = v_ca;
-
-        SELECT m.tipo_doc_fiscale_id, k.registro_id INTO v_tipo_n, v_reg_n
-          FROM (SELECT DISTINCT tipo_doc_fiscale_id FROM vendite.tipi_doc_fiscale_registri) m
-          CROSS JOIN LATERAL vendite.fn_resolve_registro_documento(v_ba, m.tipo_doc_fiscale_id, v_natura) k
-         WHERE k.registro_id IS DISTINCT FROM v_reg_o AND k.registro_id IS NOT NULL
-         ORDER BY 1 LIMIT 1;
-
-        IF v_tipo_n IS NOT NULL THEN
-            UPDATE vendite.commesse_attivita SET tipo_doc_fiscale_id = v_tipo_n WHERE id = v_ca;
-            INSERT INTO tmp_multi VALUES (c.gruppo_key, c.competenza_mese, c.stadio, v_reg_o, v_reg_n);
-            EXIT;
-        END IF;
-    END LOOP;
-END
-$costruisci$;
+-- Il gruppo e' quello del preventivo 1: due attivita', un sezionale ciascuna.
+CREATE TEMP TABLE tmp_multi AS
+SELECT DISTINCT a.gruppo_key, a.competenza_mese, a.stadio, r.standard AS reg_uno, r.secondo AS reg_due
+  FROM vendite.vw_dash_competenza_attivita a, tmp_reg r
+ WHERE a.commessa_attivita_id IN (SELECT attivita_id FROM tmp_att WHERE caso IN ('UNO', 'DUE'));
 
 -- 9. ✅ D-2: con piu' di un sezionale, codice e data restano VUOTI.
 --    ⛔ Mai il primo che capita: sarebbe un valore plausibile che descrive
 --    meta' di cio' che sta per succedere.
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_multi)
-    THEN skip('nessun gruppo dove il caso multi-sezionale sia costruibile', 1)
-  ELSE is(
-        (SELECT ARRAY[g.registri_n::text,
-                      COALESCE(g.registro_codice, '<vuoto>'),
-                      COALESCE(g.data_documento_prevista::text, '<vuoto>')]
-           FROM vendite.vw_dash_competenza_gruppi g
-           JOIN tmp_multi t ON t.gruppo_key = g.gruppo_key
-                           AND t.competenza_mese = g.competenza_mese
-                           AND t.stadio = g.stadio),
-        ARRAY['2', '<vuoto>', '<vuoto>'],
-        'D-2: due sezionali nel gruppo -> registri_n = 2, codice e data VUOTI'
-      )
-END;
+SELECT is(
+  (SELECT ARRAY[g.n_attivita::text, g.registri_n::text,
+                COALESCE(g.registro_codice, '<vuoto>'),
+                COALESCE(g.data_documento_prevista::text, '<vuoto>')]
+     FROM vendite.vw_dash_competenza_gruppi g
+     JOIN tmp_multi t ON t.gruppo_key = g.gruppo_key
+                     AND t.competenza_mese = g.competenza_mese
+                     AND t.stadio = g.stadio),
+  ARRAY['2', '2', '<vuoto>', '<vuoto>'],
+  'D-2: due sezionali nel gruppo -> registri_n = 2, codice e data VUOTI'
+);
 
 -- 10. ✅ D-5: il filtro per sezionale trova il gruppo sotto ENTRAMBI.
 --     ⛔ E' il motivo per cui il filtro lavora su registri_ids e non su
 --     registro_codice, che li' e' NULL: filtrandoci sopra, il gruppo
 --     multi-sezionale sparirebbe da tutti e due i filtri.
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_multi)
-    THEN skip('nessun gruppo multi-sezionale costruibile', 1)
-  ELSE is(
-        (SELECT ARRAY[
-            (SELECT count(*)::int FROM vendite.vw_dash_competenza_gruppi g, tmp_multi t
-              WHERE g.gruppo_key = t.gruppo_key AND g.competenza_mese = t.competenza_mese
-                AND t.reg_uno = ANY(g.registri_ids)),
-            (SELECT count(*)::int FROM vendite.vw_dash_competenza_gruppi g, tmp_multi t
-              WHERE g.gruppo_key = t.gruppo_key AND g.competenza_mese = t.competenza_mese
-                AND t.reg_due = ANY(g.registri_ids))]),
-        ARRAY[1, 1],
-        'D-5: il gruppo multi-sezionale compare sotto ENTRAMBI i filtri'
-      )
-END;
+SELECT is(
+  (SELECT ARRAY[
+      (SELECT count(*)::int FROM vendite.vw_dash_competenza_gruppi g, tmp_multi t
+        WHERE g.gruppo_key = t.gruppo_key AND g.competenza_mese = t.competenza_mese
+          AND t.reg_uno = ANY(g.registri_ids)),
+      (SELECT count(*)::int FROM vendite.vw_dash_competenza_gruppi g, tmp_multi t
+        WHERE g.gruppo_key = t.gruppo_key AND g.competenza_mese = t.competenza_mese
+          AND t.reg_due = ANY(g.registri_ids))]),
+  ARRAY[1, 1],
+  'D-5: il gruppo multi-sezionale compare sotto ENTRAMBI i filtri'
+);
 
 -- 11. registri_n non e' una seconda verita': e' cardinality(registri_ids).
 --     ⚠️ E array_agg TIENE i NULL, a differenza di count(DISTINCT): e' cosi'

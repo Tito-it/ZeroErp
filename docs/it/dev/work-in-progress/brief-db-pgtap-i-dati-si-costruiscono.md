@@ -2,18 +2,16 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: Tid, quando vuole riaprirlo.** Il lavoro è a gruppi, ognuno si chiude da solo. Sedici test sono già
-riscritti (2026-12-29, §3); restano i 22 file del §4 e i salti nascosti del §5.
+**Riparte: la prossima corsa della CI.** Il lavoro è finito: 25 file riscritti e `20261228-13` applicato, tutto verde su
+scratch e dbdev (Tid, 2026-12-29). Resta da togliere quattro righe dal registro della CI, che si fa solo col log della corsa.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Il via a un gruppo del §4 | §4 | — |
-| 2 | sessione DB | Riscrive il gruppo e lo prova: scratch vuoto, mutazione | §2 | 1 |
-| 3 | Tid | La corsa su dbdev del gruppo | §2 | 2 |
-| 4 | sessione DB | Toglie i file dal §4, aggiorna i conteggi in `qualita-db-indicatori.md` | §4 | 3 |
-| 5 | Tid | Archiviazione, a elenco vuoto | — | 4 |
+| 1 | Tid | Push, e la corsa della CI | — | — |
+| 2 | sessione DB | Toglie i quattro rientrati da `baseline-rossi-ci.tsv`: `scripts/pgtap-baseline-ci-rientrati.sh` sul log, il giorno stesso | — | 1 |
+| 3 | Tid | Archiviazione | — | 2 |
 
-Decisioni aperte di Tid: nessuna. La regola è decisa (2026-12-29): un test si costruisce sempre i suoi dati.
+Decisioni aperte di Tid: nessuna.
 
 > **Origine:** voce D7 di
 > [migliorie-generali-da-test-valutazione](../work-done/2026/migliorie-generali-da-test-valutazione.md); richiesta di Tid
@@ -65,56 +63,84 @@ Verdi sullo scratch vuoto e su dbdev.
 | contratti | `vendite/test-bozza-non-operativa-e-preview-contratto-v1`, `-contratti-righe-guard-pending-v1` |
 | altri | `shop/test-canale-origine-immutable`, `script/test-capability-motivi-e-nessuna-azione-v1` |
 
-## 4. Quelli che restano: 22 file, 55 controlli
+## 4. I tre gruppi: 22 file, riscritti il 2026-12-29
+
+`[x]` = verde sullo scratch vuoto senza salti, e rosso dove deve con le mutazioni. Verdi anche su dbdev (Tid, 2026-12-29).
 
 Misura del 2026-12-29 sullo scratch senza dati (all'inizio erano 37 file e 128 controlli). «Salta» = controlli saltati
 sul totale del file. 🔴 = già fra i rossi noti della CI (`db/pgtap/baseline-rossi-ci.tsv`).
 
 ### Gruppo A — listini, kit e contratti
 
-- [ ] 🔴 `vendite/test-fn-contratto-righe-preview-nuovi-campi-v1` — 6/8: righe da listino e in eccezione, tre articoli
-- [ ] `vendite/test-guard-esclusione-figlio-bundle-v1` — 3/5: un kit a listino coi suoi componenti, un articolo singolo
-- [ ] `vendite/test-fn-init-componenti-jsonb-override-v1` — 2/5: una riga con un kit, con e senza componenti
-- [ ] `script/test-componenti-helpers-v1` — 3/12: righe con e senza kit, distinta esposta (e un salto nascosto, §5)
-- [ ] `vendite/offerte_commerciali/test_offerte_eccezioni_qta_from_operativa` — 1/13: un'unità operativa con fattore diverso da 1
+- [x] 🔴 `vendite/test-fn-contratto-righe-preview-nuovi-campi-v1` — 6/8: righe da listino e in eccezione, tre articoli
+- [x] `vendite/test-guard-esclusione-figlio-bundle-v1` — 3/5: un kit a listino coi suoi componenti, un articolo singolo
+- [x] `vendite/test-fn-init-componenti-jsonb-override-v1` — 2/5: una riga con un kit, con e senza componenti
+- [x] `script/test-componenti-helpers-v1` — 3/12: righe con e senza kit, distinta esposta (e un salto nascosto, §5)
+- [x] `vendite/offerte_commerciali/test_offerte_eccezioni_qta_from_operativa` — 1/13: un'unità operativa con fattore diverso da 1
 
 ### Gruppo B — commesse, documenti e legami
 
-- [ ] 🔴 `vendite/test-af-emit-batch-marchio-v1` — 6/8: una commessa con lavoro approvato e non emesso
-- [ ] `vendite/test-registro-documento-previsto-v1` — 3/11: due utility, un gruppo con più sezionali
-- [ ] `vendite/test-documento-lineage-v1` — 3/48: ⚠️ cerca il preventivo `PRV0000185` e la commessa 186 di dbdev; una nota di credito
-- [ ] `vendite/test-documento-lineage-seminata-v1` — 1/22: gli archi della lineage (oggi letti dai dati vivi)
-- [ ] `vendite/test-colonne-lineage-liste-v1` — 1/47: un preventivo con pratica, frontiera e fase
-- [ ] `vendite/test-ponte-riconsegna-copre-riga-v1` — 1/2: una ri-consegna (`fn_pgtap_crea_ddt_riconsegna`)
-- [ ] `vendite/test-indirizzi-documenti-simmetria-v1` — 2/14: un indirizzo risolvibile
-- [ ] `vendite/test-offerta-righe-espanse` — 1/10: un'offerta
+- [x] 🔴 `vendite/test-af-emit-batch-marchio-v1` — 6/8: una commessa con lavoro approvato e non emesso
+- [x] `vendite/test-registro-documento-previsto-v1` — 3/11: due utility, un gruppo con più sezionali
+- [x] `vendite/test-documento-lineage-v1` — 3/48: ⚠️ cerca il preventivo `PRV0000185` e la commessa 186 di dbdev; una nota di credito
+- [x] `vendite/test-documento-lineage-seminata-v1` — 1/22: gli archi della lineage (oggi letti dai dati vivi)
+- [x] `vendite/test-colonne-lineage-liste-v1` — 1/47: un preventivo con pratica, frontiera e fase
+- [x] `vendite/test-ponte-riconsegna-copre-riga-v1` — 1/2: una ri-consegna (`fn_pgtap_crea_ddt_riconsegna`)
+- [x] `vendite/test-indirizzi-documenti-simmetria-v1` — 2/14: un indirizzo risolvibile
+- [x] `vendite/test-offerta-righe-espanse` — 1/10: un'offerta
 
 ### Gruppo C — anagrafiche, accessi e pratiche
 
-- [ ] 🔴 `anagrafiche/test-sync-auth-user-is-active-multi-role` — 7/11: due clienti e un fornitore senza veste
-- [ ] `anagrafiche/test-emittenti-fiscali` — 5/15: un billing account
-- [ ] `anagrafiche/test-emittente-denominazione-da-soggetto-v1` — 1/14: un operatore che soddisfi i guard del profilo
-- [ ] `script/test-fn-get-uo-id-for-user` — 2/7: un utente con la sola veste cliente, un operatore con la sua unità
-- [ ] `script/test-guard-emittente-senza-utente` — 1/10: una seconda azienda
-- [ ] `script/test-fn-audit-summary` — 1/7: una riga di storico
-- [ ] `pratiche/test-coda-esclude-pratiche-terminali` — 2/5: una risorsa umana
-- [ ] `pratiche/test-lista-pratiche-contesto` — 1/8: un'istanza utility
-- [ ] `config/test-fn-get-parameter-full-categoria-cliente-v1` — 2/10: un gruppo Django (⚠️ da valutare se è ambiente)
+- [x] 🔴 `anagrafiche/test-sync-auth-user-is-active-multi-role` — 7/11: due clienti e un fornitore senza veste
+- [x] `anagrafiche/test-emittenti-fiscali` — 5/15: un billing account
+- [x] `anagrafiche/test-emittente-denominazione-da-soggetto-v1` — 1/14: un operatore che soddisfi i guard del profilo
+- [x] `script/test-fn-get-uo-id-for-user` — 2/7: un utente con la sola veste cliente, un operatore con la sua unità
+- [x] `script/test-guard-emittente-senza-utente` — 1/10: una seconda azienda
+- [x] `script/test-fn-audit-summary` — 1/7: una riga di storico
+- [x] `pratiche/test-coda-esclude-pratiche-terminali` — 2/5: una risorsa umana
+- [x] `pratiche/test-lista-pratiche-contesto` — 1/8: un'istanza utility
+- [x] `config/test-fn-get-parameter-full-categoria-cliente-v1` — 2/10: un gruppo Django (⚠️ da valutare se è ambiente)
 
-Da dove partire: i tre 🔴, che oltre a saltare falliscono in CI, e chi salta metà file o più.
+Che cosa è emerso riscrivendoli:
+
+- `test-componenti-helpers-v1` dichiarava provata una regola ritirata il 2026-05-13 (il componente nascosto rifiutato):
+  ora prova quella di oggi, il componente nascosto è ammesso.
+- `test-sync-auth-user-is-active-multi-role` era rosso in CI anche per un confronto sbagliato (`t` contro `true`).
+- `test-emittenti-fiscali` costruiva soggetti e collegamenti che un `COMMIT` avrebbe rifiutato, e per questo rinunciava ai
+  vincoli differiti: ora li esercita. Un controllo in meno (14), quello sul catalogo della vecchia fixture.
+- `test-documento-lineage-v1` ha un controllo in più (49): gli invarianti hanno davvero archi da guardare.
+- `test-fn-get-uo-id-for-user`: tolto il filtro sulla veste, il caso 2 resterebbe verde. Un ruolo cliente non ha un
+  rapporto di lavoro, quindi il modello non dà un caso che distingua il filtro.
+- La catena bolla → fattura → reso → nota di credito è scritta in due file della lineage. Alla terza volta conviene un builder.
 
 ## 5. I salti nascosti
 
 `pass('SKIP …')` e `CASE … THEN true` non passano da `skip()`: contano come provati, e la misura del §4 non li vede.
 
 - [x] `script/test-capability-motivi-e-nessuna-azione-v1` — 12/13, riscritto (2026-12-29)
-- [ ] 🔴 `script/test-capability-annulla-aspetto-e-stato-leggibile-v1` — 4/10
-- [ ] `anagrafiche/test-stradario-riclassificazione-unico` — 1/13
-- [ ] `anagrafiche/test-simula-subentro` — due `THEN true` se il subentro non ha chiuso nessun cliente, da leggere
-- [ ] `script/test-componenti-helpers-v1` — un `THEN TRUE`, da leggere col gruppo A
+- [x] 🔴 `script/test-capability-annulla-aspetto-e-stato-leggibile-v1` — 4/10: otto domini costruiti; il 9 resta rosso (§7)
+- [x] `config/test-stradario-riclassificazione-unico` — 1/13
+- [x] `anagrafiche/test-simula-subentro` — due `THEN true` tolti (24 controlli): la chiusura vera era già provata più giù
+- [x] `script/test-componenti-helpers-v1` — riscritto col gruppo A: aveva anche tre `pass()` e un `OR TRUE`
 
-La ricerca è per testo, quindi può averne persi: a ogni gruppo si rilegge il file intero.
+⚠️ La ricerca era per testo, quindi negli altri file può averne persi.
 
 ## 6. Fuori da qui
 
 I salti con un motivo valido (23 file: `dblink`, pgAgent, ruoli, casi che il modello non ammette più) restano come sono.
+
+## 7. ⚠️ Il seed rimette `severity` sull'offerta
+
+`script/test-capability-annulla-aspetto-e-stato-leggibile-v1`, test 9: nessuna transizione deve portare `icon` o
+`severity`, perché il colore lo sceglie il frontend (Tid, 2026-09-28). Su un database costruito da zero la riga 1 di
+`config.stati_doc_offerte_transizioni` («Emetti» dell'offerta) ha ancora `severity: info`.
+
+- **Causa.** Il CSV è pulito. Ma `20260528-03-update-stati-doc-offerte-transizioni-severity-emetti` gira dopo il suo
+  caricamento e la riscrive. Il file è già pushato, quindi non si modifica.
+- **Danno: classe C.** `fn_available_actions_offerta` non deve emettere `severity`, e il test 4 lo conferma: resta un
+  dato che nessuno usa. In CI però è un rosso fisso.
+- **Rimedio** (via di Tid, 2026-12-29): `20261228-13-riancora-mirror-stati-doc-offerte-transizioni` ricarica lo stesso CSV
+  dopo quel file. È la forma della §11.2 per un SQL storico che sovrascrive un CSV. La prima proposta, un `UPDATE` che
+  toglie la chiave, è scartata: sarebbe stata una terza sorgente sulla stessa riga.
+- **Prova.** Le sette righe del CSV riscritte in transazione sullo scratch, poi il file di test: 10 su 10. Poi applicato: sullo
+  scratch la chiave non c'è più.

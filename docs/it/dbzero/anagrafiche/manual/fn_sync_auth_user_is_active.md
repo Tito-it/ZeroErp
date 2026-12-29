@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `anagrafiche.fn_sync_auth_user_is_active`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -67,7 +67,8 @@ Django non c'è (un database di sola integrazione continua): la tabella si raggi
 ### Test
 
 * `db/pgtap/anagrafiche/test-sync-auth-user-is-active-multi-role.sql` — il rifiuto della credenziale non valida, la
-  credenziale senza vesti (che il test si aspetta lasciata com'è: vale solo se è già spenta), le vesti dei portali e dello shop, la veste spenta e quella fuori dalle sue date.
+  credenziale accesa senza vesti, che viene spenta, le vesti di cliente e di fornitore, la veste spenta, quella fuori dalle
+  sue date e quella riaccesa.
 * `db/pgtap/anagrafiche/test-fn-sync-auth-user-is-active-or.sql` — più vesti sulla stessa credenziale: basta una
   utilizzabile.
 * `db/pgtap/script/test-fn-veste-utilizzabile-v1.sql` (caso 17) — col rapporto chiuso la credenziale dell'operatore

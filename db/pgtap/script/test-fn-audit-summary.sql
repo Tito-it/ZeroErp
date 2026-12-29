@@ -9,9 +9,9 @@
 --   - 4 guard sul contratto parametri.
 --   - 1 source inesistente.
 --   - 1 storico_id inesistente.
---   - 1 smoke test "happy path" su una storico row esistente
---     (verifica struttura jsonb ritornato; il contenuto specifico del
---     diff dipende dai dati reali e non e' assertabile portabile in CI).
+--   - 1 caso buono su uno storico costruito: un override di area scritto e poi
+--     cambiato, di cui si legge il contenuto del diff (rev 2026-12-29: prima si
+--     cercava una riga di storico qualunque, e se ne guardava solo la forma).
 --
 -- Niente SAVEPOINT (azzera il counter pgTAP).
 -- ------------------------------------------------------------
@@ -93,61 +93,31 @@ SELECT throws_like(
 );
 
 -- =========================================================
--- 7) Smoke test happy path: cerco UNA storico row esistente fra
---    le audit_sources note (4 candidati con copertura tipica:
---    identita_digitali via backfill multi-face, profili_accesso_*
---    via cutover permessi). Verifico che il ritorno sia jsonb con
---    chiavi 'summary' e 'diff' (contratto pubblico).
---
---    Skip soft se nessuna delle 4 storico ha dati (CI vergine).
---    Pattern §4.ter: SELECT CASE ... THEN ok ELSE skip END (no
---    PERFORM ok dentro DO: pgTAP traccia il counter dei test
---    solo via SELECT top-level).
+-- 7) Il caso buono, sullo storico di un override di area dell'operatore costruito.
+--    Il verbo riscrive l'elenco: il cambio di livello toglie la voce di prima e ne scrive una
+--    nuova. Quindi la prima voce ha due versioni: la nascita (ogni campo e' una modifica, con
+--    old vuoto) e la fine (nessuna modifica).
 -- =========================================================
+CREATE TEMP TABLE _op AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('audit summary');
+SELECT dbops.fn_pgtap_concedi_livello_area((SELECT auth_user_id FROM _op), 'catalogo', 'LETTURA');
+SELECT dbops.fn_pgtap_concedi_livello_area((SELECT auth_user_id FROM _op), 'catalogo', 'TUTTO');
 
--- Pre-calcolo: prima coppia (code, storico_id) trovata con dati.
--- Modello legacy profili_reparto_* dismesso il 2026-05-04: i candidati
--- sono ora identita_digitali e le 3 storico del nuovo modello
--- profili_accesso_aree/_azioni/_bindings.
-CREATE TEMP TABLE _t_smoke AS
-SELECT *
-  FROM (
-      SELECT 'identita_digitali'::text AS code,
-             (SELECT min(id) FROM storico.identita_digitali) AS storico_id
-       UNION ALL
-      SELECT 'profili_accesso_aree',
-             (SELECT min(id) FROM storico.profili_accesso_aree)
-       UNION ALL
-      SELECT 'profili_accesso_azioni',
-             (SELECT min(id) FROM storico.profili_accesso_azioni)
-       UNION ALL
-      SELECT 'profili_accesso_bindings',
-             (SELECT min(id) FROM storico.profili_accesso_bindings)
-  ) c
- WHERE storico_id IS NOT NULL
- ORDER BY storico_id
- LIMIT 1;
+CREATE TEMP TABLE _versioni AS
+SELECT row_number() OVER (ORDER BY s.id) AS n, script.fn_audit_summary('user_override_aree', s.id) AS r
+  FROM storico.user_override_aree s
+ WHERE s.snapshot ->> 'auth_user_id' = (SELECT auth_user_id::text FROM _op)
+   AND s.snapshot ->> 'livello' = 'LETTURA';
 
--- Materializza il risultato per evitare chiamate multiple alla fn.
-CREATE TEMP TABLE _t_smoke_result AS
-SELECT CASE
-    WHEN (SELECT count(*) FROM _t_smoke) = 0 THEN NULL::jsonb
-    ELSE script.fn_audit_summary(
-        (SELECT code FROM _t_smoke),
-        (SELECT storico_id FROM _t_smoke)
-    )
-END AS result;
-
-SELECT CASE
-    WHEN (SELECT result FROM _t_smoke_result) IS NULL THEN
-        skip('Nessuna storico tra i 3 candidati ha dati (CI vergine)', 1)
-    ELSE
-        ok(
-            (SELECT result FROM _t_smoke_result) ?& ARRAY['summary','diff']
-            AND jsonb_typeof((SELECT result -> 'diff' FROM _t_smoke_result)) = 'array',
-            '7) Smoke test happy path: ritorno jsonb con chiavi {summary, diff[]}'
-        )
-END;
+SELECT is(
+    (SELECT string_agg(
+                (SELECT string_agg(coalesce(d ->> 'old', '-') || '>' || (d ->> 'new'), ',')
+                   FROM jsonb_array_elements(v.r -> 'diff') d WHERE d ->> 'field' = 'livello')
+                || ' ' || (v.r ->> 'summary' = jsonb_array_length(v.r -> 'diff') || ' modifiche')::text, ' | ' ORDER BY v.n)
+       FROM _versioni v WHERE v.n = 1)
+    || ' / ' || (SELECT (v.r -> 'diff')::text || ' ' || (v.r ->> 'summary') FROM _versioni v WHERE v.n = 2),
+    '->LETTURA true / [] 0 modifiche',
+    '7) nascita dell''override: il livello fra le modifiche, contate nel summary; la fine non ne ha'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

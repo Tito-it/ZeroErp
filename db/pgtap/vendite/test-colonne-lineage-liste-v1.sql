@@ -20,8 +20,8 @@
 --   si verifica dal percorso che la attraversa, non dal nome del test.
 --
 -- CI-safe: forma (colonne presenti), security_invoker preservato, presenza/
---   correttezza del seed, invariante seed-agnostica. 1 spot-check §5 (PRV0000185)
---   protetto da skip() se i dati non ci sono.
+--   correttezza del seed, invariante seed-agnostica. Il caso §5 (test 28) si
+--   costruisce (rev 2026-12-29).
 --
 -- ⭐ rev 2026-10-11 — GIRO B di brief-db-lineage-seminata-per-chiave (D-B2).
 --   Le 8 colonne del GRAFO (frontiera_*, n_discendenti_attivi, is_transitato)
@@ -42,8 +42,8 @@
 --     26)  seed: campo_sorgente corretto (pratica->pratica_numero, fase->fase,
 --          transito->frontiera_codice)
 --     27)  invariante: pratica_numero NULL -> n_pratiche = 0 (preventivi)
---     28)  §5 (skip-able): il caso reale si sceglie dai dati (pratica+frontiera
---          insieme -> la fase non manca mai)
+--     28)  §5: un preventivo con la sua pratica e il suo ordine: in lista arrivano
+--          insieme pratica, frontiera e fase
 --     29)  §7 follow-up: preset default liste 4..9 hanno pratica/fase/transito
 --          con visibile=true (18 righe lista_preset_colonna, resi inclusi)
 --     30)  §7 follow-up: preset ddt_default (lista 8) creato e acceso
@@ -86,6 +86,25 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(47);
 
+-- Il caso del test 28: un preventivo accettato, spinto in un ordine e legato a una pratica.
+--   Nasce prima delle copie delle liste, che lo fotografano.
+CREATE TEMP TABLE _f_prev AS
+SELECT * FROM dbops.fn_pgtap_crea_preventivo_con_righe('colonne lineage', 'ACCETTATO');
+CREATE TEMP TABLE _f_ord AS
+SELECT vendite.fn_push_preventivo_a_ordine((SELECT preventivo_id FROM _f_prev)) AS ordine_id;
+CREATE TEMP TABLE _f_tp AS
+WITH ins AS (
+    INSERT INTO pratiche.tipi_prestazione (codice, codice_interno, descrizione, attivo)
+    VALUES ('PGTAP_COLONNE_LINEAGE', 'PGTAP_COLONNE_LINEAGE', 'Fixture pgTAP: colonne lineage', true)
+    RETURNING id
+)
+SELECT id FROM ins;
+CREATE TEMP TABLE _f_pra AS
+SELECT pratiche.fn_crea_pratica((SELECT emittente_fiscale_id FROM _f_prev), (SELECT id FROM _f_tp)) AS pratica_id;
+INSERT INTO pratiche.pratiche_sorgenti (pratica_id, sorgente_tipo_id, sorgente_uid)
+SELECT a.pratica_id, s.id, p.preventivo_uid
+  FROM _f_pra a, _f_prev p, config.sorgenti s WHERE s.codice_interno = 'PREVENTIVO';
+
 -- ⭐ LE VISTE SI LEGGONO UNA VOLTA SOLA (rev 2026-10-05). Ogni vista di lista
 --   calcola la frontiera con una ricorsione su TUTTO vendite.vw_documento_lineage_archi,
 --   qualunque sia il numero di righe: come applicazione (RLS attiva) e' un costo
@@ -117,7 +136,7 @@ SELECT k.vista, s.*
  CROSS JOIN LATERAL vendite.fn_documento_lineage_sintesi(k.t, k.u) s;
 
 CREATE TEMP TABLE _lin_prev AS
-SELECT l.pratica_numero, l.n_pratiche, l.fase, s.frontiera_codice,
+SELECT l.uid, l.pratica_numero, l.n_pratiche, l.fase, s.frontiera_codice,
        s.frontiera_natura_doc_codice_interno, s.frontiera_tipo_id, s.frontiera_tipo_codice_interno
   FROM vendite.vw_preventivi_lista l
   LEFT JOIN _sintesi_liste s ON s.vista = 'preventivi' AND s.uid = l.uid::text;
@@ -199,45 +218,19 @@ SELECT is(
       WHERE pratica_numero IS NULL AND n_pratiche > 0),
     0, 'invariante: pratica_numero NULL -> n_pratiche = 0');
 
--- ---- 28: caso reale §5, scelto dai dati e non nominato ------------------
--- 🔴 RESO SEED-AGNOSTICO IL 2026-08-18.
---   Prima questo test nominava un documento: PRV0000185, e si aspettava
---   'PRA-0000818|DDT0000031|CHIUSO'. Falliva con `have: NULL`.
---   ⚠️ Non e' un difetto della vista, ed e' stato verificato prima di
---   riscrivere: delle 46 righe con una pratica, **35 hanno anche la
---   frontiera** — la proiezione funziona. E' quel documento ad averla persa
---   (ne sono 11 nella stessa condizione). La `||` con un NULL restituisce
---   NULL, e il test cadeva li'.
---
---   ⚠️ Il difetto era nel test: scommetteva sui dati di sviluppo di un giorno
---   preciso. Lo `skip` che lo protegge guarda solo se il preventivo ESISTE —
---   e infatti esiste ancora, quindi lo skip non e' mai scattato e il test si e'
---   rotto sul contenuto. Un guscio di prudenza che non copre il caso che
---   cambia davvero.
---
---   Ora il caso reale si SCEGLIE dai dati invece di essere nominato: si prende
---   un preventivo che soddisfa la premessa e si verifica la proprieta' che il
---   §5 voleva davvero — che le tre colonne di lineage arrivino INSIEME in
---   lista. Se un domani nessun documento avra' piu' la terna, il test lo dice
---   con uno skip onesto invece di mentire su un numero di documento.
---   E' la forma del test 23 qui sopra, che infatti non e' mai stato rosso.
-SELECT CASE
-    WHEN EXISTS (
-        SELECT 1 FROM _lin_prev
-         WHERE pratica_numero IS NOT NULL
-           AND frontiera_codice IS NOT NULL
-           AND fase IS NOT NULL
-    ) THEN
-        is(
-            (SELECT count(*)::int
-               FROM _lin_prev
-              WHERE pratica_numero IS NOT NULL
-                AND frontiera_codice IS NOT NULL
-                AND fase IS NULL),
-            0,
-            '§5 lineage: dove ci sono pratica e frontiera, la fase non manca mai')
-    ELSE skip('nessun preventivo con la terna pratica+frontiera+fase nei dati', 1)
-END;
+-- ---- 28: §5, le tre colonne arrivano insieme in lista --------------------
+-- I valori attesi si leggono dai documenti costruiti, non dalla lista sotto esame.
+SELECT is(
+    (SELECT concat_ws('|', l.pratica_numero, l.n_pratiche, l.frontiera_tipo_codice_interno, l.frontiera_codice, l.fase)
+       FROM _lin_prev l WHERE l.uid = (SELECT preventivo_uid FROM _f_prev)),
+    (SELECT concat_ws('|', pr.codice, 1, 'ORDINE_VENDITA', o.numero, sp.fase)
+       FROM pratiche.pratiche pr, vendite.ordini o, vendite.preventivi p
+       JOIN config.stati_doc_preventivi sp ON sp.id = p.stato_doc_preventivo_id
+      WHERE pr.id = (SELECT pratica_id FROM _f_pra)
+        AND o.id  = (SELECT ordine_id FROM _f_ord)
+        AND p.id  = (SELECT preventivo_id FROM _f_prev)
+        AND pr.codice IS NOT NULL AND o.numero IS NOT NULL AND sp.fase IS NOT NULL),
+    '§5 lineage: il preventivo porta in lista la sua pratica, l''ordine come frontiera e la fase');
 
 -- ---- 29..30: §7 follow-up — visibilita' di default sui preset 4..9 -------
 SELECT is(

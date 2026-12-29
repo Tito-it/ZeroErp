@@ -22,10 +22,10 @@
 --   7) offerta BOZZA creata + articoli di test
 --   Comportamento:
 --   8)  FISSA qta_operativa=5 -> quantita=5 (conversione, factor 1)
---   9)  default fonte: CANONE senza fonte -> trigger imposta FISSA
+--   9)  default fonte: UNA_TANTUM senza fonte -> trigger imposta FISSA
 --   10) non-FISSA (CONSUMO+MANUALE) qta_operativa NULL -> no raise (fonte governa)
 --   11) FISSA qta_operativa NULL -> E_QTA_MISSING (P0001)
---   12) factor!=1 (art ...0101/uom 2): qta_operativa=2, factor NULL -> quantita=12, snapshot=6
+--   12) factor!=1 (unita' operativa a fattore 6): qta_operativa=2, factor NULL -> quantita=12, snapshot=6
 --   13) qta_operativa=0 -> check_violation 23514
 -- ------------------------------------------------------------
 
@@ -91,92 +91,41 @@ SELECT ok(
 
 -- ============================================================
 -- Fixture: offerta BOZZA + articoli distinti (uq one_aggiunta_per_articolo)
+-- rev 2026-12-29: gli articoli si costruiscono (guida pgTAP, «Il mondo si costruisce»). Prima
+--   l'articolo a fattore 6 si cercava nel catalogo: dove mancava il caso 12 si saltava.
+--   Sono senza tipologia: decide la natura di vendita, che per tutti ammette UNA_TANTUM/FISSA
+--   e CONSUMO/MANUALE (il caso 10).
 -- ============================================================
--- ⚠️ Rev 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §C.9, giro B3): le righe
---   stanno nel PERIMETRO dell'articolo, e la sua tipologia dev'essere fra quelle della
---   utility del cliente. L'articolo f6 (UdM operativa a fattore 6, il cuore del test) si
---   sceglie PRIMA, fra quelli che ammettono UNA_TANTUM/FISSA, e il billing account e' il
---   primo la cui utility ne ammette la tipologia. Gli altri articoli sono senza tipologia
---   e ammettono UNA_TANTUM/FISSA. L'erogazione, CANONE per caso, ora e' UNA_TANTUM (stessa
---   fonte FISSA); il caso 10 passa da CONSUMO/LETTURE a CONSUMO/MANUALE, sempre «fonte non
---   FISSA», che e' cio' che il caso prova.
-CREATE TEMP TABLE tmp_oe_f6 AS
-SELECT (SELECT m.articolo_id FROM catalogo.articoli_uom_operativa m
-       JOIN catalogo.articoli a ON a.id=m.articolo_id
-      WHERE m.uom_id=2 AND m.factor_to_base=6 AND m.attivo IS TRUE AND a.attivo IS TRUE
-        AND (m.valido_dal IS NULL OR m.valido_dal <= script.fn_data_operativa())
-        AND (m.valido_al  IS NULL OR m.valido_al  >= script.fn_data_operativa())
-        AND EXISTS (SELECT 1 FROM vendite.fn_articolo_erogazioni(a.id) e
-                     WHERE e.tipo_erogazione = 'UNA_TANTUM' AND e.fonte_quantita_attesa = 'FISSA')
-      LIMIT 1) AS articolo_f6_id;
+CREATE TEMP TABLE tmp_oe_offerta AS
+SELECT * FROM dbops.fn_pgtap_crea_offerta('qta from operativa offerte');
 
--- 2026-10-08, brief-db-offerta-emissione-ed-erogazione §F.2: il listino del
---   documento e' della sua utility e del suo emittente (guard nuovo); fixture
---   costruito invece che preso dai dati. La utility e' la prima che ammette la
---   tipologia dell'articolo f6 (lo stesso predicato del giro B3, prima sul BA);
---   il cliente, legato dal z90 all'emittente di chi agisce, e il listino nascono
---   su di lei.
-CREATE TEMP TABLE tmp_oe_cli AS
-SELECT * FROM dbops.fn_pgtap_crea_cliente_ba(
-    'qta from operativa offerte',
-    (SELECT u.id FROM config.utilities u
-      WHERE NOT EXISTS (
-            SELECT 1 FROM catalogo.articoli a
-             WHERE a.id = (SELECT articolo_f6_id FROM tmp_oe_f6)
-               AND a.listino_tipologia_id IS NOT NULL
-               AND NOT EXISTS (SELECT 1 FROM config.listini_tipologie_utilities ltu
-                                WHERE ltu.utility_id = u.id
-                                  AND ltu.tipologia_id = a.listino_tipologia_id
-                                  AND ltu.attivo))
-        AND EXISTS (SELECT 1 FROM config.listini_tipologie_utilities ltu
-                     WHERE ltu.utility_id = u.id AND ltu.attivo)
-      ORDER BY u.id LIMIT 1));
-
-CREATE TEMP TABLE tmp_oe_listino AS
-SELECT * FROM dbops.fn_pgtap_crea_listino((SELECT utility_id FROM tmp_oe_cli), 'qta from operativa offerte');
-
-CREATE TEMP TABLE tmp_oe_ctx AS
-SELECT
-    (SELECT billing_account_id FROM tmp_oe_cli) AS billing_account_id,
-    (SELECT istanza_utility_id FROM tmp_oe_cli) AS istanza_utility_id,
-    (SELECT utility_id FROM tmp_oe_cli) AS utility_id,
-    script.fn_pgtap_emittente_operatore() AS emittente_fiscale_id,
-    (SELECT listino_id FROM tmp_oe_listino) AS listino_id,
-    (SELECT listino_versione_id FROM tmp_oe_listino) AS listino_versione_id,
-    (SELECT id FROM config.stati_doc_offerte WHERE codice_interno='BOZZA') AS stato_bozza_id,
-    (SELECT articolo_f6_id FROM tmp_oe_f6) AS articolo_f6_id;
-
--- 4 articoli distinti factor=1 (esclude ...0101) per gli INSERT AGGIUNTA
 CREATE TEMP TABLE tmp_oe_arts AS
-SELECT a.id AS articolo_id, ROW_NUMBER() OVER (ORDER BY a.id) AS seq
-  FROM catalogo.articoli a
- WHERE a.attivo IS TRUE AND a.is_composito = FALSE
-   AND a.id <> '00000000-0000-0000-0000-000000000101'::uuid
-   AND NOT EXISTS (SELECT 1 FROM catalogo.articoli_uom_operativa m
-                    WHERE m.articolo_id=a.id AND m.factor_to_base<>1)
-   -- rev 2026-10-07 (giro B3): senza tipologia, e UNA_TANTUM/FISSA e CONSUMO/MANUALE
-   --   nel perimetro (il caso 10 usa il seq 3 a consumo)
-   AND a.listino_tipologia_id IS NULL
-   AND EXISTS (SELECT 1 FROM vendite.fn_articolo_erogazioni(a.id) e
-                WHERE e.tipo_erogazione = 'UNA_TANTUM' AND e.fonte_quantita_attesa = 'FISSA')
-   AND EXISTS (SELECT 1 FROM vendite.fn_articolo_erogazioni(a.id) e
-                WHERE e.tipo_erogazione = 'CONSUMO' AND e.fonte_quantita_attesa = 'MANUALE')
- ORDER BY a.id LIMIT 4;
+SELECT v.seq, v.sigla,
+       dbops.fn_pgtap_crea_articolo('PGT-OE-' || v.sigla, false, p_natura_vendita_id => n.id) AS articolo_id
+  FROM (VALUES (1, 'FISSA5'), (2, 'DEFFONTE'), (3, 'CONSUMO'), (4, 'QTANULL'), (5, 'F6')) AS v(seq, sigla),
+       (SELECT ne.natura_vendita_id AS id
+          FROM config.nature_vendita_erogazioni ne
+         WHERE (ne.tipo_erogazione, ne.fonte_quantita_attesa)
+               IN (('UNA_TANTUM', 'FISSA'), ('CONSUMO', 'MANUALE'))
+         GROUP BY ne.natura_vendita_id HAVING count(*) = 2
+         ORDER BY ne.natura_vendita_id LIMIT 1) n;
 
-INSERT INTO vendite.offerte_commerciali (
-    emittente_fiscale_id, billing_account_id, istanza_utility_id, utility_id,
-    listino_id, listino_versione_id, validita_dal, validita_al,
-    stato_doc_offerta_id, meta)
-SELECT ctx.emittente_fiscale_id, ctx.billing_account_id, ctx.istanza_utility_id, ctx.utility_id,
-       ctx.listino_id, ctx.listino_versione_id, DATE '2097-01-01', DATE '2097-12-31',
-       ctx.stato_bozza_id, jsonb_build_object('pgtap_oe','qta')
-  FROM tmp_oe_ctx ctx
- WHERE ctx.billing_account_id IS NOT NULL AND ctx.stato_bozza_id IS NOT NULL;
+-- L'unita' operativa di F6: la prima attiva diversa dalla sua base, a fattore 6.
+CREATE TEMP TABLE tmp_oe_uom AS
+SELECT u.id AS uom_id
+  FROM catalogo.unita_misura u
+ WHERE u.attivo
+   AND u.id <> (SELECT a.uom_id FROM catalogo.articoli a
+                 WHERE a.id = (SELECT articolo_id FROM tmp_oe_arts WHERE sigla = 'F6'))
+ ORDER BY u.id LIMIT 1;
+INSERT INTO catalogo.articoli_uom_operativa (articolo_id, uom_id, factor_to_base)
+SELECT a.articolo_id, u.uom_id, 6 FROM tmp_oe_arts a, tmp_oe_uom u WHERE a.sigla = 'F6';
 
-SELECT ok(
-    EXISTS(SELECT 1 FROM vendite.offerte_commerciali WHERE meta->>'pgtap_oe'='qta')
-    AND (SELECT COUNT(*) FROM tmp_oe_arts) >= 4,
-    '7) fixture: offerta BOZZA creata + 4 articoli di test');
+SELECT is(
+    (SELECT count(*)::int FROM tmp_oe_offerta) || '/' ||
+    (SELECT count(*)::int FROM tmp_oe_arts WHERE articolo_id IS NOT NULL),
+    '1/5',
+    '7) fixture: offerta BOZZA creata + 5 articoli di test');
 
 -- ============================================================
 -- 8-9 / 12) INSERT top-level con RETURNING in tmp_oe_res
@@ -189,29 +138,29 @@ WITH ins AS (
         (offerta_id, articolo_id, tipo_eccezione, tipo_erogazione, fonte_quantita_attesa, prezzo_unitario, qta_operativa)
     SELECT o.id, na.articolo_id, 'AGGIUNTA', 'UNA_TANTUM', 'FISSA', 100, 5
       FROM vendite.offerte_commerciali o, tmp_oe_arts na
-     WHERE o.meta->>'pgtap_oe'='qta' AND na.seq=1
+     WHERE o.id = (SELECT offerta_id FROM tmp_oe_offerta) AND na.seq=1
     RETURNING quantita, fonte_quantita_attesa, factor_to_base
 )
 INSERT INTO tmp_oe_res SELECT 'fissa5', quantita, fonte_quantita_attesa, factor_to_base FROM ins;
 
--- 9) default fonte: CANONE senza fonte -> FISSA (art seq=2)
+-- 9) default fonte: UNA_TANTUM senza fonte -> FISSA (art seq=2)
 WITH ins AS (
     INSERT INTO vendite.offerte_commerciali_eccezioni
         (offerta_id, articolo_id, tipo_eccezione, tipo_erogazione, prezzo_unitario, qta_operativa)
     SELECT o.id, na.articolo_id, 'AGGIUNTA', 'UNA_TANTUM', 100, 1
       FROM vendite.offerte_commerciali o, tmp_oe_arts na
-     WHERE o.meta->>'pgtap_oe'='qta' AND na.seq=2
+     WHERE o.id = (SELECT offerta_id FROM tmp_oe_offerta) AND na.seq=2
     RETURNING quantita, fonte_quantita_attesa, factor_to_base
 )
 INSERT INTO tmp_oe_res SELECT 'deffonte', quantita, fonte_quantita_attesa, factor_to_base FROM ins;
 
--- 12) factor!=1 (art ...0101/uom 2): qta_operativa=2, factor NULL -> quantita=12, snapshot=6
+-- 12) factor!=1 (unita' operativa a fattore 6): qta_operativa=2, factor NULL -> quantita=12, snapshot=6
 WITH ins AS (
     INSERT INTO vendite.offerte_commerciali_eccezioni
         (offerta_id, articolo_id, tipo_eccezione, tipo_erogazione, fonte_quantita_attesa, prezzo_unitario, qta_operativa, uom_operativa_id)
-    SELECT o.id, ctx.articolo_f6_id, 'AGGIUNTA', 'UNA_TANTUM', 'FISSA', 100, 2, 2
-      FROM vendite.offerte_commerciali o, tmp_oe_ctx ctx
-     WHERE o.meta->>'pgtap_oe'='qta' AND ctx.articolo_f6_id IS NOT NULL
+    SELECT o.id, na.articolo_id, 'AGGIUNTA', 'UNA_TANTUM', 'FISSA', 100, 2, u.uom_id
+      FROM vendite.offerte_commerciali o, tmp_oe_arts na, tmp_oe_uom u
+     WHERE o.id = (SELECT offerta_id FROM tmp_oe_offerta) AND na.sigla = 'F6'
     RETURNING quantita, fonte_quantita_attesa, factor_to_base
 )
 INSERT INTO tmp_oe_res SELECT 'f6', quantita, fonte_quantita_attesa, factor_to_base FROM ins;
@@ -224,15 +173,12 @@ SELECT is(
 SELECT is(
     (SELECT fonte FROM tmp_oe_res WHERE label='deffonte'),
     'FISSA',
-    '9) CANONE senza fonte -> default_fonte imposta FISSA (specularita'' contratto)');
+    '9) UNA_TANTUM senza fonte -> default_fonte imposta FISSA (specularita'' contratto)');
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_oe_res WHERE label='f6')
-    THEN skip('12) mapping factor!=1 (art ...0101/uom 2) non disponibile')
-    ELSE ok(
-        (SELECT quantita = 12 AND factor_to_base = 6 FROM tmp_oe_res WHERE label='f6'),
-        '12) factor!=1: qta_operativa=2 -> quantita=12 e factor snapshot=6')
-END;
+SELECT is(
+    (SELECT trim_scale(quantita) || ' a fattore ' || trim_scale(factor_to_base) FROM tmp_oe_res WHERE label='f6'),
+    '12 a fattore 6',
+    '12) factor!=1: qta_operativa=2 -> quantita=12 e factor snapshot=6');
 
 -- ============================================================
 -- 10) non-FISSA (CONSUMO+MANUALE) qta_operativa NULL -> no raise (art seq=3)
@@ -242,7 +188,7 @@ SELECT lives_ok(
         $$INSERT INTO vendite.offerte_commerciali_eccezioni
             (offerta_id, articolo_id, tipo_eccezione, tipo_erogazione, fonte_quantita_attesa, prezzo_unitario)
           VALUES (%s, %L::uuid, 'AGGIUNTA', 'CONSUMO', 'MANUALE', 50)$$,
-        (SELECT id FROM vendite.offerte_commerciali WHERE meta->>'pgtap_oe'='qta'),
+        (SELECT offerta_id FROM tmp_oe_offerta),
         (SELECT articolo_id FROM tmp_oe_arts WHERE seq=3)
     ),
     '10) CONSUMO+MANUALE, qta_operativa NULL -> no raise (fonte governa la nullabilita'')');
@@ -250,15 +196,15 @@ SELECT lives_ok(
 -- ============================================================
 -- 11) FISSA qta_operativa NULL -> E_QTA_MISSING (art seq=4)
 -- ============================================================
-SELECT throws_ok(
-    format(
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
         $$INSERT INTO vendite.offerte_commerciali_eccezioni
             (offerta_id, articolo_id, tipo_eccezione, tipo_erogazione, fonte_quantita_attesa, prezzo_unitario)
           VALUES (%s, %L::uuid, 'AGGIUNTA', 'UNA_TANTUM', 'FISSA', 100)$$,
-        (SELECT id FROM vendite.offerte_commerciali WHERE meta->>'pgtap_oe'='qta'),
+        (SELECT offerta_id FROM tmp_oe_offerta),
         (SELECT articolo_id FROM tmp_oe_arts WHERE seq=4)
-    ),
-    'P0001', NULL,
+    )),
+    'E_QTA_MISSING',
     '11) FISSA qta_operativa NULL -> E_QTA_MISSING (specularita'' contratto)');
 
 -- ============================================================
@@ -270,15 +216,15 @@ SELECT throws_ok(
 --   il CHECK: un'AGGIUNTA di un articolo costruito apposta (MERCE senza
 --   tipologia: UNA_TANTUM/FISSA nel perimetro), che nessun listino contiene.
 -- ============================================================
-SELECT throws_ok(
-    format(
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
         $$INSERT INTO vendite.offerte_commerciali_eccezioni
             (offerta_id, articolo_id, tipo_eccezione, tipo_erogazione, fonte_quantita_attesa, prezzo_unitario, qta_operativa)
           VALUES (%s, %L::uuid, 'AGGIUNTA', 'UNA_TANTUM', 'FISSA', 100, 0)$$,
-        (SELECT id FROM vendite.offerte_commerciali WHERE meta->>'pgtap_oe'='qta'),
+        (SELECT offerta_id FROM tmp_oe_offerta),
         dbops.fn_pgtap_crea_articolo('PGT-OE-QZERO', false)
-    ),
-    '23514', NULL,
+    )),
+    'chk_offerte_eccezioni_qta_operativa_nonzero',
     '13) qta_operativa=0 -> chk_offerte_eccezioni_qta_operativa_nonzero (23514)');
 
 SELECT * FROM finish();

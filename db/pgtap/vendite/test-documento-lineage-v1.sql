@@ -7,12 +7,12 @@
 --            vw_documento_lineage, vendite.fn_documento_lineage.
 --   Brief: brief-db-lineage-documenti-vendite §5.
 --
--- Impostazione: la maggior parte dei test e' SEED-AGNOSTICA (forma degli oggetti,
---   security_invoker, invarianti che valgono su QUALSIASI dato — anche DB vuoto).
---   I 2 spot-check sui casi reali §5 (PRV0000185, commessa 186) sono protetti da
---   skip() quando i dati non sono presenti (es. CI su DB fresco).
+-- Impostazione: gli invarianti valgono su QUALSIASI dato visibile; la fixture costruisce i
+--   documenti (rev 2026-12-29), cosi' ogni invariante ha almeno un arco da misurare anche su
+--   un database vuoto. Prima i casi 25, 26 e 32 cercavano PRV0000185, la commessa 186 e una
+--   nota di credito nei dati di sviluppo, e altrove si saltavano.
 --
--- Indice test (1..47):
+-- Indice test (1..49):
 --    1) vw_documento_lineage_nodi esiste
 --    2) vw_documento_lineage_archi esiste
 --    3) vw_documento_lineage ritirata, la sintesi e' fn_documento_lineage_sintesi (rev 2026-10-11)
@@ -39,8 +39,8 @@
 --   22) fn guard: p_uid vuoto solleva
 --   23) fn guard: p_direzione non valida solleva
 --   24) fn: direzione di default ('avanti') non solleva
---   25) §5 (skip-able): PRV0000185 -> catena forward raggiunge un DDT (arco H)
---   26) §5 (skip-able): commessa 186 -> indietro trova >=2 sorgenti (ROOT+COLLEGATO)
+--   25) §5: preventivo -> ordine -> bolla: la catena in avanti arriva alla bolla (arco H)
+--   26) §5: la commessa trova all'indietro le sue due sorgenti (ROOT e COLLEGATO)
 --   ⭐ 27..32 — L'ARCO N e la NATURA, aggiunti il 2026-08-21 (changeSet
 --      20260821-01..04). L'arco N e' «fattura rettificata -> nota di credito»:
 --      il legame esisteva nei dati (fatture_righe.riga_rettificata_id) ma non
@@ -53,7 +53,7 @@
 --       e resta fuori dal grafo forward delle liste). ⚠️ Non «una NC non e' mai
 --       frontiera»: quella formulazione e' sbagliata e l'ha detto il test
 --   31) nodi: la natura e' valorizzata SOLO sui nodi FATTURA
---   32) §44 (skip-able): dalla nota di credito si risale alla fattura che
+--   32) §44: dalla nota di credito si risale alla fattura che
 --       rettifica, e i due nodi si distinguono per natura
 --   ⭐ 33..38 — L'ARCO S e il PERIMETRO RLS, aggiunti il 2026-08-25 (changeSet
 --      20260825-19..21). L'arco S e' «reso -> nota di credito»: il grafo si
@@ -107,6 +107,8 @@
 --   ⭐ 48 — L'ARCO V, aggiunto il 2026-11-01 (changeSet 20261031-68):
 --   48) archi: V va dalla revisione madre alla figlia (offerta -> offerta,
 --       revisione_padre_id), non e' di ritorno, e ha il rango piu' basso
+--   49) la fixture porta gli archi A, B, G, H, N, R, S, T, U: gli invarianti qui
+--       sopra non passano a vuoto
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -157,6 +159,78 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ⚠️ Chi aggiunge un'asserzione qui dentro si fermi un attimo: se parla del
 --   GRAFO usa `_lin_*`; se parla del PERIMETRO usa la vista.
 -- ============================================================
+-- La fixture nasce PRIMA delle copie, che la fotografano (rev 2026-12-29).
+-- La vendita che torna: ordine -> bolla consegnata -> commessa -> fattura, poi il reso
+--   accreditato con la sua nota di credito. Ogni passo dalla madre del dominio.
+CREATE TEMP TABLE _f_m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('lineage, catena');
+CREATE TEMP TABLE _f_art AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-LIN-CATENA', false) AS id;
+CREATE TEMP TABLE _f_com AS
+SELECT c.commessa_id FROM _f_m m,
+       dbops.fn_pgtap_crea_commessa('lineage, catena', NULL, m.billing_account_id, p_con_sorgente_root => true) c;
+CREATE TEMP TABLE _f_bol AS
+SELECT b.* FROM _f_m m, _f_art a,
+       dbops.fn_pgtap_crea_ddt_da_ordine('lineage, catena',
+           p_billing_account_id => m.billing_account_id, p_quantita => 10, p_prezzo => 25,
+           p_articolo_id => a.id, p_fatturazione_trigger => 'CONSEGNATO') b;
+CREATE TEMP TABLE _f_att AS
+SELECT t.attivita_id FROM _f_com c, _f_bol b, _f_art a,
+       dbops.fn_pgtap_crea_commessa_attivita(c.commessa_id, 25, p_articolo_id => a.id,
+           p_sorgente_codice => 'DDT_VENDITA', p_sorgente_chiave => b.ddt_uid::text,
+           p_sorgente_riga_id => b.ddt_riga_id, p_quantita => 10) t;
+CREATE TEMP TABLE _f_fat AS
+SELECT * FROM dbops.fn_pgtap_fattura_attivita('lineage, catena', ARRAY[(SELECT attivita_id FROM _f_att)]);
+CREATE TEMP TABLE _f_res AS
+SELECT r.* FROM _f_bol b,
+       dbops.fn_pgtap_crea_reso('lineage, catena', b.ddt_id, 3, p_ddt_riga_id => b.ddt_riga_id) r;
+CREATE TEMP TABLE _f_acc AS
+SELECT * FROM vendite.fn_accredita_riga_reso((SELECT resi_riga_id FROM _f_res));
+-- La nota nasce in un lotto: la testata prende la natura NOTA_CREDITO dall'attivita'.
+--   Il riferimento alla riga rettificata lo scrive il generatore del backend, qui come fa lui.
+CREATE TEMP TABLE _f_lot AS
+SELECT l.lotto_id FROM _f_m m, dbops.fn_pgtap_crea_lotto('lineage, catena', 'DRAFT', m.billing_account_id) l;
+CREATE TEMP TABLE _f_nc AS
+SELECT * FROM dbops.fn_pgtap_fattura_attivita('lineage, nota di credito',
+           ARRAY[(SELECT commessa_attivita_id FROM _f_acc)], (SELECT lotto_id FROM _f_lot));
+UPDATE vendite.fatture_righe SET riga_rettificata_id = (SELECT fattura_riga_id FROM _f_fat)
+ WHERE id = (SELECT fattura_riga_id FROM _f_nc);
+-- Il reso che riparte: la bolla di ri-consegna.
+CREATE TEMP TABLE _f_res2 AS
+SELECT * FROM dbops.fn_pgtap_crea_reso('lineage, ri-consegna', NULL, 3, 'RESO_PER_RICONSEGNA');
+CREATE TEMP TABLE _f_ric AS
+SELECT * FROM dbops.fn_pgtap_crea_ddt_riconsegna((SELECT reso_id FROM _f_res2));
+-- La vendita che nasce da un preventivo: preventivo -> ordine -> bolla, e una commessa che ha
+--   per sorgenti il preventivo (ROOT) e la bolla (COLLEGATO).
+CREATE TEMP TABLE _f_prev AS
+SELECT * FROM dbops.fn_pgtap_crea_preventivo_con_righe('lineage, preventivo', 'ACCETTATO');
+CREATE TEMP TABLE _f_ord AS
+SELECT vendite.fn_push_preventivo_a_ordine((SELECT preventivo_id FROM _f_prev)) AS ordine_id;
+SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini', ordine_id, 'CONFERMATO') FROM _f_ord;
+CREATE TEMP TABLE _f_bol2 AS
+SELECT b.* FROM _f_ord o,
+       dbops.fn_pgtap_crea_ddt_da_ordine('lineage, preventivo', p_ordine_id => o.ordine_id) b;
+CREATE TEMP TABLE _f_com2 AS
+SELECT c.commessa_id FROM _f_prev p,
+       dbops.fn_pgtap_crea_commessa('lineage, due sorgenti', NULL, p.billing_account_id) c;
+INSERT INTO vendite.commesse_sorgenti (commessa_id, sorgente_tipo_id, sorgente_id, sorgente_uid, ruolo_link)
+SELECT c.commessa_id, s.id, k.id, k.uid, k.ruolo
+  FROM _f_com2 c,
+       (VALUES ('PREVENTIVO',  NULL::bigint,                  (SELECT preventivo_uid FROM _f_prev), 'ROOT'),
+               ('DDT_VENDITA', (SELECT ddt_id FROM _f_bol2),  NULL::uuid,                           'COLLEGATO'))
+           AS k(codice, id, uid, ruolo)
+  JOIN config.sorgenti s ON s.codice_interno = k.codice;
+DO $righe$
+DECLARE k record;
+BEGIN
+    FOR k IN SELECT 'PREVENTIVO' AS codice, preventivo_uid::text AS uid FROM _f_prev
+             UNION ALL SELECT 'DDT_VENDITA', ddt_uid::text FROM _f_bol2 LOOP
+        PERFORM * FROM dbops.fn_pgtap_crea_commessa_attivita((SELECT commessa_id FROM _f_com2),
+            p_sorgente_codice => k.codice, p_sorgente_chiave => k.uid);
+    END LOOP;
+END
+$righe$;
+
 CREATE TEMP TABLE _lin_nodi    AS SELECT * FROM vendite.vw_documento_lineage_nodi;
 CREATE TEMP TABLE _lin_archi   AS SELECT * FROM vendite.vw_documento_lineage_archi;
 -- ⭐ rev 2026-10-11 (giro B di brief-db-lineage-seminata-per-chiave): la sintesi
@@ -179,7 +253,7 @@ ANALYZE _lin_nodi;
 ANALYZE _lin_archi;
 ANALYZE _lin_summary;
 
-SELECT plan(48);
+SELECT plan(49);
 
 -- ---- 1..4: esistenza oggetti ---------------------------------------------
 SELECT has_view('vendite', 'vw_documento_lineage_nodi',  'vw_documento_lineage_nodi esiste');
@@ -371,30 +445,24 @@ SELECT lives_ok(
            '00000000-0000-0000-0000-000000000000') $$,
     'fn: direzione di default (avanti) non solleva');
 
--- ---- 25..26: casi reali §5 (skip-able quando i dati non ci sono) ----------
-SELECT CASE
-    WHEN EXISTS (SELECT 1 FROM vendite.preventivi WHERE numero = 'PRV0000185') THEN
-        ok(
-            EXISTS (
-                SELECT 1 FROM vendite.fn_documento_lineage(
-                    (SELECT id FROM config.sorgenti WHERE codice_interno = 'PREVENTIVO'),
-                    (SELECT uid::text FROM vendite.preventivi WHERE numero = 'PRV0000185'),
-                    'avanti')
-                 WHERE arco = 'H'),
-            '§5 PRV0000185: la catena forward raggiunge un DDT (arco H)')
-    ELSE skip('PRV0000185 non presente nei dati', 1)
-END;
+-- ---- 25..26: §5, sui documenti costruiti ----------------------------------
+SELECT is(
+    (SELECT string_agg(DISTINCT l.arco, ',' ORDER BY l.arco)
+       FROM vendite.fn_documento_lineage(
+                (SELECT id FROM config.sorgenti WHERE codice_interno = 'PREVENTIVO'),
+                (SELECT preventivo_uid::text FROM _f_prev), 'avanti') l
+      WHERE l.arco IN ('A', 'H')),
+    'A,H',
+    '25) §5: dal preventivo in avanti si arriva all''ordine (A) e alla sua bolla (H)');
 
-SELECT CASE
-    WHEN EXISTS (SELECT 1 FROM vendite.commesse WHERE id = 186) THEN
-        ok(
-            (SELECT count(*) FROM vendite.fn_documento_lineage(
-                    (SELECT id FROM config.sorgenti WHERE codice_interno = 'COMMESSA'),
-                    '186', 'indietro')
-              WHERE ruolo IN ('ROOT','COLLEGATO')) >= 2,
-            '§5 commessa 186: indietro trova >=2 sorgenti (ROOT+COLLEGATO)')
-    ELSE skip('commessa id=186 non presente nei dati', 1)
-END;
+SELECT is(
+    (SELECT string_agg(l.arco || ' ' || l.ruolo, ', ' ORDER BY l.arco)
+       FROM vendite.fn_documento_lineage(
+                (SELECT id FROM config.sorgenti WHERE codice_interno = 'COMMESSA'),
+                (SELECT commessa_id::text FROM _f_com2), 'indietro') l
+      WHERE l.livello = 1),
+    'B ROOT, U COLLEGATO',
+    '26) §5: dalla commessa all''indietro, il preventivo ROOT e la bolla COLLEGATO');
 
 -- ---- 27..32: l'arco N (nota di credito) e la natura ----------------------
 -- ⭐ L'arco N sta fra due nodi dello STESSO tipo: e' il primo del grafo, e la
@@ -451,22 +519,16 @@ SELECT is(
         AND tipo_id <> (SELECT id FROM config.sorgenti WHERE codice_interno = 'FATTURA')),
     0, '31) nodi: la natura e'' valorizzata solo sui nodi FATTURA');
 
--- Spot-check sui dati reali, protetto da skip come i due del §5: senza una
--- nota di credito in archivio non c'e' niente da misurare.
-SELECT CASE
-    WHEN EXISTS (SELECT 1 FROM _lin_archi WHERE arco = 'N') THEN
-        is(
-            (SELECT count(*)::int
-               FROM _lin_archi a
-              WHERE a.arco = 'N'
-                AND a.to_natura_doc_codice_interno   = 'NOTA_CREDITO'
-                AND a.from_natura_doc_codice_interno IS DISTINCT FROM 'NOTA_CREDITO'),
-            (SELECT count(*)::int FROM _lin_archi WHERE arco = 'N'),
-            '32) §44: ogni arco N va da un documento non-NC a una NOTA DI CREDITO'
-        )
-    ELSE
-        skip('32) §44: nessuna nota di credito in archivio, spot-check saltato', 1)
-END;
+-- La nota costruita rettifica la fattura costruita, e nessun arco N dice altro.
+SELECT is(
+    (SELECT count(*) FILTER (WHERE a.from_uid = (SELECT fattura_id::text FROM _f_fat)
+                               AND a.to_uid   = (SELECT fattura_id::text FROM _f_nc))
+            || '/' ||
+            count(*) FILTER (WHERE a.to_natura_doc_codice_interno IS DISTINCT FROM 'NOTA_CREDITO'
+                                OR a.from_natura_doc_codice_interno IS NOT DISTINCT FROM 'NOTA_CREDITO')
+       FROM _lin_archi a WHERE a.arco = 'N'),
+    '1/0',
+    '32) §44: l''arco N va dalla fattura alla sua NOTA DI CREDITO, e mai da una nota');
 
 -- ---- 33..38: l'arco S (reso -> nota di credito) e il perimetro RLS -------
 -- ⭐ Il grafo si fermava sul reso: la nota di credito che lo accredita era
@@ -823,6 +885,14 @@ SELECT is(
                              WHERE figlia.uid::text = a.to_uid
                                AND madre.uid::text  = a.from_uid))),
     0, '48) archi: V va dalla revisione madre alla figlia, in avanti, col rango piu'' basso');
+
+-- ---- 49: gli invarianti hanno di che misurare -----------------------------
+SELECT is(
+    (SELECT string_agg(DISTINCT a.arco, ',' ORDER BY a.arco)
+       FROM _lin_archi a
+      WHERE a.arco IN ('A', 'B', 'G', 'H', 'N', 'R', 'S', 'T', 'U')),
+    'A,B,G,H,N,R,S,T,U',
+    '49) la fixture porta gli archi A, B, G, H, N, R, S, T, U');
 
 SELECT * FROM finish();
 ROLLBACK;

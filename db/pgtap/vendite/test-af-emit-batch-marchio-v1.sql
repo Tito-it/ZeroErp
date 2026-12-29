@@ -32,23 +32,17 @@
 --   marchiate allo stato anonimo, e il difetto rientrerebbe dalla finestra
 --   senza che nessuna riga di codice lo dica.
 --
--- ⚠️ FIXTURE SCELTA, NON FABBRICATA, e dichiarato invece che nascosto.
---   Una commessa con sorgente ROOT, attivita' approvate e non emesse e tutte
---   le anagrafiche coerenti e' il prodotto di un push: fabbricarla qui
---   vorrebbe dire riscrivere quel percorso. Il file quindi SCEGLIE una
---   commessa reale e lavora dentro BEGIN/ROLLBACK; se non ce ne sono, i test
---   di comportamento si SALTANO invece di fallire — un rosso da assenza di
---   dati non dice niente a nessuno. I test 1-2 sono strutturali e girano
---   sempre, anche su un database ricostruito da zero.
+-- rev 2026-12-29: la commessa si costruisce (sorgente ROOT e attivita' approvata), prima si
+--   cercava nei dati: su un database vuoto il file saltava 5 casi e usciva rosso dal piano.
 -- ------------------------------------------------------------
 -- Indice test
 -- 1) La colonna emit_batch_id esiste, e uuid e nullable
 -- 2) La firma del pull porta p_emit_batch_id
--- 3) Fixture: una commessa con lavoro da consegnare
--- 4) Il pull con un giro MARCHIA le righe che consegna (ramo INSERT/UPDATE)
+-- 3) Fixture: una commessa con lavoro da consegnare e ancora niente di consegnato
+-- 4) Il pull con un giro MARCHIA le righe che consegna (ramo INSERT)
 -- 5) 🔴 RI-ADOZIONE: una riga LIBERATA viene rimarchiata dal giro successivo
 -- 6) ⚠️ Un pull SENZA giro non smarchia cio' che un giro aveva marchiato
--- 7) La vista di presidio non elenca una riga marchiata
+-- 7) La vista di presidio elenca la riga senza giro e non quella marchiata
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -95,24 +89,19 @@ SELECT ok(
   '2) La firma del pull porta p_emit_batch_id');
 
 -- ============================================================
--- Fixture
+-- Fixture: due commesse con la sorgente ROOT e un'attivita' approvata, non emessa.
+--   MARCHIO passa per i giri A e B; ANONIMA viene consegnata senza giro (test 7).
 -- ============================================================
--- Criterio: una commessa con sorgente ROOT e almeno una attivita' APPROVATA e
--- NON_EMESSA. Sono le stesse condizioni che il pull applica nel proprio
--- ciclo: chiedendole qui, la fixture non sceglie un soggetto che la funzione
--- legittimamente ignora — e il test non diventa rosso accusando il codice
--- invece della propria selezione.
-CREATE TEMP TABLE tmp_commessa_marchio AS
-SELECT c.id
-  FROM vendite.commesse c
- WHERE EXISTS (SELECT 1 FROM vendite.commesse_sorgenti cs
-                WHERE cs.commessa_id = c.id AND cs.ruolo_link = 'ROOT')
-   AND EXISTS (SELECT 1 FROM vendite.commesse_attivita ca
-                WHERE ca.commessa_id = c.id
-                  AND ca.stato_emissione = 'NON_EMESSA'
-                  AND ca.stato_approvazione = 'APPROVATA')
- ORDER BY c.id DESC
- LIMIT 1;
+CREATE TEMP TABLE tmp_m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('marchio del pull');
+
+CREATE TEMP TABLE tmp_c (caso text, commessa_id bigint);
+INSERT INTO tmp_c
+SELECT 'MARCHIO', c.commessa_id FROM tmp_m m,
+       dbops.fn_pgtap_crea_commessa('marchio del pull', NULL, m.billing_account_id, true, true) c;
+INSERT INTO tmp_c
+SELECT 'ANONIMA', c.commessa_id FROM tmp_m m,
+       dbops.fn_pgtap_crea_commessa('pull senza giro', NULL, m.billing_account_id, true, true) c;
 
 -- I due giri del test. Fissi e diversi fra loro: il 5 confronta il secondo
 -- con il primo, e con uuid casuali un fallimento non sarebbe leggibile.
@@ -120,39 +109,39 @@ CREATE TEMP TABLE tmp_giri_marchio AS
 SELECT '11111111-1111-4111-8111-111111111111'::uuid AS giro_a,
        '22222222-2222-4222-8222-222222222222'::uuid AS giro_b;
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_commessa_marchio)
-    THEN skip('nessuna commessa con lavoro APPROVATA/NON_EMESSA su questo DB', 5)
-  ELSE ok(TRUE, '3) Fixture: una commessa con lavoro da consegnare')
-END;
+-- Le attivita' fatturabili di una commessa: quante, e di quale giro.
+CREATE FUNCTION pg_temp.giri(p_caso text) RETURNS text LANGUAGE sql AS $f$
+    SELECT count(*) || ':' || coalesce(string_agg(
+               CASE af.emit_batch_id WHEN g.giro_a THEN 'A' WHEN g.giro_b THEN 'B'
+                                     ELSE coalesce(af.emit_batch_id::text, 'nessuno') END, ','), '-')
+      FROM vendite.attivita_fatturabili af, tmp_giri_marchio g
+     WHERE af.commessa_id = (SELECT commessa_id FROM tmp_c WHERE caso = p_caso)
+$f$;
+
+SELECT is(
+    (SELECT count(*)::text FROM vendite.commesse_attivita ca
+      WHERE ca.commessa_id = (SELECT commessa_id FROM tmp_c WHERE caso = 'MARCHIO')
+        AND ca.stato_approvazione = 'APPROVATA' AND ca.stato_emissione = 'NON_EMESSA')
+        || '/' || pg_temp.giri('MARCHIO'),
+    '1/0:-',
+    '3) Fixture: un''attivita'' approvata da consegnare, niente di gia'' consegnato');
 
 -- ============================================================
 -- 4) Il pull con un giro MARCHIA cio' che consegna
 -- ============================================================
--- Il pull tocca sia righe nuove sia righe gia' esistenti; l'asserzione non
--- distingue i due rami di proposito — dice «tutto cio' che questo giro ha
--- consegnato porta il suo nome», che e' la promessa intera.
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_commessa_marchio) THEN NULL
-  ELSE lives_ok(
-    format($$ SELECT * FROM vendite.fn_emit_attivita_fatturabili_da_commessa(
-                 p_commessa_id   => %s,
-                 p_only_approved => true,
-                 p_dry_run       => false,
-                 p_gruppi        => NULL,
-                 p_emit_batch_id => %L::uuid) $$,
-           (SELECT id FROM tmp_commessa_marchio),
-           (SELECT giro_a FROM tmp_giri_marchio)),
-    '4) Il pull con un giro gira e consegna')
-END;
+DO $giro_a$
+BEGIN
+    PERFORM * FROM vendite.fn_emit_attivita_fatturabili_da_commessa(
+        p_commessa_id   => (SELECT commessa_id FROM tmp_c WHERE caso = 'MARCHIO'),
+        p_only_approved => true,
+        p_dry_run       => false,
+        p_gruppi        => NULL,
+        p_emit_batch_id => (SELECT giro_a FROM tmp_giri_marchio));
+END
+$giro_a$;
 
--- Le righe consegnate da questo giro. Si fotografano ADESSO: il 5 le libera e
--- le rilancia, e dopo l'insieme non sarebbe piu' ricostruibile dal marchio.
-CREATE TEMP TABLE tmp_af_marchio AS
-SELECT af.id
-  FROM vendite.attivita_fatturabili af
- WHERE af.commessa_id = (SELECT id FROM tmp_commessa_marchio)
-   AND af.emit_batch_id = (SELECT giro_a FROM tmp_giri_marchio);
+SELECT is(pg_temp.giri('MARCHIO'), '1:A',
+    '4) Il pull con il giro A consegna una riga e la marchia');
 
 -- ============================================================
 -- 5) 🔴 LA RI-ADOZIONE — il ramo dove vive il difetto
@@ -160,126 +149,50 @@ SELECT af.id
 -- Si riproduce il residuo: la riga viene LIBERATA (e' cio' che fanno
 -- l'annullo e il ritorno in bozza, via fn_cleanup_fatture_by_ids), quindi
 -- resta li' libera e in competenza. Poi passa un ALTRO giro.
--- ⭐ Dopo, la riga deve portare il nome del SECONDO giro: se portasse ancora
--- il primo — o nessuno — sarebbe di nuovo indistinguibile da lavoro che il
--- giro corrente non ha mai rivendicato.
 -- ⚠️ La liberazione azzera lock_batch_id e NON emit_batch_id: e' il punto
--- dell'intero disegno, e questo test lo esercita invece di dichiararlo.
--- ⚠️ Le scritture stanno in un DO, non dentro la CASE dell'asserzione: una
---   CTE che modifica dati non e' ammessa in una subquery, e — anche potendo —
---   leggerebbe la propria snapshot e non vedrebbe cio' che ha appena scritto.
---   Prima si costruisce il caso, poi lo si guarda.
--- ⭐ fn_libera_attivita_fatturabili riporta da se' le commesse_attivita a
---   NON_EMESSA: e' una primitiva sola per un fatto solo, e per questo qui non
---   c'e' nessun UPDATE a mano da tenere allineato.
+--   dell'intero disegno. Lo dice il marchio letto fra la liberazione e il giro B.
+CREATE TEMP TABLE tmp_liberata (giri text);
 DO $residuo$
-DECLARE
-    v_commessa vendite.commesse.id%TYPE;
-    v_giro_b   vendite.attivita_fatturabili.emit_batch_id%TYPE;
-    v_ids      bigint[];
+DECLARE v_commessa vendite.commesse.id%TYPE := (SELECT commessa_id FROM tmp_c WHERE caso = 'MARCHIO');
 BEGIN
-    SELECT id INTO v_commessa FROM tmp_commessa_marchio;
-    IF v_commessa IS NULL THEN RETURN; END IF;
-
-    SELECT giro_b INTO v_giro_b FROM tmp_giri_marchio;
-    SELECT array_agg(id) INTO v_ids FROM tmp_af_marchio;
-
-    -- Il residuo: la riga torna libera e in competenza, come dopo un annullo.
-    PERFORM vendite.fn_libera_attivita_fatturabili(v_ids);
-
-    -- Passa un ALTRO giro.
+    PERFORM vendite.fn_libera_attivita_fatturabili(ARRAY(
+        SELECT id FROM vendite.attivita_fatturabili WHERE commessa_id = v_commessa));
+    INSERT INTO tmp_liberata SELECT pg_temp.giri('MARCHIO');
     PERFORM vendite.fn_emit_attivita_fatturabili_da_commessa(
-        v_commessa, true, false, NULL, v_giro_b);
+        v_commessa, true, false, NULL, (SELECT giro_b FROM tmp_giri_marchio));
 END
 $residuo$;
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_commessa_marchio) THEN NULL
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_af_marchio)
-    THEN skip('il pull non ha consegnato nessuna riga per questa commessa', 1)
-  ELSE ok(
-    (SELECT count(*) FROM vendite.attivita_fatturabili af
-      WHERE af.id IN (SELECT id FROM tmp_af_marchio)
-        AND af.emit_batch_id IS DISTINCT FROM (SELECT giro_b FROM tmp_giri_marchio)) = 0,
-    '5) RI-ADOZIONE: una riga liberata porta il marchio del giro SUCCESSIVO')
-END;
+SELECT is((SELECT giri FROM tmp_liberata) || ' -> ' || pg_temp.giri('MARCHIO'), '1:A -> 1:B',
+    '5) RI-ADOZIONE: la riga liberata ricorda il giro A, e il giro B la rimarchia');
 
 -- ============================================================
 -- 6) ⚠️ Un pull SENZA giro non smarchia
 -- ============================================================
--- Il COALESCE del ramo di UPDATE. Senza, ogni chiamata di servizio a 4
--- argomenti riporterebbe righe marchiate allo stato anonimo — e il difetto
--- rientrerebbe senza che una riga di codice lo dica.
--- ⚠️ La chiamata e' a QUATTRO argomenti, di proposito: e' la forma con cui il
---   backend e i pgTAP storici chiamano oggi il pull. Se la scrivessi a cinque
---   con NULL esplicito proverei un caso che nessuno esegue.
+-- ⚠️ La chiamata e' a UN argomento, di proposito: e' la forma di chi non conosce il giro.
 DO $senza_giro$
-DECLARE
-    v_commessa vendite.commesse.id%TYPE;
-    v_ids      bigint[];
+DECLARE v_commessa vendite.commesse.id%TYPE := (SELECT commessa_id FROM tmp_c WHERE caso = 'MARCHIO');
 BEGIN
-    SELECT id INTO v_commessa FROM tmp_commessa_marchio;
-    IF v_commessa IS NULL THEN RETURN; END IF;
-
-    SELECT array_agg(id) INTO v_ids FROM tmp_af_marchio;
-
-    PERFORM vendite.fn_libera_attivita_fatturabili(v_ids);
+    PERFORM vendite.fn_libera_attivita_fatturabili(ARRAY(
+        SELECT id FROM vendite.attivita_fatturabili WHERE commessa_id = v_commessa));
     PERFORM vendite.fn_emit_attivita_fatturabili_da_commessa(v_commessa);
+    PERFORM vendite.fn_emit_attivita_fatturabili_da_commessa(
+        (SELECT commessa_id FROM tmp_c WHERE caso = 'ANONIMA'));
 END
 $senza_giro$;
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_commessa_marchio) THEN NULL
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_af_marchio)
-    THEN skip('nessuna riga consegnata da confrontare', 1)
-  ELSE ok(
-    (SELECT count(*) FROM vendite.attivita_fatturabili af
-      WHERE af.id IN (SELECT id FROM tmp_af_marchio)
-        AND af.emit_batch_id IS DISTINCT FROM (SELECT giro_b FROM tmp_giri_marchio)) = 0,
-    '6) Un pull senza giro NON smarchia le righe gia'' marchiate')
-END;
+SELECT is(pg_temp.giri('MARCHIO'), '1:B',
+    '6) Un pull senza giro NON smarchia la riga gia'' marchiata');
 
 -- ============================================================
--- 7) Il presidio non elenca cio' che e' marchiato
+-- 7) Il presidio elenca la riga di nessun giro, e solo quella
 -- ============================================================
--- ⚠️ Salta se la vista non c'e' ancora o se il ruolo non la puo' leggere: il
--- GRANT e' un changeSet suo (90_end), e un test che diventa rosso per un
--- privilegio mancante accuserebbe il disegno invece della sequenza di apply.
---
--- ⛔ E la guardia dev'essere DINAMICA. Un `CASE ... WHEN to_regclass(...) IS
---   NULL THEN skip(...) ELSE (SELECT ... FROM dbops.vw_af_senza_giro)` NON
---   protegge niente: il ramo ELSE viene comunque ANALIZZATO, e su una vista
---   che non esiste il fallimento arriva al parse, prima che la CASE possa
---   scegliere. L'EXECUTE rimanda l'analisi al momento in cui si e' gia'
---   deciso di eseguirla.
-CREATE TEMP TABLE tmp_presidio_marchio (n bigint);
-
-DO $presidio$
-BEGIN
-    IF to_regclass('dbops.vw_af_senza_giro') IS NULL THEN
-        RETURN;
-    END IF;
-    IF NOT has_table_privilege(current_user, 'dbops.vw_af_senza_giro', 'SELECT') THEN
-        RETURN;
-    END IF;
-    EXECUTE $q$
-        INSERT INTO tmp_presidio_marchio (n)
-        SELECT count(*)
-          FROM dbops.vw_af_senza_giro v
-         WHERE v.attivita_fatturabile_id IN (SELECT id FROM tmp_af_marchio)
-    $q$;
-END
-$presidio$;
-
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_presidio_marchio)
-    THEN skip('dbops.vw_af_senza_giro non applicata, o non leggibile da questo ruolo', 1)
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_af_marchio)
-    THEN skip('nessuna riga marchiata da confrontare', 1)
-  ELSE ok(
-    (SELECT n FROM tmp_presidio_marchio) = 0,
-    '7) La vista di presidio non elenca una riga marchiata')
-END;
+SELECT is(
+    (SELECT string_agg(c.caso || '=' || (SELECT count(*) FROM dbops.vw_af_senza_giro v
+                                          WHERE v.commessa_id = c.commessa_id), ' ' ORDER BY c.caso)
+       FROM tmp_c c),
+    'ANONIMA=1 MARCHIO=0',
+    '7) dbops.vw_af_senza_giro elenca la riga senza giro, non quella marchiata');
 
 SELECT * FROM finish();
 ROLLBACK;

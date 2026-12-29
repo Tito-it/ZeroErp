@@ -42,7 +42,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(26);
+SELECT plan(24);
 
 -- =========================================================
 --  ⚠️ rev 2026-08-18 (bonifica baseline): qui c'era una «pulizia preliminare
@@ -223,48 +223,21 @@ SELECT is((
 
 
 
--- 2.0) Subentro preliminare: chiude eventuale cliente già attivo sul PDP prima del Cliente 1 (2085-11-01)
+-- 2.0) Il PDP e' costruito e non ha ancora clienti: un subentro non ha nessuno da chiudere.
+--      La chiusura vera (cliente, data e stato CH) la provano le asserzioni del subentro
+--      sul Cliente 1, piu' giu'. (rev 2026-12-29: c'erano due controlli «se ha chiuso un
+--      cliente», veri per costruzione su un PDP nuovo.)
 CREATE TEMP TABLE tmp_subentro0 AS
 SELECT script.fn_subentro_cliente(
     (SELECT id FROM tmp_pdp),
     DATE '2085-11-01'
 ) AS cliente_chiuso_id;
 
--- Se non c'era nessuno, ritorna NULL ed è OK.
-SELECT ok(
-  (SELECT true)::boolean,
-  'Subentro preliminare eseguito (cliente_chiuso_id può essere NULL se nessun attivo)'
+SELECT is(
+  (SELECT coalesce(cliente_chiuso_id::text, 'nessuno') FROM tmp_subentro0),
+  'nessuno',
+  'Subentro su un PDP senza clienti: non chiude nessuno'
 );
-
--- Se ha chiuso qualcuno, verifichiamo data_chiusura e stato CH
-SELECT ok((
-  SELECT CASE
-    WHEN (SELECT cliente_chiuso_id FROM tmp_subentro0) IS NULL THEN true
-    ELSE (
-      (SELECT data_chiusura::date
-       FROM anagrafiche.clienti
-       WHERE id = (SELECT cliente_chiuso_id FROM tmp_subentro0)
-      ) = (DATE '2085-11-01' - 1)
-    )
-  END
-)::boolean,
-  'Subentro preliminare: se ha chiuso un cliente, data_chiusura = 2085-11-01 - 1'
-);
-
-SELECT ok((
-  SELECT CASE
-    WHEN (SELECT cliente_chiuso_id FROM tmp_subentro0) IS NULL THEN true
-    ELSE (
-      (SELECT stato_cliente_id::bigint
-       FROM anagrafiche.clienti
-       WHERE id = (SELECT cliente_chiuso_id FROM tmp_subentro0)
-      ) = (SELECT id::bigint FROM tmp_stato_ch)
-    )
-  END
-)::boolean,
-  'Subentro preliminare: se ha chiuso un cliente, stato_cliente = CH'
-);
-
 
 CREATE TEMP TABLE tmp_ba1 AS
 WITH ins_ba AS (
