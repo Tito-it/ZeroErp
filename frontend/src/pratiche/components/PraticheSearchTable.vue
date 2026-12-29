@@ -162,6 +162,12 @@ onMounted(() => { store.fetchList() })
         <Tag v-if="data.priorita_descrizione" :value="data.priorita_descrizione"
           :severity="prioritaPraticaSeverity(data.priorita_codice_interno)" />
       </template>
+      <!-- Chi ha gli step aperti; «Non assegnata» se almeno uno non e' di
+           nessuno. Vuota = nessuno step aperto. -->
+      <template #cell-in_carico="{ data }">
+        {{ [data.in_carico_display, data.passi_da_assegnare > 0 ? t('core.agenda.non_assegnata') : null]
+          .filter(Boolean).join(', ') }}
+      </template>
       <template #cell-stato="{ data }">
         <Tag :value="data.stato_descrizione" :severity="statoPraticaSeverity(data.stato_codice_interno)" />
       </template>

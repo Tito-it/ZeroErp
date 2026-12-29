@@ -20,6 +20,9 @@ Indice test eseguiti:
 5-bis) al rientro con un link che non apre una pratica (la lente, un flusso non trovato) anche
 6) la vista dichiara lo store di casa (`{ diCasa: true }`, D8)
 7) un gesto su uno step annuncia che la pratica e' cambiata (l'agenda si rilegge)
+8) il clic su una riga legge il percorso una volta sola, anche sulla riga gia' selezionata
+9) una risposta in ritardo non mostra il percorso di un'altra pratica
+10) la pratica appena creata diventa quella selezionata; la modifica non cambia la selezione
 */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -81,6 +84,8 @@ vi.mock('../components/FlussoDrawer.vue', () => finto('FlussoDrawer'))
 globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }
 
 const { default: PraticheDashboard } = await import('./PraticheDashboard.vue')
+const { default: PraticheSearchTable } = await import('../components/PraticheSearchTable.vue')
+const { default: PraticaDrawer } = await import('../components/PraticaDrawer.vue')
 const { default: FlussoDrawer } = await import('../components/FlussoDrawer.vue')
 const { default: PraticaPercorso } = await import('../components/PraticaPercorso.vue')
 const { createFlusso, getFlusso } = await import('../api/pratiche-api')
@@ -211,5 +216,61 @@ describe('PraticheDashboard — i link d\'arrivo', () => {
     await flushPromises()
     expect(annunci).toHaveBeenCalledTimes(2)
     smetti()
+  })
+
+  it('8) il clic su una riga legge il percorso una volta sola', async () => {
+    await monta()
+    const lista = montati.at(-1).findComponent(PraticheSearchTable)
+    lista.vm.$emit('row-click', { id: 5 })
+    await flushPromises()
+    expect(store.loadPercorso.mock.calls).toEqual([[5]])
+    lista.vm.$emit('row-click', { id: 5 })
+    await flushPromises()
+    expect(store.loadPercorso.mock.calls).toEqual([[5], [5]])
+  })
+
+  it('9) una risposta in ritardo non mostra il percorso di un\'altra pratica', async () => {
+    await monta()
+    const vista = montati.at(-1)
+    const risposte = {}
+    store.loadPercorso.mockImplementation((id) => new Promise((ok) => { risposte[id] = ok }))
+    try {
+      const lista = vista.findComponent(PraticheSearchTable)
+      lista.vm.$emit('row-click', { id: 5 })
+      await nextTick()
+      lista.vm.$emit('row-click', { id: 6 })
+      await nextTick()
+      const aVideo = () => vista.findComponent(PraticaPercorso).vm.$attrs
+      risposte[5]([{ template_flusso_id: 50 }])
+      await flushPromises()
+      expect(aVideo().percorso).toEqual([])
+      expect(aVideo().loading).toBe(true)
+      risposte[6]([{ template_flusso_id: 60 }])
+      await flushPromises()
+      expect(aVideo().percorso).toEqual([{ template_flusso_id: 60 }])
+      expect(aVideo().loading).toBe(false)
+    } finally {
+      store.loadPercorso.mockImplementation(async () => [])
+    }
+  })
+
+  it('10) la pratica appena creata diventa quella selezionata, la modifica no', async () => {
+    await monta()
+    store.selectedPraticaId = 5
+    await flushPromises()
+    store.loadPercorso.mockClear()
+    const vista = montati.at(-1)
+    vista.findComponent(PraticheSearchTable).vm.$emit('new')
+    await nextTick()
+    vista.findComponent(PraticaDrawer).vm.$emit('saved', { id: 8 })
+    await flushPromises()
+    expect(store.selectedPraticaId).toBe(8)
+    expect(store.loadPercorso.mock.calls).toEqual([[8]])
+
+    vista.findComponent({ name: 'Button' }).vm.$emit('click')
+    await nextTick()
+    vista.findComponent(PraticaDrawer).vm.$emit('saved', { status: 'ok' })
+    await flushPromises()
+    expect(store.selectedPraticaId).toBe(8)
   })
 })

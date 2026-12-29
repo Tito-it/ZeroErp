@@ -294,12 +294,15 @@ class ApiPraticaAssegnazione(DomainAPIView):
         )},
     )
     # Scopo: Gestisce la richiesta HTTP POST per assegnare una pratica.
+    # Chiave assente = non toccare; valore None = de-assegna (azzera).
     def post(self, request: Request, pratica_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             pratiche_service.assegna_pratica(
                 pratica_id,
                 risorsa_umana_id=optional_int(payload, "risorsa_umana_id"),
                 unita_organizzativa_id=optional_int(payload, "unita_organizzativa_id"),
+                set_risorsa="risorsa_umana_id" in payload,
+                set_unita="unita_organizzativa_id" in payload,
             )
             return {"status": "ok"}
 

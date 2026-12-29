@@ -193,6 +193,9 @@
    * un token suo: il predefinito non e' un esito riuscito, e se uno dei due
    * cambia l'altro resta. */
   --app-predefinito-color: var(--p-green-500);
+  /* Un evento dell'agenda: viola, fuori dai colori delle scadenze (rosso,
+   * giallo, blu) e dal verde del giorno di oggi. */
+  --app-evento-color: var(--p-violet-400);
 
   /* Pannello FISSATO nello split: la tab pinnata e il badge di sola lettura
    * del pannello affiancato. Non e' un avviso: dice dove si sta guardando. */
@@ -464,6 +467,7 @@
   --app-severity-warn: var(--p-yellow-700);
   --app-severity-info: var(--p-blue-600);
   --app-severity-success: var(--p-green-600);
+  --app-evento-color: var(--p-violet-600);
   --app-severity-secondary: var(--p-surface-500);
   /* Su fondo chiaro la stessa percentuale rende piu' carica: si alleggerisce. */
   --app-severity-fill: 12%;

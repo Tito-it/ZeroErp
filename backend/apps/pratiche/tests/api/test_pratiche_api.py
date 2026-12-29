@@ -236,11 +236,14 @@ class PraticheApiTests(JwtMockedApiTest):
     def test_post_assegnazione_pratica_ok(self, mock_assegna, _auth):
         response = self.client.post(
             "/api/v1/pratiche/1/assegnazione/",
-            data=json.dumps({"risorsa_umana_id": 10}),
+            data=json.dumps({"risorsa_umana_id": None}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
-        mock_assegna.assert_called_once()
+        mock_assegna.assert_called_once_with(
+            1, risorsa_umana_id=None, unita_organizzativa_id=None,
+            set_risorsa=True, set_unita=False,
+        )
 
     # Scopo: Verifica GET giornale pratica con tx_id nei risultati.
     @patch(_AUTH, return_value=(Mock(), None))
