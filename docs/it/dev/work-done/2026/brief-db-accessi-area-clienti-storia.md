@@ -144,7 +144,7 @@
 > sta in [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md). Un brief solo per decisione di Tid
 > (2026-11-25).
 > **Brief vicini verificati:** i tre dell'origine, che rimandano qui per il lavoro DB;
-> [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) §3.6 (la registrazione da sé: il giro
+> [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6 (la registrazione da sé: il giro
 > dell'iscrizione la costruisce qui); [sviluppo-portale-shop](sviluppo-portale-shop.md) §1.4 e §3.2 (superati
 > dall'analisi, si marcano al giro dell'iscrizione).
 > **Guide verificate:** gli esiti di partenza al §3.3; la Fase 1 li completa.
@@ -4460,7 +4460,7 @@ token sono coperte dai loro indici parziali (§8.7: predicato `IS NOT NULL` sull
 
 ### 5.6 L'iscrizione da sé — l'azienda e l'utility del cliente nuovo (proposta del 2026-11-28)
 
-Il punto aperto in [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) §3.6 («quale
+Il punto aperto in [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6 («quale
 emittente riceve il cliente iscritto da sé, quando ce n'è più d'uno») e, scoperto leggendo il verbo, il secondo
 che gli sta attaccato: **con quale utility** nasce il suo billing account. Letto sulla doc auto-generata
 (`fn_crea_cliente`, `fn_crea_billing_account`) e sulla nota

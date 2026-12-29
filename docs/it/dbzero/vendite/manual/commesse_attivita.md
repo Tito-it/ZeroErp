@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.commesse_attivita`
 
-> **Ultimo aggiornamento**: 12 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -173,7 +173,7 @@ natura e'** ciascuna. E' il compito di `tipo_movimento`:
 | `RETTIFICA` | `vendite.fn_accredita_riga_reso`                   | la quota accreditata di un reso: quantita' **negativa** sul segmento della spedizione, e il documento nasce dal giro di fatturazione normale |
 
 **Perche' e' portante.** Il contatore della fatturazione (`tenuti − fatturati`) somma le
-quantita' delle sole righe `NORMALE`: e' cosi' che una voce di valore caricata a mano non
+quantita' delle righe `NORMALE` e delle `RETTIFICA`, negative, e lascia fuori gli `ONERE`: e' cosi' che una voce di valore caricata a mano non
 finisce per errore nel conto della merce. Il registro viaggia fino ad
 [`attivita_fatturabili`](/dbzero/vendite/tabelle/attivita_fatturabili), propagato 1:1
 dall'emissione come le 8 colonne dello snapshot pricing — il contatore misura li' e non deve

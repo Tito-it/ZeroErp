@@ -77,7 +77,7 @@ corretto sulla RLS.
 > **Brief vicini verificati:**
 > [brief-db-revisione-anagrafiche](brief-db-revisione-anagrafiche.md) §25.4: da lì vengono le voci. Quel brief è chiuso dal
 > 2026-12-04: PSP, vettori, fornitori, gestore e il guard di ruolo doppio (§25.1, compreso quello di `resellers`) sono fatti.
-> [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md), tabella del debito RLS: se `resellers_billing_account`
+> [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md), tabella del debito RLS: se `resellers_billing_account`
 > debba avere un perimetro per emittente era una domanda di modello aperta. Qui si chiude da sola: la tabella si ritira
 > (D-R-3) e il reseller sta sul billing account, che il perimetro ce l'ha. Nessun altro brief aperto nomina il reseller.
 > **Guide verificate** (`scripts/guide_coinvolte.py --oggetti`, 6 oggetti, 2026-11-27; rilanciato il 2026-12-16, stessi esiti):
@@ -265,7 +265,7 @@ Si ritira la tabella `resellers_billing_account`. Che cosa garantiva: quasi nien
 | seed `dbops/rls_perimetro_debito.csv` | la riga del legame si toglie |
 | `anagrafiche.vw_soggetti_ruoli_stato` | si adegua: per i reseller ha `NULL::date` al posto di `obsoleto_dal`, e un reseller ritirato resterebbe «utilizzabile» |
 | `dbops.rls_perimetro_debito`, la riga sul DB | togliere la riga dal CSV non la cancella: serve il changeSet di `DELETE` (precedente `20261210-59`) |
-| [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md), tabella del debito RLS e nota sotto | nomina la tabella due volte: si toglie |
+| [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md), tabella del debito RLS e nota sotto | nomina la tabella due volte: si toglie |
 | backend | nessun lettore; `E_RESELLER_DISATTIVAZIONE_BLOCCATA` sta nei due file dei codici d'errore, da riallineare: il codice si ritira |
 
 Nessuna vista e nessuna FK poggia sulla tabella. Fatto datato: il 2026-12-16 la tabella, `resellers` e il reseller
@@ -399,7 +399,7 @@ dal vivo, che li scioglie), ri-ancorati. Poi tutti verdi: `comment_al_presente`,
   `fn_build_fattura_key` (vendite); nuove `fn_crea_reseller`, `fn_assegna_reseller_billing_account`,
   `fn_guard_albero_ba_reseller`, `fn_check_ba_reseller_modificabile`; cancellate `resellers_billing_account` e
   `trgfn_resellers_guard_attivo`.
-* Le quattro guide della testata, con gli esiti; [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md)
+* Le quattro guide della testata, con gli esiti; [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md)
   (la tabella esce dal debito RLS); `PROJECT_CONTEXT.md`.
 * Il presidio `dbops/test-immutabilita-parla-per-prima-v1` ha il guard `a05` nel suo elenco chiuso; il commento di
   `vendite/test-vw-dash-competenza-gruppi-cliente-v1` non nomina più la tabella.

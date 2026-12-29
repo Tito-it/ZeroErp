@@ -450,8 +450,8 @@ ricopia; la copia non si ferma).
 
 Il clone retroattivo non modifica le fatturazioni gia` emesse nel periodo:
 queste continuano a basarsi sullo snapshot in `commesse_attivita` /
-`attivita_fatturabili`. Per correggerle e` necessaria una rettifica DB-L4
-(dominio separato, vedi `dev/work-in-progress/sviluppo-rettifiche.md`).
+`attivita_fatturabili`. La correzione del prezzo di una fattura gia` inviata
+non e` ancora costruita (vedi `dev/work-in-progress/sviluppo-rettifiche.md`).
 
 #### Errori tipici
 

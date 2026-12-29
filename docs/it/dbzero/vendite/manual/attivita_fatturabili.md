@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.attivita_fatturabili`
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -219,17 +219,18 @@ tabella non porta la versione: conta quella della riga di listino. Lo tiene
 
 ---
 
-### Registro della riga: `tipo_movimento` (17-07-2026)
+### Registro della riga: `tipo_movimento`
 
 Insieme alle 8 colonne dello snapshot pricing, l'emissione propaga 1:1 anche
 `tipo_movimento` — il **registro** della riga: `NORMALE` (merce/servizio che rispecchia il
 documento d'origine), `ONERE` (voce di valore caricata dalla porta dedicata, quantita' 1
-fissa), `RETTIFICA` (riservato ai conguagli futuri). CHECK sul dominio, come per
+fissa), `RETTIFICA` (la quota accreditata di un reso, a quantita' negativa). CHECK sul dominio, come per
 `origine_prezzo`.
 
 Serve qui, e non solo sulla commessa, perche' **il conto della merce si fa su questa
 tabella**: il contatore della fatturazione (`tenuti − fatturati`) somma le quantita' delle
-sole righe `NORMALE`, e l'esistenza stessa della riga di attivita' fatturabile e' la prova
+righe `NORMALE` e delle `RETTIFICA`, che sono negative e quindi le riducono; gli `ONERE` restano
+fuori. E l'esistenza stessa della riga di attivita' fatturabile e' la prova
 che quella merce e' stata emessa. Se il registro vivesse solo sulla commessa, il contatore
 dovrebbe risalire la catena per sapere se sta guardando merce o un onere.
 

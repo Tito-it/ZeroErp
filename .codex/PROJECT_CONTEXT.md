@@ -178,7 +178,7 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
   e 3-bis, Parte III il ritiro e le causali), e due voci del registro dei residui (la merce in viaggio, la merce
   presso terzi).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
-  (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
+  (la mappa di tutti i documenti, ordini, ricezione, RFQ, portale fornitore). Si parte dalle tabelle:
   `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); poi il building
   block delle azioni dei documenti, con le otto funzioni di vendita (§8-bis); le funzioni d'acquisto in un secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
@@ -228,7 +228,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
   (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
   Restano il collaudo a video, la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al
-  privato, senza brief, e la doc manuale del DB ancora sulle due vesti (§5.2). Il negozio ne è uscito: voce qui sotto.
+  privato, senza brief, la doc manuale del DB ancora sulle due vesti (§5.2) e, passate qui il 2026-12-29 da
+  `sviluppo-multi-face-da-completare` (archiviato), le fatture nell'area clienti e i residui degli accessi (§11). Il negozio ne è uscito: voce qui sotto.
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
@@ -265,6 +266,11 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   pratiche si riprende (Tid, 2026-12-28; il perimetro emittente lato Python è chiuso), e viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
   (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
+- 📝 **Le rettifiche di prezzo: correggere il prezzo di una fattura già inviata** (`work-in-progress/sviluppo-rettifiche.md`):
+  oggi una nota di credito nasce solo da un reso o dallo storno di un canone. Per ora nessuna correzione automatica; servono
+  sia i due documenti sia il documento unico (Tid, 2026-12-29). Non iniziato: aspetta le domande del §5 e il via.
+- 📝 **Le viste nominate delle liste, poi la condivisione** (`work-in-progress/sviluppo-personalizzazioni-liste_def.md`): una
+  vista ricorda anche i filtri, solo per le liste (Tid, 2026-12-29). Sviluppo futuro, non iniziato: aspetta che Tid lo riapra.
 - 📝 **I pgTAP si costruiscono i dati** (`work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`, Tid 2026-12-29): sedici test riscritti; restano 22 file
   che su un database vuoto saltano 55 controlli, e qualche salto nascosto. A gruppi, riparte Tid quando vuole.
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da

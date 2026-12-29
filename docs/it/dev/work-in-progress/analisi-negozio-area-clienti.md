@@ -98,8 +98,8 @@ un cliente che aspetta; il lotto DB della fase 1 può partire durante il collaud
 >
 > - [analisi-modello-area-clienti](analisi-modello-area-clienti.md): la madre. Tiene gli accessi e la seconda
 >   metà di D-M6; del negozio non tiene più niente, e rimanda qui;
-> - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): le API di dominio del portale e la
->   RLS del fornitore restano lì; per il negozio (§2.4, §3.1, §4) rimanda qui;
+> - [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md): archiviato il 2026-12-29. Per il
+>   negozio rimandava già qui; le fatture del cliente sono in [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11;
 > - [sviluppo-listini-da-flussi](sviluppo-listini-da-flussi.md), [listini-fornitori](listini-fornitori.md),
 >   [integrazione-con-sistemi-esterni](integrazione-con-sistemi-esterni.md): tre analisi di aprile sull'import da
 >   file esterni, nessuna costruita. Toccano D-N5 e l'import: l'esito di ciascuna e le due decisioni che ne
@@ -174,7 +174,7 @@ Che cosa revocano o completano:
 - D-N1 chiude la prima metà di **D-M6**, che sta in
   [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §7. La seconda (a che cosa si lega la ricevuta) resta aperta: le ricevute
   sono fuori dal perimetro del pilota.
-- D-N2 chiude la 3.1 di [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3 nella parte
+- D-N2 chiude la 3.1 di [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md) §3 nella parte
   sul catalogo. Il nome `vendibile_shop` che quel documento usa non esiste nel database né nel codice.
 - D-N6 **estende** la regola del [soggetto da verificare](../../dbzero/anagrafiche/_soggetto-da-verificare.md),
   che oggi dice «l'ordine si accetta, si ferma solo il documento fiscale»: si aggiunge l'uscita della merce.

@@ -1178,7 +1178,9 @@ riaccenderle.
 
 Le API di dominio del portale e del negozio (catalogo, ordini, checkout) non sono ancora
 scritte. Vedi [architettura multi-face auth](/guide/architettura-multi-face-auth) e il lavoro
-aperto in `work-in-progress/sviluppo-multi-face-da-completare.md`.
+aperto in `work-in-progress/`: `brief-negozio-area-clienti.md` (il negozio),
+`analisi-modello-area-clienti.md` §11 (le fatture del cliente),
+`analisi-simmetria-acquisti-vendite.md` §11-bis (il fornitore).
 
 ### Endpoint attivi
 

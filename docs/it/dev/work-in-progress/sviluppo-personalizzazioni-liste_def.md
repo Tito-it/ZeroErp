@@ -1,133 +1,112 @@
-# Personalizzazioni liste — viste nominate e condivisione (rimandate)
+# Personalizzazioni liste — viste nominate e condivisione (sviluppo futuro)
 
-## ⏭️ Chi riparte — aggiornato al 2026-11-25
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: nessuno.** DEF-3 e DEF-4 sono **rimandate** per decisione di Tid
-(2026-11-25): sviluppo futuro, non iniziato. Il documento resta qui come sede
-delle decisioni da prendere quando si riapre il tema.
+**Riparte: nessuno, finché Tid non riapre il tema.** DEF-3 e DEF-4 sono sviluppo futuro, non iniziato (Tid,
+2026-11-25). Il 2026-12-29 Tid ha deciso che cos'è una vista nominata: **ricorda anche i filtri** (D-1).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
-| 1 | Tid | Decidere se le viste nominate valgono anche per le dashboard, **prima** di aprire DEF-3 | §«Le dashboard configurabili» | — |
-| 2 | Tid | Le decisioni operative di DEF-3 | §DEF-3 | la riapertura del tema |
-| 3 | Team DB, poi BE/FE | DEF-3: migration, endpoint, selettore | §DEF-3 | le decisioni del passo 2 |
-| 4 | Tid, poi i team | DEF-4: scope, modifica, autore che lascia il reparto | §DEF-4 | DEF-3 fatto |
+| 1 | ✅ Tid | Che cosa ricorda una vista, dashboard, preset alternativi: D-1 … D-4 (2026-12-29) | §1 | — |
+| 2 | Tid | Il via, e le domande operative di DEF-3 | §3.3 | la riapertura del tema |
+| 3 | sessione DB, poi team BE/FE | DEF-3, le viste nominate | §3 | 2 |
+| 4 | Tid, poi i team | DEF-4, la condivisione | §4 | DEF-3 fatto |
 
-**Decisioni aperte di Tid**: quelle elencate in DEF-3, DEF-4 e nella sezione
-dashboard. **Da committare**: niente di codice; solo questa revisione del
-documento.
+**Decisioni aperte di Tid**: le domande operative del §3.3 e del §4, da prendere alla riapertura.
+**Da committare**: questa revisione, la riga in `PROJECT_CONTEXT.md` e la nota corretta in
+`api_ui_admin_personalizzazioni.md`.
 
----
-
-> **Cosa c'è qui.** Le sole voci della roadmap DEF **non realizzate**. Tutto ciò
-> che è atterrato — DEF-1, DEF-2, DEF-5b, DEF-6, DEF-8, DEF-10 — e la chiusura di
-> DEF-7 («non necessaria», 2026-08-22) vivono nel
-> [consuntivo in work-done](../work-done/2026/consuntivo-personalizzazioni-liste-def.md),
-> con le convenzioni da rispettare per ogni lista nuova. Lo stato del roll-out
-> delle liste su `<ListaConfigurabile>` si legge da `frontend/scripts/datatable.baseline.json`; la sua storia sta
-> nell'[archivio del piano PrimeVue 5](../work-done/2026/piano-migrazione-primevue-5-storia.md) §8-bis.
-> **Piano madre**: [sviluppo-personalizzazioni-liste.md](../work-done/2026/sviluppo-personalizzazioni-liste.md) (Blocchi A..F).
+> **Che cosa c'è qui.** Le sole voci della roadmap DEF non realizzate. Ciò che è fatto sta nel
+> [consuntivo](../work-done/2026/consuntivo-personalizzazioni-liste-def.md); il piano madre è
+> [sviluppo-personalizzazioni-liste](../work-done/2026/sviluppo-personalizzazioni-liste.md).
+>
+> **Guide verificate (2026-12-29):** [configurazione-liste](../../guide/configurazione-liste.md), coerente: il suo §12
+> dice che viste nominate e condivisione non ci sono. [configurazione-dashboard](../../guide/configurazione-dashboard.md):
+> non toccata (D-2). Alla riapertura si rilancia `scripts/guide_coinvolte.py`.
 
 ---
 
-## Stato in una tabella
+## 1. Le decisioni di Tid — 2026-12-29
 
-| # | Voce | Stato | Sforzo | Prerequisito |
-| --- | --- | --- | --- | --- |
-| DEF-3 | Viste nominate multiple per utente | ⏸️ Rimandata (Tid, 2026-11-25) | L | migration `lista_preferenza_utente` |
-| DEF-4 | Condivisione viste tra utenti | ⏸️ Rimandata (Tid, 2026-11-25) | M | DEF-3 (hard) |
-| — | Le dashboard configurabili seguono questa roadmap? | ❓ Da decidere | — | vedi ultima sezione |
+| # | Decisione |
+| --- | --- |
+| D-1 | **Una vista nominata ricorda anche i filtri**, oltre alle colonne e alle righe per pagina. È un pulsante con un nome: «Clienti morosi» mostra solo i morosi |
+| D-2 | **Solo per le liste.** Le dashboard restano fuori |
+| D-3 | **La condivisione viene dopo le viste nominate** e resta in programma: un preset non porta filtri, quindi non la sostituisce |
+| D-4 | **Un solo preset acceso per posto**, come oggi: niente preset alternativi |
 
-**Verificato il 2026-11-25** sulla doc auto-generata: `ui.lista_preferenza_utente`
-ha ancora `UNIQUE (auth_user_id, lista_id)` e nessuna colonna `nome` /
-`is_attiva`; nel BE nessun endpoint di viste, nel FE nessun selettore. DEF-3 e
-DEF-4 non sono iniziate. Lo stesso vincolo, una preferenza per utente e
-dashboard, c'è su `ui.dashboard_preferenza_utente`.
+**Il rapporto con le decisioni del 2026-11-20** ([brief-db-revisione-ui](../work-done/2026/brief-db-revisione-ui.md)):
 
----
+- **Q38 e Q39 restano valide.** La lista non ricorda da sola né i filtri né il clic sull'ordinamento, e si apre sempre
+  pulita. D-1 riguarda una scelta esplicita: i filtri tornano solo quando l'operatore sceglie la vista;
+- **Q26** rimandava qui i preset alternativi: li chiude D-4.
 
-## DEF-3 — Viste nominate multiple per utente
+## 2. Da dove si parte
 
-**Stato:** ⏸️ Rimandata · **Sforzo:** L
+Letto sulla doc auto-generata e sul codice il 2026-12-29:
 
-### Cosa serve
+- `ui.lista_preferenza_utente` ammette una riga per utente e lista. La sua `configurazione` accetta le sole chiavi
+  `colonne` e `pagina_dimensione`: il guard di forma rifiuta `filtri` e `ordinamento`;
+- nessun endpoint e nessun selettore di viste;
+- **il database non conosce i filtri di una lista.** `ui.lista_colonna.filtrabile` dice se una colonna si può filtrare, ma
+  i filtri di una schermata li dichiara la schermata, e non coincidono per forza con le colonne;
+- il frontend ha già una forma comune dei filtri: `useContrattoFiltriLista` e `<FiltriLista>`.
 
-Oggi `lista_preferenza_utente` ha `UNIQUE (auth_user_id, lista_id)` → una sola
-preferenza per lista. Si vogliono viste nominate («Clienti morosi», «Clienti
-TOP», «Vista rapida») con switch rapido.
+## 3. DEF-3 — Le viste nominate
 
-### Decisioni operative aperte
+**Stato:** futuro, non iniziato · **Sforzo:** L
 
-1. **Schema**: aggiungere `nome VARCHAR(80)` + `is_attiva BOOLEAN`. Sostituire
-   l'UNIQUE con `(auth_user_id, lista_id, nome)` più un UNIQUE parziale su
-   `is_attiva = TRUE` per coppia `(auth_user_id, lista_id)`. Backfill dei dati
-   esistenti: `nome='Default'`, `is_attiva=true`.
-2. **Limite viste**: tetto rigido (es. 10 per lista per utente) o avviso morbido?
-3. **UX**: selettore viste `<Select>` in toolbar accanto a «Personalizza»?
-   «Salva come…» con copia profonda?
-4. **Rapporto con i preset**: un preset è già una vista di sistema decisa
-   dall'amministratore; la vista nominata è dell'utente. Da chiarire come
-   convivono nel selettore (i preset come viste di partenza? elencati a parte?).
+### 3.1 Che cosa fa
 
-### Architettura
+L'operatore imposta filtri e colonne, sceglie «Salva come vista» e dà un nome. Da lì la ritrova in un selettore accanto a
+«Personalizza». Aprire la lista non applica nessuna vista.
 
-- **DB**: migration su `lista_preferenza_utente` (colonne + UNIQUE + backfill).
-  Brief al team DB non banale.
-- **BE**: endpoint `GET/POST/PUT/DELETE /api/v1/ui/liste/{codice}/preferenze[/{id}]`;
-  l'endpoint config attuale servirebbe la vista attiva.
-- **FE**: selettore in toolbar (probabile BB nuovo `ListaViewSelect.vue`) +
-  drawer «Salva come…».
+⚠️ **Il nome.** La guida [configurazione-iniziale-e-aggiornamenti](../../guide/configurazione-iniziale-e-aggiornamenti.md)
+chiama «viste salvate» i preset. Quelle dell'operatore si chiamano **viste nominate**, e quando nascono il testo della
+guida va distinto.
 
-Non siamo in produzione: la migration su una tabella di preferenze non ha un
-vincolo di compatibilità da rispettare, e il backfill a `nome='Default'` copre
-ogni riga esistente.
+### 3.2 La forma proposta, da confermare alla riapertura
 
----
+- **DB**: una tabella **nuova** per le viste (utente, lista, nome, configurazione). La preferenza di oggi resta com'è: vale
+  da sola all'apertura, la vista solo su richiesta. ⚠️ Sostituisce il disegno precedente, che metteva `nome` e `is_attiva`
+  sulla tabella delle preferenze: con D-1 e Q38 non c'è una vista attiva all'apertura;
+- **DB**: la forma dei filtri si controlla alla scrittura, come già si fa per le colonne. Prima serve decidere dove si
+  dichiarano i filtri validi di una lista (§3.3, domanda 1);
+- **BE**: elenco, creazione, modifica e cancellazione delle viste, sotto `/api/v1/ui/liste/<codice>/`;
+- **FE**: il selettore e «Salva come vista», come building block della lista configurabile, sul contratto dei filtri che c'è.
 
-## DEF-4 — Condivisione viste tra utenti
+### 3.3 Le domande operative
 
-**Stato:** ⏸️ Rimandata · **Sforzo:** M · **Prerequisito hard:** DEF-3
+1. **Dove si dichiarano i filtri validi di una lista?** Un catalogo nel database, o una dichiarazione della schermata che
+   il database riceve? È la parte più costosa.
+2. **Le date**: «questo mese» resta «questo mese», o si salvano le due date del giorno in cui la vista è nata?
+3. **Un valore che non c'è più**, o che l'operatore non vede più (uno stato ritirato, un'utility di un'altra azienda): la
+   vista si apre senza quel filtro e lo dice, o non si apre? ⛔ Ignorarlo in silenzio mostrerebbe più righe di quelle che il
+   nome promette.
+4. **La ricerca libera e l'ordinamento** fanno parte della vista?
+5. **Quante viste** per lista e per operatore?
 
-### Cosa serve
+## 4. DEF-4 — La condivisione
 
-Un responsabile crea una vista e la condivide col reparto; i colleghi possono
-adottarla (copia personale modificabile).
+**Stato:** futuro, non iniziato · **Sforzo:** M · **Prerequisito:** DEF-3
 
-### Decisioni operative aperte
+Un responsabile crea una vista e la mette a disposizione dei colleghi. Per dare **le colonne** a un gruppo c'è già il preset
+di ruolo, che vale anche per il profilo di reparto, ma lo scrive chi amministra per tutti. La condivisione aggiunge i filtri,
+e la può fare chi non amministra.
 
-1. **Scope**: solo reparto (`unita_organizzativa_id`), o anche per profilo di
-   accesso, o entrambi?
-2. **Modifica della vista condivisa**: solo l'autore? anche l'amministratore del
-   reparto? Quando l'autore modifica, le copie adottate seguono o restano
-   fissate al momento dell'adozione?
-3. **Autore che lascia il reparto**: le viste condivise restano? passano a chi?
-4. **Rispetto ai preset**: che cosa porta la condivisione d'utente che un preset
-   dell'amministratore non porta già?
+⛔ Condividere una vista **non dà accesso a niente**: chi la usa vede le sole righe e colonne dei propri permessi.
 
-### Architettura
+Domande operative:
 
-- **DB**: `autore_auth_user_id`, `visibile_reparto BOOLEAN`,
-  `unita_organizzativa_id` (nullable) su `lista_preferenza_utente`.
-- **BE**: visibilità in sola lettura sulle viste pubbliche del reparto +
-  endpoint «adotta» (copia profonda).
-- **FE**: sezione «Viste condivise» nella modale + flag «Condividi col reparto»
-  al salvataggio.
+1. Con chi si condivide: il reparto, un profilo di accesso, o entrambi?
+2. Chi modifica una vista condivisa? Se l'autore la cambia, cambia per tutti o ognuno ha la sua copia?
+3. Quando l'autore lascia il reparto, la vista a chi passa?
 
 ---
 
-## Le dashboard configurabili — la domanda che questa roadmap non copre
+## 5. Registro delle revisioni
 
-Nello schema `ui` ci sono sei tabelle che nessuna voce DEF menziona:
-`widget`, `dashboard_widget`, `dashboard_definizione`, `dashboard_preset`,
-`dashboard_preset_widget`, `dashboard_preferenza_utente`.
-
-Lo stesso pattern di configurabilità — catalogo, preset di sistema, preferenza
-utente — è stato esteso alle **dashboard**. Da decidere se le voci ancora aperte
-qui sopra valgono anche di là:
-
-- una **vista nominata** (DEF-3) ha senso anche per una dashboard? E la
-  **condivisione** (DEF-4)?
-- se sì, conviene progettarle una volta sola sui due domini invece di scoprire
-  fra sei mesi che le dashboard hanno preso una strada diversa.
-
-Non è una voce di lavoro: è la domanda da porsi **prima** di aprire DEF-3.
+| Data | Che cosa |
+| --- | --- |
+| 2026-12-29 | Riletto contro codice e guide. Decise D-1 … D-4; DEF-3 ridisegnata (gli esempi erano viste di filtri, che dal 2026-11-21 la preferenza non salva più); tolta la domanda sulle dashboard, chiusa da D-2 |
+| 2026-11-25 | DEF-3 e DEF-4 rimandate da Tid |
