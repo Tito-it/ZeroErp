@@ -236,6 +236,9 @@ L'approvazione sopra soglia si tenta prima con ciò che c'è: un parametro con s
 
 ## 4-bis. Trovato scrivendo la guida: un business nuovo si ferma ai listini
 
+> ⚠️ **Superato il 2026-12-29:** i tipi di listino si configurano dalle Matrici, scheda «Utility/Tipi di listino»
+> (brief qui sotto, §6-ter). Il testo resta come origine del lavoro.
+
 Il pannello di configurazione lascia aggiungere un'utility, e la matrice dei ruoli ha la sua pagina. I **tipi di
 listino ammessi** (`config.listini_tipologie_utilities`) invece non si scrivono da nessuna pagina, e senza righe
 `vendite.trgfn_listini_guard_tipologia_utility` rifiuta ogni listino. Un'utility creata dall'interfaccia non può quindi

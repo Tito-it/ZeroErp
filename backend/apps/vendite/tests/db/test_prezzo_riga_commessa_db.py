@@ -408,10 +408,10 @@ class PrezzoRigaCommessaDbTests(TestCase):
                 # quantita' fissa con la periodicita' scelta dal contratto.
                 "CREATE TEMP TABLE _t ON COMMIT DROP AS"
                 " SELECT id FROM config.listini_tipologie WHERE codice = 'SERVIZI'",
-                "INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id)"
-                " SELECT c.utility_id, t.id FROM _c c, _t t WHERE NOT EXISTS (SELECT 1"
-                " FROM config.listini_tipologie_utilities x WHERE x.utility_id = c.utility_id"
-                " AND x.tipologia_id = t.id)",
+                # La matrice e' in sola lettura per l'app: la coppia la ammette il
+                # builder, dal verbo del SUPER_ADMIN.
+                "SELECT dbops.fn_pgtap_imposta_tipo_listino_utility(c.utility_id, t.id)"
+                " FROM _c c, _t t",
                 "CREATE TEMP TABLE _lc ON COMMIT DROP AS WITH l AS ("
                 " INSERT INTO vendite.listini (codice, descrizione, utility_id, tipologia_id,"
                 " emittente_soggetto_ruolo_id)"

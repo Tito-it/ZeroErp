@@ -139,9 +139,12 @@ Un mobilificio vuole listini e registri suoi. Nell'ordine:
 | --- | --- | --- | --- |
 | 1 | La riga dell'utility: codice, descrizione, e se chiede il contatore | Pannello di configurazione | Il business non esiste |
 | 2 | I ruoli ammessi: almeno l'azienda che emette e il cliente | Matrice Utilities/Ruoli | Nessuno può trattarlo |
-| 3 | I tipi di listino ammessi, per esempio prodotti e servizi | ⚠️ Nessuna pagina: lo fa chi sviluppa | Non si può creare un listino |
+| 3 | I tipi di listino ammessi, per esempio prodotti e servizi | Matrice Utility/Tipi di listino, dal super admin | Non si può creare un listino |
 | 4 | Il business acceso sull'azienda | Scheda dell'emittente, dal super admin | Non si può creare un conto cliente |
 | 5 | Listini, registri e passi della fatturazione suoi | Solo dove servono diversi | Registri e passi usano quelli comuni; senza listino il programma non ha un prezzo da proporre |
+
+Un tipo di listino del passo 3 si può anche spegnere. I listini di quel tipo che ci sono restano e danno ancora i
+prezzi, ma non se ne creano di nuovi, e gli articoli di quel tipo non entrano più in offerte e contratti nuovi.
 
 ⛔ Un business acceso su un'azienda **non si spegne**. Se è stato un errore si cancella, ma solo finché nessun conto e
 nessun documento lo usano.
@@ -161,7 +164,6 @@ La domanda è: **quel business ha solo valori diversi, o ha regole diverse?**
 * **I moduli verticali sono da costruire.** I consumi di gas, energia e acqua si possono portare in fatturazione solo
   come riga unica: la scomposizione in materia, trasporto, oneri e imposte non c'è.
 * **L'articolo non ha varianti** come taglia, colore o finitura.
-* **I tipi di listino di un business** (passo 3) non si configurano dall'interfaccia.
 * **I workflow delle pratiche** si distinguono per azienda e tipo di pratica, non per business.
 
 ## Le parole da non confondere

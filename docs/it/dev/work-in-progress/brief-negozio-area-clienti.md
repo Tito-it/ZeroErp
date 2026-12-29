@@ -2,6 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
+**Riparte: la sessione DB, col giro DB 1 (riga 3).** Tid ha dato il via il 2026-12-29, insieme a D-S1 e D-S2 (§5.1) e
+all'approvazione degli schermi. A Tid resta la prova della base su un telefono vero (riga 2), che non ferma il DB. Le sei
+proposte del §7 sono approvate (Tid, 2026-12-27). La base del frontend è costruita e rivista (2026-12-29).
 **Riparte: Tid, col via al giro DB 1 (riga 1) e con la prova della base su un telefono vero (riga 2).** Le tre decisioni
 Q-7 … Q-9 sono prese (Tid, 2026-12-29, §7.1). Intanto il team BE/FE può disegnare gli schermi mancanti (riga 2-bis), che non aspettano il DB. Le
 sei proposte del §7 sono approvate (Tid, 2026-12-27). La base del frontend è costruita e rivista (2026-12-29). L'analisi
@@ -16,8 +19,8 @@ passi; il giro DB 1 non ha ancora il via.
 | 0-quater | ✅ Tid | Le decisioni Q-7 … Q-9, nate dall'analisi critica, e le sue correzioni al piano: approvate (2026-12-29) | §7.1, §11 | — |
 | 1 | Tid | Il via al giro DB 1 (quello alla base del frontend è del 2026-12-29) | — | — |
 | 2 | Tid | La base dell'area clienti è costruita (2026-12-29): manca la prova del vetro su un telefono economico (D-FE-6) | §5.1 | — |
-| 2-bis | team BE/FE | Il disegno degli schermi che la bozza non ha, sulle risposte del §4. È un disegno: rotte e codice restano alla riga 5 | §5.1 | — |
-| 3 | sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo | §3 | 1 |
+| 2-bis | ✅ Tid | I nove schermi approvati, D-S1 e D-S2 decise (2026-12-29). Le fatture sono un lavoro a parte, in [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 | §5.1 | — |
+| 3 | sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo. Con le richieste del §9, già note | §3, §9 | — |
 | 4 | Tid | `/verifica-db`, l'apply, i pgTAP, la doc rigenerata | §3 | 3 |
 | 5 | team BE/FE | Giro BE/FE 1: tutte le rotte e gli schermi della vendita | §5 | 2, 2-bis, 4 |
 | 6 | sessione DB | Giro DB 2: import, codici esterni, esportazione. Va in parallelo alla riga 5 | §6 | 4, 6-bis |
@@ -29,9 +32,9 @@ passi; il giro DB 1 non ha ancora il via.
 | 9-bis | Tid | Il collaudo a video dell'import e dell'esportazione | §8 | 8-bis |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9, 9-bis |
 
-**Decisioni aperte di Tid:** nessuna. Manca il via al giro DB 1, e per il giro DB 2 un file vero del gestionale di origine
-(riga 6-bis).
-**Da committare:** questo brief, con l'analisi critica del 2026-12-29.
+**Decisioni aperte di Tid:** nessuna. Per il giro DB 2 manca un file vero del gestionale di origine.
+**Da committare:** le decisioni del 2026-12-29, in questo brief, in quello dell'interfaccia, in
+`analisi-modello-area-clienti` e in PROJECT_CONTEXT.
 
 > **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-29
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
@@ -307,7 +310,7 @@ prezzo**.
 
 | Funzione | Che cosa fa |
 | --- | --- |
-| `shop.fn_carrello_metti(p_cliente_id, p_articolo_id, p_uom_id, p_quantita)` | aggiunge o cambia la riga; crea il carrello se non c'è. Quantità zero: la toglie |
+| `shop.fn_carrello_metti(p_cliente_id, p_articolo_id, p_uom_id, p_quantita)` | aggiunge o cambia la riga; crea il carrello se non c'è. Quantità zero: la toglie. Dopo la richiesta del prezzo la quantità non cambia più: la riga si può solo togliere (D-S1) |
 | `shop.fn_carrello_consegna(p_cliente_id, p_indirizzo_id)` | sceglie l'indirizzo |
 | `shop.fn_carrello_chiedi_prezzo(p_cliente_id, p_riga_id)` | la riga passa in attesa |
 | `shop.fn_carrello_conferma(p_cliente_id, p_carrello_id, p_versione_vista, p_totale_visto)` | fa nascere l'ordine confermato e ne rende id e numero |
@@ -346,8 +349,18 @@ di riga dal DB.
 la scelta del soggetto nella grafica nuova.
 
 - [x] La base dell'area clienti (2026-12-29): che cosa c'è e che cosa manca è nel brief dell'interfaccia, §4 fase 1
-- [ ] Il disegno degli schermi che la bozza non ha, sulle risposte del §4: scelta del cliente, stati della riga del
-  carrello, ordine confermato, i miei ordini, stati vuoti
+- [x] Il disegno degli schermi che la bozza non ha, sulle risposte del §4 (2026-12-29, approvato da Tid): scelta del cliente,
+  stati della riga del carrello, prezzo cambiato alla conferma, ordine confermato, i miei ordini col dettaglio, carrello
+  vuoto, ricerca senza risultati, nessuna fornitura col negozio. Sono nella
+  [bozza a video](https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM), copia in
+  [allegati/negozio-bozza-interfaccia](allegati/negozio-bozza-interfaccia/README.md)
+
+**Le domande nate dal disegno, decise da Tid il 2026-12-29 come proposte:**
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| D-S1 | Chiesto il prezzo, la quantità della riga si può ancora cambiare? | No: l'operatore risponde per **quella** quantità, e un prezzo dato per mille pezzi non deve valere per uno. Per cambiarla si toglie la riga e si richiede. Disegnato così; il blocco lo fa il DB in `fn_carrello_metti` |
+| D-S2 | «I miei ordini» mostra anche gli ordini scritti da un operatore? | Sì, tutti quelli del cliente, tranne le bozze: una bozza non è ancora un ordine per lui |
 
 ### 5.2 Dopo il giro DB 1
 
@@ -433,6 +446,8 @@ dell'import alla riga 8-bis.
 
 | # | Che cosa | Dove è nata | Esito |
 | --- | --- | --- | --- |
+| R-1 | **Il §4.1 non ha le letture di «I miei ordini»**. Servono l'elenco paginato, dal più recente, su tutti i clienti del soggetto, cessati compresi (Q-2): numero, data, stato, cliente, totale con IVA. E il dettaglio: righe, consegna, riepilogo IVA. `fn_clienti_negozio` non basta a dare i clienti, perché i cessati non li rende. Ci sono anche gli ordini scritti da un operatore, mai le bozze (D-S2) | Disegno, 2026-12-29 | aperta: entra nel giro DB 1 |
+| R-2 | `fn_carrello`: ogni riga rende anche quando il prezzo è stato chiesto e quando scade la risposta. Le colonne sono al §3.3, il §4.1 non le nomina | Disegno, 2026-12-29 | aperta: entra nel giro DB 1 |
 
 ## 10. La revisione dello schema `shop` com'è oggi — 2026-12-28
 

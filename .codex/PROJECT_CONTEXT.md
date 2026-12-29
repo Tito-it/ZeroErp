@@ -240,8 +240,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   carrello). Dal riscontro col brief dell'interfaccia (`work-in-progress/brief-fe-negozio-interfaccia.md`; §10)
   D-N14 … D-N17 (le categorie del negozio, più d'una per articolo). Il piano è
   `work-in-progress/brief-negozio-area-clienti.md`: due giri DB e due BE/FE invece di sei lotti. Le
-  decisioni Q-1 … Q-6 sono prese. La base del frontend è costruita (2026-12-29); riparte Tid, col via al giro DB 1
-  e la prova del vetro su un telefono.
+  decisioni Q-1 … Q-6 sono prese. La base del frontend è costruita e gli schermi sono approvati
+  (2026-12-29); riparte la sessione DB col giro DB 1, via dato da Tid. A Tid resta la prova del vetro su un telefono.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
@@ -275,7 +275,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   primo modulo: P-1, il business fatto di caratteristiche, che cambierebbe Q-1, e P-6, il modulo dichiara quali vesti lo vedono.
 - 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
   (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
-  avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato, pgTAP verdi e committato il 2026-12-29: dopo il push riparte il BE/FE con P3 (§6, §6-bis).
+  avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato e committato; giro BE/FE scritto lo stesso giorno (§6-ter), la scheda «Utility/Tipi di listino» delle Matrici: restano il collaudo a video e una richiesta al team DB (DB-8, il guard dei listini), che non blocca.
 - 📝 **Una riga aggiunta dal pannello non deve essere riscritta da un aggiornamento** [DB]
   (`work-in-progress/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`, 2026-12-29): su sedici tabelle del pannello il seed
   cerca la riga per `id`, e può riscrivere senza errore una riga creata dall'azienda (classe A). Deciso (Tid): numeri riservati al programma (sotto 100.000) per **ogni tabella il cui CSV di seed porta l'`id`**, elencate nel registro `dbops.seed_tabelle_per_id`. Giro DB, changeSet `20261228-15` … `-19`, applicato, pgTAP verdi e committato il 2026-12-29. Resta R-1, la domanda al team BE/FE sui codici e gli `id` fissi (§5-bis), che non blocca.

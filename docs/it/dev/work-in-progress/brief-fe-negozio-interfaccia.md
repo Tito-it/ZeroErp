@@ -17,8 +17,9 @@ su un telefono.
 | 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 3; il giro DB 1. La scelta del documento: D-M6 |
 | 7 | chi chiude | Standard FE e catalogo BB aggiornati, collaudo a video, archiviazione | §4 | 3 … 6 |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** niente.
+**Decisioni aperte di Tid:** nessuna. Il 2026-12-29 Tid ha approvato i tredici schermi nuovi e deciso D-S1 e D-S2
+([piano](brief-negozio-area-clienti.md) §5.1) e D-S3 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1).
+**Da committare:** le decisioni del 2026-12-29.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-27, su richiesta di Tid.
 > **A chi:** Tid; il team BE/FE; la sessione DB per il §5.1.
@@ -78,7 +79,7 @@ su un telefono.
 
 | Larghezza | Navigazione | Categorie |
 | --- | --- | --- |
-| sotto `BREAKPOINTS.MOBILE` e tablet | barra in basso a quattro voci: Catalogo, Ordini, Carrello, Profilo | pillole che scorrono in orizzontale |
+| sotto `BREAKPOINTS.MOBILE` e tablet | barra in basso a cinque voci: Catalogo, Ordini, Carrello, Fatture, Profilo. «Fatture» è chiesta da Tid il 2026-12-29; nel codice entra con le sue pagine | pillole che scorrono in orizzontale |
 | da `BREAKPOINTS.TABLET` in su | le stesse voci nella barra in alto | colonna a sinistra |
 
 Il menu laterale dell'operatore qui non c'è: il cliente ha poche destinazioni, e il carrello resta sempre a
@@ -111,15 +112,16 @@ clienti diversi.
 
 | Schermo | Bozza | Che cosa mostra |
 | --- | --- | --- |
-| Scelta del soggetto e del cliente | da disegnare | i due passi dell'ingresso (§2.2) |
+| Scelta del soggetto e del cliente | soggetto costruito (`SceltaVeste`); cliente disegnato (2026-12-29) | i due passi dell'ingresso (§2.2) |
 | Catalogo | disegnato (telefono e largo) | ricerca, categorie, griglia: immagine, codice, nome, prezzo, «+». Senza prezzo: «Chiedi il prezzo» (D-N3) |
 | Scheda articolo | disegnato | immagini, «Il tuo prezzo», quantità, descrizione, barra d'acquisto fissa |
-| Carrello | disegnato, da completare | righe con quantità, consegna scelta fra gli indirizzi che il cliente ha già (D-N16), riepilogo, «Conferma ordine» con la nota di D-N4. Mancano nella bozza gli stati della riga di D-N13: in attesa del prezzo, prezzo ricevuto con la scadenza, prezzo scaduto. Con una riga in attesa o scaduta non si conferma |
-| Ordine confermato | da disegnare | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
-| I miei ordini | da disegnare | elenco e dettaglio in sola lettura |
+| Carrello | disegnato; gli stati della riga il 2026-12-29 | righe con quantità, consegna scelta fra gli indirizzi che il cliente ha già (D-N16), riepilogo, «Conferma ordine» con la nota di D-N4. Gli stati della riga di D-N13: in attesa del prezzo, prezzo ricevuto con la scadenza, prezzo scaduto. Con una riga in attesa o scaduta non si conferma |
+| Ordine confermato | disegnato (2026-12-29) | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
+| I miei ordini | disegnato, elenco e dettaglio (2026-12-29) | elenco e dettaglio in sola lettura |
 | Profilo | da disegnare | esiste `ProfileView`: va portata nel layout nuovo |
-| Richiesta del prezzo | da disegnare | aspetta la fase 5 del negozio |
-| Stati vuoti ed errori | da disegnare | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
+| Fatture, dettaglio, da pagare | disegnato e approvato (2026-12-29) | [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 |
+| Richiesta del prezzo | negli stati della riga del carrello | aspetta la fase 5 del negozio |
+| Stati vuoti ed errori | disegnato (2026-12-29) | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
 
 **Le pagine dell'operatore**, che la bozza non ha. Stanno nell'ERP, nel layout e con gli standard di sempre, non
 nell'area clienti:
