@@ -7,7 +7,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: Tid, col via al passo 1 (§5). Le decisioni sono prese, nessuno sviluppo è iniziato.**
+**Riparte: Tid, con le proposte del §4-ter (P-6 prima del primo modulo) e col via. Q-1 è riscritta (§4) dopo le
+decisioni della rilettura critica e dell'approfondimento, tutte prese il 2026-12-29. Nessuno sviluppo è iniziato.**
 
 ⭐ **2026-12-29, le decisioni di Tid.** D-ME-1, D-ME-2 e D-ME-3 sono prese come raccomandate. In più **D-ME-4**:
 un modulo è la **versione di ZeroErp per un tipo di business**, e il tipo di business è l'**utility**. La prima
@@ -18,14 +19,18 @@ l'utility ha la sua guida: [tipo-di-business-utility](../../guide/tipo-di-busine
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ Tid | D-ME-1 … D-ME-4 (2026-12-29) | §4 | — |
-| 2 | Tid e sessione DB | L'approfondimento di Q-1 (il legame modulo-utility) e di Q-2 (le varianti dell'articolo): le linee sono accettate | §4 | quando riparte Tid |
-| 2-bis | Tid | Le sei proposte: quali tenere. P-1 e P-6 vanno decise **prima** del primo modulo: P-1 cambia Q-1, P-6 aggiunge una parte a ciò che il modulo dichiara | §4-ter | — |
-| 3 | sessione DB | La pagina del contratto pubblico e il suo presidio | §5, passo 1 | il via di Tid |
+| 1-bis | ✅ Tid | Q-R-2 … Q-R-5, come raccomandate (2026-12-29) | §9.1 | — |
+| 1-ter | ✅ Tid | Q-R-1: B2, il modulo dichiara per quali business vale e si accende azienda per azienda (2026-12-29) | §9.1 | — |
+| 1-quater | ✅ Tid | Q-1-a: B, un modulo si spegne, con la conferma chiesta più volte. Q-1-b: A, il modulo si controlla da sé (2026-12-29) | §9.5 | — |
+| 1-quinquies | ✅ sessione DB | Q-1 riscritta (2026-12-29) | §4 | — |
+| 2 | Tid e sessione DB | L'approfondimento di Q-2 (le varianti dell'articolo): la linea è accettata. È uno sviluppo a sé | §4 | quando riparte Tid |
+| 2-bis | Tid | Le sei proposte: quali tenere. P-6 va decisa **prima** del primo modulo: aggiunge una parte a ciò che il modulo dichiara. P-1 non è stata scelta in Q-R-1 e resta una proposta | §4-ter | — |
+| 3 | sessione DB | La regola del contratto pubblico, scritta. L'elenco e il suo presidio nascono col primo modulo (Q-R-3) | §5, passi 1 e 2 | il via di Tid |
 | 4 | sessione DB, poi BE/FE | Il posto dei moduli, col primo modulo vero | §5, passo 2 | L'approfondimento di Q-1 e la scelta del primo modulo |
 | 5 | chi chiude | Le regole decise passano in una guida, questa pagina in `work-done/` | — | 2 … 4 |
 
-**Decisioni aperte di Tid:** nessuna sulle linee; da valutare le proposte P-1 … P-6 (§4-ter).
-**Da committare:** niente.
+**Decisioni aperte di Tid:** le proposte P-1 … P-6 (§4-ter).
+**Da committare:** questo documento, con la rilettura critica del §9, e la sua riga in `.codex/PROJECT_CONTEXT.md`.
 
 ---
 
@@ -87,6 +92,9 @@ regola è presidiata per un caso solo: il registro di magazzino non nomina i suo
 ⚠️ **Il limite da conoscere.** Le migrazioni girano come `zeroerp_owner`, che possiede tutto. Il DB quindi
 **non può impedire** a un modulo di modificare un oggetto del nucleo: il contratto si presidia, non si impone.
 
+⚠️ **Precisato il 2026-12-29 (Q-R-4, §9.1):** è una scelta, non un limite. Finché i moduli li scriviamo noi basta il
+presidio; col primo modulo di terzi si studia un ruolo del database per modulo.
+
 ## 4. Le decisioni
 
 ### D-ME-4 — Il modulo segue l'utility ✅ Tid, 2026-12-29
@@ -119,17 +127,64 @@ Che cosa ne discende:
 ⚠️ La colonna «che cosa ha di suo» viene dalla conoscenza generale dei settori, non da un'analisi: la conferma chi
 quel business lo conosce.
 
-### Q-1 — Come si lega un modulo alle utility ✅ Tid, 2026-12-29: la proposta, da approfondire
+### Q-1 — Come un modulo si lega alle aziende e ai business ✅ Tid, 2026-12-29: riscritta dopo l'approfondimento
 
-Oggi la riga in `config.utilities` esiste, ma **niente la lega a un modulo**.
+> Riscritta il 2026-12-29 con le decisioni Q-R-1 (B2), Q-R-2, Q-1-a e Q-1-b. Il ragionamento e le strade scartate sono
+> nel §9.1 e nel §9.5. Nessun oggetto qui sotto esiste ancora.
 
-**Proposta:** il modulo **dichiara** le utility che serve, più d'una se occorre (le letture dei contatori valgono
-per gas, energia e acqua), in un registro del nucleo. Un'azienda vede un modulo se gestisce una di quelle
-utility: menu, rotte e punti di estensione leggono la stessa risposta. Un campo `modulo` sull'utility non basta,
-perché un'utility può volerne due.
+**Che cosa dichiara un modulo**, in un registro del nucleo che riempie col suo CSV:
 
-⚠️ La proposta P-1 (§4-ter), se accettata, **cambia questa linea**: il modulo dichiarerebbe la caratteristica che serve, non
-le utility.
+1. il suo **codice** e la sua descrizione;
+2. **per chi vale**: per tutti, oppure per un elenco di business (utility);
+3. il suo **schema**, che è anche la sua area funzionale nei permessi.
+
+**Un modulo si accende azienda per azienda.** Lo accende il super admin, come oggi accende un business. Un modulo di
+business si accende solo dove l'azienda tratta almeno uno dei suoi business. Trattare il business **non basta** ad
+avere il modulo: senza, quell'azienda lavora con la parte comune.
+
+**Le tre domande, e chi risponde.**
+
+| La domanda | La risposta |
+| --- | --- |
+| Il modulo è acceso per questa azienda? | C'è la riga azienda-modulo |
+| Questo operatore lo vede? | Il modulo è acceso **e** la sua area non è bloccata per l'operatore. Appena acceso non lo vede nessuno, finché un profilo non dà l'area: è il default prudente di ogni area |
+| Vale per questo documento? | Il modulo è acceso per l'azienda del documento **e**, se vale per alcuni business, il business del documento è fra quelli |
+
+- **Il menu** e le pagine del modulo guardano l'azienda e l'area. **Le sezioni dentro un documento e le regole**
+  guardano il documento (Q-R-2).
+- **«Per tutti» vuol dire che il modulo non guarda il business**: agisce anche su un documento senza business, come la
+  bolla senza cliente. Un modulo di business quel documento lo salta.
+- **Le risposte le dà il nucleo**, con due funzioni dell'elenco pubblico: «acceso per l'azienda?» e «vale per questo
+  documento?». Backend e frontend le leggono, non le ricalcolano.
+
+**Un modulo acceso si può spegnere** (Q-1-a). Lo spegne il super admin, e l'interfaccia chiede la **conferma più di una
+volta** (Tid, 2026-12-29): quante volte e in che forma si decide costruendo, ed è una richiesta al team BE/FE. A modulo
+spento le sue schermate e le sue regole si fermano per quell'azienda; i dati che ha scritto restano dove sono, e
+tornano se lo si riaccende. È diverso dal business, che non si spegne: il nucleo non sa se un modulo ha già dati suoi,
+quindi non può copiarne la regola.
+
+**Il modulo si controlla da sé** (Q-1-b). Le righe che un modulo aggiunge ai registri comuni (i passi della
+fatturazione, un tipo di pratica, una lista) valgono per tutta l'installazione, e il nucleo non le nasconde. Ogni pezzo
+del modulo chiede per prima cosa «sono acceso qui?»:
+
+- un **verbo** del modulo rifiuta;
+- un **passo della fatturazione** del modulo lascia fare a quello comune. Serve per due aziende con lo stesso business
+  e il modulo acceso su una sola: i passi si scelgono per business, non per azienda;
+- una **riga di solo dato** (un tipo di pratica in un elenco) si vede anche dove il modulo è spento, ma non fa niente.
+  È un difetto d'aspetto, accettato: il nucleo impara a nasconderla, registro per registro, solo dove pesa.
+
+**Che cosa si riusa**, senza inventare niente: la forma con cui un business si accende su un'azienda
+(`anagrafiche.emittenti_fiscali_utilities`), le aree funzionali coi loro livelli (`config.aree_funzionali`), la voce
+di menu che chiede un'area, il contributo che decide da sé se mostrarsi.
+
+**Che cosa resta aperto:** quali vesti del portale vedono un modulo (P-6, §4-ter). P-1, il business fatto di
+caratteristiche, non è stata scelta in Q-R-1 e resta una proposta.
+
+> ⚠️ **La prima stesura, superata il 2026-12-29.** «Il modulo dichiara le utility che serve, più d'una se occorre, in
+> un registro del nucleo. Un'azienda vede un modulo se gestisce una di quelle utility: menu, rotte e punti di estensione
+> leggono la stessa risposta.» Superata in tre punti: il modulo può valere per tutti (Q-R-1), si accende azienda per
+> azienda e non da sé (Q-R-1), e le risposte sono due, una per l'azienda e una per il documento (Q-R-2). Resta vero che
+> un campo `modulo` sull'utility non basta, perché un'utility può volerne due.
 
 ### Q-2 — Le varianti dell'articolo (taglia, colore, finitura) ✅ Tid, 2026-12-29: nucleo, da approfondire
 
@@ -343,8 +398,9 @@ perimetro. Chi non è dichiarato non vede.
 
 - [x] **Passo 0 — Le decisioni** D-ME-1 … D-ME-4 — 2026-12-29
 - [ ] **Passo 1 — Il contratto** (D-ME-2): la pagina dell'elenco pubblico e il controllo delle firme.
-  Non dipende da nessun modulo.
-- [ ] **Passo 2 — Il primo modulo** (D-ME-1, dopo Q-1): il posto nei tre strati, il legame con le utility, i due
+  ⚠️ Ridotto il 2026-12-29 (Q-R-3, §9.1): ora si scrive solo la regola; l'elenco e il controllo delle firme nascono
+  nel passo 2, col primo modulo.
+- [ ] **Passo 2 — Il primo modulo** (D-ME-1, dopo Q-1): il posto nei tre strati, il legame con le aziende e coi business (Q-1), i due
   registri aperti in `vendite`, il CSV del modulo. Si costruisce **insieme** a un modulo vero, non prima.
 - [ ] **Passo 3 — I campi del cliente** (D-ME-3): quando li chiedono due casi reali.
 - [ ] **Passo 4 — La regola su un verbo**: solo se un caso non si risolve con parametri e pratiche.
@@ -359,7 +415,7 @@ servono prima di quel momento; il meccanismo no.
 | --- | --- | --- |
 | «Codice cantiere» da mostrare e basta | D-ME-3 C | Passo 3 |
 | «Codice cantiere» obbligatorio per gli enti pubblici | D-ME-3 B, perché decide un blocco | Passo 2 e, per fermare la conferma, passo 4 |
-| Approvazione sopra 10.000 € | Parametro con soglia e pratica | Da verificare se basta: oggi nessun verbo dell'ordine aspetta una pratica |
+| Approvazione sopra 10.000 € | Parametro con soglia e pratica | ⚠️ Corretto il 2026-12-29 (Q-R-5, §9.1): è lavoro del nucleo, sul disegno dell'approvazione del prezzo, quando un caso reale la chiede |
 | Fatturazione del gas | Il modulo dell'utility GAS (D-ME-4, D-ME-1) | Passo 2 |
 
 ⚠️ Il secondo caso mostra il limite del piano: un campo obbligatorio **a condizione** arriva fino al passo 4. Se è
@@ -387,6 +443,7 @@ meccanismo di estensione):
 | La pagina `config.utilities` (letta dopo la prima stesura) | Coerente nel modello, ed è la base di D-ME-4. Diceva già costruito il legame col modulo: riscritta il 2026-12-29, e il racconto è passato alla guida nuova [tipo-di-business-utility](../../guide/tipo-di-business-utility.md) |
 | architettura-multi-face-auth (letta il 2026-12-29 per P-6) | Coerente: il modello delle vesti c'è, e questa analisi non ne parlava |
 | sicurezza, architettura-permessi-e-autorizzazioni (lette con la precedente) | **Guide indietro** sul cliente del negozio e sulle permission di portale e negozio. Corrette il 2026-12-29 |
+| architettura-permessi-e-autorizzazioni, §2.1 e §3 (rilette il 2026-12-29 per l'approfondimento di Q-1) | Coerente: uno schema è un'area, e un'area senza permesso è bloccata. Un modulo con uno schema suo ha quindi la sua area senza regole nuove |
 | gestione-delle-istanze-utility, gestione-listini, emittenti-fiscali (le parti sull'utility) | Coerente: l'istanza vale per ogni business, listini e azienda distinguono per utility |
 
 Le altre guide restituite dallo script nominano uno di quegli oggetti per un motivo diverso, e non sono state
@@ -399,6 +456,229 @@ rilette per questa analisi.
 - La **distribuzione**: installazione, versioni compatibili, aggiornamento di un modulo.
 - La **sicurezza** di un modulo scritto da altri: gira coi diritti del proprietario (§3), quindi va letto prima
   di installarlo.
+
+## 9. Rilettura critica (2026-12-29)
+
+> Chiesta da Tid il 2026-12-29, dopo le decisioni. I fatti del §2 sono stati ricontrollati sulla doc auto-generata,
+> sul backend e sul frontend (in lettura) e **reggono**. I punti qui sotto riguardano le decisioni e i loro argomenti.
+> Il testo dei §3 … §6 resta com'è: i punti toccati portano una nota che rimanda a questa sezione.
+
+### 9.1 Le domande per Tid
+
+#### Q-R-1 — Per chi vale un modulo ✅ Tid, 2026-12-29: B2
+
+**Il problema.** D-ME-4 dice che un modulo è la versione per un tipo di business. Due cose restano senza posto:
+
+- la richiesta di **un solo cliente** (il «codice cantiere» del §1): non è un tipo di business, e il §6 la mette in
+  «una tabella del modulo» senza dire di quale;
+- un modulo che serve **a tutti i business**, come il CRM, che il §7 chiama «consumatore di questo modello».
+
+| Strada | Che cosa vuol dire |
+| --- | --- |
+| A. Solo per business (com'è scritto oggi) | Il CRM e la richiesta del cliente non hanno un posto |
+| **B. Il modulo dichiara per chi vale: per tutti, oppure per alcuni business** | Gas vale per GAS; il CRM e la personalizzazione di un cliente valgono per tutti |
+| C. Il modulo dichiara la caratteristica che gli serve (P-1) | Il modulo «letture» vale per chi ha il contatore, qualunque business sia |
+
+**Raccomandazione: B.** C chiede un elenco di caratteristiche che oggi ha una voce sola (`richiede_pdp`); con B un
+business nuovo col contatore si aggiunge con una riga alla dichiarazione del modulo. P-1 resta una proposta, e si
+riprende se quella riga diventa un fastidio.
+
+**Approfondimento (2026-12-29, su domanda di Tid: «B taglia fuori il singolo cliente?»).** B risponde a una domanda
+sola: *per quali business* vale il modulo. Il singolo cliente è un'altra domanda: *presso chi è acceso*. Sono due
+livelli, e B da sola copre il primo:
+
+| Livello | La domanda | Chi risponde |
+| --- | --- | --- |
+| Installazione | Il modulo c'è? | Chi installa: il modulo di un cliente si installa solo da lui |
+| Azienda | È acceso per questa azienda? | **Manca in B.** Un'installazione può avere più aziende (il gruppo con due aziende) |
+| Business | Su quali documenti agisce? | La dichiarazione del modulo: tutti, oppure alcuni business |
+
+Senza il livello dell'azienda, il «codice cantiere obbligatorio» chiesto da un'azienda del gruppo fermerebbe anche gli
+ordini dell'altra, che non l'ha chiesto.
+
+| Strada | Che cosa vuol dire |
+| --- | --- |
+| B1. Solo la dichiarazione | Il modulo installato vale per tutte le aziende dell'installazione |
+| **B2. La dichiarazione, più l'accensione per azienda** | Il modulo si accende azienda per azienda, come oggi si accende un business. Un modulo di business si può accendere solo dove quel business è trattato |
+
+**Deciso: B2** (Tid, 2026-12-29), con una regola sola per tutti i moduli: è acceso dove l'azienda l'ha acceso. Il modello ammette
+più aziende in un'installazione, quindi il caso va gestito. La forma esiste già: è quella con cui un business si
+accende su un'azienda (`anagrafiche.emittenti_fiscali_utilities`). ⚠️ Corregge la linea di Q-1, dove l'azienda vedeva
+il modulo **da sé** appena trattava quel business.
+
+⚠️ Da sapere comunque: contatore, accise e istanze stanno **già nel nucleo**, e nessun controllo nomina un business.
+Dire «il gas è un modulo» non dice quali di queste tabelle restano parte comune: va scritto col primo modulo.
+
+#### Q-R-2 — Dove si guarda per sapere se il modulo vale ✅ Tid, 2026-12-29: due risposte
+
+**Il problema.** Q-1 dice: «un'azienda vede un modulo se gestisce una di quelle utility». Ma il business sta sul
+**documento**, che lo prende dal conto del cliente (`vendite.ordini.utility_id` è obbligatorio). Un'azienda che fa gas
+e negozio vedrebbe la sezione del gas anche sugli ordini del negozio.
+
+**Raccomandazione: due risposte, non una.**
+
+- il **menu** e le pagine del modulo guardano l'**azienda**;
+- le sezioni dentro un documento e le regole guardano il **business di quel documento**;
+- un documento senza business (la bolla senza cliente) ha solo la parte comune.
+
+#### Q-R-3 — Il passo 1 si costruisce adesso? ✅ Tid, 2026-12-29: B
+
+**Il problema.** Il passo 1 costruisce l'elenco pubblico e il controllo delle firme «senza dipendere da nessun modulo».
+D-ME-2 però dice che un oggetto entra nell'elenco solo quando un consumatore reale lo chiede: senza moduli l'elenco è
+vuoto, oppure riempito a intuito. Uno dei candidati, `magazzino.fn_scrivi_movimento`, è dichiarato «predisposto, non
+ancora contratto» dalla sua stessa decisione (D-1 del magazzino, 2026-10-01). E il §5 lo dice da sé: le decisioni
+servono prima, il meccanismo no.
+
+| Strada | Che cosa vuol dire |
+| --- | --- |
+| A. Costruire ora (com'è nel piano) | Firme bloccate da oggi, senza nessuno che ne tragga vantaggio |
+| **B. Ora solo la regola scritta; l'elenco e il controllo nascono col primo modulo** | Il nucleo resta libero di cambiare finché nessuno dipende da lui |
+
+**Raccomandazione: B.** Il passo 1 confluisce nel passo 2.
+
+#### Q-R-4 — Il DB deve impedire, o basta controllare? ✅ Tid, 2026-12-29: A
+
+**Il problema.** Il §3 dice che il DB «non può impedire» a un modulo di toccare il nucleo, perché le migrazioni girano
+tutte col proprietario. È una scelta, non un limite: un modulo può essere installato con un **ruolo suo**, padrone del
+solo suo schema e con i permessi sui soli oggetti dell'elenco pubblico. Allora il divieto lo applica il database.
+
+| Strada | Protegge da | Costo |
+| --- | --- | --- |
+| A. Proprietario unico e controllo in CI (oggi) | Un modulo che sbaglia | Nessuno |
+| B. Un ruolo per modulo | Anche un modulo scritto male da altri | Da studiare: ruoli, `ci_apply`, chiavi esterne. **Non verificato** |
+
+**Raccomandazione: A finché i moduli li scriviamo noi nel repository** (è «A come partenza» di D-ME-1). B diventa
+necessaria col primo modulo di terzi, e lo studio si fa al momento del trasloco fuori dal repository. Il §3 e il §8
+vanno riscritti in questo senso.
+
+#### Q-R-5 — L'approvazione sopra soglia è lavoro del nucleo? ✅ Tid, 2026-12-29: sì
+
+**Il problema.** Il §4 e il §6 dicono che si tenta «con un parametro e una pratica», e che nessun verbo dell'ordine
+aspetta una pratica. Un verbo che aspetta una pratica però **c'è già**: l'approvazione del prezzo (guida
+gestione-listini). Per farla sono serviti uno stato sulla riga e un controllo che la tiene ferma, tutti e due del
+nucleo. Parametro e pratica da soli non bastano.
+
+**Raccomandazione:** l'approvazione di un documento è la **seconda** occorrenza dello stesso disegno, quindi è lavoro
+del nucleo (regola del 2), da aprire quando un caso reale la chiede. Non è un'estensione, e non aspetta il passo 4.
+Il terzo caso del §6 si corregge così.
+
+### 9.2 Buchi che entrano nel passo 2
+
+Non chiedono una decisione adesso: sono lavoro da fare quando nasce il primo modulo.
+
+- **Il contratto elenca solo funzioni, ma un modulo soprattutto legge.** Una tabella del modulo ha una chiave esterna
+  sulla tabella madre, e le sue viste e le sue regole di perimetro leggono tabelle del nucleo. Ognuno di questi legami
+  può **fermare un aggiornamento del nucleo** che cambia quella tabella, e il rosso arriva solo dove il modulo è
+  installato. Quindi: nell'elenco pubblico entrano anche tabelle e colonne, e la CI del nucleo gira con almeno un
+  modulo montato. «Il nucleo si aggiorna da solo» (D-ME-1, strada B) vale solo a queste condizioni.
+- **Il database costruito da zero.** «Ritirare con una data annunciata» (D-ME-2) non basta: una migrazione vecchia del
+  modulo che usa l'oggetto ritirato fallisce per sempre su un database nuovo, e una migrazione già pubblicata non si
+  corregge. Serve una delle due regole: ciò che un modulo usa mentre si installa non si ritira mai, oppure il modulo
+  riparte da una fotografia nuova a ogni ritiro.
+- **Il contratto non ha un numero di versione.** Senza, un modulo non può dire «mi serve il contratto dalla versione N»,
+  e la «data annunciata» non si può controllare. Il §8 lascia fuori le versioni compatibili, ma D-ME-1 ne dipende.
+- **I numeri delle righe di un modulo.** Dal 2026-12-29 i numeri sotto 100.000 sono riservati al programma
+  ([brief-db-seed-per-id-e-righe-nate-dal-pannello](../work-done/2026/brief-db-seed-per-id-e-righe-nate-dal-pannello.md)). La conseguenza 2
+  di D-ME-1 dice «mai con un `id` esplicito»: le righe del modulo nascerebbero sopra 100.000, fra quelle create
+  dall'azienda, pur essendo righe di programma. Va deciso in quale fascia stanno.
+- **I registri in cui un modulo scrive sono più di quelli di M-3.** Mancano almeno le azioni e i permessi (un verbo del
+  modulo chiama `script.fn_guard_azione` con un'azione che deve esistere), l'ambito delle automazioni
+  (`dbops.automation_scope`, anch'esso da CSV) e il registro dello storico. Menu, traduzioni e processi sono da
+  verificare. Il censimento completo è il primo lavoro del passo 2.
+
+### 9.3 Argomenti da riscrivere: la conclusione resta
+
+- **Q-2, le varianti nel nucleo.** La «regola del 2» è invocata con due business che il §4 stesso dice presi dalla
+  «conoscenza generale dei settori»: non sono consumatori reali. La ragione che regge da sola è l'altra: le varianti
+  toccano magazzino, listini e righe dei documenti, e un modulo dovrebbe cambiare tabelle non sue.
+- **La produzione «in un modulo»** (tabella di D-ME-4, riga del mobilificio). Anticipa una decisione che Tid ha
+  rinviato a un'analisi sua
+  ([analisi-db-commessa-e-produzione-predisposizione](analisi-db-commessa-e-produzione-predisposizione.md)): la riga va
+  letta come esempio, non come scelta.
+- **M-5, il richiamo a D-1 del magazzino.** Lì l'aggancio a eventi fu scartato anche perché c'era un'altra strada: la
+  chiamata diretta verso l'interno. Qui quella strada non c'è, perché il nucleo non può nominare un modulo. Di D-1
+  resta valida solo la metà «un meccanismo prima del suo bisogno».
+- **M-5, «l'ordine dipenderebbe dal nome».** Non è un difetto: nel progetto l'ordine dei trigger si governa col nome
+  apposta (linee guida dei trigger). Un trigger del modulo su una tabella del nucleo resta la strada sbagliata per altre
+  ragioni: la regola sta nel verbo, e un trigger scatta anche sulle scritture interne del nucleo, che non lo conosce e
+  non lo prova.
+- **D-ME-3, il criterio e il registro.** Il registro di C dichiara l'«obbligo», che è un blocco, mentre il criterio manda
+  a B ogni campo che «decide un blocco». La precisazione: obbligo **sempre** è C, obbligo **a condizione** è B. In più B
+  ha lo stesso limite di C su liste e stampe (leggono viste del nucleo), e la tabella lo segna solo per C.
+
+### 9.4 Le proposte P-2 … P-5 sono un altro tema
+
+Riguardano il «business pronto», non l'estensione, e il loro «ordine consigliato» le mette davanti al piano del §5.
+Restano qui finché Tid non ne sceglie una; quella scelta apre un brief suo. In questa analisi contano P-1 (Q-R-1) e P-6.
+
+### 9.5 L'approfondimento di Q-1: come un modulo si lega alle aziende e ai business
+
+> Aperto il 2026-12-29, dopo Q-R-1 (B2) e Q-R-2. ✅ **Chiuso lo stesso giorno:** Tid decide Q-1-a e Q-1-b, e Q-1 è
+> riscritta nel §4, che è il testo da leggere. Qui restano il ragionamento e le strade scartate. Nessun oggetto qui
+> sotto esiste ancora, e i nomi si scelgono costruendo.
+
+**Che cosa esiste già, e si riusa.**
+
+| Che cosa | Dove | A che cosa serve qui |
+| --- | --- | --- |
+| Il business acceso su un'azienda | `anagrafiche.emittenti_fiscali_utilities`: la riga c'è o non c'è, la scrive il super admin | È la forma dell'accensione di un modulo |
+| L'area funzionale: uno schema, un'area | `config.aree_funzionali`, coi livelli nei profili; senza un permesso l'area è **bloccata** | Dice **quali operatori** dell'azienda vedono il modulo. Non va inventato niente |
+| La voce di menu che chiede un'area | `requireArea` nel menu del frontend | Il menu del modulo si nasconde da sé a chi non ha l'area |
+| Il contributo che decide da sé se mostrarsi | `visibile(riga)` nei punti di estensione | La sezione del gas guarda il business della riga |
+
+**Che cosa dichiara un modulo**, in un registro del nucleo che riempie col suo CSV:
+
+1. il suo **codice** e la sua descrizione;
+2. **per chi vale**: per tutti, oppure per un elenco di business;
+3. il suo **schema**, che è anche la sua area funzionale.
+
+**Le tre domande, e chi risponde.**
+
+| La domanda | La risposta |
+| --- | --- |
+| Il modulo è acceso per questa azienda? | C'è la riga azienda-modulo. La scrive il super admin, come per il business. Un modulo di business si accende solo dove l'azienda tratta almeno uno dei suoi business |
+| Questo operatore lo vede? | Il modulo è acceso **e** l'area del modulo non è bloccata per lui. Appena acceso non lo vede nessuno, finché un profilo non dà l'area: è il default prudente che vale già per ogni area |
+| Vale per questo documento? | Il modulo è acceso per l'azienda del documento **e**, se vale per alcuni business, il business del documento è fra quelli |
+
+Due precisazioni:
+
+- **«Per tutti» vuol dire che il modulo non guarda il business.** Agisce quindi anche su un documento senza business
+  (la bolla senza cliente). Solo un modulo di business lo salta.
+- **Le risposte le dà il nucleo, con due funzioni dell'elenco pubblico** («acceso per l'azienda?», «vale per questo
+  documento?»). Il modulo le chiama nella prima riga dei suoi verbi, come oggi un verbo chiama il suo controllo dei
+  permessi. Backend e frontend leggono la stessa risposta: non la ricalcolano.
+
+**Il caso che B2 apre: due aziende con lo stesso business, il modulo acceso su una sola.** I passi della fatturazione
+si scelgono per business (`vendite.fatturazione_pipeline` ha l'utility, non l'azienda). Se il modulo del gas porta i
+suoi passi per GAS, li troverebbe anche l'azienda che il modulo non l'ha acceso. È la domanda Q-1-b.
+
+#### Q-1-a — Un modulo acceso si può spegnere? ✅ Tid, 2026-12-29: B, con la conferma chiesta più volte
+
+Un business acceso non si spegne (decisione del 2026-11-29): si cancella solo finché nessun documento lo usa. Per il
+modulo la stessa regola non si può copiare, perché il nucleo non sa se il modulo ha già scritto dati suoi.
+
+| Strada | Che cosa vuol dire |
+| --- | --- |
+| A. Non si spegne mai | Un modulo acceso per errore sull'azienda sbagliata resta: se porta una regola, ferma i suoi ordini |
+| **B. Si spegne, dal super admin** | Schermate e regole del modulo si fermano per quell'azienda. I dati che ha scritto restano dove sono, e tornano se lo si riaccende |
+
+**Raccomandazione: B.**
+
+#### Q-1-b — A modulo spento, che cosa succede alle righe che il modulo ha messo nei registri comuni? ✅ Tid, 2026-12-29: A
+
+Un modulo aggiunge righe a registri del nucleo: i passi della fatturazione, un tipo di pratica, una lista. Quelle righe
+valgono per tutta l'installazione. Che cosa vede l'azienda che il modulo non l'ha acceso?
+
+| Strada | Che cosa vuol dire | Costo |
+| --- | --- | --- |
+| **A. Il modulo si controlla da sé** | Ogni pezzo del modulo chiede per prima cosa «sono acceso qui?». Il passo di fatturazione del gas, se è spento, lascia fare a quello comune; un verbo rifiuta. Una riga di solo dato (un tipo di pratica in un elenco) si vede anche dove il modulo è spento, ma non fa niente | Basso: una funzione sola |
+| B. Il nucleo nasconde | Ogni registro sa di quale modulo è una riga, e la nasconde dove il modulo è spento | Alto: va toccato ogni registro in cui un modulo può scrivere |
+
+**Raccomandazione: A.** Nessun dato sbagliato può nascere, perché i verbi del modulo rifiutano. Resta un difetto
+d'aspetto: una voce del modulo visibile dove non serve. B si fa, registro per registro, solo dove quel difetto pesa.
+
+**Che cosa resta fuori da Q-1:** quali vesti del portale (cliente, fornitore) vedono il modulo è la proposta P-6; il
+super admin senza azienda vede il menu di ogni modulo installato, come oggi vede ogni area.
 
 ---
 
