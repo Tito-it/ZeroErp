@@ -373,7 +373,10 @@ SELECT set_eq(
              -- Dal 2026-12-20 (20261220-05, brief-db-revisione-script §4.2, A1-1):
              --   la UO dell'operatore, che entra nelle policy dell'ambito delle
              --   email, si legge solo da una veste OPERATORE utilizzabile.
-             ('script.fn_get_uo_id_for_user')$$,
+             ('script.fn_get_uo_id_for_user'),
+             -- Dal 2026-12-27 (20261227-70, brief-db-be-fe-immagine-del-soggetto): i
+             --   soggetti che la veste CLIENTE vede, il suo e quello dell'azienda.
+             ('script.fn_get_identita_soggetti_perimetro')$$,
     '26) le sedi del brief leggono script.fn_veste_utilizzabile (le check dell''anti-lockout attraverso fn_identita_super_admin_senza_scadenza)');
 
 SELECT * FROM finish();

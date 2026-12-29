@@ -19,7 +19,7 @@
 ## Le voci chiuse
 
 - **2026-12-29, i test verdi che su un database vuoto saltano** (dai residui di
-  `work-done/2026/migliorie-generali-da-test-valutazione.md`): la voce passa al brief `work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`, che ha
+  `work-done/2026/migliorie-generali-da-test-valutazione.md`): la voce passa al brief `work-done/2026/brief-db-pgtap-i-dati-si-costruiscono.md`, che ha
   l'elenco e il metodo. Il testo com'era:
   - **D7, i test verdi che su un database vuoto saltano**: 22 file, 55 asserzioni, misurati il 2026-12-29 sullo
     scratch senza dati (erano 37 e 128: quindici riscritti lo stesso giorno). Cercano clienti, commesse, fatture o

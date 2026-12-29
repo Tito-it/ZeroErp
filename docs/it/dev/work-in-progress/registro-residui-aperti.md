@@ -105,7 +105,7 @@
   I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
   2026-12-14 (archivio del registro).
 - **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`** (dalla chiusura, 2026-12-29, §3 e §6). I test che su un
-  database vuoto saltavano per mancanza di dati sono riscritti tutti (2026-12-29, `work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`). D8 sta nel brief delle tabelle di `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
+  database vuoto saltavano per mancanza di dati sono riscritti tutti (2026-12-29, `work-done/2026/brief-db-pgtap-i-dati-si-costruiscono.md`). D8 sta nel brief delle tabelle di `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
   - **D7, i rossi noti dei pgTAP**: i 12 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e quello
     rimasto in sviluppo, `test-istanze-dati-precontrattuali` (`baseline-rossi.tsv`). Quattro dei 12 sono corretti il
     2026-12-29 (`sync-auth-user-is-active-multi-role`, `capability-annulla-aspetto-e-stato-leggibile`,
@@ -114,7 +114,8 @@
     riga sintetici senza il documento del test; il test 3 di `trgfn-preventivi-default-emittente` non distingue «non
     sovrascrive». Team DB;
   - **D7, i test da rileggere o migrare**: i 276 file `pgtap-runner: owner` (il motivo scritto è ancora vero?), le copie a
-    mano di ordine, preventivo, commessa e attività al posto dei builder. Team DB;
+    mano di ordine, preventivo, commessa e attività al posto dei builder, e i salti nascosti (`pass('SKIP …')`,
+    `CASE … THEN true`) che la ricerca per testo può aver perso. Team DB;
   - **D7, due cancelli da disegnare**: un pgTAP che pesca con `LIMIT 1` senza un builder è rosso, con una soglia che
     cala; la finestra differita dopo la riga di contesto (il censimento del 21-09 dava 7 falsi positivi su 9). Il
     cancello dichiara le scritture che non vede. Tid, poi team DB;

@@ -1,26 +1,23 @@
 # Brief DB — I pgTAP si costruiscono i dati: i test che restano
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ✅ Chiuso e archiviato — 2026-12-29
 
-**Riparte: la prossima corsa della CI.** Il lavoro è finito: 25 file riscritti e `20261228-13` applicato, tutto verde su
-scratch e dbdev (Tid, 2026-12-29). Resta da togliere quattro righe dal registro della CI, che si fa solo col log della corsa.
+**Riparte: nessuno, da qui.** 25 file riscritti e `20261228-13` applicato. La suite pgTAP intera l'ha lanciata Tid
+(2026-12-29): una regressione, `script/test-fn-veste-utilizzabile-v1`, che non viene da questo lavoro. Il suo elenco di chi
+legge la veste non nominava `script.fn_get_identita_soggetti_perimetro`, nata il 27-12 con l'immagine del soggetto:
+aggiunta, il file è verde (28 su 28).
 
-| # | Chi | Che cosa | Dove | Aspetta |
-| --- | --- | --- | --- | --- |
-| 1 | Tid | Push, e la corsa della CI | — | — |
-| 2 | sessione DB | Toglie i quattro rientrati da `baseline-rossi-ci.tsv`: `scripts/pgtap-baseline-ci-rientrati.sh` sul log, il giorno stesso | — | 1 |
-| 3 | Tid | Archiviazione | — | 2 |
-
-Decisioni aperte di Tid: nessuna.
+Nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md), alla voce D7: i quattro rossi corretti da
+togliere dal registro della CI, e i salti nascosti che la ricerca del §5 può aver perso.
 
 > **Origine:** voce D7 di
-> [migliorie-generali-da-test-valutazione](../work-done/2026/migliorie-generali-da-test-valutazione.md); richiesta di Tid
+> [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md); richiesta di Tid
 > del 2026-12-29.
 > **Brief vicini verificati:** nessuno sullo stesso tema. Il precedente è
-> [brief-db-fixture-che-costruiscono-giro-2](../work-done/2026/brief-db-fixture-che-costruiscono-giro-2.md), chiuso: ha
+> [brief-db-fixture-che-costruiscono-giro-2](brief-db-fixture-che-costruiscono-giro-2.md), chiuso: ha
 > costruito i builder. Le altre voci di D7 (i 12 rossi noti della CI, i file `owner`, i due cancelli) restano nel
-> [registro dei residui](registro-residui-aperti.md).
-> **Guide verificate:** [come si scrive un pgTAP](../../guide/pgtap-come-si-scrive-un-test.md), **aggiornata** con la
+> [registro dei residui](../../work-in-progress/registro-residui-aperti.md).
+> **Guide verificate:** [come si scrive un pgTAP](../../../guide/pgtap-come-si-scrive-un-test.md), **aggiornata** con la
 > regola. Le guide di dominio si leggono al gruppo che le tocca (`scripts/guide_coinvolte.py` sui file del gruppo).
 
 ---
