@@ -1,0 +1,132 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL VERBO CHE AMMETTE O SPEGNE UN TIPO DI LISTINO PER UN'UTILITY
+#   config.fn_imposta_tipo_listino_utility
+#   Brief: brief-db-be-fe-tipi-di-listino-per-utility §5 (DB-4; Q-2 e Q-3 di Tid, 2026-12-29).
+#
+# -- PERCHE' ------------------------------------------------------------------
+#   Quali tipi di listino ammette un'utility lo dice la matrice
+#   config.listini_tipologie_utilities, e fino a qui la scriveva solo il CSV:
+#   un'utility creata dal pannello non poteva avere un listino, perche' nessuna
+#   strada dell'applicazione le dava una riga. Questo e' il verbo della pagina.
+#
+# -- CHE COSA FA -----------------------------------------------------------------
+#   Un verbo solo per creare, accendere e spegnere: se la coppia manca la crea
+#   con lo stato chiesto, altrimenti ne cambia lo stato. Restituisce l'id della
+#   riga. Spegnere una coppia in uso e' ammesso (Q-3, strada A): il guard del
+#   listino e la check delle righe di contratto e di offerta guardano cio' che
+#   nasce, non cio' che c'e'.
+#   IF EXISTS -> UPDATE, altrimenti INSERT, e non un upsert: i BEFORE INSERT della
+#   tabella giudicherebbero la riga proposta prima del conflitto
+#   (linee-guida-trigger, «BEFORE e AFTER»).
+#
+# -- LA FORMA --------------------------------------------------------------------
+#   SECURITY DEFINER: l'applicazione legge soltanto la tabella (90_end/20261229-05).
+#   Il permesso e' in prima riga, il SUPER_ADMIN dell'utente di sessione, lo stesso
+#   controllo dell'endpoint. L'utente non e' un parametro: lo legge il verbo dalla
+#   sessione, come gli altri verbi del SUPER_ADMIN (config.fn_lega_profilo_reparto).
+#   Utility o tipo inesistenti, tipo ritirato, chiave doppia in una corsa: li
+#   dicono i trigger e i vincoli della tabella, il verbo non li ricopia.
+#   Rollback: DROP della funzione (nasce qui).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261229-01-create-fn-imposta-tipo-listino-utility-mctit.yaml
+
+  - changeSet:
+      id: 20261229-01-create-fn-imposta-tipo-listino-utility
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.fn_imposta_tipo_listino_utility: il verbo con cui il SUPER_ADMIN ammette, accende o
+        spegne un tipo di listino per un'utility. brief-db-be-fe-tipi-di-listino-per-utility §5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_imposta_tipo_listino_utility(
+                  p_utility_id   config.listini_tipologie_utilities.utility_id%TYPE,
+                  p_tipologia_id config.listini_tipologie_utilities.tipologia_id%TYPE,
+                  p_attivo       config.listini_tipologie_utilities.attivo%TYPE)
+               RETURNS config.listini_tipologie_utilities.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi    CONSTANT text := 'config.fn_imposta_tipo_listino_utility';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_id     config.listini_tipologie_utilities.id%TYPE;
+              BEGIN
+                  -- Il permesso, prima di ogni altra cosa.
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  PERFORM script.fn_guard_super_admin(v_utente);
+
+                  -- =========================================================
+                  -- Scopo:
+                  --   Dire che un'utility ammette, o non ammette piu', un tipo
+                  --   di listino: la riga della coppia in
+                  --   config.listini_tipologie_utilities. Ritorna l'id della riga.
+                  --
+                  -- Regole:
+                  --   - la coppia manca: nasce con lo stato chiesto;
+                  --   - la coppia c'e': cambia solo lo stato, e solo se e' diverso
+                  --     (una chiamata uguale non tocca la riga);
+                  --   - spegnere una coppia in uso e' ammesso: i listini e le
+                  --     righe che ci sono restano;
+                  --   - argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA.
+                  -- =========================================================
+                  IF p_utility_id IS NULL OR p_tipologia_id IS NULL OR p_attivo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'config', v_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('utility_id',   p_utility_id,
+                                             'tipologia_id', p_tipologia_id,
+                                             'attivo',       p_attivo),
+                          NULL::uuid,
+                          v_chi,
+                          'utility, tipo di listino o stato mancanti');
+                  END IF;
+
+                  -- La riga si blocca: due chiamate sulla stessa coppia vanno in fila.
+                  SELECT ltu.id
+                    INTO v_id
+                    FROM config.listini_tipologie_utilities ltu
+                   WHERE ltu.utility_id   = p_utility_id
+                     AND ltu.tipologia_id = p_tipologia_id
+                     FOR UPDATE;
+
+                  IF v_id IS NULL THEN
+                      INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id, attivo)
+                      VALUES (p_utility_id, p_tipologia_id, p_attivo)
+                      RETURNING id INTO v_id;
+                  ELSE
+                      UPDATE config.listini_tipologie_utilities ltu
+                         SET attivo = p_attivo
+                       WHERE ltu.id = v_id
+                         AND ltu.attivo IS DISTINCT FROM p_attivo;
+                  END IF;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_imposta_tipo_listino_utility(integer, smallint, boolean)
+              IS 'Il verbo con cui il SUPER_ADMIN dice che un''utility ammette, o non ammette più, un tipo di listino: la riga della coppia in config.listini_tipologie_utilities; ritorna l''id della riga. Se la coppia manca nasce con lo stato p_attivo, altrimenti cambia solo lo stato, e una chiamata con lo stato che c''è già non tocca la riga. SECURITY DEFINER: in prima riga chiede il SUPER_ADMIN all''utente di sessione (script.fn_guard_super_admin: E_PERMESSO_NEGATO, anche senza utente), lo stesso controllo dell''endpoint. Spegnere una coppia in uso è ammesso: i listini di quel tipo e le righe di contratto e di offerta già scritte restano, e ne nascono di nuovi solo dopo averla riaccesa (vendite.trgfn_listini_guard_tipologia_utility, script.fn_check_riga_erogazione). Argomenti NULL: E_SCRIPT_CHIAMATA_NON_VALIDA. Utility o tipo inesistenti, tipo ritirato: i trigger della tabella. Su una riga nata dal seed il cambio di stato la rende dell''installazione, e il CSV non la aggiorna più (script.trgfn_seed_primo_impianto). config.listini_tipologie_utilities è in sola lettura per l''applicazione.';
+
+              REVOKE EXECUTE ON FUNCTION config.fn_imposta_tipo_listino_utility(integer, smallint, boolean) FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS config.fn_imposta_tipo_listino_utility(integer, smallint, boolean);

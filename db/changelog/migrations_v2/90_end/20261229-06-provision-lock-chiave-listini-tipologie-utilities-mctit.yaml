@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# MONTA SUBITO IL LUCCHETTO SULLA CHIAVE DELLA MATRICE UTILITY / TIPI DI LISTINO
+#   config.listini_tipologie_utilities.utility_id e tipologia_id
+#   Brief: brief-db-be-fe-tipi-di-listino-per-utility §5 (DB-2).
+#
+# -- PERCHE' ------------------------------------------------------------------
+#   La matrice diventa un seed di primo impianto per riga, e quella forma chiede
+#   che la chiave con cui il codice cerca la riga sia ferma per conto suo
+#   (linee-guida-sql §11.7): qui la chiave sono le due colonne. Una riga
+#   sbagliata si spegne e se ne scrive un'altra. Le due righe sono in
+#   80_data/sql/dbops/automation_lock_columns.csv, col codice
+#   E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE (i due CSV dei codici).
+#
+# -- PERCHE' SUBITO -----------------------------------------------------------------
+#   Su dbdev il ci_apply non rigira le automazioni (il job dei lock e' serale):
+#   senza questo passo il lucchetto nascerebbe la sera, e fino ad allora la
+#   chiave resterebbe scrivibile dal proprietario e il pgTAP del giro rosso. Da
+#   zero il ci_apply lo monta comunque; il runner converge (crea, rigenera,
+#   toglie), e rigirarlo non fa danni.
+#
+# -- LA FORMA -------------------------------------------------------------------------
+#   Si chiama il RUNNER, non si scrive un CREATE TRIGGER a mano (stessa scelta di
+#   20261213-01). Lo schema config, quello della tabella. Il runner monta
+#   trg_listini_tipologie_utilities_a03_lock_columns_upd. Il trigger del seed
+#   (fase a00) lo monta la rete di 90_end che converge a ogni migrate.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261229-06-provision-lock-chiave-listini-tipologie-utilities-mctit.yaml
+
+  - changeSet:
+      id: 20261229-06-provision-lock-chiave-listini-tipologie-utilities
+      author: mctit
+      runOnChange: false
+      comment: >
+        Monta subito il lock di colonna su utility_id e tipologia_id di
+        config.listini_tipologie_utilities, col codice E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE,
+        chiamando il runner dei lock sullo schema config.
+      preConditions:
+        - onFail: HALT
+        - and:
+            # Le due righe del registro: senza, il runner non monta niente e il
+            # changeSet sarebbe un verde a vuoto.
+            - sqlCheck:
+                expectedResult: 2
+                sql: |
+                  SELECT count(*) FROM dbops.automation_lock_columns
+                   WHERE enabled IS TRUE
+                     AND upper(btrim(exec_mode)) = 'AUTO'
+                     AND (target_schema, target_table, column_name, error_code) IN (
+                         ('config', 'listini_tipologie_utilities', 'utility_id',
+                          'E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE'),
+                         ('config', 'listini_tipologie_utilities', 'tipologia_id',
+                          'E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE'));
+            # Il codice dev'essere vivo e avere la frase, o il lock risponderebbe
+            # con E_MESSAGGIO_NON_DEFINITO invece che con la sua.
+            - sqlCheck:
+                expectedResult: 1
+                sql: |
+                  SELECT count(*) FROM config.codici_errore c
+                   WHERE c.codice = 'E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE'
+                     AND (c.obsoleto_dal IS NULL OR c.obsoleto_dal > CURRENT_DATE)
+                     AND EXISTS (SELECT 1 FROM config.messaggi_errore m
+                                  WHERE m.codice = c.codice AND m.lingua = 'it');
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['config'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              -- Il trigger lo governa il registro: per tornare indietro si
+              -- spengono le due righe di automation_lock_columns e si rigira il
+              -- runner, che converge. Qui non si tocca niente.
+              SELECT 1;

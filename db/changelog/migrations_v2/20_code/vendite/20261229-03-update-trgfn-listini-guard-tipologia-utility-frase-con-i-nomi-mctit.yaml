@@ -1,0 +1,147 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL GUARD DEL LISTINO DICE L'UTILITY E IL TIPO PER NOME
+#   vendite.trgfn_listini_guard_tipologia_utility
+#   Brief: brief-db-be-fe-tipi-di-listino-per-utility §5 (DB-5).
+#
+# -- PERCHE' ------------------------------------------------------------------
+#   Il guard passava alla frase di E_LISTINO_TIPOLOGIA_UTILITY i due id:
+#   l'operatore leggeva «utility 5 / tipologia 1». I valori di una frase sono
+#   interfaccia (guida degli errori, «I valori del messaggio»): entrano le
+#   descrizioni, che l'operatore riconosce.
+#
+# -- COSA CAMBIA, COSA NO --------------------------------------------------------
+#   · i due valori della frase: la descrizione dell'utility e quella del tipo
+#     di listino, lette solo nel ramo d'errore. Il ripiego sull'id copre la riga
+#     che arriva qui senza un padre leggibile;
+#   · la frase cambia nel CSV dei messaggi (80_data/sql/config/messaggi_errore.csv,
+#     stesso codice, stessi due segnaposto);
+#   · corpo dalla doc auto-generata, allineata all'ultimo changeSet sulla funzione
+#     (20261204-02): resta tutto il resto, la condizione, il codice, il contesto
+#     con gli id e il campo. CREATE OR REPLACE: firma, sicurezza, proprietario,
+#     GRANT e COMMENT invariati; il trigger montato non si tocca.
+#   Rollback: il corpo di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261229-03-update-trgfn-listini-guard-tipologia-utility-frase-con-i-nomi-mctit.yaml
+
+  - changeSet:
+      id: 20261229-03-update-trgfn-listini-guard-tipologia-utility-frase-con-i-nomi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.trgfn_listini_guard_tipologia_utility: la frase di E_LISTINO_TIPOLOGIA_UTILITY riceve
+        le descrizioni dell'utility e del tipo di listino al posto degli id.
+        brief-db-be-fe-tipi-di-listino-per-utility §5.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'vendite' AND p.proname = 'trgfn_listini_guard_tipologia_utility'
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_guard_tipologia_utility()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: verifica che la coppia (utility_id, tipologia_id) sia ammessa
+              --   dalla matrice config.listini_tipologie_utilities con attivo = true.
+              -- Regole:
+              --   - Se la coppia non esiste o non e` attiva → errore E_LISTINO_TIPOLOGIA_UTILITY
+              --   - Scatta solo su INSERT e UPDATE OF utility_id, tipologia_id
+              --   - La frase nomina l'utility e il tipo con le loro descrizioni: gli id
+              --     restano nel contesto
+              DECLARE
+                  v_utility   config.utilities.descrizione%TYPE;
+                  v_tipologia config.listini_tipologie.descrizione%TYPE;
+              BEGIN
+                  IF NOT EXISTS (
+                      SELECT 1
+                        FROM config.listini_tipologie_utilities ltu
+                       WHERE ltu.utility_id = NEW.utility_id
+                         AND ltu.tipologia_id = NEW.tipologia_id
+                         AND ltu.attivo = true
+                  ) THEN
+                      SELECT u.descrizione INTO v_utility
+                        FROM config.utilities u
+                       WHERE u.id = NEW.utility_id;
+
+                      SELECT lt.descrizione INTO v_tipologia
+                        FROM config.listini_tipologie lt
+                       WHERE lt.id = NEW.tipologia_id;
+
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'vendite.trgfn_listini_guard_tipologia_utility',
+                          'E_LISTINO_TIPOLOGIA_UTILITY',
+                          jsonb_build_object(
+                              'campo', 'tipologia_id',
+                              'listino_id', NEW.id,
+                              'utility_id', NEW.utility_id,
+                              'tipologia_id', NEW.tipologia_id
+                          ),
+                          NULL::uuid,
+                          COALESCE(v_utility, NEW.utility_id::text, '?'),
+                          COALESCE(v_tipologia, NEW.tipologia_id::text, '?')
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.trgfn_listini_guard_tipologia_utility()
+               RETURNS trigger
+               LANGUAGE plpgsql
+              AS $function$
+              -- Scopo: verifica che la coppia (utility_id, tipologia_id) sia ammessa
+              --   dalla matrice config.listini_tipologie_utilities con attivo = true.
+              -- Regole:
+              --   - Se la coppia non esiste o non e` attiva → errore E_LISTINO_TIPOLOGIA_UTILITY
+              --   - Scatta solo su INSERT e UPDATE OF utility_id, tipologia_id
+              BEGIN
+                  IF NOT EXISTS (
+                      SELECT 1
+                        FROM config.listini_tipologie_utilities ltu
+                       WHERE ltu.utility_id = NEW.utility_id
+                         AND ltu.tipologia_id = NEW.tipologia_id
+                         AND ltu.attivo = true
+                  ) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'vendite.trgfn_listini_guard_tipologia_utility',
+                          'E_LISTINO_TIPOLOGIA_UTILITY',
+                          jsonb_build_object(
+                              'campo', 'tipologia_id',
+                              'listino_id', NEW.id,
+                              'utility_id', NEW.utility_id,
+                              'tipologia_id', NEW.tipologia_id
+                          ),
+                          NULL::uuid,
+                          NEW.utility_id::text, NEW.tipologia_id::text
+                      );
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;

@@ -466,6 +466,13 @@
 #   verbi, da proprietario. Forward su dev `90_end/20261228-08`; terza sede il blocco del
 #   provisioning; pgTAP `db/pgtap/pratiche/test-eventi-agenda-v1.sql`.
 #
+# ── ⭐ LA MATRICE UTILITY / TIPI DI LISTINO (dal 2026-12-29) ─────────────────
+#   Brief: brief-db-be-fe-tipi-di-listino-per-utility, §5 (DB-4)
+#   `config.listini_tipologie_utilities` entra in `v_tabelle_sola_lettura_app`: la
+#   scrive il verbo del SUPER_ADMIN `config.fn_imposta_tipo_listino_utility`, da
+#   proprietario. Forward su dev `90_end/20261229-05`; terza sede il blocco del
+#   provisioning; pgTAP `db/pgtap/config/test-tipi-listino-utility-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` nove funzioni che l'app raggiunge solo dai
@@ -908,7 +915,11 @@ databaseChangeLog:
                   'config.soggetti_immagini_formati',
                   -- ⭐ Dal 2026-12-28 gli EVENTI DELL'AGENDA: li scrivono i loro tre verbi
                   --   (brief-db-agenda-operatore-e-avvisi). Forward 90_end/20261228-08.
-                  'pratiche.eventi_agenda'
+                  'pratiche.eventi_agenda',
+                  -- ⭐ Dal 2026-12-29 la MATRICE UTILITY / TIPI DI LISTINO: la scrive il verbo
+                  --   del SUPER_ADMIN config.fn_imposta_tipo_listino_utility
+                  --   (brief-db-be-fe-tipi-di-listino-per-utility). Forward 90_end/20261229-05.
+                  'config.listini_tipologie_utilities'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

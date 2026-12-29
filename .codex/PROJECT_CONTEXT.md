@@ -274,7 +274,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   business fatto di caratteristiche, cambierebbe Q-1 e va decisa prima del primo modulo.
 - 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
   (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
-  avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Non iniziato: decisioni prese, aspetta il via di Tid.
+  avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato, pgTAP verdi e committato il 2026-12-29: dopo il push riparte il BE/FE con P3 (§6, §6-bis).
 - 📝 **Una riga aggiunta dal pannello non deve essere riscritta da un aggiornamento** [DB]
   (`work-in-progress/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`, 2026-12-29): su sedici tabelle del pannello il seed
   cerca la riga per `id`, e può riscrivere senza errore una riga creata dall'azienda (classe A). Deciso (Tid): numeri riservati al programma (sotto 100.000) per **ogni tabella il cui CSV di seed porta l'`id`**, elencate nel registro `dbops.seed_tabelle_per_id`. Giro DB, changeSet `20261228-15` … `-19`, applicato, pgTAP verdi e committato il 2026-12-29. Resta R-1, la domanda al team BE/FE sui codici e gli `id` fissi (§5-bis), che non blocca.

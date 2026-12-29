@@ -170,6 +170,7 @@ search:
 - [fn_imposta_override_aree](manual/fn_imposta_override_aree.md) — **Impostare le eccezioni di un utente sulle aree funzionali.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_azioni](manual/fn_imposta_override_azioni.md) — **Impostare le eccezioni di un utente sulle azioni di processo.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_oggetti](manual/fn_imposta_override_oggetti.md) — **Impostare le eccezioni di un utente sui singoli oggetti (per esempio: nessun accesso ai contratti).** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
+- [fn_imposta_tipo_listino_utility](manual/fn_imposta_tipo_listino_utility.md) — Ammette, spegne o riaccende **un tipo di listino per un'utility**. È l'unica strada con cui l'applicazione scrive la matrice `config.listini_tipologie_utilities`, che per il resto legge soltanto: senza una riga accesa nella matrice, su quell'utility non nasce nessun listino di quel tipo.
 - [fn_lega_profilo_identita](manual/fn_lega_profilo_identita.md)
 - [fn_lega_profilo_reparto](manual/fn_lega_profilo_reparto.md) — (19-10-2026 — R-BE-7 del backend, decisioni D-16b e D-16c di Tid, `brief-db-processi-accensione-per-ambiente` §6.16)
 - [fn_pannello_colonne_scrivibili](manual/fn_pannello_colonne_scrivibili.md) — (scritta il 27-09-2026)
@@ -215,3 +216,4 @@ search:
 - [vw_email_account_seed](manual/vw_email_account_seed.md)
 - [vw_email_in_coda](manual/vw_email_in_coda.md) — Risponde a una domanda sola: **«questa email è ancora in coda?»**, cioè il processo d'invio la deve ancora prendere in mano.
 - [vw_email_template_seed](manual/vw_email_template_seed.md)
+- [vw_listini_tipologie_utilities_seed](manual/vw_listini_tipologie_utilities_seed.md)

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `dbops.automazione_seed_primo_impianto`
 
-> **Ultimo aggiornamento**: 22 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -28,9 +28,10 @@ L'elenco delle tabelle del **seed di primo impianto**: quelle in cui il CSV crea
 l'installazione l'ha modificata la riga è sua. Su ognuna il giro delle automazioni monta il trigger
 [trgfn_seed_primo_impianto](/dbzero/script/funzioni/trgfn_seed_primo_impianto).
 
-Oggi le tabelle sono sei: `config.email_account` (solo inserimento), `config.email_template`,
-`ui.lista_definizione`, `ui.lista_colonna` e `ui.lista_preset` (per colonna), e `ui.lista_preset_colonna`
-(figlia di `ui.lista_preset`).
+Oggi le tabelle sono dieci: `config.email_account` (solo inserimento); `config.email_template`,
+`ui.lista_definizione`, `ui.lista_colonna`, `ui.lista_preset` e `magazzino.causali` (per colonna);
+`ui.lista_preset_colonna` (figlia di `ui.lista_preset`); `config.utilities_tipi_ruolo`, `config.tipi_garanzia` e
+`config.listini_tipologie_utilities` (per riga).
 
 ---
 
@@ -43,6 +44,9 @@ Oggi le tabelle sono sei: `config.email_account` (solo inserimento), `config.ema
 | **solo inserimento** | `solo_inserimento` vero, i due elenchi `NULL` | crea la riga se manca, e poi non la aggiorna più, toccata o no |
 | **figlia** | `tabella_padre` (`schema.tabella`) e `colonna_padre`, i due elenchi `NULL` | scrive la riga solo se il padre è una riga di seed intatta; sotto un padre personalizzato non la tocca |
 
+* La forma **per riga** serve a una riga che il programma propone e l'installazione può fare sua per intero: un
+  tipo di listino ammesso per un'utility (`config.listini_tipologie_utilities`) o un'utility ammessa per un tipo di
+  ruolo (`config.utilities_tipi_ruolo`), che l'installazione spegne; un tipo di garanzia (`config.tipi_garanzia`).
 * La forma **per colonna** serve alle righe miste, in cui una parte è del software e una parte
   dell'installazione. In `email_template` il `codice`, il reparto, il tipo di prestazione, la lingua
   e le variabili sono del software; oggetto, corpi e `attivo` dell'installazione.
@@ -96,6 +100,8 @@ nasce dopo `80_data`, quindi il CSV ritoccato nello stesso rilascio passa prima 
 * `db/pgtap/ui/test-seed-primo-impianto-ui-software-v1.sql`, asserzione 12 — una riga figlia con gli
   elenchi è rifiutata dal `CHECK`.
 * `db/pgtap/dbops/test-seed-primo-impianto-postura-v1.sql` — all'applicazione solo `SELECT`.
+* `db/pgtap/config/test-tipi-listino-utility-v1.sql`, asserzioni 5 e 6 — la matrice dei tipi di listino iscritta
+  per riga, col trigger montato.
 
 ---
 
@@ -104,6 +110,7 @@ nasce dopo `80_data`, quindi il CSV ritoccato nello stesso rilascio passa prima 
 * 2026-11-17 — nasce, con `config.email_account` e `config.email_template`
   (`brief-db-seed-primo-impianto-non-si-riscrive`).
 * 2026-11-20 — la forma figlia (`tabella_padre`, `colonna_padre`) e le quattro tabelle di `ui`.
+* 2026-12-29 — `config.listini_tipologie_utilities`, per riga (`brief-db-be-fe-tipi-di-listino-per-utility`).
 
 ---
 

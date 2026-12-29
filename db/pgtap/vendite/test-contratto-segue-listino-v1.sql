@@ -59,10 +59,9 @@ SELECT v.k, m.*
        LATERAL dbops.fn_pgtap_crea_mondo_cliente('segue il listino ' || v.k) m;
 
 -- La coppia utility / SERVIZI si ammette qui.
-INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id)
-SELECT DISTINCT m.utility_id, pg_temp.tip('SERVIZI') FROM tmp_sl_mondo m
- WHERE NOT EXISTS (SELECT 1 FROM config.listini_tipologie_utilities x
-                    WHERE x.utility_id = m.utility_id AND x.tipologia_id = pg_temp.tip('SERVIZI'));
+-- La matrice e' in sola lettura per l'applicazione: la scrive il verbo, dal builder.
+SELECT dbops.fn_pgtap_imposta_tipo_listino_utility(u.utility_id, pg_temp.tip('SERVIZI'))
+  FROM (SELECT DISTINCT m.utility_id FROM tmp_sl_mondo m) u;
 
 -- I listini: A, C, D, E quote fisse, B servizi. E comincia fra 30 giorni.
 CREATE TEMP TABLE tmp_sl_lst (k text PRIMARY KEY, id bigint);

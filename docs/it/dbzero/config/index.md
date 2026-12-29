@@ -181,6 +181,7 @@ search:
 - [fn_imposta_override_aree](funzioni/fn_imposta_override_aree.md) — **Impostare le eccezioni di un utente sulle aree funzionali.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_azioni](funzioni/fn_imposta_override_azioni.md) — **Impostare le eccezioni di un utente sulle azioni di processo.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_oggetti](funzioni/fn_imposta_override_oggetti.md) — **Impostare le eccezioni di un utente sui singoli oggetti (per esempio: nessun accesso ai contratti).** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
+- [fn_imposta_tipo_listino_utility](funzioni/fn_imposta_tipo_listino_utility.md) — Ammette, spegne o riaccende **un tipo di listino per un'utility**. È l'unica strada con cui l'applicazione scrive la matrice `config.listini_tipologie_utilities`, che per il resto legge soltanto: senza una riga accesa nella matrice, su quell'utility non nasce nessun listino di quel tipo.
 - [fn_invito_pendente_della_veste](funzioni/fn_invito_pendente_della_veste.md)
 - [fn_lega_profilo_identita](funzioni/fn_lega_profilo_identita.md)
 - [fn_lega_profilo_reparto](funzioni/fn_lega_profilo_reparto.md) — (19-10-2026 — R-BE-7 del backend, decisioni D-16b e D-16c di Tid, `brief-db-processi-accensione-per-ambiente` §6.16)
@@ -244,5 +245,6 @@ search:
 - [vw_email_account_seed](views/vw_email_account_seed.md)
 - [vw_email_in_coda](views/vw_email_in_coda.md) — Risponde a una domanda sola: **«questa email è ancora in coda?»**, cioè il processo d'invio la deve ancora prendere in mano.
 - [vw_email_template_seed](views/vw_email_template_seed.md)
+- [vw_listini_tipologie_utilities_seed](views/vw_listini_tipologie_utilities_seed.md)
 - [vw_province_lista](views/vw_province_lista.md)
 - [vw_regioni_lista](views/vw_regioni_lista.md)

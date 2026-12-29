@@ -113,9 +113,9 @@ WITH ins AS (
     RETURNING id
 )
 SELECT id FROM ins;
-INSERT INTO config.listini_tipologie_utilities (id, utility_id, tipologia_id)
-SELECT (SELECT max(id) + 1 FROM config.listini_tipologie_utilities),
-       (SELECT utility_id FROM _mondo), (SELECT id FROM _tip);
+-- La matrice e' in sola lettura per l'applicazione: la scrive il verbo, dal builder.
+SELECT dbops.fn_pgtap_imposta_tipo_listino_utility(
+           (SELECT utility_id FROM _mondo), (SELECT id FROM _tip));
 
 -- La struttura nasce col builder: tipologia del listino per tutti tranne N
 -- (quella senza erogazioni), S solo componente, P composito (il bundle).

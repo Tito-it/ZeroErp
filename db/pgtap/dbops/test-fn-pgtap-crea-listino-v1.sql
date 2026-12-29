@@ -53,19 +53,24 @@ UPDATE tmp_cl_tip t SET dopo = (
      ORDER BY lt.ordinamento, lt.id LIMIT 1);
 
 -- Ammesse sull'utility del mondo: la quota fissa e quella dopo; spente le precedenti.
-INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id, attivo)
-SELECT (SELECT utility_id FROM tmp_cl_mondo), x.id, true
-  FROM tmp_cl_tip t CROSS JOIN LATERAL (VALUES (t.quota_fissa), (t.dopo)) x(id)
-ON CONFLICT (utility_id, tipologia_id) DO UPDATE SET attivo = true;
+-- La matrice e' in sola lettura per l'applicazione: la scrive il verbo, dal builder.
+SELECT dbops.fn_pgtap_imposta_tipo_listino_utility(
+           (SELECT utility_id FROM tmp_cl_mondo), x.id)
+  FROM tmp_cl_tip t CROSS JOIN LATERAL (VALUES (t.quota_fissa), (t.dopo)) x(id);
 
-UPDATE config.listini_tipologie_utilities ltu
-   SET attivo = false
-  FROM config.listini_tipologie lt, config.listini_tipologie qf, tmp_cl_tip t
+-- Le righe da spegnere si leggono PRIMA, in una tabella: il builder scrive, e
+-- la stessa istruzione non vedrebbe cio' che ha appena scritto.
+CREATE TEMP TABLE tmp_cl_da_spegnere AS
+SELECT ltu.utility_id, ltu.tipologia_id
+  FROM config.listini_tipologie_utilities ltu, config.listini_tipologie lt,
+       config.listini_tipologie qf, tmp_cl_tip t
  WHERE ltu.utility_id = (SELECT utility_id FROM tmp_cl_mondo)
    AND lt.id = ltu.tipologia_id
    AND qf.id = t.quota_fissa
    AND (lt.ordinamento, lt.id) < (qf.ordinamento, qf.id)
    AND ltu.attivo;
+SELECT dbops.fn_pgtap_imposta_tipo_listino_utility(s.utility_id, s.tipologia_id, false)
+  FROM tmp_cl_da_spegnere s;
 
 -- 1-2) Il listino nasce e si attiva, su una tipologia che non e' una quota fissa.
 SELECT lives_ok(

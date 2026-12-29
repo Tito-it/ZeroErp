@@ -136,7 +136,11 @@ Oggi le seguono:
 
 * l'**account mail di sistema** (creato una volta sola, §2);
 * i **modelli delle mail**;
-* le **liste**, le loro **colonne**, le **viste salvate** e le colonne di ogni vista salvata.
+* le **liste**, le loro **colonne**, le **viste salvate** e le colonne di ogni vista salvata;
+* i **tipi di listino ammessi per ogni tipo di business** e i **ruoli ammessi per ogni tipo di business**: una
+  combinazione proposta dal programma che l'azienda ha spento resta spenta agli aggiornamenti;
+* i **tipi di garanzia** del cliente;
+* le **causali di magazzino**: la descrizione e l'ordine sono dell'azienda, il codice e le regole del programma.
 
 Le altre tabelle di configurazione appartengono al primo tipo del §1 (regole del programma) o al
 terzo (dati dell'azienda). L'elenco aggiornato, con i campi del programma e quelli dell'azienda

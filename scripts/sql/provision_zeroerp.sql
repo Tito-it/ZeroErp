@@ -892,6 +892,16 @@ FROM (VALUES ('pratiche.eventi_agenda')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LA MATRICE UTILITY / TIPI DI LISTINO (dal 2026-12-29): brief
+--   brief-db-be-fe-tipi-di-listino-per-utility, §5 (DB-4). La scrive il verbo del
+--   SUPER_ADMIN config.fn_imposta_tipo_listino_utility, da proprietario. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward 90_end/20261229-05;
+--   `db/pgtap/config/test-tipi-listino-utility-v1.sql` lo dice se non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('config.listini_tipologie_utilities')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'

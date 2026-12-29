@@ -1,6 +1,6 @@
 # Guida — Framework di Automazione DB
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali; chi amministra un'installazione (§9)
 >
@@ -695,8 +695,9 @@ non si ricopia nel backend né nel frontend.
   tabella con `fn_seed_colonne_del_software`, in una sottoquery non correlata, e le passa come
   terzo argomento ([linee-guida-sql §13.2](/linee-guida-sql)). La leggono
   [config.vw_email_account_seed](/dbzero/config/views/vw_email_account_seed),
-  [config.vw_email_template_seed](/dbzero/config/views/vw_email_template_seed) e le liste admin
-  di `ui`; una tabella iscritta in un giro nuovo la espone allo stesso modo.
+  [config.vw_email_template_seed](/dbzero/config/views/vw_email_template_seed),
+  [config.vw_listini_tipologie_utilities_seed](/dbzero/config/views/vw_listini_tipologie_utilities_seed)
+  e le liste admin di `ui`; una tabella iscritta in un giro nuovo la espone allo stesso modo.
 
 ### 4.10 PADRI_ESISTENTI (la chiave che il padre non ha, detta prima della FK)
 
