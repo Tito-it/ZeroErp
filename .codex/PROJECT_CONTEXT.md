@@ -266,6 +266,15 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Le rettifiche di prezzo: correggere il prezzo di una fattura già inviata** (`work-in-progress/sviluppo-rettifiche.md`):
   oggi una nota di credito nasce solo da un reso o dallo storno di un canone. Per ora nessuna correzione automatica; servono
   sia i due documenti sia il documento unico (Tid, 2026-12-29). Non iniziato: aspetta le domande del §5 e il via.
+- 📝 **Il modello di estensione: come un modulo o un cliente aggiunge senza toccare il nucleo**
+  (`work-in-progress/analisi-modello-di-estensione.md`, 2026-12-29): analisi senza codice. Decise da Tid D-ME-1 … D-ME-4:
+  un modulo è la versione per un tipo di business, cioè per una o più utility (`config.utilities`). Accettate anche le
+  linee di Q-1 (il modulo dichiara le utility che serve) e Q-2 (le varianti dell'articolo nel nucleo), da approfondire. Che
+  cos'è un'utility: guida `tipo-di-business-utility`. Da valutare cinque proposte sul tipo di business (§4-ter): P-1, il
+  business fatto di caratteristiche, cambierebbe Q-1 e va decisa prima del primo modulo.
+- 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
+  (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
+  avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Non iniziato: decisioni prese, aspetta il via di Tid.
 - 📝 **Le viste nominate delle liste, poi la condivisione** (`work-in-progress/sviluppo-personalizzazioni-liste_def.md`): una
   vista ricorda anche i filtri, solo per le liste (Tid, 2026-12-29). Sviluppo futuro, non iniziato: aspetta che Tid lo riapra.
 - 📝 **I pgTAP si costruiscono i dati** (`work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`, Tid 2026-12-29): sedici test riscritti; restano 22 file
@@ -339,6 +348,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
 - **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`**: l'indirizzo del cliente nella ricerca universale
 - **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`**: il resto del collaudo a video
+- **Residui di `work-done/2026/valutazione-modello-di-dominio-db.md`**: lo stato sulla riga d'ordine; le tabelle col solo `codice`; `vendite.fatture_stampa_coda.documento_id`
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative

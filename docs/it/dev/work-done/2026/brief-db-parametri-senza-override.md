@@ -31,7 +31,7 @@ già decisa, D-1 di
 `dev/backend-tid`.
 
 **Brief vicini verificati (2026-10-24):** nessuno sul tema. Nominano le stesse tabelle
-[valutazione-modello-di-dominio-db](../../work-in-progress/valutazione-modello-di-dominio-db.md) (i timestamp delle due
+[valutazione-modello-di-dominio-db](valutazione-modello-di-dominio-db.md) (i timestamp delle due
 tabelle, V-1, già chiuso) e
 [analisi-pratiche-valutazione-stato](analisi-pratiche-valutazione-stato.md) (gli override come
 modello per le definizioni di workflow): parlano d'altro. Il tema nasce dalla verifica della guida

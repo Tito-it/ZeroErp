@@ -1,106 +1,86 @@
-## 📘 Documentazione Concettuale – Tabella `utilities`
+## 📘 Documentazione Concettuale – Tabella `config.utilities`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
-
-La tabella **`utilities`** costituisce il cuore modulare di Zero ERP: da qui si definiscono i settori funzionali dell’applicazione, sia quelli comuni a tutte le aziende sia le estensioni specifiche per ogni ramo di attività.
+> **Ultimo aggiornamento**: 29 dicembre 2026
+>
+> 👀 **Vedi anche**
+>
+> Approfondimento tabelle:
+>
+> * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — quali utility gestisce ogni azienda, e i suoi parametri
+> * [config.utilities_tipi_ruolo](/dbzero/config/tabelle/utilities_tipi_ruolo) — quali ruoli sono ammessi in un'utility
+> * [config.listini_tipologie_utilities](/dbzero/config/tabelle/listini_tipologie_utilities) — quali tipi di listino ha un'utility
+>
+> Approfondimento funzioni:
+>
+> * [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility) — i parametri d'importo effettivi
+> * [config.trgfn_utilities_guard_pdp_su_aperta](/dbzero/config/funzioni/trgfn_utilities_guard_pdp_su_aperta) — quando il contatore non si può rendere obbligatorio
+>
+> Guide:
+>
+> * [L'utility: per quale tipo di business lavora l'azienda](/guide/tipo-di-business-utility) — il racconto completo, con gli esempi
 
 ---
+
 ### 🎯 Scopo Principale
-(latest review 15-02-2026)
-* **Definizione del settore**
-  Tabella dove si definiscono i tipi di "utilities" a cui l’azienda è rivolta. Ogni record identifica un settore di business specifico: per esempio manifatturiero, gas o telecom.
-* **Componente standard e specifica**
-  Per ogni tipo di utility è prevista una parte core (funzionalità standard comuni a tutti i settori) e un modulo verticale specifico, progettato per risolvere le problematiche tipiche del settore.
+
+L'elenco dei **tipi di business** per cui ZeroErp può lavorare: gas, energia, acqua, telefonia, e «Base» per il commercio e i servizi. Ogni riga è un tipo.
+
+Il nome non deve ingannare: un'utility non è solo una fornitura con contatore. Anche un negozio o un mobilificio
+può essere una riga di questa tabella.
 
 ---
 
-### Flessibilità e Configurabilità
+### ⭐ Una parte comune, e sopra ciò che è del business
 
-* **Architettura modulare**
-  Le funzionalità core (anagrafiche, preventivi, magazzino, fatturazione, reportistica, notifiche) costituiscono la base su cui si innestano i moduli verticali.
-* **Estendibilità controllata**
-  Per ogni nuovo settore (manifatturiero, gas, acqua, elettricità, fonia/telecom, ecc.) si sfruttano gli stessi schemi dati e servizi condivisi, evitando duplicazioni di codice e accelerando i tempi di sviluppo.
-* **Configurazione dinamica**
-  La definizione  di un record di `utilities` abilita  il modulo corrispondente senza intervenire sul codice, permettendo adattamenti rapidi alle esigenze aziendali.
+Anagrafiche, documenti, magazzino, fatturazione e incassi sono gli stessi per tutti. L'utility distingue ciò che
+cambia: i conti del cliente, i listini, i registri, i passi della fatturazione, gli arrotondamenti.
 
-* **Policy PDP configurabile**
-  Il flag `richiede_pdp` definisce a livello configurativo se, per quella utility, il PDP e` un requisito operativo.
+Un business che ha solo **valori** diversi si configura. Uno che ha **regole** diverse, come la bolletta calcolata
+dalle letture, chiede un modulo verticale che si appoggia alla parte comune.
+
+⚠️ Aggiungere una riga qui **non accende un modulo**: oggi niente collega un'utility a funzioni in più.
 
 ---
 
-### Modalità “Base” e Settori Verticali
+### La riga da sola non basta
 
-1. **Utility "Base"**
-
-   * Servizi generali e trasversali:
-
-     * **Anagrafiche** (clienti, fornitori)
-     * **Preventivi**
-     * **Magazzino**
-     * **Fatturazione**
-     * **Reportistica**
-     * **Notifiche e log**
-       Questi moduli rappresentano i processi fondamentali per ogni azienda.
-
-2. **Settori Verticali**
-   Moduli specifici attivabili a seconda del settore di business dell’azienda:
-
-   * **Manifatturiero**: distinte base, cicli di produzione, tracciabilità materie prime
-   * **Gas, Acqua, Elettricità**: letture contatori, bollettazione consumi, calcoli tariffazione
-   * **Fonia / Telecom**: contratti, piani tariffari, fatturazione a consumo
-   * **Altri**: logistica, retail, servizi professionali, ecc.
+Per lavorare con un'utility nuova servono anche i ruoli ammessi (senza righe nella matrice non è ammesso nessuno), i
+tipi di listino e l'accensione sull'azienda. I passi, nell'ordine, sono nella guida.
 
 ---
 
-### Vantaggi Operativi
+### Il contatore: `richiede_pdp`
 
-* **Deployment Light**
-  Nessun deploy di codice richiesto per attivare o disattivare moduli: basta un update in tabella.
-* **Sviluppo Accelerato**
-  Le nuove verticalizzazioni si costruiscono sulle componenti esistenti, riducendo tempi e costi di realizzazione.
-* **Manutenzione Semplificata**
-  Tutte le regole di attivazione e configurazione dei moduli risiedono in un’unica tabella, evitando la dispersione in configurazioni multiple.
+Dice se quel business consegna in un punto fisico misurato (PDP).
 
-* **Regole uniformi PDP/non-PDP**
-  Le validazioni su istanze/clienti possono usare un solo punto di verita` (`config.utilities.richiede_pdp`) senza hardcode per singolo settore.
+* **Acceso** (gas, energia, acqua): il PDP è obbligatorio nei passaggi operativi, per esempio l'attivazione.
+* **Spento** (tutte le altre): il PDP può mancare.
+
+È il solo posto dove la regola è scritta: nessun controllo nomina i singoli business. Un'utility che un'azienda tiene
+aperta a chi si iscrive da sé non può passare ad «acceso», perché chi si iscrive non ha un contatore.
 
 ---
 
-### Regola `richiede_pdp`
+### Gli arrotondamenti di sistema
 
-`config.utilities.richiede_pdp`:
+`arrotondamento_importi_dec` e `metodo_arrotondamento_importi` sono il valore di sistema con cui si arrotonda il totale a
+pagare delle fatture dell'utility. Gli importi di riga sono sempre ai centesimi.
 
-* `true` -> PDP obbligatorio nelle transizioni operative dell’utility (es. attivazione).
-* `false` -> PDP opzionale/assente ammesso.
-
-Setup atteso:
-
-* utility `GAS`, `ENERGIA`, `IDRICO` -> `richiede_pdp = true`
-* quando non sono `GAS`, `ENERGIA`, `IDRICO` -> `richiede_pdp = false`
+Un'azienda li cambia per sé sulla sua riga di `anagrafiche.emittenti_fiscali_utilities`; per il metodo vale anche la sua
+policy generale (`emittenti_fiscali.rounding_policy`). Il seed non li nomina: tutte le utility prendono il default.
 
 ---
 
-> **"Una tabella per orchestrare l’intera suite funzionale di Zero ERP, dalla base comune alle specializzazioni verticali."**
+### Il tipo di documento fiscale
+
+È di sistema, e non si definisce per utility.
 
 ---
 
-### Parametri d'importo di sistema
+### Codici errore
 
-(21-10-2026 — brief-db-modelli-documento-standard §10.3 K-7, D-7 di Tid)
-
-* `arrotondamento_importi_dec` (default 2) e `metodo_arrotondamento_importi` (default
-  `HALF_UP`) sono il **valore di sistema** con cui si arrotonda il totale a pagare delle fatture
-  dell'utility. Gli importi di riga sono sempre ai centesimi.
-* Un emittente li cambia per sé con una riga di
-  [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities);
-  per il metodo vale anche la sua policy generale (`emittenti_fiscali.rounding_policy`).
-* I parametri effettivi li dice
-  [anagrafiche.fn_parametri_importo_utility](/dbzero/anagrafiche/funzioni/fn_parametri_importo_utility).
-* Il seed non li nomina: tutte le utility prendono il default. Un valore diverso per una utility
-  entra dal CSV, insieme alla colonna nel loader.
+* `E_UTILITY_APERTA_ISCRIZIONE`: si prova a rendere obbligatorio il contatore su un'utility aperta all'iscrizione.
 
 ---
 
-### Registro di fatturazione (fallback)
-
-* Il tipo documento fiscale è di sistema e non è definito a livello di utility.
+{% include-markdown "signature-core.md" %}

@@ -57,7 +57,7 @@ Tid e numeri `-82…-83` del 2026-11-15; D-1, D-2 e D-3 decise (a) lo stesso gio
 > **BE e FE:** il FE nulla; il BE ha sei copie del calcolo nel suo SQL (R-BE-1, §7), più il filtro
 > `scadenza_mese` della lista contratti (R-BE-2, §7).
 > **Brief vicini verificati:**
-> [valutazione-modello-di-dominio-db](../../work-in-progress/valutazione-modello-di-dominio-db.md) V-3 (chiusa il
+> [valutazione-modello-di-dominio-db](valutazione-modello-di-dominio-db.md) V-3 (chiusa il
 > 2026-09-21): ha lasciato questi `date_trunc` «fuori perimetro» e dichiarati; questo brief la
 > completa, non la revoca.
 > [brief-db-stati-documento-dal-vocabolario](brief-db-stati-documento-dal-vocabolario.md) e

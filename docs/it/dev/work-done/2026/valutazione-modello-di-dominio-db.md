@@ -1,12 +1,31 @@
 # Valutazione del modello di dominio — la *forma* dei dati (lato DB)
 
+> ⛔ **Archiviata il 2026-12-29** (Tid). È la fotografia del 2026-09-20: i numeri qui sotto non sono quelli di oggi.
+> Gli esiti, riletti su linee guida, codice e doc auto-generata:
+>
+> | Voce | Esito |
+> | --- | --- |
+> | V-1 | ✅ risolta: il generatore della doc legge il tipo intero, con lunghezza e decimali |
+> | V-2 | ✅ chiusa: `character(n)` e i numeri non finiti hanno regola e test ([linee guida SQL](../../../linee-guida-sql.md) §7d, §7e). Le colonne `numeric` senza decimali dichiarati restano: per i componenti è una scelta |
+> | V-3 | ✅ risolta il 2026-09-21 |
+> | V-4 | ⛔ chiusa senza lavoro: nessun danno concreto trovato; date e stati hanno la regola nelle linee guida §7b e §7c |
+> | V-5 | ⏳ residuo: le tabelle col solo `codice` e senza lock |
+> | V-6 | ⛔ chiusa senza lavoro: uniformare i tipi costa molto, e nessun danno concreto è stato trovato |
+> | V-7 | ✅ risolta, salvo un residuo: `vendite.fatture_stampa_coda.documento_id` |
+> | V-8 | ✅ quasi tutte colonne tecniche o dati propri della riga; un residuo: `ordini_righe.stato_doc_ordine_id` |
+> | O-1 | ⛔ respinta: nessun registro dei tipi |
+> | O-2, O-3 | ✅ accolte e fatte |
+> | O-4 | ✅ di fatto: il governo sta in [qualita-db-indicatori](../../qualita-db-indicatori.md) |
+>
+> I tre residui sono nel [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md).
+
 > ⚠️ **Allineamento al modello della provenienza (2026-11-08).** I «polimorfi dichiarati» `sorgente_tipo_id` +
 > `sorgente_uid` di questa valutazione sono passati al modello unico di `brief-db-sorgente-documento-e-riga`: il
 > tipo, **una** chiave del documento tipizzata (`sorgente_id` bigint o `sorgente_uid` uuid, secondo il tipo), la
 > riga in `sorgente_riga`, un `CHECK` di forma per tabella e il guard unico `script.trgfn_guard_sorgente`; il caso
 > «`sorgente_uid` significava due cose» è chiuso. `vendite.ordini.documento_origine_id` («da spiegare») è ritirata:
 > l'origine dell'ordine sta nella provenienza. Fuori: le tabelle d'acquisto, ancora nella grammatica precedente.
-> Il meccanismo è nella guida [Sorgente polimorfa](../../guide/sorgente-polimorfa.md); i conteggi qui sotto restano
+> Il meccanismo è nella guida [Sorgente polimorfa](../../../guide/sorgente-polimorfa.md); i conteggi qui sotto restano
 > fatti datati della loro valutazione.
 >
 > **Cos'è.** La valutazione del **modello di dominio** del database: **329
@@ -16,7 +35,7 @@
 > (`docs/it/dbzero/**`, prodotte da `scripts/gen_db_docs.py`) e i changeSet
 > Liquibase (`db/changelog/**`). Misure datate **2026-09-20**.
 >
-> **Perché esiste.** [migliorie-generali-da-test-valutazione.md](../work-done/2026/migliorie-generali-da-test-valutazione.md)
+> **Perché esiste.** [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
 > ha valutato lo strato DB sul **governo** (catalogo, policy, GRANT, fixture,
 > copertura dei test) e parte di quelle voci ha generato lavoro chiuso. Questa
 > guarda l'altra metà, che nessuno ha mai misurato: **la forma dei dati** —
@@ -34,7 +53,7 @@
 > La decisione — accogliere o respingere — è di Tid, e una delle due strade è
 > sempre «non si fa nulla, e si sappia perché».
 >
-> **Stato:** 🔵 nuova, **non** discussa con Tid.
+> **Stato:** archiviata il 2026-12-29, con gli esiti in testata.
 
 ---
 

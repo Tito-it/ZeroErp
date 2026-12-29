@@ -237,6 +237,11 @@ La strutturazione in tabelle dedicate potra avvenire una volta stabilizzato il m
 
 ### 8.1 Architettura handler
 
+> ⚠️ **Superato in parte il 2026-12-29** (D-ME-4 di Tid,
+> [analisi del modello di estensione](analisi-modello-di-estensione.md) §4): gli handler di gas, energia e acqua
+> stanno nel **modulo** della loro utility e si iscrivono, non in `apps/vendite/services/`. La scelta della
+> versione con `implementation_key` resta.
+
 L'handler vive in `backend/apps/vendite/services/` e viene dispatchato via
 `implementation_key` dalla tabella `dbops.pipeline_task_registry_impl`.
 

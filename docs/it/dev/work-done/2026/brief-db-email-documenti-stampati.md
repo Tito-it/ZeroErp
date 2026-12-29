@@ -141,7 +141,7 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
 > * [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md), riga di `config.email_allegato` nella
 >   tabella del debito RLS: «il perimetro lì è l'ambito, non l'emittente». Questo giro non lo cambia: l'allegato resta
 >   sotto la policy dei padri (§2.5). Nessuna sovrapposizione.
-> * [valutazione-modello-di-dominio-db](../../work-in-progress/valutazione-modello-di-dominio-db.md): nomina `email_log` ed `email_outbox`
+> * [valutazione-modello-di-dominio-db](valutazione-modello-di-dominio-db.md): nomina `email_log` ed `email_outbox`
 >   per le FK verso `django.auth_user`. Tema diverso, nessuna sovrapposizione.
 > * [brief-db-reseller](brief-db-reseller.md), giro 2 (D-R-17, 2026-12-19): alcuni tipi di ruolo si vedono per
 >   azienda. La controparte della mail viene dal documento, che è della stessa azienda della mail (R-1): nessun

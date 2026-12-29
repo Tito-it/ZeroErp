@@ -1,6 +1,6 @@
 # Guida — Generazione di un Cliente
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -81,18 +81,20 @@ Questa guida spiega **come nasce un cliente** — quali entita creare, in che or
 * Come funzionano i flussi di subentro e disdetta
 * Le garanzie di sicurezza offerte dal database (transazioni, vincoli)
 
-### Il modello e generico, non solo per le utility
+### Il modello e generico, non solo per le forniture
 
-La struttura descritta in questa guida (soggetto → istanza → billing account → cliente) **funziona per qualsiasi tipo di azienda**, non solo per il settore utility. L'istanza e un ponte trasparente tra il soggetto e la fatturazione: in contesti non-utility (commercio, servizi, gestione pompe funebri, ecc.) viene creata automaticamente come contenitore tecnico senza che l'utente debba occuparsene.
+La struttura descritta in questa guida (soggetto → istanza → billing account → cliente) **funziona per qualsiasi tipo di azienda**, non solo per gas, energia e acqua. L'istanza e un ponte trasparente tra il soggetto e la fatturazione: dove non c'e un contatore (commercio, servizi, gestione pompe funebri, ecc.) viene creata automaticamente come contenitore tecnico senza che l'utente debba occuparsene.
 
-Le funzionalita specifiche del mondo utility — PDP (contatore), catasto, subentro, disdetta — sono **estensioni opzionali** che si attivano solo quando servono. La struttura base permette la fatturazione a prescindere dal modello di business, anche dove non esiste una parte contrattualistica complessa.
+Le funzionalita specifiche delle forniture — PDP (contatore), catasto, subentro, disdetta — sono **estensioni opzionali** che si attivano solo quando servono. La struttura base permette la fatturazione a prescindere dal modello di business, anche dove non esiste una parte contrattualistica complessa.
 
 In pratica:
 
-* **Azienda utility**: soggetto → istanza (con PDP, catasto, subentro) → BA → cliente
-* **Azienda non-utility**: soggetto → istanza (generata in trasparenza, senza PDP ne catasto) → BA → cliente
+* **Fornitura con contatore**: soggetto → istanza (con PDP, catasto, subentro) → BA → cliente
+* **Commercio e servizi**: soggetto → istanza (generata in trasparenza, senza PDP ne catasto) → BA → cliente
 
-Gli esempi in questa guida usano spesso il dominio utility perche e il caso piu articolato, ma le regole di base (sequenza di creazione, vincoli, transazionalita) valgono per tutti.
+Che cos'e un'utility, e perche non vuol dire solo gas e luce, sta in [L'utility: per quale tipo di business lavora l'azienda](/guide/tipo-di-business-utility).
+
+Gli esempi in questa guida usano spesso le forniture perche e il caso piu articolato, ma le regole di base (sequenza di creazione, vincoli, transazionalita) valgono per tutti.
 
 ---
 

@@ -274,7 +274,8 @@ sono le sue trappole. Le guide, raggruppate per area:
   Materiale di lavoro in `dev/work-in-progress/`:
   `analisi-simmetria-acquisti-vendite.md`, il documento unico (ordini, ricezione, RFQ,
   la mappa dei documenti).
-- **Anagrafiche e dati di base** — [soggetti e ruoli](guide/soggetti-e-ruoli-anagrafici.md) ·
+- **Anagrafiche e dati di base** — [l'utility, il tipo di business](guide/tipo-di-business-utility.md) ·
+  [soggetti e ruoli](guide/soggetti-e-ruoli-anagrafici.md) ·
   [emittenti fiscali](guide/emittenti-fiscali.md) · [indirizzi](guide/gestione-degli-indirizzi.md) · [contatti](guide/gestione-dei-contatti.md) ·
   [conti bancari](guide/gestione-conti-bancari.md) ·
   [istanze utility](guide/gestione-delle-istanze-utility.md) ·
