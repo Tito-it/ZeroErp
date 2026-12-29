@@ -29,6 +29,8 @@ import { MANAGE_ICONS } from '../constants'
 import { menuItemClass } from '../utils/rowActions'
 import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
 import { listVestiDiSessione } from '../api/veste'
+import { FONTE_IMMAGINE } from '../api/immagini'
+import ImmagineSoggettoModifica from './ImmagineSoggettoModifica.vue'
 
 const { t, te } = useI18n()
 const router = useRouter()
@@ -135,6 +137,16 @@ defineExpose({ toggle })
 <template>
   <Popover ref="popover">
     <div class="app-scheda-utente">
+      <!-- La propria foto: la cambia da se' il solo operatore (D-IS-4). -->
+      <ImmagineSoggettoModifica
+        v-if="auth.isOperatoreInterno"
+        class="app-scheda-utente-foto"
+        :fonte="FONTE_IMMAGINE.PROPRIA"
+        :impronta="auth.immaginePropria"
+        :soggetto-id="auth.soggettoId"
+      >
+        {{ auth.iniziali }}
+      </ImmagineSoggettoModifica>
       <div class="app-scheda-utente-nome">{{ auth.displayName }}</div>
       <div v-if="username" class="app-scheda-utente-riga">
         {{ t('auth.account.utente') }}: <span class="app-mono">{{ username }}</span>
@@ -154,6 +166,10 @@ defineExpose({ toggle })
   border-bottom: 1px solid var(--app-border-color);
   margin-bottom: 0.25rem;
   min-width: 14rem;
+}
+
+.app-scheda-utente-foto {
+  margin-bottom: 0.5rem;
 }
 
 .app-scheda-utente-nome {

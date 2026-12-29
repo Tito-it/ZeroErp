@@ -4,7 +4,7 @@
 -->
 <script setup>
 // Scopo: il calendario dell'agenda, per giorno, settimana o mese: il lavoro che
-//        scade in quei giorni, proprio o del reparto.
+//        scade in quei giorni, proprio o del reparto, e gli eventi.
 // Note: le voci si leggono e si aprono, non si trascinano: spostare una scadenza
 //       e' un rinvio della pratica.
 //       Una voce ha un giorno, non un'ora: niente griglia oraria.
@@ -17,8 +17,10 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import SelectButton from 'primevue/selectbutton'
 import AgendaElenco from '../components/AgendaElenco.vue'
+import EventoAgendaDialog from '../components/EventoAgendaDialog.vue'
 import RispostaAmministratoreDialog from '../components/RispostaAmministratoreDialog.vue'
-import { getAgenda } from '../api/agenda'
+import { getAgenda, getEventiAgenda } from '../api/agenda'
+import { useEventoAgenda } from '../composables/useEventoAgenda'
 import { useFetchVersion } from '../composables/useFetchVersion'
 import { useRefreshPeriodico } from '../composables/useRefreshPeriodico'
 import { useRispostaRichiesta } from '../composables/useRispostaRichiesta'
@@ -26,13 +28,16 @@ import { useTabFreshness } from '../composables/useTabFreshness'
 import { FASCIA_AGENDA, MANAGE_ICONS, MODO_CALENDARIO, TAB_ENTITIES, VISTA_AGENDA } from '../constants'
 import { intlLocale } from '../i18n'
 import { INTERVALLO_AGENDA_MS, TETTO_AGENDA, useAgendaStore } from '../stores/agenda'
-import { chiaveVoce, rottaVoce, severityFascia, titoloVoce } from '../utils/agenda'
+import {
+  chiaveEvento, chiaveVoce, eventiDelGiorno, quandoEvento, rottaVoce, severityFascia, titoloVoce,
+} from '../utils/agenda'
 import {
   displayGiornoEsteso, displayIntervalloGiorni, giorniDa, lunediDi, nomeGiornoSettimana, parseIsoDate, piuGiorni,
   toDateString,
 } from '../utils/date'
 
-// Quante voci stanno in un giorno del mese; le altre si aprono col giorno.
+// Quante cose, fra eventi e voci, stanno in un giorno del mese; le altre si
+// aprono col giorno.
 const VOCI_PER_GIORNO = 3
 // Il tetto di una lettura e' 200: un mese di reparto puo' averne di piu', e le
 // voci arrivano in ordine di data, quindi gli ultimi giorni sembrerebbero vuoti.
@@ -47,6 +52,7 @@ const vista = ref(VISTA_AGENDA.PERSONALE)
 const repartoDisponibile = ref(false)
 const senzaData = ref(0)
 const voci = ref([])
+const eventi = ref([])
 const totale = ref(0)
 const letto = ref(null)
 const loading = ref(false)
@@ -87,16 +93,24 @@ const perGiorno = computed(() => {
   return mappa
 })
 const vociDi = (iso) => perGiorno.value.get(iso) ?? []
+const eventiDi = (iso) => eventiDelGiorno(eventi.value, iso)
 const celle = computed(() => giorni.value.map((iso, i) => {
   const sue = vociDi(iso)
-  const tetto = modo.value === MODO_CALENDARIO.MESE ? VOCI_PER_GIORNO : sue.length
+  const suoi = eventiDi(iso)
+  const quante = sue.length + suoi.length
+  const tetto = modo.value === MODO_CALENDARIO.MESE ? VOCI_PER_GIORNO : quante
+  const eventiInCella = suoi.slice(0, tetto)
   return {
     iso,
     sigla: sigle.value[i % 7],
     numero: parseIsoDate(iso).getDate(),
-    etichetta: `${displayGiornoEsteso(iso, lingua.value)}: ${t('core.agenda.n_scadenze', { n: sue.length }, sue.length)}`,
-    voci: sue.slice(0, tetto),
-    altre: Math.max(sue.length - tetto, 0),
+    etichetta: `${displayGiornoEsteso(iso, lingua.value)}: ${[
+      t('core.agenda.n_scadenze', { n: sue.length }, sue.length),
+      ...(suoi.length ? [t('core.agenda.evento.n_eventi', { n: suoi.length }, suoi.length)] : []),
+    ].join(', ')}`,
+    eventi: eventiInCella,
+    voci: sue.slice(0, tetto - eventiInCella.length),
+    altre: Math.max(quante - tetto, 0),
     fuori: modo.value === MODO_CALENDARIO.MESE && !nelMese(iso),
   }
 }))
@@ -106,21 +120,31 @@ const opzioniModo = computed(() => Object.values(MODO_CALENDARIO)
 const opzioniVista = computed(() => Object.values(VISTA_AGENDA)
   .map(value => ({ value, label: t(`core.agenda.viste.${value}`) })))
 
+// Scopo: le voci del periodo, una pagina dopo l'altra; `null` se nel frattempo
+//        si e' chiesto altro.
+async function leggiVoci(params, mia) {
+  const lette = []
+  let pagina
+  do {
+    pagina = (await getAgenda({ ...params, limit: TETTO_AGENDA, offset: lette.length })).data.data
+    if (!versione.isCurrent(mia)) return null
+    lette.push(...pagina.results)
+  } while (pagina.results.length > 0 && lette.length < pagina.count
+    && lette.length < PAGINE_MASSIME * TETTO_AGENDA)
+  return { lette, pagina }
+}
+
 async function carica() {
   const mia = versione.tag()
   const chiave = chiavePeriodo.value
   const params = periodo.value
   loading.value = true
   try {
-    const lette = []
-    let pagina
-    do {
-      pagina = (await getAgenda({ ...params, limit: TETTO_AGENDA, offset: lette.length })).data.data
-      if (!versione.isCurrent(mia)) return
-      lette.push(...pagina.results)
-    } while (pagina.results.length > 0 && lette.length < pagina.count
-      && lette.length < PAGINE_MASSIME * TETTO_AGENDA)
+    const [delPeriodo, eventiLetti] = await Promise.all([leggiVoci(params, mia), getEventiAgenda(params)])
+    if (!delPeriodo || !versione.isCurrent(mia)) return
+    const { lette, pagina } = delPeriodo
     voci.value = lette
+    eventi.value = eventiLetti.data.data.results
     totale.value = pagina.count
     repartoDisponibile.value = pagina.vista_reparto_disponibile
     senzaData.value = pagina.conteggi.find(c => c.fascia === FASCIA_AGENDA.SENZA_DATA)?.numero ?? 0
@@ -134,11 +158,13 @@ async function carica() {
 }
 
 const { rispondi, dialogRisposta } = useRispostaRichiesta()
+const { nuovo, modifica, dialogEvento } = useEventoAgenda()
 
 // Il primo giro e il rientro in pagina li fa il BB, che ha il suo `onActivated`.
 useRefreshPeriodico(carica, { intervalMs: INTERVALLO_AGENDA_MS, subitoAlMount: true })
 watch(chiavePeriodo, carica)
 useTabFreshness({ fetchList: carica }, TAB_ENTITIES.PRATICA)
+useTabFreshness({ fetchList: carica }, TAB_ENTITIES.EVENTO_AGENDA)
 
 // Scopo: il periodo prima (-1) o dopo (+1). Il mese va al suo primo giorno: dal
 //        31 gennaio «un mese dopo» sarebbe marzo.
@@ -159,6 +185,15 @@ function apri(voce) {
   if (voce.richiesta) apriGiorno(voce.data_scadenza)
   else router.push(rottaVoce(voce))
 }
+// Il proprio evento si apre nel suo form; quello di un collega si legge nel
+// giorno, coi suoi dettagli.
+function apriEvento(evento, iso) {
+  if (evento.mio) modifica(evento)
+  else apriGiorno(iso)
+}
+const dettaglioEvento = (evento) => [
+  evento.titolo, quandoEvento(evento, t), evento.mio ? null : evento.proprietario,
+].filter(Boolean).join(' · ')
 const nomeVoce = (voce) => titoloVoce(voce) || t(`core.agenda.tipi.${voce.tipo}`)
 const dettaglioVoce = (voce) => [
   nomeVoce(voce),
@@ -189,6 +224,12 @@ const dettaglioVoce = (voce) => [
         />
         <h2>{{ titolo }}</h2>
       </div>
+      <Button
+        :label="t('core.agenda.evento.nuovo')"
+        :icon="MANAGE_ICONS.ADD"
+        size="small"
+        @click="nuovo(giorno)"
+      />
       <SelectButton
         v-if="repartoDisponibile || vista === VISTA_AGENDA.REPARTO"
         v-model="vista"
@@ -222,8 +263,10 @@ const dettaglioVoce = (voce) => [
       <div v-if="modo === MODO_CALENDARIO.GIORNO" class="calendario-giorno">
         <AgendaElenco
           :voci="vociDi(giorno)"
+          :eventi="eventiDi(giorno)"
           :di-reparto="vista === VISTA_AGENDA.REPARTO"
           @rispondi="rispondi"
+          @modifica-evento="modifica"
         />
         <p v-if="letto === chiavePeriodo && vociDi(giorno).length === 0" class="app-text-muted">
           {{ t('core.agenda.giorno_vuoto') }}
@@ -244,6 +287,18 @@ const dettaglioVoce = (voce) => [
           >
             <span v-if="modo === MODO_CALENDARIO.SETTIMANA">{{ c.sigla }}</span>
             <strong>{{ c.numero }}</strong>
+          </button>
+          <button
+            v-for="e in c.eventi"
+            :key="chiaveEvento(e)"
+            type="button"
+            class="calendario-voce evento"
+            :aria-label="dettaglioEvento(e)"
+            v-tooltip.top="dettaglioEvento(e)"
+            @click="apriEvento(e, c.iso)"
+          >
+            {{ e.titolo }}
+            <small v-if="modo === MODO_CALENDARIO.SETTIMANA">{{ quandoEvento(e, t) }}</small>
           </button>
           <button
             v-for="v in c.voci"
@@ -273,6 +328,7 @@ const dettaglioVoce = (voce) => [
     </small>
 
     <RispostaAmministratoreDialog v-bind="dialogRisposta" />
+    <EventoAgendaDialog v-bind="dialogEvento" />
   </div>
 </template>
 
@@ -407,6 +463,11 @@ const dettaglioVoce = (voce) => [
 
 .calendario-voce.info {
   --filo: var(--app-severity-info);
+}
+
+/* Un evento non ha un'urgenza: un colore suo, lo stesso del punto della settimana. */
+.calendario-voce.evento {
+  --filo: var(--app-severity-success);
 }
 
 .calendario-voce:hover {

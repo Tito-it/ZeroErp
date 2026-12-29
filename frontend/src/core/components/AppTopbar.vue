@@ -16,6 +16,7 @@ import { useAgendaStore } from '../stores/agenda'
 import { useContextStore } from '../../stores/context'
 import { DOMAINS, NAV_ICONS } from '../navigation'
 import { getAIStatus } from '../api/ai-api'
+import { FONTE_IMMAGINE } from '../api/immagini'
 import { setAppLanguage, SUPPORTED_LOCALES, intlLocale } from '../i18n'
 import { MANAGE_ICONS, PROCESSI_TABS, READONLY_DOMAINS, SHORTCUTS, STATUS_ICONS } from '../constants'
 import { conScorciatoia } from '../utils/scorciatoie'
@@ -25,6 +26,7 @@ import AiAssistantDrawer from './AiAssistantDrawer.vue'
 import CodeLavoroDrawer from './CodeLavoroDrawer.vue'
 import InformazioniDialog from './InformazioniDialog.vue'
 import EmittenteAttivoSelect from './EmittenteAttivoSelect.vue'
+import ImmagineSoggetto from './ImmagineSoggetto.vue'
 import SchedaUtentePopover from './SchedaUtentePopover.vue'
 import { menuItemClass } from '../utils/rowActions'
 import { useNavigationFavorites } from '../composables/useNavigationFavorites'
@@ -300,7 +302,6 @@ onMounted(async () => {
       >
         <i :class="MANAGE_ICONS.MENU"></i>
       </button>
-      <i v-if="!showHamburger" class="topbar-emittente-icon" :class="MANAGE_ICONS.BUILDING"></i>
       <EmittenteAttivoSelect />
 
       <!-- Operatore: iniziali (piu' il chip SUPER_ADMIN), subito dopo l'emittente.
@@ -321,6 +322,7 @@ onMounted(async () => {
         aria-haspopup="true"
         @click="schedaUtente?.toggle($event)"
       >
+        <!-- La foto, se c'e', sta al posto delle iniziali (D-IS-4). -->
         <!-- ⭐ Le iniziali ci sono sempre, anche per il super-amministratore:
              dicono CHI e' l'operatore. Il chip accanto dice solo che e' super
              admin. Decisione di Tid, 2026-10-18: prima il super admin aveva
@@ -328,7 +330,9 @@ onMounted(async () => {
              pulsante: cliccandole si apre la scheda, anche su mobile, dove il
              chip sparisce e al suo posto resta la corona rossa. -->
         <span class="user-initials-badge">
-          {{ auth.iniziali }}
+          <ImmagineSoggetto :fonte="FONTE_IMMAGINE.PROPRIA" :impronta="auth.immaginePropria">
+            {{ auth.iniziali }}
+          </ImmagineSoggetto>
         </span>
         <i
           v-if="auth.isSuperAdmin"
@@ -542,12 +546,6 @@ onMounted(async () => {
   flex: none;
 }
 
-.topbar-company {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .topbar-center {
   display: flex;
   align-items: center;
@@ -700,24 +698,22 @@ onMounted(async () => {
     gap: 0.75rem;
   }
 
+  /* Il marchio ha gia' il suo massimo (`EmittenteMarchio` compatto): l'ala non
+     cede, o il logo si taglia. A troncarsi e' il titolo. */
   .topbar-left {
-    flex: 0 1 auto;
+    flex: none;
   }
 
   .topbar-center {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    overflow: hidden;
   }
 
   .topbar-right {
     flex: none;
   }
 
-  .topbar-company,
   .topbar-date {
-    display: none;
-  }
-
-  .topbar-emittente-icon {
     display: none;
   }
 
@@ -742,10 +738,11 @@ onMounted(async () => {
   }
 }
 
-/* Tablet — il nome azienda si tronca con ellipsis */
+/* Tablet — la combo e il chip del super admin arrivano al titolo: il badge
+   rinuncia al suo margine in piu'. */
 @media (max-width: 1023.98px) and (min-width: 768px) {
-  .topbar-company {
-    max-width: 120px;
+  .topbar-utente-btn {
+    margin-left: 0;
   }
 
   .context-chip-label {

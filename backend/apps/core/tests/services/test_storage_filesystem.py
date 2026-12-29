@@ -33,7 +33,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from apps.core.services.service_errors import ServiceError
-from apps.documenti.services.storage.filesystem import (
+from apps.core.services.storage.filesystem import (
     FilesystemDocumentStorage,
     build_filesystem_storage,
 )
@@ -146,7 +146,7 @@ class FilesystemDocumentStorageAtomicWriteTests(SimpleTestCase):
         target_dir = self.root / "documenti" / "templates" / "1"
         # Forza fallimento dell'os.replace finale per simulare crash.
         with patch(
-            "apps.documenti.services.storage.filesystem.os.replace",
+            "apps.core.services.storage.filesystem.os.replace",
             side_effect=OSError("EIO simulato"),
         ):
             with self.assertRaises(OSError):

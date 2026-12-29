@@ -72,8 +72,9 @@ from apps.documenti.services._scope import (
 from apps.documenti.services.context_builders.base import DocumentContextBuilder
 from apps.documenti.services.context_builders.registry import get_builder_del_template
 from apps.documenti.services.render_service import RisolviAsset, render_pdf
-from apps.documenti.services.storage import (
+from apps.core.services.storage import (
     DocumentStorage,
+    cancella_file_orfani,
     get_storage,
     leggi_da_storage,
 )
@@ -459,7 +460,7 @@ class DocumentGenerationService:
             need_cleanup = False  # commit OK
         finally:
             if need_cleanup and written_uris:
-                self._cleanup_storage_orphans(storage, written_uris, pdf_hash)
+                cancella_file_orfani(storage, written_uris, contesto=f"pdf_hash={pdf_hash}")
 
         # `generato_at` non viene incluso nel return: il valore autoritativo
         # e' lato DB (default `now()`); il caller fa lookup se gli serve.
@@ -927,8 +928,9 @@ class DocumentGenerationService:
             need_cleanup = False
         finally:
             if need_cleanup and written_uris:
-                self._cleanup_storage_orphans(
-                    storage, written_uris, documento.get("pdf_hash"),
+                cancella_file_orfani(
+                    storage, written_uris,
+                    contesto=f"pdf_hash={documento.get('pdf_hash')}",
                 )
 
         return {
@@ -1547,30 +1549,6 @@ class DocumentGenerationService:
                 "ordinamento": ordinamento,
             })
         return persistiti
-
-    # Scopo: Cleanup best-effort dei file storage scritti quando il commit DB
-    #        fallisce (file orfano, solo nel log). Non solleva: logga e prosegue per non
-    #        mascherare l'eccezione originale del commit.
-    def _cleanup_storage_orphans(
-        self,
-        storage: DocumentStorage,
-        written_uris: list[str],
-        pdf_hash: str | None,
-    ) -> None:
-        for uri in written_uris:
-            try:
-                storage.delete(uri)
-                logger.warning(
-                    "documenti.documento.storage_orphan_cleanup_ok "
-                    "storage_uri=%s pdf_hash=%s",
-                    uri, pdf_hash,
-                )
-            except Exception:
-                logger.exception(
-                    "documenti.documento.storage_orphan_cleanup_failed "
-                    "storage_uri=%s pdf_hash=%s",
-                    uri, pdf_hash,
-                )
 
     # Scopo: Estensione lower-case dell'allegato dal file_name; ripiego
     #        sull'estensione del formato (dal DB) se manca o non e' plausibile.

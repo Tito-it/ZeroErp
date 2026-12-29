@@ -7,9 +7,10 @@
 //        laterale (`AgendaLaterale`) e il pulsante della topbar.
 // ------------------------------------------------------------
 //
-// ⭐ DUE LETTURE. L'elenco: senza una fascia scelta, la prima pagina della vista,
+// ⭐ TRE LETTURE. L'elenco: senza una fascia scelta, la prima pagina della vista,
 //    dove il database mette in testa risposte e scadute. La settimana: il lavoro
-//    che scade nei sette giorni a video. I numeri vengono dai conteggi, che sono
+//    che scade nei sette giorni a video. Gli eventi degli stessi giorni, che non
+//    scadono e non entrano nei numeri. I numeri vengono dai conteggi, che sono
 //    di tutto l'insieme, e non dalle righe lette.
 // ⭐ `giornoScelto` e `lunediScelto` vuoti vogliono dire «oggi» e «questa
 //    settimana»: il pannello resta aperto per giorni, e a mezzanotte deve
@@ -19,7 +20,7 @@
 
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { getAgenda } from '../api/agenda'
+import { getAgenda, getEventiAgenda } from '../api/agenda'
 import { useFetchVersion } from '../composables/useFetchVersion'
 import { BREAKPOINTS, MODO_CALENDARIO, VISTA_AGENDA } from '../constants'
 import { local, STORAGE_KEYS, userScopedKey } from '../storage'
@@ -45,6 +46,7 @@ export const useAgendaStore = defineStore('core-agenda', () => {
 
   const agenda = ref(null)
   const settimana = ref({ count: 0, results: [] })
+  const eventi = ref([])
   const erroreLettura = ref(false)
   const loading = ref(false)
 
@@ -74,7 +76,7 @@ export const useAgendaStore = defineStore('core-agenda', () => {
     if (!giorni.value.includes(giorno.value)) giornoScelto.value = null
     loading.value = true
     try {
-      const [elenco, giorniLetti] = await Promise.all([
+      const [elenco, giorniLetti, eventiLetti] = await Promise.all([
         getAgenda({
           vista: vista.value,
           ...(fascia.value ? { fascia: fascia.value } : {}),
@@ -84,10 +86,12 @@ export const useAgendaStore = defineStore('core-agenda', () => {
         getAgenda({
           vista: vista.value, dal: giorni.value[0], al: giorni.value[6], limit: TETTO_AGENDA, offset: 0,
         }),
+        getEventiAgenda({ vista: vista.value, dal: giorni.value[0], al: giorni.value[6] }),
       ])
       if (!versione.isCurrent(mia)) return
       agenda.value = elenco.data.data
       settimana.value = giorniLetti.data.data
+      eventi.value = eventiLetti.data.data.results
       // Le scelte di adesso, non quelle della partenza: un giorno si sceglie
       // anche mentre si legge (`scegliGiorno`), senza una lettura sua.
       lette = fotografa()
@@ -186,6 +190,7 @@ export const useAgendaStore = defineStore('core-agenda', () => {
     versione.invalidate()
     agenda.value = null
     settimana.value = { count: 0, results: [] }
+    eventi.value = []
     erroreLettura.value = false
     loading.value = false
     vista.value = VISTA_AGENDA.PERSONALE
@@ -200,7 +205,7 @@ export const useAgendaStore = defineStore('core-agenda', () => {
   }
 
   return {
-    agenda, settimana, erroreLettura, loading,
+    agenda, settimana, eventi, erroreLettura, loading,
     oggi, vista, fascia, limite, giorno, giorni,
     carica, cambiaVista, mostraAltre, scegliFascia, scegliGiorno, spostaSettimana, numeroDi,
     calendario, vaiNelCalendario,

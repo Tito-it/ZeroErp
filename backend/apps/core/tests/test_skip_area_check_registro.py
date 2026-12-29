@@ -109,6 +109,7 @@ _SKIP_MUTO: dict[str, str] = {}
 #    domanda «su chi altro puo' agire?». Se la risposta e' «su qualcun altro»,
 #    non e' un'esenzione: e' un buco, e la view vuole un permesso.
 _SU_SE_STESSI: dict[str, str] = {
+    "apps.anagrafiche.api.views_soggetti_immagini.ImmaginePropriaView": "cambia la PROPRIA immagine; il soggetto viene dalla sessione, e il verbo la concede al solo operatore",
     "apps.core.api.change_password_view.ChangePasswordView": "cambia la PROPRIA password",
     "apps.core.api.emittente_attivo_views.EmittenteAttivoView": "sceglie il PROPRIO emittente attivo, fra quelli assegnati",
     "apps.core.api.scelta_veste_views.VesteDiSessioneView": "entra per un altro soggetto fra le PROPRIE vesti della porta (B5)",
@@ -121,6 +122,9 @@ _SU_SE_STESSI: dict[str, str] = {
     "apps.core.api.sessioni_view.SessioniRevocaTutteView": "revoca le PROPRIE altre sessioni",
     "apps.core.api.views_parameters.ParameterOverrideView": "override personale di un parametro (scope utente)",
     "apps.core.api.views_parameters.ParameterOverrideDeleteView": "toglie il PROPRIO override",
+    "apps.pratiche.api.views_eventi_agenda.ApiEventiAgenda": "crea un evento nella PROPRIA agenda; il verbo del DB lo intesta a chi agisce",
+    "apps.pratiche.api.views_eventi_agenda.ApiEventoAgendaDetail": "riscrive o elimina un PROPRIO evento; sugli altrui il verbo risponde non trovato",
+    "apps.pratiche.api.views_eventi_agenda.ApiEventoAgendaSalta": "salta una data di un PROPRIO evento; sugli altrui il verbo risponde non trovato",
     "apps.pratiche.api.views_richieste_amministratore.ApiRichiesteAmministratore": "invia una PROPRIA richiesta all'amministratore; il verbo del DB la intesta a chi agisce",
     "apps.pratiche.api.views_richieste_amministratore.ApiRichiestaAmministratoreRitira": "ritira una PROPRIA richiesta; sulle altrui il verbo risponde non trovata",
     "apps.pratiche.api.views_richieste_amministratore.ApiRichiestaAmministratoreLetta": "segna letta la risposta a una PROPRIA richiesta; sulle altrui il verbo risponde non trovata",
@@ -148,6 +152,7 @@ _IN_ATTESA_DI_DECISIONE: dict[str, str] = {}
 #    parametro, una lista dell'azienda non ci stanno: per il cliente sono dati
 #    altrui, e non li ferma nient'altro.
 _OGNI_VESTE: dict[str, str] = {
+    "apps.anagrafiche.api.views_soggetti_immagini.ImmaginePropriaView": "la PROPRIA immagine, del soggetto della veste",
     "apps.core.api.me_view.UserProfileView": "il PROPRIO profilo, nella veste della sessione",
     "apps.core.api.change_password_view.ChangePasswordView": "cambia la PROPRIA password",
     "apps.core.api.logout_view.LogoutView": "chiude la PROPRIA sessione",

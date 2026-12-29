@@ -452,6 +452,12 @@ export const FASCIA_AGENDA = Object.freeze({
   DA_PRENDERE: 'DA_PRENDERE',
 })
 
+// Gli eventi dell'agenda (`pratiche.eventi_agenda`): chi li vede, ogni quanto si
+// ripetono, a che cosa si collegano. Vocabolari chiusi (`CHECK` del database).
+export const VISIBILITA_EVENTO = Object.freeze({ PERSONALE: 'PERSONALE', REPARTO: 'REPARTO' })
+export const RIPETI_EVENTO = Object.freeze({ GIORNO: 'GIORNO', SETTIMANA: 'SETTIMANA', MESE: 'MESE', ANNO: 'ANNO' })
+export const COLLEGATO_EVENTO = Object.freeze({ CLIENTE: 'CLIENTE', PRATICA: 'PRATICA' })
+
 // Stato edizione workflow versionata (pratiche.workflow_definizioni.stato).
 export const STATO_DEFINIZIONE = {
   BOZZA: 'BOZZA',
@@ -852,6 +858,9 @@ export const MANAGE_ICONS = {
   // Allegare file a un documento / evento «allegato aggiunto» / file caricato
   // in attesa.
   ALLEGATI: 'pi pi-paperclip',
+  // Caricare un file che diventa il dato stesso (l'immagine di un soggetto), non
+  // un allegato di qualcosa.
+  CARICA_FILE: 'pi pi-upload',
   // Direzione di un collegamento nella lineage (← origine, → destinazione).
   // ⛔ Non `BACK` (`pi-arrow-left`, torna indietro). Il ramo inverso e'
   // `CORREZIONE`.
@@ -908,6 +917,8 @@ export const MANAGE_ICONS = {
   RIPORTA: 'pi pi-calendar-plus',
   // L'agenda dell'operatore, in home.
   AGENDA: 'pi pi-calendar',
+  // Togliere una data da un evento che si ripete: la serie resta.
+  SALTA_DATA: 'pi pi-calendar-minus',
   // La scheda «fondi da decidere» del tool di fatturazione: denaro in attesa
   // di destinazione. ⛔ Non `pi-wallet` (Distinte, conti bancari).
   FONDI: 'pi pi-euro',
@@ -1241,6 +1252,8 @@ export const TAB_ENTITIES = {
   PRATICA: 'pratica',
   PREVENTIVO: 'preventivo',
   PROFILO_REPARTO: 'profilo-reparto',
+  // Producer = il form e i gesti di un evento; consumer = pannello e calendario.
+  EVENTO_AGENDA: 'evento_agenda',
   PROMO_ARTICOLI: 'promo_articoli',
   PROVINCIA: 'provincia',
   // T13 (2026-11-30): producer = i verbi dello store `psp`; consumer = la lista.

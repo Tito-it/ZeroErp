@@ -13,10 +13,14 @@
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from typing import ClassVar
 
 from apps.core.services.error_manager import ErrorManager
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentStorage(ABC):
@@ -107,3 +111,22 @@ def leggi_da_storage(
             message=message,
             detail=detail,
         )
+
+
+# Scopo: Cancella i file che non appartengono piu' a nessuna riga: quelli
+#        scritti quando il commit DB e' fallito, o quello sostituito da un
+#        altro dopo il commit. Best-effort: non solleva mai, per non
+#        mascherare l'eccezione del chiamante, e lascia una riga di log.
+#        `contesto` dice nel log di che file si parla.
+# ⭐ Regola del 2 (2026-12-29, brief-db-be-fe-immagine-del-soggetto §4.1): era
+#    scritta uguale nella generazione dei documenti e nel caricamento degli
+#    asset; l'immagine del soggetto era la terza.
+def cancella_file_orfani(
+    storage: DocumentStorage, storage_uris: Iterable[str], *, contesto: str,
+) -> None:
+    for uri in storage_uris:
+        try:
+            storage.delete(uri)
+            logger.warning("storage.file_orfano_cancellato storage_uri=%s %s", uri, contesto)
+        except Exception:
+            logger.exception("storage.file_orfano_non_cancellato storage_uri=%s %s", uri, contesto)

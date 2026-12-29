@@ -28,6 +28,7 @@
 // 18) il calendario si apre sul giorno che si guarda
 // 19) un giorno scelto durante una lettura resta, anche se poi una lettura fallisce
 // 20) passata la settimana, il giorno scelto non resta fuori da quella a video
+// 21) gli eventi del giorno si vedono anche senza lavoro, e non toccano i numeri
 // ------------------------------------------------------------
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -39,12 +40,13 @@ import RowActionsMenu from './RowActionsMenu.vue'
 import RispostaAmministratoreDialog from './RispostaAmministratoreDialog.vue'
 
 const getAgenda = vi.hoisted(() => vi.fn())
+const getEventiAgenda = vi.hoisted(() => vi.fn())
 const richieste = vi.hoisted(() => ({
   ritiraRichiesta: vi.fn(), segnaRispostaLetta: vi.fn(), chiudiRichiesta: vi.fn(),
 }))
 const push = vi.hoisted(() => vi.fn())
 const auth = vi.hoisted(() => ({}))
-vi.mock('../api/agenda', () => ({ getAgenda }))
+vi.mock('../api/agenda', () => ({ getAgenda, getEventiAgenda }))
 vi.mock('../api/richiesteAmministratore', () => richieste)
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('../bersaglioGesto', () => ({ azioniDaBersagli: () => [] }))
@@ -119,6 +121,7 @@ beforeEach(() => {
     annunci(entityType, entityId)
     useAgendaStore().carica()
   })
+  getEventiAgenda.mockReset().mockResolvedValue({ data: { data: { count: 0, results: [] } } })
   orologio.oggi = '2026-01-14'
   setActivePinia(createPinia())
   for (const f of [getAgenda, push, ...Object.values(richieste)]) f.mockReset()
@@ -383,5 +386,25 @@ describe('AgendaPanel', () => {
     await store.carica()
     expect(store.giorni[0]).toBe('2026-02-02')
     expect(store.giorno).toBe('2026-02-02')
+  })
+
+  it('21) gli eventi del giorno', async () => {
+    finge(risposta([]))
+    const evento = {
+      evento_uid: 'u1', giorno: '2026-01-13', titolo: 'Fiera', giornata_intera: true,
+      giorno_dal: '2026-01-13', giorno_al: '2026-01-14', mio: true, visibilita: 'PERSONALE',
+    }
+    getEventiAgenda.mockResolvedValue({ data: { data: { count: 1, results: [evento] } } })
+    const w = await montaPannello()
+    expect(getEventiAgenda).toHaveBeenCalledWith({ vista: 'PERSONALE', dal: '2026-01-12', al: '2026-01-18' })
+    // Cominciato ieri, tocca anche oggi.
+    expect(w.text()).toContain('Fiera')
+    expect(w.text()).not.toContain('core.agenda.vuota')
+    expect(w.findAll('.agenda-avviso')).toHaveLength(0)
+    expect(w.findAll('.con-evento')).toHaveLength(2)
+    useAgendaStore().scegliGiorno('2026-01-15')
+    await flushPromises()
+    expect(w.text()).not.toContain('Fiera')
+    expect(w.text()).toContain('core.agenda.vuota')
   })
 })

@@ -124,6 +124,11 @@ from apps.anagrafiche.api.views_conti_bancari import (
     SoggettoContiBancariDetailView,
     SoggettoContiBancariView,
 )
+from apps.anagrafiche.api.views_soggetti_immagini import (
+    EmittenteLogoView,
+    ImmaginePropriaView,
+    SoggettoImmagineView,
+)
 from apps.anagrafiche.api.views_stati import StatiDetailView, StatiLookupView, StatiView
 from apps.anagrafiche.api.views_ruoli_config import RuoliConfigResolverView
 from apps.anagrafiche.api.views_toponomastica import ToponomasticaDetailView, ToponomasticaView
@@ -220,6 +225,8 @@ urlpatterns = [
     # Sub-resource: utilities per emittente
     path("emittenti-fiscali/<int:emittente_id>/utilities/", EmittentiFiscaliUtilitiesView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-list"),
     path("emittenti-fiscali/<int:emittente_id>/utilities/<int:record_id>/", EmittentiFiscaliUtilitiesDetailView.as_view(), name="anagrafiche-emittenti-fiscali-utilities-detail"),
+    # Il logo, per la barra in alto: fuori dall'area, nel perimetro dell'operatore.
+    path("emittenti-fiscali/<int:emittente_fiscale_id>/logo/", EmittenteLogoView.as_view(), name="anagrafiche-emittenti-logo"),
     # Billing account — lookup ricco per autocomplete cross-dominio
     path("billing-account/lookup/", BillingAccountLookupView.as_view(), name="anagrafiche-billing-account-lookup"),
     path("billing-account/<int:billing_account_id>/lookup/", BillingAccountLookupByIdView.as_view(), name="anagrafiche-billing-account-lookup-by-id"),
@@ -261,6 +268,9 @@ urlpatterns = [
     path("iscrizioni/<int:iscrizione_id>/rifiuta/", IscrizioneRifiutaView.as_view(), name="anagrafiche-iscrizioni-rifiuta"),
     path("soggetti/", SoggettiView.as_view(), name="anagrafiche-soggetti-list"),
     path("soggetti/<str:soggetto_id>/", SoggettiDetailView.as_view(), name="anagrafiche-soggetti-detail"),
+    # L'immagine: di un soggetto (col livello sul soggetto) e la propria (dalla sessione).
+    path("soggetti/<uuid:soggetto_id>/immagine/", SoggettoImmagineView.as_view(), name="anagrafiche-soggetti-immagine"),
+    path("immagine-propria/", ImmaginePropriaView.as_view(), name="anagrafiche-immagine-propria"),
     path("soggetti/<str:soggetto_id>/cambio-natura/motivi/", SoggettoCambioNaturaMotiviView.as_view(), name="anagrafiche-soggetti-cambio-natura-motivi"),
     path("soggetti/<str:soggetto_id>/dati-societari/", SoggettoDatiSocietariView.as_view(), name="anagrafiche-soggetti-dati-societari"),
     path("soggetti/<str:soggetto_id>/verifica/", SoggettoVerificaView.as_view(), name="anagrafiche-soggetti-verifica"),

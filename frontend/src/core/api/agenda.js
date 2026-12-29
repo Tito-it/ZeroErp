@@ -12,3 +12,28 @@ import api from '../api'
 export function getAgenda(params = {}) {
   return api.get('/pratiche/agenda/', { params })
 }
+
+// Gli eventi: `dal` e `al` obbligatori, al massimo un anno.
+const EVENTI = '/pratiche/agenda/eventi'
+
+export function getEventiAgenda(params) {
+  return api.get(`${EVENTI}/`, { params })
+}
+
+export function creaEventoAgenda(payload) {
+  return api.post(`${EVENTI}/`, payload)
+}
+
+// ⚠️ Riscrive tutto: `payload` porta ogni campo, `null` per quelli vuoti.
+export function riscriviEventoAgenda(uid, payload) {
+  return api.put(`${EVENTI}/${uid}/`, payload)
+}
+
+// `serie_continua` falso: era l'ultima data, e l'evento non c'e' piu'.
+export function saltaDataEventoAgenda(uid, giorno) {
+  return api.post(`${EVENTI}/${uid}/salta/`, { giorno })
+}
+
+export function eliminaEventoAgenda(uid) {
+  return api.delete(`${EVENTI}/${uid}/`)
+}
