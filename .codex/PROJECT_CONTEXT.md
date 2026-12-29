@@ -277,8 +277,6 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Non iniziato: decisioni prese, aspetta il via di Tid.
 - 📝 **Le viste nominate delle liste, poi la condivisione** (`work-in-progress/sviluppo-personalizzazioni-liste_def.md`): una
   vista ricorda anche i filtri, solo per le liste (Tid, 2026-12-29). Sviluppo futuro, non iniziato: aspetta che Tid lo riapra.
-- 📝 **I pgTAP si costruiscono i dati** (`work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`, Tid 2026-12-29): riscritti
-  tutti, verdi su scratch e dbdev. Restano quattro righe da togliere dal registro dei rossi della CI, col log della prossima corsa.
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
   leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.
 
