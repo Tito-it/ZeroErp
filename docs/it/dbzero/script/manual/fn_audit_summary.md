@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_audit_summary`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -84,8 +84,8 @@ trigger le riscrive, e un loro cambio è un cambio vero.
 
 ### Test
 
-* `db/pgtap/script/test-fn-audit-summary.sql` — i rifiuti sui parametri, la sorgente e la versione inesistenti, la forma
-  della risposta su una versione esistente.
+* `db/pgtap/script/test-fn-audit-summary.sql` — i rifiuti sui parametri, la sorgente e la versione inesistenti, il
+  contenuto del diff alla nascita e alla fine di un override costruito.
 * `db/pgtap/storico/test-storico-origine-schema-v1.sql` — la versione precedente è della stessa madre, e la prima versione
   di una madre non eredita quella dell'altra.
 * `db/pgtap/storico/test-audit-summary-colonne-tecniche-v1.sql` — due versioni diverse solo nelle tecniche danno

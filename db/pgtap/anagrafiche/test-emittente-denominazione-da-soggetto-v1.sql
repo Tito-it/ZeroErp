@@ -157,36 +157,26 @@ SELECT hasnt_column(
     'anagrafiche', 'emittenti_fiscali', 'descrizione',
     '11) anagrafiche.emittenti_fiscali.descrizione non esiste piu''');
 
--- Contesto: un utente che ha davvero un emittente in whitelist, e il
--- cui soggetto ha una ragione sociale. Se non esiste, i due test di
--- valore saltano dichiarandolo.
+-- Un'azienda col suo operatore persona: identita', risorsa umana e azienda, cioe' tutto cio'
+--   che i tre lettori pretendono (rev 2026-12-29: prima si cercava nei dati).
+CREATE TEMP TABLE tmp_az AS SELECT * FROM dbops.fn_pgtap_crea_emittente_operatore(p_persona := true);
 CREATE TEMP TABLE tmp_ctx_emittente AS
-SELECT uef.auth_user_id,
-       s_ef.ragione_sociale_completa AS attesa
-  FROM config.user_emittenti_fiscali uef
-  JOIN anagrafiche.emittenti_fiscali ef  ON ef.id = uef.emittente_fiscale_id
-  JOIN anagrafiche.soggetti_ruoli   sr_ef ON sr_ef.id = ef.soggetto_ruolo_id
-  JOIN anagrafiche.soggetti         s_ef  ON s_ef.id = sr_ef.soggetto_id
- WHERE s_ef.ragione_sociale_completa IS NOT NULL
-   AND btrim(s_ef.ragione_sociale_completa) <> ''
- ORDER BY uef.auth_user_id
- LIMIT 1;
+SELECT a.auth_user_id, s.ragione_sociale_completa AS attesa
+  FROM tmp_az a
+  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = a.soggetto_ruolo_id
+  JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id;
 
 -- ============================================================
 -- 12) Prova di valore: lo scope emittenti mostra la ragione sociale
 --     del soggetto. L'assert e' su UGUAGLIANZA con l'attesa e non su
 --     "non vuoto": quest'ultimo lo passerebbe anche un NULL.
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_ctx_emittente)
-    THEN skip('12) Nessun operatore con emittente in whitelist — test saltato')
-    ELSE is(
+SELECT is(
         (SELECT sc.emittente_descrizione
            FROM tmp_ctx_emittente c,
                 LATERAL script.fn_get_user_emittenti_scope(c.auth_user_id) sc),
         (SELECT attesa FROM tmp_ctx_emittente),
-        '12) fn_get_user_emittenti_scope porta la ragione sociale del soggetto')
-END;
+        '12) fn_get_user_emittenti_scope porta la ragione sociale del soggetto');
 
 -- ============================================================
 -- 13) Prova di valore sull'aggregato del drawer operatore.
@@ -194,16 +184,12 @@ END;
 --     emittente in whitelist (UNIQUE su auth_user_id lo garantisce)
 --     coincide col valore singolo.
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_ctx_emittente)
-    THEN skip('13) Nessun operatore con emittente in whitelist — test saltato')
-    ELSE is(
+SELECT is(
         (SELECT od.emittenti_descrizione
            FROM tmp_ctx_emittente c,
                 LATERAL script.fn_get_operatore_detail(c.auth_user_id) od),
         (SELECT attesa FROM tmp_ctx_emittente),
-        '13) fn_get_operatore_detail aggrega la ragione sociale del soggetto')
-END;
+        '13) fn_get_operatore_detail aggrega la ragione sociale del soggetto');
 
 -- ============================================================
 -- 14) fn_get_user_profile — la terza funzione, e l'unica che ha
@@ -220,40 +206,16 @@ END;
 --     vicine, e il consumatore che sceglieva. Ora devono coincidere, e
 --     il test non dipende da nessun dato esterno per dirlo.
 --
---     Il candidato replica i guard della funzione (identita OPERATORE
---     attiva e in finestra, risorsa umana attiva e in finestra): la fn
---     solleva E_ADMIN_VALIDAZIONE su chi non li soddisfa, e un raise
---     qui abortirebbe la transazione facendo morire il file.
+--     Il terzo termine e' la ragione sociale attesa: due chiavi vuote uguali
+--     non passano.
 -- ============================================================
-CREATE TEMP TABLE tmp_ctx_profilo AS
-SELECT au.id AS auth_user_id
-  FROM django.auth_user au
-  JOIN anagrafiche.identita_digitali idg
-    ON idg.auth_user_id = au.id
-   AND idg.ruolo_applicativo = 'OPERATORE'
-   AND idg.attivo IS TRUE
-   AND (idg.valido_dal IS NULL OR idg.valido_dal <= script.fn_data_operativa())
-   AND (idg.valido_al  IS NULL OR idg.valido_al  >= script.fn_data_operativa())
-  JOIN anagrafiche.risorse_umane ru
-    ON ru.soggetto_ruolo_id = idg.soggetto_ruolo_id
-   AND ru.attivo IS TRUE
-   AND (ru.valido_dal IS NULL OR ru.valido_dal <= script.fn_data_operativa())
-   AND (ru.valido_al  IS NULL OR ru.valido_al  >= script.fn_data_operativa())
- ORDER BY au.id
- LIMIT 1;
-
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_ctx_profilo)
-    THEN skip('14) Nessun operatore che soddisfi i guard del profilo — test saltato')
-    ELSE is(
-        (SELECT p.prof -> 'emittente' ->> 'emittente_descrizione'
-           FROM tmp_ctx_profilo c,
-                LATERAL (SELECT script.fn_get_user_profile(c.auth_user_id) AS prof) p),
-        (SELECT p.prof -> 'emittente' ->> 'ragione_sociale_completa'
-           FROM tmp_ctx_profilo c,
-                LATERAL (SELECT script.fn_get_user_profile(c.auth_user_id) AS prof) p),
-        '14) fn_get_user_profile: emittente_descrizione coincide con la ragione sociale del soggetto')
-END;
+SELECT is(
+    (SELECT concat_ws('|', p.prof -> 'emittente' ->> 'emittente_descrizione',
+                           p.prof -> 'emittente' ->> 'ragione_sociale_completa')
+       FROM tmp_ctx_emittente c,
+            LATERAL (SELECT script.fn_get_user_profile(c.auth_user_id) AS prof) p),
+    (SELECT attesa || '|' || attesa FROM tmp_ctx_emittente),
+    '14) fn_get_user_profile: emittente_descrizione coincide con la ragione sociale del soggetto');
 
 SELECT * FROM finish();
 ROLLBACK;

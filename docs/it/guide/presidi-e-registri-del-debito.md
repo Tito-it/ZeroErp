@@ -1,6 +1,6 @@
 # Guida — Presidi e registri del debito
 
-> **Ultimo aggiornamento**: 30 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database e backend, e chi costruisce o mantiene un
 > controllo automatico (un guardrail, un pgTAP di presidio, una vista di controllo)
@@ -570,17 +570,18 @@ direbbe rosso per il motivo sbagliato.
 ### Due database, due popolazioni
 
 Il database della CI è **costruito da zero** a ogni giro: ha la struttura e i dati
-di configurazione, ma **nessun dato di lavoro**. Molti test, invece, scelgono un
-caso reale fra i dati esistenti e ci lavorano sopra: su un database vuoto quei
-test **non falliscono, si saltano**, e un test saltato conta come verde.
+di configurazione, ma **nessun dato di lavoro**. Un test che cerca il suo caso fra i dati esistenti
+lì **non fallisce, si salta**, e un test saltato conta come verde. Per questo ogni
+test si costruisce i suoi dati: la regola, e i soli salti ammessi, sono in
+[Come si scrive un test pgTAP](/guide/pgtap-come-si-scrive-un-test).
 
 Per questo la baseline pgTAP è doppia (§3.2), e i due giri **servono entrambi, per
 motivi opposti**:
 
 * il giro in CI verifica che **le migrazioni sappiano ricostruire** il database —
   ed è la proprietà che conta il giorno in cui si prepara un ambiente nuovo;
-* il giro in sviluppo verifica il comportamento **su dati veri**, che la CI non
-  ha.
+* il giro in sviluppo verifica che gli stessi test, e gli invarianti che guardano
+  tutte le righe visibili, reggano **accanto a dati veri**, che la CI non ha.
 
 ⚠️ Il database di sviluppo e un database ricostruito dai changelog **non sono lo
 stesso oggetto**, pur partendo dagli stessi file. Un comando che funziona solo su

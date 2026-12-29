@@ -26,31 +26,17 @@
 -- la PRESENZA della chiave (`a ? 'outlined'`) separatamente dal suo
 -- valore: sono due difetti diversi e devono dare due rossi diversi.
 --
--- COME SONO SCRITTE LE ASSERZIONI. Non su un documento scelto a mano ma su
--- UN DOCUMENTO PER OGNI STATO IN USO, in ciascuno degli 8 domini: «quanti
--- violano la regola, su quanti rami esistono». Il test 8 e' il guardiano
--- contro il verde vacuo: se la popolazione fosse vuota, i sette verdi sopra
--- non direbbero nulla e questo diventa rosso.
+-- COME SONO SCRITTE LE ASSERZIONI. «Quante azioni violano la regola, su quante
+-- emesse»: la popolazione sono le azioni di UN DOCUMENTO COSTRUITO PER OGNI STATO
+-- che ne offre, in ciascuno degli 8 domini (rev 2026-12-29: prima un documento per
+-- stato fra quelli del database, e senza dati i test 3, 5, 6 e 7 passavano con un
+-- `pass('SKIP …')`). Il test 8 e' il guardiano contro il verde vacuo: pretende gli 8
+-- domini, l'«annulla» in ognuno e almeno un'azione che non cambia stato.
 --
--- ⚠️ rev 2026-09-17 — PERCHE' «UNO PER STATO» E NON «TUTTI I DOCUMENTI».
--- Fino a oggi la popolazione erano TUTTI i documenti degli 8 domini (~49 s
--- come applicazione, di cui 43 sui 51 DDT: D14 di
--- migliorie-generali-da-test-valutazione.md). Il taglio non e' un
--- campionamento sui dati, e' il perimetro giusto per cio' che questo file
--- misura, cioe' la FORMA delle azioni emesse:
---   * le transizioni le produce `t.stato_da_id = <stato del documento>`:
---     due documenti nello stesso stato emettono le STESSE righe di matrice,
---     con la stessa forma. Il secondo ripete il ramo del primo;
---   * le azioni applicative (push, crea_revisione, ristampa) sono oggetti
---     COSTANTI nel codice della funzione: la loro forma non dipende dal
---     documento, dipende solo dal fatto che compaiano. Compaiono se il
---     documento scelto le esercita — e questo NON e' garantito, ne' lo era
---     prima: sulla popolazione intera comparivano «se qualche documento le
---     esercitava». Il test 7 le misura dove le trova; un presidio sulla loro
---     forma che non dipenda dai dati si scrive con una fixture, non
---     allargando la popolazione.
--- Il documento rappresentante di uno stato si sceglie in modo DETERMINISTICO
--- (`ORDER BY stato, id`): un `LIMIT` senza ordine scommette.
+-- PERCHE' «UNO PER STATO» BASTA. Il file misura la FORMA delle azioni emesse: le
+-- transizioni dipendono dallo stato del documento, e due documenti nello stesso stato
+-- emettono le stesse righe di matrice. Le azioni applicative (push, crea_revisione,
+-- ristampa) sono oggetti costanti nel codice della funzione.
 --
 -- ⚠️ rev 2026-09-27 — L'ICONA NON E' PIU' UN DATO DEL DB.
 -- Decisione D-1 di Tid (brief-db-icone-azioni-per-significato, opzione A):
@@ -96,7 +82,7 @@
 --      non NULL e non un'invenzione
 --   7) Le azioni che NON cambiano stato (ristampa, push, crea_revisione)
 --      hanno descrizione NULL: non hanno una destinazione da nominare
---   8) Anti-vacuita': la popolazione misurata non e' vuota
+--   8) Anti-vacuita': 8 domini misurati, «annulla» in tutti, azioni che non cambiano stato
 --   9) Il DATO: nessuna riga delle 8 matrici ha `icon` o `severity` nel meta
 --  10) Il TESTO: nessuna script.fn_available_actions_* nomina `'icon'`,
 --      `'severity'` o un glifo `pi pi-...` nel corpo
@@ -130,11 +116,23 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
--- rev 2026-10-25 (giro 5): si misura la forma, non il permesso — l'operatore
---   riceve le azioni dei passaggi di bolla e reso, senza le quali sparirebbero.
-DO $az$ BEGIN
-  PERFORM dbops.fn_pgtap_concedi_azione(NULLIF(current_setting('app.current_user_id', true), '')::integer, 'emetti_ddt');
-  PERFORM dbops.fn_pgtap_concedi_azione(NULLIF(current_setting('app.current_user_id', true), '')::integer, 'conferma_reso');
+-- Si misura la forma, non il permesso: l'operatore riceve ogni azione che una delle 8
+--   matrici chiede, senza la quale il passaggio sparirebbe dalla capability.
+DO $az$
+DECLARE k record;
+BEGIN
+  FOR k IN SELECT azione_processo_codename AS codename FROM config.transizioni_stati_preventivi
+           UNION SELECT azione_processo_codename FROM config.stati_doc_offerte_transizioni
+           UNION SELECT azione_processo_codename FROM config.transizioni_stati_ordini
+           UNION SELECT azione_processo_codename FROM config.transizioni_stati_ddt
+           UNION SELECT azione_processo_codename FROM config.transizioni_stati_reso
+           UNION SELECT azione_processo_codename FROM config.transizioni_stati_contratti
+           UNION SELECT azione_processo_codename FROM vendite.transizioni_stati_commessa
+           UNION SELECT azione_processo_codename FROM config.stati_doc_fiscale_transizioni
+  LOOP
+    CONTINUE WHEN k.codename IS NULL;
+    PERFORM dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, k.codename);
+  END LOOP;
 END $az$;
 
 SELECT plan(10);
@@ -180,55 +178,39 @@ SELECT is(
            (SELECT count(*) FROM _seed_annulla)));
 
 -- ------------------------------------------------------------
--- Il CAMPIONE: un documento per ogni (dominio, stato) in uso — vedi la rev
--- 2026-09-17 in testa. `DISTINCT ON (stato) ... ORDER BY stato, id`: il
--- rappresentante e' il documento piu' vecchio di quello stato, sempre lo
--- stesso a parita' di dati. Si popola DOPO il contesto operatore: contiene
--- solo cio' che la RLS lascia vedere.
--- ⚠️ `fatturazione_lotti.stato_doc_fiscale_id` e' NULLABLE per modello: un
---   lotto senza stato e' un gruppo a se' (`DISTINCT ON` tratta i NULL come un
---   valore), e la sua capability entra nella misura come ogni altra.
+-- Il CAMPIONE: un documento costruito per ogni stato che offre azioni.
 -- ------------------------------------------------------------
-CREATE TEMP TABLE _campione AS
-SELECT * FROM (SELECT DISTINCT ON (p.stato_doc_preventivo_id)
-                      'preventivo'::text AS dominio, p.id, p.stato_doc_preventivo_id AS stato_id
-                 FROM vendite.preventivi p
-                ORDER BY p.stato_doc_preventivo_id, p.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (o.stato_doc_offerta_id)
-                      'offerta', o.id, o.stato_doc_offerta_id
-                 FROM vendite.offerte_commerciali o
-                ORDER BY o.stato_doc_offerta_id, o.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (o.stato_doc_ordine_id)
-                      'ordine', o.id, o.stato_doc_ordine_id
-                 FROM vendite.ordini o
-                ORDER BY o.stato_doc_ordine_id, o.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (d.stato_doc_ddt_id)
-                      'ddt', d.id, d.stato_doc_ddt_id
-                 FROM vendite.ddt d
-                ORDER BY d.stato_doc_ddt_id, d.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (r.stato_doc_reso_id)
-                      'reso', r.id, r.stato_doc_reso_id
-                 FROM vendite.resi r
-                ORDER BY r.stato_doc_reso_id, r.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (c.stato_doc_contratto_id)
-                      'contratto', c.id, c.stato_doc_contratto_id
-                 FROM vendite.contratti c
-                ORDER BY c.stato_doc_contratto_id, c.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (c.stato_commessa_id)
-                      'commessa', c.id, c.stato_commessa_id
-                 FROM vendite.commesse c
-                ORDER BY c.stato_commessa_id, c.id) x
-UNION ALL
-SELECT * FROM (SELECT DISTINCT ON (fl.stato_doc_fiscale_id)
-                      'lotto', fl.id, fl.stato_doc_fiscale_id
-                 FROM vendite.fatturazione_lotti fl
-                ORDER BY fl.stato_doc_fiscale_id, fl.id) x;
+CREATE TEMP TABLE _campione (dominio text, id bigint, stato text);
+INSERT INTO _campione
+SELECT 'preventivo', d.preventivo_id, v.stato
+  FROM (VALUES ('DRAFT'), ('EMESSO'), ('ACCETTATO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_preventivo_con_righe('aspetto ' || v.stato, v.stato) d;
+INSERT INTO _campione
+SELECT 'offerta', d.offerta_id, v.stato
+  FROM (VALUES ('BOZZA'), ('EMESSA'), ('ACCETTATA')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_offerta('aspetto ' || v.stato, v.stato) d;
+INSERT INTO _campione
+SELECT 'ordine', d.ordine_id, v.stato
+  FROM (VALUES ('DRAFT'), ('CONFERMATO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_ordine_con_righe('aspetto ' || v.stato, v.stato) d;
+INSERT INTO _campione
+SELECT 'ddt', d.ddt_id, v.stato
+  FROM (VALUES ('DRAFT'), ('EMESSO'), ('SPEDITO'), ('CONSEGNATO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_ddt_da_ordine('aspetto ' || v.stato, v.stato) d;
+INSERT INTO _campione
+SELECT 'reso', d.reso_id, v.stato
+  FROM (VALUES ('DRAFT'), ('CONFERMATO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_reso('aspetto ' || v.stato, p_stato_codice_interno => v.stato) d;
+INSERT INTO _campione
+SELECT 'contratto', d.contratto_id, v.stato
+  FROM (VALUES ('DRAFT'), ('ATTIVO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_contratto('aspetto ' || v.stato, v.stato) d;
+INSERT INTO _campione
+SELECT 'commessa', d.commessa_id, v.stato
+  FROM (VALUES ('APERTA'), ('PRONTA_FATTURAZIONE')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_commessa('aspetto ' || v.stato, v.stato) d;
+INSERT INTO _campione
+SELECT 'lotto', d.lotto_id, 'DRAFT' FROM dbops.fn_pgtap_crea_lotto('aspetto DRAFT') d;
 
 -- ------------------------------------------------------------
 -- La popolazione del percorso: OGNI azione emessa da OGNI documento del
@@ -294,28 +276,22 @@ SELECT 'lotto', a, s.descrizione
 --    E' il difetto che il solo seed non avrebbe scoperto: prima di oggi
 --    preventivo e offerta non la emettevano affatto.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_azioni) = 0
-  THEN fail('2) nessuna azione emessa da nessuno degli 8 domini: vedi test 8')
-  ELSE is(
+SELECT is(
     (SELECT count(*)::int FROM _cap_azioni WHERE NOT (a ? 'outlined')),
     0,
     format('2) percorso: tutte le %s azioni emesse portano la chiave outlined',
-           (SELECT count(*) FROM _cap_azioni)))
-END;
+           (SELECT count(*) FROM _cap_azioni)));
 
 -- ============================================================
 -- 3) Il valore. Chi annulla ha il bordo, non il pieno.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_azioni WHERE a->>'key' = 'annulla') = 0
-  THEN pass('3) SKIP: nessun documento con azione «annulla» disponibile (nulla da misurare)')
-  ELSE is(
+SELECT is(
     (SELECT count(*)::int FROM _cap_azioni
       WHERE a->>'key' = 'annulla'
         AND (a->>'outlined') IS DISTINCT FROM 'true'),
     0,
     format('3) percorso: outlined = true su tutti i %s «annulla» emessi',
-           (SELECT count(*) FROM _cap_azioni WHERE a->>'key' = 'annulla')))
-END;
+           (SELECT count(*) FROM _cap_azioni WHERE a->>'key' = 'annulla')));
 
 -- ============================================================
 -- 4) L'icona non arriva dal DB (rev 2026-09-27). Si misura la PRESENZA
@@ -324,84 +300,64 @@ END;
 --    Su TUTTE le azioni emesse, non solo «annulla».
 --    rev 2026-09-28: anche `severity`, con la stessa regola (brief §9).
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_azioni) = 0
-  THEN fail('4) nessuna azione emessa da nessuno degli 8 domini: vedi test 8')
-  ELSE is(
+SELECT is(
     (SELECT count(*)::int FROM _cap_azioni WHERE a ?| ARRAY['icon', 'severity']),
     0,
     format('4) percorso: nessuna delle %s azioni emesse porta la chiave icon o severity',
-           (SELECT count(*) FROM _cap_azioni)))
-END;
+           (SELECT count(*) FROM _cap_azioni)));
 
 -- ============================================================
 -- 5) Il nome dello stato di arrivo: la chiave c'e' su chi cambia stato.
 --    Come per outlined, la presenza si misura a parte dal valore: una
 --    chiave assente e un valore NULL sono due difetti diversi.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NOT NULL) = 0
-  THEN pass('5) SKIP: nessuna azione di cambio stato disponibile (nulla da misurare)')
-  ELSE is(
+SELECT is(
     (SELECT count(*)::int FROM _cap_azioni
       WHERE a->>'target_state' IS NOT NULL
         AND NOT (a ? 'target_state_descrizione')),
     0,
     format('5) percorso: tutte le %s azioni di cambio stato portano la chiave target_state_descrizione',
-           (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NOT NULL)))
-END;
+           (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NOT NULL)));
 
 -- ============================================================
 -- 6) ...e ne portano il valore VERO. Se la funzione emettesse la
 --    descrizione di un altro stato — o NULL — l'operatore leggerebbe una
 --    frase sbagliata con la stessa faccia di una giusta.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NOT NULL) = 0
-  THEN pass('6) SKIP: nessuna azione di cambio stato disponibile (nulla da misurare)')
-  ELSE is(
+SELECT is(
     (SELECT count(*)::int FROM _cap_azioni
       WHERE a->>'target_state' IS NOT NULL
         AND (a->>'target_state_descrizione') IS DISTINCT FROM descr_attesa),
     0,
     format('6) percorso: target_state_descrizione == descrizione dello stato di arrivo, su %s azioni',
-           (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NOT NULL)))
-END;
+           (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NOT NULL)));
 
 -- ============================================================
 -- 7) Chi non cambia stato non ha una destinazione da nominare: ristampa,
 --    push_commessa, push_contratto, genera_ordine, crea_revisione.
 --    Se qui comparisse una descrizione sarebbe un nome inventato.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NULL) = 0
-  THEN pass('7) SKIP: nessuna azione applicativa disponibile (nulla da misurare)')
-  ELSE is(
+SELECT is(
     (SELECT count(*)::int FROM _cap_azioni
       WHERE a->>'target_state' IS NULL
         AND (a->>'target_state_descrizione') IS NOT NULL),
     0,
     format('7) percorso: nessuna descrizione sulle %s azioni che non cambiano stato',
-           (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NULL)))
-END;
+           (SELECT count(*) FROM _cap_azioni WHERE a->>'target_state' IS NULL)));
 
 -- ============================================================
--- 8) Anti-vacuita'. I sette verdi sopra valgono solo se qualcosa e' stato
---    davvero misurato. Il messaggio elenca i domini che hanno prodotto
---    azioni e, per ciascuno, quanti STATI il campione ha attraversato: un
---    dominio assente non e' un rosso (il DB di sviluppo puo' non avere quei
---    documenti), ma deve VEDERSI, perche' su di lui la copertura di questo
---    file e' zero — non "parziale". E dal 2026-09-17 il numero che conta e'
---    quello degli stati, perche' e' quello il perimetro della misura.
+-- 8) Anti-vacuita'. I verdi sopra valgono solo se qualcosa e' stato davvero
+--    misurato: ogni documento del campione emette azioni, ogni dominio ha il suo
+--    «annulla», e ci sono azioni che non cambiano stato (il soggetto del 7).
 -- ============================================================
-SELECT cmp_ok(
-    (SELECT count(DISTINCT dominio)::int FROM _cap_azioni),
-    '>', 0,
-    format('8) misurati %s domini su 8, %s stati in tutto: %s',
-           (SELECT count(DISTINCT dominio) FROM _cap_azioni),
-           (SELECT count(*) FROM _campione),
-           COALESCE((SELECT string_agg(d.dominio || ' (' || d.n || ')', ', ' ORDER BY d.dominio)
-                       FROM (SELECT c.dominio, count(*) AS n
-                               FROM _campione c
-                              WHERE c.dominio IN (SELECT DISTINCT dominio FROM _cap_azioni)
-                              GROUP BY c.dominio) d),
-                    'NESSUNO')));
+SELECT is(
+    (SELECT count(DISTINCT dominio) || ' domini, annulla in ' ||
+            count(DISTINCT dominio) FILTER (WHERE a->>'key' = 'annulla') || ', senza destinazione: ' ||
+            (count(*) FILTER (WHERE a->>'target_state' IS NULL) > 0)::text
+       FROM _cap_azioni),
+    '8 domini, annulla in 8, senza destinazione: true',
+    format('8) misurati tutti gli 8 domini, su %s documenti e %s azioni',
+           (SELECT count(*) FROM _campione), (SELECT count(*) FROM _cap_azioni)));
 
 -- ============================================================
 -- 9) Il dato, su TUTTE le righe delle 8 matrici (anche le spente e le

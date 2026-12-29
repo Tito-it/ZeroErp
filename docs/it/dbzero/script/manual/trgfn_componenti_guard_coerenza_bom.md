@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Trigger function `script.trgfn_componenti_guard_coerenza_bom`
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -114,8 +114,8 @@ controlla `script.trgfn_listini_righe_comp_guard_coerenza_bom`.
 
 ### Test
 
-* `db/pgtap/script/test-componenti-helpers-v1.sql` — i controlli 1, 2 e 3 provocati con un inserimento su
-  `vendite.preventivi_righe_componenti`, e il montaggio su quella tabella.
+* `db/pgtap/script/test-componenti-helpers-v1.sql` — i quattro controlli, ciascuno col suo codice, su un kit
+  costruito in `vendite.preventivi_righe_componenti`; il componente valido e quello nascosto in fattura, ammessi.
 * `db/pgtap/catalogo/test-distinta-alla-data-v1.sql` — il controllo 4 su una voce spenta e su una voce finita, e
   un aggiornamento del prezzo di un componente valido che passa.
 * `db/pgtap/vendite/test-righe-e-kit-articolo-e-legame-v1.sql` — su tutte e cinque le tabelle, un legame chiuso dopo la scrittura:

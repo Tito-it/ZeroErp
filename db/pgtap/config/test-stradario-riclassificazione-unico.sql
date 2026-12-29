@@ -35,15 +35,20 @@ SELECT plan(13);
 -- =========================================================
 -- 1) Stradario di riferimento
 -- =========================================================
+-- rev 2026-12-29: la via e' quella di un indirizzo costruito. Prima era la prima dello
+--   stradario: senza indirizzi le verifiche sui civici erano vere a vuoto e il guard non
+--   si provava (ok(true, 'Guard test skipped')).
+CREATE TEMP TABLE tmp_indirizzo_a AS
+SELECT dbops.fn_pgtap_crea_indirizzo_dettaglio('cambio nome via') AS id;
 CREATE TEMP TABLE tmp_stradario_a AS
-SELECT id, stradario_generale_id, comune_id, codice_postale_id
-FROM config.stradario
-ORDER BY id
-LIMIT 1;
+SELECT st.id, st.stradario_generale_id, st.comune_id, st.codice_postale_id, i.via_norm
+FROM config.stradario st
+JOIN anagrafiche.indirizzi_dettaglio i ON i.stradario_id = st.id
+WHERE i.id = (SELECT id FROM tmp_indirizzo_a);
 
 SELECT ok(
     (SELECT count(*) FROM tmp_stradario_a) = 1,
-    'Esiste almeno un record in config.stradario'
+    'La via dell''indirizzo costruito sta in config.stradario'
 );
 
 -- =========================================================
@@ -145,19 +150,14 @@ SELECT id
 INTO TEMP TABLE tmp_stradario_alt
 FROM ins;
 
+-- L'indirizzo costruito porta il nome nuovo, non quello di prima: le tre verifiche sotto
+--   hanno almeno lui da guardare.
 SELECT ok(
-    NOT EXISTS (
-        SELECT 1
-        FROM anagrafiche.indirizzi_dettaglio idd
-        WHERE idd.stradario_id = (SELECT id FROM tmp_stradario_a)
-    )
-    OR EXISTS (
-        SELECT 1
-        FROM anagrafiche.indirizzi_dettaglio idd
-        WHERE idd.stradario_id = (SELECT id FROM tmp_stradario_a)
-          AND idd.indirizzo_normalizzato IS NOT NULL
-    ),
-    'indirizzi_dettaglio coerenti (indirizzo_normalizzato valorizzato se presenti)'
+    (SELECT i.via_norm LIKE '%VIA TEST CASO A%'
+        AND i.via_norm IS DISTINCT FROM (SELECT via_norm FROM tmp_stradario_a)
+        AND i.indirizzo_normalizzato LIKE i.via_norm || '%'
+       FROM anagrafiche.indirizzi_dettaglio i WHERE i.id = (SELECT id FROM tmp_indirizzo_a)),
+    'l''indirizzo sulla via rinominata porta il nome nuovo'
 );
 
 SELECT ok(
@@ -220,34 +220,13 @@ SELECT ok(
     'indirizzo_normalizzato coerente con la logica di normalizzazione (se presenti civici)'
 );
 
-SELECT CASE
-  WHEN EXISTS (
-      SELECT 1
-      FROM anagrafiche.indirizzi_dettaglio
-      WHERE stradario_id = (SELECT id FROM tmp_stradario_a)
-  )
-  AND EXISTS (
-      SELECT 1
-      FROM tmp_stradario_alt
-  )
-  THEN throws_ok(
-      $$
-      UPDATE anagrafiche.indirizzi_dettaglio
-      SET stradario_id = (SELECT id FROM tmp_stradario_alt LIMIT 1)
-      WHERE id = (
-          SELECT id
-          FROM anagrafiche.indirizzi_dettaglio
-          WHERE stradario_id = (SELECT id FROM tmp_stradario_a)
-          ORDER BY id
-          LIMIT 1
-      );
-      $$,
-      NULL,
-      NULL,
-      'Guard attivo: cambio stradario_id senza manutenzione bloccato'
-  )
-  ELSE ok(true, 'Guard test skipped: nessun indirizzo o stradario alternativo')
-END;
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$
+        UPDATE anagrafiche.indirizzi_dettaglio
+           SET stradario_id = (SELECT id FROM tmp_stradario_alt)
+         WHERE id = (SELECT id FROM tmp_indirizzo_a)$$),
+    'E_COLONNA_NON_MODIFICABILE',
+    'Guard attivo: cambio stradario_id senza manutenzione bloccato');
 
 -- =========================================================
 -- 6) Verifica storico: snapshot con vecchio stradario_generale_id

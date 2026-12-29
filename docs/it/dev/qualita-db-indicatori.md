@@ -131,13 +131,13 @@ RLS su `anagrafiche.fornitori`). Il repo invece è quello del 26-12, senza quei 
 | Indicatore | Verso | Chi lo presidia | 26-12 |
 | --- | --- | --- | --- |
 | file pgTAP | colore | la suite in `ci-validate` | 1.345 (1.243) |
-| rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 14 a registro (3 `ERRORE_FIXTURE`, 11 `ASSERZIONE`). ⚠️ La corsa `52018192146` del 26-12 ne misura **12** su 1.345: nessuna regressione, due rientrati (`anagrafiche/test-identita-digitali-guard-coerenza`, `vendite/test-snapshot-indirizzi-fattura-v1`), tolti il 29-12: 12 a registro |
+| rossi noti in CI (`baseline-rossi-ci.tsv`) | ↓ | cancello in CI; scende **solo** con `pgtap-baseline-ci-rientrati.sh` sul log della corsa, il giorno stesso | 14 a registro (3 `ERRORE_FIXTURE`, 11 `ASSERZIONE`). ⚠️ La corsa `52018192146` del 26-12 ne misura **12** su 1.345: nessuna regressione, due rientrati (`anagrafiche/test-identita-digitali-guard-coerenza`, `vendite/test-snapshot-indirizzi-fattura-v1`), tolti il 29-12: 12 a registro. Altri quattro sono corretti il 29-12 e aspettano il log della prossima corsa |
 | ultimo commit del registro della CI | non più vecchio dell'ultima corsa CI | ⚠️ nessun presidio | 09-12: **più vecchio** dell'ultima corsa, che ha due rientrati. La suite è verde in ogni corsa in cui è girata dal 22-12. ⚠️ Nel periodo 11–26 dicembre le corse di `Tito-dev` sono 114 rosse su 139: 48 per i test Django, 31 per il pre-commit, 7 per il cancello B-7, 3 per la sola suite pgTAP, le altre per migrate, driver, mypy e forme |
-| rossi noti sullo scratch (`baseline-rossi-scratch.tsv`) | ↓ | `scripts/ci-local.sh` su `zeroerp_ruoli` | 11 (1 `ERRORE_FIXTURE` / 10 `ASSERZIONE`) (12) |
-| rossi noti in sviluppo (`baseline-rossi.tsv`) | ↓ fino a 0 | la corsa su dbdev | 2 (1 / 1) |
-| soglia dei `throws_ok` senza discriminante | ↓, a cricchetto | `guardrail_pgtap_preambolo.py` | 93: ferma. Il 29-12 scende a 90 |
+| rossi noti sullo scratch (`baseline-rossi-scratch.tsv`) | ↓ | `scripts/ci-local.sh` su `zeroerp_ruoli` | 11 (1 `ERRORE_FIXTURE` / 10 `ASSERZIONE`) (12). Il 29-12: 7 (1 / 6) |
+| rossi noti in sviluppo (`baseline-rossi.tsv`) | ↓ fino a 0 | la corsa su dbdev | 2 (1 / 1). Il 29-12: 1 (1 / 0) |
+| soglia dei `throws_ok` senza discriminante | ↓, a cricchetto | `guardrail_pgtap_preambolo.py` | 93: ferma. Il 29-12 scende a 90, poi a 87 |
 | file con `pgtap-runner: owner` | si **legge**: ogni motivo dev'essere ancora vero | il motivo scritto nel file | 276 (261): il 20,5% della suite (21,0%). Dei 108 file nuovi 13 sono `owner`, il 12%: al 10-12 erano il 30% |
-| file con uno `skip()` | si **legge**: su un DB vuoto contano verdi | — | 129 (128). Il 29-12, lanciati sullo scratch senza dati, **22** saltano 55 asserzioni perché i dati mancano (37 e 128 prima di riscriverne quindici) |
+| file con uno `skip()` | si **legge**: su un DB vuoto contano verdi | — | 129 (128). Il 29-12, lanciati sullo scratch senza dati, 37 saltavano 128 asserzioni perché i dati mancavano: riscritti tutti, **nessuno** |
 | file con l'utente `'1'` fisso | = 0 | — ⚠️ nessun presidio | 0 |
 | schemi senza nessun file pgTAP | colore: dice dove il comportamento non è ancora scritto | — | nessuno; `acquisti` resta a un file solo |
 

@@ -34,9 +34,8 @@
 --  13) seme vuoto: zero nodi e zero archi
 --  14) un tipo ignoto, una chiave inesistente o una coppia monca non
 --      seminano niente
---  15) le lettere che questo file NON costruisce (C, D, F, G, N, R, S, T): un
---      arco vivo per lettera, e i suoi due capi come seme danno gli archi della
---      vista — skip() se nessuna c'e' (database da zero, CI)
+--  15) le altre lettere (C, D, F, G, N, R, S, T), un arco costruito ciascuna: i
+--      suoi due capi come seme danno gli archi della vista
 --  16) il nodo senza archi (il secondo preventivo) da' zero archi
 --  17) ⭐ il pannello (fn_documento_lineage, per livelli dal 20261011-93), in
 --      avanti dal preventivo del grafo costruito: 1A, 1B, 2E, 2H, 3U
@@ -59,13 +58,11 @@
 --   lineage che leggono le viste resterebbero verdi. Qui si confrontano i
 --   due modi su un grafo costruito.
 --
--- ── ⚠️ IL LIMITE, DICHIARATO ────────────────────────────────────────
---   Il grafo costruito copre cinque lettere su tredici (A, B, E, H, U: le
---   sole che le fixture sanno fare con scritture dirette). Le altre otto
---   chiedono fatture, resi e accrediti veri: il test 15 le prova sui dati
---   vivi, una per lettera, ed e' uno skip() su un database che non le ha.
---   Su dbdev, al 2026-10-11, le tredici ci sono tutte; la prova di
---   equivalenza completa (ogni nodo, ogni coppia di capi) e' nel brief §8.2.
+-- ── COPERTURA ───────────────────────────────────────────────────────
+--   Il grafo piccolo (A, B, E, H, U) serve ai test che ne asseriscono la forma
+--   esatta; le altre otto lettere si costruiscono dopo, in un grafo a parte
+--   (test 15, rev 2026-12-29: prima si cercavano nei dati vivi). La V (revisione
+--   di un'offerta) la prova vendite/test-documento-lineage-v1.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -178,6 +175,65 @@ SELECT s.id AS tipo_id, k.uid
                ('COMMESSA',       (SELECT commessa_id::text    FROM g_com)),
                ('DDT_VENDITA',    (SELECT ddt_id::text         FROM g_ddt))) AS k(codice, uid)
   JOIN config.sorgenti s ON s.codice_interno = k.codice;
+
+-- ============================================================
+-- Il secondo grafo: le lettere che il primo non ha (test 15).
+-- ============================================================
+-- La vendita che torna: ordine -> bolla consegnata -> commessa -> fattura, poi il reso
+--   accreditato con la sua nota di credito. Ogni passo dalla madre del dominio.
+CREATE TEMP TABLE k_m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('lineage, catena');
+CREATE TEMP TABLE k_art AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-LIN-CATENA', false) AS id;
+CREATE TEMP TABLE k_com AS
+SELECT c.commessa_id FROM k_m m,
+       dbops.fn_pgtap_crea_commessa('lineage, catena', NULL, m.billing_account_id, p_con_sorgente_root => true) c;
+CREATE TEMP TABLE k_bol AS
+SELECT b.* FROM k_m m, k_art a,
+       dbops.fn_pgtap_crea_ddt_da_ordine('lineage, catena',
+           p_billing_account_id => m.billing_account_id, p_quantita => 10, p_prezzo => 25,
+           p_articolo_id => a.id, p_fatturazione_trigger => 'CONSEGNATO') b;
+CREATE TEMP TABLE k_att AS
+SELECT t.attivita_id FROM k_com c, k_bol b, k_art a,
+       dbops.fn_pgtap_crea_commessa_attivita(c.commessa_id, 25, p_articolo_id => a.id,
+           p_sorgente_codice => 'DDT_VENDITA', p_sorgente_chiave => b.ddt_uid::text,
+           p_sorgente_riga_id => b.ddt_riga_id, p_quantita => 10) t;
+CREATE TEMP TABLE k_fat AS
+SELECT * FROM dbops.fn_pgtap_fattura_attivita('lineage, catena', ARRAY[(SELECT attivita_id FROM k_att)]);
+CREATE TEMP TABLE k_res AS
+SELECT r.* FROM k_bol b,
+       dbops.fn_pgtap_crea_reso('lineage, catena', b.ddt_id, 3, p_ddt_riga_id => b.ddt_riga_id) r;
+CREATE TEMP TABLE k_acc AS
+SELECT * FROM vendite.fn_accredita_riga_reso((SELECT resi_riga_id FROM k_res));
+-- La nota nasce in un lotto: la testata prende la natura NOTA_CREDITO dall'attivita'.
+--   Il riferimento alla riga rettificata lo scrive il generatore del backend, qui come fa lui.
+CREATE TEMP TABLE k_lot AS
+SELECT l.lotto_id FROM k_m m, dbops.fn_pgtap_crea_lotto('lineage, catena', 'DRAFT', m.billing_account_id) l;
+CREATE TEMP TABLE k_nc AS
+SELECT * FROM dbops.fn_pgtap_fattura_attivita('lineage, nota di credito',
+           ARRAY[(SELECT commessa_attivita_id FROM k_acc)], (SELECT lotto_id FROM k_lot));
+UPDATE vendite.fatture_righe SET riga_rettificata_id = (SELECT fattura_riga_id FROM k_fat)
+ WHERE id = (SELECT fattura_riga_id FROM k_nc);
+-- Il reso che riparte: la bolla di ri-consegna.
+CREATE TEMP TABLE k_res2 AS
+SELECT * FROM dbops.fn_pgtap_crea_reso('lineage, ri-consegna', NULL, 3, 'RESO_PER_RICONSEGNA');
+CREATE TEMP TABLE k_ric AS
+SELECT * FROM dbops.fn_pgtap_crea_ddt_riconsegna((SELECT reso_id FROM k_res2));
+-- L'offerta accettata: il suo contratto (C), che porta lavoro alla commessa (F), e un ordine (D).
+CREATE TEMP TABLE k_off AS
+SELECT o.* FROM k_m m, dbops.fn_pgtap_crea_offerta('lineage, offerta', 'ACCETTATA', m.billing_account_id) o;
+CREATE TEMP TABLE k_con AS
+SELECT c.* FROM k_m m, k_off o,
+       dbops.fn_pgtap_crea_contratto('lineage, offerta', 'DRAFT', m.billing_account_id, o.offerta_id) c;
+INSERT INTO vendite.commesse_sorgenti (commessa_id, sorgente_tipo_id, sorgente_id, ruolo_link)
+SELECT c.commessa_id, s.id, k.contratto_id, 'COLLEGATO'
+  FROM k_com c, k_con k, config.sorgenti s WHERE s.codice_interno = 'CONTRATTO';
+CREATE TEMP TABLE k_ord AS
+SELECT o.* FROM k_m m, dbops.fn_pgtap_crea_ordine('lineage, offerta', 'DRAFT', m.billing_account_id) o;
+UPDATE vendite.ordini o
+   SET sorgente_tipo_id = (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'OFFERTA_COMMERCIALE'),
+       sorgente_uid     = (SELECT oc.uid FROM vendite.offerte_commerciali oc WHERE oc.id = (SELECT offerta_id FROM k_off))
+ WHERE o.id = (SELECT ordine_id FROM k_ord);
 
 -- Gli archi della vista, grezzi (le colonne della funzione).
 CREATE TEMP TABLE g_vista AS
@@ -326,20 +382,37 @@ SELECT is(
     '14) un tipo ignoto, una chiave inesistente o una coppia monca non seminano niente');
 
 -- ============================================================
--- 15. Le lettere non costruite qui: un arco vivo per lettera
+-- 15. Le altre lettere: un arco costruito ciascuna
 -- ============================================================
+-- I nodi del secondo grafo. Un arco per lettera fra due di loro: cosi' il caso e' quello
+--   costruito, anche su un database che ne ha altri.
+CREATE TEMP TABLE k_nodi AS
+SELECT s.id AS tipo_id, k.uid
+  FROM (VALUES ('OFFERTA_COMMERCIALE', (SELECT oc.uid::text FROM vendite.offerte_commerciali oc
+                                         WHERE oc.id = (SELECT offerta_id FROM k_off))),
+               ('CONTRATTO',      (SELECT contratto_id::text FROM k_con)),
+               ('ORDINE_VENDITA', (SELECT ordine_id::text    FROM k_ord)),
+               ('COMMESSA',       (SELECT commessa_id::text  FROM k_com)),
+               ('DDT_VENDITA',    (SELECT ddt_id::text       FROM k_bol)),
+               ('DDT_VENDITA',    (SELECT ddt_id::text       FROM k_ric)),
+               ('FATTURA',        (SELECT fattura_id::text   FROM k_fat)),
+               ('FATTURA',        (SELECT fattura_id::text   FROM k_nc)),
+               ('RESO_VENDITA',   (SELECT reso_id::text      FROM k_res)),
+               ('RESO_VENDITA',   (SELECT reso_id::text      FROM k_res2))) AS k(codice, uid)
+  JOIN config.sorgenti s ON s.codice_interno = k.codice;
+
 CREATE TEMP TABLE g_campioni AS
 SELECT DISTINCT ON (v.arco) v.arco, v.from_tipo_id, v.from_uid, v.to_tipo_id, v.to_uid
   FROM g_vista v
  WHERE v.arco IN ('C', 'D', 'F', 'G', 'N', 'R', 'S', 'T')
+   AND (v.from_tipo_id, v.from_uid) IN (SELECT tipo_id, uid FROM k_nodi)
+   AND (v.to_tipo_id,   v.to_uid)   IN (SELECT tipo_id, uid FROM k_nodi)
  ORDER BY v.arco, v.from_tipo_id, v.from_uid, v.to_tipo_id, v.to_uid;
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM g_campioni)
-    THEN skip('15) nessun arco C, D, F, G, N, R, S, T su questo database (da zero): la prova sui dati vivi non si applica', 1)
-    ELSE is(
-        (SELECT count(*)::int FROM g_campioni c
-          WHERE (SELECT count(*) FROM (
+-- Quante righe differiscono fra il seme e la vista, per lettera: nessuna.
+SELECT is(
+    (SELECT string_agg(c.arco || '=' || (
+              (SELECT count(*) FROM (
                     SELECT * FROM vendite.fn_documento_lineage_archi(
                                ARRAY[c.from_tipo_id, c.to_tipo_id], ARRAY[c.from_uid, c.to_uid])
                     EXCEPT ALL
@@ -352,11 +425,10 @@ SELECT CASE
                         OR (v.to_tipo_id,   v.to_uid)   IN ((c.from_tipo_id, c.from_uid), (c.to_tipo_id, c.to_uid))
                     EXCEPT ALL
                     SELECT * FROM vendite.fn_documento_lineage_archi(
-                               ARRAY[c.from_tipo_id, c.to_tipo_id], ARRAY[c.from_uid, c.to_uid])) b) <> 0),
-        0,
-        format('15) lettere non costruite qui, un arco vivo ciascuna (%s): i due capi come seme danno gli archi della vista',
-               (SELECT string_agg(arco, ',' ORDER BY arco) FROM g_campioni)))
-END;
+                               ARRAY[c.from_tipo_id, c.to_tipo_id], ARRAY[c.from_uid, c.to_uid])) b)), ' ' ORDER BY c.arco)
+       FROM g_campioni c),
+    'C=0 D=0 F=0 G=0 N=0 R=0 S=0 T=0',
+    '15) le altre otto lettere, un arco costruito ciascuna: i due capi come seme danno gli archi della vista');
 
 -- ============================================================
 -- 16. Il nodo senza archi

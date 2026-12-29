@@ -118,7 +118,9 @@ RADICE = pathlib.Path(__file__).resolve().parent.parent / "db" / "pgtap"
 #   stato annotato qui.
 # 2026-12-29: 93 -> 90. db/pgtap/shop/test-canale-origine-immutable.sql riscritto
 #   coi builder: i tre rifiuti asseriscono E_CANALE_ORIGINE_IMMUTABILE.
-SOGLIA_THROWS_SENZA_DISCRIMINANTE = 90
+# 2026-12-29: 90 -> 87. I venticinque pgTAP dei gruppi A, B e C
+#   (brief-db-pgtap-i-dati-si-costruiscono): tre rifiuti asseriscono il codice o P0001.
+SOGLIA_THROWS_SENZA_DISCRIMINANTE = 87
 
 RX_BEGIN = re.compile(r"^\s*BEGIN\s*;", re.M)
 RX_SETC = re.compile(r"SET\s+CONSTRAINTS\s+ALL\s+IMMEDIATE", re.I)

@@ -104,10 +104,13 @@
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
   I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
   2026-12-14 (archivio del registro).
-- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`** (dalla chiusura, 2026-12-29, §3 e §6). I test che su un database vuoto
-  saltano hanno il loro brief, `work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`. D8 sta nel brief delle tabelle di `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
-  - **D7, i rossi noti dei pgTAP**: i 12 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e i 2 di
-    sviluppo (`baseline-rossi.tsv`). Da guardare con loro: in `vw-af-merce-per-riga` le asserzioni filtrano per id di
+- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`** (dalla chiusura, 2026-12-29, §3 e §6). I test che su un
+  database vuoto saltavano per mancanza di dati sono riscritti tutti (2026-12-29, `work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`). D8 sta nel brief delle tabelle di `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
+  - **D7, i rossi noti dei pgTAP**: i 12 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e quello
+    rimasto in sviluppo, `test-istanze-dati-precontrattuali` (`baseline-rossi.tsv`). Quattro dei 12 sono corretti il
+    2026-12-29 (`sync-auth-user-is-active-multi-role`, `capability-annulla-aspetto-e-stato-leggibile`,
+    `af-emit-batch-marchio`, `fn-contratto-righe-preview-nuovi-campi`): escono dal registro col log della prossima corsa,
+    e ne restano 8. Da guardare con loro: in `vw-af-merce-per-riga` le asserzioni filtrano per id di
     riga sintetici senza il documento del test; il test 3 di `trgfn-preventivi-default-emittente` non distingue «non
     sovrascrive». Team DB;
   - **D7, i test da rileggere o migrare**: i 276 file `pgtap-runner: owner` (il motivo scritto è ancora vero?), le copie a
@@ -119,7 +122,7 @@
     trigger per figlia, partendo da `catalogo.articoli` (56 trigger). Team DB;
   - **D9-bis, la fase nel nome dei trigger** (`_a10_`, `_z90_`): manca sul 24%, dove l'ordine di scatto lo decide
     l'alfabeto. Si aggiunge, o si dichiara che lì l'ordine è indifferente. Team DB;
-  - **D11, due registri senza un verso**: i `throws_ok` senza discriminante (90) e le FK da decidere (509). Si dice chi
+  - **D11, due registri senza un verso**: i `throws_ok` senza discriminante (87) e le FK da decidere (509). Si dice chi
     li abbassa e di quanto, o si dichiarano congelati col motivo. Team DB;
   - **D11-bis, i sette codici `W_` senza messaggio**: si scrive nel CSV dei messaggi, o si dichiara nel `note` che
     nessun operatore li vede. Team DB.

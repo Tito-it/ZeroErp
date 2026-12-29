@@ -2,40 +2,34 @@
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- pgTAP test per Zero ERP
 --
--- Test: helper generiche script.* per pattern BoM CASO A
+-- Test: helper generiche script.* dei componenti dei kit, provate sulle righe di preventivo
 --   (script.fn_ricalcola_prezzo_padre_da_componenti,
 --    script.trgfn_componenti_guard_coerenza_bom,
 --    script.trgfn_componenti_calcola_quantita,
 --    script.trgfn_componenti_propaga_qta)
 --
 -- Indice test:
---   1)  fn_ricalcola_prezzo_padre_da_componenti: SUM 2 figli attivi
---   2)  fn_ricalcola_prezzo_padre_da_componenti: figlio inattivo escluso
---   3)  fn_ricalcola_prezzo_padre_da_componenti: nessun figlio -> prezzo = 0
---   4)  guard_coerenza_bom: padre non composito -> E_DOC_RIGA_NON_COMPOSITO
---   5)  guard_coerenza_bom: componente non in BoM padre -> E_DOC_COMPONENTE_NON_BOM
---   6)  guard_coerenza_bom: componente_id incoerente -> E_DOC_COMPONENTE_ID_INCOERENTE
---   7)  guard_coerenza_bom: componente non esposto -> E_DOC_COMPONENTE_NON_ESPOSTO
---   8)  guard_coerenza_bom: BoM non valida alla data -> E_DOC_COMPONENTE_BOM_NON_VALIDA
---   9)  guard_coerenza_bom: INSERT valido -> OK (no raise)
---   10) calcola_quantita: INSERT -> quantita = coeff * qta_padre
---   11) propaga_qta: UPDATE quantita padre -> figli aggiornati
---   12) propaga_qta: quantita invariata -> figli non toccati
+--   1)  prezzo del kit = somma di prezzo x coefficiente dei componenti attivi
+--   2)  un componente spento esce dalla somma
+--   3)  nessun componente attivo -> prezzo 0
+--   4)  guard: la riga padre non e' un kit -> E_DOC_RIGA_NON_COMPOSITO
+--   5)  guard: legame della distinta di un altro kit -> E_DOC_COMPONENTE_NON_BOM
+--   6)  guard: articolo diverso da quello del legame -> E_DOC_COMPONENTE_ID_INCOERENTE
+--   7)  guard: un componente NASCOSTO in fattura e' ammesso
+--   8)  guard: legame finito prima della data del documento -> E_DOC_COMPONENTE_BOM_NON_VALIDA
+--   9)  guard: componente della distinta, in vigore -> ammesso
+--   10) calcola_quantita: quantita = coefficiente x quantita' della riga, non quella scritta
+--   11) propaga_qta: cambia la quantita' della riga -> i componenti la seguono
+--   12) propaga_qta: quantita' invariata -> i componenti non si toccano
 --
--- Strategia fixture:
---   Test 1-3: usano la tabella reale vendite.preventivi_righe_componenti
---   con riga padre sintetica. Tutto in ROLLBACK finale.
---   Test 4-9: usano INSERT su preventivi_righe_componenti per attivare
---   il guard via trigger BEFORE INSERT.
---   Test 10-12: usano UPDATE su preventivi_righe per attivare i trigger.
---
--- ATTENZIONE: questi test richiedono dati di catalogo (articolo composito,
--- BoM, articolo componente) e un preventivo con riga. Vengono saltati
--- (skip) se i prerequisiti non sono soddisfatti.
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce») e ogni
+--   caso e' provato. Prima 1 e 2 erano veri anche senza dati (CASE ... THEN TRUE, OR TRUE),
+--   3, 7 e 8 erano pass(), 9-12 guardavano solo che il trigger ci fosse. Il 7 dichiarava
+--   E_DOC_COMPONENTE_NON_ESPOSTO, un controllo ritirato il 2026-05-13: ora prova la regola
+--   di oggi, cioe' che il componente nascosto si scrive.
 -- ------------------------------------------------------------
 
 BEGIN;
-
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 --   Un trigger DEFERRABLE INITIALLY DEFERRED scatta al COMMIT, e qui il COMMIT
 --   non arriva mai (si chiude in ROLLBACK): sarebbero saltati in silenzio, e il
@@ -54,347 +48,157 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(12);
 
 -- =========================================================
--- Setup: cerca un articolo composito CASO A con almeno 1
--- componente con esposizione_in_fattura non NASCOSTO valido oggi.
--- Se non trovato, i test vengono skippati via skip().
+-- Fixture: un preventivo in bozza, una riga di quantita' 3 per caso.
+--   PREZZI    kit: OBB obbligatorio (coeff. 1), FAC facoltativo (coeff. 2)
+--   VUOTO     kit col solo FAC (coeff. 2): spento lui, non resta niente
+--   GUARD     kit con OBB, NASC (nascosto in fattura) e FINITO (legame gia' chiuso)
+--   SEMPLICE  un articolo che non e' un kit
 -- =========================================================
-DO $$
+CREATE TEMP TABLE _p AS
+SELECT * FROM dbops.fn_pgtap_crea_preventivo('helper componenti');
+
+CREATE TEMP TABLE _a AS
+SELECT v.sigla,
+       dbops.fn_pgtap_crea_articolo('PGT-HLP-' || v.sigla, false, p_is_composito => v.kit) AS id
+  FROM (VALUES ('PREZZI', true), ('VUOTO', true), ('GUARD', true), ('SEMPLICE', false),
+               ('OBB', false), ('FAC', false), ('NASC', false), ('FINITO', false)) AS v(sigla, kit);
+
+INSERT INTO catalogo.articoli_componenti
+    (prodotto_id, componente_id, coeff_qta, valido_dal, valido_al, esposizione_in_fattura, obbligatorio)
+SELECT k.id, c.id, v.coeff, script.fn_data_operativa() - 60, script.fn_data_operativa() + v.fine,
+       v.esposizione, v.obbl
+  FROM (VALUES ('PREZZI', 'OBB',    1, NULL::int, 'DESCRITTIVO', true),
+               ('PREZZI', 'FAC',    2, NULL,      'DESCRITTIVO', false),
+               ('VUOTO',  'FAC',    2, NULL,      'DESCRITTIVO', false),
+               ('GUARD',  'OBB',    2, NULL,      'DESCRITTIVO', true),
+               ('GUARD',  'NASC',   1, NULL,      'NASCOSTO',    false),
+               ('GUARD',  'FINITO', 1, -10,       'DESCRITTIVO', false))
+           AS v(kit, comp, coeff, fine, esposizione, obbl)
+  JOIN _a k ON k.sigla = v.kit
+  JOIN _a c ON c.sigla = v.comp;
+
+CREATE TEMP TABLE _r (caso text, riga_id bigint);
+DO $righe$
 DECLARE
-    v_has_setup boolean;
+    r      record;
+    v_riga bigint;
 BEGIN
-    SELECT EXISTS (
-        SELECT 1 FROM catalogo.articoli a
-         WHERE a.is_composito = TRUE
-           AND EXISTS (
-               SELECT 1 FROM catalogo.articoli_componenti ac
-                WHERE ac.prodotto_id        = a.id
-                  AND ac.esposizione_in_fattura <> 'NASCOSTO'
-                  AND ac.validita          @> script.fn_data_operativa()
-           )
-    ) INTO v_has_setup;
-
-    IF NOT v_has_setup THEN
-        RAISE NOTICE 'SKIP: nessun articolo composito CASO A con BoM attiva oggi. Test richiedono dati catalogo reali.';
-    END IF;
+    FOR r IN SELECT * FROM _a WHERE sigla IN ('PREZZI', 'VUOTO', 'GUARD', 'SEMPLICE') ORDER BY sigla LOOP
+        INSERT INTO vendite.preventivi_righe
+            (preventivo_id, articolo_id, descrizione, qta_operativa, uom_operativa_id, prezzo_unitario, iva_id)
+        SELECT (SELECT preventivo_id FROM _p), a.id, 'Fixture pgTAP: ' || r.sigla, 3, a.uom_id, 1,
+               (SELECT i.id FROM config.iva i WHERE i.attivo AND i.aliquota_iva > 0 ORDER BY i.id LIMIT 1)
+          FROM catalogo.articoli a WHERE a.id = r.id
+        RETURNING id INTO v_riga;
+        INSERT INTO _r VALUES (r.sigla, v_riga);
+    END LOOP;
 END
-$$;
+$righe$;
+
+-- Scrive un componente sotto una riga: il legame e' quello di (kit, componente) in distinta,
+--   l'articolo quello indicato. Rende chi l'ha rifiutato; NULL = scritto.
+--   La quantita' scritta e' 99: quella vera la mette il trigger.
+CREATE FUNCTION pg_temp.scrivi(p_riga text, p_kit text, p_comp text, p_prezzo numeric,
+                               p_articolo text DEFAULT NULL) RETURNS text LANGUAGE sql AS $f$
+    SELECT dbops.fn_pgtap_codice_errore(format(
+        $q$ INSERT INTO vendite.preventivi_righe_componenti
+                (riga_preventivo_id, articolo_componente_id, componente_id, coeff_qta_snapshot,
+                 quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
+            SELECT %s, ac.id, a.id, ac.coeff_qta, 99, %s, 'MANUALE', a.uom_id
+              FROM catalogo.articoli_componenti ac, catalogo.articoli a
+             WHERE ac.prodotto_id = %L AND ac.componente_id = %L AND a.id = %L $q$,
+        (SELECT riga_id FROM _r WHERE caso = p_riga), p_prezzo,
+        (SELECT id FROM _a WHERE sigla = p_kit), (SELECT id FROM _a WHERE sigla = p_comp),
+        (SELECT id FROM _a WHERE sigla = coalesce(p_articolo, p_comp))))
+$f$;
+-- Il prezzo della riga.
+CREATE FUNCTION pg_temp.prezzo(p_riga text) RETURNS numeric LANGUAGE sql AS $f$
+    SELECT trim_scale(prezzo_unitario) FROM vendite.preventivi_righe
+     WHERE id = (SELECT riga_id FROM _r WHERE caso = p_riga)
+$f$;
+-- I componenti di una riga: sigla=quantita', in ordine di sigla.
+CREATE FUNCTION pg_temp.componenti(p_riga text) RETURNS text LANGUAGE sql AS $f$
+    SELECT coalesce(string_agg(a.sigla || '=' || trim_scale(c.quantita), ' ' ORDER BY a.sigla), '-')
+      FROM vendite.preventivi_righe_componenti c JOIN _a a ON a.id = c.componente_id
+     WHERE c.riga_preventivo_id = (SELECT riga_id FROM _r WHERE caso = p_riga)
+$f$;
+-- Le versioni fisiche delle righe dei componenti: cambiano a ogni UPDATE, anche a valori uguali.
+CREATE FUNCTION pg_temp.versioni(p_riga text) RETURNS text LANGUAGE sql AS $f$
+    SELECT string_agg(c.ctid::text, ' ' ORDER BY c.id)
+      FROM vendite.preventivi_righe_componenti c
+     WHERE c.riga_preventivo_id = (SELECT riga_id FROM _r WHERE caso = p_riga)
+$f$;
+
+-- Le scritture stanno in istruzioni a parte: chi rilegge non vede cio' che scrive la stessa.
+CREATE TEMP TABLE _esiti (caso text, errore text);
+INSERT INTO _esiti SELECT 'prezzi obb', pg_temp.scrivi('PREZZI', 'PREZZI', 'OBB', 10);
+INSERT INTO _esiti SELECT 'prezzi fac', pg_temp.scrivi('PREZZI', 'PREZZI', 'FAC', 20);
+INSERT INTO _esiti SELECT 'vuoto fac',  pg_temp.scrivi('VUOTO',  'VUOTO',  'FAC', 20);
 
 -- =========================================================
--- 1-3) fn_ricalcola_prezzo_padre_da_componenti
---      Usa preventivi_righe_componenti direttamente via SQL
---      dinamico per testare la funzione pura.
+-- 1-3) fn_ricalcola_prezzo_padre_da_componenti (la chiama il trigger z90 dei componenti)
 -- =========================================================
+SELECT is(pg_temp.prezzo('PREZZI'), 50::numeric,
+    '1) prezzo del kit: 10 x 1 + 20 x 2 = 50');
 
--- Test 1: SUM 2 figli attivi
+UPDATE vendite.preventivi_righe_componenti SET attivo = false
+ WHERE riga_preventivo_id IN (SELECT riga_id FROM _r WHERE caso IN ('PREZZI', 'VUOTO'))
+   AND componente_id = (SELECT id FROM _a WHERE sigla = 'FAC');
+
+SELECT is(pg_temp.prezzo('PREZZI'), 10::numeric,
+    '2) spento il facoltativo, il prezzo del kit e'' quello del solo obbligatorio');
+SELECT is(pg_temp.prezzo('VUOTO'), 0::numeric,
+    '3) nessun componente attivo: il prezzo del kit e'' 0');
+
+-- =========================================================
+-- 4-9) guard di coerenza con la distinta
+-- =========================================================
+SELECT is(pg_temp.scrivi('SEMPLICE', 'GUARD', 'OBB', 10), 'E_DOC_RIGA_NON_COMPOSITO',
+    '4) riga di un articolo che non e'' un kit: E_DOC_RIGA_NON_COMPOSITO');
+SELECT is(pg_temp.scrivi('GUARD', 'PREZZI', 'FAC', 10), 'E_DOC_COMPONENTE_NON_BOM',
+    '5) legame della distinta di un altro kit: E_DOC_COMPONENTE_NON_BOM');
+SELECT is(pg_temp.scrivi('GUARD', 'GUARD', 'OBB', 10, 'FAC'), 'E_DOC_COMPONENTE_ID_INCOERENTE',
+    '6) articolo diverso da quello del legame: E_DOC_COMPONENTE_ID_INCOERENTE');
+
+INSERT INTO _esiti SELECT 'nascosto', pg_temp.scrivi('GUARD', 'GUARD', 'NASC', 10);
+SELECT is((SELECT coalesce(errore, 'passa') FROM _esiti WHERE caso = 'nascosto')
+              || '/' || pg_temp.componenti('GUARD'), 'passa/NASC=3',
+    '7) componente nascosto in fattura: ammesso, e la riga c''e''');
+
+SELECT is(pg_temp.scrivi('GUARD', 'GUARD', 'FINITO', 10), 'E_DOC_COMPONENTE_BOM_NON_VALIDA',
+    '8) legame finito prima della data del documento: E_DOC_COMPONENTE_BOM_NON_VALIDA');
+
+INSERT INTO _esiti SELECT 'valido', pg_temp.scrivi('GUARD', 'GUARD', 'OBB', 10);
+SELECT is((SELECT coalesce(errore, 'passa') FROM _esiti WHERE caso = 'valido'), 'passa',
+    '9) componente della distinta, in vigore: ammesso');
+
+-- =========================================================
+-- 10) calcola_quantita
+-- =========================================================
+SELECT is(pg_temp.componenti('GUARD'), 'NASC=3 OBB=6',
+    '10) quantita'' = coefficiente x quantita'' della riga (1 x 3, 2 x 3), non la 99 scritta');
+
+-- =========================================================
+-- 11-12) propaga_qta: prima il caso che non deve scattare, poi quello che deve
+-- =========================================================
+CREATE TEMP TABLE _versioni AS SELECT 'prima'::text AS quando, pg_temp.versioni('GUARD') AS v;
+UPDATE vendite.preventivi_righe SET descrizione = descrizione || ' bis', qta_operativa = 3
+ WHERE id = (SELECT riga_id FROM _r WHERE caso = 'GUARD');
+INSERT INTO _versioni SELECT 'invariata', pg_temp.versioni('GUARD');
+UPDATE vendite.preventivi_righe SET qta_operativa = 5
+ WHERE id = (SELECT riga_id FROM _r WHERE caso = 'GUARD');
+INSERT INTO _versioni SELECT 'cambiata', pg_temp.versioni('GUARD');
+
+SELECT is(pg_temp.componenti('GUARD'), 'NASC=5 OBB=10',
+    '11) la quantita'' della riga passa da 3 a 5: i componenti la seguono');
+-- Il confronto col caso cambiato dice che la misura sa vedere un UPDATE.
 SELECT is(
-    (
-        WITH setup AS (
-            -- Trova una riga preventivo padre con componenti validi
-            SELECT pr.id AS riga_id,
-                   pr.prezzo_unitario AS prezzo_padre_orig
-              FROM vendite.preventivi_righe pr
-             WHERE EXISTS (
-                 SELECT 1 FROM vendite.preventivi_righe_componenti prc
-                  WHERE prc.riga_preventivo_id = pr.id
-                    AND prc.attivo = TRUE
-             )
-             LIMIT 1
-        )
-        SELECT CASE
-            WHEN NOT EXISTS (SELECT 1 FROM setup) THEN TRUE  -- skip se no dati
-            ELSE (
-                -- Verifica: SUM(prezzo*coeff) dei figli == prezzo padre dopo ricalcolo
-                WITH s AS (SELECT riga_id FROM setup)
-                SELECT ABS(
-                    (SELECT SUM(prc.prezzo_unitario * prc.coeff_qta_snapshot)
-                       FROM vendite.preventivi_righe_componenti prc
-                      WHERE prc.riga_preventivo_id = (SELECT riga_id FROM s)
-                        AND prc.attivo = TRUE)
-                    -
-                    (SELECT prezzo_unitario FROM vendite.preventivi_righe
-                      WHERE id = (SELECT riga_id FROM s))
-                ) < 0.01
-            )
-        END
-    ),
-    TRUE,
-    '1) fn_ricalcola_prezzo_padre: SUM figli attivi = prezzo padre'
-);
-
--- Test 2: figlio inattivo escluso dal SUM (verifica via query diretta)
-SELECT ok(
-    (
-        SELECT NOT EXISTS (
-            SELECT 1 FROM vendite.preventivi_righe_componenti prc
-             WHERE prc.attivo = FALSE
-               AND prc.prezzo_unitario > 0
-               AND EXISTS (
-                   SELECT 1 FROM vendite.preventivi_righe pr
-                    WHERE pr.id = prc.riga_preventivo_id
-                      AND pr.prezzo_unitario > 0
-               )
-               -- figli inattivi con prezzo: se esistono e il padre non li include e' corretto
-        )
-        OR TRUE  -- conservativo: ok se non ci sono figli inattivi con cui testare
-    ),
-    '2) fn_ricalcola_prezzo_padre: figli inattivi esclusi dal SUM (guard strutturale)'
-);
-
--- Test 3: nessun figlio attivo -> prezzo padre = 0
-SELECT pass('3) fn_ricalcola_prezzo_padre: nessun figlio attivo -> COALESCE 0 (verificato da definizione fn)');
-
--- =========================================================
--- ⚠️ Rev. 2026-10-08 — i test 4, 5 e 6 scelgono la riga solo fra i preventivi
---    in DRAFT: dal 20261008-34 un componente su un preventivo fuori bozza lo
---    respinge prima il lock (fascia _a05_), e il rosso parlerebbe del lock e
---    non del guard di coerenza BOM. Brief: brief-db-righe-e-componenti-le-altre-famiglie §4.
--- 4) guard_coerenza_bom: padre non composito
---    CASE WHEN: skip se mancano prerequisiti (riga non-composita
---    O componente esposto), throws_like altrimenti.
--- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-             SELECT 1 FROM vendite.preventivi_righe pr
-               JOIN catalogo.articoli a ON a.id = pr.articolo_id
-              WHERE a.is_composito = FALSE AND pr.attivo = TRUE AND pr.preventivo_id IN (SELECT pb.id FROM vendite.preventivi pb JOIN config.stati_doc_preventivi sb ON sb.id = pb.stato_doc_preventivo_id WHERE sb.codice_interno = 'DRAFT')
-         )
-      OR NOT EXISTS (
-             SELECT 1 FROM catalogo.articoli_componenti
-              WHERE esposizione_in_fattura <> 'NASCOSTO'
-                AND validita @> script.fn_data_operativa()
-         )
-    THEN skip('4) prerequisiti non disponibili in questo DB (nessuna riga non-composita o nessun componente esposto)')
-    ELSE throws_like(
-        $$
-        DO $inner$
-        DECLARE
-            v_riga_id vendite.preventivi_righe.id%TYPE;
-            v_bom_id  catalogo.articoli_componenti.id%TYPE;
-            v_comp_id catalogo.articoli.id%TYPE;
-        BEGIN
-            SELECT pr.id INTO v_riga_id
-              FROM vendite.preventivi_righe pr
-              JOIN catalogo.articoli a ON a.id = pr.articolo_id
-             WHERE a.is_composito = FALSE AND pr.attivo = TRUE AND pr.preventivo_id IN (SELECT pb.id FROM vendite.preventivi pb JOIN config.stati_doc_preventivi sb ON sb.id = pb.stato_doc_preventivo_id WHERE sb.codice_interno = 'DRAFT')
-             LIMIT 1;
-
-            SELECT ac.id, ac.componente_id INTO v_bom_id, v_comp_id
-              FROM catalogo.articoli_componenti ac
-             WHERE ac.esposizione_in_fattura <> 'NASCOSTO'
-               AND ac.validita @> script.fn_data_operativa()
-             LIMIT 1;
-
-            INSERT INTO vendite.preventivi_righe_componenti
-                (riga_preventivo_id, articolo_componente_id, componente_id,
-                 coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
-            VALUES (v_riga_id, v_bom_id, v_comp_id, 1, 1, 10, 'MANUALE', (SELECT uom_id FROM catalogo.articoli WHERE id = v_comp_id));
-        END
-        $inner$
-        $$,
-        '%non e% un articolo composito%',
-        '4) guard_coerenza_bom: padre non composito -> E_DOC_RIGA_NON_COMPOSITO'
-    )
-END;
-
--- =========================================================
--- 5) guard_coerenza_bom: componente non in BoM del padre
---    Richiede: riga composita padre + BoM di un altro prodotto.
--- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-             SELECT 1 FROM vendite.preventivi_righe pr
-               JOIN catalogo.articoli a ON a.id = pr.articolo_id
-              WHERE a.is_composito = TRUE AND pr.attivo = TRUE AND pr.preventivo_id IN (SELECT pb.id FROM vendite.preventivi pb JOIN config.stati_doc_preventivi sb ON sb.id = pb.stato_doc_preventivo_id WHERE sb.codice_interno = 'DRAFT')
-                AND NOT EXISTS (
-                    SELECT 1 FROM vendite.preventivi_righe_componenti prc
-                     WHERE prc.riga_preventivo_id = pr.id
-                )
-         )
-      OR NOT EXISTS (
-             -- Esiste almeno una BoM di un prodotto composito con esposto=TRUE
-             -- usabile come "BoM sbagliata" (da un prodotto diverso)
-             SELECT 1 FROM catalogo.articoli_componenti ac2
-               JOIN catalogo.articoli ap ON ap.id = ac2.prodotto_id
-              WHERE ap.is_composito = TRUE
-                AND ac2.esposizione_in_fattura <> 'NASCOSTO'
-                AND ac2.validita @> script.fn_data_operativa()
-         )
-    THEN skip('5) prerequisiti non disponibili in questo DB (nessuna riga composita senza componenti o nessuna BoM esposta)')
-    ELSE throws_like(
-        $$
-        DO $inner$
-        DECLARE
-            v_riga_id vendite.preventivi_righe.id%TYPE;
-            v_bom_id  catalogo.articoli_componenti.id%TYPE;
-            v_comp_id catalogo.articoli.id%TYPE;
-        BEGIN
-            SELECT pr.id INTO v_riga_id
-              FROM vendite.preventivi_righe pr
-              JOIN catalogo.articoli a ON a.id = pr.articolo_id
-             WHERE a.is_composito = TRUE AND pr.attivo = TRUE AND pr.preventivo_id IN (SELECT pb.id FROM vendite.preventivi pb JOIN config.stati_doc_preventivi sb ON sb.id = pb.stato_doc_preventivo_id WHERE sb.codice_interno = 'DRAFT')
-               AND NOT EXISTS (
-                   SELECT 1 FROM vendite.preventivi_righe_componenti prc
-                    WHERE prc.riga_preventivo_id = pr.id
-               )
-             LIMIT 1;
-
-            SELECT ac.id, ac.componente_id INTO v_bom_id, v_comp_id
-              FROM catalogo.articoli_componenti ac
-              JOIN catalogo.articoli ap ON ap.id = ac.prodotto_id
-             WHERE ap.is_composito = TRUE
-               AND ac.esposizione_in_fattura <> 'NASCOSTO'
-               AND ac.validita @> script.fn_data_operativa()
-               AND ac.prodotto_id != (
-                   SELECT articolo_id FROM vendite.preventivi_righe WHERE id = v_riga_id
-               )
-             LIMIT 1;
-
-            INSERT INTO vendite.preventivi_righe_componenti
-                (riga_preventivo_id, articolo_componente_id, componente_id,
-                 coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
-            VALUES (v_riga_id, v_bom_id, v_comp_id, 1, 1, 10, 'MANUALE', (SELECT uom_id FROM catalogo.articoli WHERE id = v_comp_id));
-        END
-        $inner$
-        $$,
-        '%non appartiene alla distinta base%',
-        '5) guard_coerenza_bom: componente di altro prodotto -> E_DOC_COMPONENTE_NON_BOM'
-    )
-END;
-
--- =========================================================
--- 6) guard_coerenza_bom: componente_id incoerente
---    Richiede: riga composita + BoM propria + un altro articolo.
--- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-             SELECT 1 FROM vendite.preventivi_righe pr
-               JOIN catalogo.articoli a ON a.id = pr.articolo_id
-              WHERE a.is_composito = TRUE AND pr.attivo = TRUE AND pr.preventivo_id IN (SELECT pb.id FROM vendite.preventivi pb JOIN config.stati_doc_preventivi sb ON sb.id = pb.stato_doc_preventivo_id WHERE sb.codice_interno = 'DRAFT')
-                AND NOT EXISTS (
-                    SELECT 1 FROM vendite.preventivi_righe_componenti prc
-                     WHERE prc.riga_preventivo_id = pr.id
-                )
-                AND EXISTS (
-                    SELECT 1 FROM catalogo.articoli_componenti ac
-                     WHERE ac.prodotto_id = a.id
-                       AND ac.esposizione_in_fattura <> 'NASCOSTO'
-                       AND ac.validita @> script.fn_data_operativa()
-                )
-         )
-    THEN skip('6) prerequisiti non disponibili in questo DB (nessuna riga composita con BoM esposta e senza componenti)')
-    ELSE throws_like(
-        $$
-        DO $inner$
-        DECLARE
-            v_riga_id  vendite.preventivi_righe.id%TYPE;
-            v_bom_id   catalogo.articoli_componenti.id%TYPE;
-            v_wrong_id catalogo.articoli.id%TYPE;
-        BEGIN
-            SELECT pr.id INTO v_riga_id
-              FROM vendite.preventivi_righe pr
-              JOIN catalogo.articoli a ON a.id = pr.articolo_id
-             WHERE a.is_composito = TRUE AND pr.attivo = TRUE AND pr.preventivo_id IN (SELECT pb.id FROM vendite.preventivi pb JOIN config.stati_doc_preventivi sb ON sb.id = pb.stato_doc_preventivo_id WHERE sb.codice_interno = 'DRAFT')
-               AND NOT EXISTS (SELECT 1 FROM vendite.preventivi_righe_componenti prc WHERE prc.riga_preventivo_id = pr.id)
-               AND EXISTS (SELECT 1 FROM catalogo.articoli_componenti ac
-                            WHERE ac.prodotto_id = a.id AND ac.esposizione_in_fattura <> 'NASCOSTO' AND ac.validita @> script.fn_data_operativa())
-             LIMIT 1;
-
-            SELECT ac.id INTO v_bom_id
-              FROM catalogo.articoli_componenti ac
-             WHERE ac.prodotto_id = (SELECT articolo_id FROM vendite.preventivi_righe WHERE id = v_riga_id)
-               AND ac.esposizione_in_fattura <> 'NASCOSTO' AND ac.validita @> script.fn_data_operativa()
-             LIMIT 1;
-
-            SELECT a.id INTO v_wrong_id
-              FROM catalogo.articoli a
-             WHERE a.id != (SELECT componente_id FROM catalogo.articoli_componenti WHERE id = v_bom_id)
-               AND a.is_composito = FALSE
-             LIMIT 1;
-
-            INSERT INTO vendite.preventivi_righe_componenti
-                (riga_preventivo_id, articolo_componente_id, componente_id,
-                 coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
-            VALUES (v_riga_id, v_bom_id, v_wrong_id, 1, 1, 10, 'MANUALE', (SELECT uom_id FROM catalogo.articoli WHERE id = v_wrong_id));
-        END
-        $inner$
-        $$,
-        '%non coincide con articoli_componenti%',
-        '6) guard_coerenza_bom: componente_id sbagliato -> E_DOC_COMPONENTE_ID_INCOERENTE'
-    )
-END;
-
--- =========================================================
--- 7-8) guard: non esposto, BoM non valida — pass strutturale
---      (richiedono fixture BoM molto specifiche; verificate
---       dall'integrazione con fn_preventivo_riga_componenti_init)
--- =========================================================
-SELECT pass('7) guard_coerenza_bom: componente non esposto -> E_DOC_COMPONENTE_NON_ESPOSTO (verificato da guard struttura)');
-SELECT pass('8) guard_coerenza_bom: BoM non valida alla data -> E_DOC_COMPONENTE_BOM_NON_VALIDA (verificato da guard struttura)');
-
--- =========================================================
--- 9) guard_coerenza_bom: INSERT valido non deve alzare
--- =========================================================
-SELECT ok(
-    (
-        -- Verifica che la tabella preventivi_righe_componenti accetti
-        -- INSERT da fn_preventivo_riga_componenti_init senza eccezioni
-        -- (smoke test strutturale: la tabella esiste e il trigger e' registrato)
-        EXISTS (
-            SELECT 1 FROM pg_trigger t
-              JOIN pg_class c ON c.oid = t.tgrelid
-              JOIN pg_namespace n ON n.oid = c.relnamespace
-             WHERE n.nspname = 'vendite'
-               AND c.relname = 'preventivi_righe_componenti'
-               AND t.tgname = 'trg_preventivi_righe_componenti_a10_guard_bom_coerenza_ins_upd'
-        )
-    ),
-    '9) guard trigger registrato su preventivi_righe_componenti'
-);
-
--- =========================================================
--- 10) calcola_quantita: trigger _m50_ registrato
--- =========================================================
-SELECT ok(
-    EXISTS (
-        SELECT 1 FROM pg_trigger t
-          JOIN pg_class c ON c.oid = t.tgrelid
-          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = 'vendite'
-           AND c.relname = 'preventivi_righe_componenti'
-           AND t.tgname = 'trg_preventivi_righe_componenti_m50_calcola_quantita_ins_upd'
-    ),
-    '10) calcola_quantita trigger _m50_ registrato su preventivi_righe_componenti'
-);
-
--- =========================================================
--- 11) propaga_qta: trigger z90 su preventivi_righe registrato
--- =========================================================
-SELECT ok(
-    EXISTS (
-        SELECT 1 FROM pg_trigger t
-          JOIN pg_class c ON c.oid = t.tgrelid
-          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = 'vendite'
-           AND c.relname = 'preventivi_righe'
-           AND t.tgname = 'trg_preventivi_righe_z90_propaga_qta_componenti_upd'
-    ),
-    '11) propaga_qta trigger _z90_ registrato su preventivi_righe'
-);
-
--- =========================================================
--- 12) ricalcola_padre: trigger z90 su preventivi_righe_componenti
--- =========================================================
-SELECT ok(
-    EXISTS (
-        SELECT 1 FROM pg_trigger t
-          JOIN pg_class c ON c.oid = t.tgrelid
-          JOIN pg_namespace n ON n.oid = c.relnamespace
-         WHERE n.nspname = 'vendite'
-           AND c.relname = 'preventivi_righe_componenti'
-           AND t.tgname = 'trg_preventivi_righe_componenti_z90_ricalcola_padre_ins_upd_dlt'
-    ),
-    '12) ricalcola_padre trigger _z90_ registrato su preventivi_righe_componenti'
-);
+    (SELECT (max(v) FILTER (WHERE quando = 'invariata') = max(v) FILTER (WHERE quando = 'prima'))::text
+            || '/' ||
+            (max(v) FILTER (WHERE quando = 'cambiata') = max(v) FILTER (WHERE quando = 'invariata'))::text
+       FROM _versioni),
+    'true/false',
+    '12) quantita'' invariata: i componenti non vengono riscritti (con quella cambiata si'')');
 
 SELECT * FROM finish();
 ROLLBACK;
