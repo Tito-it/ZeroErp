@@ -17,10 +17,9 @@ su un telefono.
 | 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 3; il giro DB 1. La scelta del documento: D-M6 |
 | 7 | chi chiude | Standard FE e catalogo BB aggiornati, collaudo a video, archiviazione | §4 | 3 … 6 |
 
-**Decisioni aperte di Tid:** D-S1 e D-S2 del [piano](brief-negozio-area-clienti.md) §5.1; i quattro schermi
-delle fatture e D-S3, in [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1. I nove schermi del 2026-12-29 sono
-approvati.
-**Da committare:** niente.
+**Decisioni aperte di Tid:** nessuna. Il 2026-12-29 Tid ha approvato i tredici schermi nuovi e deciso D-S1 e D-S2
+([piano](brief-negozio-area-clienti.md) §5.1) e D-S3 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1).
+**Da committare:** le decisioni del 2026-12-29.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-27, su richiesta di Tid.
 > **A chi:** Tid; il team BE/FE; la sessione DB per il §5.1.
@@ -120,7 +119,7 @@ clienti diversi.
 | Ordine confermato | disegnato (2026-12-29) | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
 | I miei ordini | disegnato, elenco e dettaglio (2026-12-29) | elenco e dettaglio in sola lettura |
 | Profilo | da disegnare | esiste `ProfileView`: va portata nel layout nuovo |
-| Fatture, dettaglio, da pagare | disegnato (2026-12-29), da approvare | [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 |
+| Fatture, dettaglio, da pagare | disegnato e approvato (2026-12-29) | [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 |
 | Richiesta del prezzo | negli stati della riga del carrello | aspetta la fase 5 del negozio |
 | Stati vuoti ed errori | disegnato (2026-12-29) | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
 

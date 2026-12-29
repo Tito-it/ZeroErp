@@ -31,7 +31,7 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
 | 4 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
-| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegnate (2026-12-29), non iniziate; prima D-S3 e R-F1 … R-F3 | §11.1 | il via di Tid; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
+| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegno approvato e D-S3 decisa (Tid, 2026-12-29); non iniziate | §11.1 | R-F1 … R-F3 dalla sessione DB; il via di Tid; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
 | 6 | team BE/FE, sessione DB | I residui degli accessi | §11.2 | ciascuno il suo momento |
 | 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
@@ -369,7 +369,7 @@ Il cliente vede le sue fatture: elenco, dettaglio, PDF. Il database le filtra gi
 
 Conviene farle insieme alle scadenze: sono la stessa pagina per chi guarda che cosa deve pagare.
 
-**Il disegno, 2026-12-29** (chiesto da Tid; da approvare). Quattro schermi nella
+**Il disegno, 2026-12-29** (chiesto e approvato da Tid). Quattro schermi nella
 [bozza a video](https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM), copia in
 [allegati/negozio-bozza-interfaccia](allegati/negozio-bozza-interfaccia/README.md): l'elenco col residuo in testa, il
 dettaglio con rate e pagamenti ricevuti, «Da pagare» rata per rata, «Niente da pagare». Regole che il disegno applica:
@@ -391,9 +391,9 @@ Che cosa c'è già nel DB: fatture, rate (`rls_fatture_scadenze_ba_ownership`) e
 | R-F2 | Il totale da pagare e lo scaduto su tutte le fatture del soggetto, e il segno «addebito diretto» (dalla modalità di pagamento della fattura) |
 | R-F3 | Quali fatture vede il cliente: non le bozze. Da verificare se la policy le esclude o se il filtro è della lettura |
 
-| # | Domanda per Tid | Proposta |
+| # | Domanda | Decisione (Tid, 2026-12-29) |
 | --- | --- | --- |
-| D-S3 | Pagare **online** dalla fattura (carta, PagoPA), o solo vedere che cosa resta e come fare il bonifico? | Per ora vedere e fare il bonifico: il pagamento online è fuori dal perimetro deciso, e vuole un fornitore di pagamenti e un cantiere suo. Disegnato così |
+| D-S3 | Pagare **online** dalla fattura (carta, PagoPA), o solo vedere che cosa resta e come fare il bonifico? | **Vedere e fare il bonifico**, per ora: il pagamento online è fuori dal perimetro deciso, e vuole un fornitore di pagamenti e un cantiere suo. Disegnato così |
 
 ### 11.2 I residui degli accessi
 

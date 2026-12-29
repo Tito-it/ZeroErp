@@ -30,7 +30,7 @@ Copia del 2026-12-28 della bozza a video descritta in
 | `NoResults.dc.html` | Ricerca senza risultati |
 | `NoShop.dc.html` | Nessuna fornitura col negozio |
 
-**Terza proposta, 2026-12-29** (chiesta da Tid), da approvare: le fatture e che cosa resta da pagare.
+**Terza proposta, 2026-12-29** (chiesta da Tid e approvata lo stesso giorno): le fatture e che cosa resta da pagare.
 
 | File | Schermo |
 | --- | --- |
