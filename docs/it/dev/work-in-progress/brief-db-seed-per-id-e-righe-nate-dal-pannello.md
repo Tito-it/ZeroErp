@@ -7,7 +7,7 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Giro DB chiuso il 2026-12-29: applicato su dbdev e sullo scratch (`ci_apply` compreso), verifica critica fatta, pgTAP verdi dal runner di Tid, doc auto-generata rigenerata, committato. Resta aperta solo R-1, la domanda al team BE/FE, che non blocca.**
+**Giro DB chiuso il 2026-12-29: applicato su dbdev e sullo scratch (`ci_apply` compreso), verifica critica fatta, pgTAP verdi dal runner di Tid, doc auto-generata rigenerata, committato. R-1 ha la risposta del team BE/FE (§5-quinquies): due tabelle candidate, e Tid ha deciso Q-3. Riparte: la sessione DB, col lucchetto sulle due colonne (R-2).**
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -17,10 +17,12 @@
 | 3-bis | ✅ Tid | Q-2-bis: il perimetro si prende dalla radice, col registro (2026-12-29). Supera Q-2 | §5-ter | — |
 | 4 | ✅ sessione DB | Il giro DB, P-1 … P-7, provato sullo scratch (2026-12-29) | §5-quater | 3, 3-bis |
 | 5 | ✅ Tid | Apply e `ci_apply` (14:42), verifica critica, pgTAP verdi, doc auto-generata; commit della sessione DB su sua richiesta (2026-12-29) | §5-quater | 4 |
-| 6 | **team BE/FE** | R-1: il censimento dei codici e degli `id` fissi. Non blocca | §5-bis | — |
-| 7 | chi chiude | Il brief in `work-done/`, quando R-1 ha una risposta | §6 | 6 |
+| 6 | ✅ team BE/FE | R-1: il censimento dei codici e degli `id` fissi (2026-12-29) | §5-quinquies | — |
+| 7 | ✅ Tid | Q-3: A, il lucchetto su `template_flussi.codice` e `handler_flussi.handler_key` (2026-12-29) | §5-quinquies | 6 |
+| 8 | **sessione DB** | R-2: il lucchetto sulle due colonne | §5-quinquies | — |
+| 9 | chi chiude | Il brief in `work-done/` | §6 | 8 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** questo brief, con la risposta a R-1 e la decisione Q-3.
 
 **I numeri dei changeSet** (Tid, 2026-12-29): questa sessione usa i `20261228-nn`, l'altra sessione DB i `20261229-nn`.
 `scripts/prossimo_changeset.py` propone la data più recente, quindi qui il numero si legge a mano: l'ultimo usato è
@@ -181,7 +183,7 @@ I numeri dei changeSet: vedi la regola in testa (i `20261228-nn`).
 
 ### La richiesta al team BE/FE (una, e non blocca il giro DB)
 
-- [ ] **R-1.** Censire se il backend o il frontend cercano una riga di una delle venti tabelle senza lucchetto (elenco
+- [x] **R-1.** ✅ 2026-12-29, risposta in §5-quinquies. Censire se il backend o il frontend cercano una riga di una delle venti tabelle senza lucchetto (elenco
   in testa al §5) confrontando il **codice** con un valore fisso, o il suo **`id`** con un numero scritto nel codice. Se
   sì, quella tabella è candidata al `codice_interno` col lucchetto (strada C di Q-1), e torna qui come giro in più.
   L'elenco delle tabelle è chiuso; quello dei file no.
@@ -346,6 +348,54 @@ Con 20.000 all'installazione restavano 12.767 numeri per tabella, e una sequenza
 l'inserimento viene annullato (un errore, un test). Segnalato a Tid, che ha deciso **10.000**: all'installazione
 restano 22.767 numeri. I CSV di queste tabelle il 2026-12-29 non superano il 17. Cambiati nello stesso giro la funzione,
 il guardrail, il pgTAP e la documentazione; lotto riprovato sullo scratch.
+
+## 5-quinquies. La risposta a R-1 (team BE/FE, 2026-12-29)
+
+**Nessun `id` fisso. Il codice cerca per valore fisso su due tabelle delle venti: `pratiche.template_flussi` e
+`pratiche.handler_flussi`.**
+
+Come è stato cercato, su `backend/` e `frontend/src` esclusi i test: i valori di codice dei CSV di seed come testo fra
+virgolette; le costanti e i confronti di `id` con un numero; i parametri che puntano a una delle tabelle
+(`config.parameter_fk_surrogate`). ⚠️ `config.ambiti`, `config.categoria_accisa` e
+`vendite.area_geografica_fatturazione` non hanno valori di seed da cercare: per loro valgono solo la ricerca sugli `id`
+e quella sul nome della tabella.
+
+| Tabella | Chi cerca, e che cosa | Se il codice della riga cambia |
+| --- | --- | --- |
+| `pratiche.template_flussi` | `codice`. BE: `ordini_service.py` (`CONFERMA_ORDINE`, `INVIO_COMMESSA`) e `preventivi_service.py` (`SMISTAMENTO`), tutti con `pratiche_service.completa_step_pratica`. FE: `vendite/iscrizioni.js` (`APPROVAZIONE_CLIENTE`, `SMISTAMENTO`), letti da `FlussoDrawer.vue` | Sui due codici dell'ordine lo step non si completa e **nessun errore lo dice**: la pratica resta aperta. Su `SMISTAMENTO` il completamento dà errore. Su `APPROVAZIONE_CLIENTE` non si apre la finestra di accettazione |
+| `pratiche.handler_flussi` | `handler_key`. BE: `vendite/apps.py` registra `vendita.post_smistamento` | Dal completamento di uno step: `E_HANDLER_NON_REGISTRATO`. Dall'avvio (`dispatch_handler`): l'automazione non parte, senza errore |
+| `config.lingue`, `config.valute`, `config.modalita_pagamento` | Nessun valore fisso sulla tabella: il codice sta in un parametro (`NOTE_DEFAULT_LINGUA`, `iscrizione_valuta`, `iscrizione_modalita_pagamento`). I testi `it`, `en` ed `EUR` nel codice sono la lingua dei messaggi e delle email e il formato degli importi | Non candidate: sono codici di uno standard esterno |
+| Le altre quindici | Niente | Non candidate |
+
+**Che cosa protegge già `template_flussi.codice`.** `pratiche.trgfn_template_flussi_guard_immutabile` lo ferma sulle
+edizioni di un'azienda già emesse. Restano liberi i preset del programma e le bozze, e il pannello di configurazione
+accetta la tabella. Il form dello step tiene già il codice in sola lettura in modifica.
+
+### Q-3 — Come si fermano i due codici ✅ Tid, 2026-12-29: A
+
+| Strada | Che cosa vuol dire |
+| --- | --- |
+| **A. Il lucchetto sulla colonna che c'è già** (scelta) | `script.trgfn_lock_columns` su `template_flussi.codice` e su `handler_flussi.handler_key`. Nessuna colonna nuova, nessuna modifica a BE e FE |
+| B. Un `codice_interno` nuovo, come nelle 44 | Una colonna in più che ripete quella esistente. Su `template_flussi` lo stesso codice torna in ogni edizione, quindi non può essere unico da solo. BE e FE cambiano lettura |
+| C. Niente | Resta possibile cambiare il codice di un preset dal pannello, con l'effetto silenzioso della tabella sopra |
+
+**Perché A:** in tutte e due le tabelle la colonna fa già il mestiere del codice interno, le manca solo il lucchetto.
+Il codice di uno step sbagliato in bozza si corregge cancellando lo step e ricreandolo, come fa già il form.
+
+Il lucchetto riguarda il **cambio di codice**, non il difetto del §1: quello è chiuso dalla strada A di Q-1.
+
+### La richiesta alla sessione DB
+
+- [ ] **R-2.** Iscrivere `pratiche.template_flussi.codice` e `pratiche.handler_flussi.handler_key` in
+  `dbops.automation_lock_columns`, da cui l'automazione LOCK_COLUMNS genera i trigger. Il codice d'errore e il suo
+  messaggio li sceglie la sessione DB. Da provare col pgTAP: il cambio rifiutato su un preset e su una bozza; una
+  modifica che non cambia il codice accettata (il backend, in modifica di uno step, può rimandare il codice uguale).
+  Se nasce un codice d'errore nuovo, lo dice qui: il backend rigenera le sue policy d'errore.
+
+**Guide** (`scripts/guide_coinvolte.py`, 2026-12-29): gestione-pratiche e gestione-pratiche-configurazione nominano le
+due tabelle, uso-di-obsoleto la prima. Cercate per parola, non rilette per intero. ⚠️ Una **guida indietro**, a parte da
+Q-3: gestione-pratiche-configurazione, tabella degli step commerciali, dà ancora `APPROVAZIONE_CLIENTE` collegato
+all'handler `vendita.accetta_preventivo`, che il backend ha ritirato.
 
 ## 6. Vicini, guide, garanzie
 
