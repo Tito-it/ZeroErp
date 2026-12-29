@@ -270,15 +270,17 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **Il modello di estensione: come un modulo o un cliente aggiunge senza toccare il nucleo**
   (`work-in-progress/analisi-modello-di-estensione.md`, 2026-12-29): analisi senza codice. Decise da Tid D-ME-1 … D-ME-4:
   un modulo è la versione per un tipo di business, cioè per una o più utility (`config.utilities`). Accettate anche le
-  linee di Q-1 (il modulo dichiara le utility che serve) e Q-2 (le varianti dell'articolo nel nucleo), da approfondire. Che
+  linee di Q-1 (riscritta lo stesso giorno, vedi sotto) e Q-2 (le varianti dell'articolo nel nucleo), da approfondire. Che
   cos'è un'utility: guida `tipo-di-business-utility`. Da valutare sei proposte (§4-ter); due vanno decise prima del
   primo modulo: P-1, il business fatto di caratteristiche, che cambierebbe Q-1, e P-6, il modulo dichiara quali vesti lo vedono.
+  Dopo la rilettura critica (§9, 2026-12-29) Tid decide Q-R-1 … Q-R-5: il modulo dichiara per quali business vale
+  (tutti o alcuni) e si accende azienda per azienda, il menu guarda l'azienda e il documento il suo
+  business, l'elenco pubblico nasce col primo modulo, basta il presidio finché i moduli sono nostri, l'approvazione sopra
+  soglia è nucleo. Q-1 è riscritta (§4): un modulo acceso si
+  spegne, con la conferma chiesta più volte, e si controlla da sé dove è spento.
 - 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
   (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
   avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato e committato; giro BE/FE scritto lo stesso giorno (§6-ter), la scheda «Utility/Tipi di listino» delle Matrici: restano il collaudo a video e una richiesta al team DB (DB-8, il guard dei listini), che non blocca.
-- 📝 **Una riga aggiunta dal pannello non deve essere riscritta da un aggiornamento** [DB]
-  (`work-in-progress/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`, 2026-12-29): su sedici tabelle del pannello il seed
-  cerca la riga per `id`, e può riscrivere senza errore una riga creata dall'azienda (classe A). Deciso (Tid): numeri riservati al programma (sotto 100.000) per **ogni tabella il cui CSV di seed porta l'`id`**, elencate nel registro `dbops.seed_tabelle_per_id`. Giro DB, changeSet `20261228-15` … `-19`, applicato, pgTAP verdi e committato il 2026-12-29. Resta R-1, la domanda al team BE/FE sui codici e gli `id` fissi (§5-bis), che non blocca.
 - 📝 **Le viste nominate delle liste, poi la condivisione** (`work-in-progress/sviluppo-personalizzazioni-liste_def.md`): una
   vista ricorda anche i filtri, solo per le liste (Tid, 2026-12-29). Sviluppo futuro, non iniziato: aspetta che Tid lo riapra.
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
@@ -350,6 +352,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
 - **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`**: l'indirizzo del cliente nella ricerca universale
 - **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`**: il resto del collaudo a video
+- **Residui di `work-done/2026/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`**: la modifica dal pannello a una riga del programma si perde al migrate
 - **Residui di `work-done/2026/valutazione-modello-di-dominio-db.md`**: lo stato sulla riga d'ordine; le tabelle col solo `codice`; `vendite.fatture_stampa_coda.documento_id`
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
