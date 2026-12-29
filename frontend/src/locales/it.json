@@ -441,8 +441,10 @@
       "agenda": "Agenda"
     },
     "portale": {
-      "home": "Home",
-      "profile": "Il mio profilo"
+      "catalogo": "Catalogo",
+      "ordini": "Ordini",
+      "carrello": "Carrello",
+      "profile": "Profilo"
     },
     "shop": {
       "home": "Home",
@@ -835,12 +837,22 @@
     "wip_title": "Area in costruzione",
     "wip_message": "Le funzionalità sono in fase di sviluppo.",
     "coming_soon": "Prossimamente",
-    "portale_home": {
-      "title": "Portale clienti/fornitori",
+    "portale_catalogo": {
+      "title": "Catalogo",
       "features": [
-        "Il portale self-service arrivera' con la prossima release.",
-        "Potrai consultare fatture, scadenze e ordini dalla tua area riservata.",
-        "Nel frattempo contatta il tuo referente commerciale per qualsiasi informazione."
+        "Gli articoli in vendita, coi tuoi prezzi."
+      ]
+    },
+    "portale_ordini": {
+      "title": "I miei ordini",
+      "features": [
+        "L'elenco dei tuoi ordini e il loro dettaglio."
+      ]
+    },
+    "portale_carrello": {
+      "title": "Carrello",
+      "features": [
+        "Gli articoli scelti, l'indirizzo di consegna e la conferma dell'ordine."
       ]
     },
     "shop_home": {
@@ -893,6 +905,12 @@
     }
   },
   "portale": {
+    "area": {
+      "navigazione": "Navigazione dell'area clienti",
+      "ordini_per": "Stai ordinando per",
+      "accesso_per": "Accesso per",
+      "cambia_soggetto": "{nome}: cambia soggetto"
+    },
     "accesso_portale_title": "Accesso portale",
     "accesso_portale_help": "Invia al cliente/fornitore un link di attivazione account portale via email. Il destinatario sceglierà autonomamente la password al primo accesso.",
     "email_destinatario": "Email destinatario",

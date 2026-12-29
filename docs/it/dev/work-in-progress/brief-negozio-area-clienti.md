@@ -1,30 +1,32 @@
 # Brief — Il negozio dell'area clienti: il piano di sviluppo
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: Tid, col via al giro DB 1 e alla base del frontend (riga 1).** Le sei proposte del §7 sono approvate (Tid,
-2026-12-27). Lo sviluppo **non è iniziato**, per scelta di Tid: niente è costruito.
+**Riparte: Tid, col via al giro DB 1 (riga 1) e con la prova della base su un telefono vero (riga 2).** Intanto il team
+BE/FE può disegnare gli schermi mancanti (riga 2-bis), che non aspettano il DB. Le sei proposte del §7 sono approvate (Tid,
+2026-12-27). La base del frontend è costruita e rivista (2026-12-29); il giro DB 1 non ha ancora il via.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 0 | ✅ | Le proposte Q-1 … Q-6, approvate (Tid, 2026-12-27) | §7 | — |
 | 0-bis | ✅ sessione DB | La revisione dello schema `shop` com'è oggi: pagine `manual/` e guida riallineate (2026-12-28) | §10 | — |
 | 0-ter | ✅ Tid | L'apply di `20261227-67` (i `COMMENT`), i pgTAP verdi, la doc rigenerata (2026-12-28) | §10.1 | — |
-| 1 | Tid | Il via allo sviluppo | — | — |
-| 2 | team BE/FE | La base dell'area clienti: layout, navigazione, token | §5.1 | il via; non aspetta il DB |
+| 1 | Tid | Il via al giro DB 1 (quello alla base del frontend è del 2026-12-29) | — | — |
+| 2 | Tid | La base dell'area clienti è costruita (2026-12-29): manca la prova del vetro su un telefono economico (D-FE-6) | §5.1 | — |
+| 2-bis | team BE/FE | Il disegno degli schermi che la bozza non ha, sulle risposte del §4. È un disegno: rotte e codice restano alla riga 5 | §5.1 | — |
 | 3 | sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo | §3 | 1 |
 | 4 | Tid | `/verifica-db`, l'apply, i pgTAP, la doc rigenerata | §3 | 3 |
-| 5 | team BE/FE | Giro BE/FE 1: tutte le rotte e gli schermi della vendita | §5 | 2, 4 |
+| 5 | team BE/FE | Giro BE/FE 1: tutte le rotte e gli schermi della vendita | §5 | 2, 2-bis, 4 |
 | 6 | sessione DB | Giro DB 2: import, codici esterni, esportazione. Va in parallelo alla riga 5 | §6 | 4; un file di esempio del gestionale |
 | 7 | team BE/FE | Giro BE/FE 2: la pagina dell'import e l'esportazione | §6 | 5, 6 |
 | 8 | sessione DB | Il giro di ritorno: tutte le richieste nate nelle righe 5 e 7, insieme | §2 | 7 |
 | 9 | Tid | Il collaudo a video, su telefono vero | §8 | 8 |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9 |
 
-**Decisioni aperte di Tid:** nessuna. Manca il via, e per il giro DB 2 un file vero del gestionale di origine.
+**Decisioni aperte di Tid:** nessuna. Manca il via al giro DB 1, e per il giro DB 2 un file vero del gestionale di origine.
 **Da committare:** niente.
 
-> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-28
+> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-29
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
 >
 > **I tre documenti del negozio, e che cosa tiene ciascuno:**
@@ -250,7 +252,7 @@ di riga dal DB.
 È la fase 1 del [brief dell'interfaccia](brief-fe-negozio-interfaccia.md) §4: layout, navigazione, token, rotte `/portale`,
 la scelta del soggetto nella grafica nuova.
 
-- [ ] La base dell'area clienti
+- [x] La base dell'area clienti (2026-12-29): che cosa c'è e che cosa manca è nel brief dell'interfaccia, §4 fase 1
 - [ ] Il disegno degli schermi che la bozza non ha, sulle risposte del §4: scelta del cliente, stati della riga del
   carrello, ordine confermato, i miei ordini, stati vuoti
 

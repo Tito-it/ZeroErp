@@ -92,7 +92,6 @@ const accessi = [
   gap: 1rem;
   max-width: 680px;
   margin: 0 auto;
-  padding: 1rem;
 }
 
 .portale-profile__title {

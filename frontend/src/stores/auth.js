@@ -20,7 +20,8 @@ import {
   LIVELLO_ACCESSO,
   CANALE_LOGIN,
   OBBLIGO_CREDENZIALE,
-  resolveCanaleLogin
+  resolveCanaleLogin,
+  resolveRuoloFeConfig
 } from '../core/constants'
 import { resetAllUserScopedStores } from '../core/pinia-plugins/auto-reset'
 import { syncUserLanguage } from '../core/i18n'
@@ -189,7 +190,9 @@ export const useAuthStore = defineStore('auth', () => {
       // restavano sulla chiave base globale (cross-user leak).
       const uid = user.value.utente?.auth_user_id ?? null
       if (uid != null) {
-        useUiStore().syncUserPreferences(uid)
+        useUiStore().syncUserPreferences(uid, {
+          scuroDiPartenza: resolveRuoloFeConfig(ruoloApplicativo.value)?.scuroDiPartenza,
+        })
         useNavigationStore().syncUserFavorites(uid)
         syncUserLanguage(uid)
       }

@@ -17,7 +17,7 @@ import { useContextStore } from '../../stores/context'
 import { DOMAINS, NAV_ICONS } from '../navigation'
 import { getAIStatus } from '../api/ai-api'
 import { FONTE_IMMAGINE } from '../api/immagini'
-import { setAppLanguage, SUPPORTED_LOCALES, intlLocale } from '../i18n'
+import { intlLocale } from '../i18n'
 import { MANAGE_ICONS, PROCESSI_TABS, READONLY_DOMAINS, SHORTCUTS, STATUS_ICONS } from '../constants'
 import { conScorciatoia } from '../utils/scorciatoie'
 import AgendaPulsante from './AgendaPulsante.vue'
@@ -32,14 +32,15 @@ import { menuItemClass } from '../utils/rowActions'
 import { useNavigationFavorites } from '../composables/useNavigationFavorites'
 import { useQueueCountsPolling } from '../composables/useQueueCountsPolling'
 import { usePresidiPolling } from '../composables/usePresidiPolling'
-import { useNotify } from '../composables/useNotify'
+import { useVociUtente } from '../composables/useVociUtente'
 import { displayTime, displayOggiEsteso } from '../utils/date'
 
 const { t, te, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const notify = useNotify()
+// Lingua, tema, «Informazioni» e uscita: comuni a ogni layout.
+const { lingua, tema, informazioni, informazioniVisibile, esci } = useVociUtente()
 const ui = useUiStore()
 const agenda = useAgendaStore()
 
@@ -49,7 +50,6 @@ const agenda = useAgendaStore()
 //    veste che non e' l'operatore, per cui il guard non le carica. Dopo la
 //    prima apertura resta montata (la chiusura anima e lo stato si conserva).
 const ricercaMontata = ref(false)
-const informazioniVisibile = ref(false)
 watch(() => ui.searchDrawerVisible, (aperta) => { if (aperta) ricercaMontata.value = true }, { immediate: true })
 const context = useContextStore()
 // La scheda dell'utente (badge): `toggle(event)`.
@@ -94,26 +94,6 @@ const areaDominio = computed(() => {
 
 // La data di OGGI dell'azienda, non del PC (T-1): la sede e' `date.js`.
 const formattedDate = computed(() => displayOggiEsteso(intlLocale(locale.value)))
-
-async function handleLogout() {
-  // `false` = la sessione è ancora aperta: si resta qui e lo si dice.
-  if (await auth.logout()) router.push('/login')
-  else notify.error(t('auth.logout_non_completato'))
-}
-
-// Scopo: switch lingua IT/EN. Toggle sulla prossima locale supportata in
-//        SUPPORTED_LOCALES; persistita in localStorage da setAppLanguage.
-//        Le prossime chiamate axios invieranno Accept-Language aggiornato
-//        (interceptor in core/api.js) che popola la GUC `myapp.user_language`.
-async function toggleLanguage() {
-  const idx = SUPPORTED_LOCALES.indexOf(locale.value)
-  const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length]
-  // setAppLanguage e' async: carica il chunk della locale prima di
-  // attivarla (la prima volta che si passa a EN scarica en.json).
-  await setAppLanguage(next)
-}
-
-const languageLabel = computed(() => locale.value.toUpperCase())
 
 // Badge code di lavoro (D-B/D-C brief gestione-code): due segmenti — job vivi
 // della coda lavori (propri) e stampe vive (per emittente). Polling lento 60s
@@ -237,18 +217,8 @@ const userKebabItems = computed(() => {
     class: TOPBAR_MENU_CLASS,
     items: favoritesSubmenu.value,
   })
-  items.push({
-    label: `${t('common.language')} · ${languageLabel.value}`,
-    icon: MANAGE_ICONS.LINGUA,
-    class: TOPBAR_MENU_CLASS,
-    command: () => toggleLanguage(),
-  })
-  items.push({
-    label: ui.isDark ? t('common.light_mode') : t('common.dark_mode'),
-    icon: ui.isDark ? MANAGE_ICONS.TEMA_CHIARO : MANAGE_ICONS.TEMA_SCURO,
-    class: TOPBAR_MENU_CLASS,
-    command: () => ui.toggleDarkMode(),
-  })
+  items.push({ ...lingua.value, class: TOPBAR_MENU_CLASS })
+  items.push({ ...tema.value, class: TOPBAR_MENU_CLASS })
   // La guida rapida: i tasti e il significato delle icone (anche col «?»).
   items.push({
     // Il tasto si dice solo dove c'e' una tastiera.
@@ -262,12 +232,7 @@ const userKebabItems = computed(() => {
   // Licenza e codice sorgente (AGPL §13): dentro l'app, dal dialog
   // «Informazioni». Fuori dall'app lo apre `LinkInformazioni` sulle pagine di
   // accesso.
-  items.push({
-    label: t('informazioni.titolo'),
-    icon: MANAGE_ICONS.INFORMAZIONI,
-    class: TOPBAR_MENU_CLASS,
-    command: () => { informazioniVisibile.value = true },
-  })
+  items.push({ ...informazioni.value, class: TOPBAR_MENU_CLASS })
   return items
 })
 
@@ -478,7 +443,7 @@ onMounted(async () => {
       <button
         class="app-accent-icon-btn topbar-logout-btn"
         v-tooltip.bottom="t('auth.logout')"
-        @click="handleLogout"
+        @click="esci"
       >
         <i :class="MANAGE_ICONS.LOGOUT"></i>
       </button>

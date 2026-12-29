@@ -348,22 +348,29 @@ export const FE_NAMESPACE = {
 //   - quale namespace il ruolo puo' navigare (`namespace`)
 //   - dove ridirigere il ruolo se approda su un namespace estraneo
 //     (`homePath` + opzionale `homeRouteName` per evitare child-path
-//     non gia' risolti come route name).
+//     non gia' risolti come route name);
+//   - con quale tema parte chi non ne ha scelto uno (`scuroDiPartenza`):
+//     l'area clienti parte chiara (D-FE-3), l'operatore scuro.
 // Aggiungendo un ruolo qui, il guard del router lo supporta automaticamente
 // senza toccare la logica di navigazione.
 export const RUOLO_FE_NAMESPACE = {
   [RUOLO_APPLICATIVO.OPERATORE]: {
     namespace: FE_NAMESPACE.ADMIN,
     homePath: '/',
-    homeRouteName: 'home'
+    homeRouteName: 'home',
+    scuroDiPartenza: true
   },
   [RUOLO_APPLICATIVO.CLIENTE]: {
     namespace: FE_NAMESPACE.PORTALE,
-    homePath: '/portale'
+    homePath: '/portale',
+    scuroDiPartenza: false
   },
+  // Il fornitore non compra: `/portale` e' il catalogo, e la sua casa e' il
+  // profilo finche' non ha pagine sue.
   [RUOLO_APPLICATIVO.FORNITORE_PORTALE]: {
     namespace: FE_NAMESPACE.PORTALE,
-    homePath: '/portale'
+    homePath: '/portale/profile',
+    scuroDiPartenza: false
   }
   // ⏸️ Nessuna veste naviga il namespace SHOP dal 2026-12-04 (SHOP_CUSTOMER
   //    ritirata, D2 aperta).

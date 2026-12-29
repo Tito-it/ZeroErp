@@ -153,7 +153,9 @@ export const useUiStore = defineStore('ui', () => {
   //
   //        Precedenza lookup:
   //          1) chiave user-scoped `dark_mode_user_<id>` → scelta personale
-  //          2) fallback prodotto: dark (true)
+  //          2) il tema di partenza della veste (`scuroDiPartenza`, da
+  //             `RUOLO_FE_NAMESPACE`): scuro per l'operatore, chiaro per
+  //             l'area clienti (D-FE-3)
   //
   //        NON si usa la chiave globale `dark_mode` come fallback: quella
   //        e' promiscua — puo' essere stata scritta in passato da qualsiasi
@@ -162,13 +164,13 @@ export const useUiStore = defineStore('ui', () => {
   //        cross-user del tema. La chiave globale resta persistita solo
   //        per la pagina di login (pre-auth) e non e' mai consultata nel
   //        sync utente.
-  function syncUserPreferences(userId) {
+  function syncUserPreferences(userId, { scuroDiPartenza = true } = {}) {
     currentUserId.value = userId ?? null
     if (userId == null) return
 
     const userKey = userScopedKey(STORAGE_KEYS.DARK_MODE, userId)
     const userValue = local.get(userKey)
-    const resolved = userValue !== null ? userValue === 'true' : true
+    const resolved = userValue !== null ? userValue === 'true' : scuroDiPartenza
     isDark.value = resolved
     _applyDarkMode()
 

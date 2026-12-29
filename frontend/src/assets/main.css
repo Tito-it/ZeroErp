@@ -3534,3 +3534,25 @@ a {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ⭐ Il VETRO dell'area clienti (`app-clienti-vetro`): la cromatura che galleggia
+ *    sopra il contenuto (barra in alto, barra in basso). ⛔ Mai sotto un
+ *    contenuto: un prezzo non si legge su uno sfondo che cambia
+ *    (brief-fe-negozio-interfaccia §2.1).
+ *    Superficie piena dove il browser non sa sfocare, e per chi ha chiesto meno
+ *    trasparenze al sistema. */
+.app-clienti-vetro {
+  background: var(--app-clienti-surface);
+  border: 1px solid var(--app-clienti-border);
+  box-shadow: var(--app-clienti-ombra);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .app-clienti-vetro {
+      background: var(--app-clienti-vetro-bg);
+      border-color: var(--app-clienti-vetro-border);
+      -webkit-backdrop-filter: var(--app-clienti-vetro-filtro);
+      backdrop-filter: var(--app-clienti-vetro-filtro);
+    }
+  }
+}

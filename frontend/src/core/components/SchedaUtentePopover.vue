@@ -14,6 +14,10 @@
         «Entra per un altro soggetto»: chi ha piu' vesti sulla porta della
         sessione (un referente di piu' clienti) le trova qui, una voce per
         soggetto. Il cambio e' una sessione nuova: si riparte dal boot.
+        ⭐ Dal 2026-12-29 la monta anche la barra dell'area clienti, che non ha
+        un kebab delle preferenze: le sue voci (tema, lingua, uscita) entrano in
+        coda con `altreVoci`. `leggiVesti()` e `altreVesti` sono esposti perche'
+        la barra dica, prima dell'apertura, se il soggetto si puo' cambiare.
 -->
 <script setup>
 import { computed, ref } from 'vue'
@@ -31,6 +35,11 @@ import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
 import { listVestiDiSessione } from '../api/veste'
 import { FONTE_IMMAGINE } from '../api/immagini'
 import ImmagineSoggettoModifica from './ImmagineSoggettoModifica.vue'
+
+const props = defineProps({
+  // Voci di menu del chiamante, in coda a quelle dell'accesso.
+  altreVoci: { type: Array, default: () => [] },
+})
 
 const { t, te } = useI18n()
 const router = useRouter()
@@ -115,14 +124,16 @@ const azioni = computed(() => [
     class: VOCE,
     command: () => apriPaginaAccesso('sicurezza', t('auth.secondo_fattore.titolo')),
   },
+  ...props.altreVoci.map((voce) => ({
+    ...voce,
+    class: VOCE,
+    command: () => { popover.value?.hide(); voce.command() },
+  })),
 ])
 
-// Scopo: apre (o chiude) la scheda. All'apertura rilegge le altre vesti: il
-//        dato cambia quando un amministratore accende o spegne un accesso, e
-//        la scheda non resta aperta a lungo. L'operatore ne ha una sola per
+// Scopo: rilegge le altre vesti della porta. L'operatore ne ha una sola per
 //        credenziale (D-G4-1): per lui la lettura non si fa.
-function toggle(event) {
-  popover.value?.toggle(event)
+function leggiVesti() {
   if (auth.isOperatoreInterno) return
   listVestiDiSessione()
     .then((vesti) => { altreVesti.value = vesti })
@@ -131,7 +142,15 @@ function toggle(event) {
     .catch(() => { altreVesti.value = [] })
 }
 
-defineExpose({ toggle })
+// Scopo: apre (o chiude) la scheda. All'apertura rilegge le altre vesti: il
+//        dato cambia quando un amministratore accende o spegne un accesso, e
+//        la scheda non resta aperta a lungo.
+function toggle(event) {
+  popover.value?.toggle(event)
+  leggiVesti()
+}
+
+defineExpose({ toggle, leggiVesti, altreVesti })
 </script>
 
 <template>

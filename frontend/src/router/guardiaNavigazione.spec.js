@@ -13,6 +13,11 @@
 //   2) da una pagina interna → anche la destinazione in `redirect`
 //   3) sessione morta al ricaricamento → login, e le schede salvate di chi
 //      c'era prima non le ripristina chi entra dopo (B-24)
+//   4) area clienti: ogni veste arriva alla sua casa, una pagina che non e'
+//      della sua veste ci riporta, e un indirizzo sbagliato resta nell'area;
+//      le pagine d'errore dell'operatore restano a lui e a chi non ha un'area
+//   5) area clienti: nessuna scheda si apre
+//   6) area clienti: parte chiara, l'operatore scuro, la scelta salvata vince
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,7 +40,7 @@ const { azzeraAccess, MOTIVO_USCITA } = await import('../core/sessione')
 
 const { rinnovaAccess } = await import('../core/api')
 const { autoResetPlugin } = await import('../core/pinia-plugins/auto-reset')
-const { session, STORAGE_KEYS } = await import('../core/storage')
+const { session, STORAGE_KEYS, userScopedKey } = await import('../core/storage')
 const { useTabsStore } = await import('../stores/tabs')
 
 const profiliChiesti = () => apiGet.mock.calls.filter(([url]) => url === '/core/me/').length
@@ -85,5 +90,65 @@ describe('guard: sessione morta', () => {
     })
     expect(session.get(STORAGE_KEYS.OPEN_TABS)).toBeNull()
     expect(useTabsStore().tabs).toEqual([])
+  })
+})
+
+describe('guard: area clienti', () => {
+  const entra = (ruolo) => apiGet.mockImplementation(async (url) => {
+    if (url !== '/core/me/') throw new Error(url)
+    return { data: { data: { ruolo_applicativo: ruolo, utente: { auth_user_id: 7 } } } }
+  })
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    azzeraAccess()
+    localStorage.clear()
+    apiGet.mockReset()
+    // Un rifiuto «una volta» non consumato dal test di prima arriverebbe qui.
+    rinnovaAccess.mockReset()
+  })
+
+  it.each([
+    ['CLIENTE', '/', 'portale-home'],
+    ['CLIENTE', '/portale/carrello', 'portale-carrello'],
+    ['CLIENTE', '/portale/non-esiste', 'portale-catchall'],
+    ['CLIENTE', '/non-esiste', 'portale-home'],
+    ['CLIENTE', '/forbidden', 'portale-home'],
+    ['FORNITORE_PORTALE', '/', 'portale-profile'],
+    ['FORNITORE_PORTALE', '/portale', 'portale-profile'],
+    ['FORNITORE_PORTALE', '/portale/carrello', 'portale-profile'],
+    ['FORNITORE_PORTALE', '/non-esiste', 'portale-profile'],
+    ['API_CLIENT', '/', 'forbidden'],
+    ['OPERATORE', '/non-esiste', 'not-found'],
+  ])('4) %s su %s → %s', async (ruolo, path, attesa) => {
+    entra(ruolo)
+    const router = creaRouter('/')
+    await router.push(path)
+    expect(router.currentRoute.value.name).toBe(attesa)
+  })
+
+  it('5) nessuna scheda si apre', async () => {
+    entra('CLIENTE')
+    const router = creaRouter('/')
+    await router.push('/portale/ordini')
+    expect(useTabsStore().tabs).toEqual([])
+  })
+
+  it('6) il tema di partenza e\' della veste, la scelta salvata vince', async () => {
+    const scuro = () => document.documentElement.classList.contains('p-dark')
+    entra('CLIENTE')
+    await creaRouter('/').push('/portale')
+    expect(scuro()).toBe(false)
+
+    setActivePinia(createPinia())
+    entra('OPERATORE')
+    await creaRouter('/').push('/change-password')
+    expect(scuro()).toBe(true)
+
+    setActivePinia(createPinia())
+    localStorage.setItem(userScopedKey(STORAGE_KEYS.DARK_MODE, 7), 'true')
+    entra('CLIENTE')
+    await creaRouter('/').push('/portale')
+    expect(scuro()).toBe(true)
   })
 })

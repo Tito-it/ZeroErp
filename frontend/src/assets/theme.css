@@ -560,3 +560,91 @@
     --app-sidebar-width-collapsed: 46px;
   }
 }
+
+/* ===== AREA CLIENTI (`/portale`) =====
+ * L'aspetto dell'area dei clienti e dei fornitori (brief-fe-negozio-interfaccia,
+ * D-FE-3/5/6): superfici chiare e arrotondate, l'accento VERDE del logo, il
+ * vetro sulla sola cromatura che galleggia (barra in alto, barra in basso).
+ * ⭐ Due gradini:
+ *   1. i token `--app-clienti-*`, chiaro e scuro, che i componenti dell'area
+ *      chiedono per nome;
+ *   2. `:root.app-area-clienti` (la classe la mette su <html>
+ *      `AreaClientiLayout`): dentro l'area i token COMUNI prendono i valori
+ *      dell'area, cosi' un componente condiviso (card, dialog, menu) ne prende
+ *      l'aspetto senza una variante sua. Sta su <html> e non sul layout perche'
+ *      PrimeVue teletrasporta menu e dialog su <body>.
+ * ⛔ Il verde sui pulsanti d'azione e' l'eccezione di D-FE-5, per la sola area
+ *    clienti: nell'ERP dell'operatore restano blu.
+ * ⭐ `.app-clienti-chiara` forza i valori chiari dove l'utente non e' ancora
+ *    noto (la scelta del soggetto, prima della sessione): l'area parte chiara. */
+:root {
+  --app-clienti-radius: 18px;
+  --app-clienti-radius-sm: 12px;
+  --app-clienti-radius-cromatura: 34px;
+  /* Il bersaglio minimo da toccare: ogni voce e pulsante dell'area. */
+  --app-clienti-tocco: 44px;
+  --app-clienti-larghezza: 1320px;
+  /* La sfocatura del vetro. Per spegnerlo ovunque: `none` qui, e i due
+   * `--app-clienti-vetro-bg` uguali alla superficie. */
+  --app-clienti-vetro-filtro: blur(18px) saturate(180%);
+
+  --app-clienti-bg: #0f1512;
+  --app-clienti-surface: #1a221e;
+  --app-clienti-border: #2e3a34;
+  --app-clienti-text: #e8eeea;
+  --app-clienti-text-muted: #a3b1a9;
+  --app-clienti-accent: #3dbf7f;
+  --app-clienti-accent-hover: #63d39b;
+  --app-clienti-accent-contrast: #0f1512;
+  --app-clienti-accent-tenue: rgba(61, 191, 127, 0.14);
+  /* L'inchiostro: il fondo pieno neutro (voce attiva, iniziali). */
+  --app-clienti-ink: #e8eeea;
+  --app-clienti-ink-contrast: #14201a;
+  --app-clienti-voce-attiva-bg: rgba(232, 238, 234, 0.14);
+  --app-clienti-vetro-bg: rgba(44, 56, 50, 0.66);
+  --app-clienti-vetro-border: rgba(255, 255, 255, 0.14);
+  --app-clienti-ombra: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+:root:not(.p-dark),
+.app-clienti-chiara {
+  --app-clienti-bg: #eef2f0;
+  --app-clienti-surface: #ffffff;
+  --app-clienti-border: #d9e0dc;
+  --app-clienti-text: #14201a;
+  --app-clienti-text-muted: #55635b;
+  --app-clienti-accent: #157a4c;
+  --app-clienti-accent-hover: #10613c;
+  --app-clienti-accent-contrast: #ffffff;
+  --app-clienti-accent-tenue: rgba(21, 122, 76, 0.1);
+  --app-clienti-ink: #14201a;
+  --app-clienti-ink-contrast: #ffffff;
+  --app-clienti-voce-attiva-bg: rgba(20, 32, 26, 0.1);
+  --app-clienti-vetro-bg: rgba(255, 255, 255, 0.58);
+  --app-clienti-vetro-border: rgba(255, 255, 255, 0.75);
+  --app-clienti-ombra: 0 8px 24px rgba(20, 40, 30, 0.14);
+}
+
+:root.app-area-clienti {
+  --p-primary-color: var(--app-clienti-accent);
+  --p-primary-contrast-color: var(--app-clienti-accent-contrast);
+  --p-primary-hover-color: var(--app-clienti-accent-hover);
+  --p-primary-active-color: var(--app-clienti-accent-hover);
+  --p-content-background: var(--app-clienti-surface);
+  --p-content-border-color: var(--app-clienti-border);
+  --p-overlay-popover-background: var(--app-clienti-surface);
+  --p-overlay-popover-border-color: var(--app-clienti-border);
+  --p-text-color: var(--app-clienti-text);
+  --p-text-muted-color: var(--app-clienti-text-muted);
+  --app-content-bg: var(--app-clienti-bg);
+  --app-card-bg: var(--app-clienti-surface);
+  --app-card-border: var(--app-clienti-border);
+  --app-card-radius: var(--app-clienti-radius);
+  --app-btn-action-color: var(--app-clienti-accent);
+  --app-btn-action-hover-color: var(--app-clienti-accent-hover);
+  --app-btn-action-hover-bg: var(--app-clienti-accent-tenue);
+  /* Fuori di qui vengono dalla scala del primario di PrimeVue, che resta blu. */
+  --app-link-hover-color: var(--app-clienti-accent-hover);
+  --app-accent-hover-color: var(--app-clienti-accent-hover);
+  --app-accent-hover-bg: var(--app-clienti-accent-tenue);
+}

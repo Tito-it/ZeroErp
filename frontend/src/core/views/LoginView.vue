@@ -8,9 +8,9 @@ import { canaleDellaPagina, paginaAncheOperatore } from '../portaDellaPagina'
 import { FRASE_MOTIVO_USCITA } from '../sessione'
 import { useNotify } from '../composables/useNotify'
 import { extractApiErrorCode } from '../utils/apiError'
-import { etichettaRuoloApplicativo, nomeDellaVeste } from '../utils/i18nLabel'
 import { provaSecondoFattore } from '../utils/provaSecondoFattore'
 import CodiceSecondoFattoreInput from '../components/CodiceSecondoFattoreInput.vue'
+import SceltaVeste from '../components/SceltaVeste.vue'
 import LinkInformazioni from '../components/LinkInformazioni.vue'
 import PuntoEstensione from '../components/PuntoEstensione.vue'
 import { PUNTI_ESTENSIONE } from '../estensioni'
@@ -18,7 +18,7 @@ import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 
-const { t, te } = useI18n()
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
@@ -244,7 +244,18 @@ function tornaAllaPassword(azzeraMessaggio = true) {
 </script>
 
 <template>
-  <div class="login-page">
+  <!-- Scelta della veste: per chi si entra, quando sulla porta le vesti sono
+       più d'una (B5). Ha già l'aspetto dell'area clienti: ci arriva solo chi
+       entra da una porta (l'operatore ha una veste per credenziale). -->
+  <SceltaVeste
+    v-if="scelta"
+    :vesti="scelta.vesti"
+    :errore="errorMessage"
+    :disabled="loading"
+    @scegli="handleScelta"
+    @annulla="tornaAllaPassword()"
+  />
+  <div v-else class="login-page">
     <img
       src="@/assets/images/zeroerp-doodle.jpeg"
       alt=""
@@ -257,33 +268,9 @@ function tornaAllaPassword(azzeraMessaggio = true) {
         class="login-logo-bg"
       />
 
-      <!-- Scelta della veste: per chi si entra, quando sulla porta le vesti
-           sono più d'una (B5). Un pulsante per soggetto, col tipo accanto. -->
-      <div v-if="scelta" class="login-form">
-        <div v-if="errorMessage" class="login-error login-esito--sopra" role="alert">
-          {{ errorMessage }}
-        </div>
-        <p class="login-subtitle">{{ t('auth.scelta_veste.chiedi') }}</p>
-        <Button
-          v-for="veste in scelta.vesti"
-          :key="veste.identita_id"
-          :label="nomeDellaVeste(t, veste)"
-          :badge="etichettaRuoloApplicativo(t, te, veste.ruolo_applicativo)"
-          badge-severity="secondary"
-          :disabled="loading"
-          severity="secondary"
-          outlined
-          class="auth-submit-btn"
-          @click="handleScelta(veste)"
-        />
-        <a href="#" class="back-link" @click.prevent="tornaAllaPassword()">
-          {{ t('auth.back_to_login') }}
-        </a>
-      </div>
-
       <!-- Secondo passo: il codice dell'app di autenticazione, o un codice
            di recupero. -->
-      <form v-else-if="sfida" @submit.prevent="handleSecondoPasso" class="login-form">
+      <form v-if="sfida" @submit.prevent="handleSecondoPasso" class="login-form">
         <div v-if="errorMessage" class="login-error login-esito--sopra" role="alert">
           {{ errorMessage }}
         </div>

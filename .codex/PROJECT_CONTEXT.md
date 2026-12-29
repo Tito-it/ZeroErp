@@ -240,7 +240,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   carrello). Dal riscontro col brief dell'interfaccia (`work-in-progress/brief-fe-negozio-interfaccia.md`; §10)
   D-N14 … D-N17 (le categorie del negozio, più d'una per articolo). Il piano è
   `work-in-progress/brief-negozio-area-clienti.md`: due giri DB e due BE/FE invece di sei lotti. Le
-  decisioni Q-1 … Q-6 sono prese; non iniziato: riparte Tid, col via al giro DB 1.
+  decisioni Q-1 … Q-6 sono prese. La base del frontend è costruita (2026-12-29); riparte Tid, col via al giro DB 1
+  e la prova del vetro su un telefono.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
