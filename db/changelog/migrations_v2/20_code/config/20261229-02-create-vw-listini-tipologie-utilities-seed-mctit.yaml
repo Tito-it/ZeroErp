@@ -1,0 +1,68 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL SEGNO DEL SEED SULLE RIGHE DELLA MATRICE UTILITY / TIPI DI LISTINO
+#   config.vw_listini_tipologie_utilities_seed
+#   Brief: brief-db-be-fe-tipi-di-listino-per-utility §5 (DB-7).
+#
+# -- PERCHE' ------------------------------------------------------------------
+#   La matrice diventa un seed di primo impianto per riga (registro
+#   dbops.automazione_seed_primo_impianto, riga 10): una riga proposta dal
+#   programma, una volta modificata dall'installazione, non riceve piu' gli
+#   aggiornamenti del CSV. La pagina lo deve dire, e il segno si legge dal
+#   database (guida automazione-db §4.9: una tabella iscritta lo espone come le
+#   altre).
+#
+# -- LA FORMA --------------------------------------------------------------------
+#   La stessa di config.vw_email_template_seed (20261119-08): una riga per riga
+#   della tabella, il giudizio da dbops.fn_seed_superficie, le colonne del
+#   software lette una volta in una sottoquery non correlata (linee-guida-sql
+#   §13.2). security_invoker. Sulla forma per riga campi_del_software e' sempre
+#   vuoto: le due colonne della chiave le tiene ferme il lucchetto di colonna,
+#   che la vista non elenca.
+#   Rollback: DROP della vista (nasce qui).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261229-02-create-vw-listini-tipologie-utilities-seed-mctit.yaml
+
+  - changeSet:
+      id: 20261229-02-create-vw-listini-tipologie-utilities-seed
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        config.vw_listini_tipologie_utilities_seed: il segno del seed di primo impianto sulle righe
+        della matrice utility / tipi di listino. brief-db-be-fe-tipi-di-listino-per-utility §5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE VIEW config.vw_listini_tipologie_utilities_seed
+              WITH (security_invoker = true) AS
+              SELECT ltu.id                        AS listini_tipologie_utilities_id,
+                     seed.nata_dal_seed,
+                     seed.campi_del_software
+                FROM config.listini_tipologie_utilities ltu
+                -- Le colonne del software valgono per la tabella: la sottoquery non e'
+                -- correlata e si legge una volta (InitPlan); il giudizio e' per riga.
+                CROSS JOIN LATERAL dbops.fn_seed_superficie(
+                    'config.listini_tipologie_utilities'::regclass,
+                    ltu.id::text,
+                    (SELECT dbops.fn_seed_colonne_del_software('config.listini_tipologie_utilities'::regclass))) seed;
+
+              COMMENT ON VIEW config.vw_listini_tipologie_utilities_seed IS 'Il segno del seed di primo impianto sulle righe della matrice utility / tipi di listino (config.listini_tipologie_utilities): una riga per riga (listini_tipologie_utilities_id), con il giudizio di dbops.fn_seed_superficie. nata_dal_seed: la coppia l''ha proposta il software (dbops.fn_seed_riga), non l''installazione; finché nessuno la modifica segue il CSV, dopo non riceve più aggiornamenti. campi_del_software: sulla forma per riga è vuoto, mai NULL. Non elenca le colonne che altri meccanismi tengono ferme: utility e tipo, la chiave della riga, le ferma il lucchetto di colonna (script.trgfn_lock_columns). Nessuna azione di eliminazione: una coppia si spegne con attivo, dal verbo config.fn_imposta_tipo_listino_utility. security_invoker. Si filtra per listini_tipologie_utilities_id.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS config.vw_listini_tipologie_utilities_seed;

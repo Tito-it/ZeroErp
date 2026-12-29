@@ -1,0 +1,56 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# MIRROR DI dbops.seed_tabelle_per_id DAL SUO CSV
+#   Brief: brief-db-seed-per-id-e-righe-nate-dal-pannello §5-ter (Q-2-bis).
+#
+#   Una riga per tabella il cui CSV di seed porta la colonna id (vedi
+#   00_schema/dbops/20261228-17). Chiave naturale (schema_name, table_name),
+#   nessun id nel CSV (linee-guida-sql §11.2): il registro non e' fra le tabelle
+#   che elenca.
+#   Chi aggiunge un seed con l'id su una tabella nuova aggiunge la riga al CSV:
+#   lo pretende scripts/guardrail_forme_changeset.py (regola
+#   seed-id-non-iscritto).
+#   ⚠️ Il mirror non cancella: una tabella ritirata esce dal CSV e dal registro
+#   con un DELETE in un changeSet suo. Finche' resta, la funzione del perimetro
+#   la ignora (non esiste piu') e il pgTAP dbops/test-id-riservato-seed-per-id-v1
+#   la segnala.
+#   Rollback: nessuno, il mirror non ha uno stato precedente da ridare (il
+#   registro lo ritira il rollback della sua CREATE).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261228-18-load-seed-tabelle-per-id-mctit.yaml
+
+  - changeSet:
+      id: 20261228-18-load-seed-tabelle-per-id
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Mirror di dbops.seed_tabelle_per_id dal suo CSV (chiave naturale): le tabelle il cui CSV di
+        seed porta l'id.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: dbops
+            tableName: seed_tabelle_per_id
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/dbops/seed_tabelle_per_id.csv
+            tableName: seed_tabelle_per_id
+            schemaName: dbops
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "schema_name,table_name"
+            columns:
+              - column: { name: schema_name, type: STRING }
+              - column: { name: table_name,  type: STRING }

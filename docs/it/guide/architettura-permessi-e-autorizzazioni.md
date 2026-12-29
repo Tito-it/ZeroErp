@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 28 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -736,28 +736,30 @@ il resolver deve sapere per conto di **quale veste** si sta risolvendo.
 
 ### 6.2 Permission class DRF
 
-Sono previste tre permission class, una per ciascun namespace API, tutte
-delegate allo stesso `PermissionResolver`. Le view del pannello di amministrazione
+Ci sono tre permission class, una per ciascun namespace API, e tutte chiedono la
+veste corrente allo stesso `PermissionResolver`. Le view del pannello di amministrazione
 ne usano una quarta, descritta sotto le tre:
 
-* **`ZeroERPPermission`** — per `/api/admin/*` (operatori interni)
-* **`PortaleBasePermission`** — per `/api/portale/*` (clienti, fornitori)
-* **`ShopPermission`** — per `/api/shop/*` (shop customer + endpoint pubblici)
+* **`ZeroERPPermission`** — per le rotte di dominio, `/api/v1/<dominio>/` (operatori interni)
+* **`PortaleBasePermission`** — per `/api/v1/portale/` (clienti, fornitori)
+* **`ShopBasePermission`** — per `/api/v1/shop/` (endpoint pubblici; nessuna veste
+  autenticata è ammessa oggi)
 
-Nessuna contiene logica di business: delegano tutto al resolver e si
-occupano solo di:
+Nessuna contiene logica di business:
 
-1. verificare che la **veste corrente** sia compatibile col namespace
-   (es. `PortaleBasePermission` rifiuta un JWT con `ruolo_applicativo =
-   OPERATORE`)
-2. tradurre l'azione DRF in una richiesta di verifica area/azione
+* `ZeroERPPermission` traduce l'azione DRF in una richiesta di verifica
+  area/azione, e la decide il resolver;
+* `PortaleBasePermission` e `ShopBasePermission` verificano solo che la **veste
+  corrente** sia ammessa in quel namespace (es. la prima rifiuta un JWT con
+  `ruolo_applicativo = OPERATORE`). Non controllano area né azione: quali righe
+  si vedono lo decide la RLS (§6.3).
 
 ⛔ In `ZeroERPPermission` la rotta senza area (`skip_area_check`) è aperta alla sola veste `OPERATORE`.
 Le altre vesti passano solo dove la view dichiara `ogni_veste = True`: le rotte su sé stessi, elencate in
 `test_skip_area_check_registro` (Q-PROFILO-1, Tid 2026-12-12). Prima lo skip apriva a chiunque fosse
 autenticato, e da quando un cliente ha un token suo voleva dire anche al cliente.
 
-**Come funziona (comune a tutte e tre):**
+**Come funziona `ZeroERPPermission`:**
 
 * **Mapping azione DRF → verbo.** `list` e `retrieve` richiedono `view`,
   `create` richiede `add`, `update` e `partial_update` richiedono
@@ -1845,7 +1847,7 @@ erDiagram
 
 **Enforcement:**
 
-* **Permission class API** → `ZeroERPPermission` (admin) / `PortaleBasePermission` (portale) / `ShopPermission` (shop), una per namespace
+* **Permission class API** → `ZeroERPPermission` (rotte di dominio) / `PortaleBasePermission` (portale) / `ShopBasePermission` (shop), una per namespace
 * **Ambito dati operatore** → condizione di scope nei repository (`add_emittente_scope_condition`, il perimetro degli emittenti) + RLS sulle tabelle del perimetro
 * **Defense-in-depth** → trigger DB + RLS policy + scope functions `script.fn_scope_*`; fail-closed su tripla GUC incoerente
 * **Utenti del database** → quattro utenti tecnici fissi (§7.6), nessuno dei quali scavalca la RLS lavorando per conto di un'azienda

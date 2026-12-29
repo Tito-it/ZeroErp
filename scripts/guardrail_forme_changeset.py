@@ -5,7 +5,7 @@
 # Doc: Python
 # Guardrail CI — le forme che passano la lettura e muoiono all'apply
 #
-# COSA PRESIDIA. Diciassette regole scritte nella documentazione e ricadute piu'
+# COSA PRESIDIA. Diciannove regole scritte nella documentazione e ricadute piu'
 #   volte, ognuna con la sua sede. Hanno in comune che si vedono LEGGENDO il
 #   file, senza database, e che la prova a mano spesso non le prende:
 #
@@ -119,6 +119,20 @@
 #                          `-- pgtap-runner: owner` nelle prime 80 righe: il
 #                          runner lo esegue come applicazione, che sullo schema
 #                          pgagent non ha USAGE (guida pgTAP)
+#   seed-id-non-iscritto   un loadData/loadUpdateData il cui CSV porta la colonna
+#                          `id` con numeri interi, su una tabella che non e'
+#                          iscritta a dbops.seed_tabelle_per_id
+#                          (80_data/sql/dbops/seed_tabelle_per_id.csv): senza
+#                          la riga la sequenza dell'id non parte dalla soglia
+#                          dell'installazione, e una riga nuova del CSV puo'
+#                          arrivare sull'id di una riga creata dall'installazione
+#                          (linee-guida-sql §11.2)
+#   csv-id-sopra-soglia    un id scritto in un CSV di seed dalla soglia
+#                          dell'installazione in su: 100000, oppure 10000 dove
+#                          l'id e' smallint. Quei numeri li distribuisce la
+#                          sequenza. ⚠️ La stessa coppia di numeri sta in
+#                          dbops.fn_tabelle_id_riservato(): si cambiano insieme
+#                          (linee-guida-sql §11.2)
 #
 # PERIMETRO. Le regole sui changelog guardano solo `changes`, mai `rollback`,
 #   e un perimetro per regola: dalla storia intera quando la storia e' pulita,
@@ -704,6 +718,90 @@ def null_grafia(cs: dict, percorso: Path) -> list[Violazione]:
     return fuori
 
 
+# ⭐ Le due soglie di dbops.fn_tabelle_id_riservato(): sotto, l'id e' del
+#   programma (i CSV); da li' in su dell'installazione (la sequenza). Il cancello
+#   non ha un database: chi cambia una soglia nella funzione la cambia anche qui.
+PRIMO_ID_INSTALLAZIONE = 100000
+PRIMO_ID_INSTALLAZIONE_SMALLINT = 10000
+REGISTRO_SEED_PER_ID = gc.BASE / "80_data" / "sql" / "dbops" / "seed_tabelle_per_id.csv"
+# Tabelle con un caricamento per id nella storia e poi ritirate (DROP TABLE): i
+#   changelog mergiati non si toccano, e una tabella che non esiste non si
+#   iscrive (il pgTAP dbops/test-id-riservato-seed-per-id-v1 la darebbe rossa).
+SEED_PER_ID_RITIRATE: dict[tuple[str, str], str] = {
+    ("config", "scope_policy"): "ritirata da 80_data/20261224-20",
+}
+INTERO_RE = re.compile(r"^\d+$")
+_iscritte_cache: set[tuple[str, str]] | None = None
+
+
+# Scopo: le tabelle iscritte al registro dei seed per id, dal suo CSV.
+def _iscritte() -> set[tuple[str, str]]:
+    global _iscritte_cache
+    if _iscritte_cache is None:
+        _iscritte_cache = set()
+        if REGISTRO_SEED_PER_ID.exists():
+            with REGISTRO_SEED_PER_ID.open(encoding="utf-8", newline="") as fh:
+                _iscritte_cache = {(r.get("schema_name", ""), r.get("table_name", ""))
+                                   for r in csv.DictReader(fh)}
+    return _iscritte_cache
+
+
+# Scopo: gli id interi che il CSV di un caricatore scrive ([] se non porta la
+#        colonna `id`, o se la porta non intera: un uuid non ha una sequenza).
+def _id_del_csv(csv_path: Path) -> list[int]:
+    if not csv_path.exists():
+        return []
+    with csv_path.open(encoding="utf-8", newline="") as fh:
+        lettore = csv.DictReader(fh)
+        if "id" not in (lettore.fieldnames or []):
+            return []
+        return [int(v) for r in lettore for v in [(r.get("id") or "").strip()] if INTERO_RE.match(v)]
+
+
+# Scopo: la soglia dell'installazione per l'id di una tabella. Il tipo si legge
+#        dalla doc auto-generata; ⚠️ senza la pagina (tabella nata in questo
+#        giro, doc non ancora rigenerata) vale la soglia piu' bassa: il
+#        cancello chiude, non apre.
+def _primo_id_installazione(schema: str, tabella: str) -> int:
+    pagina = gc.ROOT / "docs" / "it" / "dbzero" / schema / "tabelle" / f"{tabella}.md"
+    if not pagina.exists():
+        return PRIMO_ID_INSTALLAZIONE_SMALLINT
+    for riga in pagina.read_text(encoding="utf-8").split("\n"):
+        m = COLONNA_DOC_RE.match(riga)
+        if m and m.group(1) == "id":
+            return (PRIMO_ID_INSTALLAZIONE_SMALLINT if m.group(2).strip().lower() == "smallint"
+                    else PRIMO_ID_INSTALLAZIONE)
+    return PRIMO_ID_INSTALLAZIONE_SMALLINT
+
+
+def seed_id_non_iscritto(cs: dict, percorso: Path) -> list[Violazione]:
+    fuori: list[Violazione] = []
+    for tipo, ld, csv_path in _caricatori(cs, percorso):
+        chiave = (str(ld.get("schemaName", "public")), str(ld.get("tableName", "")))
+        if chiave in SEED_PER_ID_RITIRATE or chiave in _iscritte() or not _id_del_csv(csv_path):
+            continue
+        fuori.append((f"{tipo} di {chiave[0]}.{chiave[1]}: il CSV scrive l'id e la tabella non e' "
+                      "iscritta a dbops.seed_tabelle_per_id",
+                      f"aggiungere la riga {chiave[0]},{chiave[1]} a {gc.rel(REGISTRO_SEED_PER_ID)}"))
+    return fuori
+
+
+def csv_id_sopra_soglia(cs: dict, percorso: Path) -> list[Violazione]:
+    fuori: list[Violazione] = []
+    for tipo, ld, csv_path in _caricatori(cs, percorso):
+        ids = _id_del_csv(csv_path)
+        if not ids:
+            continue
+        schema, tabella = str(ld.get("schemaName", "public")), str(ld.get("tableName", ""))
+        soglia = _primo_id_installazione(schema, tabella)
+        alti = sorted(i for i in ids if i >= soglia)
+        if alti:
+            fuori.append((f"{tipo} di {schema}.{tabella}: {len(alti)} id del CSV dalla soglia "
+                          f"dell'installazione ({soglia}) in su: quei numeri li distribuisce la sequenza",
+                          ", ".join(str(i) for i in alti[:8])))
+    return fuori
+
+
 def nullvalue_ignorato(cs: dict, percorso: Path) -> list[Violazione]:
     return [(f"{tipo} di {ld.get('schemaName')}.{ld.get('tableName')}: `nullValue:` non esiste "
              "per Liquibase (lo ignora): l'assenza si scrive NULL nella cella", f"nullValue: {ld['nullValue']!r}")
@@ -838,6 +936,9 @@ REGOLE_CHANGESET: list[tuple[str, Callable[[dict, Path], list[Violazione]], tupl
     ("punto-e-virgola", punto_e_virgola, None),
     ("begin-atomic-da-solo", begin_atomic_da_solo, None),
     ("nullvalue-ignorato", nullvalue_ignorato, None),
+    # Storia intera: il registro e' nato con tutte le tabelle gia' seminate per id.
+    ("seed-id-non-iscritto", seed_id_non_iscritto, None),
+    ("csv-id-sopra-soglia", csv_id_sopra_soglia, None),
     # ⚠️ Due regole partono da oggi: changelog mergiati le violano, e le revisioni
     #   successive degli stessi oggetti le hanno gia' corrette.
     ("log-cinque-argomenti", log_cinque_argomenti, (20261112, 1)),

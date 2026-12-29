@@ -106,11 +106,8 @@
   2026-12-14 (archivio del registro).
 - **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`** (dalla chiusura, 2026-12-29, §3 e §6). I test che su un
   database vuoto saltavano per mancanza di dati sono riscritti tutti (2026-12-29, `work-done/2026/brief-db-pgtap-i-dati-si-costruiscono.md`). D8 sta nel brief delle tabelle di `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
-  - **D7, i rossi noti dei pgTAP**: i 12 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e quello
-    rimasto in sviluppo, `test-istanze-dati-precontrattuali` (`baseline-rossi.tsv`). Quattro dei 12 sono corretti il
-    2026-12-29 (`sync-auth-user-is-active-multi-role`, `capability-annulla-aspetto-e-stato-leggibile`,
-    `af-emit-batch-marchio`, `fn-contratto-righe-preview-nuovi-campi`): escono dal registro col log della prossima corsa,
-    e ne restano 8. Da guardare con loro: in `vw-af-merce-per-riga` le asserzioni filtrano per id di
+  - **D7, i rossi noti dei pgTAP**: gli 8 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e quello
+    rimasto in sviluppo, `test-istanze-dati-precontrattuali` (`baseline-rossi.tsv`). Erano 12: quattro sono usciti il 2026-12-29 con la corsa `52522021807`. Da guardare con loro: in `vw-af-merce-per-riga` le asserzioni filtrano per id di
     riga sintetici senza il documento del test; il test 3 di `trgfn-preventivi-default-emittente` non distingue «non
     sovrascrive». Team DB;
   - **D7, i test da rileggere o migrare**: i 276 file `pgtap-runner: owner` (il motivo scritto è ancora vero?), le copie a

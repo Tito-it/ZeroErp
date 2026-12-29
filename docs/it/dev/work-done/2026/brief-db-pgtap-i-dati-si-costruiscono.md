@@ -7,8 +7,9 @@
 legge la veste non nominava `script.fn_get_identita_soggetti_perimetro`, nata il 27-12 con l'immagine del soggetto:
 aggiunta, il file è verde (28 su 28).
 
-Nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md), alla voce D7: i quattro rossi corretti da
-togliere dal registro della CI, e i salti nascosti che la ricerca del §5 può aver perso.
+Nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md), alla voce D7, i salti nascosti che la
+ricerca del §5 può aver perso. I quattro rossi corretti sono usciti dal registro della CI con la corsa `52522021807`
+(2026-12-29).
 
 > **Origine:** voce D7 di
 > [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md); richiesta di Tid

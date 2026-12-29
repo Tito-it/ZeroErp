@@ -138,7 +138,7 @@ search:
 - [user_override_aree](manual/user_override_aree.md) — * Gestire **eccezioni individuali** al profilo ereditato dal reparto. * Supportare **deleghe temporanee** tramite validità temporale (`valido_dal` / `valido_al`). * Documentare la **motivazione** dell'override per audit e governance.
 - [user_override_azioni](manual/user_override_azioni.md) — * Concedere un'azione negata a livello reparto (**GRANT** individuale). * Revocare un'azione concessa a livello reparto (**DENY** individuale). * Supportare **validità temporale** e **motivazione** per governance.
 - [user_override_oggetti](manual/user_override_oggetti.md) — * Consentire **granularità a livello di singola entità** (model Django). * Esempio: un utente ha TUTTO su Anagrafiche ma solo LETTURA su `anagrafiche.clienti`.
-- [utilities](manual/utilities.md) — (latest review 15-02-2026) * **Definizione del settore**   Tabella dove si definiscono i tipi di "utilities" a cui l’azienda è rivolta. Ogni record identifica un settore di business specifico: per esempio manifatturiero, gas o telecom. * **Componente standard e specifica**   Per ogni tipo di utility è prevista una parte core (funzionalità standard comuni a tutti i settori) e un modulo verticale specifico, progettato per risolvere le problematiche tipiche del settore.
+- [utilities](manual/utilities.md) — L'elenco dei **tipi di business** per cui ZeroErp può lavorare: gas, energia, acqua, telefonia, e «Base» per il commercio e i servizi. Ogni riga è un tipo.
 - [utilities_tipi_ruolo](manual/utilities_tipi_ruolo.md) — (latest review 27-11-2026) La tabella `config.utilities_tipi_ruolo` dice quali `tipo_ruolo` possono trattare ciascuna `utility`.
 - [valute](manual/valute.md) — * **Definizione delle valute**   Elenco centralizzato di tutte le valute supportate, con codici interni e standard ISO 4217. * **Supporto ai moduli finanziari**   Garantisce alle aree di fatturazione, contabilità e reporting uniformità nella rappresentazione e conversione delle valute. * **Tracciabilità e auditing**   Memorizza informazioni di inserimento e aggiornamento per mantenere la storicità delle modifiche.
 
@@ -170,6 +170,7 @@ search:
 - [fn_imposta_override_aree](manual/fn_imposta_override_aree.md) — **Impostare le eccezioni di un utente sulle aree funzionali.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_azioni](manual/fn_imposta_override_azioni.md) — **Impostare le eccezioni di un utente sulle azioni di processo.** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
 - [fn_imposta_override_oggetti](manual/fn_imposta_override_oggetti.md) — **Impostare le eccezioni di un utente sui singoli oggetti (per esempio: nessun accesso ai contratti).** L'elenco dato **sostituisce** tutte le eccezioni di quel tipo dell'utente; un elenco vuoto le toglie. Ritorna quante ne scrive. È la strada della schermata di amministrazione dei permessi.
+- [fn_imposta_tipo_listino_utility](manual/fn_imposta_tipo_listino_utility.md) — Ammette, spegne o riaccende **un tipo di listino per un'utility**. È l'unica strada con cui l'applicazione scrive la matrice `config.listini_tipologie_utilities`, che per il resto legge soltanto: senza una riga accesa nella matrice, su quell'utility non nasce nessun listino di quel tipo.
 - [fn_lega_profilo_identita](manual/fn_lega_profilo_identita.md)
 - [fn_lega_profilo_reparto](manual/fn_lega_profilo_reparto.md) — (19-10-2026 — R-BE-7 del backend, decisioni D-16b e D-16c di Tid, `brief-db-processi-accensione-per-ambiente` §6.16)
 - [fn_pannello_colonne_scrivibili](manual/fn_pannello_colonne_scrivibili.md) — (scritta il 27-09-2026)
@@ -215,3 +216,4 @@ search:
 - [vw_email_account_seed](manual/vw_email_account_seed.md)
 - [vw_email_in_coda](manual/vw_email_in_coda.md) — Risponde a una domanda sola: **«questa email è ancora in coda?»**, cioè il processo d'invio la deve ancora prendere in mano.
 - [vw_email_template_seed](manual/vw_email_template_seed.md)
+- [vw_listini_tipologie_utilities_seed](manual/vw_listini_tipologie_utilities_seed.md)

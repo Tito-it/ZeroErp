@@ -187,8 +187,8 @@ Redis nel `finally`. Un utente non autenticato e' negato da `IsAdminZeroERP` e
 | Classe | Usata da | Regola | Diniego |
 |---|---|---|---|
 | `IsAdminZeroERP` | `AdminAPIView` | `PermissionResolver.is_super_admin()` (binding SUPER_ADMIN, senza passare da profili area/override) | log `security.admin_denied`, messaggio "Accesso riservato agli amministratori." |
-| `PortaleBasePermission` | `PortaleAPIView` (`/api/portale/*`) | ruolo applicativo in `RUOLI_PORTALE` (cliente e fornitore portale); nessun controllo di area o livello, lo scope dati e' di RLS + `script.fn_scope_*` | log `security.portale_denied`, messaggio "Accesso riservato agli utenti portale." |
-| `ShopBasePermission` | `ShopAPIView` (`/api/shop/*`) | utente anonimo **ammesso** (catalogo pubblico); se autenticato, ruolo applicativo in `RUOLI_SHOP` (vuoto dal 2026-12-04: `SHOP_CUSTOMER` ritirata). Le view che richiedono login verificano `request.user.is_authenticated` da sole | log `security.shop_denied`, messaggio "Accesso riservato ai clienti shop." |
+| `PortaleBasePermission` | `PortaleAPIView` (`/api/v1/portale/*`) | ruolo applicativo in `RUOLI_PORTALE` (cliente e fornitore portale); nessun controllo di area o livello, lo scope dati e' di RLS + `script.fn_scope_*` | log `security.portale_denied`, messaggio "Accesso riservato agli utenti portale." |
+| `ShopBasePermission` | `ShopAPIView` (`/api/v1/shop/*`) | utente anonimo **ammesso** (catalogo pubblico); se autenticato, ruolo applicativo in `RUOLI_SHOP` (vuoto dal 2026-12-04: `SHOP_CUSTOMER` ritirata). Le view che richiedono login verificano `request.user.is_authenticated` da sole | log `security.shop_denied`, messaggio "Accesso riservato ai clienti shop." |
 
 ## Dipendenze
 
