@@ -299,7 +299,8 @@ async function onValidaPIVA() {
       </div>
     </template>
 
-    <!-- CF + PIVA sulla stessa riga -->
+    <!-- CF, P.IVA e nazione in una griglia sola: senza la P.IVA (persona fisica)
+         la nazione sta accanto al CF, con la P.IVA va alla riga sotto. -->
     <div class="form-grid-2col">
       <div class="form-field">
         <label>{{ t('common.codice_fiscale') }} *</label>
@@ -335,10 +336,8 @@ async function onValidaPIVA() {
           {{ msg.text }}
         </Message>
       </div>
-    </div>
 
-    <div v-if="statiLookup" class="form-grid-2col">
-      <div class="form-field">
+      <div v-if="statiLookup" class="form-field">
         <label>{{ t('anagrafiche.soggetti.stato_id_fiscale') }}</label>
         <Select
           v-model="form.stato_id"

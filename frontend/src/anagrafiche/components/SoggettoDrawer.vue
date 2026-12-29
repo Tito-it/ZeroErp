@@ -863,26 +863,6 @@ async function handleSave() {
       />
     </template>
 
-    <!-- Sezione: Immagine (edit): serve un soggetto che esiste gia'. Una
-         societa' ha un logo, che si mostra intero; una persona una foto. -->
-    <template v-if="isEdit && itemId">
-      <div class="app-drawer-section">
-        <h4>{{ t('core.immagine.titolo') }}</h4>
-      </div>
-      <ImmagineSoggettoModifica
-        :fonte="FONTE_IMMAGINE.SOGGETTO"
-        :id="itemId"
-        :soggetto-id="itemId"
-        :impronta="immagineSha256"
-        :intera="!soggetto.isPF.value"
-        :disabled="isReadonly || immagineSpenta"
-        :motivo="motivoImmagine"
-        @cambiata="(impronta) => { immagineSha256 = impronta }"
-      >
-        <i :class="soggetto.isPF.value ? MANAGE_ICONS.SOGGETTO : MANAGE_ICONS.BUILDING" aria-hidden="true" />
-      </ImmagineSoggettoModifica>
-    </template>
-
     <!-- Sezione: Contatto inline (create) o riepilogo (edit) -->
     <template v-if="!isEdit">
       <div class="app-drawer-section">
@@ -1111,6 +1091,27 @@ async function handleSave() {
       <div v-else style="color: var(--app-text-muted); font-size: 0.85rem;">
         {{ t('anagrafiche.soggetti.nessun_ruolo') }}
       </div>
+    </template>
+
+    <!-- Sezione: Immagine (edit), in fondo perche' e' la meno importante
+         (Tid, 2026-12-29): serve un soggetto che esiste gia'. Una
+         societa' ha un logo, che si mostra intero; una persona una foto. -->
+    <template v-if="isEdit && itemId">
+      <div class="app-drawer-section">
+        <h4>{{ t('core.immagine.titolo') }}</h4>
+      </div>
+      <ImmagineSoggettoModifica
+        :fonte="FONTE_IMMAGINE.SOGGETTO"
+        :id="itemId"
+        :soggetto-id="itemId"
+        :impronta="immagineSha256"
+        :intera="!soggetto.isPF.value"
+        :disabled="isReadonly || immagineSpenta"
+        :motivo="motivoImmagine"
+        @cambiata="(impronta) => { immagineSha256 = impronta }"
+      >
+        <i :class="soggetto.isPF.value ? MANAGE_ICONS.SOGGETTO : MANAGE_ICONS.BUILDING" aria-hidden="true" />
+      </ImmagineSoggettoModifica>
     </template>
   </AppDrawer>
 
