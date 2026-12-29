@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Telefono · Ordine confermato</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#14201A;text-decoration:none}a:hover{color:#157A4C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #EEF2F0; font-family: Inter, system-ui, sans-serif; color: #14201A">
+
+<main style="position: absolute; inset: 0; padding: 80px 16px 110px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 28px 8px 8px">
+    <div style="width: 80px; height: 80px; border-radius: 40px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+    <h1 style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Ordine confermato</h1>
+    <p style="margin: 0; font-size: 16px; color: #3D4A43">Numero <strong style="color: #14201A">ORD-2026-0148</strong></p>
+  </div>
+  <div style="background: #FFFFFF; border-radius: 18px; padding: 6px 16px; display: flex; flex-direction: column">
+    <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 14px; border-bottom: 1px solid #E4EAE6;"><span style="color: #55635B">Articoli</span><span style="font-weight: 600; text-align: right">3</span></div>
+    <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 14px; border-bottom: 1px solid #E4EAE6;"><span style="color: #55635B">Consegna a</span><span style="font-weight: 600; text-align: right">Via Roma 1, 20100 Milano</span></div>
+    <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 14px; border-bottom: 1px solid #E4EAE6;"><span style="color: #55635B">Documento</span><span style="font-weight: 600; text-align: right">Fattura</span></div>
+    <div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 17px; font-weight: 700;"><span>Totale con IVA</span><span style="font-weight: 700; text-align: right">€ 312,56</span></div>
+  </div>
+  <div style="display: flex; gap: 12px; padding: 0 4px; font-size: 14px; line-height: 1.45; color: #3D4A43"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 6h18v12H3zM3 7l9 7 9-7"></path></svg><span>Ti mandiamo la conferma d'ordine in PDF per mail. L'ordine resta sempre fra «I miei ordini».</span></div>
+  <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 4px"><a href="OrderDetail.dc.html" style="height: 52px; padding: 0 24px; border-radius: 26px; background: {{accent}}; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Vedi l'ordine</a><a href="Main.dc.html" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 1.5px solid #14201A; background: #FFFFFF; color: #14201A; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">Torna al catalogo</a></div>
+</main>
+<header style="position: absolute; top: 10px; left: 10px; right: 10px; height: 56px; border-radius: 28px; padding: 0 6px 0 12px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 8px 24px rgba(20, 40, 30, 0.14)">
+  <svg role="img" aria-label="ZeroErp" width="32" height="32" viewBox="0 0 32 32" style="flex: none"><circle cx="16" cy="16" r="16" fill="#3DBF7F"></circle><circle cx="16" cy="16" r="11" fill="none" stroke="#14201A" stroke-width="1.5"></circle><circle cx="16" cy="16" r="6.5" fill="none" stroke="#14201A" stroke-width="1"></circle><circle cx="16" cy="16" r="2" fill="#14201A"></circle></svg>
+  <button style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; text-align: left; display: flex; flex-direction: column; justify-content: center; color: #14201A">
+    <span style="font-size: 11px; color: #3D4A43; white-space: nowrap">Stai ordinando per Rossi Impianti Srl</span>
+    <span style="font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; white-space: nowrap">Commercio, Via Roma 1<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+  </button>
+  <button aria-label="Menu utente" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600">MR</button>
+</header>
+<nav aria-label="Navigazione dell'area clienti" style="position: absolute; left: 14px; right: 14px; bottom: 14px; height: 68px; border-radius: 34px; padding: 0 8px; box-sizing: border-box; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 10px 30px rgba(20, 40, 30, 0.18)">
+  <a href="Main.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Catalogo</a>
+  <a href="Orders.dc.html" aria-current="page" style="position: relative; height: 52px; border-radius: 26px; background: rgba(20, 32, 26, 0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg>Ordini</a>
+  <a href="Cart.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4h3l2.5 11h9.5l2-8H7"></path><circle cx="10" cy="19" r="1.5"></circle><circle cx="17" cy="19" r="1.5"></circle></svg>Carrello</a>
+  <a href="Invoices.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h7M9 17h5"></path></svg>Fatture</a>
+  <a href="#profilo" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Profilo</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#157A4C","options":["#157A4C","#1D5FD1","#14201A"]},"vetro":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const vetro = this.props.vetro ?? true;
+    return {
+      accent: this.props.accent ?? '#157A4C',
+      chromeBg: vetro ? 'rgba(255, 255, 255, 0.58)' : '#FFFFFF',
+      chromeFilter: vetro ? 'blur(18px) saturate(180%)' : 'none',
+      chromeBorder: vetro ? 'rgba(255, 255, 255, 0.75)' : '#D9E0DC'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Telefono · Da pagare, rata per rata</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#14201A;text-decoration:none}a:hover{color:#157A4C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 940px; overflow: hidden; background: #EEF2F0; font-family: Inter, system-ui, sans-serif; color: #14201A">
+
+<main style="position: absolute; inset: 0; padding: 80px 16px 110px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Da pagare</h1>
+    <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #55635B">Prima gli scaduti, poi in ordine di scadenza.</p>
+  </div>
+  <div style="background: #FFFFFF; border-radius: 18px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #55635B">Resta da pagare</span><span style="font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em">€ 1.518,00</span><span style="font-size: 14px; font-weight: 600; color: #8F2117">di cui € 227,00 scaduti</span></span></div><ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+    <li style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px"><span style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 700">Fattura 1043/2026, rata 2</span><span style="flex: none; padding: 4px 10px; border-radius: 12px; background: #FBE4E1; color: #8F2117; font-size: 12px; font-weight: 600">Scaduta</span></span><span style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><span style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #55635B"><span>Scaduta il 20 dicembre 2026</span><span>Commercio, Via Roma 1</span></span><span style="flex: none; font-size: 18px; font-weight: 700">€ 227,00</span></span><span style="font-size: 13px; line-height: 1.4; color: #3D4A43">Di € 427,00, già pagati € 200,00.</span><a href="InvoiceDetail.dc.html" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 1.5px solid #14201A; background: #FFFFFF; color: #14201A; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">Come pagare</a></li>
+    <li style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px"><span style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 700">Fattura 1167/2026</span><span style="flex: none; padding: 4px 10px; border-radius: 12px; background: #EEF2F0; color: #3D4A43; font-size: 12px; font-weight: 600">Addebito</span></span><span style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><span style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #55635B"><span>Addebito il 10 gennaio 2027</span><span>Gas, Via Milano 5</span></span><span style="flex: none; font-size: 18px; font-weight: 700">€ 86,20</span></span><span style="font-size: 13px; line-height: 1.4; color: #3D4A43">Lo addebitiamo sul tuo conto: non devi fare niente.</span></li>
+    <li style="background: #FFFFFF; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px"><span style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 700">Fattura 1182/2026</span><span style="flex: none; padding: 4px 10px; border-radius: 12px; background: #FDECC8; color: #6B4300; font-size: 12px; font-weight: 600">Da pagare</span></span><span style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px"><span style="display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #55635B"><span>Entro il 14 gennaio 2027</span><span>Commercio, Via Roma 1</span></span><span style="flex: none; font-size: 18px; font-weight: 700">€ 1.204,80</span></span><a href="InvoiceDetail.dc.html" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 1.5px solid #14201A; background: #FFFFFF; color: #14201A; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">Come pagare</a></li></ul><p style="margin: 0; padding: 0 4px; font-size: 13px; line-height: 1.45; color: #55635B">I pagamenti compaiono quando li registriamo: se hai appena pagato, possono volerci alcuni giorni.</p>
+</main>
+<header style="position: absolute; top: 10px; left: 10px; right: 10px; height: 56px; border-radius: 28px; padding: 0 6px 0 6px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 8px 24px rgba(20, 40, 30, 0.14)">
+  <a href="Invoices.dc.html" aria-label="Torna alle fatture" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 5l-7 7 7 7"></path></svg></a>
+  <button style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; text-align: left; display: flex; flex-direction: column; justify-content: center; color: #14201A">
+    <span style="font-size: 11px; color: #3D4A43; white-space: nowrap">Accesso per</span>
+    <span style="font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; white-space: nowrap">Rossi Impianti Srl<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+  </button>
+  <button aria-label="Menu utente" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600">MR</button>
+</header>
+<nav aria-label="Navigazione dell'area clienti" style="position: absolute; left: 14px; right: 14px; bottom: 14px; height: 68px; border-radius: 34px; padding: 0 8px; box-sizing: border-box; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 10px 30px rgba(20, 40, 30, 0.18)">
+  <a href="Main.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Catalogo</a>
+  <a href="Orders.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg>Ordini</a>
+  <a href="Cart.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4h3l2.5 11h9.5l2-8H7"></path><circle cx="10" cy="19" r="1.5"></circle><circle cx="17" cy="19" r="1.5"></circle></svg>Carrello<span style="position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">3</span></a>
+  <a href="Invoices.dc.html" aria-current="page" style="position: relative; height: 52px; border-radius: 26px; background: rgba(20, 32, 26, 0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h7M9 17h5"></path></svg>Fatture</a>
+  <a href="#profilo" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Profilo</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#157A4C","options":["#157A4C","#1D5FD1","#14201A"]},"vetro":{"editor":"boolean","default":true},"$preview":{"width":390,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const vetro = this.props.vetro ?? true;
+    return {
+      accent: this.props.accent ?? '#157A4C',
+      chromeBg: vetro ? 'rgba(255, 255, 255, 0.58)' : '#FFFFFF',
+      chromeFilter: vetro ? 'blur(18px) saturate(180%)' : 'none',
+      chromeBorder: vetro ? 'rgba(255, 255, 255, 0.75)' : '#D9E0DC'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
 | 4 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
-| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF. Non iniziato | §11.1 | il via di Tid; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
+| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegnate (2026-12-29), non iniziate; prima D-S3 e R-F1 … R-F3 | §11.1 | il via di Tid; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
 | 6 | team BE/FE, sessione DB | I residui degli accessi | §11.2 | ciascuno il suo momento |
 | 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
@@ -368,6 +368,32 @@ Il cliente vede le sue fatture: elenco, dettaglio, PDF. Il database le filtra gi
   prima rotta dell'area clienti che legge dati, anche se è del negozio
 
 Conviene farle insieme alle scadenze: sono la stessa pagina per chi guarda che cosa deve pagare.
+
+**Il disegno, 2026-12-29** (chiesto da Tid; da approvare). Quattro schermi nella
+[bozza a video](https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM), copia in
+[allegati/negozio-bozza-interfaccia](allegati/negozio-bozza-interfaccia/README.md): l'elenco col residuo in testa, il
+dettaglio con rate e pagamenti ricevuti, «Da pagare» rata per rata, «Niente da pagare». Regole che il disegno applica:
+
+- «Fatture» è una voce sua nella barra: serve anche al cliente senza negozio;
+- `in_lavorazione` non si mostra: per la veste cliente è sempre zero e non vuol dire «niente in arrivo»
+  ([gestione dei pagamenti](../../guide/gestione-dei-pagamenti.md), «I saldi»: **coerente**). Al suo posto un avviso: i
+  pagamenti compaiono quando sono registrati;
+- una fattura con l'addebito diretto dice «Addebito» e non invita a fare un bonifico;
+- totali, residui e «scaduto» arrivano dal backend: il frontend non somma e non confronta date.
+
+Che cosa c'è già nel DB: fatture, rate (`rls_fatture_scadenze_ba_ownership`) e movimenti registrati
+(`rls_vendite_movimenti_ba_ownership`) si leggono con la veste `CLIENTE`, e i saldi li danno
+`pagamenti.fn_get_saldi_fatture` e `fn_get_saldi_rate`.
+
+| # | Da chiarire col team DB, prima delle rotte |
+| --- | --- |
+| R-F1 | **Su quale IBAN paga il cliente?** Serve una lettura che renda intestatario e IBAN dell'azienda per quella fattura. Non verificato se il modello lo dice già: un'azienda può avere più conti d'incasso |
+| R-F2 | Il totale da pagare e lo scaduto su tutte le fatture del soggetto, e il segno «addebito diretto» (dalla modalità di pagamento della fattura) |
+| R-F3 | Quali fatture vede il cliente: non le bozze. Da verificare se la policy le esclude o se il filtro è della lettura |
+
+| # | Domanda per Tid | Proposta |
+| --- | --- | --- |
+| D-S3 | Pagare **online** dalla fattura (carta, PagoPA), o solo vedere che cosa resta e come fare il bonifico? | Per ora vedere e fare il bonifico: il pagamento online è fuori dal perimetro deciso, e vuole un fornitore di pagamenti e un cantiere suo. Disegnato così |
 
 ### 11.2 I residui degli accessi
 

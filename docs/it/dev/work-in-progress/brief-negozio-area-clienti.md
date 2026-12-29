@@ -2,8 +2,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: Tid, col via al giro DB 1 (riga 1) e con la prova della base su un telefono vero (riga 2).** Intanto il team
-BE/FE può disegnare gli schermi mancanti (riga 2-bis), che non aspettano il DB. Le sei proposte del §7 sono approvate (Tid,
+**Riparte: Tid, col via al giro DB 1 (riga 1) e con la prova della base su un telefono vero (riga 2).** I nove
+schermi mancanti sono approvati (2026-12-29); aspettano lui i quattro delle fatture e tre domande (riga 2-bis). Le sei proposte del §7 sono approvate (Tid,
 2026-12-27). La base del frontend è costruita e rivista (2026-12-29); il giro DB 1 non ha ancora il via.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -13,8 +13,8 @@ BE/FE può disegnare gli schermi mancanti (riga 2-bis), che non aspettano il DB.
 | 0-ter | ✅ Tid | L'apply di `20261227-67` (i `COMMENT`), i pgTAP verdi, la doc rigenerata (2026-12-28) | §10.1 | — |
 | 1 | Tid | Il via al giro DB 1 (quello alla base del frontend è del 2026-12-29) | — | — |
 | 2 | Tid | La base dell'area clienti è costruita (2026-12-29): manca la prova del vetro su un telefono economico (D-FE-6) | §5.1 | — |
-| 2-bis | team BE/FE | Il disegno degli schermi che la bozza non ha, sulle risposte del §4. È un disegno: rotte e codice restano alla riga 5 | §5.1 | — |
-| 3 | sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo | §3 | 1 |
+| 2-bis | Tid | Rispondere a D-S1 e D-S2. Le fatture (quattro schermi e D-S3) sono in [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 | §5.1 | — |
+| 3 | sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo. Con le richieste del §9, già note | §3, §9 | 1; D-S1 e D-S2 |
 | 4 | Tid | `/verifica-db`, l'apply, i pgTAP, la doc rigenerata | §3 | 3 |
 | 5 | team BE/FE | Giro BE/FE 1: tutte le rotte e gli schermi della vendita | §5 | 2, 2-bis, 4 |
 | 6 | sessione DB | Giro DB 2: import, codici esterni, esportazione. Va in parallelo alla riga 5 | §6 | 4; un file di esempio del gestionale |
@@ -23,7 +23,7 @@ BE/FE può disegnare gli schermi mancanti (riga 2-bis), che non aspettano il DB.
 | 9 | Tid | Il collaudo a video, su telefono vero | §8 | 8 |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9 |
 
-**Decisioni aperte di Tid:** nessuna. Manca il via al giro DB 1, e per il giro DB 2 un file vero del gestionale di origine.
+**Decisioni aperte di Tid:** D-S1 e D-S2 (§5.1). Manca il via al giro DB 1, e per il giro DB 2 un file vero del gestionale di origine.
 **Da committare:** niente.
 
 > **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-29
@@ -253,8 +253,18 @@ di riga dal DB.
 la scelta del soggetto nella grafica nuova.
 
 - [x] La base dell'area clienti (2026-12-29): che cosa c'è e che cosa manca è nel brief dell'interfaccia, §4 fase 1
-- [ ] Il disegno degli schermi che la bozza non ha, sulle risposte del §4: scelta del cliente, stati della riga del
-  carrello, ordine confermato, i miei ordini, stati vuoti
+- [x] Il disegno degli schermi che la bozza non ha, sulle risposte del §4 (2026-12-29, approvato da Tid): scelta del cliente,
+  stati della riga del carrello, prezzo cambiato alla conferma, ordine confermato, i miei ordini col dettaglio, carrello
+  vuoto, ricerca senza risultati, nessuna fornitura col negozio. Sono nella
+  [bozza a video](https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM), copia in
+  [allegati/negozio-bozza-interfaccia](allegati/negozio-bozza-interfaccia/README.md)
+
+**Le domande nate dal disegno, per Tid:**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D-S1 | Chiesto il prezzo, la quantità della riga si può ancora cambiare? | No: l'operatore risponde per **quella** quantità, e un prezzo dato per mille pezzi non deve valere per uno. Per cambiarla si toglie la riga e si richiede. Disegnato così; il blocco lo fa il DB in `fn_carrello_metti` |
+| D-S2 | «I miei ordini» mostra anche gli ordini scritti da un operatore? | Sì, tutti quelli del cliente, tranne le bozze: una bozza non è ancora un ordine per lui |
 
 ### 5.2 Dopo il giro DB 1
 
@@ -317,10 +327,12 @@ Una **guida nuova** sul negozio serve: oggi nessuna lo descrive. La scrive il gi
 
 ## 9. Le richieste di ritorno al DB
 
-Vuoto. Il BE/FE le aggiunge qui mentre lavora; il DB le chiude insieme (riga 8).
+Il BE/FE le aggiunge qui mentre lavora; il DB le chiude insieme (riga 8). R-1 e R-2 sono nate prima del giro DB 1, e possono entrarci.
 
 | # | Che cosa | Dove è nata | Esito |
 | --- | --- | --- | --- |
+| R-1 | **Il §4.1 non ha le letture di «I miei ordini»**. Servono l'elenco paginato, dal più recente, su tutti i clienti del soggetto, cessati compresi (Q-2): numero, data, stato, cliente, totale con IVA. E il dettaglio: righe, consegna, riepilogo IVA. `fn_clienti_negozio` non basta a dare i clienti, perché i cessati non li rende | Disegno, 2026-12-29 | aperta: conviene nel giro DB 1 |
+| R-2 | `fn_carrello`: ogni riga rende anche quando il prezzo è stato chiesto e quando scade la risposta. Le colonne sono al §3.3, il §4.1 non le nomina | Disegno, 2026-12-29 | aperta: conviene nel giro DB 1 |
 
 ## 10. La revisione dello schema `shop` com'è oggi — 2026-12-28
 

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Telefono · Per quale fornitura</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#14201A;text-decoration:none}a:hover{color:#157A4C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #EEF2F0; font-family: Inter, system-ui, sans-serif; color: #14201A">
+
+<main style="position: absolute; inset: 0; padding: 80px 16px 110px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Per quale fornitura?</h1>
+    <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #55635B">Catalogo, prezzi e carrello sono quelli della fornitura che scegli. Puoi cambiarla in ogni momento dalla barra in alto.</p>
+  </div>
+  <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+    <li><a href="Main.dc.html" style="min-height: 76px; padding: 12px 14px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D9E0DC; border-radius: 18px; display: flex; align-items: center; gap: 14px"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; border-radius: 14px; background: #DCEBFA; color: #1E4F86; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Commercio</span><span style="font-size: 14px; color: #55635B">Via Roma 1, Milano</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></a></li>
+    <li><a href="Main.dc.html" style="min-height: 76px; padding: 12px 14px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D9E0DC; border-radius: 18px; display: flex; align-items: center; gap: 14px"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; border-radius: 14px; background: #FBE5D0; color: #8A4210; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 0-4 0-6 2-9.500z"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Gas</span><span style="font-size: 14px; color: #55635B">Via Roma 1, Milano</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></a></li>
+    <li><a href="Main.dc.html" style="min-height: 76px; padding: 12px 14px; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D9E0DC; border-radius: 18px; display: flex; align-items: center; gap: 14px"><span aria-hidden="true" style="flex: none; width: 48px; height: 48px; border-radius: 14px; background: #FBE5D0; color: #8A4210; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 0-4 0-6 2-9.500z"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Gas</span><span style="font-size: 14px; color: #55635B">Via Milano 5, Monza</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 5l7 7-7 7"></path></svg></a></li>
+  </ul>
+</main>
+<header style="position: absolute; top: 10px; left: 10px; right: 10px; height: 56px; border-radius: 28px; padding: 0 6px 0 12px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 8px 24px rgba(20, 40, 30, 0.14)">
+  <svg role="img" aria-label="ZeroErp" width="32" height="32" viewBox="0 0 32 32" style="flex: none"><circle cx="16" cy="16" r="16" fill="#3DBF7F"></circle><circle cx="16" cy="16" r="11" fill="none" stroke="#14201A" stroke-width="1.5"></circle><circle cx="16" cy="16" r="6.5" fill="none" stroke="#14201A" stroke-width="1"></circle><circle cx="16" cy="16" r="2" fill="#14201A"></circle></svg>
+  <button style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; text-align: left; display: flex; flex-direction: column; justify-content: center; color: #14201A">
+    <span style="font-size: 11px; color: #3D4A43; white-space: nowrap">Accesso per</span>
+    <span style="font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; white-space: nowrap">Rossi Impianti Srl<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+  </button>
+  <button aria-label="Menu utente" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600">MR</button>
+</header>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#157A4C","options":["#157A4C","#1D5FD1","#14201A"]},"vetro":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const vetro = this.props.vetro ?? true;
+    return {
+      accent: this.props.accent ?? '#157A4C',
+      chromeBg: vetro ? 'rgba(255, 255, 255, 0.58)' : '#FFFFFF',
+      chromeFilter: vetro ? 'blur(18px) saturate(180%)' : 'none',
+      chromeBorder: vetro ? 'rgba(255, 255, 255, 0.75)' : '#D9E0DC'
+    };
+  }
+}
+</script>
+</body>
+</html>
