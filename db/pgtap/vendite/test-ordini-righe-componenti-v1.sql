@@ -25,6 +25,11 @@
 --   18) fn_ordine_riga_componenti_init: idempotenza -> 0 alla seconda chiamata
 --   19) CASCADE DELETE: eliminare riga padre elimina componenti
 --   20) chk_ordrighe_comp_origine: valore non ammesso -> errore CHECK
+--   21) Trigger guard_pending registrato
+--   22) Guard pending: UPDATE struttura su PENDING -> raise
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»).
+--   Il 19 cancella davvero una riga: prima era un pass() sulla sola definizione.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -44,6 +49,71 @@ SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(31);
+
+-- =========================================================
+-- Fixture: un documento in bozza e una riga per caso, di quantita' 3.
+--   INIT      un kit che il test inizializza;
+--   CASCADE   un kit inizializzato e poi cancellato;
+--   VUOTA     un kit senza componenti, per provare l'INSERT diretto;
+--   SEMPLICE  un articolo che non e' un kit.
+-- Un kit per riga, con la stessa distinta: un componente obbligatorio (coefficiente 1) e
+-- uno facoltativo (coefficiente 2).
+-- =========================================================
+CREATE TEMP TABLE _m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('kit componenti');
+
+CREATE TEMP TABLE _cmp AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-ORD-KC-O', false) AS obb,
+       dbops.fn_pgtap_crea_articolo('PGT-ORD-KC-F', false) AS fac;
+
+CREATE TEMP TABLE _r AS
+SELECT v.caso, NULL::bigint AS riga_id,
+       dbops.fn_pgtap_crea_articolo('PGT-ORD-' || v.caso, false,
+           p_is_composito => v.caso <> 'SEMPLICE') AS articolo_id
+  FROM (VALUES ('INIT'), ('CASCADE'), ('VUOTA'), ('SEMPLICE')) AS v(caso);
+
+INSERT INTO catalogo.articoli_componenti
+    (prodotto_id, componente_id, coeff_qta, valido_dal, esposizione_in_fattura, obbligatorio)
+SELECT r.articolo_id, x.cmp, x.coeff, script.fn_data_operativa() - 30, 'DESCRITTIVO', x.obbl
+  FROM _r r, _cmp c,
+       LATERAL (VALUES (c.obb, 1, true), (c.fac, 2, false)) AS x(cmp, coeff, obbl)
+ WHERE r.caso <> 'SEMPLICE';
+
+DO $righe$
+DECLARE
+    r         record;
+    v_testata bigint;
+    v_riga    bigint;
+BEGIN
+    SELECT d.ordine_id INTO STRICT v_testata FROM _m m, dbops.fn_pgtap_crea_ordine('kit componenti', 'DRAFT', m.billing_account_id) d;
+    FOR r IN SELECT * FROM _r ORDER BY caso LOOP
+        INSERT INTO vendite.ordini_righe
+            (ordine_id, articolo_id, descrizione, quantita, qta_operativa, uom_operativa_id,
+             prezzo_unitario, iva_id)
+        SELECT v_testata, a.id, 'Fixture pgTAP: ' || r.caso, 3, 3, a.uom_id, 1,
+               (SELECT i.id FROM config.iva i WHERE i.attivo AND i.aliquota_iva > 0 ORDER BY i.id LIMIT 1)
+          FROM catalogo.articoli a
+         WHERE a.id = r.articolo_id
+        RETURNING id INTO v_riga;
+        UPDATE _r SET riga_id = v_riga WHERE caso = r.caso;
+    END LOOP;
+END
+$righe$;
+
+-- L'inizializzazione coi prezzi dati a mano: il listino non e' il soggetto del file.
+CREATE FUNCTION pg_temp.init(p_caso text) RETURNS integer LANGUAGE sql AS $f$
+    SELECT vendite.fn_ordine_riga_componenti_init(
+               (SELECT riga_id FROM _r WHERE caso = p_caso),
+               (SELECT emittente_soggetto_ruolo_id FROM _m),
+               script.fn_data_operativa(),
+               (SELECT jsonb_build_object(obb::text, 10, fac::text, 20) FROM _cmp))
+$f$;
+-- I componenti di una riga: quanti, e le quantita' in ordine.
+CREATE FUNCTION pg_temp.componenti(p_caso text) RETURNS text LANGUAGE sql AS $f$
+    SELECT count(*) || '|' || coalesce(string_agg(trim_scale(x.quantita)::text, ',' ORDER BY x.quantita), '-')
+      FROM vendite.ordini_righe_componenti x
+     WHERE x.riga_ordine_id = (SELECT riga_id FROM _r WHERE caso = p_caso)
+$f$;
 
 -- =========================================================
 -- 1) Tabella esiste
@@ -221,90 +291,59 @@ SELECT throws_like(
 
 -- =========================================================
 -- 17) fn_ordine_riga_componenti_init: articolo non composito -> 0
--- Verifica comportamento no-op su riga con articolo non composito.
--- Richiede una riga ordine esistente con articolo non composito.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.ordini_righe or_
-          JOIN catalogo.articoli a ON a.id = or_.articolo_id
-         WHERE NOT COALESCE(a.is_composito, FALSE)
-         LIMIT 1
-    )
-    THEN skip('17) nessuna riga ordine con articolo non composito disponibile')
-    ELSE is(
-        (SELECT vendite.fn_ordine_riga_componenti_init(
-            (SELECT or_.id FROM vendite.ordini_righe or_
-               JOIN catalogo.articoli a ON a.id = or_.articolo_id
-              WHERE NOT COALESCE(a.is_composito, FALSE)
-              LIMIT 1),
-            1,
-            script.fn_data_operativa()
-        )),
-        0,
-        '17) fn_ordine_riga_componenti_init: articolo non composito -> RETURN 0'
-    )
-END;
+SELECT is(
+    pg_temp.init('SEMPLICE') || '/' || pg_temp.componenti('SEMPLICE'),
+    '0/0|-',
+    '17) fn_ordine_riga_componenti_init: articolo non composito -> 0, nessun componente'
+);
 
 -- =========================================================
--- 18) Idempotenza: seconda chiamata su riga gia' inizializzata -> 0
+-- 18) Idempotenza: la prima chiamata scrive i componenti, la seconda niente
+--     Quantita' = coefficiente x quantita' della riga: 1 x 3 e 2 x 3.
+--     ⚠️ Tre istruzioni: la funzione scrive, e chi legge sta in un'altra.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.ordini_righe_componenti LIMIT 1
-    )
-    THEN skip('18) nessun componente presente per test idempotenza')
-    ELSE is(
-        (SELECT vendite.fn_ordine_riga_componenti_init(
-            (SELECT riga_ordine_id FROM vendite.ordini_righe_componenti LIMIT 1),
-            1,
-            script.fn_data_operativa()
-        )),
-        0,
-        '18) fn_ordine_riga_componenti_init: idempotenza -> 0 alla seconda chiamata'
-    )
-END;
+CREATE TEMP TABLE _giri (giro int, scritti int);
+INSERT INTO _giri SELECT 1, pg_temp.init('INIT');
+INSERT INTO _giri SELECT 2, pg_temp.init('INIT');
+
+SELECT is(
+    (SELECT string_agg(scritti::text, ',' ORDER BY giro) FROM _giri) || '/' || pg_temp.componenti('INIT'),
+    '2,0/2|3,6',
+    '18) fn_ordine_riga_componenti_init: due componenti alla prima chiamata, 0 alla seconda'
+);
 
 -- =========================================================
--- 19) CASCADE DELETE: struttura FK CASCADE verificata da constraint DDL
--- La semantica ON DELETE CASCADE e' garantita dal DDL (fk_ordrighe_comp_riga).
--- Un test funzionale richiederebbe fixture complete; rinviato a smoke test BE.
+-- 19) CASCADE DELETE: tolta la riga, se ne vanno i suoi componenti
+--     (anche l'obbligatorio, che da solo non si cancella)
 -- =========================================================
-SELECT pass('19) CASCADE DELETE: struttura FK CASCADE verificata da constraint DDL (fk_ordrighe_comp_riga)');
+CREATE TEMP TABLE _cascade AS
+SELECT pg_temp.init('CASCADE') AS scritti;
+DELETE FROM vendite.ordini_righe WHERE id = (SELECT riga_id FROM _r WHERE caso = 'CASCADE');
+
+SELECT is(
+    (SELECT scritti::text FROM _cascade) || '/' || pg_temp.componenti('CASCADE'),
+    '2/0|-',
+    '19) CASCADE DELETE: cancellata la riga, i suoi due componenti non ci sono piu'''
+);
 
 -- =========================================================
--- 20) CHECK origine_prezzo: valore non ammesso -> errore
--- ⚠️ Rev. 2026-10-08 — solo documenti in DRAFT: fuori bozza dal 20261008-34
---    parla prima il lock (fascia _a05_), e l'asserzione '%' passerebbe per
---    il lock invece che per la regola in esame. Brief:
---    brief-db-righe-e-componenti-le-altre-famiglie §4.
+-- 20) CHECK origine_prezzo: valore non ammesso -> lo ferma il CHECK
+--     La distinta e' quella della riga: il guard BoM, che parla prima, lascia passare.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.ordini_righe r
-          JOIN vendite.ordini d ON d.id = r.ordine_id
-          JOIN config.stati_doc_ordini s ON s.id = d.stato_doc_ordine_id
-         WHERE s.codice_interno = 'DRAFT'
-    )
-    THEN skip('20) nessuna riga ordine disponibile per test CHECK origine')
-    ELSE throws_like(
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
         $q$ INSERT INTO vendite.ordini_righe_componenti (
                 riga_ordine_id, articolo_componente_id, componente_id,
-                coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id
-            ) VALUES (
-                (SELECT r.id FROM vendite.ordini_righe r
-                   JOIN vendite.ordini d ON d.id = r.ordine_id
-                   JOIN config.stati_doc_ordini s ON s.id = d.stato_doc_ordine_id
-                  WHERE s.codice_interno = 'DRAFT'
-                  ORDER BY r.id LIMIT 1),
-                (SELECT id FROM catalogo.articoli_componenti LIMIT 1),
-                (SELECT componente_id FROM catalogo.articoli_componenti LIMIT 1),
-                1, 1, 1, 'VALORE_NON_VALIDO', (SELECT a.uom_id FROM catalogo.articoli a WHERE a.id = (SELECT componente_id FROM catalogo.articoli_componenti LIMIT 1))
-            ) $q$,
-        '%',
-        '20) INSERT con origine_prezzo non valido bloccato (CHECK o guard BoM)'
-    )
-END;
+                coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
+            SELECT %s, ac.id, ac.componente_id, 1, 1, 1, 'VALORE_NON_VALIDO', a.uom_id
+              FROM catalogo.articoli_componenti ac
+              JOIN catalogo.articoli a ON a.id = ac.componente_id
+             WHERE ac.prodotto_id = %L AND ac.obbligatorio $q$, r.riga_id, r.articolo_id)),
+    'chk_ordrighe_comp_origine',
+    '20) origine_prezzo non ammessa: la ferma chk_ordrighe_comp_origine'
+)
+  FROM _r r WHERE r.caso = 'VUOTA';
 
 -- =========================================================
 -- 21) Trigger guard_pending registrato su ordini_righe_componenti
@@ -316,39 +355,22 @@ SELECT has_trigger(
 );
 
 -- =========================================================
--- 22) Guard pending: UPDATE struttura su PENDING -> raise
--- ⚠️ Rev. 2026-10-08 — solo documenti in DRAFT: fuori bozza dal 20261008-34
---    parla prima il lock (fascia _a05_), e l'asserzione '%' passerebbe per
---    il lock invece che per la regola in esame. Brief:
---    brief-db-righe-e-componenti-le-altre-famiglie §4.
+-- 22) Guard pending: il prezzo di un componente in attesa non si cambia
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.ordini_righe_componenti c
-          JOIN vendite.ordini_righe r ON r.id = c.riga_ordine_id
-          JOIN vendite.ordini d ON d.id = r.ordine_id
-          JOIN config.stati_doc_ordini s ON s.id = d.stato_doc_ordine_id
-         WHERE c.stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-           AND s.codice_interno = 'DRAFT'
-    )
-    THEN skip('22) nessun componente PENDING disponibile per test guard L3')
-    ELSE throws_like(
-        $q$
-        UPDATE vendite.ordini_righe_componenti
-           SET prezzo_unitario = prezzo_unitario + 0.01
-         WHERE stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-           AND id = (SELECT c.id FROM vendite.ordini_righe_componenti c
-                       JOIN vendite.ordini_righe r ON r.id = c.riga_ordine_id
-                       JOIN vendite.ordini d ON d.id = r.ordine_id
-                       JOIN config.stati_doc_ordini s ON s.id = d.stato_doc_ordine_id
-                      WHERE c.stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-                        AND s.codice_interno = 'DRAFT'
-                      ORDER BY c.id LIMIT 1)
-        $q$,
-        '%',
-        '22) guard_pending blocca UPDATE struttura su componente PENDING'
-    )
-END;
+UPDATE vendite.ordini_righe_componenti
+   SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
+ WHERE riga_ordine_id = (SELECT riga_id FROM _r WHERE caso = 'INIT')
+   AND componente_id = (SELECT fac FROM _cmp);
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        'UPDATE vendite.ordini_righe_componenti SET prezzo_unitario = prezzo_unitario + 1 WHERE id = %s',
+        (SELECT x.id FROM vendite.ordini_righe_componenti x
+          WHERE x.riga_ordine_id = (SELECT riga_id FROM _r WHERE caso = 'INIT')
+            AND x.stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo))),
+    'E_COMPONENTE_PREZZO_PENDENTE',
+    '22) componente in attesa: il cambio di prezzo e'' rifiutato (E_COMPONENTE_PREZZO_PENDENTE)'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -34,7 +34,11 @@
 --       Il caso del test (la BOZZA non e' operativa: si fissa la ATTIVA) c'e' solo li'.
 --
 --   Bug B — preview:
---   8)  fn_contratto_righe_preview con listino → almeno 1 riga restituita (COND)
+--   8)  fn_contratto_righe_preview con listino → almeno 1 riga restituita
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   cliente, articolo, listini, versioni e contratti nascono dai builder; prima si
+--   copiava il primo listino del database, e da zero sei test su otto saltavano.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -58,111 +62,36 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- Setup fixture
 -- ============================================================
 
--- ⚠️ Rev 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §C.9, giro B3): la riga
---   AGGIUNTA del test 5 sta nel PERIMETRO dell'articolo, e la sua tipologia dev'essere fra
---   quelle della utility del cliente. L'articolo ha la tipologia del listino copiato (il
---   primo attivo: le righe di listino lo pretendono), quindi il cliente si COSTRUISCE sulla
---   prima utility che ammette QUELLA tipologia (dbops.fn_pgtap_crea_cliente_ba).
---   ⛔ Non un cliente preso dal database: la prima versione di questa rev sceglieva il
---   primo billing account con la utility giusta, che su dbdev aveva gia' un contratto
---   attivo sovrapposto alle date del fixture (ex_contratti_no_overlap all'attivazione del
---   contratto MX). Un cliente nuovo non ha contratti. Prima ancora: il primo billing
---   account in assoluto, che su dbdev e' GAS e non ammette PRODOTTI.
+-- Il cliente e' nuovo (nessun contratto che si sovrapponga) e i listini sono della sua
+--   utility e dell'azienda di chi agisce, come li vuole il guard del documento. La
+--   utility e' BASE: la tipologia dei suoi listini ammette UNA_TANTUM, l'erogazione
+--   della riga AGGIUNTA del test 5 (l'articolo prende la tipologia del listino).
 CREATE TEMP TABLE tmp_bozza_cli AS
 SELECT * FROM dbops.fn_pgtap_crea_cliente_ba(
     'bozza non operativa',
-    (SELECT ltu.utility_id FROM config.listini_tipologie_utilities ltu
-      WHERE ltu.attivo
-        AND ltu.tipologia_id = (SELECT l.tipologia_id FROM vendite.listini l
-                                 WHERE l.attivo = TRUE ORDER BY l.id LIMIT 1)
-      ORDER BY ltu.utility_id LIMIT 1));
+    (SELECT u.id FROM config.utilities u WHERE u.codice = 'BASE'));
 
-CREATE TEMP TABLE tmp_bozza_ctx AS
-SELECT
-    ba.billing_account_id   AS ba_id,
-    ba.istanza_utility_id,
-    ba.utility_id,
-    (SELECT id FROM config.stati_doc_contratti WHERE codice_interno = 'DRAFT'  LIMIT 1) AS id_draft,
-    (SELECT id FROM config.stati_doc_contratti WHERE codice_interno = 'ATTIVO' LIMIT 1) AS id_attivo,
-    (SELECT id FROM catalogo.unita_misura WHERE attivo = TRUE ORDER BY id LIMIT 1) AS uom_id,
-    1::bigint AS emittente_soggetto_ruolo_id
-  FROM tmp_bozza_cli ba;
-
--- Articolo standalone per le righe listino di test
 CREATE TEMP TABLE tmp_bozza_art AS
-SELECT a.id
-  FROM catalogo.articoli a
- WHERE a.attivo = TRUE AND a.is_composito = FALSE
- ORDER BY a.id
- LIMIT 1;
+SELECT dbops.fn_pgtap_crea_articolo('PGTAP-BOZZA-ART', false) AS id;
 
 -- -------------------------------------------------------
--- Listino BOZZA-only: ha solo una versione BOZZA (per test 3 e 6)
--- Nota: CREATE TEMP TABLE ... AS WITH ins AS (INSERT ... RETURNING)
---       è la forma corretta per catturare l'RETURNING in PG.
+-- Listino BOZZA-only: ha solo una versione BOZZA (test 3, 5 e 6)
 -- -------------------------------------------------------
--- 2026-10-08, brief-db-offerta-emissione-ed-erogazione §F.2: il listino del
---   documento e' della sua utility e del suo emittente (guard nuovo). Le due copie
---   del primo listino prendono la utility del CLIENTE (che ne ammette la tipologia
---   per costruzione, vedi tmp_bozza_cli) e l'emittente di chi agisce, a cui il z90
---   ha legato il cliente; prima ricopiavano utility ed emittente del listino dei dati.
 CREATE TEMP TABLE tmp_lst_bozza_only AS
-WITH ins AS (
-    INSERT INTO vendite.listini(codice, descrizione, utility_id, tipologia_id, emittente_soggetto_ruolo_id)
-    SELECT 'PGTAP_BO_' || substr(gen_random_uuid()::text, 1, 8),
-           'Test BOZZA-only', (SELECT utility_id FROM tmp_bozza_ctx), l.tipologia_id,
-           script.fn_pgtap_emittente_sr_operatore()
-      FROM vendite.listini l WHERE l.attivo = TRUE ORDER BY l.id LIMIT 1
-    RETURNING id
-)
-SELECT id FROM ins;
-
-CREATE TEMP TABLE tmp_ver_bozza_only AS
-WITH ins AS (
-    INSERT INTO vendite.listini_versioni(listino_id, codice_versione, valido_dal)
-    SELECT id, 'PGTAP-BO-V1', '2070-01-01'::date
-      FROM tmp_lst_bozza_only
-    RETURNING id
-)
-SELECT id FROM ins;
-
-INSERT INTO vendite.listini_righe(listino_versione_id, articolo_id, uom_id, prezzo)
-SELECT v.id, a.id, ctx.uom_id, 55.00
-  FROM tmp_ver_bozza_only v, tmp_bozza_art a, tmp_bozza_ctx ctx;
+SELECT l.listino_id AS id, l.listino_versione_id AS versione_id
+  FROM tmp_bozza_cli c,
+       dbops.fn_pgtap_crea_listino(c.utility_id, 'solo bozza', '2070-01-01'::date, NULL, p_in_bozza => true) l;
 
 -- -------------------------------------------------------
--- Listino BOZZA+ATTIVA: ha BOZZA + ATTIVA entrambe coprenti 2071
--- (per test 4 e 7)
+-- Listino BOZZA+ATTIVA (test 4, 7 e 8): due versioni che coprono oggi, il giorno in cui
+-- il trigger cerca la versione da fissare. Il vincolo di non sovrapposizione non guarda
+-- la BOZZA.
 -- -------------------------------------------------------
 CREATE TEMP TABLE tmp_lst_mixed AS
-WITH ins AS (
-    INSERT INTO vendite.listini(codice, descrizione, utility_id, tipologia_id, emittente_soggetto_ruolo_id)
-    SELECT 'PGTAP_MX_' || substr(gen_random_uuid()::text, 1, 8),
-           'Test BOZZA+ATTIVA', (SELECT utility_id FROM tmp_bozza_ctx), l.tipologia_id,
-           script.fn_pgtap_emittente_sr_operatore()
-      FROM vendite.listini l WHERE l.attivo = TRUE ORDER BY l.id LIMIT 1
-    RETURNING id
-)
-SELECT id FROM ins;
+SELECT l.listino_id AS id, l.listino_versione_id AS versione_bozza_id
+  FROM tmp_bozza_cli c,
+       dbops.fn_pgtap_crea_listino(c.utility_id, 'bozza e attiva', script.fn_data_operativa(), NULL, p_in_bozza => true) l;
 
--- BOZZA (no no-overlap con ATTIVA: il vincolo non guarda la BOZZA).
--- valido_dal = script.fn_data_operativa(): il freeze trigger usa script.fn_data_operativa() per il lookup,
--- quindi entrambe le versioni devono coprire script.fn_data_operativa() per essere trovate.
-CREATE TEMP TABLE tmp_ver_mixed_bozza AS
-WITH ins AS (
-    INSERT INTO vendite.listini_versioni(listino_id, codice_versione, valido_dal)
-    SELECT id, 'PGTAP-MX-BOZZA', script.fn_data_operativa()
-      FROM tmp_lst_mixed
-    RETURNING id
-)
-SELECT id FROM ins;
-
-INSERT INTO vendite.listini_righe(listino_versione_id, articolo_id, uom_id, prezzo)
-SELECT v.id, a.id, ctx.uom_id, 99.99
-  FROM tmp_ver_mixed_bozza v, tmp_bozza_art a, tmp_bozza_ctx ctx;
-
--- ATTIVA per stesso listino: nasce BOZZA, riceve la riga, si attiva dal verbo.
--- valido_dal = script.fn_data_operativa(): freeze trigger la troverà e farà snapshot.
 CREATE TEMP TABLE tmp_ver_mixed_attiva AS
 WITH ins AS (
     INSERT INTO vendite.listini_versioni(listino_id, codice_versione, valido_dal)
@@ -172,67 +101,45 @@ WITH ins AS (
 )
 SELECT id FROM ins;
 
-INSERT INTO vendite.listini_righe(listino_versione_id, articolo_id, uom_id, prezzo)
-SELECT v.id, a.id, ctx.uom_id, 44.00
-  FROM tmp_ver_mixed_attiva v, tmp_bozza_art a, tmp_bozza_ctx ctx;
+-- Tre prezzi diversi per lo stesso articolo, scritti finche' le versioni sono in bozza.
+SELECT dbops.fn_pgtap_listino_aggiungi_articoli(
+           (SELECT versione_id FROM tmp_lst_bozza_only), ARRAY[(SELECT id FROM tmp_bozza_art)], 55.00);
+SELECT dbops.fn_pgtap_listino_aggiungi_articoli(
+           (SELECT versione_bozza_id FROM tmp_lst_mixed), ARRAY[(SELECT id FROM tmp_bozza_art)], 99.99);
+SELECT dbops.fn_pgtap_listino_aggiungi_articoli(
+           (SELECT id FROM tmp_ver_mixed_attiva), ARRAY[(SELECT id FROM tmp_bozza_art)], 44.00);
 
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni'::regclass, v.id, 'ATTIVA')
   FROM tmp_ver_mixed_attiva v;
 
 -- -------------------------------------------------------
--- Contratto PGTAP_BO_CNT: listino BOZZA-only, date 2070
--- Resta DRAFT: l'attivazione e' il test 3, che ora la deve vedere rifiutata.
+-- I tre contratti, in bozza, su anni che non si sovrappongono:
+--   BO  listino BOZZA-only: la sua attivazione e' il test 3, che la vede rifiutata;
+--   MX  listino BOZZA+ATTIVA, a prezzi bloccati, l'unico che fissa la versione
+--       all'attivazione (20261217-08);
+--   GA  listino BOZZA-only, riceve la riga AGGIUNTA del test 5.
 -- -------------------------------------------------------
-INSERT INTO vendite.contratti(
-    numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, listino_id, valido_dal, valido_al)
-SELECT 'PGTAP_BO_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
-       c.id_draft, (SELECT id FROM tmp_lst_bozza_only LIMIT 1),
-       '2070-01-01'::date, '2070-12-31'::date
-  FROM tmp_bozza_ctx c
- -- rev 2026-10-07 (giro B3): il cliente ora si costruisce, quindi il contratto nascerebbe
- --   anche dove il listino da copiare non c'e' (CI): senza listino non e' il caso del test.
- WHERE EXISTS (SELECT 1 FROM tmp_lst_bozza_only);
+CREATE TEMP TABLE tmp_cnt AS
+SELECT 'BO'::text AS caso, k.contratto_id AS id
+  FROM tmp_bozza_cli c, tmp_lst_bozza_only l,
+       dbops.fn_pgtap_crea_contratto('bozza BO', 'DRAFT', c.billing_account_id, NULL,
+           '2070-01-01'::date, '2070-12-31'::date, NULL, l.id) k;
+INSERT INTO tmp_cnt
+SELECT 'MX', k.contratto_id
+  FROM tmp_bozza_cli c, tmp_lst_mixed l,
+       dbops.fn_pgtap_crea_contratto('bozza MX', 'DRAFT', c.billing_account_id, NULL,
+           '2071-01-01'::date, '2071-12-31'::date, NULL, l.id) k;
+INSERT INTO tmp_cnt
+SELECT 'GA', k.contratto_id
+  FROM tmp_bozza_cli c, tmp_lst_bozza_only l,
+       dbops.fn_pgtap_crea_contratto('bozza GA', 'DRAFT', c.billing_account_id, NULL,
+           '2072-01-01'::date, '2072-12-31'::date, NULL, l.id) k;
 
--- -------------------------------------------------------
--- Contratto PGTAP_MX_CNT: listino BOZZA+ATTIVA, date 2071
--- Freeze trigger trova ATTIVA → snapshot listino_versione_id = id ATTIVA.
--- -------------------------------------------------------
-INSERT INTO vendite.contratti(
-    numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, listino_id, valido_dal, valido_al,
-    -- rev 2026-12-20: a prezzi bloccati, l'unico contratto che fissa la versione
-    --   all'attivazione (20261217-08). Senza, 4 e 7 trovano NULL per costruzione.
-    listino_versione_bloccata)
-SELECT 'PGTAP_MX_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
-       c.id_draft, (SELECT id FROM tmp_lst_mixed LIMIT 1),
-       '2071-01-01'::date, '2071-12-31'::date, true
-  FROM tmp_bozza_ctx c
- -- rev 2026-10-07 (giro B3): il cliente ora si costruisce, quindi il contratto nascerebbe
- --   anche dove il listino da copiare non c'e' (CI): senza listino non e' il caso del test.
- WHERE EXISTS (SELECT 1 FROM tmp_lst_mixed);
+UPDATE vendite.contratti SET listino_versione_bloccata = true
+ WHERE id = (SELECT id FROM tmp_cnt WHERE caso = 'MX');
 
--- rev 2026-10-27 (brief-modello-documento-vendita §11, debito del giro 8): il contratto ha la
---   porta sulla colonna di stato; l'attivazione passa dal verbo, che la fixture chiama con
---   emetti_contratto concessa (prima un UPDATE diretto, ora fermato dalla porta).
-SELECT dbops.fn_pgtap_porta_a_stato('vendite.contratti'::regclass, c.id, 'ATTIVO')
-  FROM vendite.contratti c
- WHERE c.numero = 'PGTAP_MX_CNT';
-
--- -------------------------------------------------------
--- Contratto PGTAP_GA_CNT: per test 5 (guard AGGIUNTA + BOZZA)
--- DRAFT con listino BOZZA-only. Non viene attivato.
--- -------------------------------------------------------
-INSERT INTO vendite.contratti(
-    numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, listino_id, valido_dal, valido_al)
-SELECT 'PGTAP_GA_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
-       c.id_draft, (SELECT id FROM tmp_lst_bozza_only LIMIT 1),
-       '2072-01-01'::date, '2072-12-31'::date
-  FROM tmp_bozza_ctx c
- -- rev 2026-10-07 (giro B3): il cliente ora si costruisce, quindi il contratto nascerebbe
- --   anche dove il listino da copiare non c'e' (CI): senza listino non e' il caso del test.
- WHERE EXISTS (SELECT 1 FROM tmp_lst_bozza_only);
+SELECT dbops.fn_pgtap_porta_a_stato('vendite.contratti'::regclass, id, 'ATTIVO')
+  FROM tmp_cnt WHERE caso = 'MX';
 
 -- ============================================================
 SELECT plan(8);
@@ -275,96 +182,70 @@ SELECT ok(
 -- ============================================================
 SELECT dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, 'emetti_contratto');
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_BO_CNT')
-    THEN skip('Fixture PGTAP_BO_CNT non creata - skip', 1)
-    ELSE throws_like(
-        format(
-            $q$SELECT * FROM vendite.fn_cambia_stato_contratto(%s, 'ATTIVO')$q$,
-            (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_BO_CNT')),
-        '%Impossibile attivare il contratto%',
-        '3) Listino BOZZA-only: attivazione rifiutata (E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO)'
-    )
-END;
+SELECT throws_like(
+    format(
+        $q$SELECT * FROM vendite.fn_cambia_stato_contratto(%s, 'ATTIVO')$q$,
+        (SELECT id FROM tmp_cnt WHERE caso = 'BO')),
+    '%Impossibile attivare il contratto%',
+    '3) Listino BOZZA-only: attivazione rifiutata (E_CONTRATTO_ATTIVAZIONE_SENZA_VERSIONE_LISTINO)'
+);
 
 -- ============================================================
 -- 4) Contratto ATTIVO con BOZZA+ATTIVA → freeze ha snapshot ATTIVA
 --    listino_versione_id = id versione ATTIVA (non id versione BOZZA)
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_MX_CNT')
-         OR (SELECT id FROM tmp_ver_mixed_attiva LIMIT 1) IS NULL
-    THEN skip('Fixture PGTAP_MX_CNT non creata - skip', 1)
-    ELSE ok(
-        (SELECT c.listino_versione_id = (SELECT id FROM tmp_ver_mixed_attiva LIMIT 1)
-           FROM vendite.contratti c WHERE c.numero = 'PGTAP_MX_CNT'),
-        '4) Freeze BOZZA+ATTIVA: snapshot = versione ATTIVA, non BOZZA'
-    )
-END;
+SELECT ok(
+    (SELECT c.listino_versione_id = (SELECT id FROM tmp_ver_mixed_attiva LIMIT 1)
+       FROM vendite.contratti c WHERE c.id = (SELECT id FROM tmp_cnt WHERE caso = 'MX')),
+    '4) Freeze BOZZA+ATTIVA: snapshot = versione ATTIVA, non BOZZA'
+);
 
 -- ============================================================
 -- 5) Guard AGGIUNTA con BOZZA presente → LIVES_OK
 --    La BOZZA ha l'articolo nel listino ma non è operativa: AGGIUNTA ammessa
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_GA_CNT')
-    THEN skip('Fixture PGTAP_GA_CNT non creata - skip', 1)
-    ELSE lives_ok(
-        -- tipo_erogazione: obbligatoria su OVERRIDE/AGGIUNTA dal 2026-10-04 (brief-db-erogazione-obbligatoria-righe-fatturate).
-        format(
-            $$INSERT INTO vendite.contratti_righe(
-                contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, qta_operativa,
-                tipo_erogazione)
-              SELECT c.id, %L::uuid, 'AGGIUNTA', 111.00, 1.00, 'UNA_TANTUM'
-                FROM vendite.contratti c WHERE c.numero = 'PGTAP_GA_CNT'$$,
-            (SELECT id FROM tmp_bozza_art LIMIT 1)
-        ),
-        '5) Guard AGGIUNTA non bloccata da BOZZA (BOZZA non operativa)'
-    )
-END;
+SELECT lives_ok(
+    -- tipo_erogazione: obbligatoria su OVERRIDE/AGGIUNTA dal 2026-10-04 (brief-db-erogazione-obbligatoria-righe-fatturate).
+    format(
+        $$INSERT INTO vendite.contratti_righe(
+            contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, qta_operativa,
+            tipo_erogazione)
+          VALUES (%s, %L::uuid, 'AGGIUNTA', 111.00, 1.00, 'UNA_TANTUM')$$,
+        (SELECT id FROM tmp_cnt WHERE caso = 'GA'),
+        (SELECT id FROM tmp_bozza_art)
+    ),
+    '5) Guard AGGIUNTA non bloccata da BOZZA (BOZZA non operativa)'
+);
 
 -- ============================================================
 -- 6) Attivazione rifiutata con BOZZA-only → resta DRAFT, versione NULL
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_BO_CNT')
-    THEN skip('Fixture PGTAP_BO_CNT non creata - skip', 1)
-    ELSE ok(
-        (SELECT c.listino_versione_id IS NULL
-                AND c.stato_doc_contratto_id = (SELECT id_draft FROM tmp_bozza_ctx)
-           FROM vendite.contratti c WHERE c.numero = 'PGTAP_BO_CNT'),
-        '6) BOZZA-only: il contratto resta DRAFT e la BOZZA non e'' congelata'
-    )
-END;
+SELECT ok(
+    (SELECT c.listino_versione_id IS NULL
+            AND c.stato_doc_contratto_id = (SELECT s.id FROM config.stati_doc_contratti s WHERE s.codice_interno = 'DRAFT')
+       FROM vendite.contratti c WHERE c.id = (SELECT id FROM tmp_cnt WHERE caso = 'BO')),
+    '6) BOZZA-only: il contratto resta DRAFT e la BOZZA non e'' congelata'
+);
 
 -- ============================================================
 -- 7) Freeze con BOZZA+ATTIVA → listino_versione_id = id ATTIVA
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_MX_CNT')
-         OR (SELECT id FROM tmp_ver_mixed_attiva LIMIT 1) IS NULL
-    THEN skip('Fixture PGTAP_MX_CNT non creata - skip', 1)
-    ELSE ok(
-        (SELECT c.listino_versione_id = (SELECT id FROM tmp_ver_mixed_attiva LIMIT 1)
-           FROM vendite.contratti c WHERE c.numero = 'PGTAP_MX_CNT'),
-        '7) Freeze BOZZA+ATTIVA: listino_versione_id = versione ATTIVA'
-    )
-END;
+SELECT ok(
+    (SELECT c.listino_versione_id = (SELECT id FROM tmp_ver_mixed_attiva LIMIT 1)
+       FROM vendite.contratti c WHERE c.id = (SELECT id FROM tmp_cnt WHERE caso = 'MX')),
+    '7) Freeze BOZZA+ATTIVA: listino_versione_id = versione ATTIVA'
+);
 
 -- ============================================================
 -- 8) fn_contratto_righe_preview → almeno 1 riga per contratto con listino
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_MX_CNT')
-    THEN skip('Fixture PGTAP_MX_CNT non creata - skip', 1)
-    ELSE ok(
-        (SELECT COUNT(*) > 0
-           FROM vendite.fn_contratto_righe_preview(
-               (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_MX_CNT')
-           )),
-        '8) fn_contratto_righe_preview su contratto ATTIVO restituisce almeno 1 riga'
-    )
-END;
+SELECT ok(
+    (SELECT COUNT(*) > 0
+       FROM vendite.fn_contratto_righe_preview(
+           (SELECT id FROM tmp_cnt WHERE caso = 'MX')
+       )),
+    '8) fn_contratto_righe_preview su contratto ATTIVO restituisce almeno 1 riga'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -44,23 +44,11 @@
 --   cosa giusta. Il test 7 e' quello che tiene chiuso il difetto 2.
 --
 -- ── FIXTURE ─────────────────────────────────────────────────────────────
---   Un lotto con almeno una fattura collegata, scelto dai dati esistenti
---   (stesso criterio di test-elimina-fattura-da-lotto-v1). Le eventuali
---   righe `fatture_sdi` di quelle fatture vengono cancellate DENTRO la
---   transazione: cosi' il punto che conta — «il PRIMO tentativo vale 1» —
---   e' deterministico invece di dipendere dal fatto che nessuno abbia mai
---   preparato il payload di quel lotto.
---
---   ⚠️ LIMITE DA CONOSCERE. La fixture e' data-dependent: su un database
---   appena migrato — che ha i seed ma nessun dato transazionale — non
---   esiste nessun lotto con fatture, e i test 7-10 fanno **skip**. Cioe'
---   proprio i quattro che presidiano il difetto. I test 1-6 girano sempre.
---   E' una copertura condizionata, e va detto invece di lasciarla
---   scoprire: se un domani la suite pgTAP venisse portata in CI, questo
---   file li' misurerebbe meno di quanto misura qui, e per chiudere il buco
---   servirebbe costruire lotto e fatture da zero — che significa passare
---   per i guard di emissione, numerazione e satelliti, cioe' un lavoro a
---   se'. Finche' gira sul server di sviluppo, sui dati veri, misura.
+--   Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   un lotto definitivo con DUE fatture definitive dello stesso cliente, con due
+--   totali diversi: il 7 e l'8 guardano tutte le fatture, il 10 i valori veri.
+--   I rifiuti (1..5) asseriscono il codice. ⚠️ Il 5 prendeva «l'ultimo lotto o 1»: senza
+--   lotti passava per il LOTTO inesistente, non per lo stato.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -83,42 +71,63 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(10);
 
 -- ============================================================
--- 1-5) Guard di parametro e di esistenza — non dipendono dai dati
+-- Fixture
 -- ============================================================
-SELECT throws_ok(
-  $$ SELECT * FROM vendite.fn_prepare_sdi_payload(NULL) $$,
-  'P0001', NULL,
+CREATE TEMP TABLE tmp_sdi_f1 AS
+SELECT * FROM dbops.fn_pgtap_crea_fattura('payload sdi 1', 'DEFINITIVA', p_totale_a_pagare => 123.45);
+CREATE TEMP TABLE tmp_sdi_f2 AS
+SELECT * FROM dbops.fn_pgtap_crea_fattura('payload sdi 2', 'DEFINITIVA',
+    (SELECT billing_account_id FROM tmp_sdi_f1), p_totale_a_pagare => 67.80);
+
+CREATE TEMP TABLE tmp_sdi_lotto AS
+SELECT l.lotto_id, 2::bigint AS n_fatture
+  FROM tmp_sdi_f1 f,
+       dbops.fn_pgtap_crea_lotto('payload sdi', 'DEFINITIVA', f.billing_account_id) l;
+
+INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id, stato_doc_fiscale_id)
+SELECT l.lotto_id, f.fattura_id, f.stato_doc_fiscale_id
+  FROM tmp_sdi_lotto l,
+       (SELECT fattura_id, stato_doc_fiscale_id FROM tmp_sdi_f1
+        UNION ALL
+        SELECT fattura_id, stato_doc_fiscale_id FROM tmp_sdi_f2) f;
+
+-- ============================================================
+-- 1-5) Guard di parametro e di esistenza, ciascuno col suo codice
+-- ============================================================
+SELECT is(
+  dbops.fn_pgtap_codice_errore('SELECT * FROM vendite.fn_prepare_sdi_payload(NULL)'),
+  'E_PARAMETRO_INVALIDO',
   '1) p_lotto_id NULL: rifiutato'
 );
 
-SELECT throws_ok(
-  $$ SELECT * FROM vendite.fn_prepare_sdi_payload(0) $$,
-  'P0001', NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore('SELECT * FROM vendite.fn_prepare_sdi_payload(0)'),
+  'E_PARAMETRO_INVALIDO',
   '2) p_lotto_id <= 0: rifiutato'
 );
 
-SELECT throws_ok(
-  $$ SELECT * FROM vendite.fn_prepare_sdi_payload(1, '') $$,
-  'P0001', NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
+    format('SELECT * FROM vendite.fn_prepare_sdi_payload(%s, '''')', (SELECT lotto_id FROM tmp_sdi_lotto))),
+  'E_PARAMETRO_INVALIDO',
   '3) p_stato_sdi_codice_interno vuoto: rifiutato'
 );
 
 -- Un id sicuramente inesistente ma > 0, per non finire nel guard 2.
-SELECT throws_ok(
-  format(
-    $$ SELECT * FROM vendite.fn_prepare_sdi_payload(%s) $$,
-    (SELECT COALESCE(MAX(id), 0) + 1000 FROM vendite.fatturazione_lotti)
-  ),
-  'P0001', NULL,
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
+    format('SELECT * FROM vendite.fn_prepare_sdi_payload(%s)',
+           (SELECT max(id) + 1000 FROM vendite.fatturazione_lotti))),
+  'E_VALORE_MANCANTE',
   '4) lotto inesistente: rifiutato'
 );
 
-SELECT throws_ok(
-  format(
-    $$ SELECT * FROM vendite.fn_prepare_sdi_payload(%s, 'NON_ESISTE_QUESTO_STATO') $$,
-    (SELECT COALESCE(MAX(id), 1) FROM vendite.fatturazione_lotti)
-  ),
-  'P0001', NULL,
+-- Il lotto c'e': a rifiutare e' lo stato.
+SELECT is(
+  dbops.fn_pgtap_codice_errore(
+    format('SELECT * FROM vendite.fn_prepare_sdi_payload(%s, ''NON_ESISTE_QUESTO_STATO'')',
+           (SELECT lotto_id FROM tmp_sdi_lotto))),
+  'E_CODICE',
   '5) codice stato SDI inesistente: rifiutato'
 );
 
@@ -139,33 +148,6 @@ SELECT ok(
   ),
   '6) chk_fatture_sdi_tentativo_num presente (tentativo_num > 0)'
 );
-
--- ============================================================
--- Fixture
--- ============================================================
-CREATE TEMP TABLE tmp_sdi_lotto AS
-SELECT lf.lotto_id,
-       count(*) AS n_fatture
-  FROM vendite.fatturazione_lotti_fatture lf
-  JOIN vendite.fatture f ON f.id = lf.fattura_id
- -- ⚠️ Un lotto senza fatture partite per lo SDI: lo «slate» qui sotto cancella
- --   i tentativi, e un tentativo partito non si cancella
- --   (vendite.trgfn_fatture_sdi_guard_partito_non_torna).
- WHERE NOT EXISTS (SELECT 1
-                     FROM vendite.fatturazione_lotti_fatture lp
-                    WHERE lp.lotto_id = lf.lotto_id
-                      AND vendite.fn_fattura_partita_sdi(lp.fattura_id))
- GROUP BY lf.lotto_id
- ORDER BY count(*) DESC, lf.lotto_id DESC
- LIMIT 1;
-
--- Slate pulito: il primo tentativo deve essere davvero il primo.
-DELETE FROM vendite.fatture_sdi
- WHERE fattura_id IN (
-   SELECT lf.fattura_id
-     FROM vendite.fatturazione_lotti_fatture lf
-    WHERE lf.lotto_id = (SELECT lotto_id FROM tmp_sdi_lotto)
- );
 
 -- ⚠️ Ogni giro si MATERIALIZZA in una temp table prima di essere
 --    asserito, e non si chiama la funzione dentro l'espressione di un
@@ -190,15 +172,11 @@ SELECT p.*
 --    Si asserisce l'insieme dei tentativi su TUTTE le fatture del lotto,
 --    non su una: un `LIMIT 1` avrebbe coperto una fattura sola.
 -- ============================================================
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_sdi_lotto)
-  THEN skip('7) skip: nessun lotto con fatture collegate nei dati', 1)
-  ELSE is(
-    (SELECT array_agg(DISTINCT tentativo_num) FROM tmp_sdi_giro1),
-    ARRAY[1]::smallint[],
-    '7) primo giro (force=false): tentativo_num = 1 su tutte le fatture del lotto'
-  )
-END;
+SELECT is(
+  (SELECT array_agg(DISTINCT tentativo_num) FROM tmp_sdi_giro1),
+  ARRAY[1]::smallint[],
+  '7) primo giro (force=false): tentativo_num = 1 su tutte le fatture del lotto'
+);
 
 -- ============================================================
 -- 8) La riga e' scritta davvero, con lo stato richiesto
@@ -207,22 +185,18 @@ END;
 --    ha SCRITTO: sono due cose diverse, e il ritorno passa da una CTE
 --    `RETURNING` che potrebbe divergere dalla tabella.
 -- ============================================================
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_sdi_lotto)
-  THEN skip('8) skip: nessun lotto con fatture collegate nei dati', 1)
-  ELSE is(
-    (SELECT count(*)
-       FROM vendite.fatture_sdi fs
-       JOIN vendite.fatturazione_lotti_fatture lf ON lf.fattura_id = fs.fattura_id
-      WHERE lf.lotto_id = (SELECT lotto_id FROM tmp_sdi_lotto)
-        AND fs.tentativo_num = 1
-        AND fs.stato_sdi_id = (SELECT s.id FROM config.stati_sdi s
-                                WHERE s.codice_interno = 'DA_INVIARE' AND s.attivo IS TRUE
-                                ORDER BY s.ordine NULLS LAST, s.id LIMIT 1)),
-    (SELECT n_fatture FROM tmp_sdi_lotto),
-    '8) una riga fatture_sdi per fattura, tentativo 1, stato DA_INVIARE'
-  )
-END;
+SELECT is(
+  (SELECT count(*)
+     FROM vendite.fatture_sdi fs
+     JOIN vendite.fatturazione_lotti_fatture lf ON lf.fattura_id = fs.fattura_id
+    WHERE lf.lotto_id = (SELECT lotto_id FROM tmp_sdi_lotto)
+      AND fs.tentativo_num = 1
+      AND fs.stato_sdi_id = (SELECT s.id FROM config.stati_sdi s
+                              WHERE s.codice_interno = 'DA_INVIARE' AND s.attivo IS TRUE
+                              ORDER BY s.ordine NULLS LAST, s.id LIMIT 1)),
+  (SELECT n_fatture FROM tmp_sdi_lotto),
+  '8) una riga fatture_sdi per fattura, tentativo 1, stato DA_INVIARE'
+);
 
 -- ============================================================
 -- 9) force=true -> tentativo successivo, senza cancellare il precedente
@@ -236,19 +210,15 @@ SELECT p.*
   FROM tmp_sdi_lotto l,
        vendite.fn_prepare_sdi_payload(l.lotto_id, 'DA_INVIARE', true) p;
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_sdi_lotto)
-  THEN skip('9) skip: nessun lotto con fatture collegate nei dati', 1)
-  ELSE is(
-    (SELECT array_agg(DISTINCT tentativo_num) FROM tmp_sdi_giro2)
-    || (SELECT array_agg(DISTINCT fs.tentativo_num ORDER BY fs.tentativo_num)
-          FROM vendite.fatture_sdi fs
-          JOIN vendite.fatturazione_lotti_fatture lf ON lf.fattura_id = fs.fattura_id
-         WHERE lf.lotto_id = (SELECT lotto_id FROM tmp_sdi_lotto)),
-    ARRAY[2]::smallint[] || ARRAY[1, 2]::smallint[],
-    '9) force=true: tentativo 2 restituito, e in tabella restano 1 e 2'
-  )
-END;
+SELECT is(
+  (SELECT array_agg(DISTINCT tentativo_num) FROM tmp_sdi_giro2)
+  || (SELECT array_agg(DISTINCT fs.tentativo_num ORDER BY fs.tentativo_num)
+        FROM vendite.fatture_sdi fs
+        JOIN vendite.fatturazione_lotti_fatture lf ON lf.fattura_id = fs.fattura_id
+       WHERE lf.lotto_id = (SELECT lotto_id FROM tmp_sdi_lotto)),
+  ARRAY[2]::smallint[] || ARRAY[1, 2]::smallint[],
+  '9) force=true: tentativo 2 restituito, e in tabella restano 1 e 2'
+);
 
 -- ============================================================
 -- 10) totale_a_pagare arriva dalla TESTATA
@@ -261,16 +231,11 @@ END;
 -- ============================================================
 -- Si rilegge il PRIMO giro, gia' materializzato: chiamare di nuovo la
 -- funzione qui aprirebbe un terzo tentativo solo per fare un confronto.
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_sdi_giro1)
-  THEN skip('10) skip: nessun lotto con fatture collegate nei dati', 1)
-  ELSE ok(
-    (SELECT bool_and(g.totale_a_pagare = COALESCE(f.totale_a_pagare, 0))
-       FROM tmp_sdi_giro1 g
-       JOIN vendite.fatture f ON f.id = g.fattura_id),
-    '10) totale_a_pagare = vendite.fatture.totale_a_pagare (non ricostruito)'
-  )
-END;
+SELECT is(
+  (SELECT array_agg(g.totale_a_pagare::numeric(12,2) ORDER BY g.totale_a_pagare) FROM tmp_sdi_giro1 g),
+  ARRAY[67.80, 123.45]::numeric(12,2)[],
+  '10) totale_a_pagare e'' quello delle due testate (non ricostruito)'
+);
 
 SELECT * FROM finish();
 

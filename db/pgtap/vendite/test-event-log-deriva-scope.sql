@@ -30,11 +30,24 @@
 --   «e' un errore di dominio» ma QUALE dei due, e `P0001` non distingue. Sono
 --   due codici apposta, perche' il rimedio e' diverso — e un test che li
 --   confondesse lascerebbe passare proprio la regressione che conta.
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   due aziende coi loro operatori, il contesto sulla prima, una commessa sua. I
+--   test 2 e 3 hanno sempre un perimetro e un utente ALTRI da imporre.
 -- ------------------------------------------------------------
 
 BEGIN;
 
-DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
+-- Le due aziende nascono PRIMA del contesto: la seconda serve solo da perimetro
+--   e utente altrui, e il contesto si apre sull'operatore della prima.
+CREATE TEMP TABLE _mondo AS
+SELECT 'mio'::text AS chi, e.* FROM dbops.fn_pgtap_crea_emittente_operatore() e;
+INSERT INTO _mondo
+SELECT 'altro', e.* FROM dbops.fn_pgtap_crea_emittente_operatore() e;
+
+DO $ctx$ BEGIN
+    PERFORM script.fn_pgtap_set_contesto_operatore((SELECT auth_user_id FROM _mondo WHERE chi = 'mio'));
+END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
@@ -45,28 +58,19 @@ SELECT plan(8);
 -- ============================================================
 CREATE TEMP TABLE _rif AS
 SELECT
-    script.fn_pgtap_emittente_sr_operatore()                        AS sr_atteso,
-    current_setting('app.current_user_id', true)::bigint            AS uid_atteso,
+    mio.soggetto_ruolo_id                                           AS sr_atteso,
+    mio.auth_user_id::bigint                                        AS uid_atteso,
     -- Un perimetro e un utente ALTRI ma esistenti, per i test 2 e 3: un valore
     --   finto (-9, -1) lo rifiuterebbe prima, in fase a09, l'automazione
     --   PADRI_ESISTENTI (la chiave che il padre non ha), e il trigger di
-    --   derivazione non arriverebbe a sovrascriverlo. NULL se non ce n'e' uno.
-    (SELECT e.soggetto_ruolo_id
-       FROM anagrafiche.emittenti_fiscali e
-      WHERE e.soggetto_ruolo_id <> script.fn_pgtap_emittente_sr_operatore()
-      ORDER BY e.soggetto_ruolo_id
-      LIMIT 1)                                                      AS sr_altro,
-    (SELECT u.id
-       FROM django.auth_user u
-      WHERE u.id IS DISTINCT FROM current_setting('app.current_user_id', true)::bigint
-      ORDER BY u.id
-      LIMIT 1)                                                      AS uid_altro,
+    --   derivazione non arriverebbe a sovrascriverlo.
+    altro.soggetto_ruolo_id                                         AS sr_altro,
+    altro.auth_user_id::bigint                                      AS uid_altro,
     (SELECT r.ttl_days FROM dbops.fn_cleanup_at_regola('vendite', 'event_log') r WHERE r.motivo_salto IS NULL) AS ttl_days,
-    (SELECT c.id
-       FROM vendite.commesse c
-      WHERE c.emittente_soggetto_ruolo_id = script.fn_pgtap_emittente_sr_operatore()
-      ORDER BY c.id
-      LIMIT 1)                                                      AS commessa_id;
+    c.commessa_id
+  FROM _mondo mio, _mondo altro,
+       dbops.fn_pgtap_crea_commessa('event log deriva scope') c
+ WHERE mio.chi = 'mio' AND altro.chi = 'altro';
 
 -- ⚠️ Il verbo in un'istruzione SEPARATA dall'asserzione: la snapshot di
 --   statement legge PRIMA delle scritture.
@@ -81,7 +85,6 @@ WITH ins AS (
            r.sr_altro,   -- perimetro di un altro emittente: il trigger deve sovrascriverlo
            r.uid_altro   -- identita' di un altro utente: idem
       FROM _rif r
-     WHERE r.commessa_id IS NOT NULL
     RETURNING id, emittente_soggetto_ruolo_id, auth_user_id, event_time, cleanup_at
 )
 SELECT * FROM ins;
@@ -91,55 +94,35 @@ SELECT * FROM ins;
 -- ============================================================
 
 -- 1) Il perimetro e' quello dell'entita'.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('nessuna commessa dell''emittente dell''operatore', 1)
-    ELSE is(
-        (SELECT emittente_soggetto_ruolo_id FROM _ev),
-        (SELECT sr_atteso FROM _rif),
-        'il perimetro e'' quello della commessa citata dall''evento'
-    )
-END;
+SELECT is(
+    (SELECT emittente_soggetto_ruolo_id FROM _ev),
+    (SELECT sr_atteso FROM _rif),
+    'il perimetro e'' quello della commessa citata dall''evento'
+);
 
 -- 2) ⭐ E il chiamante non puo' imporne un altro: il perimetro altro e' sparito.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    WHEN (SELECT sr_altro FROM _rif) IS NULL
-      THEN skip('un emittente solo: nessun perimetro altro da imporre', 1)
-    ELSE isnt(
-        (SELECT emittente_soggetto_ruolo_id FROM _ev),
-        (SELECT sr_altro FROM _rif),
-        'il perimetro passato dal chiamante viene SOVRASCRITTO: e'' un fatto del DB'
-    )
-END;
+SELECT isnt(
+    (SELECT emittente_soggetto_ruolo_id FROM _ev),
+    (SELECT sr_altro FROM _rif),
+    'il perimetro passato dal chiamante viene SOVRASCRITTO: e'' un fatto del DB'
+);
 
 -- 3) «Chi», come numero.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE is(
-        (SELECT auth_user_id FROM _ev),
-        (SELECT uid_atteso FROM _rif),
-        'auth_user_id e'' l''utente della sessione, non quello passato dal chiamante'
-    )
-END;
+SELECT is(
+    (SELECT auth_user_id FROM _ev),
+    (SELECT uid_atteso FROM _rif),
+    'auth_user_id e'' l''utente della sessione, non quello passato dal chiamante'
+);
 
 -- 4) La scadenza: event_time + TTL, e il TTL viene dalla regola, non da una
 --    costante nel trigger. ⚠️ Confronto sul valore atteso RICALCOLATO dalla
 --    stessa sorgente: se domani la regola cambia, il test segue senza
 --    diventare una seconda sede del numero.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    WHEN (SELECT ttl_days FROM _rif) IS NULL
-      THEN skip('nessuna regola CLEANUP_AT per vendite.event_log: cleanup_at resta NULL', 1)
-    ELSE is(
-        (SELECT e.cleanup_at FROM _ev e),
-        (SELECT e.event_time + make_interval(days => r.ttl_days) FROM _ev e, _rif r),
-        'cleanup_at = event_time + il TTL di dbops.automation_rules_tbl'
-    )
-END;
+SELECT is(
+    (SELECT e.cleanup_at FROM _ev e),
+    (SELECT e.event_time + make_interval(days => r.ttl_days) FROM _ev e, _rif r),
+    'cleanup_at = event_time + il TTL di dbops.automation_rules_tbl'
+);
 
 -- 5) Tipo che il catalogo non ha: lo dice il trigger dell'automazione
 --    PADRI_ESISTENTI (fase a09, la FK fk_event_log_tipo_entita), col codice comune

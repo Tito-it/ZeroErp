@@ -24,12 +24,9 @@
 --   chiude: il drawer proponeva gia' la voce su quei lotti (gate sul
 --   solo stato della fattura) e la chiamata falliva.
 --
--- ⚠️ FIXTURE SCELTE, NON COSTRUITE, e detto invece che nascosto.
---   Un lotto con fatture agganciate e' il prodotto di due step di
---   pipeline: non si fabbrica in un pgTAP senza riscrivere la pipeline.
---   Il file SCEGLIE lotti reali e lavora dentro BEGIN/ROLLBACK. Dove il
---   DB non ha il caso, il test si SALTA invece di fallire. I test 1-5
---   sono strutturali e girano sempre.
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   tre coppie lotto/fattura (in bozza, emessa, con una riga accreditata) e un lotto
+--   definitivo, dai builder. Il 10 asserisce il codice; l'11b toglie davvero la fattura.
 -- ------------------------------------------------------------
 -- Indice test
 -- 1) La funzione nuova esiste, col nome nuovo e i quattro contatori
@@ -43,6 +40,7 @@
 -- 9) Motivo: la fattura ha gia un numero
 -- 10) Equivalenza check <-> mutazione            <-- il test che vale
 -- 11) Il perimetro allargato: da lotto EMESSA si puo togliere  <-- il bug chiuso
+-- 11b) ...e la mutazione la toglie davvero
 -- 12) ...ma NON se su una riga e gia stato registrato un accredito
 -- ------------------------------------------------------------
 
@@ -63,7 +61,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(12);
+SELECT plan(13);
 
 -- ============================================================
 -- Strutturali (girano sempre)
@@ -111,79 +109,89 @@ SELECT throws_ok(
 -- ============================================================
 -- Fixture
 -- ============================================================
--- Criterio: una coppia (lotto, fattura) collegata, con entrambi
--- pre-fiscali e la fattura NON numerata — cioe' il caso lecito. Il
--- filtro sul numero e' lo stesso che il test 9 esercita: la fixture non
--- muore su una condizione che il file verifica altrove.
-CREATE TEMP TABLE tmp_efl AS
-SELECT lf.lotto_id, lf.fattura_id
-  FROM vendite.fatturazione_lotti_fatture lf
-  JOIN vendite.fatturazione_lotti fl ON fl.id = lf.lotto_id
-  JOIN config.stati_doc_fiscale sl ON sl.id = fl.stato_doc_fiscale_id
-  JOIN vendite.fatture f ON f.id = lf.fattura_id
-  JOIN config.stati_doc_fiscale sf ON sf.id = f.stato_doc_fiscale_id
- WHERE sl.codice_interno IN ('DRAFT', 'EMESSA')
-   AND sf.codice_interno IN ('DRAFT', 'EMESSA')
-   AND f.numero IS NULL
- ORDER BY lf.lotto_id DESC, lf.fattura_id DESC
- LIMIT 1;
+-- Il verbo chiede il permesso prima dei motivi: senza, il 10 vedrebbe «permesso negato»
+--   e l'equivalenza sarebbe verde per l'errore sbagliato.
+SELECT dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, 'reset_lotto_fattura_draft');
 
--- Un lotto oltre il pre-fiscale, per i motivi 1 e 2. ⚠️ Si pretende che
--- NON contenga la fattura della fixture: il test 8 deve poter asserire
--- lo scollegamento, e una fattura presente in due lotti — la chiave
--- unica del ponte e' (lotto, fattura), quindi e' possibile — renderebbe
--- quell'asserzione falsa per un motivo che non c'entra.
+-- Il caso lecito: una fattura in bozza, non numerata, nel suo lotto in bozza.
+CREATE TEMP TABLE tmp_efl_fat AS
+SELECT * FROM dbops.fn_pgtap_crea_fattura('elimina da lotto');
+CREATE TEMP TABLE tmp_efl AS
+SELECT l.lotto_id, f.fattura_id
+  FROM tmp_efl_fat f,
+       dbops.fn_pgtap_crea_lotto('elimina da lotto', 'DRAFT', f.billing_account_id) l;
+
+-- Un lotto oltre il pre-fiscale, che non contiene quella fattura (motivi 7 e 8).
 CREATE TEMP TABLE tmp_efl_oltre AS
-SELECT fl.id AS lotto_id
-  FROM vendite.fatturazione_lotti fl
-  JOIN config.stati_doc_fiscale s ON s.id = fl.stato_doc_fiscale_id
- WHERE s.codice_interno NOT IN ('DRAFT', 'EMESSA')
-   AND NOT EXISTS (
-         SELECT 1 FROM vendite.fatturazione_lotti_fatture x
-          WHERE x.lotto_id = fl.id
-            AND x.fattura_id = (SELECT fattura_id FROM tmp_efl))
- ORDER BY fl.id DESC
- LIMIT 1;
+SELECT l.lotto_id
+  FROM tmp_efl_fat f,
+       dbops.fn_pgtap_crea_lotto('elimina oltre', 'DEFINITIVA', f.billing_account_id) l;
+
+-- Lotto e fattura EMESSA: il perimetro allargato (11 e 11b).
+CREATE TEMP TABLE tmp_efl_emessa AS
+SELECT l.lotto_id, e.fattura_id
+  FROM tmp_efl_fat f,
+       dbops.fn_pgtap_crea_fattura('elimina emessa', 'EMESSA', f.billing_account_id) e,
+       dbops.fn_pgtap_crea_lotto('elimina emessa', 'EMESSA', f.billing_account_id) l;
+
+-- Una fattura con una riga gia' rettificata da una nota di credito (12).
+CREATE TEMP TABLE tmp_efl_com AS
+SELECT c.attivita_id
+  FROM tmp_efl_fat f,
+       dbops.fn_pgtap_crea_commessa('elimina rettificata', NULL, f.billing_account_id, p_con_attivita => true) c;
+CREATE TEMP TABLE tmp_efl_rett_fat AS
+SELECT x.fattura_id, x.fattura_riga_id
+  FROM tmp_efl_com c,
+       dbops.fn_pgtap_fattura_attivita('elimina rettificata', ARRAY[c.attivita_id]) x;
+CREATE TEMP TABLE tmp_efl_rett AS
+SELECT l.lotto_id, x.fattura_id
+  FROM tmp_efl_fat f, tmp_efl_rett_fat x,
+       dbops.fn_pgtap_crea_lotto('elimina rettificata', 'DRAFT', f.billing_account_id) l;
+CREATE TEMP TABLE tmp_efl_nc AS
+SELECT n.fattura_id
+  FROM tmp_efl_fat f,
+       dbops.fn_pgtap_crea_fattura('elimina nota', 'DRAFT', f.billing_account_id) n;
+
+INSERT INTO vendite.fatture_righe (
+    fattura_id, riga_nr, articolo_id, descrizione, uom_id, qta, prezzo_unitario, iva_id,
+    imponibile_riga, competenza_dal, competenza_al, riga_rettificata_id)
+SELECT n.fattura_id, 1, r.articolo_id, 'Fixture pgTAP: nota', r.uom_id, -1, r.prezzo_unitario, r.iva_id,
+       -r.prezzo_unitario, r.competenza_dal, r.competenza_al, r.id
+  FROM tmp_efl_nc n, vendite.fatture_righe r
+ WHERE r.id = (SELECT fattura_riga_id FROM tmp_efl_rett_fat);
+
+INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id, stato_doc_fiscale_id)
+SELECT x.lotto_id, x.fattura_id, f.stato_doc_fiscale_id
+  FROM (SELECT * FROM tmp_efl UNION ALL SELECT * FROM tmp_efl_emessa UNION ALL SELECT * FROM tmp_efl_rett) x
+  JOIN vendite.fatture f ON f.id = x.fattura_id;
 
 -- ============================================================
 -- 6-9) I quattro verdetti della fn_check
 -- ============================================================
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl)
-    THEN skip('nessuna coppia lotto/fattura pre-fiscale su questo DB', 1)
-  ELSE is(
-    script.fn_check_fattura_eliminabile_da_lotto(
-      (SELECT lotto_id FROM tmp_efl), (SELECT fattura_id FROM tmp_efl)),
-    '[]'::jsonb,
-    '6) Caso lecito: lotto e fattura pre-fiscali, nessun motivo ostativo')
-END;
+SELECT is(
+  script.fn_check_fattura_eliminabile_da_lotto(
+    (SELECT lotto_id FROM tmp_efl), (SELECT fattura_id FROM tmp_efl)),
+  '[]'::jsonb,
+  '6) Caso lecito: lotto e fattura pre-fiscali, nessun motivo ostativo');
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl_oltre) OR NOT EXISTS (SELECT 1 FROM tmp_efl)
-    THEN skip('nessun lotto oltre il pre-fiscale su questo DB', 1)
-  ELSE ok(
-    EXISTS (
-      SELECT 1 FROM jsonb_array_elements(
-        script.fn_check_fattura_eliminabile_da_lotto(
-          (SELECT lotto_id FROM tmp_efl_oltre), (SELECT fattura_id FROM tmp_efl))) m
-       WHERE m->>'reason' = 'STATO_LOTTO_NON_PRE_FISCALE'),
-    '7) Motivo: il lotto oltre il pre-fiscale e rifiutato')
-END;
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      script.fn_check_fattura_eliminabile_da_lotto(
+        (SELECT lotto_id FROM tmp_efl_oltre), (SELECT fattura_id FROM tmp_efl))) m
+     WHERE m->>'reason' = 'STATO_LOTTO_NON_PRE_FISCALE'),
+  '7) Motivo: il lotto oltre il pre-fiscale e rifiutato');
 
 -- La fattura della fixture esiste, ma non e' collegata al lotto scelto
 -- qui: il motivo deve nominare il legame, non lo stato.
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl_oltre) OR NOT EXISTS (SELECT 1 FROM tmp_efl)
-    THEN skip('serve un secondo lotto per provare lo scollegamento', 1)
-  ELSE ok(
-    EXISTS (
-      SELECT 1 FROM jsonb_array_elements(
-        script.fn_check_fattura_eliminabile_da_lotto(
-          (SELECT lotto_id FROM tmp_efl_oltre), (SELECT fattura_id FROM tmp_efl))) m
-       WHERE m->>'reason' = 'FATTURA_NON_COLLEGATA'),
-    '8) Motivo: la fattura non collegata a quel lotto e rifiutata')
-END;
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      script.fn_check_fattura_eliminabile_da_lotto(
+        (SELECT lotto_id FROM tmp_efl_oltre), (SELECT fattura_id FROM tmp_efl))) m
+     WHERE m->>'reason' = 'FATTURA_NON_COLLEGATA'),
+  '8) Motivo: la fattura non collegata a quel lotto e rifiutata');
 
 -- ⚠️ Il numero si mette DENTRO UNA SOTTOTRANSAZIONE che si annulla da sola:
 --   check e mutazione si interrogano sulla fattura numerata, gli esiti si
@@ -202,21 +210,14 @@ DECLARE
   v_motivi jsonb;
   v_esito  text;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM tmp_efl) THEN
-    RETURN;
-  END IF;
   BEGIN
     UPDATE vendite.fatture SET numero = 999999
      WHERE id = (SELECT fattura_id FROM tmp_efl);
     v_motivi := script.fn_check_fattura_eliminabile_da_lotto(
                   (SELECT lotto_id FROM tmp_efl), (SELECT fattura_id FROM tmp_efl));
-    BEGIN
-      PERFORM * FROM vendite.fn_elimina_fattura_da_lotto(
-                (SELECT lotto_id FROM tmp_efl), (SELECT fattura_id FROM tmp_efl));
-      v_esito := 'NESSUN ERRORE';
-    EXCEPTION WHEN OTHERS THEN
-      v_esito := SQLSTATE;
-    END;
+    v_esito := dbops.fn_pgtap_codice_errore(
+      format('SELECT * FROM vendite.fn_elimina_fattura_da_lotto(%s, %s)',
+             (SELECT lotto_id FROM tmp_efl), (SELECT fattura_id FROM tmp_efl)));
     RAISE EXCEPTION USING ERRCODE = 'PGT01';   -- annulla il numero
   EXCEPTION WHEN SQLSTATE 'PGT01' THEN
     NULL;
@@ -224,15 +225,11 @@ BEGIN
   INSERT INTO tmp_efl_numerata VALUES (v_motivi, v_esito);
 END $num$;
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl)
-    THEN skip('nessuna coppia lotto/fattura pre-fiscale su questo DB', 1)
-  ELSE ok(
-    EXISTS (
-      SELECT 1 FROM tmp_efl_numerata n, jsonb_array_elements(n.motivi) m
-       WHERE m->>'reason' = 'FATTURA_NUMERATA'),
-    '9) Motivo: la fattura gia numerata e rifiutata (si guarda il numero)')
-END;
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM tmp_efl_numerata n, jsonb_array_elements(n.motivi) m
+     WHERE m->>'reason' = 'FATTURA_NUMERATA'),
+  '9) Motivo: la fattura gia numerata e rifiutata (si guarda il numero)');
 
 -- ============================================================
 -- 10) 🔴 Equivalenza check <-> mutazione
@@ -242,17 +239,10 @@ END;
 -- Se domani qualcuno rimettesse una precondizione a mano dentro la
 -- mutazione — o ne togliesse una — le due meta' si separerebbero e qui si
 -- vedrebbe.
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl)
-    THEN skip('nessuna coppia lotto/fattura pre-fiscale su questo DB', 1)
-  WHEN (SELECT coalesce(jsonb_array_length(n.motivi), 0) FROM tmp_efl_numerata n) = 0
-    THEN ok(false,
-            '10) INCOERENZA: la fn_check non vede il numero che il test ha appena scritto')
-  ELSE is(
-    (SELECT n.esito_mutazione FROM tmp_efl_numerata n),
-    'P0001',
-    '10) Equivalenza: il check elenca motivi e la mutazione solleva')
-END;
+SELECT is(
+  (SELECT format('%s|%s', n.motivi -> 0 ->> 'codice', n.esito_mutazione) FROM tmp_efl_numerata n),
+  'E_FATTURA_GIA_NUMERATA|E_FATTURA_GIA_NUMERATA',
+  '10) Equivalenza: la check e la mutazione dicono lo stesso motivo');
 
 -- La fattura non e' numerata: la sottotransazione e' stata annullata.
 
@@ -265,41 +255,23 @@ END;
 -- Qui si asserisce il caso specifico — lotto EMESSA — e non il generico
 -- «pre-fiscale»: con DRAFT il test sarebbe passato anche prima
 -- dell'allargamento, cioe' non avrebbe misurato niente.
-CREATE TEMP TABLE tmp_efl_emessa AS
-SELECT lf.lotto_id, lf.fattura_id
-  FROM vendite.fatturazione_lotti_fatture lf
-  JOIN vendite.fatturazione_lotti fl ON fl.id = lf.lotto_id
-  JOIN config.stati_doc_fiscale sl ON sl.id = fl.stato_doc_fiscale_id
-  JOIN vendite.fatture f ON f.id = lf.fattura_id
-  JOIN config.stati_doc_fiscale sf ON sf.id = f.stato_doc_fiscale_id
- WHERE sl.codice_interno = 'EMESSA'
-   AND sf.codice_interno IN ('DRAFT', 'EMESSA')
-   AND f.numero IS NULL
-   -- ⭐ rev 2026-08-22: la fixture deve scegliere una fattura DAVVERO
-   --   togliibile, e dal motivo 5 «non numerata» non basta piu': su una riga
-   --   puo' essere gia' stato registrato un accredito, e allora la funzione
-   --   rifiuta — a ragione. Senza questa riga il test sceglieva quel caso e
-   --   diventava rosso accusando il codice invece della propria selezione.
-   -- ⚠️ NON e' circolare: il soggetto del test e'
-   --   fn_check_fattura_eliminabile_da_lotto, che compone CINQUE motivi; qui
-   --   se ne neutralizza uno solo, con la stessa funzione che il motivo 5
-   --   delega. E il caso del RIFIUTO ha il suo presidio nel test 12 qui
-   --   sotto, quindi non e' questa fixture a doverlo garantire.
-   -- rev 2026-12-23: la sede e' script.fn_check_fatture_legami_fermano_pulizia, che porta anche il
-   --   motivo del plafond consumato (il 6): la fixture li neutralizza tutti e due.
-   AND script.fn_check_fatture_legami_fermano_pulizia(ARRAY[f.id]) = '[]'::jsonb
- ORDER BY lf.lotto_id DESC
- LIMIT 1;
+SELECT is(
+  script.fn_check_fattura_eliminabile_da_lotto(
+    (SELECT lotto_id FROM tmp_efl_emessa), (SELECT fattura_id FROM tmp_efl_emessa)),
+  '[]'::jsonb,
+  '11) Perimetro allargato: da un lotto EMESSA la fattura si puo togliere');
 
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl_emessa)
-    THEN skip('nessun lotto EMESSA con fattura non numerata su questo DB', 1)
-  ELSE is(
-    script.fn_check_fattura_eliminabile_da_lotto(
-      (SELECT lotto_id FROM tmp_efl_emessa), (SELECT fattura_id FROM tmp_efl_emessa)),
-    '[]'::jsonb,
-    '11) Perimetro allargato: da un lotto EMESSA la fattura si puo togliere')
-END;
+-- La check dice «si puo'»: la mutazione lo fa. Il verbo in un'istruzione a parte.
+CREATE TEMP TABLE tmp_efl_tolta AS
+SELECT d.* FROM tmp_efl_emessa e, vendite.fn_elimina_fattura_da_lotto(e.lotto_id, e.fattura_id) d;
+
+SELECT is(
+  (SELECT format('%s|%s',
+                 EXISTS (SELECT 1 FROM vendite.fatture f WHERE f.id = e.fattura_id),
+                 EXISTS (SELECT 1 FROM vendite.fatturazione_lotti l WHERE l.id = e.lotto_id))
+     FROM tmp_efl_emessa e),
+  'f|t',
+  '11b) la mutazione cancella la fattura, e il lotto resta');
 
 
 -- ============================================================
@@ -312,29 +284,15 @@ END;
 -- alla coda dei resi, non al numero.
 -- ⚠️ Si asserisce il CODICE e non «l'array non e' vuoto»: qualunque altro
 -- motivo renderebbe l'array non vuoto e il test passerebbe misurando altro.
-CREATE TEMP TABLE tmp_efl_rett AS
-SELECT lf.lotto_id, lf.fattura_id
-  FROM vendite.fatturazione_lotti_fatture lf
- -- rev 2026-12-23: la sede porta due motivi, e qui serve quello delle rettifiche: si
- --   chiede il CODICE, non «l'array non e' vuoto».
- WHERE script.fn_check_fatture_legami_fermano_pulizia(ARRAY[lf.fattura_id])
-         @> '[{"codice": "E_FATTURE_RIGHE_RETTIFICATE"}]'::jsonb
- ORDER BY lf.lotto_id DESC
- LIMIT 1;
-
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_efl_rett)
-    THEN skip('nessuna fattura con righe gia accreditate su questo DB', 1)
-  ELSE ok(
-    EXISTS (
-      SELECT 1
-        FROM jsonb_array_elements(
-               script.fn_check_fattura_eliminabile_da_lotto(
-                 (SELECT lotto_id FROM tmp_efl_rett),
-                 (SELECT fattura_id FROM tmp_efl_rett))) m
-       WHERE m ->> 'codice' = 'E_FATTURE_RIGHE_RETTIFICATE'),
-    '12) ...ma una fattura con righe gia accreditate NON si toglie, e il motivo lo dice')
-END;
+SELECT ok(
+  EXISTS (
+    SELECT 1
+      FROM jsonb_array_elements(
+             script.fn_check_fattura_eliminabile_da_lotto(
+               (SELECT lotto_id FROM tmp_efl_rett),
+               (SELECT fattura_id FROM tmp_efl_rett))) m
+     WHERE m ->> 'codice' = 'E_FATTURE_RIGHE_RETTIFICATE'),
+  '12) ...ma una fattura con righe gia accreditate NON si toglie, e il motivo lo dice');
 
 SELECT * FROM finish();
 

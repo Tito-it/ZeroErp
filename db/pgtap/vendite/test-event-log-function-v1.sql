@@ -22,7 +22,10 @@
 --      comportamento voluto: un evento che non si lega a niente non entra.
 --   3. `entity_type` ha un vocabolario (`chk_event_log_entity_type`).
 --
---   Le fixture usano quindi entita' REALI dell'emittente dell'operatore.
+--   Le fixture usano quindi entita' VERE dell'emittente dell'operatore.
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   lotto e commessa nascono dai builder, e nessun test salta.
 --
 -- ⚠️ Il perimetro, l'identita' e la scadenza NON si verificano qui: hanno un
 --   file loro, `test-event-log-deriva-scope.sql`. E i rami della retention
@@ -77,18 +80,12 @@ SELECT is(
   );
 
 -- ============================================================
--- Fixture: entita' REALI dell'emittente dell'operatore.
--- ⚠️ Una scelta sola, proiettata da temp table: due sotto-select indipendenti
---   potrebbero pescare righe diverse.
+-- Fixture: un lotto e una commessa dell'azienda di chi agisce.
 -- ============================================================
 CREATE TEMP TABLE tmp_event_log_rif AS
-SELECT
-    (SELECT l.id FROM vendite.fatturazione_lotti l
-      WHERE l.emittente_soggetto_ruolo_id = script.fn_pgtap_emittente_sr_operatore()
-      ORDER BY l.id LIMIT 1)  AS lotto_id,
-    (SELECT c.id FROM vendite.commesse c
-      WHERE c.emittente_soggetto_ruolo_id = script.fn_pgtap_emittente_sr_operatore()
-      ORDER BY c.id LIMIT 1)  AS commessa_id;
+SELECT l.lotto_id, c.commessa_id
+  FROM dbops.fn_pgtap_crea_lotto('event log') l,
+       dbops.fn_pgtap_crea_commessa('event log') c;
 
 CREATE TEMP TABLE tmp_event_log_base AS
 SELECT vendite.fn_log_event(
@@ -99,35 +96,26 @@ SELECT vendite.fn_log_event(
     p_correlation_id => NULL::uuid,
     p_payload        => jsonb_build_object('step', 'DRAFT')
   ) AS event_id
-FROM tmp_event_log_rif r
-WHERE r.lotto_id IS NOT NULL;
+FROM tmp_event_log_rif r;
 
-SELECT CASE
-    WHEN (SELECT lotto_id FROM tmp_event_log_rif) IS NULL
-      THEN skip('nessun lotto dell''emittente dell''operatore: fixture non costruibile', 1)
-    ELSE ok(
-        (SELECT event_id IS NOT NULL FROM tmp_event_log_base),
-        'insert base via fn_log_event -> id valorizzato'
-    )
-END;
+SELECT ok(
+    (SELECT event_id IS NOT NULL FROM tmp_event_log_base),
+    'insert base via fn_log_event -> id valorizzato'
+);
 
-SELECT CASE
-    WHEN (SELECT lotto_id FROM tmp_event_log_rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE ok(
-        EXISTS (
-          SELECT 1
-          FROM vendite.event_log e
-          WHERE e.id = (SELECT event_id FROM tmp_event_log_base)
-            AND e.entity_type = 'LOTTO'
-            AND e.entity_id   = (SELECT lotto_id FROM tmp_event_log_rif)
-            AND e.event_code  = 'STEP_STARTED'
-            AND e.severity    = 'INFO'
-            AND e.payload->>'step' = 'DRAFT'
-        ),
-        'evento base persistito correttamente'
-    )
-END;
+SELECT ok(
+    EXISTS (
+      SELECT 1
+      FROM vendite.event_log e
+      WHERE e.id = (SELECT event_id FROM tmp_event_log_base)
+        AND e.entity_type = 'LOTTO'
+        AND e.entity_id   = (SELECT lotto_id FROM tmp_event_log_rif)
+        AND e.event_code  = 'STEP_STARTED'
+        AND e.severity    = 'INFO'
+        AND e.payload->>'step' = 'DRAFT'
+    ),
+    'evento base persistito correttamente'
+);
 
 CREATE TEMP TABLE tmp_event_log_defaults AS
 SELECT vendite.fn_log_event(
@@ -142,65 +130,48 @@ SELECT vendite.fn_log_event(
     p_correlation_id => NULL::uuid,
     p_payload        => NULL
   ) AS event_id
-FROM tmp_event_log_rif r
-WHERE r.commessa_id IS NOT NULL;
+FROM tmp_event_log_rif r;
 
-SELECT CASE
-    WHEN (SELECT commessa_id FROM tmp_event_log_rif) IS NULL
-      THEN skip('nessuna commessa dell''emittente dell''operatore', 1)
-    ELSE is(
-        (SELECT e.severity FROM vendite.event_log e
-          WHERE e.id = (SELECT event_id FROM tmp_event_log_defaults)),
-        'INFO'::text,
-        'severity default = INFO quando NULL'
-    )
-END;
+SELECT is(
+    (SELECT e.severity FROM vendite.event_log e
+      WHERE e.id = (SELECT event_id FROM tmp_event_log_defaults)),
+    'INFO'::text,
+    'severity default = INFO quando NULL'
+);
 
-SELECT CASE
-    WHEN (SELECT commessa_id FROM tmp_event_log_rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE is(
-        (SELECT e.payload FROM vendite.event_log e
-          WHERE e.id = (SELECT event_id FROM tmp_event_log_defaults)),
-        '{}'::jsonb,
-        'payload default = {} quando NULL'
-    )
-END;
+SELECT is(
+    (SELECT e.payload FROM vendite.event_log e
+      WHERE e.id = (SELECT event_id FROM tmp_event_log_defaults)),
+    '{}'::jsonb,
+    'payload default = {} quando NULL'
+);
 
 -- ⚠️ Per arrivare al CHECK serve un'entita' VERA: i BEFORE ROW girano prima dei
 --   CHECK, e con un `entity_id` inesistente si verrebbe fermati dal trigger di
 --   derivazione (P0001) senza mai toccare il vincolo che si voleva collaudare.
-SELECT CASE
-    WHEN (SELECT lotto_id FROM tmp_event_log_rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE throws_ok(
-        format(
-            'SELECT vendite.fn_log_event(%L, %s, %L, %L, NULL::uuid, %L::jsonb)',
-            'LOTTO', (SELECT lotto_id FROM tmp_event_log_rif),
-            'STEP_FAILED', 'KO', '{}'
-        ),
-        '23514',
-        NULL,
-        'severity invalida bloccata dal CHECK'
-    )
-END;
+SELECT throws_ok(
+    format(
+        'SELECT vendite.fn_log_event(%L, %s, %L, %L, NULL::uuid, %L::jsonb)',
+        'LOTTO', (SELECT lotto_id FROM tmp_event_log_rif),
+        'STEP_FAILED', 'KO', '{}'
+    ),
+    '23514',
+    NULL,
+    'severity invalida bloccata dal CHECK'
+);
 
 -- ⚠️ Il resto dell'append-only — DELETE su riga viva, DELETE su riga scaduta,
 --   GUC di manutenzione — sta in test-event-log-append-only.sql. Qui resta
 --   l'invariante piu' semplice, perche' e' quella che questo file dichiara.
-SELECT CASE
-    WHEN (SELECT lotto_id FROM tmp_event_log_rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE throws_ok(
-        format(
-            'UPDATE vendite.event_log SET event_code = ''MUTATED'' WHERE id = %s',
-            (SELECT event_id FROM tmp_event_log_base)
-        ),
-        'P0001',
-        NULL,
-        'append-only: UPDATE bloccato'
-    )
-END;
+SELECT throws_ok(
+    format(
+        'UPDATE vendite.event_log SET event_code = ''MUTATED'' WHERE id = %s',
+        (SELECT event_id FROM tmp_event_log_base)
+    ),
+    'P0001',
+    NULL,
+    'append-only: UPDATE bloccato'
+);
 
 SELECT *
 FROM finish();

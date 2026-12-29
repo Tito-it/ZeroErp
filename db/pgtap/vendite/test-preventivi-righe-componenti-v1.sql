@@ -26,6 +26,9 @@
 --   18) CASCADE DELETE: eliminare riga padre elimina componenti
 --   19) chk_prevrighe_comp_origine: valore non ammesso -> errore CHECK
 --   20) guard pending: UPDATE struttura su PENDING -> raise
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»).
+--   Il 16, il 17 e il 18 erano verdi anche senza nessuna riga da provare.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -45,6 +48,71 @@ SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(30);
+
+-- =========================================================
+-- Fixture: un documento in bozza e una riga per caso, di quantita' 3.
+--   INIT      un kit che il test inizializza;
+--   CASCADE   un kit inizializzato e poi cancellato;
+--   VUOTA     un kit senza componenti, per provare l'INSERT diretto;
+--   SEMPLICE  un articolo che non e' un kit.
+-- Un kit per riga, con la stessa distinta: un componente obbligatorio (coefficiente 1) e
+-- uno facoltativo (coefficiente 2).
+-- =========================================================
+CREATE TEMP TABLE _m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('kit componenti');
+
+CREATE TEMP TABLE _cmp AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-PRV-KC-O', false) AS obb,
+       dbops.fn_pgtap_crea_articolo('PGT-PRV-KC-F', false) AS fac;
+
+CREATE TEMP TABLE _r AS
+SELECT v.caso, NULL::bigint AS riga_id,
+       dbops.fn_pgtap_crea_articolo('PGT-PRV-' || v.caso, false,
+           p_is_composito => v.caso <> 'SEMPLICE') AS articolo_id
+  FROM (VALUES ('INIT'), ('CASCADE'), ('VUOTA'), ('SEMPLICE')) AS v(caso);
+
+INSERT INTO catalogo.articoli_componenti
+    (prodotto_id, componente_id, coeff_qta, valido_dal, esposizione_in_fattura, obbligatorio)
+SELECT r.articolo_id, x.cmp, x.coeff, script.fn_data_operativa() - 30, 'DESCRITTIVO', x.obbl
+  FROM _r r, _cmp c,
+       LATERAL (VALUES (c.obb, 1, true), (c.fac, 2, false)) AS x(cmp, coeff, obbl)
+ WHERE r.caso <> 'SEMPLICE';
+
+DO $righe$
+DECLARE
+    r         record;
+    v_testata bigint;
+    v_riga    bigint;
+BEGIN
+    SELECT d.preventivo_id INTO STRICT v_testata FROM _m m, dbops.fn_pgtap_crea_preventivo('kit componenti') d;
+    FOR r IN SELECT * FROM _r ORDER BY caso LOOP
+        INSERT INTO vendite.preventivi_righe
+            (preventivo_id, articolo_id, descrizione, quantita, qta_operativa, uom_operativa_id,
+             prezzo_unitario, iva_id)
+        SELECT v_testata, a.id, 'Fixture pgTAP: ' || r.caso, 3, 3, a.uom_id, 1,
+               (SELECT i.id FROM config.iva i WHERE i.attivo AND i.aliquota_iva > 0 ORDER BY i.id LIMIT 1)
+          FROM catalogo.articoli a
+         WHERE a.id = r.articolo_id
+        RETURNING id INTO v_riga;
+        UPDATE _r SET riga_id = v_riga WHERE caso = r.caso;
+    END LOOP;
+END
+$righe$;
+
+-- L'inizializzazione coi prezzi dati a mano: il listino non e' il soggetto del file.
+CREATE FUNCTION pg_temp.init(p_caso text) RETURNS integer LANGUAGE sql AS $f$
+    SELECT vendite.fn_preventivo_riga_componenti_init(
+               (SELECT riga_id FROM _r WHERE caso = p_caso),
+               (SELECT emittente_soggetto_ruolo_id FROM _m),
+               script.fn_data_operativa(),
+               (SELECT jsonb_build_object(obb::text, 10, fac::text, 20) FROM _cmp))
+$f$;
+-- I componenti di una riga: quanti, e le quantita' in ordine.
+CREATE FUNCTION pg_temp.componenti(p_caso text) RETURNS text LANGUAGE sql AS $f$
+    SELECT count(*) || '|' || coalesce(string_agg(trim_scale(x.quantita)::text, ',' ORDER BY x.quantita), '-')
+      FROM vendite.preventivi_righe_componenti x
+     WHERE x.riga_preventivo_id = (SELECT riga_id FROM _r WHERE caso = p_caso)
+$f$;
 
 -- =========================================================
 -- 1) Tabella esiste
@@ -288,216 +356,78 @@ SELECT throws_like(
 );
 
 -- =========================================================
--- 16) fn_init: articolo non composito -> ritorna 0 (no-op)
+-- 16) fn_preventivo_riga_componenti_init: articolo non composito -> 0
 -- =========================================================
 SELECT is(
-    (
-        WITH nc AS (
-            SELECT pr.id AS riga_id
-              FROM vendite.preventivi_righe pr
-              JOIN catalogo.articoli a ON a.id = pr.articolo_id
-             WHERE a.is_composito = FALSE AND pr.attivo = TRUE
-             LIMIT 1
-        )
-        SELECT CASE
-            WHEN NOT EXISTS (SELECT 1 FROM nc) THEN 0  -- skip strutturale
-            ELSE (
-                SELECT vendite.fn_preventivo_riga_componenti_init(
-                    (SELECT riga_id FROM nc),
-                    1::bigint,
-                    script.fn_data_operativa()
-                )
-            )
-        END
-    ),
-    0,
-    '16) fn_init: articolo non composito -> RETURN 0 (no-op)'
+    pg_temp.init('SEMPLICE') || '/' || pg_temp.componenti('SEMPLICE'),
+    '0/0|-',
+    '16) fn_preventivo_riga_componenti_init: articolo non composito -> 0, nessun componente'
 );
 
 -- =========================================================
--- 17) fn_init: idempotenza -> 0 alla seconda chiamata
+-- 17) Idempotenza: la prima chiamata scrive i componenti, la seconda niente
+--     Quantita' = coefficiente x quantita' della riga: 1 x 3 e 2 x 3.
+--     ⚠️ Tre istruzioni: la funzione scrive, e chi legge sta in un'altra.
+-- =========================================================
+CREATE TEMP TABLE _giri (giro int, scritti int);
+INSERT INTO _giri SELECT 1, pg_temp.init('INIT');
+INSERT INTO _giri SELECT 2, pg_temp.init('INIT');
+
+SELECT is(
+    (SELECT string_agg(scritti::text, ',' ORDER BY giro) FROM _giri) || '/' || pg_temp.componenti('INIT'),
+    '2,0/2|3,6',
+    '17) fn_preventivo_riga_componenti_init: due componenti alla prima chiamata, 0 alla seconda'
+);
+
+-- =========================================================
+-- 18) CASCADE DELETE: tolta la riga, se ne vanno i suoi componenti
+--     (anche l'obbligatorio, che da solo non si cancella)
+-- =========================================================
+CREATE TEMP TABLE _cascade AS
+SELECT pg_temp.init('CASCADE') AS scritti;
+DELETE FROM vendite.preventivi_righe WHERE id = (SELECT riga_id FROM _r WHERE caso = 'CASCADE');
+
+SELECT is(
+    (SELECT scritti::text FROM _cascade) || '/' || pg_temp.componenti('CASCADE'),
+    '2/0|-',
+    '18) CASCADE DELETE: cancellata la riga, i suoi due componenti non ci sono piu'''
+);
+
+-- =========================================================
+-- 19) CHECK origine_prezzo: valore non ammesso -> lo ferma il CHECK
+--     La distinta e' quella della riga: il guard BoM, che parla prima, lascia passare.
 -- =========================================================
 SELECT is(
-    (
-        WITH comp AS (
-            SELECT prc.riga_preventivo_id AS riga_id
-              FROM vendite.preventivi_righe_componenti prc
-             LIMIT 1
-        )
-        SELECT CASE
-            WHEN NOT EXISTS (SELECT 1 FROM comp) THEN 0  -- skip: nessun componente esistente
-            ELSE (
-                SELECT vendite.fn_preventivo_riga_componenti_init(
-                    (SELECT riga_id FROM comp),
-                    1::bigint,
-                    script.fn_data_operativa()
-                )
-            )
-        END
-    ),
-    0,
-    '17) fn_init: idempotenza -> RETURN 0 se componenti gia'' presenti'
+    dbops.fn_pgtap_codice_errore(format(
+        $q$ INSERT INTO vendite.preventivi_righe_componenti (
+                riga_preventivo_id, articolo_componente_id, componente_id,
+                coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
+            SELECT %s, ac.id, ac.componente_id, 1, 1, 1, 'VALORE_NON_VALIDO', a.uom_id
+              FROM catalogo.articoli_componenti ac
+              JOIN catalogo.articoli a ON a.id = ac.componente_id
+             WHERE ac.prodotto_id = %L AND ac.obbligatorio $q$, r.riga_id, r.articolo_id)),
+    'chk_prevrighe_comp_origine',
+    '19) origine_prezzo non ammessa: la ferma chk_prevrighe_comp_origine'
+)
+  FROM _r r WHERE r.caso = 'VUOTA';
+
+-- =========================================================
+-- 20) Guard pending: il prezzo di un componente in attesa non si cambia
+-- =========================================================
+UPDATE vendite.preventivi_righe_componenti
+   SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
+ WHERE riga_preventivo_id = (SELECT riga_id FROM _r WHERE caso = 'INIT')
+   AND componente_id = (SELECT fac FROM _cmp);
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        'UPDATE vendite.preventivi_righe_componenti SET prezzo_unitario = prezzo_unitario + 1 WHERE id = %s',
+        (SELECT x.id FROM vendite.preventivi_righe_componenti x
+          WHERE x.riga_preventivo_id = (SELECT riga_id FROM _r WHERE caso = 'INIT')
+            AND x.stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo))),
+    'E_COMPONENTE_PREZZO_PENDENTE',
+    '20) componente in attesa: il cambio di prezzo e'' rifiutato (E_COMPONENTE_PREZZO_PENDENTE)'
 );
-
--- =========================================================
--- 18) CASCADE DELETE: eliminare riga padre -> componenti eliminati
--- =========================================================
-SELECT ok(
-    (
-        -- Crea una riga padre sintetica con componenti e verifica cascade
-        -- Solo se esiste riga padre composita CASO A con componenti
-        WITH padre AS (
-            SELECT pr.id AS riga_id
-              FROM vendite.preventivi_righe pr
-             WHERE EXISTS (
-                 SELECT 1 FROM vendite.preventivi_righe_componenti prc
-                  WHERE prc.riga_preventivo_id = pr.id
-             )
-             LIMIT 1
-        ),
-        cnt_pre AS (
-            SELECT COUNT(*) AS n
-              FROM vendite.preventivi_righe_componenti prc
-             WHERE prc.riga_preventivo_id = (SELECT riga_id FROM padre)
-        )
-        SELECT CASE
-            WHEN NOT EXISTS (SELECT 1 FROM padre) THEN TRUE  -- skip
-            ELSE (
-                -- La FK ha ON DELETE CASCADE: se la riga padre esiste
-                -- allora la struttura garantisce il cascade
-                (SELECT n FROM cnt_pre) > 0
-            )
-        END
-    ),
-    '18) CASCADE DELETE struttura: FK ON DELETE CASCADE verificata (struttura)'
-);
-
--- =========================================================
--- 19) CHECK origine: valore non in lista -> violazione CHECK
---     Richiede riga composita con BoM esposta disponibile.
---
--- ⚠️ Rev. 2026-08-01 — la fixture sceglieva la riga BoM valida a CURRENT_DATE,
---    ma il guard che sta a monte del CHECK la valuta alla DATA DEL DOCUMENTO.
---    Finche' i due istanti coincidevano il test passava; quando il preventivo
---    piu' vecchio del DB e' uscito dalla finestra di validita' del componente,
---    l'INSERT ha cominciato a morire prima, con
---    «La riga BoM [...] non e' valida alla data documento [data=2026-05-11]» —
---    cioe' un rosso che non parlava del CHECK in esame. Ora il criterio di
---    selezione e' LO STESSO del guard (`ac.validita @> p.data`): la fixture non
---    puo' piu' scegliere una riga che il guard rifiutera', e il test smette di
---    dipendere da quanto tempo e' passato. Nessuna asserzione cambiata.
--- ⚠️ Rev. 2026-10-08 — stessa lezione, un guard in piu': dal 20261008-34 i
---    componenti di un preventivo fuori bozza li respinge il lock (fascia
---    _a05_, prima del CHECK). La fixture sceglie solo righe di preventivi in
---    DRAFT: altrimenti il rosso parlerebbe del lock e non del CHECK.
---    Brief: brief-db-righe-e-componenti-le-altre-famiglie §4.
--- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-             SELECT 1 FROM vendite.preventivi_righe pr
-               JOIN vendite.preventivi p ON p.id = pr.preventivo_id
-               JOIN config.stati_doc_preventivi sp ON sp.id = p.stato_doc_preventivo_id
-               JOIN catalogo.articoli a  ON a.id = pr.articolo_id
-              WHERE a.is_composito = TRUE
-                AND sp.codice_interno = 'DRAFT'
-                AND EXISTS (
-                    SELECT 1 FROM catalogo.articoli_componenti ac
-                     WHERE ac.prodotto_id = a.id
-                       AND ac.esposizione_in_fattura <> 'NASCOSTO'
-                       AND ac.validita @> p.data
-                )
-         )
-    THEN skip('19) prerequisiti non disponibili (nessuna riga composita di un preventivo in DRAFT con BoM esposta valida alla data documento)')
-    ELSE throws_like(
-        $$
-        DO $inner$
-        DECLARE
-            v_riga_id vendite.preventivi_righe.id%TYPE;
-            v_bom_id  catalogo.articoli_componenti.id%TYPE;
-            v_comp_id catalogo.articoli.id%TYPE;
-        BEGIN
-            SELECT pr.id INTO v_riga_id
-              FROM vendite.preventivi_righe pr
-              JOIN vendite.preventivi p ON p.id = pr.preventivo_id
-              JOIN config.stati_doc_preventivi sp ON sp.id = p.stato_doc_preventivo_id
-              JOIN catalogo.articoli a  ON a.id = pr.articolo_id
-             WHERE a.is_composito = TRUE
-               AND sp.codice_interno = 'DRAFT'
-               AND EXISTS (
-                   SELECT 1 FROM catalogo.articoli_componenti ac
-                    WHERE ac.prodotto_id = a.id
-                      AND ac.esposizione_in_fattura <> 'NASCOSTO'
-                      AND ac.validita @> p.data
-               )
-             LIMIT 1;
-
-            -- Stessa finestra della selezione sopra: la riga BoM deve essere
-            -- valida alla data del documento a cui verra' agganciata.
-            SELECT ac.id, ac.componente_id INTO v_bom_id, v_comp_id
-              FROM vendite.preventivi_righe pr
-              JOIN vendite.preventivi p ON p.id = pr.preventivo_id
-              JOIN catalogo.articoli_componenti ac ON ac.prodotto_id = pr.articolo_id
-             WHERE pr.id = v_riga_id
-               AND ac.esposizione_in_fattura <> 'NASCOSTO'
-               AND ac.validita @> p.data
-             LIMIT 1;
-
-            INSERT INTO vendite.preventivi_righe_componenti
-                (riga_preventivo_id, articolo_componente_id, componente_id,
-                 coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
-            VALUES (v_riga_id, v_bom_id, v_comp_id, 1, 1, 10, 'VALORE_INVALIDO', (SELECT uom_id FROM catalogo.articoli WHERE id = v_comp_id));
-        END
-        $inner$
-        $$,
-        '%chk_prevrighe_comp_origine%',
-        '19) CHECK origine: valore non ammesso -> violazione constraint'
-    )
-END;
-
--- =========================================================
--- 20) guard pending: UPDATE campo struttura su PENDING -> raise
---     Skip se nessun componente in PENDING nel DB.
--- ⚠️ Rev. 2026-10-08 — solo componenti di preventivi in DRAFT: fuori bozza
---    dal 20261008-34 parla prima il lock (fascia _a05_), e il test proverebbe
---    il lock invece del guard pending.
--- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-             SELECT 1 FROM vendite.preventivi_righe_componenti prc
-               JOIN vendite.preventivi_righe pr ON pr.id = prc.riga_preventivo_id
-               JOIN vendite.preventivi p ON p.id = pr.preventivo_id
-               JOIN config.stati_doc_preventivi sp ON sp.id = p.stato_doc_preventivo_id
-              WHERE prc.stato_approvazione_prezzo =
-                    'PENDING'::config.stato_approvazione_prezzo
-                AND sp.codice_interno = 'DRAFT'
-         )
-    THEN skip('20) nessun componente in stato PENDING su un preventivo in DRAFT in questo DB')
-    ELSE throws_like(
-        $$
-        DO $inner$
-        DECLARE
-            v_comp_id vendite.preventivi_righe_componenti.id%TYPE;
-        BEGIN
-            SELECT prc.id INTO v_comp_id
-              FROM vendite.preventivi_righe_componenti prc
-              JOIN vendite.preventivi_righe pr ON pr.id = prc.riga_preventivo_id
-              JOIN vendite.preventivi p ON p.id = pr.preventivo_id
-              JOIN config.stati_doc_preventivi sp ON sp.id = p.stato_doc_preventivo_id
-             WHERE prc.stato_approvazione_prezzo =
-                   'PENDING'::config.stato_approvazione_prezzo
-               AND sp.codice_interno = 'DRAFT'
-             LIMIT 1;
-
-            UPDATE vendite.preventivi_righe_componenti
-               SET prezzo_unitario = prezzo_unitario + 1
-             WHERE id = v_comp_id;
-        END
-        $inner$
-        $$,
-        '%PENDING%',
-        '20) guard_pending: UPDATE prezzo_unitario su PENDING -> raise E_COMPONENTE_PREZZO_PENDENTE'
-    )
-END;
 
 SELECT * FROM finish();
 ROLLBACK;

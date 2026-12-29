@@ -116,7 +116,9 @@ RADICE = pathlib.Path(__file__).resolve().parent.parent / "db" / "pgtap"
 #   giro 5): stampa, file, eventi, risorse e versioni asseriscono il codice o il
 #   vincolo che rifiuta (dbops.fn_pgtap_codice_errore). Il 108 del giro 2 non era
 #   stato annotato qui.
-SOGLIA_THROWS_SENZA_DISCRIMINANTE = 93
+# 2026-12-29: 93 -> 90. db/pgtap/shop/test-canale-origine-immutable.sql riscritto
+#   coi builder: i tre rifiuti asseriscono E_CANALE_ORIGINE_IMMUTABILE.
+SOGLIA_THROWS_SENZA_DISCRIMINANTE = 90
 
 RX_BEGIN = re.compile(r"^\s*BEGIN\s*;", re.M)
 RX_SETC = re.compile(r"SET\s+CONSTRAINTS\s+ALL\s+IMMEDIATE", re.I)

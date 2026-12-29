@@ -24,13 +24,19 @@
 -- COME SONO SCRITTE LE ASSERZIONI. Non su un documento scelto a mano ma sulla
 -- POPOLAZIONE: «quanti violano la regola, su quanti esistono». Una fixture
 -- costruita apposta puo' confermare un ramo morto; un conteggio di violazioni
--- su tutti i documenti reali no. Dove la popolazione puo' essere vuota il test
--- fa SKIP esplicito e lo dice: un verde per assenza di soggetti e' un verde
--- che non ha misurato niente, e deve vedersi.
+-- su tutti i documenti reali no.
 --
--- Indice test (1..13):
+-- Rev 2026-12-29 (guida pgTAP, «Il mondo si costruisce»): la popolazione resta
+-- «tutti i documenti visibili», ma il file ci mette SEMPRE i suoi: un documento
+-- per ogni stato attivo di preventivo, ordine e DDT, dai builder e dai verbi veri
+-- (l'1b pretende che non ne manchi uno), piu' i casi col blocco. Prima, su un
+-- database da zero, 12 test su 13 erano un pass('SKIP …'): verdi senza soggetti.
+-- Ogni conteggio di violazioni dice anche che i soggetti ci sono.
+--
+-- Indice test (plan 14):
 --   1) Preflight: OGNI stato in fase CHIUSO dei SETTE domini che espongono
 --      il campo dichiara nessuna_azione_key (senza, il resto sarebbe vacuo)
+--   1b) La fixture copre ogni stato attivo dei tre documenti
 --   2) Preventivo: enabled dell'azione «annulla» == verdetto della fn pura,
 --      su TUTTA la popolazione (la UI non puo' divergere dal guard)
 --   3) Preventivo: quando e' spento, `reasons` riporta i motivi della fn pura
@@ -155,13 +161,125 @@ BEGIN;
 --   Brief: brief-db-pgtap-runner-rls-baseline §19.
 SET CONSTRAINTS ALL IMMEDIATE;
 
+-- Il fuso a ovest PRIMA del contesto: serve al preventivo SCADUTO, che nasce valido
+--   e scade quando il tempo passa (stesso ordine di vendite/test-preventivo-scadenza-v1).
+UPDATE config.parameters SET default_value = 'Etc/GMT+12' WHERE code = 'SYSTEM_FUSO_ORARIO';
+
 -- Contesto applicativo: questo test gira come gira l'applicazione (ruolo
 -- OPERATORE + RLS attiva), non come owner. Senza, con FORCE ROW LEVEL
 -- SECURITY disattivo l'owner salta la RLS e il test non la esercita mai.
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(13);
+SELECT plan(14);
+
+-- ============================================================
+-- Fixture: un documento per stato, e i casi col blocco.
+-- ============================================================
+CREATE TEMP TABLE _fix (doc text, caso text, id bigint, PRIMARY KEY (doc, caso));
+
+-- SCADUTO: valido fino a oggi nel fuso a ovest, emesso, poi il tempo passa e il verbo
+--   del job lo chiude.
+DO $scad$
+DECLARE v_id bigint;
+BEGIN
+    SELECT b.preventivo_id INTO STRICT v_id FROM dbops.fn_pgtap_crea_preventivo('capability scaduto', 'DRAFT') b;
+    UPDATE vendite.preventivi
+       SET validita_dal = script.fn_data_operativa() - 10, validita_al = script.fn_data_operativa()
+     WHERE id = v_id;
+    PERFORM dbops.fn_pgtap_crea_preventivo_con_righe('capability scaduto', 'EMESSO', p_preventivo_id => v_id);
+    INSERT INTO _fix VALUES ('preventivo', 'SCADUTO', v_id);
+END $scad$;
+UPDATE config.parameters SET default_value = 'Pacific/Kiritimati' WHERE code = 'SYSTEM_FUSO_ORARIO';
+DO $scad$ BEGIN PERFORM vendite.fn_chiudi_preventivi_scaduti(); END $scad$;
+
+INSERT INTO _fix
+SELECT 'preventivo', v.stato, b.preventivo_id
+  FROM (VALUES ('DRAFT'), ('EMESSO'), ('ACCETTATO'), ('RIFIUTATO'), ('ANNULLATO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_preventivo_con_righe('capability ' || v.stato, v.stato) b;
+
+-- EVASO: tutte le righe nell'ordine. BLOCCATO: due righe, una sola nell'ordine: resta
+--   ACCETTATO e «Annulla» e' spenta, perche' l'ordine e' vivo.
+DO $prev$
+DECLARE v_id bigint; v_riga bigint;
+BEGIN
+    SELECT b.preventivo_id INTO STRICT v_id
+      FROM dbops.fn_pgtap_crea_preventivo_con_righe('capability evaso', 'ACCETTATO') b;
+    PERFORM vendite.fn_push_preventivo_a_ordine(v_id);
+    INSERT INTO _fix VALUES ('preventivo', 'EVASO', v_id);
+
+    SELECT b.preventivo_id, b.preventivo_riga_id INTO STRICT v_id, v_riga
+      FROM dbops.fn_pgtap_crea_preventivo_con_righe('capability bloccato', 'DRAFT') b;
+    PERFORM dbops.fn_pgtap_crea_preventivo_con_righe('capability bloccato', 'ACCETTATO', p_preventivo_id => v_id);
+    PERFORM vendite.fn_push_preventivo_a_ordine(v_id, ARRAY[v_riga]);
+    INSERT INTO _fix VALUES ('preventivo', 'BLOCCATO', v_id);
+END $prev$;
+
+-- Gli ordini. Il DRAFT e' senza righe (test 9); DA_ANNULLARE e' il soggetto del 12.
+INSERT INTO _fix SELECT 'ordine', 'DRAFT', o.ordine_id FROM dbops.fn_pgtap_crea_ordine('capability DRAFT') o;
+INSERT INTO _fix
+SELECT 'ordine', v.caso, o.ordine_id
+  FROM (VALUES ('CONFERMATO', 'CONFERMATO'), ('ANNULLATO', 'ANNULLATO'), ('DA_ANNULLARE', 'DRAFT')) v(caso, stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_ordine_con_righe('capability ' || v.caso, v.stato) o;
+
+-- BLOCCATO: confermato, con una riga gia' emessa in commessa.
+DO $ord$
+DECLARE o record; v_commessa bigint;
+BEGIN
+    SELECT x.ordine_id, x.ordine_uid, x.ordine_riga_id, x.billing_account_id INTO STRICT o
+      FROM dbops.fn_pgtap_crea_ordine_con_righe('capability ordine bloccato', 'CONFERMATO') x;
+    SELECT c.commessa_id INTO STRICT v_commessa
+      FROM dbops.fn_pgtap_crea_commessa('capability ordine bloccato', NULL, o.billing_account_id) c;
+    PERFORM dbops.fn_pgtap_crea_commessa_attivita(v_commessa,
+        p_sorgente_codice => 'ORDINE_VENDITA', p_sorgente_chiave => o.ordine_uid::text,
+        p_sorgente_riga_id => o.ordine_riga_id, p_stato_emissione => 'EMESSA');
+    INSERT INTO _fix VALUES ('ordine', 'BLOCCATO', o.ordine_id);
+END $ord$;
+
+-- Le bolle, ciascuna col suo ordine: tutto consegnato fa l'ordine EVASO.
+INSERT INTO _fix
+SELECT 'ddt', v.stato, d.ddt_id
+  FROM (VALUES ('DRAFT'), ('EMESSO'), ('SPEDITO'), ('CONSEGNATO')) v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_ddt_da_ordine('capability ' || v.stato, v.stato, p_quantita => 10) d;
+INSERT INTO _fix
+SELECT 'ordine', 'EVASO', d.sorgente_id
+  FROM _fix f JOIN vendite.ddt d ON d.id = f.id
+ WHERE f.doc = 'ddt' AND f.caso = 'CONSEGNATO';
+
+-- L'annullo di una bolla passa dal verbo, che vuole confermati i suoi legami.
+CREATE FUNCTION pg_temp.annulla_bolla(p_caso text) RETURNS void LANGUAGE sql AS $f$
+    SELECT vendite.fn_annulla_ddt(f.id,
+               (SELECT count(*)::integer FROM vendite.fn_documento_legami('DDT_VENDITA', f.id)))
+      FROM _fix f WHERE f.doc = 'ddt' AND f.caso = p_caso
+$f$;
+SELECT dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, 'emetti_ddt');
+INSERT INTO _fix
+SELECT 'ddt', 'ANNULLATO', d.ddt_id
+  FROM dbops.fn_pgtap_crea_ddt_da_ordine('capability ANNULLATO', 'DRAFT', p_quantita => 10) d;
+SELECT pg_temp.annulla_bolla('ANNULLATO');
+
+-- RESO: la bolla consegnata e poi resa per intero.
+DO $reso$
+DECLARE v_ddt bigint;
+BEGIN
+    SELECT d.ddt_id INTO STRICT v_ddt
+      FROM dbops.fn_pgtap_crea_ddt_da_ordine('capability reso', 'CONSEGNATO', p_quantita => 10) d;
+    PERFORM dbops.fn_pgtap_crea_reso('capability reso', v_ddt, 10);
+    INSERT INTO _fix VALUES ('ddt', 'RESO', v_ddt);
+END $reso$;
+
+-- DUE_BOLLE: un ordine parzialmente evaso da due bolle in bozza (test 13).
+DO $due$
+DECLARE d record;
+BEGIN
+    SELECT x.ordine_id, x.ddt_id INTO STRICT d
+      FROM dbops.fn_pgtap_crea_ddt_da_ordine('capability due bolle', 'DRAFT', p_quantita => 10, p_qta_da_evadere => 4) x;
+    INSERT INTO _fix VALUES ('ordine', 'PARZIALMENTE_EVASO', d.ordine_id), ('ddt', 'BOLLA_1', d.ddt_id);
+    INSERT INTO _fix
+    SELECT 'ddt', 'BOLLA_2', x.ddt_id
+      FROM dbops.fn_pgtap_crea_ddt_da_ordine('capability due bolle', 'DRAFT',
+               p_ordine_id => d.ordine_id, p_qta_da_evadere => 3) x;
+END $due$;
 
 -- ============================================================
 -- 1) Preflight: il dato su cui poggia tutto il resto — scritto come
@@ -250,6 +368,20 @@ SELECT 'ddt', d.id,
   FROM vendite.ddt d
   JOIN config.stati_doc_ddt sdd ON sdd.id = d.stato_doc_ddt_id;
 
+-- ============================================================
+-- 1b) La fixture ha un documento, visibile all'operatore, in OGNI stato attivo.
+--     Uno stato nuovo senza il suo documento qui e' un rosso, non un ramo muto.
+-- ============================================================
+SELECT is(
+    (SELECT string_agg(v.doc || '.' || v.stato, ', ' ORDER BY v.doc, v.stato)
+       FROM (SELECT 'preventivo' AS doc, codice_interno::text AS stato FROM config.stati_doc_preventivi WHERE attivo
+             UNION ALL SELECT 'ordine', codice_interno::text FROM config.stati_doc_ordini WHERE attivo
+             UNION ALL SELECT 'ddt', codice_interno::text FROM config.stati_doc_ddt WHERE attivo) v
+      WHERE NOT EXISTS (SELECT 1 FROM _fix f JOIN _blob b ON b.doc = f.doc AND b.id = f.id
+                         WHERE f.doc = v.doc AND b.stato_cod = v.stato)),
+    NULL,
+    '1b) la fixture copre ogni stato attivo di preventivo, ordine e DDT');
+
 -- ------------------------------------------------------------
 -- Popolazioni dell'annullamento: il lato «capability» viene dal blob, il
 -- lato «guard» (fn_check_*_annullabile) e' una chiamata VIVA — e' l'altro
@@ -280,59 +412,51 @@ SELECT b.id,
 -- ============================================================
 -- 2) Preventivo: capability == guard, su tutta la popolazione.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_prev) = 0
-  THEN pass('2) SKIP: nessun preventivo con azione verso ANNULLATO (nulla da misurare)')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_prev
-      WHERE cap_enabled IS DISTINCT FROM (jsonb_array_length(motivi_fn) = 0)),
-    0,
-    format('2) preventivo: enabled == verdetto di fn_check_preventivo_annullabile su %s documenti',
-           (SELECT count(*) FROM _cap_prev)))
-END;
+-- Accesa almeno una volta, spenta almeno una volta, nessuna divergenza.
+SELECT is(
+    (SELECT format('%s|%s|%s', bool_or(cap_enabled), bool_or(NOT cap_enabled),
+                   count(*) FILTER (WHERE cap_enabled IS DISTINCT FROM (jsonb_array_length(motivi_fn) = 0)))
+       FROM _cap_prev),
+    't|t|0',
+    format('2) preventivo: enabled == verdetto di fn_check_preventivo_annullabile su %s documenti, accesi e spenti',
+           (SELECT count(*) FROM _cap_prev)));
 
 -- ============================================================
 -- 3) Preventivo: i motivi arrivano interi, e il singolare e' il primo.
 --    E' il contratto che il BB FE legge (reasons vince, altrimenti reason).
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_prev WHERE NOT cap_enabled) = 0
-  THEN pass('3) SKIP: nessun preventivo con annullamento bloccato (nulla da misurare)')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_prev
-      WHERE NOT cap_enabled
-        AND (cap_reasons IS DISTINCT FROM motivi_fn
-             OR cap_reason IS DISTINCT FROM (motivi_fn -> 0 ->> 'reason'))),
-    0,
+SELECT is(
+    (SELECT format('%s|%s', count(*) > 0,
+                   count(*) FILTER (WHERE cap_reasons IS DISTINCT FROM motivi_fn
+                                       OR cap_reason IS DISTINCT FROM (motivi_fn -> 0 ->> 'reason')))
+       FROM _cap_prev WHERE NOT cap_enabled),
+    't|0',
     format('3) preventivo: reasons == motivi della fn pura e reason == primo, su %s bloccati',
-           (SELECT count(*) FROM _cap_prev WHERE NOT cap_enabled)))
-END;
+           (SELECT count(*) FROM _cap_prev WHERE NOT cap_enabled)));
 
 -- ============================================================
 -- 4) Ordine: capability == guard.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_ord) = 0
-  THEN pass('4) SKIP: nessun ordine con azione verso ANNULLATO (nulla da misurare)')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_ord
-      WHERE cap_enabled IS DISTINCT FROM (jsonb_array_length(motivi_fn) = 0)),
-    0,
-    format('4) ordine: enabled == verdetto di fn_check_ordine_annullabile su %s documenti',
-           (SELECT count(*) FROM _cap_ord)))
-END;
+-- Accesa almeno una volta, spenta almeno una volta, nessuna divergenza.
+SELECT is(
+    (SELECT format('%s|%s|%s', bool_or(cap_enabled), bool_or(NOT cap_enabled),
+                   count(*) FILTER (WHERE cap_enabled IS DISTINCT FROM (jsonb_array_length(motivi_fn) = 0)))
+       FROM _cap_ord),
+    't|t|0',
+    format('4) ordine: enabled == verdetto di fn_check_ordine_annullabile su %s documenti, accesi e spenti',
+           (SELECT count(*) FROM _cap_ord)));
 
 -- ============================================================
 -- 5) Ordine: i motivi arrivano interi.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_ord WHERE NOT cap_enabled) = 0
-  THEN pass('5) SKIP: nessun ordine con annullamento bloccato (nulla da misurare)')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_ord
-      WHERE NOT cap_enabled
-        AND (cap_reasons IS DISTINCT FROM motivi_fn
-             OR cap_reason IS DISTINCT FROM (motivi_fn -> 0 ->> 'reason'))),
-    0,
+SELECT is(
+    (SELECT format('%s|%s', count(*) > 0,
+                   count(*) FILTER (WHERE cap_reasons IS DISTINCT FROM motivi_fn
+                                       OR cap_reason IS DISTINCT FROM (motivi_fn -> 0 ->> 'reason')))
+       FROM _cap_ord WHERE NOT cap_enabled),
+    't|0',
     format('5) ordine: reasons == motivi della fn pura e reason == primo, su %s bloccati',
-           (SELECT count(*) FROM _cap_ord WHERE NOT cap_enabled)))
-END;
+           (SELECT count(*) FROM _cap_ord WHERE NOT cap_enabled)));
 
 -- ------------------------------------------------------------
 -- La nota di stato: popolazione INTERA, nessun filtro.
@@ -382,32 +506,26 @@ SELECT b.doc, b.id, b.fase,
 --    Popolazione intera, null compreso: copre in un colpo «la nota arriva
 --    dove e' dichiarata» e «non compare dove non lo e'».
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_nota WHERE doc='ordine') = 0
-  THEN pass('6) SKIP: nessun ordine nella popolazione visibile')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_nota
-      WHERE doc='ordine' AND nota IS DISTINCT FROM nota_attesa),
-    0,
-    format('6) ordine: stato_info_key == meta dello stato su %s documenti (%s con la nota, %s senza — attesi)',
-           (SELECT count(*) FROM _cap_nota WHERE doc='ordine'),
-           (SELECT count(*) FROM _cap_nota WHERE doc='ordine' AND nota IS NOT NULL),
-           (SELECT count(*) FROM _cap_nota WHERE doc='ordine' AND nota IS NULL)))
-END;
+-- Con la nota e senza: tutti e due i versi hanno un soggetto.
+SELECT is(
+    (SELECT format('%s|%s|%s', bool_or(nota_attesa IS NOT NULL), bool_or(nota_attesa IS NULL),
+                   count(*) FILTER (WHERE nota IS DISTINCT FROM nota_attesa))
+       FROM _cap_nota WHERE doc = 'ordine'),
+    't|t|0',
+    format('6) ordine: stato_info_key == meta dello stato su %s documenti',
+           (SELECT count(*) FROM _cap_nota WHERE doc = 'ordine')));
 
 -- ============================================================
 -- 7) DDT: idem. E' la meta' del lavoro che il §6 del brief non nominava.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_nota WHERE doc='ddt') = 0
-  THEN pass('7) SKIP: nessun DDT nella popolazione visibile')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_nota
-      WHERE doc='ddt' AND nota IS DISTINCT FROM nota_attesa),
-    0,
-    format('7) ddt: stato_info_key == meta dello stato su %s documenti (%s con la nota, %s senza — attesi)',
-           (SELECT count(*) FROM _cap_nota WHERE doc='ddt'),
-           (SELECT count(*) FROM _cap_nota WHERE doc='ddt' AND nota IS NOT NULL),
-           (SELECT count(*) FROM _cap_nota WHERE doc='ddt' AND nota IS NULL)))
-END;
+-- Con la nota e senza: tutti e due i versi hanno un soggetto.
+SELECT is(
+    (SELECT format('%s|%s|%s', bool_or(nota_attesa IS NOT NULL), bool_or(nota_attesa IS NULL),
+                   count(*) FILTER (WHERE nota IS DISTINCT FROM nota_attesa))
+       FROM _cap_nota WHERE doc = 'ddt'),
+    't|t|0',
+    format('7) ddt: stato_info_key == meta dello stato su %s documenti',
+           (SELECT count(*) FROM _cap_nota WHERE doc = 'ddt')));
 
 -- ============================================================
 -- 8) 🔄 RIBALTATO il 2026-08-10 (2) — e va detto perche', invece di
@@ -431,18 +549,14 @@ END;
 --    perche' quei 5 sono una minoranza dentro una popolazione che
 --    tornerebbe a tornare.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_nota
-                   WHERE fase = 'CHIUSO' AND ha_azioni_vive AND nota_attesa IS NOT NULL) = 0
-  THEN pass('8) SKIP: nessun documento in fase CHIUSO con un''azione ancora abilitata (il ramo nuovo non ha soggetti)')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_nota
-      WHERE fase = 'CHIUSO' AND ha_azioni_vive AND nota_attesa IS NOT NULL
-        AND nota IS NULL),
-    0,
-    format('8) la nota compare ANCHE accanto a un''azione abilitata: %s documenti in fase CHIUSO con azioni vive, tutti con la nota',
+SELECT is(
+    (SELECT format('%s|%s', count(*) > 0, count(*) FILTER (WHERE nota IS NULL))
+       FROM _cap_nota
+      WHERE fase = 'CHIUSO' AND ha_azioni_vive AND nota_attesa IS NOT NULL),
+    't|0',
+    format('8) la nota compare ANCHE accanto a un''azione abilitata, su %s documenti in fase CHIUSO',
            (SELECT count(*) FROM _cap_nota
-             WHERE fase = 'CHIUSO' AND ha_azioni_vive AND nota_attesa IS NOT NULL)))
-END;
+             WHERE fase = 'CHIUSO' AND ha_azioni_vive AND nota_attesa IS NOT NULL)));
 
 -- ============================================================
 -- 9) Non-regressione: il motivo «documento vuoto» non e' stato mangiato
@@ -464,15 +578,13 @@ SELECT b.id,
    AND NOT EXISTS (SELECT 1 FROM vendite.ordini_righe r
                     WHERE r.ordine_id = b.id AND r.attivo IS TRUE);
 
-SELECT CASE WHEN (SELECT count(*) FROM _cap_vuoti) = 0
-  THEN pass('9) SKIP: nessun ordine vuoto con transizione requires_righe')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_vuoti
-      WHERE cap_enabled OR cap_reason IS DISTINCT FROM 'DOCUMENTO_SENZA_RIGHE'),
-    0,
+SELECT is(
+    (SELECT format('%s|%s', count(*) > 0,
+                   count(*) FILTER (WHERE cap_enabled OR cap_reason IS DISTINCT FROM 'DOCUMENTO_SENZA_RIGHE'))
+       FROM _cap_vuoti),
+    't|0',
     format('9) requires_righe sopravvive alla somma dei motivi, su %s ordini vuoti',
-           (SELECT count(*) FROM _cap_vuoti)))
-END;
+           (SELECT count(*) FROM _cap_vuoti)));
 
 -- ============================================================
 -- 10) Preventivo: copertura della nota sugli stati chiusi.
@@ -481,17 +593,14 @@ END;
 --     dato che mancava. Prima di allora questa asserzione non esisteva —
 --     ed era la sola cosa che avrebbe potuto trovarlo.
 -- ============================================================
-SELECT CASE WHEN (SELECT count(*) FROM _cap_nota WHERE doc='preventivo') = 0
-  THEN pass('10) SKIP: nessun preventivo nella popolazione visibile')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_nota
-      WHERE doc='preventivo' AND nota IS DISTINCT FROM nota_attesa),
-    0,
-    format('10) preventivo: stato_info_key == meta dello stato su %s documenti (%s con la nota, %s senza — attesi)',
-           (SELECT count(*) FROM _cap_nota WHERE doc='preventivo'),
-           (SELECT count(*) FROM _cap_nota WHERE doc='preventivo' AND nota IS NOT NULL),
-           (SELECT count(*) FROM _cap_nota WHERE doc='preventivo' AND nota IS NULL)))
-END;
+-- Con la nota e senza: tutti e due i versi hanno un soggetto.
+SELECT is(
+    (SELECT format('%s|%s|%s', bool_or(nota_attesa IS NOT NULL), bool_or(nota_attesa IS NULL),
+                   count(*) FILTER (WHERE nota IS DISTINCT FROM nota_attesa))
+       FROM _cap_nota WHERE doc = 'preventivo'),
+    't|t|0',
+    format('10) preventivo: stato_info_key == meta dello stato su %s documenti',
+           (SELECT count(*) FROM _cap_nota WHERE doc = 'preventivo')));
 
 -- ============================================================
 -- 11) Preventivo CHIUSO: il motivo non promette l'accettazione.
@@ -511,41 +620,24 @@ SELECT b.id, b.stato_cod AS stato,
   FROM _blob b
  WHERE b.doc = 'preventivo' AND b.fase = 'CHIUSO';
 
-SELECT CASE WHEN (SELECT count(*) FROM _cap_chiusi) = 0
-  THEN pass('11) SKIP: nessun preventivo in fase CHIUSO (ramo non esercitato da nessun soggetto)')
-  ELSE is(
-    (SELECT count(*)::int FROM _cap_chiusi
-      WHERE push_key   LIKE '%.non_accettato'
-         OR ordine_key LIKE '%.non_accettato'
-         OR push_key   IS NULL
-         OR ordine_key IS NULL),
-    0,
-    format('11) preventivo CHIUSO: nessuno dei %s documenti promette l''accettazione, e nessuno resta senza motivo',
-           (SELECT count(*) FROM _cap_chiusi)))
-END;
+SELECT is(
+    (SELECT format('%s|%s', count(DISTINCT stato) = (SELECT count(*) FROM _stati_chiusi WHERE dominio = 'preventivo'),
+                   count(*) FILTER (WHERE push_key   LIKE '%.non_accettato'
+                                       OR ordine_key LIKE '%.non_accettato'
+                                       OR push_key   IS NULL
+                                       OR ordine_key IS NULL))
+       FROM _cap_chiusi),
+    't|0',
+    format('11) preventivo CHIUSO: in ogni stato chiuso nessuno dei %s documenti promette l''accettazione, e nessuno resta senza motivo',
+           (SELECT count(*) FROM _cap_chiusi)));
 
 -- ============================================================
 -- 12) Ordine ANNULLATO: il motivo del push non promette la conferma.
---     ⚠️ IL SOGGETTO SI COSTRUISCE, e va spiegato perche' qui e'
---     legittimo mentre altrove e' una trappola. Misurato il 2026-08-10:
---     nel database NON esiste un solo ordine ANNULLATO, quindi il ramo
---     nuovo non ha nessun soggetto vivo — un'asserzione sulla
---     popolazione andrebbe in SKIP e non misurerebbe niente. Il ramo
---     non e' pero' morto: ANNULLATO e' raggiungibile, ed e' il cantiere
---     «vie d'uscita» che l'ha reso tale. Quindi il soggetto si porta
---     nello stato attraversando la transizione VERA della matrice
---     (DRAFT -> ANNULLATO, riga attiva), non con un INSERT diretto: e'
---     il percorso reale, e se un guard lo rifiuta il test lo dice
---     invece di aggirarlo. Tutto dentro la transazione che finisce in
---     ROLLBACK.
+--     Il soggetto e' un ordine in bozza della fixture, portato ad ANNULLATO dalla
+--     transizione VERA: se un guard la rifiuta, il test lo dice.
 -- ============================================================
 CREATE TEMP TABLE _ord_ann AS
-SELECT o.id FROM vendite.ordini o
-  JOIN config.stati_doc_ordini s ON s.id = o.stato_doc_ordine_id
- WHERE s.codice_interno = 'DRAFT'
-   AND jsonb_array_length(script.fn_check_ordine_annullabile(o.id)) = 0
- ORDER BY o.id
- LIMIT 1;
+SELECT id FROM _fix WHERE doc = 'ordine' AND caso = 'DA_ANNULLARE';
 
 -- ⭐ rev 2026-10-11 (brief-db-annullo-documento-con-legami, D-1/D-4): un ordine
 --   con legami (righe di preventivo, offerta d'origine, righe di commessa
@@ -563,15 +655,10 @@ BEGIN
   END LOOP;
 END $ord$;
 
-SELECT CASE WHEN (SELECT count(*) FROM _ord_ann) = 0
-  THEN pass('12) SKIP: nessun ordine DRAFT annullabile da cui costruire il soggetto')
-  ELSE is(
-    (SELECT c.blob->>'can_push_commessa_reason_key'
-       FROM _ord_ann x
-       CROSS JOIN LATERAL (SELECT script.fn_available_actions_ordine(x.id) AS blob) c),
+SELECT is(
+    (SELECT script.fn_available_actions_ordine(x.id) ->> 'can_push_commessa_reason_key' FROM _ord_ann x),
     'vendite.ordini.push_commessa_reason.annullato',
-    '12) ordine ANNULLATO: il motivo del push e'' annullato, non piu'' non_confermato')
-END;
+    '12) ordine ANNULLATO: il motivo del push e'' annullato, non piu'' non_confermato');
 
 -- ============================================================
 -- 13) Un DDT figlio ANNULLATO non blocca l'annullamento dell'ordine.
@@ -579,32 +666,18 @@ END;
 --     sull'ordine con `20260815-01`: un documento morto non deve tenere
 --     bloccato il padre per sempre e senza uscita.
 --
---     ⚠️ IL SOGGETTO SI COSTRUISCE, e si sceglie dalla MATRICE non dai
---     dati. Nel database di sviluppo non esiste un DDT figlio annullato —
---     ma e' una fotografia di dati di test, non un fatto sul dominio:
---     in esercizio annullare un DDT e' ordinario. Il DDT si porta quindi
---     ad ANNULLATO attraversando la transizione VERA, e va scelto fra
---     quelli il cui stato la ammette: il primo tentativo di scrivere
---     questa prova ha preso un DDT da uno stato non ammesso e il guard
---     `trgfn_ddt_guard_transizione` l'ha rifiutato — correttamente.
---
---     L'asserzione e' sul CONTEGGIO che cala, non sulla sparizione del
---     motivo: un ordine puo' avere piu' figli, e quelli vivi devono
---     continuare a bloccare. E' il filtro a essere esercitato.
+--     Il soggetto e' un ordine con DUE bolle vive: annullata la prima, la seconda
+--     continua a bloccare; annullata anche lei, l'ordine non ha piu' motivi. Si guarda
+--     il CONTEGGIO che cala, non la sola sparizione del motivo.
 -- ============================================================
-CREATE TEMP TABLE _ddt_ann AS
-SELECT o.id AS ordine_id, d.id AS ddt_id,
-       (script.fn_check_ordine_annullabile(o.id) -> 0 ->> 'dettaglio')::int AS bloccanti_prima
-  FROM vendite.ordini o
-  JOIN vendite.ddt d ON d.sorgente_uid = o.uid
-  JOIN config.stati_doc_ddt s ON s.id = d.stato_doc_ddt_id
- WHERE EXISTS (SELECT 1 FROM config.transizioni_stati_ddt t
-                 JOIN config.stati_doc_ddt sa ON sa.id = t.stato_a_id
-                WHERE t.stato_da_id = s.id
-                  AND sa.codice_interno = 'ANNULLATO'
-                  AND t.attivo)
- ORDER BY o.id, d.id
- LIMIT 1;
+CREATE TEMP TABLE _bloccanti (passo int, quanti int);
+CREATE FUNCTION pg_temp.bloccanti() RETURNS int LANGUAGE sql AS $f$
+    SELECT coalesce(sum((m ->> 'dettaglio')::int), 0)::int
+      FROM jsonb_array_elements(script.fn_check_ordine_annullabile(
+               (SELECT id FROM _fix WHERE doc = 'ordine' AND caso = 'PARZIALMENTE_EVASO'))) m
+     WHERE m ->> 'codice' = 'E_ORD_ANNULLA_CON_DDT'
+$f$;
+INSERT INTO _bloccanti SELECT 0, pg_temp.bloccanti();
 
 -- ⭐ rev 2026-10-11 (brief-db-annullo-documento-con-legami §3, D-8 di
 --   brief-db-ddt-righe-evase-dall-ordine): un DDT figlio di un ordine ne porta
@@ -612,28 +685,15 @@ SELECT o.id AS ordine_id, d.id AS ddt_id,
 --   transizione VERA passa dal verbo, dichiarando i legami letti da
 --   vendite.fn_documento_legami (D-4), come fa la finestra di conferma; l'annullo di una
 --   bolla emessa chiede l'azione emetti_ddt al verbo di stato.
-DO $ann$
-DECLARE v_ddt bigint;
-BEGIN
-  PERFORM dbops.fn_pgtap_concedi_azione(
-      NULLIF(current_setting('app.current_user_id', true), '')::integer, 'emetti_ddt');
-  FOR v_ddt IN SELECT ddt_id FROM _ddt_ann LOOP
-    PERFORM vendite.fn_annulla_ddt(
-        v_ddt,
-        (SELECT count(*)::integer FROM vendite.fn_documento_legami('DDT_VENDITA', v_ddt) l));
-  END LOOP;
-END $ann$;
+SELECT pg_temp.annulla_bolla('BOLLA_1');
+INSERT INTO _bloccanti SELECT 1, pg_temp.bloccanti();
+SELECT pg_temp.annulla_bolla('BOLLA_2');
+INSERT INTO _bloccanti SELECT 2, pg_temp.bloccanti();
 
-SELECT CASE WHEN (SELECT count(*) FROM _ddt_ann) = 0
-  THEN pass('13) SKIP: nessun DDT figlio in uno stato da cui la matrice ammette l''annullamento')
-  ELSE is(
-    (SELECT COALESCE((script.fn_check_ordine_annullabile(x.ordine_id) -> 0 ->> 'dettaglio')::int, 0)
-       FROM _ddt_ann x),
-    (SELECT bloccanti_prima - 1 FROM _ddt_ann),
-    format('13) il DDT annullato non blocca piu'': i DDT bloccanti scendono da %s a %s',
-           (SELECT bloccanti_prima FROM _ddt_ann),
-           (SELECT bloccanti_prima - 1 FROM _ddt_ann)))
-END;
+SELECT is(
+    (SELECT string_agg(quanti::text, ',' ORDER BY passo) FROM _bloccanti),
+    '2,1,0',
+    '13) il DDT annullato non blocca piu'': i bloccanti scendono da 2 a 1 a 0');
 
 SELECT * FROM finish();
 ROLLBACK;

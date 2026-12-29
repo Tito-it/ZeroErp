@@ -265,6 +265,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   pratiche si riprende (Tid, 2026-12-28; il perimetro emittente lato Python è chiuso), e viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
   (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
+- 📝 **I pgTAP si costruiscono i dati** (`work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`, Tid 2026-12-29): sedici test riscritti; restano 22 file
+  che su un database vuoto saltano 55 controlli, e qualche salto nascosto. A gruppi, riparte Tid quando vuole.
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
   leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.
 
@@ -323,7 +325,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`**: le assegnazioni esplicite `user_update = current_user`; i COMMENT storici delle viste ricreate dal blocco 2b
 - **L'unità catastale lasciata da un'istanza cancellata** [DB]
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
-- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`**: D7, i rossi noti dei pgTAP, i test da rileggere, i 37 che su un database vuoto saltano, due cancelli; D9, il guard per-figlia e la fase dei trigger; D11, due registri senza un verso e sette `W_` senza messaggio
+- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`**: D7, i rossi noti dei pgTAP, i test da rileggere, due cancelli; D9, il guard per-figlia e la fase dei trigger; D11, due registri senza un verso e sette `W_` senza messaggio
 - **Residui di `work-done/2026/piano-be-fe-magazzino-lotto-3.md`**: la vista della merce in viaggio; la merce presso terzi
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`**: i due ripieghi del BE dopo la Q27; la prova a video del ritiro e del pannello; il pulsante «Registra» acceso su un seriale che l'operatore non vede
 - **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE]
