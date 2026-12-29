@@ -21,7 +21,7 @@ Lezioni, indicatori, scorecard e «che cosa non è un difetto» continuano in
 | 1-bis | ✅ Tid, team DB, team BE | Il cancello B-7: `20261210-55` applicato, `E_MAG_USCITA_NON_VALIDA` nelle policy e nei ripieghi del BE, cancello verde in CI (letto il 26-12) | `backend/apps/core/services/` | — |
 | 2 | ✅ sessione DB · Tid | L'indice ridondante `ix_vendite_preventivi_righe_preventivo_id`: lo copre `uq_preventivi_righe_riga_nr`, nato con `20261208-08`. Lo toglie `20261228-12` (2026-12-29), applicato da Tid lo stesso giorno: la vista è a zero su dbdev e sullo scratch. Toglie anche `ix_prevrighe_preventivo`, il nome che lo stesso indice ha su un database costruito da zero | `dbops.vw_indici_ridondanti_prefisso` | — |
 | 3 | ➡️ registro | D7: i rossi noti della CI (12 misurati il 26-12), uno per uno | §3 D7 | — |
-| 4 | ✅ Tid | D7: i test legati a dati di macchina si riscrivono (2026-12-29; quelli che restano sono nel registro). Il ramo «ultimo SUPER_ADMIN» non è più una domanda: è raggiungibile dal 2026-09-25 e i pgTAP lo provano | §3 D7 | — |
+| 4 | ✅ Tid | D7: i test legati a dati di macchina si riscrivono (2026-12-29; quelli che restano sono in [brief-db-pgtap-i-dati-si-costruiscono](../../work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md)). Il ramo «ultimo SUPER_ADMIN» non è più una domanda: è raggiungibile dal 2026-09-25 e i pgTAP lo provano | §3 D7 | — |
 | 5 | ➡️ registro, Tid | D31: le sorgenti di orario e consumo (le domande le prepara il team DB) | §3 D31 | le sorgenti |
 
 Decisioni aperte di Tid: riga 5, nel registro dei residui.

@@ -18,6 +18,36 @@
 
 ## Le voci chiuse
 
+- **2026-12-29, i test verdi che su un database vuoto saltano** (dai residui di
+  `work-done/2026/migliorie-generali-da-test-valutazione.md`): la voce passa al brief `work-in-progress/brief-db-pgtap-i-dati-si-costruiscono.md`, che ha
+  l'elenco e il metodo. Il testo com'era:
+  - **D7, i test verdi che su un database vuoto saltano**: 22 file, 55 asserzioni, misurati il 2026-12-29 sullo
+    scratch senza dati (erano 37 e 128: quindici riscritti lo stesso giorno). Cercano clienti, commesse, fatture o
+    righe invece di costruirli: 19 risultano verdi senza aver provato quei casi, 3 sono già fra i rossi noti della
+    CI. Si riscrivono coi builder (regola di Tid del 2026-12-29, guida
+    `docs/it/guide/pgtap-come-si-scrive-un-test.md`), a partire da chi salta tutto o quasi. ⚠️ Riscrivendoli si
+    asserisce il codice: un «P0001» è verde anche per un permesso negato, non solo per la regola del test. Team DB.
+    Fra parentesi, le asserzioni saltate sul totale:
+    `anagrafiche/test-emittente-denominazione-da-soggetto-v1` (1/14), `anagrafiche/test-emittenti-fiscali` (5/15),
+    `anagrafiche/test-sync-auth-user-is-active-multi-role` (7/11),
+    `config/test-fn-get-parameter-full-categoria-cliente-v1` (2/10), `pratiche/test-coda-esclude-pratiche-terminali`
+    (2/5), `pratiche/test-lista-pratiche-contesto` (1/8), `script/test-componenti-helpers-v1` (3/12),
+    `script/test-fn-audit-summary` (1/7), `script/test-fn-get-uo-id-for-user` (2/7),
+    `script/test-guard-emittente-senza-utente` (1/10),
+    `vendite/offerte_commerciali/test_offerte_eccezioni_qta_from_operativa` (1/13),
+    `vendite/test-af-emit-batch-marchio-v1` (6/8), `vendite/test-colonne-lineage-liste-v1` (1/47),
+    `vendite/test-documento-lineage-seminata-v1` (1/22), `vendite/test-documento-lineage-v1` (3/48),
+    `vendite/test-fn-contratto-righe-preview-nuovi-campi-v1` (6/8),
+    `vendite/test-fn-init-componenti-jsonb-override-v1` (2/5), `vendite/test-guard-esclusione-figlio-bundle-v1`
+    (3/5), `vendite/test-indirizzi-documenti-simmetria-v1` (2/14), `vendite/test-offerta-righe-espanse` (1/10),
+    `vendite/test-ponte-riconsegna-copre-riga-v1` (1/2), `vendite/test-registro-documento-previsto-v1` (3/11).
+    ⚠️ In più, i **salti nascosti**: un `pass('SKIP …')` o un `CASE … THEN true` non passa da `skip()` e `pg_prove`
+    lo conta come provato. Misurati lo stesso giorno (il più
+    grave, `script/test-capability-motivi-e-nessuna-azione-v1`, 12/13, è riscritto): `script/test-capability-annulla-aspetto-e-stato-leggibile-v1` (4/10, già fra i rossi noti),
+    `anagrafiche/test-stradario-riclassificazione-unico` (1/13). Letti nel codice, da guardare:
+    `anagrafiche/test-simula-subentro` e `script/test-componenti-helpers-v1`. La ricerca è per testo: può non averli
+    trovati tutti;
+
 - **2026-12-29, i test legati a dati di macchina** (dai residui di
   `work-done/2026/migliorie-generali-da-test-valutazione.md`). Decisa da Tid: un test si costruisce sempre i suoi dati, e
   la regola è nella guida dei pgTAP. I file che ancora saltano su un database vuoto hanno la loro voce nel registro. Il

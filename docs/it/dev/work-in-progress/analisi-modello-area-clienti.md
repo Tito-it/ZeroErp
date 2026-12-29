@@ -1,10 +1,14 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
 **Riparte: Tid, col collaudo a video (riga 1).** Il modello degli accessi è deciso e costruito su DB, backend e
 frontend: nessun team ha un giro aperto. Il **negozio** non sta più qui: ha la sua analisi,
 [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md).
+
+⭐ **2026-12-29** (sessione DB, su decisione di Tid): `sviluppo-multi-face-da-completare` è archiviato. Le sue voci ancora aperte
+sui clienti passano qui, al §11: le fatture nell'area clienti e i residui degli accessi. Il portale fornitore passa
+all'[analisi degli acquisti](analisi-simmetria-acquisti-vendite.md) §11-bis.
 
 ⭐ **2026-12-27, lo scorporo** (sessione DB, su decisione di Tid): il §10, il negozio, è uscito in
 [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md). Qui restano gli accessi e la seconda metà di D-M6. Le righe
@@ -27,10 +31,12 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
 | 4 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
-| 5 | chi chiude | Archiviazione in `work-done/` | — | 1 … 4 |
+| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF. Non iniziato | §11.1 | il via di Tid; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
+| 6 | team BE/FE, sessione DB | I residui degli accessi | §11.2 | ciascuno il suo momento |
+| 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
-**Decisioni aperte di Tid:** la seconda metà di D-M6 (§7).
-**Da committare:** lo scorporo del 2026-12-27: questa pagina, `analisi-negozio-area-clienti.md` e i documenti
+**Decisioni aperte di Tid:** la seconda metà di D-M6 (§7); le domande del §11.3, nessuna bloccante.
+**Da committare:** il passaggio del 2026-12-29 (§11, l'archiviazione e i rimandi corretti); lo scorporo del 2026-12-27: questa pagina, `analisi-negozio-area-clienti.md` e i documenti
 che vi rimandano (l'elenco nella sua testata).
 
 ## 0. Il piano da percorrere
@@ -65,8 +71,9 @@ che vi rimandano (l'elenco nella sua testata).
 >
 > - [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md): il negozio dentro l'area clienti, scorporato da qui il
 >   2026-12-27. Tiene D-N1 … D-N6, i problemi S-1 … S-8 e i lotti;
-> - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): le API di dominio e la RLS del
->   fornitore restano lì; il suo §3.6 (la registrazione da sé) rimanda qui per il modello;
+> - [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md): archiviato il 2026-12-29. Le voci
+>   aperte sui clienti sono al §11; il fornitore è nell'[analisi degli acquisti](analisi-simmetria-acquisti-vendite.md)
+>   §11-bis;
 > - [piano-autenticazione-provider-esterni-oauth](piano-autenticazione-provider-esterni-oauth.md): l'accesso con
 >   Google, Microsoft, Apple. D-M9 ne chiude Q-8 e Q-9; ciò che D-M9 non dice è la sua Q-8-bis. La regola «mai
 >   collegare un provider per sola email» (§B.5.2) vale anche qui;
@@ -341,6 +348,42 @@ metà di D-M6 (§7). Niente è stato riscritto: il testo è lo stesso, coi numer
 | §10.5 Il primo lotto, e le guide verificate | §6 e §8 |
 
 Com'era la sezione prima dello scorporo: la storia di questo file (`git log`).
+
+## 11. Passato qui da «multi-face, da completare» — 2026-12-29
+
+Le voci ancora aperte di [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md),
+archiviato lo stesso giorno, rilette sul codice. Il negozio e «I miei ordini» stanno nel
+[brief del negozio](brief-negozio-area-clienti.md), le scadenze nel
+[brief degli incassi](brief-incassi-riconciliazione-rate-promemoria.md) §3.3.
+
+### 11.1 Le fatture nell'area clienti
+
+Il cliente vede le sue fatture: elenco, dettaglio, PDF. Il database le filtra già per la veste `CLIENTE` (policy
+`rls_fatture_ba_ownership` e quelle delle tabelle figlie): il backend non riscrive il filtro.
+
+- [ ] BE: elenco e dettaglio sotto `PortaleAPIView`
+- [ ] BE: il PDF. Da decidere se si riusa la ristampa fedele dell'operatore sotto la base del portale, o una rotta sua
+- [ ] FE: le pagine, nel layout dell'area clienti che nasce col negozio
+- [ ] La prova completa: un cliente che chiede i dati di un altro riceve **zero righe**, non un 403. Si scrive con la
+  prima rotta dell'area clienti che legge dati, anche se è del negozio
+
+Conviene farle insieme alle scadenze: sono la stessa pagina per chi guarda che cosa deve pagare.
+
+### 11.2 I residui degli accessi
+
+| # | Che cosa | Chi | Quando |
+| --- | --- | --- | --- |
+| A-1 | L'email «password modificata» (`CAMBIO_PASSWORD_CONFERMA`) parte dal recupero password, non dal cambio fatto dal profilo | BE | col primo lavoro sugli accessi |
+| A-2 | `dbops.sessioni_utente`: la riga del login normale non dice con quale veste si è entrati. Il cambio di veste scrive già le due vesti in `dettaglio` | BE | come sopra |
+| A-3 | Il pannello degli accessi web si apre dalle schede di cliente e fornitore: manca nel menu di riga delle due liste | FE | come sopra |
+| A-4 | Le risposte che portano documenti del cliente non devono restare nella cache del browser: la regola va scritta per le rotte dell'area clienti | BE | con la prima rotta (§11.1) |
+| A-5 | Le guide d'uso dell'area clienti e del portale fornitore | chi costruisce | con le rispettive pagine |
+
+### 11.3 Le domande senza decisione
+
+Nessuna blocca il lavoro di oggi: l'area clienti in più lingue; l'accesso dei programmi esterni (veste `API_CLIENT`); le
+notifiche dentro l'applicazione per il cliente; il legame fra la veste e il contatto in anagrafica. Che cosa vede
+l'agente è dell'[analisi dell'agente](analisi-ruolo-agente.md).
 
 
 

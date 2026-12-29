@@ -138,7 +138,7 @@ B-7 e questo brief. I lotti A … H, il giro BE/FE e
 >
 > * [analisi-email-documenti-stampati](analisi-email-documenti-stampati.md): è la madre. Resta aperta per i giri BE,
 >   FE e il collaudo; il dettaglio del giro DB sta qui e l'analisi rimanda.
-> * [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md), riga di `config.email_allegato` nella
+> * [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md), riga di `config.email_allegato` nella
 >   tabella del debito RLS: «il perimetro lì è l'ambito, non l'emittente». Questo giro non lo cambia: l'allegato resta
 >   sotto la policy dei padri (§2.5). Nessuna sovrapposizione.
 > * [valutazione-modello-di-dominio-db](../../work-in-progress/valutazione-modello-di-dominio-db.md): nomina `email_log` ed `email_outbox`

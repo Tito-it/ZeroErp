@@ -62,7 +62,7 @@ brief madre non è chiuso. È una bozza, …»: il brief madre è chiuso.
 > passano a `work-done/2026/`.
 > **Brief vicini verificati:** [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md): tiene D-M6 (il negozio)
 > e la riscrittura della guida multi-face. Queste voci restano lì e qui hanno solo un rimando (§3).
-> [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md): il §3.6 è chiuso (l'azienda del cliente
+> [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): il §3.6 è chiuso (l'azienda del cliente
 > iscritto da sé, Tid 2026-11-28), e nessuna delle voci qui sotto ci entra.
 > [clienti-temi-aperti](../../work-in-progress/clienti-temi-aperti.md): non nomina accessi, builder o le liste dell'area Accessi.
 > Nessun altro brief aperto nomina gli oggetti di questo.

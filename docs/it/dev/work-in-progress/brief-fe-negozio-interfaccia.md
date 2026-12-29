@@ -36,8 +36,9 @@ a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il
 >   che l'interfaccia fa al DB e al BE, le decisioni sul frontend. Aperto come brief a parte su richiesta di Tid;
 > - [analisi-modello-area-clienti](analisi-modello-area-clienti.md): gli accessi. Di lì vengono M-2 (il documento
 >   scelto all'ordine) e M-3 (una porta sola), che l'interfaccia applica;
-> - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): le API di dominio del portale. Le
->   rotte del §5.2 sono le prime;
+> - [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md): archiviato il 2026-12-29. Le
+>   rotte del §5.2 sono le prime API di dominio del portale; le fatture del cliente vengono dopo
+>   ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1);
 > - [layout-menu-navigazione](frontend/layout-menu-navigazione.md): il layout dell'operatore. Non parla dell'area
 >   clienti.
 >

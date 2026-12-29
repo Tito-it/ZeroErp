@@ -26,17 +26,20 @@
 --   17) fn_contratto_riga_componenti_init: p_emittente_sr_id NULL -> raise
 --   18) fn_contratto_riga_componenti_init: riga inesistente -> raise
 --   19) fn_contratto_riga_componenti_init: articolo non composito -> 0
---   20) fn_contratto_riga_componenti_init: quantita NULL -> 0 (riga a consumo, fonte non-FISSA)
+--   20) Kit senza quantita: la riga non si scrive, con la fonte FISSA e con la MANUALE
 --   21) fn_contratto_riga_componenti_init: idempotenza -> 0 alla seconda chiamata
---   22) CASCADE DELETE: struttura FK CASCADE verificata da constraint DDL
+--   22) CASCADE DELETE: eliminare la riga elimina i componenti
 --   23) chk_contrighe_comp_origine: valore non ammesso -> errore CHECK
 --   24) Trigger guard_pending registrato su contratti_righe_componenti
 --   25) Guard pending: UPDATE struttura su PENDING -> raise
---   26) Invariante post-fix: righe FISSA con qta_operativa NOT NULL hanno quantita NOT NULL
+--   26) Riga FISSA con la sola qta_operativa: la quantita la scrive il trigger
 --   27) trgfn_qta_from_operativa: short-circuit limitato a UPDATE (fix INSERT FISSA)
 --   28) fn_contratto_riga_componenti_init: guard ESCLUSIONE composito -> 0,
 --       nessun componente, riga padre conserva prezzo_unitario NULL
---       [skip se nessuna riga composito+ESCLUSIONE con quantita NOT NULL]
+--       [skip dichiarato: il modello non ammette piu' il caso]
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»).
+--   Restano strutturali 1-15, 24 e 27. I rifiuti asseriscono il codice o il vincolo.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -56,6 +59,71 @@ SET CONSTRAINTS ALL IMMEDIATE;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(37);
+
+-- =========================================================
+-- Fixture: un documento in bozza e una riga per caso, di quantita' 3.
+--   INIT      un kit che il test inizializza;
+--   CASCADE   un kit inizializzato e poi cancellato;
+--   VUOTA     un kit senza componenti, per provare l'INSERT diretto;
+--   SENZA_QTA un kit la cui riga non nasce (test 20): resta senza riga;
+--   SEMPLICE  un articolo che non e' un kit.
+-- Un kit per riga, con la stessa distinta: un componente obbligatorio (coefficiente 1) e
+-- uno facoltativo (coefficiente 2).
+-- =========================================================
+CREATE TEMP TABLE _m AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('kit componenti');
+
+CREATE TEMP TABLE _cmp AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-CNT-KC-O', false) AS obb,
+       dbops.fn_pgtap_crea_articolo('PGT-CNT-KC-F', false) AS fac;
+
+CREATE TEMP TABLE _r AS
+SELECT v.caso, NULL::bigint AS riga_id,
+       dbops.fn_pgtap_crea_articolo('PGT-CNT-' || v.caso, false,
+           p_is_composito => v.caso <> 'SEMPLICE') AS articolo_id
+  FROM (VALUES ('INIT'), ('CASCADE'), ('VUOTA'), ('SENZA_QTA'), ('SEMPLICE')) AS v(caso);
+
+INSERT INTO catalogo.articoli_componenti
+    (prodotto_id, componente_id, coeff_qta, valido_dal, esposizione_in_fattura, obbligatorio)
+SELECT r.articolo_id, x.cmp, x.coeff, script.fn_data_operativa() - 30, 'DESCRITTIVO', x.obbl
+  FROM _r r, _cmp c,
+       LATERAL (VALUES (c.obb, 1, true), (c.fac, 2, false)) AS x(cmp, coeff, obbl)
+ WHERE r.caso <> 'SEMPLICE';
+
+DO $righe$
+DECLARE
+    r         record;
+    v_testata bigint;
+    v_riga    bigint;
+BEGIN
+    SELECT d.contratto_id INTO STRICT v_testata FROM _m m, dbops.fn_pgtap_crea_contratto('kit componenti', 'DRAFT', m.billing_account_id) d;
+    FOR r IN SELECT * FROM _r WHERE caso <> 'SENZA_QTA' ORDER BY caso LOOP
+        INSERT INTO vendite.contratti_righe
+            (contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, tipo_erogazione,
+             fonte_quantita_attesa, quantita, qta_operativa, uom_operativa_id)
+        SELECT v_testata, a.id, 'AGGIUNTA', 1, 'UNA_TANTUM', 'FISSA', 3, 3, a.uom_id
+          FROM catalogo.articoli a
+         WHERE a.id = r.articolo_id
+        RETURNING id INTO v_riga;
+        UPDATE _r SET riga_id = v_riga WHERE caso = r.caso;
+    END LOOP;
+END
+$righe$;
+
+-- L'inizializzazione coi prezzi dati a mano: il listino non e' il soggetto del file.
+CREATE FUNCTION pg_temp.init(p_caso text) RETURNS integer LANGUAGE sql AS $f$
+    SELECT vendite.fn_contratto_riga_componenti_init(
+               (SELECT riga_id FROM _r WHERE caso = p_caso),
+               (SELECT emittente_soggetto_ruolo_id FROM _m),
+               script.fn_data_operativa(),
+               (SELECT jsonb_build_object(obb::text, 10, fac::text, 20) FROM _cmp))
+$f$;
+-- I componenti di una riga: quanti, e le quantita' in ordine.
+CREATE FUNCTION pg_temp.componenti(p_caso text) RETURNS text LANGUAGE sql AS $f$
+    SELECT count(*) || '|' || coalesce(string_agg(trim_scale(x.quantita)::text, ',' ORDER BY x.quantita), '-')
+      FROM vendite.contratti_righe_componenti x
+     WHERE x.riga_contratto_id = (SELECT riga_id FROM _r WHERE caso = p_caso)
+$f$;
 
 -- =========================================================
 -- 1) Tabella esiste
@@ -261,95 +329,80 @@ SELECT throws_like(
 -- =========================================================
 -- 19) fn_contratto_riga_componenti_init: articolo non composito -> 0
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.contratti_righe cr
-          JOIN catalogo.articoli a ON a.id = cr.articolo_id
-         WHERE NOT COALESCE(a.is_composito, FALSE)
-         LIMIT 1
-    )
-    THEN skip('19) nessuna riga contratto con articolo non composito disponibile')
-    ELSE is(
-        (SELECT vendite.fn_contratto_riga_componenti_init(
-            (SELECT cr.id FROM vendite.contratti_righe cr
-               JOIN catalogo.articoli a ON a.id = cr.articolo_id
-              WHERE NOT COALESCE(a.is_composito, FALSE)
-              LIMIT 1),
-            1,
-            script.fn_data_operativa()
-        )),
-        0,
-        '19) fn_contratto_riga_componenti_init: articolo non composito -> RETURN 0'
-    )
-END;
+SELECT is(
+    pg_temp.init('SEMPLICE') || '/' || pg_temp.componenti('SEMPLICE'),
+    '0/0|-',
+    '19) fn_contratto_riga_componenti_init: articolo non composito -> 0, nessun componente'
+);
 
 -- =========================================================
--- 20) fn_contratto_riga_componenti_init: quantita NULL -> 0 (riga a consumo)
+-- 20) Un kit senza quantita' sulla riga non si scrive
+--     L'init esce con 0 se la quantita' manca, ma dal modello quel caso non arriva piu':
+--     la fonte FISSA pretende la quantita', e un kit non ammette altre fonti. Il ramo resta
+--     come difesa; qui si prova che la riga non nasce.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.contratti_righe
-         WHERE quantita IS NULL
-         LIMIT 1
-    )
-    THEN skip('20) nessuna riga contratto con quantita NULL disponibile')
-    ELSE is(
-        (SELECT vendite.fn_contratto_riga_componenti_init(
-            (SELECT id FROM vendite.contratti_righe WHERE quantita IS NULL LIMIT 1),
-            1,
-            script.fn_data_operativa()
-        )),
-        0,
-        '20) fn_contratto_riga_componenti_init: quantita NULL -> RETURN 0 (riga a consumo)'
-    )
-END;
+SELECT is(
+    (SELECT string_agg(coalesce(dbops.fn_pgtap_codice_errore(format(
+                $q$ INSERT INTO vendite.contratti_righe
+                        (contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, tipo_erogazione,
+                         fonte_quantita_attesa, uom_operativa_id)
+                    SELECT cr.contratto_id, a.id, 'AGGIUNTA', 1, 'UNA_TANTUM', %L, a.uom_id
+                      FROM vendite.contratti_righe cr, catalogo.articoli a
+                     WHERE cr.id = %s AND a.id = %L $q$,
+                v.fonte,
+                (SELECT riga_id FROM _r WHERE caso = 'SEMPLICE'),
+                (SELECT articolo_id FROM _r WHERE caso = 'SENZA_QTA'))), 'passa'), ' | ' ORDER BY v.fonte)
+       FROM (VALUES ('FISSA'), ('MANUALE')) v(fonte)),
+    'E_QTA_MISSING | E_RIGA_EROGAZIONE_FUORI_PERIMETRO',
+    '20) kit senza quantita'': rifiutato con la fonte FISSA e con la MANUALE'
+);
 
 -- =========================================================
--- 21) Idempotenza: seconda chiamata su riga gia' inizializzata -> 0
+-- 21) Idempotenza: la prima chiamata scrive i componenti, la seconda niente
+--     Quantita' = coefficiente x quantita' della riga: 1 x 3 e 2 x 3.
+--     ⚠️ Tre istruzioni: la funzione scrive, e chi legge sta in un'altra.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.contratti_righe_componenti LIMIT 1
-    )
-    THEN skip('21) nessun componente presente per test idempotenza')
-    ELSE is(
-        (SELECT vendite.fn_contratto_riga_componenti_init(
-            (SELECT riga_contratto_id FROM vendite.contratti_righe_componenti LIMIT 1),
-            1,
-            script.fn_data_operativa()
-        )),
-        0,
-        '21) fn_contratto_riga_componenti_init: idempotenza -> 0 alla seconda chiamata'
-    )
-END;
+CREATE TEMP TABLE _giri (giro int, scritti int);
+INSERT INTO _giri SELECT 1, pg_temp.init('INIT');
+INSERT INTO _giri SELECT 2, pg_temp.init('INIT');
+
+SELECT is(
+    (SELECT string_agg(scritti::text, ',' ORDER BY giro) FROM _giri) || '/' || pg_temp.componenti('INIT'),
+    '2,0/2|3,6',
+    '21) fn_contratto_riga_componenti_init: due componenti alla prima chiamata, 0 alla seconda'
+);
 
 -- =========================================================
--- 22) CASCADE DELETE verificata da constraint DDL
+-- 22) CASCADE DELETE: tolta la riga, se ne vanno i suoi componenti
+--     (anche l'obbligatorio, che da solo non si cancella)
 -- =========================================================
-SELECT pass('22) CASCADE DELETE: struttura FK CASCADE verificata da constraint DDL');
+CREATE TEMP TABLE _cascade AS
+SELECT pg_temp.init('CASCADE') AS scritti;
+DELETE FROM vendite.contratti_righe WHERE id = (SELECT riga_id FROM _r WHERE caso = 'CASCADE');
+
+SELECT is(
+    (SELECT scritti::text FROM _cascade) || '/' || pg_temp.componenti('CASCADE'),
+    '2/0|-',
+    '22) CASCADE DELETE: cancellata la riga, i suoi due componenti non ci sono piu'''
+);
 
 -- =========================================================
--- 23) CHECK origine_prezzo: valore non ammesso -> errore
+-- 23) CHECK origine_prezzo: valore non ammesso -> lo ferma il CHECK
+--     La distinta e' quella della riga: il guard BoM, che parla prima, lascia passare.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.contratti_righe LIMIT 1
-    )
-    THEN skip('23) nessuna riga contratto disponibile per test CHECK origine')
-    ELSE throws_like(
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
         $q$ INSERT INTO vendite.contratti_righe_componenti (
                 riga_contratto_id, articolo_componente_id, componente_id,
-                coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id
-            ) VALUES (
-                (SELECT id FROM vendite.contratti_righe LIMIT 1),
-                (SELECT id FROM catalogo.articoli_componenti LIMIT 1),
-                (SELECT componente_id FROM catalogo.articoli_componenti LIMIT 1),
-                1, 1, 1, 'VALORE_NON_VALIDO', (SELECT a.uom_id FROM catalogo.articoli a WHERE a.id = (SELECT componente_id FROM catalogo.articoli_componenti LIMIT 1))
-            ) $q$,
-        '%',
-        '23) INSERT con origine_prezzo non valido bloccato (CHECK o guard BoM)'
-    )
-END;
+                coeff_qta_snapshot, quantita, prezzo_unitario, origine_prezzo, uom_operativa_id)
+            SELECT %s, ac.id, ac.componente_id, 1, 1, 1, 'VALORE_NON_VALIDO', a.uom_id
+              FROM catalogo.articoli_componenti ac
+              JOIN catalogo.articoli a ON a.id = ac.componente_id
+             WHERE ac.prodotto_id = %L AND ac.obbligatorio $q$, r.riga_id, r.articolo_id)),
+    'chk_contrighe_comp_origine',
+    '23) origine_prezzo non ammessa: la ferma chk_contrighe_comp_origine'
+)
+  FROM _r r WHERE r.caso = 'VUOTA';
 
 -- =========================================================
 -- 24) Trigger guard_pending registrato su contratti_righe_componenti
@@ -361,51 +414,48 @@ SELECT has_trigger(
 );
 
 -- =========================================================
--- 25) Guard pending: UPDATE struttura su PENDING -> raise
+-- 25) Guard pending: il prezzo di un componente in attesa non si cambia
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.contratti_righe_componenti
-         WHERE stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-         LIMIT 1
-    )
-    THEN skip('25) nessun componente PENDING disponibile per test guard L3')
-    ELSE throws_like(
-        $q$
-        UPDATE vendite.contratti_righe_componenti
-           SET prezzo_unitario = prezzo_unitario + 0.01
-         WHERE stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-           AND id = (SELECT id FROM vendite.contratti_righe_componenti
-                      WHERE stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-                      LIMIT 1)
-        $q$,
-        '%',
-        '25) guard_pending blocca UPDATE struttura su componente PENDING'
-    )
-END;
+UPDATE vendite.contratti_righe_componenti
+   SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
+ WHERE riga_contratto_id = (SELECT riga_id FROM _r WHERE caso = 'INIT')
+   AND componente_id = (SELECT fac FROM _cmp);
+
+SELECT is(
+    dbops.fn_pgtap_codice_errore(format(
+        'UPDATE vendite.contratti_righe_componenti SET prezzo_unitario = prezzo_unitario + 1 WHERE id = %s',
+        (SELECT x.id FROM vendite.contratti_righe_componenti x
+          WHERE x.riga_contratto_id = (SELECT riga_id FROM _r WHERE caso = 'INIT')
+            AND x.stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo))),
+    'E_COMPONENTE_PREZZO_PENDENTE',
+    '25) componente in attesa: il cambio di prezzo e'' rifiutato (E_COMPONENTE_PREZZO_PENDENTE)'
+);
 
 -- =========================================================
--- 26) Invariante post-fix: righe FISSA con qta_operativa NOT NULL hanno quantita NOT NULL
---     (se fallisce su dati pre-fix, eseguire data fix manuale sulle righe corrotte)
+-- 26) Invariante: riga FISSA con qta_operativa NOT NULL ha quantita NOT NULL
+--     La riga nasce col solo qta_operativa: la quantita' la scrive il trigger.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-        SELECT 1 FROM vendite.contratti_righe
-         WHERE fonte_quantita_attesa = 'FISSA'
-           AND qta_operativa IS NOT NULL
-         LIMIT 1
-    )
-    THEN skip('26) nessuna riga FISSA con qta_operativa disponibile')
-    ELSE ok(
-        NOT EXISTS (
-            SELECT 1 FROM vendite.contratti_righe
-             WHERE fonte_quantita_attesa = 'FISSA'
-               AND qta_operativa IS NOT NULL
-               AND quantita IS NULL
-        ),
-        '26) invariante post-fix: riga FISSA con qta_operativa NOT NULL ha quantita NOT NULL'
-    )
-END;
+CREATE TEMP TABLE _art_operativa AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-CNT-OPERATIVA', false) AS id;
+
+CREATE TEMP TABLE _sola_operativa AS
+WITH ins AS (
+    INSERT INTO vendite.contratti_righe
+        (contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, tipo_erogazione,
+         fonte_quantita_attesa, qta_operativa, uom_operativa_id)
+    SELECT cr.contratto_id, a.id, 'AGGIUNTA', 1, 'UNA_TANTUM', 'FISSA', 4, a.uom_id
+      FROM vendite.contratti_righe cr, catalogo.articoli a
+     WHERE cr.id = (SELECT riga_id FROM _r WHERE caso = 'SEMPLICE')
+       AND a.id = (SELECT id FROM _art_operativa)
+    RETURNING trim_scale(quantita) AS quantita
+)
+SELECT quantita FROM ins;
+
+SELECT is(
+    (SELECT quantita FROM _sola_operativa),
+    4::numeric,
+    '26) riga FISSA scritta con la sola qta_operativa: la quantita'' la valorizza il trigger'
+);
 
 -- =========================================================
 -- 27) trgfn_qta_from_operativa: short-circuit limitato a UPDATE (fix INSERT FISSA)

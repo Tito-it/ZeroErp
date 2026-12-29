@@ -15,13 +15,14 @@
 -- ChangeSet: 20260911-12
 -- Brief: brief-db-quattro-processi-senza-presidio §4 · §10.1 (D1, D2)
 --
--- Elenco test (plan 6):
+-- Elenco test (plan 7):
 --  1) ⛔ ERRORE compare, e il motivo lo dice
 --  2) ⛔ IN_CORSO da oltre un'ora compare: il worker e' morto a meta'
 --  3) ⛔ PENDING da oltre un'ora compare: IL DRENATORE NON STA GIRANDO
 --  4) ✅ PENDING appena accodata NON compare: la soglia esiste davvero
 --  5) ✅ IN_CORSO appena presa NON compare
 --  6) ⚠️ archiviata non compare: qualcuno l'ha gia' guardata
+--  7) le sei righe sono in coda: le assenze di 4, 5 e 6 non sono a vuoto
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ E' IL GEMELLO RIGA PER RIGA di dbops/test-vw-coda-lavori-da-guardare.sql,
@@ -29,17 +30,12 @@
 --   Le due code sono simmetriche per decisione, e lo era anche il buco: il
 --   presidio ce l'aveva una sola.
 --
--- ⚠️ DATA-DEPENDENT, dichiarato: una riga di coda stampa vuole una FATTURA
---   (FK) nel perimetro dell'operatore, e un vincolo univoco ammette UNA riga
---   viva per fattura — servono QUATTRO fatture libere. Su un database
---   ricostruito da zero non ce ne sono: i sei test si dichiarano con skip()
---   invece di passare a vuoto.
---   ⛔ E lo skip deve essere RAGGIUNGIBILE, che e' il punto in cui i tre
---   fratelli (test-coda-archiviazione, test-rls-fatture-stampa-coda*) cadono
---   in ERRORE_FIXTURE sulla CI: (1) fn_pgtap_emittente_operatore() SOLLEVA su
---   un database senza emittenti, quindi non la si chiama se non ce ne sono;
---   (2) l'audit trigger nasce da ci_apply e sulla CI puo' NON ESISTERE, quindi
---   lo si spegne solo se c'e' (pg_trigger), mai con un DDL a secco.
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   una riga di coda vuole una FATTURA (FK), e un vincolo univoco ammette UNA
+--   riga viva per fattura: le quattro fatture le fa il builder. Prima si cercavano
+--   nel database, e da zero i sei test saltavano tutti.
+--   ⛔ L'audit trigger nasce da ci_apply e puo' NON ESISTERE: lo si spegne solo
+--   se c'e' (pg_trigger), mai con un DDL a secco.
 --
 -- ⚠️ `data_update` si scrive a mano, indietro nel tempo: la soglia e' una
 --   regola sul dato e si prova sul dato. Non si aspetta un'ora.
@@ -51,53 +47,35 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(6);
+SELECT plan(7);
 
 -- ============================================================
--- Fixture: quattro fatture libere dell'operatore, sei righe di coda
+-- Fixture: quattro fatture costruite, sei righe di coda
 -- ============================================================
--- ⚠️ Senza un emittente attivo fn_pgtap_emittente_operatore() SOLLEVA. E non
---   basta metterla dentro un CASE in una query: l'helper e' STABLE, e il
---   pianificatore puo' eseguirlo gia' in fase di STIMA della WHERE — prima
---   che la query giri e prima che il CASE decida. ⇒ La chiamata e'
---   PROCEDURALE, dentro un IF: dove il ramo non entra, non viene nemmeno
---   pianificata. Su un database da zero `ids` resta NULL e i test sotto lo
---   dichiarano.
 CREATE TEMP TABLE _fat (ids bigint[], tipo_id bigint);
 
 DO $fat$
 DECLARE
-    v_sr   bigint;
-    v_ids  bigint[];
-    v_tipo bigint;
+    v_ids bigint[] := '{}';
+    v_ba  bigint;
+    r     record;
 BEGIN
-    SELECT s.id INTO v_tipo FROM config.sorgenti s WHERE s.codice_interno = 'FATTURA';
+    FOR i IN 1..4 LOOP
+        SELECT f.fattura_id, f.billing_account_id INTO STRICT r
+          FROM dbops.fn_pgtap_crea_fattura('stampa coda ' || i, 'DRAFT', v_ba) f;
+        v_ids := v_ids || r.fattura_id;
+        v_ba  := r.billing_account_id;   -- le altre sullo stesso cliente
+    END LOOP;
 
-    IF EXISTS (SELECT 1 FROM anagrafiche.emittenti_fiscali WHERE attivo) THEN
-        v_sr := script.fn_pgtap_emittente_sr_operatore();
-    END IF;
-
-    IF v_sr IS NOT NULL THEN
-        SELECT array_agg(q.id ORDER BY q.id) INTO v_ids
-          FROM (SELECT f.id
-                  FROM vendite.fatture f
-                 WHERE f.emittente_soggetto_ruolo_id = v_sr
-                   AND NOT EXISTS (SELECT 1 FROM vendite.fatture_stampa_coda c
-                                    WHERE c.sorgente_id = f.id
-                                      AND c.stato IN ('PENDING', 'IN_CORSO'))
-                 ORDER BY f.id
-                 LIMIT 4) q;
-    END IF;
-
-    INSERT INTO _fat (ids, tipo_id) VALUES (v_ids, v_tipo);
+    INSERT INTO _fat (ids, tipo_id)
+    SELECT v_ids, s.id FROM config.sorgenti s WHERE s.codice_interno = 'FATTURA';
 END
 $fat$;
 
 -- ⚠️ L'audit trigger riporterebbe data_update a now(): si spegne nella
 --   transazione, e il ROLLBACK lo riaccende. E' l'unico DDL del file.
--- ⛔ SOLO SE ESISTE: quel trigger lo genera ci_apply, e sulla CI senza
---   automazioni non c'e'. Un DDL a secco farebbe morire il file prima dello
---   skip — e' la regola «niente DDL su un trigger che nasce da ci_apply».
+-- ⛔ SOLO SE ESISTE: quel trigger lo genera ci_apply, e senza automazioni non
+--   c'e'. Un DDL a secco farebbe morire il file — e' la regola «niente DDL su un trigger che nasce da ci_apply».
 DO $trg$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_trigger
@@ -115,9 +93,6 @@ DECLARE
     v_tipo bigint;
 BEGIN
     SELECT ids, tipo_id INTO v_ids, v_tipo FROM _fat;
-    IF coalesce(array_length(v_ids, 1), 0) < 4 OR v_tipo IS NULL THEN
-        RETURN;  -- i test sotto lo dichiarano con skip()
-    END IF;
     -- ⭐ Ogni riga porta il proprio nome in ultimo_errore (jsonb, chiave pgtap):
     --   le asserzioni
     --   interrogano il presidio per NOME, cosi' le righe vere gia' presenti
@@ -155,66 +130,54 @@ BEGIN
 END
 $trg$;
 
-CREATE TEMP TABLE _costruita AS
-SELECT coalesce(array_length(ids, 1), 0) >= 4 AND tipo_id IS NOT NULL AS ok FROM _fat;
-
 -- ============================================================
 -- 1..3. ⛔ I tre guasti, e i tre motivi
 -- ============================================================
-SELECT CASE WHEN NOT (SELECT ok FROM _costruita)
-    THEN skip('1. coda stampa: servono 4 fatture libere dell''operatore, non ci sono', 1)
-    ELSE is(
-        (SELECT motivo FROM dbops.vw_fatture_stampa_coda_da_guardare
-          WHERE ultimo_errore ->> 'pgtap' = 'errore'),
-        'fallito: tentativi esauriti',
-        '1. la stampa fallita compare, e il motivo lo dice')
-    END;
+SELECT is(
+    (SELECT motivo FROM dbops.vw_fatture_stampa_coda_da_guardare
+      WHERE ultimo_errore ->> 'pgtap' = 'errore'),
+    'fallito: tentativi esauriti',
+    '1. la stampa fallita compare, e il motivo lo dice');
 
-SELECT CASE WHEN NOT (SELECT ok FROM _costruita)
-    THEN skip('2. coda stampa: servono 4 fatture libere dell''operatore, non ci sono', 1)
-    ELSE is(
-        (SELECT motivo FROM dbops.vw_fatture_stampa_coda_da_guardare
-          WHERE ultimo_errore ->> 'pgtap' = 'in_corso_stantio'),
-        'preso e mai chiuso: il worker e'' morto a meta''',
-        '2. IN_CORSO da oltre un''ora compare: il worker e'' morto a meta'' (e il reaper non e'' passato)')
-    END;
+SELECT is(
+    (SELECT motivo FROM dbops.vw_fatture_stampa_coda_da_guardare
+      WHERE ultimo_errore ->> 'pgtap' = 'in_corso_stantio'),
+    'preso e mai chiuso: il worker e'' morto a meta''',
+    '2. IN_CORSO da oltre un''ora compare: il worker e'' morto a meta'' (e il reaper non e'' passato)');
 
 -- ⭐ Il caso che conta di piu' e si vede di meno.
-SELECT CASE WHEN NOT (SELECT ok FROM _costruita)
-    THEN skip('3. coda stampa: servono 4 fatture libere dell''operatore, non ci sono', 1)
-    ELSE is(
-        (SELECT motivo FROM dbops.vw_fatture_stampa_coda_da_guardare
-          WHERE ultimo_errore ->> 'pgtap' = 'pending_vecchio'),
-        'mai preso: il drenatore della stampa non sta girando',
-        '3. PENDING da oltre un''ora compare: il drenatore della stampa non sta girando')
-    END;
+SELECT is(
+    (SELECT motivo FROM dbops.vw_fatture_stampa_coda_da_guardare
+      WHERE ultimo_errore ->> 'pgtap' = 'pending_vecchio'),
+    'mai preso: il drenatore della stampa non sta girando',
+    '3. PENDING da oltre un''ora compare: il drenatore della stampa non sta girando');
 
 -- ============================================================
 -- 4..6. ✅ Cio' che NON deve comparire
+--   ⚠️ Un'assenza vale solo se la riga in coda c'e': lo dice il 7.
 -- ============================================================
-SELECT CASE WHEN NOT (SELECT ok FROM _costruita)
-    THEN skip('4. coda stampa: servono 4 fatture libere dell''operatore, non ci sono', 1)
-    ELSE is_empty(
-        $$SELECT id FROM dbops.vw_fatture_stampa_coda_da_guardare
-           WHERE ultimo_errore ->> 'pgtap' = 'pending_fresco'$$,
-        '4. una stampa appena accodata non compare: la soglia esiste davvero')
-    END;
+SELECT is_empty(
+    $$SELECT id FROM dbops.vw_fatture_stampa_coda_da_guardare
+       WHERE ultimo_errore ->> 'pgtap' = 'pending_fresco'$$,
+    '4. una stampa appena accodata non compare: la soglia esiste davvero');
 
-SELECT CASE WHEN NOT (SELECT ok FROM _costruita)
-    THEN skip('5. coda stampa: servono 4 fatture libere dell''operatore, non ci sono', 1)
-    ELSE is_empty(
-        $$SELECT id FROM dbops.vw_fatture_stampa_coda_da_guardare
-           WHERE ultimo_errore ->> 'pgtap' = 'in_corso_fresco'$$,
-        '5. una stampa appena presa non compare: sta lavorando')
-    END;
+SELECT is_empty(
+    $$SELECT id FROM dbops.vw_fatture_stampa_coda_da_guardare
+       WHERE ultimo_errore ->> 'pgtap' = 'in_corso_fresco'$$,
+    '5. una stampa appena presa non compare: sta lavorando');
 
-SELECT CASE WHEN NOT (SELECT ok FROM _costruita)
-    THEN skip('6. coda stampa: servono 4 fatture libere dell''operatore, non ci sono', 1)
-    ELSE is_empty(
-        $$SELECT id FROM dbops.vw_fatture_stampa_coda_da_guardare
-           WHERE ultimo_errore ->> 'pgtap' = 'archiviato'$$,
-        '6. una stampa archiviata non compare: qualcuno l''ha gia'' guardata')
-    END;
+SELECT is_empty(
+    $$SELECT id FROM dbops.vw_fatture_stampa_coda_da_guardare
+       WHERE ultimo_errore ->> 'pgtap' = 'archiviato'$$,
+    '6. una stampa archiviata non compare: qualcuno l''ha gia'' guardata');
+
+-- 7) Le sei righe sono in coda: senza, 4, 5 e 6 sarebbero verdi a vuoto.
+SELECT is(
+    (SELECT count(*)::int FROM vendite.fatture_stampa_coda
+      WHERE ultimo_errore ->> 'pgtap' IN ('errore', 'in_corso_stantio', 'pending_vecchio',
+                                          'pending_fresco', 'in_corso_fresco', 'archiviato')),
+    6,
+    '7. le sei righe costruite sono in coda');
 
 SELECT * FROM finish();
 

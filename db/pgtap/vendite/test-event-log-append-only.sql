@@ -33,6 +33,9 @@
 --   dbops.trgfn_cleanup_at_alla_nascita (qui montato da 20260918-31 al posto
 --   del passo 4 di deriva_scope). Il comportamento che questo file pinna non
 --   cambia di una virgola.
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   la commessa citata dagli eventi nasce dal builder, e nessun test salta.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -47,17 +50,13 @@ SELECT plan(5);
 -- Fixture — due righe: una viva e una gia' scaduta
 -- ============================================================
 CREATE TEMP TABLE _rif AS
-SELECT (SELECT c.id
-          FROM vendite.commesse c
-         WHERE c.emittente_soggetto_ruolo_id = script.fn_pgtap_emittente_sr_operatore()
-         ORDER BY c.id
-         LIMIT 1) AS commessa_id;
+SELECT c.commessa_id
+  FROM dbops.fn_pgtap_crea_commessa('event log append-only') c;
 
 -- Riga VIVA: `cleanup_at` lo calcola il trigger su `now()`.
 CREATE TEMP TABLE _viva AS
 SELECT vendite.fn_log_event('COMMESSA',
-                            (SELECT commessa_id FROM _rif), 'PGTAP_VIVA') AS id
- WHERE (SELECT commessa_id FROM _rif) IS NOT NULL;
+                            (SELECT commessa_id FROM _rif), 'PGTAP_VIVA') AS id;
 
 -- Riga SCADUTA: si ottiene datando l'evento nel passato — il trigger calcola
 -- `cleanup_at` da `event_time`, non da `now()`. ⚠️ Serve l'INSERT diretto:
@@ -71,7 +70,6 @@ WITH ins AS (
     SELECT now() - make_interval(days => COALESCE((SELECT r.ttl_days FROM dbops.fn_cleanup_at_regola('vendite', 'event_log') r WHERE r.motivo_salto IS NULL), 750) + 50),
            'COMMESSA', r.commessa_id, 'PGTAP_SCADUTA'
       FROM _rif r
-     WHERE r.commessa_id IS NOT NULL
     RETURNING id
 )
 SELECT id FROM ins;
@@ -81,42 +79,30 @@ SELECT id FROM ins;
 -- ============================================================
 
 -- 1) La storia non si modifica.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('nessuna commessa dell''emittente dell''operatore', 1)
-    ELSE throws_like(
-        format('UPDATE vendite.event_log SET severity = ''WARN'' WHERE id = %s',
-               (SELECT id FROM _viva)),
-        '%Modifica non permessa%',
-        'UPDATE vietato, e con un codice registrato (non un RAISE nudo)'
-    )
-END;
+SELECT throws_like(
+    format('UPDATE vendite.event_log SET severity = ''WARN'' WHERE id = %s',
+           (SELECT id FROM _viva)),
+    '%Modifica non permessa%',
+    'UPDATE vietato, e con un codice registrato (non un RAISE nudo)'
+);
 
 -- 2) E non si cancella, finche' e' viva.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE throws_like(
-        format('DELETE FROM vendite.event_log WHERE id = %s', (SELECT id FROM _viva)),
-        '%Cancellazione non permessa%',
-        'DELETE di una riga viva vietato, con codice registrato'
-    )
-END;
+SELECT throws_like(
+    format('DELETE FROM vendite.event_log WHERE id = %s', (SELECT id FROM _viva)),
+    '%Cancellazione non permessa%',
+    'DELETE di una riga viva vietato, con codice registrato'
+);
 
 -- 3) ⭐ E la scadenza stessa e' immutabile: e' il veto sull'UPDATE a garantirlo.
 --    Senza, chiunque potrebbe portare `cleanup_at` nel passato e poi cancellare
 --    la riga passando dal ramo della retention — cioe' il veto sul DELETE
 --    varrebbe zero.
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE throws_like(
-        format('UPDATE vendite.event_log SET cleanup_at = now() - interval ''1 day'' WHERE id = %s',
-               (SELECT id FROM _viva)),
-        '%Modifica non permessa%',
-        'la scadenza non si puo'' anticipare: cleanup_at e'' immutabile per costruzione'
-    )
-END;
+SELECT throws_like(
+    format('UPDATE vendite.event_log SET cleanup_at = now() - interval ''1 day'' WHERE id = %s',
+           (SELECT id FROM _viva)),
+    '%Modifica non permessa%',
+    'la scadenza non si puo'' anticipare: cleanup_at e'' immutabile per costruzione'
+);
 
 -- 4) La retention passa: una riga scaduta si ritira.
 --    ⚠️ Il verbo in un'istruzione SEPARATA dall'asserzione.
@@ -128,15 +114,11 @@ WITH del AS (
 )
 SELECT count(*)::int AS righe FROM del;
 
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE is(
-        (SELECT righe FROM _esito_scaduta),
-        1,
-        'DELETE di una riga SCADUTA ammesso: e'' la retention, non una manomissione'
-    )
-END;
+SELECT is(
+    (SELECT righe FROM _esito_scaduta),
+    1,
+    'DELETE di una riga SCADUTA ammesso: e'' la retention, non una manomissione'
+);
 
 -- 5) La porta di manutenzione: per l'applicazione resta chiusa.
 -- ⚠️ Rev 2026-11-18 (brief-db-seed-primo-impianto-non-si-riscrive §16.9): la porta
@@ -147,16 +129,12 @@ DO $guc$ BEGIN
     PERFORM set_config('zeroerp.maintenance_allow_delete_logs', 'on', true);
 END $guc$;
 
-SELECT CASE
-    WHEN (SELECT commessa_id FROM _rif) IS NULL
-      THEN skip('fixture non costruibile', 1)
-    ELSE is(
-        dbops.fn_pgtap_codice_errore(
-            format('DELETE FROM vendite.event_log WHERE id = %s', (SELECT id FROM _viva))),
-        'E_DELETE_NOT_ALLOWED',
-        'DELETE con zeroerp.maintenance_allow_delete_logs accesa dall''app: rifiutato, la porta e'' del migratore'
-    )
-END;
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+        format('DELETE FROM vendite.event_log WHERE id = %s', (SELECT id FROM _viva))),
+    'E_DELETE_NOT_ALLOWED',
+    'DELETE con zeroerp.maintenance_allow_delete_logs accesa dall''app: rifiutato, la porta e'' del migratore'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

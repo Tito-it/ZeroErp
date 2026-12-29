@@ -1,5 +1,21 @@
 # Multi-face auth — da completare (dominio portale/shop; la RLS è accesa)
 
+> ⛔ **Archiviato il 2026-12-29** (Tid): superato. Non si riprende da qui.
+>
+> | Che cosa era aperto | Dove sta ora |
+> | --- | --- |
+> | Le fatture nell'area clienti (§2.4, §2.6), la prova fra clienti diversi (§2.7), i residui degli accessi (§2.5, §2.6), le guide (§2.8), le domande del §3 ancora senza decisione | [analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md) §11 |
+> | Le scadenze per il cliente (§2.4) | [brief-incassi-riconciliazione-rate-promemoria](../../work-in-progress/brief-incassi-riconciliazione-rate-promemoria.md) §3.3 |
+> | Il negozio: catalogo, carrello, ordine (§2.4, §2.6, §3) | [brief-negozio-area-clienti](../../work-in-progress/brief-negozio-area-clienti.md) |
+> | Il portale fornitore e la RLS di `acquisti` (§1.4, §2.4, §2.6) | [analisi-simmetria-acquisti-vendite](../../work-in-progress/analisi-simmetria-acquisti-vendite.md) §4.1-bis e §11-bis |
+> | Il resto del debito RLS (§1.4) | il registro `dbops.rls_perimetro_debito`, che fa fede sulle tabelle scritte qui |
+>
+> **Chiuso, anche dove qui sotto la casella è vuota** (riletto sul codice il 2026-12-29): i limiti di frequenza dedicati
+> (§2.2, §2.5), le scritture degli operatori fuori dalla vista vecchia (§2.2), la CSP in Nginx (§2.5), l'iscrizione da sé
+> (§3.6, resta il collaudo a video).
+>
+> ---
+>
 > **Scopo.** Documento di lavoro che raccoglie in un punto solo **cosa manca**
 > per chiudere lo sviluppo multi-face auth (portale clienti/fornitori + shop
 > B2C). Nato il 2026-05-30 come piano per **accendere la RLS**: quella parte è
@@ -16,16 +32,16 @@
 > bloccato.*
 >
 > **Fonti.** Estratto e riorganizzato da:
-> - [sviluppo-multi-face-auth.md](../work-done/2026/sviluppo-multi-face-auth.md) (in
+> - [sviluppo-multi-face-auth.md](sviluppo-multi-face-auth.md) (in
 >   `work-done` ma con checklist ancora aperte — è il vero WIP appeso)
-> - [sviluppo-portale-shop.md](../work-done/2026/sviluppo-portale-shop.md)
-> - [smoke-b1-invito-shop-checklist.md](../work-done/2026/smoke-b1-invito-shop-checklist.md)
+> - [sviluppo-portale-shop.md](sviluppo-portale-shop.md)
+> - [smoke-b1-invito-shop-checklist.md](smoke-b1-invito-shop-checklist.md)
 > - **RLS, tre documenti di riferimento**:
->   [analisi-attivazione-rls-operatori.md](../work-done/2026/analisi-attivazione-rls-operatori.md)
+>   [analisi-attivazione-rls-operatori.md](analisi-attivazione-rls-operatori.md)
 >   (le decisioni, §11) ·
->   [analisi-attivazione-rls-db.md](../work-done/2026/analisi-attivazione-rls-db.md)
+>   [analisi-attivazione-rls-db.md](analisi-attivazione-rls-db.md)
 >   (il log DB, §15) ·
->   [architettura-multi-face-auth.md §6](../../guide/architettura-multi-face-auth.md)
+>   [architettura-multi-face-auth.md §6](../../../guide/architettura-multi-face-auth.md)
 >   (il modello)
 > - **Il presidio vivo**: `dbops.vw_rls_perimetro_scoperto` +
 >   `dbops.rls_perimetro_debito` (CSV in `80_data/sql/dbops/`), che dicono
@@ -78,7 +94,7 @@
 > `20260912-42`. Con la policy scritta e la RLS spenta restano `acquisti.ordini` e `acquisti.ddt`. Anche i
 > nomi del paragrafo qui sotto sono quelli di settembre: la veste del cliente è una sola, `CLIENTE`
 > (2026-12-04), e le policy `*_shop` non ci sono più. I nomi di oggi stanno nella
-> [guida multi-face](../../guide/architettura-multi-face-auth.md) §6.1.
+> [guida multi-face](../../../guide/architettura-multi-face-auth.md) §6.1.
 
 ⭐ **Le branch portale/shop NON sono dry-run.** Sulle tabelle accese, le policy
 `*_ba_ownership` (CLIENTE_PORTALE), `*_cliente_ownership` (CLIENTE_PORTALE),
@@ -189,7 +205,7 @@ cantiere:
 
 E due lavori adiacenti, **non** di questo cantiere ma che lo toccano:
 
-- [x] [brief-db-rls-storico-scope-congelato.md](../work-done/2026/brief-db-rls-storico-scope-congelato.md)
+- [x] [brief-db-rls-storico-scope-congelato.md](brief-db-rls-storico-scope-congelato.md)
       — lo storico porta il proprio perimetro e non lo ricalcola: **APPLICATO
       il 2026-09-11** (passi 1-7, 37 shadow armate con `scope_emittente_fiscale_id`
       congelato alla scrittura e policy `FOR SELECT` generate da
@@ -250,7 +266,7 @@ il 2026-09-11**.
       (2026-12-06): la registrazione del solo shop non esiste più. È
       l'**iscrizione da sé** dell'area clienti, una per privati e partite IVA,
       con l'anagrafica che nasce alla conferma:
-      [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.6 e
+      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6 e
       §5.15 (si costruisce a lotti; L1 … L3 applicati a DB, il BE/FE si consolida
       al lotto L9). Lo stub `ShopRegisterCheckEmailView` è
       ritirato il 2026-12-10.
@@ -277,7 +293,7 @@ il 2026-09-11**.
       ordini + satelliti, note; `shop.ricevute` da accendere nello stesso gesto.
       ⚠️ Superata nei nomi e in un fatto (2026-12-27): la veste è `CLIENTE`, e `shop.ricevute` è
       già accesa. Che cosa manca al negozio, tabella per tabella, sta in
-      [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md) §1 e §3.
+      [analisi-negozio-area-clienti](../../work-in-progress/analisi-negozio-area-clienti.md) §1 e §3.
 - [ ] Export PDF fattura per il portale: il motore documentale e la **ristampa
       fedele** (`GET .../documenti/<id>/ristampa/`, 6 domini) esistono lato
       operatore — la decisione è se il portale riusa quella rotta sotto
@@ -307,11 +323,11 @@ il 2026-09-11**.
 - [x] **Il cliente entra dal form di login** — 2026-12-11: il canale lo dice la porta
       della pagina, `canaleDellaPagina`, e `/core/me/` rende il profilo della veste della
       sessione (R-PROFILO-1 in
-      [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.15.16, A). Rilevato il 2026-12-06: `LoginView.vue`
+      [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.15.16, A). Rilevato il 2026-12-06: `LoginView.vue`
       forzava il canale `ADMIN` e non montava il selettore, quindi dalla pagina di una porta
       il form chiamava `/api/v1/admin/token/` e il cliente riceveva «nessun accesso a questo
       canale». Il collaudo
-      [collaudo-in-app-accessi-clienti-invito-e-porta](collaudo-in-app-accessi-clienti-invito-e-porta.md)
+      [collaudo-in-app-accessi-clienti-invito-e-porta](../../work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md)
       §4.1 lo prova dal form.
 - [x] Admin: pannello accessi web su Cliente/Fornitore
       (`PortaleAccessoPanel.vue`, `WebAccessiDrawer.vue`,
@@ -323,7 +339,7 @@ il 2026-09-11**.
       di `ClientiListView` e `FornitoriListView`. Non dipende dal drawer padre
       (`entitaTipo` + `entitaId`; l'email dell'invito la propone il BE,
       `email_suggerita`). Viene da §1.6.7 di
-      [sviluppo-portale-shop](../work-done/2026/sviluppo-portale-shop.md), archiviato il 2026-12-06.
+      [sviluppo-portale-shop](sviluppo-portale-shop.md), archiviato il 2026-12-06.
 - [x] Auth flow: login multi-canale, pagina attivazione invito portale e shop,
       `ProfileView` portale con card «Accessi» (PR-B4).
 - [ ] Portale cliente: layout dedicato, dashboard, «Le mie fatture»,
@@ -383,7 +399,7 @@ il 2026-09-11**.
 Nessuna di queste risulta decisa al 2026-09-11.
 
 ⚠️ **Rilette il 2026-12-06 contro le decisioni dell'area clienti del 2026-11-25**
-([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §2 e §4): portale e shop
+([analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md) §2 e §4): portale e shop
 non sono più due porte (M-3), il negozio è una **funzione dell'area clienti** e la
 visibilità la decide il soggetto, non il canale. Quindi:
 
@@ -399,7 +415,7 @@ visibilità la decide il soggetto, non il canale. Quindi:
       B2C (iva inclusa?); controllo stock real-time?
       ⚠️ **Decisa in parte** (Tid, 2026-12-27): «vendibile» sta in una tabella per azienda, non
       in un flag dell'articolo né nel listino. Il nome `vendibile_shop` non esiste nel database né
-      nel codice. Le decisioni sono in [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md)
+      nel codice. Le decisioni sono in [analisi-negozio-area-clienti](../../work-in-progress/analisi-negozio-area-clienti.md)
       §2; restano aperti i prezzi IVA inclusa e la giacenza.
 - [ ] **3.2 Checkout**: ricevuta non-fiscale (`shop.ricevute`) vs fattura con CF a
       scelta; integrazione `pagamenti` (il giro incassi esiste dal 2026-08-28:
@@ -413,7 +429,7 @@ visibilità la decide il soggetto, non il canale. Quindi:
 
 ⚠️ Lo stesso giorno Tid ha deciso anche il modello che contiene queste regole: **una sola porta clienti**, il
 documento scelto all'ordine, l'email come chiave d'ingresso. Sta in
-[analisi-modello-area-clienti](analisi-modello-area-clienti.md), che **assorbe D-R3 e D-R6** qui sotto (§3.3
+[analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md), che **assorbe D-R3 e D-R6** qui sotto (§3.3
 dell'analisi: il pulsante «Attiva shop» si ritira, la veste va sul soggetto che la persona dichiara).
 
 Il cliente che nessuno conosce non può essere invitato: deve potersi iscrivere da solo. Il rischio da
@@ -438,7 +454,7 @@ Da decidere ancora (Tid):
 - **D-R6**: la veste shop di una persona sta sempre sul suo ruolo cliente **privato**, mai su quello
   dell'azienda? Oggi `ProfileActivateShopView` la mette sul ruolo della veste portale: se il cliente del
   portale è una società, gli acquisti «da privato» finiscono sull'azienda, contro la
-  [guida multi-face](../../guide/architettura-multi-face-auth.md) §2.1 (Mario Rossi è cliente B2B per la sua
+  [guida multi-face](../../../guide/architettura-multi-face-auth.md) §2.1 (Mario Rossi è cliente B2B per la sua
   società e consumatore dello shop come persona). Proposta: sì. Il pulsante del portale diventa allora un pezzo
   della registrazione da sé (R-2), non un'eccezione.
 - **D-R3**: il pulsante dal portale accende subito (D-4 del 2026-09-24, analisi accessi archiviata) o manda
@@ -446,17 +462,17 @@ Da decidere ancora (Tid):
   crea un ruolo nuovo.
 - Quale **emittente** riceve il cliente iscritto da sé, quando ce n'è più d'uno. → ✅ **decisa** (Tid, 2026-11-28):
   l'azienda viene dall'indirizzo della porta, l'utility fra quelle aperte all'iscrizione;
-  [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.6.4.
+  [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md) §5.6.4.
 
 Vincoli già scritti che la costruzione deve rispettare:
 
 - l'indice unico su CF e P.IVA (S4, 2026-11-23): «esiste già» passa a R-2, non va in errore;
 - **la revoca dell'amministratore tiene anche contro la reiscrizione**: un'iscrizione che ritrova una veste
   revocata la lascia spenta (R-4 di
-  [brief-be-accessi-credenziale-e-vesti](../work-done/2026/brief-be-accessi-credenziale-e-vesti.md));
+  [brief-be-accessi-credenziale-e-vesti](brief-be-accessi-credenziale-e-vesti.md));
 - il freno contro l'abuso (le iscrizioni automatiche) e la pulizia delle iscrizioni mai confermate.
 
-✅ La [guida multi-face](../../guide/architettura-multi-face-auth.md) §8.2 e §12 è allineata (2026-12-10): descrive
+✅ La [guida multi-face](../../../guide/architettura-multi-face-auth.md) §8.2 e §12 è allineata (2026-12-10): descrive
 l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'era che era indietro.
 
 ---
@@ -476,14 +492,14 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
    `acquisti.ordini`/`ddt`, branch operatore, `ENABLE`).
 5. **Shop** → prima le decisioni §3, poi Stage D con `shop.ricevute` accesa
    nello stesso gesto (⚠️ è già accesa, e il negozio si progetta in
-   [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md): 2026-12-27); il self-register (§2.3) e l'hardening (§2.5) vivono lì.
+   [analisi-negozio-area-clienti](../../work-in-progress/analisi-negozio-area-clienti.md): 2026-12-27); il self-register (§2.3) e l'hardening (§2.5) vivono lì.
 
 > ⚠️ **Riletto il 2026-12-06.** I punti 1, 2 e 5 parlano di «portale cliente» e
 > «shop» come due cose: dalle decisioni del 2026-11-25 sono **una porta clienti**,
 > col negozio come sua funzione, e le API e la UI si progettano su quella
-> ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §3.2). L'iscrizione
+> ([analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md) §3.2). L'iscrizione
 > da sé non vive più nello shop: è il giro del
-> [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md), già in
+> [brief-db-accessi-area-clienti](brief-db-accessi-area-clienti.md), già in
 > costruzione. Il portale **fornitore** resta una porta a sé.
 >
 > Suggerimento doc sorgente: ogni blocco §2.x può diventare uno **sprint
@@ -496,6 +512,7 @@ l'iscrizione da sé e non nomina più i due stub. ⚠️ Fino ad allora qui c'er
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-29 | Archiviato: le voci aperte sono passate ai documenti elencati in testata |
 | 2026-12-27 | Lo scorporo: il negozio esce dal §10 di `analisi-modello-area-clienti` in `analisi-negozio-area-clienti`. I rimandi dei §2.4, §3.1 e §4 puntano alla nuova, coi numeri di sezione nuovi |
 | 2026-12-27 | Riletto contro il catalogo per il negozio: `shop.ricevute` è accesa (§0, §1.4, §2.4, §4); i nomi delle vesti e delle policy di settembre sono marcati; §2.8 la nota della guida non c'è più; §3.1 decisa in parte, col rimando all'analisi dell'area clienti §10 |
 | 2026-05-30 | Prima stesura: piano per accendere la RLS «dopo le API portale» |

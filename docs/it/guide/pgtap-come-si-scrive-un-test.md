@@ -120,6 +120,9 @@ niente. Resta per due casi, col motivo scritto:
 * manca un pezzo dell'**ambiente** (pgAgent, il canale `dblink`, un ruolo di sistema, una tabella di Django);
 * il **modello non ammette più** quel caso, e il controllo resta solo come difesa.
 
+⛔ Un salto non si traveste da successo: `pass('SKIP …')`, `ok(true, …)` o un `CASE … THEN true` quando la riga manca
+non si vedono nemmeno fra gli `skip`, e chi legge l'esito crede che il caso sia provato.
+
 Si verifica sullo scratch, che non ha dati di lavoro: `pg_prove -v` stampa ogni `# SKIP` col suo motivo, mentre la
 corsa normale li riassume soltanto.
 
