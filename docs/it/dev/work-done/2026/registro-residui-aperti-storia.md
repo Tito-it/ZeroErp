@@ -1,6 +1,6 @@
 # Registro dei residui aperti — archivio delle voci chiuse
 
-> **Ultima revisione: 2026-12-25.** Archivio del
+> **Ultima revisione: 2026-12-29.** Archivio del
 > [registro dei residui aperti](../../work-in-progress/registro-residui-aperti.md): le voci che si sono chiuse, o che
 > sono passate a un brief, col testo che avevano nel registro il giorno in cui ne sono uscite. Il registro tiene solo
 > ciò che è aperto; il suo indice, una riga per voce, sta in `.codex/PROJECT_CONTEXT.md`.
@@ -17,6 +17,54 @@
 > chiusi, nel brief d'origine.
 
 ## Le voci chiuse
+
+- **2026-12-29, i test verdi che su un database vuoto saltano** (dai residui di
+  `work-done/2026/migliorie-generali-da-test-valutazione.md`): la voce passa al brief `work-done/2026/brief-db-pgtap-i-dati-si-costruiscono.md`, che ha
+  l'elenco e il metodo. Il testo com'era:
+  - **D7, i test verdi che su un database vuoto saltano**: 22 file, 55 asserzioni, misurati il 2026-12-29 sullo
+    scratch senza dati (erano 37 e 128: quindici riscritti lo stesso giorno). Cercano clienti, commesse, fatture o
+    righe invece di costruirli: 19 risultano verdi senza aver provato quei casi, 3 sono già fra i rossi noti della
+    CI. Si riscrivono coi builder (regola di Tid del 2026-12-29, guida
+    `docs/it/guide/pgtap-come-si-scrive-un-test.md`), a partire da chi salta tutto o quasi. ⚠️ Riscrivendoli si
+    asserisce il codice: un «P0001» è verde anche per un permesso negato, non solo per la regola del test. Team DB.
+    Fra parentesi, le asserzioni saltate sul totale:
+    `anagrafiche/test-emittente-denominazione-da-soggetto-v1` (1/14), `anagrafiche/test-emittenti-fiscali` (5/15),
+    `anagrafiche/test-sync-auth-user-is-active-multi-role` (7/11),
+    `config/test-fn-get-parameter-full-categoria-cliente-v1` (2/10), `pratiche/test-coda-esclude-pratiche-terminali`
+    (2/5), `pratiche/test-lista-pratiche-contesto` (1/8), `script/test-componenti-helpers-v1` (3/12),
+    `script/test-fn-audit-summary` (1/7), `script/test-fn-get-uo-id-for-user` (2/7),
+    `script/test-guard-emittente-senza-utente` (1/10),
+    `vendite/offerte_commerciali/test_offerte_eccezioni_qta_from_operativa` (1/13),
+    `vendite/test-af-emit-batch-marchio-v1` (6/8), `vendite/test-colonne-lineage-liste-v1` (1/47),
+    `vendite/test-documento-lineage-seminata-v1` (1/22), `vendite/test-documento-lineage-v1` (3/48),
+    `vendite/test-fn-contratto-righe-preview-nuovi-campi-v1` (6/8),
+    `vendite/test-fn-init-componenti-jsonb-override-v1` (2/5), `vendite/test-guard-esclusione-figlio-bundle-v1`
+    (3/5), `vendite/test-indirizzi-documenti-simmetria-v1` (2/14), `vendite/test-offerta-righe-espanse` (1/10),
+    `vendite/test-ponte-riconsegna-copre-riga-v1` (1/2), `vendite/test-registro-documento-previsto-v1` (3/11).
+    ⚠️ In più, i **salti nascosti**: un `pass('SKIP …')` o un `CASE … THEN true` non passa da `skip()` e `pg_prove`
+    lo conta come provato. Misurati lo stesso giorno (il più
+    grave, `script/test-capability-motivi-e-nessuna-azione-v1`, 12/13, è riscritto): `script/test-capability-annulla-aspetto-e-stato-leggibile-v1` (4/10, già fra i rossi noti),
+    `anagrafiche/test-stradario-riclassificazione-unico` (1/13). Letti nel codice, da guardare:
+    `anagrafiche/test-simula-subentro` e `script/test-componenti-helpers-v1`. La ricerca è per testo: può non averli
+    trovati tutti;
+
+- **2026-12-29, i test legati a dati di macchina** (dai residui di
+  `work-done/2026/migliorie-generali-da-test-valutazione.md`). Decisa da Tid: un test si costruisce sempre i suoi dati, e
+  la regola è nella guida dei pgTAP. I file che ancora saltano su un database vuoto hanno la loro voce nel registro. Il
+  testo com'era:
+  - **D7, i test legati a dati di macchina** (gestore, CF, PIVA, PDP GAS): si riscrivono o si dichiarano test di
+    macchina? Decisione di Tid;
+
+- **2026-12-29, due voci dei residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`.**
+  L'apply di `20261228-12`: fatto da Tid; riletto su dbdev e sullo scratch, la vista degli indici ridondanti è a zero e
+  la FK resta coperta. Il ramo «ultimo SUPER_ADMIN»: è raggiungibile dal 2026-09-25, quando porta e profili si sono
+  sganciati (`work-done/2026/brief-db-blocco-login-per-credenziale.md` §12.3), e lo provano
+  `config/test-profili-accesso-guard-ultimo-super-admin` (3) e `anagrafiche/test-super-admin-senza-scadenza-v1` (10): la
+  domanda era rimasta aperta per errore. Il testo com'era:
+  - **l'apply di `20261228-12`**: toglie da `vendite.preventivi_righe` l'indice coperto da `uq_preventivi_righe_riga_nr`,
+    nei suoi due nomi (dbdev e database da zero). Scritto e provato. Dopo l'apply si rigenera la doc. Di Tid;
+  - **D7, il ramo «ultimo SUPER_ADMIN»** sull'identità: è raggiungibile o è codice morto? Oggi rifiuta sempre prima il
+    guard generico delle figlie. Decisione di Tid;
 
 - **2026-12-25, la postura di `dbops.presidi`** (dai residui del brief dei testi per chi agisce; la voce resta aperta per
   D-4). Decisa da Tid con D-VS-9 e scritta nei changeSet `20261225-11 … -13`: tutto `dbops` è in sola lettura per

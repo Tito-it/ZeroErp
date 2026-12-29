@@ -1,0 +1,399 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# I VERBI DEGLI EVENTI DELL'AGENDA
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.2, §10.3 (Q-AG-11, Q-AG-13 di Tid, 2026-12-28).
+#
+#   pratiche.fn_salva_evento_agenda       crea, o riscrive per intero
+#   pratiche.fn_salta_data_evento_agenda  salta un'occorrenza di una serie
+#   pratiche.fn_elimina_evento_agenda     elimina l'evento, con tutta la serie
+#
+# Crea e modifica sono un verbo solo: i controlli sono gli stessi, e in due corpi divergerebbero.
+# Nessuno chiede l'area pratiche: un evento e' di chi lo scrive. Il collegamento invece chiede di
+# poter leggere cio' che si collega, ma solo quando cambia: chi nel frattempo ha perso l'accesso
+# alla pratica corregge ancora il titolo del suo evento.
+# SECURITY DEFINER: l'applicazione legge soltanto la tabella.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261228-05-create-fn-verbi-evento-agenda-mctit.yaml
+
+  - changeSet:
+      id: 20261228-05-create-fn-verbi-evento-agenda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I tre verbi degli eventi dell'agenda: salva, salta una data, elimina.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.fn_salva_evento_agenda(
+                  p_titolo             pratiche.eventi_agenda.titolo%TYPE,
+                  p_visibilita         pratiche.eventi_agenda.visibilita%TYPE,
+                  p_inizio             pratiche.eventi_agenda.inizio%TYPE DEFAULT NULL,
+                  p_fine               pratiche.eventi_agenda.fine%TYPE DEFAULT NULL,
+                  p_giorno_dal         pratiche.eventi_agenda.giorno_dal%TYPE DEFAULT NULL,
+                  p_giorno_al          pratiche.eventi_agenda.giorno_al%TYPE DEFAULT NULL,
+                  p_note               pratiche.eventi_agenda.note%TYPE DEFAULT NULL,
+                  p_ripeti_unita       pratiche.eventi_agenda.ripeti_unita%TYPE DEFAULT NULL,
+                  p_ripeti_ogni        pratiche.eventi_agenda.ripeti_ogni%TYPE DEFAULT NULL,
+                  p_ripeti_giorni      integer[] DEFAULT NULL,  -- eventi_agenda.ripeti_giorni: un array non si ancora in firma
+                  p_ripeti_fino_al     pratiche.eventi_agenda.ripeti_fino_al%TYPE DEFAULT NULL,
+                  p_billing_account_id pratiche.eventi_agenda.billing_account_id%TYPE DEFAULT NULL,
+                  p_pratica_id         pratiche.eventi_agenda.pratica_id%TYPE DEFAULT NULL,
+                  p_evento_uid         pratiche.eventi_agenda.uid%TYPE DEFAULT NULL)
+               RETURNS pratiche.eventi_agenda.uid%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'pratiche.fn_salva_evento_agenda';
+                  v_utente       pratiche.eventi_agenda.proprietario_auth_user_id%TYPE;
+                  v_ev           pratiche.eventi_agenda%ROWTYPE;
+                  v_emittente_sr_id pratiche.eventi_agenda.emittente_soggetto_ruolo_id%TYPE;
+                  v_uo_id        pratiche.eventi_agenda.unita_organizzativa_id%TYPE;
+                  v_fuso         pratiche.eventi_agenda.fuso%TYPE;
+                  v_primo        pratiche.eventi_agenda.giorno_dal%TYPE;
+                  v_ogni         pratiche.eventi_agenda.ripeti_ogni%TYPE;
+                  v_giorni       pratiche.eventi_agenda.ripeti_giorni%TYPE;
+                  v_saltate      pratiche.eventi_agenda.date_saltate%TYPE := '{}'::date[];
+                  v_uid          pratiche.eventi_agenda.uid%TYPE;
+                  v_azienda_del_collegato pratiche.eventi_agenda.emittente_soggetto_ruolo_id%TYPE;
+                  -- Il parametro sbagliato, per il campo e per la frase: nessuna colonna.
+                  v_parametro    text;
+                  v_frase        text;
+              BEGIN
+                  -- 1. Chi agisce: una sessione di operatore.
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  IF v_utente IS NULL
+                     OR script.fn_sessione_di_altra_veste('OPERATORE'::config.ruolo_applicativo, v_chi) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PERMESSO_NEGATO',
+                          jsonb_build_object('richiesto', 'OPERATORE', 'auth_user_id', v_utente),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- 2. L'evento, se c'e' gia': solo il suo, fermo fino alla fine.
+                  IF p_evento_uid IS NOT NULL THEN
+                      SELECT e.* INTO v_ev
+                        FROM pratiche.eventi_agenda e
+                       WHERE e.uid = p_evento_uid
+                         AND e.proprietario_auth_user_id = v_utente
+                         FOR UPDATE;
+                      IF NOT FOUND THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'pratiche', v_chi, 'E_EVENTO_AGENDA_NOT_FOUND',
+                              jsonb_build_object('evento_uid', p_evento_uid, 'auth_user_id', v_utente),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+                  END IF;
+
+                  -- 3. Che cosa, e quando.
+                  IF p_giorno_dal IS NULL AND p_inizio IS NOT NULL THEN
+                      v_fuso  := coalesce(v_ev.fuso, script.fn_fuso_operativo());
+                      v_primo := (p_inizio AT TIME ZONE v_fuso)::date;
+                  ELSE
+                      v_primo := p_giorno_dal;
+                  END IF;
+                  IF p_ripeti_unita IS NOT NULL THEN
+                      v_ogni := coalesce(p_ripeti_ogni, 1);
+                  END IF;
+                  IF p_ripeti_unita = 'SETTIMANA' THEN
+                      v_giorni := coalesce(
+                          (SELECT array_agg(DISTINCT d ORDER BY d) FROM unnest(p_ripeti_giorni) d),
+                          ARRAY[extract(isodow FROM v_primo)::integer]);
+                  END IF;
+
+                  IF nullif(btrim(p_titolo), '') IS NULL THEN
+                      v_parametro := 'titolo';         v_frase := 'il titolo dell''evento manca';
+                  ELSIF length(btrim(p_titolo)) > 200 THEN
+                      v_parametro := 'titolo';         v_frase := 'il titolo dell''evento supera i 200 caratteri';
+                  ELSIF (p_visibilita IN ('PERSONALE', 'REPARTO')) IS NOT TRUE THEN
+                      v_parametro := 'visibilita';     v_frase := 'chi vede l''evento: solo io, o il mio reparto';
+                  ELSIF num_nonnulls(p_inizio, p_fine) > 0 AND num_nonnulls(p_giorno_dal, p_giorno_al) > 0 THEN
+                      v_parametro := 'inizio';         v_frase := 'l''evento ha un orario oppure dura giornate intere, non tutte e due le cose';
+                  ELSIF num_nulls(p_inizio, p_fine) > 0 AND num_nulls(p_giorno_dal, p_giorno_al) > 0 THEN
+                      v_parametro := CASE WHEN p_inizio IS NOT NULL THEN 'fine'
+                                          WHEN p_giorno_dal IS NOT NULL THEN 'giorno_al'
+                                          WHEN p_giorno_al IS NOT NULL THEN 'giorno_dal'
+                                          ELSE 'inizio' END;
+                      v_frase := 'l''evento vuole un inizio e una fine';
+                  ELSIF p_fine <= p_inizio THEN
+                      v_parametro := 'fine';           v_frase := 'l''evento finisce prima di cominciare';
+                  ELSIF p_giorno_al < p_giorno_dal THEN
+                      v_parametro := 'giorno_al';      v_frase := 'l''evento finisce prima di cominciare';
+                  ELSIF p_inizio < '0002-01-01 00:00:00+00' OR p_fine >= '9999-12-31 00:00:00+00' THEN
+                      v_parametro := 'inizio';         v_frase := 'la data dell''evento';
+                  ELSIF p_giorno_dal < DATE '0002-01-01' OR p_giorno_al >= DATE '9999-12-31' THEN
+                      v_parametro := 'giorno_dal';     v_frase := 'la data dell''evento';
+                  ELSIF p_ripeti_unita IS NULL AND num_nonnulls(p_ripeti_ogni, p_ripeti_giorni, p_ripeti_fino_al) > 0 THEN
+                      v_parametro := 'ripeti_unita';   v_frase := 'ogni quanto si ripete l''evento';
+                  ELSIF p_ripeti_unita NOT IN ('GIORNO', 'SETTIMANA', 'MESE', 'ANNO') THEN
+                      v_parametro := 'ripeti_unita';   v_frase := 'ogni quanto si ripete l''evento';
+                  ELSIF v_ogni NOT BETWEEN 1 AND 999 THEN
+                      v_parametro := 'ripeti_ogni';    v_frase := 'l''intervallo della ripetizione va da 1 a 999';
+                  ELSIF p_ripeti_unita <> 'SETTIMANA' AND p_ripeti_giorni IS NOT NULL THEN
+                      v_parametro := 'ripeti_giorni';  v_frase := 'i giorni si scelgono solo se l''evento si ripete a settimane';
+                  ELSIF v_giorni IS NOT NULL AND (v_giorni <@ ARRAY[1, 2, 3, 4, 5, 6, 7]
+                                                  AND array_position(v_giorni, NULL) IS NULL) IS NOT TRUE THEN
+                      v_parametro := 'ripeti_giorni';  v_frase := 'i giorni della settimana';
+                  ELSIF v_giorni IS NOT NULL AND extract(isodow FROM v_primo)::integer <> ALL (v_giorni) THEN
+                      v_parametro := 'ripeti_giorni';  v_frase := 'il giorno in cui l''evento comincia non è fra quelli scelti';
+                  ELSIF p_ripeti_fino_al < v_primo THEN
+                      v_parametro := 'ripeti_fino_al'; v_frase := 'la ripetizione finisce prima di cominciare';
+                  ELSIF p_ripeti_fino_al >= DATE '9999-12-31' THEN
+                      v_parametro := 'ripeti_fino_al'; v_frase := 'la data in cui finisce la ripetizione';
+                  ELSIF num_nonnulls(p_billing_account_id, p_pratica_id) > 1 THEN
+                      v_parametro := 'pratica_id';     v_frase := 'l''evento si collega a un cliente oppure a una pratica, non a tutti e due';
+                  END IF;
+
+                  -- Le date gia' saltate restano solo se la regola nuova ci cade ancora.
+                  IF v_parametro IS NULL AND p_ripeti_unita IS NOT NULL AND cardinality(v_ev.date_saltate) > 0 THEN
+                      v_saltate := ARRAY(
+                          SELECT s FROM unnest(v_ev.date_saltate) s
+                           WHERE EXISTS (SELECT 1 FROM pratiche.fn_evento_occorrenze(
+                                                    v_primo, p_ripeti_unita, v_ogni, v_giorni, p_ripeti_fino_al, s, s))
+                           ORDER BY s);
+                      IF p_ripeti_fino_al IS NOT NULL
+                         AND (SELECT count(*) FROM pratiche.fn_evento_occorrenze(
+                                  v_primo, p_ripeti_unita, v_ogni, v_giorni, p_ripeti_fino_al,
+                                  v_primo, p_ripeti_fino_al)) <= cardinality(v_saltate) THEN
+                          v_parametro := 'ripeti_fino_al'; v_frase := 'tutte le date della serie sono già state saltate';
+                      END IF;
+                  END IF;
+
+                  IF v_parametro IS NOT NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('campo', v_parametro, 'evento_uid', p_evento_uid),
+                          NULL::uuid,
+                          v_frase);
+                  END IF;
+
+                  -- 4. L'azienda: quella in cui l'evento e' nato, altrimenti quella di lavoro di chi agisce.
+                  --    Un evento condiviso o collegato la vuole.
+                  IF v_ev.emittente_soggetto_ruolo_id IS NOT NULL THEN
+                      v_emittente_sr_id := v_ev.emittente_soggetto_ruolo_id;
+                  ELSIF p_visibilita = 'REPARTO' OR num_nonnulls(p_billing_account_id, p_pratica_id) > 0 THEN
+                      v_emittente_sr_id := script.fn_guard_azienda_di_lavoro(v_chi, 'pratiche.eventi_agenda');
+                  ELSE
+                      SELECT ef.soggetto_ruolo_id
+                        INTO v_emittente_sr_id
+                        FROM anagrafiche.emittenti_fiscali ef
+                       WHERE ef.id = script.fn_resolve_emittente_for_user(v_utente);
+                  END IF;
+
+                  -- 5. Il reparto: quello con cui era gia' condiviso, altrimenti quello di oggi.
+                  IF p_visibilita = 'REPARTO' THEN
+                      v_uo_id := coalesce(v_ev.unita_organizzativa_id, script.fn_get_uo_id_for_user(v_utente));
+                      IF v_uo_id IS NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'pratiche', v_chi, 'E_EVENTO_AGENDA_SENZA_REPARTO',
+                              jsonb_build_object('campo', 'visibilita', 'auth_user_id', v_utente),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+                  END IF;
+
+                  -- 6. Il collegamento, solo se cambia: chi agisce lo puo' leggere, ed e' della stessa azienda.
+                  IF p_billing_account_id IS DISTINCT FROM v_ev.billing_account_id AND p_billing_account_id IS NOT NULL THEN
+                      PERFORM script.fn_guard_livello(v_utente, 'anagrafiche', 'cliente', 'LETTURA');
+                      SELECT efba.emittente_soggetto_ruolo_id
+                        INTO v_azienda_del_collegato
+                        FROM anagrafiche.emittenti_fiscali_billing_account efba
+                       WHERE efba.billing_account_id = p_billing_account_id;
+                      IF NOT FOUND OR NOT script.fn_scope_ef_via(v_utente, 'soggetto_ruolo', v_azienda_del_collegato) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'pratiche', v_chi, 'E_BILLING_ACCOUNT_NOT_FOUND',
+                              jsonb_build_object('campo', 'billing_account_id', 'billing_account_id', p_billing_account_id),
+                              NULL::uuid,
+                              p_billing_account_id::text);
+                      END IF;
+                  ELSIF p_pratica_id IS DISTINCT FROM v_ev.pratica_id AND p_pratica_id IS NOT NULL THEN
+                      PERFORM script.fn_guard_livello(v_utente, 'pratiche', 'pratica', 'LETTURA');
+                      -- Il lucchetto e' quello della chiave esterna, preso prima di leggere l'azienda.
+                      SELECT ef.soggetto_ruolo_id
+                        INTO v_azienda_del_collegato
+                        FROM pratiche.pratiche p
+                        JOIN anagrafiche.emittenti_fiscali ef ON ef.id = p.emittente_fiscale_id
+                       WHERE p.id = p_pratica_id
+                         AND script.fn_check_user_emittente_scope(v_utente, p.emittente_fiscale_id)
+                         AND script.fn_scope_pratica_riservata(
+                                 p.riservata, p.richiedente_auth_user_id, v_utente, script.fn_is_super_admin(v_utente))
+                         FOR KEY SHARE OF p;
+                      IF NOT FOUND THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'pratiche', v_chi, 'E_PRATICA_NOT_FOUND',
+                              jsonb_build_object('campo', 'pratica_id', 'pratica_id', p_pratica_id),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+                  END IF;
+                  IF v_azienda_del_collegato <> v_emittente_sr_id THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object(
+                              'campo', CASE WHEN p_pratica_id IS NULL THEN 'billing_account_id' ELSE 'pratica_id' END,
+                              'emittente_evento_sr_id', v_emittente_sr_id, 'emittente_collegato_sr_id', v_azienda_del_collegato),
+                          NULL::uuid,
+                          'il cliente o la pratica collegata è di un''azienda diversa da quella dell''evento');
+                  END IF;
+
+                  -- 7. La scrittura.
+                  IF p_evento_uid IS NULL THEN
+                      INSERT INTO pratiche.eventi_agenda AS e
+                             (proprietario_auth_user_id, titolo, note, visibilita, emittente_soggetto_ruolo_id, unita_organizzativa_id,
+                              inizio, fine, fuso, giorno_dal, giorno_al,
+                              ripeti_unita, ripeti_ogni, ripeti_giorni, ripeti_fino_al, billing_account_id, pratica_id)
+                      VALUES (v_utente, btrim(p_titolo), nullif(btrim(p_note), ''), p_visibilita, v_emittente_sr_id, v_uo_id,
+                              p_inizio, p_fine, v_fuso, p_giorno_dal, p_giorno_al,
+                              p_ripeti_unita, v_ogni, v_giorni, p_ripeti_fino_al, p_billing_account_id, p_pratica_id)
+                      RETURNING e.uid INTO v_uid;
+                  ELSE
+                      UPDATE pratiche.eventi_agenda e
+                         SET titolo = btrim(p_titolo), note = nullif(btrim(p_note), ''), visibilita = p_visibilita,
+                             emittente_soggetto_ruolo_id = v_emittente_sr_id, unita_organizzativa_id = v_uo_id,
+                             inizio = p_inizio, fine = p_fine, fuso = v_fuso, giorno_dal = p_giorno_dal, giorno_al = p_giorno_al,
+                             ripeti_unita = p_ripeti_unita, ripeti_ogni = v_ogni, ripeti_giorni = v_giorni,
+                             ripeti_fino_al = p_ripeti_fino_al, date_saltate = v_saltate,
+                             billing_account_id = p_billing_account_id, pratica_id = p_pratica_id
+                       WHERE e.id = v_ev.id
+                      RETURNING e.uid INTO v_uid;
+                  END IF;
+                  RETURN v_uid;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_salva_evento_agenda(text, text, timestamptz, timestamptz, date, date, text, text, integer, integer[], date, bigint, bigint, uuid) IS
+                  'VERBO: crea un evento dell''agenda di chi agisce, o riscrive per intero il suo (p_evento_uid); rende il suo uid. ⚠️ In modifica vale cio'' che si passa: un parametro omesso svuota il campo. Durata: p_inizio e p_fine, oppure p_giorno_dal e p_giorno_al per le giornate intere. Fuso: quello dell''azienda (script.fn_fuso_operativo). Ripetizione: p_ripeti_unita (GIORNO, SETTIMANA, MESE, ANNO), p_ripeti_ogni (1 se manca), p_ripeti_giorni solo con SETTIMANA (il giorno d''inizio se mancano; se ci sono lo devono comprendere), p_ripeti_fino_al. In modifica cambia tutta la serie, e una data saltata resta tale se la regola nuova ci cade ancora. Azienda: quella in cui l''evento e'' nato, altrimenti quella di lavoro di chi agisce; un evento PERSONALE senza collegamento puo'' non averla. Reparto, se REPARTO: quello con cui era gia'' condiviso, altrimenti quello di chi agisce. Collegamento a un conto cliente o a una pratica, non a tutti e due: quando cambia, chi agisce deve poterlo leggere, e dev''essere dell''azienda dell''evento. Rifiuti: E_PERMESSO_NEGATO senza una sessione di operatore o senza la lettura di cio'' che collega; E_EVENTO_AGENDA_NOT_FOUND se l''evento non c''e'' o e'' di un altro; E_PARAMETRO_INVALIDO, col campo; E_EMITTENTE_NON_RISOLTO se condivide o collega senza un''azienda scelta; E_EVENTO_AGENDA_SENZA_REPARTO; E_BILLING_ACCOUNT_NOT_FOUND e E_PRATICA_NOT_FOUND. Non chiede l''area pratiche. SECURITY DEFINER: l''applicazione legge soltanto la tabella.';
+
+              REVOKE EXECUTE ON FUNCTION pratiche.fn_salva_evento_agenda(text, text, timestamptz, timestamptz, date, date, text, text, integer, integer[], date, bigint, bigint, uuid) FROM PUBLIC;
+
+              CREATE FUNCTION pratiche.fn_salta_data_evento_agenda(
+                  p_evento_uid pratiche.eventi_agenda.uid%TYPE,
+                  p_giorno     pratiche.eventi_agenda.giorno_dal%TYPE)
+               RETURNS boolean  -- una risposta: nessuna colonna
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'pratiche.fn_salta_data_evento_agenda';
+                  v_utente pratiche.eventi_agenda.proprietario_auth_user_id%TYPE;
+                  v_ev     pratiche.eventi_agenda%ROWTYPE;
+                  v_primo  pratiche.eventi_agenda.giorno_dal%TYPE;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  SELECT e.* INTO v_ev
+                    FROM pratiche.eventi_agenda e
+                   WHERE e.uid = p_evento_uid
+                     AND e.proprietario_auth_user_id = v_utente
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_EVENTO_AGENDA_NOT_FOUND',
+                          jsonb_build_object('evento_uid', p_evento_uid, 'auth_user_id', v_utente),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  v_primo := coalesce(v_ev.giorno_dal, (v_ev.inizio AT TIME ZONE v_ev.fuso)::date);
+                  IF v_ev.ripeti_unita IS NULL
+                     OR p_giorno IS NULL
+                     OR NOT EXISTS (SELECT 1 FROM pratiche.fn_evento_occorrenze(
+                                               v_primo, v_ev.ripeti_unita, v_ev.ripeti_ogni, v_ev.ripeti_giorni,
+                                               v_ev.ripeti_fino_al, p_giorno, p_giorno)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('campo', 'giorno', 'evento_uid', p_evento_uid, 'giorno', p_giorno),
+                          NULL::uuid,
+                          'l''evento non si ripete in quella data');
+                  END IF;
+
+                  IF p_giorno <> ALL (v_ev.date_saltate) THEN
+                      v_ev.date_saltate := ARRAY(SELECT s FROM unnest(array_append(v_ev.date_saltate, p_giorno)) s ORDER BY s);
+                      -- Una serie senza piu' date non la vedrebbe nessuno, nemmeno per eliminarla.
+                      IF v_ev.ripeti_fino_al IS NOT NULL
+                         AND (SELECT count(*) FROM pratiche.fn_evento_occorrenze(
+                                  v_primo, v_ev.ripeti_unita, v_ev.ripeti_ogni, v_ev.ripeti_giorni,
+                                  v_ev.ripeti_fino_al, v_primo, v_ev.ripeti_fino_al)) <= cardinality(v_ev.date_saltate) THEN
+                          DELETE FROM pratiche.eventi_agenda e WHERE e.id = v_ev.id;
+                          RETURN false;
+                      END IF;
+                      UPDATE pratiche.eventi_agenda e
+                         SET date_saltate = v_ev.date_saltate
+                       WHERE e.id = v_ev.id;
+                  END IF;
+                  RETURN true;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_salta_data_evento_agenda(uuid, date) IS
+                  'VERBO: toglie un''occorrenza da un evento che si ripete, dal giorno in cui comincia (giorno di pratiche.fn_agenda_eventi). Le altre restano. Rende vero se la serie ha ancora date; falso se quella era l''ultima, e allora l''evento e'' eliminato. Ripeterlo sulla stessa data non cambia niente. Rifiuti: E_EVENTO_AGENDA_NOT_FOUND se l''evento non c''e'' o e'' di un altro; E_PARAMETRO_INVALIDO se non si ripete, o non in quella data. SECURITY DEFINER: l''applicazione legge soltanto la tabella.';
+
+              REVOKE EXECUTE ON FUNCTION pratiche.fn_salta_data_evento_agenda(uuid, date) FROM PUBLIC;
+
+              CREATE FUNCTION pratiche.fn_elimina_evento_agenda(
+                  p_evento_uid pratiche.eventi_agenda.uid%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'pratiche.fn_elimina_evento_agenda';
+                  v_utente pratiche.eventi_agenda.proprietario_auth_user_id%TYPE;
+              BEGIN
+                  v_utente := script.fn_utente_di_sessione(v_chi);
+                  DELETE FROM pratiche.eventi_agenda e
+                   WHERE e.uid = p_evento_uid
+                     AND e.proprietario_auth_user_id = v_utente;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'pratiche', v_chi, 'E_EVENTO_AGENDA_NOT_FOUND',
+                          jsonb_build_object('evento_uid', p_evento_uid, 'auth_user_id', v_utente),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_elimina_evento_agenda(uuid) IS
+                  'VERBO: elimina un evento dell''agenda di chi agisce; se si ripete, tutta la serie. Una data sola la toglie pratiche.fn_salta_data_evento_agenda. Rifiuti: E_EVENTO_AGENDA_NOT_FOUND se l''evento non c''e'' o e'' di un altro. SECURITY DEFINER: l''applicazione legge soltanto la tabella.';
+
+              REVOKE EXECUTE ON FUNCTION pratiche.fn_elimina_evento_agenda(uuid) FROM PUBLIC;
+
+              -- Il COMMENT elenca chi la legge: si aggiunge chi nasce qui.
+              COMMENT ON FUNCTION script.fn_guard_azienda_di_lavoro(text,text) IS
+                  'Building block dei verbi che creano una riga di un''azienda: rende l''azienda di lavoro di chi agisce (script.fn_resolve_emittente_for_user) come soggetto_ruolo_id dell''emittente. Nessuna sessione, o un utente senza azienda di lavoro (il super admin che non l''ha scelta): E_EMITTENTE_NON_RISOLTO, campo emittente_soggetto_ruolo_id. La predefinita dell''installazione non e'' un ripiego: per il billing account, che ce l''ha, c''e'' script.fn_get_ba_nuovo_emittente_sr_id. p_porta: il verbo che chiama, per il log. p_tabella: schema.tabella della riga che nasce. La chiamano anagrafiche.fn_crea_fornitore, anagrafiche.fn_crea_reseller, pratiche.fn_invia_richiesta_amministratore e pratiche.fn_salva_evento_agenda. STABLE, INVOKER.';
+              COMMENT ON FUNCTION script.fn_sessione_di_altra_veste(config.ruolo_applicativo,text) IS
+                  'BB: vero se la sessione dichiara una veste diversa da p_veste; falso se dichiara quella, e falso anche senza veste (processi, pgTAP, psql). È la domanda dei permessi, che ricevono l''utente come parametro e rispondono per la credenziale fuori da una richiesta; non è il cancello delle policy, che pretende la veste e senza veste resta chiuso. La veste si legge da script.fn_ruolo_applicativo_di_sessione: un valore fuori dall''enum dà E_SCRIPT_CHIAMATA_NON_VALIDA, e lo stesso codice un p_veste NULL. p_chi: chi legge, per il log e per la frase. La leggono script.fn_is_super_admin, script.fn_operatore_nel_contesto e i verbi che vogliono una sessione di operatore: pratiche.fn_invia_richiesta_amministratore e pratiche.fn_salva_evento_agenda. plpgsql, STABLE, INVOKER, non legge tabelle.';
+              COMMENT ON FUNCTION script.fn_fuso_operativo() IS
+                  'Il nome del fuso dell''azienda (parametro SYSTEM_FUSO_ORARIO di config.parameters). Sede unica della lettura: la usano script.fn_data_operativa (che giorno e'' oggi), script.fn_inizio_giorno_operativo (quando comincia un giorno), script.fn_giorno_operativo (in che giorno cade un istante), pratiche.fn_salva_evento_agenda (il fuso scritto su un evento) e il backend, per le ore a video. ⛔ Legge il default e non la cascata degli override di script.fn_get_parameter_full: lo stesso fatto avrebbe giorni diversi secondo chi lo guarda. Parametro assente, vuoto, o un nome che il sistema non riconosce: E_CONFIG_MANCANTE, mai un ripiego a UTC. Che il nome sia valido lo controlla alla scrittura il registro config.parameter_fk_surrogate. STABLE, INVOKER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pratiche.fn_elimina_evento_agenda(uuid);
+              DROP FUNCTION IF EXISTS pratiche.fn_salta_data_evento_agenda(uuid, date);
+              DROP FUNCTION IF EXISTS pratiche.fn_salva_evento_agenda(text, text, timestamptz, timestamptz, date, date, text, text, integer, integer[], date, bigint, bigint, uuid);
+              COMMENT ON FUNCTION script.fn_guard_azienda_di_lavoro(text,text) IS
+                  'Building block dei verbi che creano una riga di un''azienda: rende l''azienda di lavoro di chi agisce (script.fn_resolve_emittente_for_user) come soggetto_ruolo_id dell''emittente. Nessuna sessione, o un utente senza azienda di lavoro (il super admin che non l''ha scelta): E_EMITTENTE_NON_RISOLTO, campo emittente_soggetto_ruolo_id. La predefinita dell''installazione non e'' un ripiego: per il billing account, che ce l''ha, c''e'' script.fn_get_ba_nuovo_emittente_sr_id. p_porta: il verbo che chiama, per il log. p_tabella: schema.tabella della riga che nasce. La chiamano anagrafiche.fn_crea_fornitore e anagrafiche.fn_crea_reseller. STABLE, INVOKER.';
+              COMMENT ON FUNCTION script.fn_sessione_di_altra_veste(config.ruolo_applicativo,text) IS
+                  'BB: vero se la sessione dichiara una veste diversa da p_veste; falso se dichiara quella, e falso anche senza veste (processi, pgTAP, psql). È la domanda dei permessi, che ricevono l''utente come parametro e rispondono per la credenziale fuori da una richiesta; non è il cancello delle policy, che pretende la veste e senza veste resta chiuso. La veste si legge da script.fn_ruolo_applicativo_di_sessione: un valore fuori dall''enum dà E_SCRIPT_CHIAMATA_NON_VALIDA, e lo stesso codice un p_veste NULL. p_chi: chi legge, per il log e per la frase. La leggono script.fn_is_super_admin e script.fn_operatore_nel_contesto. plpgsql, STABLE, INVOKER, non legge tabelle.';
+              COMMENT ON FUNCTION script.fn_fuso_operativo() IS
+                  'Il nome del fuso dell''azienda (parametro SYSTEM_FUSO_ORARIO di config.parameters). Sede unica della lettura: la usano script.fn_data_operativa (che giorno e'' oggi), script.fn_inizio_giorno_operativo (quando comincia un giorno), script.fn_giorno_operativo (in che giorno cade un istante) e il backend, per le ore a video. ⛔ Legge il default e non la cascata degli override di script.fn_get_parameter_full: lo stesso fatto avrebbe giorni diversi secondo chi lo guarda. Parametro assente, vuoto, o un nome che il sistema non riconosce: E_CONFIG_MANCANTE, mai un ripiego a UTC. Che il nome sia valido lo controlla alla scrittura il registro config.parameter_fk_surrogate. STABLE, INVOKER.';

@@ -1,23 +1,25 @@
 # Brief FE — L'interfaccia del negozio dell'area clienti
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-27
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
 **Riparte: dal piano di sviluppo, [brief-negozio-area-clienti](brief-negozio-area-clienti.md).** L'ordine del lavoro, il contratto col DB e chi riparte stanno di
 là. Questo brief tiene l'interfaccia: principi, navigazione, schermi, decisioni D-FE-1 … D-FE-6, approvate con la bozza
-a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il DB.
+a video (Tid, 2026-12-27). La base (fase 1) è costruita (2026-12-29), tranne la prova
+su un telefono.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | Le decisioni D-FE-1 … D-FE-6, prese come proposte (Tid, 2026-12-27) | §6 | — |
 | 2 | ✅ | Il riscontro della sessione DB sulle cinque richieste (2026-12-27) | §5.1 | — |
-| 3 | team BE/FE | Fase 1: la base dell'area clienti (layout, navigazione, token) | §4 | il via di Tid |
+| 3 | Tid | Fase 1, costruita e rivista (`/verifica`) il 2026-12-29: la prova del vetro su un telefono economico (D-FE-6) | §4 | — |
 | 4 | team BE/FE | Fase 2: il catalogo e la scheda articolo | §4 | 3; il giro DB 1 |
 | 5 | team BE/FE | Fase 3: il carrello e la conferma | §4 | 3; il giro DB 1 |
 | 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 3; il giro DB 1. La scelta del documento: D-M6 |
 | 7 | chi chiude | Standard FE e catalogo BB aggiornati, collaudo a video, archiviazione | §4 | 3 … 6 |
 
-**Decisioni aperte di Tid:** nessuna.
-**Da committare:** il riscontro del 2026-12-27, qui e in `analisi-negozio-area-clienti.md`.
+**Decisioni aperte di Tid:** nessuna. Il 2026-12-29 Tid ha approvato i tredici schermi nuovi e deciso D-S1 e D-S2
+([piano](brief-negozio-area-clienti.md) §5.1) e D-S3 ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1).
+**Da committare:** le decisioni del 2026-12-29.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-27, su richiesta di Tid.
 > **A chi:** Tid; il team BE/FE; la sessione DB per il §5.1.
@@ -25,6 +27,8 @@ a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il
 > (D-N1 … D-N17, S-1 … S-10) stanno nell'[analisi](analisi-negozio-area-clienti.md) e qui non si ricopiano.
 > **La bozza a video:** <https://claude.ai/artifact/HproJQckYSkSUoGYtiWAKM> (privata di Tid): quattro schermi con
 > dati di prova. È un disegno, non codice del progetto: i calcoli che contiene non si portano nel frontend (§3).
+> **La copia nel repo (2026-12-28):** i sorgenti dei quattro schermi stanno in
+> [allegati/negozio-bozza-interfaccia](allegati/negozio-bozza-interfaccia/README.md), dove è scritto quale versione è.
 >
 > **Brief vicini verificati (2026-12-27):**
 >
@@ -34,15 +38,18 @@ a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il
 >   che l'interfaccia fa al DB e al BE, le decisioni sul frontend. Aperto come brief a parte su richiesta di Tid;
 > - [analisi-modello-area-clienti](analisi-modello-area-clienti.md): gli accessi. Di lì vengono M-2 (il documento
 >   scelto all'ordine) e M-3 (una porta sola), che l'interfaccia applica;
-> - [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md): le API di dominio del portale. Le
->   rotte del §5.2 sono le prime;
+> - [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md): archiviato il 2026-12-29. Le
+>   rotte del §5.2 sono le prime API di dominio del portale; le fatture del cliente vengono dopo
+>   ([analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1);
 > - [layout-menu-navigazione](frontend/layout-menu-navigazione.md): il layout dell'operatore. Non parla dell'area
 >   clienti.
 >
 > **Guide verificate:** `scripts/guide_coinvolte.py` sui file di `frontend/src/portale`, `frontend/src/shop` e
 > sul layout non restituisce guide. Per `catalogo.articoli` ne restituisce sette (liste, kit, commesse,
 > preventivi, IVA di riga, unità di misura, obsoleto): **non lette in questo giro**, che non costruisce niente.
-> Si leggono all'apertura della fase 2, con [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md).
+> Si leggono all'apertura della fase 2.
+> **Fase 1, 2026-12-29:** [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §7.3 (scelta della
+> veste al login, «Entra per un altro soggetto» nella scheda dell'utente): **coerente**.
 
 ---
 
@@ -72,7 +79,7 @@ a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il
 
 | Larghezza | Navigazione | Categorie |
 | --- | --- | --- |
-| sotto `BREAKPOINTS.MOBILE` e tablet | barra in basso a quattro voci: Catalogo, Ordini, Carrello, Profilo | pillole che scorrono in orizzontale |
+| sotto `BREAKPOINTS.MOBILE` e tablet | barra in basso a cinque voci: Catalogo, Ordini, Carrello, Fatture, Profilo. «Fatture» è chiesta da Tid il 2026-12-29; nel codice entra con le sue pagine | pillole che scorrono in orizzontale |
 | da `BREAKPOINTS.TABLET` in su | le stesse voci nella barra in alto | colonna a sinistra |
 
 Il menu laterale dell'operatore qui non c'è: il cliente ha poche destinazioni, e il carrello resta sempre a
@@ -105,15 +112,16 @@ clienti diversi.
 
 | Schermo | Bozza | Che cosa mostra |
 | --- | --- | --- |
-| Scelta del soggetto e del cliente | da disegnare | i due passi dell'ingresso (§2.2) |
+| Scelta del soggetto e del cliente | soggetto costruito (`SceltaVeste`); cliente disegnato (2026-12-29) | i due passi dell'ingresso (§2.2) |
 | Catalogo | disegnato (telefono e largo) | ricerca, categorie, griglia: immagine, codice, nome, prezzo, «+». Senza prezzo: «Chiedi il prezzo» (D-N3) |
 | Scheda articolo | disegnato | immagini, «Il tuo prezzo», quantità, descrizione, barra d'acquisto fissa |
-| Carrello | disegnato, da completare | righe con quantità, consegna scelta fra gli indirizzi che il cliente ha già (D-N16), riepilogo, «Conferma ordine» con la nota di D-N4. Mancano nella bozza gli stati della riga di D-N13: in attesa del prezzo, prezzo ricevuto con la scadenza, prezzo scaduto. Con una riga in attesa o scaduta non si conferma |
-| Ordine confermato | da disegnare | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
-| I miei ordini | da disegnare | elenco e dettaglio in sola lettura |
+| Carrello | disegnato; gli stati della riga il 2026-12-29 | righe con quantità, consegna scelta fra gli indirizzi che il cliente ha già (D-N16), riepilogo, «Conferma ordine» con la nota di D-N4. Gli stati della riga di D-N13: in attesa del prezzo, prezzo ricevuto con la scadenza, prezzo scaduto. Con una riga in attesa o scaduta non si conferma |
+| Ordine confermato | disegnato (2026-12-29) | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
+| I miei ordini | disegnato, elenco e dettaglio (2026-12-29) | elenco e dettaglio in sola lettura |
 | Profilo | da disegnare | esiste `ProfileView`: va portata nel layout nuovo |
-| Richiesta del prezzo | da disegnare | aspetta la fase 5 del negozio |
-| Stati vuoti ed errori | da disegnare | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
+| Fatture, dettaglio, da pagare | disegnato e approvato (2026-12-29) | [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 |
+| Richiesta del prezzo | negli stati della riga del carrello | aspetta la fase 5 del negozio |
+| Stati vuoti ed errori | disegnato (2026-12-29) | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
 
 **Le pagine dell'operatore**, che la bozza non ha. Stanno nell'ERP, nel layout e con gli standard di sempre, non
 nell'area clienti:
@@ -141,7 +149,7 @@ dal pilota.
 
 ## 3. Da dove si parte nel frontend
 
-Letto dal codice il 2026-12-27.
+Letto dal codice il 2026-12-27. ⚠️ Il primo punto è superato dal 2026-12-29: la fase 1 (§4) è costruita.
 
 - Le rotte `/portale` sono figlie di `AppLayout`, il layout dell'operatore: `portale-home` e il catch-all
   mostrano `PlaceholderView`, `portale/profile` mostra `ProfileView`. Un layout dell'area clienti non c'è.
@@ -167,15 +175,19 @@ In questo giro è stato solo cercato per parola: candidati al riuso `useUiStore`
   - [x] La bozza approvata nelle linee — 2026-12-27
   - [x] D-FE-1 … D-FE-6 — 2026-12-27 (§6)
 - **Fase 1 — La base dell'area clienti.** Non aspetta il DB.
-  - [ ] Il layout dell'area clienti, con la barra in alto e la navigazione nelle due forme (D-FE-2)
-  - [ ] I token del negozio in `theme.css`, chiaro e scuro: superfici, vetro, raggi (D-FE-3, D-FE-5)
-  - [ ] Le rotte `/portale` spostate sotto il layout nuovo; `ProfileView` dentro
-  - [ ] La scelta del soggetto all'ingresso nella grafica nuova, e il selettore del soggetto attivo, sul cambio di veste
-    esistente
-  - [ ] La radice i18n del negozio
-  - [ ] `frontend-standards` con la sezione dell'area clienti, e l'eccezione dell'accento verde scritta accanto
+  - [x] Il layout dell'area clienti, con la barra in alto e la navigazione nelle due forme (D-FE-2): `AreaClientiLayout`,
+    `AreaClientiNav`. Il numero sul carrello arriva col carrello (fase 3)
+  - [x] I token del negozio in `theme.css`, chiaro e scuro: superfici, vetro, raggi (D-FE-3, D-FE-5)
+  - [x] Le rotte `/portale` spostate sotto il layout nuovo; `ProfileView` dentro. Catalogo, Ordini e Carrello sono
+    segnaposto. Il fornitore vede il solo Profilo, che è la sua pagina d'ingresso
+  - [x] La scelta del soggetto all'ingresso nella grafica nuova (`SceltaVeste`), e il selettore del soggetto attivo, sul
+    cambio di veste esistente: il nome in alto apre la scheda dell'utente, dove stanno le voci «Entra per»
+  - [x] La radice i18n: `portale.area` per l'area; `portale.negozio` nasce col primo schermo del negozio
+  - [x] `frontend-standards` con la sezione dell'area clienti, e l'eccezione dell'accento verde scritta accanto
     alla regola «i pulsanti di azione sono blu» (D-FE-5); catalogo BB e indice rigenerato
-  - [ ] La prova del vetro su un telefono economico (D-FE-6)
+  - [ ] La prova del vetro su un telefono economico (D-FE-6). Provato solo in Chromium, a 390, 1024 e 1360 px, nei due
+    temi, con dati finti. Le correzioni della revisione (colori al passaggio del mouse, spazio in fondo per il
+    fornitore) non sono state guardate a video
 - **Fase 2 — Il catalogo e la scheda.** Aspetta la fase 1 del negozio (DB, poi BE) e le richieste del §5.
   - [ ] La scelta del cliente all'ingresso e il suo selettore in alto (§2.2)
   - [ ] La griglia con ricerca, categorie e paginazione

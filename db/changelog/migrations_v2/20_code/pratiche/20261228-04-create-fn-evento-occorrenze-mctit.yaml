@@ -1,0 +1,112 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IN QUALI GIORNI CADE UN EVENTO
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.2 (Q-AG-13 di Tid, 2026-12-28).
+#
+# Sede unica della regola di ricorrenza: la leggono la lettura per periodo e i verbi. Segue
+# iCalendar (RFC 5545): un mese senza il giorno 31, un anno senza il 29 febbraio si saltano, non
+# si spostano. Cosi' la regola si potra' passare a un calendario esterno senza che i due dicano
+# giorni diversi.
+# Calcola solo i giorni del periodo chiesto: una serie senza fine non si percorre dall'inizio.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/pratiche/20261228-04-create-fn-evento-occorrenze-mctit.yaml
+
+  - changeSet:
+      id: 20261228-04-create-fn-evento-occorrenze
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La regola di ricorrenza degli eventi dell'agenda: i giorni d'inizio dentro un periodo.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION pratiche.fn_evento_occorrenze(
+                  p_primo_giorno   pratiche.eventi_agenda.giorno_dal%TYPE,
+                  p_ripeti_unita   pratiche.eventi_agenda.ripeti_unita%TYPE,
+                  p_ripeti_ogni    pratiche.eventi_agenda.ripeti_ogni%TYPE,
+                  p_ripeti_giorni  integer[],  -- eventi_agenda.ripeti_giorni: un array non si ancora in firma
+                  p_ripeti_fino_al pratiche.eventi_agenda.ripeti_fino_al%TYPE,
+                  p_dal            date,       -- il periodo chiesto: nessuna colonna
+                  p_al             date)       -- il periodo chiesto: nessuna colonna
+               RETURNS TABLE(giorno pratiche.eventi_agenda.giorno_dal%TYPE)
+               LANGUAGE plpgsql
+               IMMUTABLE
+               ROWS 10
+              AS $function$
+              DECLARE
+                  v_dal  date := greatest(p_dal, p_primo_giorno);      -- il periodo utile: nessuna colonna
+                  v_al   date := least(p_al, p_ripeti_fino_al);        -- idem
+                  v_base date;                                         -- lunedi' o primo del mese di partenza
+                  v_mesi integer;                                      -- il passo in mesi
+                  v_da_mese integer;                                   -- mesi fra la partenza e il periodo
+                  v_a_mese  integer;
+              BEGIN
+                  -- Scopo: i giorni in cui comincia un'occorrenza, fra p_dal e p_al compresi.
+                  IF p_ripeti_unita IS NULL THEN
+                      IF p_primo_giorno BETWEEN p_dal AND p_al THEN
+                          RETURN QUERY SELECT p_primo_giorno;
+                      END IF;
+                      RETURN;
+                  END IF;
+                  IF v_al < v_dal THEN
+                      RETURN;
+                  END IF;
+
+                  IF p_ripeti_unita = 'GIORNO' THEN
+                      RETURN QUERY
+                      SELECT p_primo_giorno + k * p_ripeti_ogni
+                        FROM generate_series((v_dal - p_primo_giorno + p_ripeti_ogni - 1) / p_ripeti_ogni,
+                                             (v_al - p_primo_giorno) / p_ripeti_ogni) k;
+
+                  ELSIF p_ripeti_unita = 'SETTIMANA' THEN
+                      -- Le settimane si contano dal lunedi' di quella di partenza.
+                      v_base := p_primo_giorno - (extract(isodow FROM p_primo_giorno)::integer - 1);
+                      RETURN QUERY
+                      SELECT o.g
+                        FROM generate_series((v_dal - v_base) / (7 * p_ripeti_ogni),
+                                             (v_al - v_base) / (7 * p_ripeti_ogni)) k
+                       CROSS JOIN LATERAL (SELECT DISTINCT v_base + k * 7 * p_ripeti_ogni + d - 1 AS g
+                                             FROM unnest(p_ripeti_giorni) d) o
+                       WHERE o.g BETWEEN v_dal AND v_al
+                       ORDER BY o.g;
+
+                  ELSE
+                      v_mesi := p_ripeti_ogni * CASE p_ripeti_unita WHEN 'ANNO' THEN 12 ELSE 1 END;
+                      v_base := script.fn_mese_di(p_primo_giorno);
+                      v_da_mese := (extract(year FROM v_dal)::integer - extract(year FROM v_base)::integer) * 12
+                                   + extract(month FROM v_dal)::integer - extract(month FROM v_base)::integer;
+                      v_a_mese  := (extract(year FROM v_al)::integer - extract(year FROM v_base)::integer) * 12
+                                   + extract(month FROM v_al)::integer - extract(month FROM v_base)::integer;
+                      RETURN QUERY
+                      SELECT m.primo + (p_primo_giorno - v_base)
+                        FROM generate_series(v_da_mese / v_mesi, v_a_mese / v_mesi) k
+                       CROSS JOIN LATERAL (SELECT script.fn_mesi_dopo(v_base, k * v_mesi) AS primo) m
+                       WHERE m.primo + (p_primo_giorno - v_base) BETWEEN v_dal AND v_al
+                         -- Il mese che non ha quel giorno si salta.
+                         AND extract(month FROM m.primo + (p_primo_giorno - v_base)) = extract(month FROM m.primo)
+                       ORDER BY 1;
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION pratiche.fn_evento_occorrenze(date, text, integer, integer[], date, date, date) IS
+                  'I giorni in cui comincia un evento dell''agenda, dentro un periodo (p_dal, p_al compresi), in ordine. Senza ripetizione: il primo giorno, se ci cade. GIORNO, SETTIMANA, MESE, ANNO: ogni p_ripeti_ogni unita'' dal primo giorno, fino a p_ripeti_fino_al compreso, o senza fine. SETTIMANA: nei giorni p_ripeti_giorni (1 lunedi'' ... 7 domenica) delle settimane contate dal lunedi'' di quella di partenza, mai prima del primo giorno. MESE e ANNO: nello stesso giorno del mese; un mese che non ce l''ha (il 31, il 29 febbraio) si salta, come in iCalendar. Non toglie le date saltate: lo fa chi la chiama. Percorre solo il periodo chiesto. Pura: IMMUTABLE, non legge tabelle. La regola ha questa sola sede.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS pratiche.fn_evento_occorrenze(date, text, integer, integer[], date, date, date);

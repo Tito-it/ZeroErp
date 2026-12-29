@@ -20,6 +20,9 @@
 --   buco del requeue: una riga archiviata e poi rimessa in coda sarebbe VIVA e
 --   INVISIBILE — nel conteggio del badge e fuori dall'elenco, senza nessun modo
 --   di arrivarci per rimetterla a posto.
+--
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   la fattura della coda stampa nasce dal builder, e il 17 asserisce il codice.
 -- ------------------------------------------------------------
 -- Indice test (1..18):
 --   STRUTTURA E SIMMETRIA
@@ -91,23 +94,12 @@ SELECT 'PGTAP_ARCHIVIAZIONE', 'OPERATORE', s.scope,
 CREATE TEMP TABLE _job AS
 SELECT id FROM dbops.coda_lavori WHERE job_type = 'PGTAP_ARCHIVIAZIONE';
 
--- ⚠️ La fattura si sceglie NEL PERIMETRO dell'operatore e SENZA work-item vivo:
---   fuori perimetro la policy del 20260904-05 negherebbe la WITH CHECK, e con
---   un work-item vivo l'indice unico parziale rifiuterebbe l'INSERT — due rossi
---   che non c'entrano niente con cio' che si sta verificando.
--- ⚠️ ORDER BY esplicito: senza, quale fattura esca dipende dal piano, e il
---   test passerebbe a giorni alterni.
+-- La fattura della coda stampa: nuova, quindi nel perimetro dell'operatore e senza un
+--   work-item vivo (l'indice unico parziale ne ammette uno per fattura).
 CREATE TEMP TABLE _fat AS
-SELECT f.id AS fattura_id,
-       (SELECT s.id FROM config.sorgenti s
-         WHERE s.codice_interno = 'FATTURA') AS tipo_id
-  FROM vendite.fatture f
- WHERE f.emittente_soggetto_ruolo_id = script.fn_pgtap_emittente_sr_operatore()
-   AND NOT EXISTS (SELECT 1 FROM vendite.fatture_stampa_coda c
-                    WHERE c.sorgente_id = f.id
-                      AND c.stato IN ('PENDING', 'IN_CORSO'))
- ORDER BY f.id
- LIMIT 1;
+SELECT f.fattura_id,
+       (SELECT s.id FROM config.sorgenti s WHERE s.codice_interno = 'FATTURA') AS tipo_id
+  FROM dbops.fn_pgtap_crea_fattura('archiviazione coda stampa') f;
 
 -- ============================================================
 -- 1-3) Le colonne ci sono
@@ -279,51 +271,30 @@ SELECT throws_ok(
 -- ============================================================
 -- 17-18) La coda stampa si comporta allo stesso modo
 -- ============================================================
--- ⚠️ Data-dependent: senza una fattura nel perimetro dell'operatore la fixture
---   non si puo' costruire. Si dichiara con uno skip motivato invece di lasciare
---   due asserzioni che passano perche' non verificano niente.
-DO $stampa$
-DECLARE
-    v_fattura_id bigint;
-    v_tipo_id    bigint;
-BEGIN
-    SELECT fattura_id, tipo_id INTO v_fattura_id, v_tipo_id FROM _fat;
-    IF v_fattura_id IS NULL OR v_tipo_id IS NULL THEN
-        RETURN;
-    END IF;
-    INSERT INTO vendite.fatture_stampa_coda
-        (sorgente_tipo_id, sorgente_id, stato)
-    VALUES (v_tipo_id, v_fattura_id, 'PENDING');
-END
-$stampa$;
+INSERT INTO vendite.fatture_stampa_coda (sorgente_tipo_id, sorgente_id, stato)
+SELECT tipo_id, fattura_id, 'PENDING' FROM _fat;
 
 CREATE TEMP TABLE _coda AS
 SELECT c.id
   FROM vendite.fatture_stampa_coda c
-  JOIN _fat f ON f.fattura_id = c.sorgente_id
- WHERE c.stato = 'PENDING';
+  JOIN _fat f ON f.fattura_id = c.sorgente_id AND f.tipo_id = c.sorgente_tipo_id;
 
-SELECT CASE WHEN (SELECT count(*) FROM _coda) = 0
-    THEN skip('17) coda stampa: nessuna fattura nel perimetro dell''operatore su cui costruire la fixture', 1)
-    ELSE throws_ok(
-        $$ UPDATE vendite.fatture_stampa_coda SET archiviato = true
-            WHERE id = (SELECT id FROM _coda) $$,
-        'P0001', NULL,
-        '17) coda stampa: archiviare una riga PENDING solleva lo stesso errore')
-    END;
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+        format('UPDATE vendite.fatture_stampa_coda SET archiviato = true WHERE id = %s',
+               (SELECT id FROM _coda))),
+    'E_CODA_ARCHIVIAZIONE_NON_AMMESSA',
+    '17) coda stampa: archiviare una riga PENDING solleva lo stesso errore');
 
 UPDATE vendite.fatture_stampa_coda SET stato = 'ERRORE'
  WHERE id IN (SELECT id FROM _coda);
 UPDATE vendite.fatture_stampa_coda SET archiviato = true
  WHERE id IN (SELECT id FROM _coda);
 
-SELECT CASE WHEN (SELECT count(*) FROM _coda) = 0
-    THEN skip('18) coda stampa: fixture non costruibile (vedi 17)', 1)
-    ELSE ok(
-        (SELECT archiviato AND archiviato_il IS NOT NULL
-           FROM vendite.fatture_stampa_coda WHERE id = (SELECT id FROM _coda)),
-        '18) coda stampa: una riga terminale si archivia, coi timbri derivati')
-    END;
+SELECT ok(
+    (SELECT archiviato AND archiviato_il IS NOT NULL AND archiviato_da IS NOT NULL
+       FROM vendite.fatture_stampa_coda WHERE id = (SELECT id FROM _coda)),
+    '18) coda stampa: una riga terminale si archivia, coi timbri derivati');
 
 SELECT * FROM finish();
 ROLLBACK;

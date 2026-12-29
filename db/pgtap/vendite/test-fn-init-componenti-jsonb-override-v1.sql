@@ -10,10 +10,10 @@
 --   1) jsonb ? text: chiave presente -> TRUE  (regression sempre eseguita)
 --   2) jsonb ? text: chiave assente  -> FALSE (regression sempre eseguita)
 --   3) jsonb ? in blocco PL/pgSQL: lives_ok (replica contesto fn_init)
---   4) fn_preventivo_riga_componenti_init con override non-match:
---      nessun crash su operatore ? — data-dependent, skip se no composito
---   5) fn_preventivo_riga_componenti_init: override prezzo=0 su componente
---      obbligatorio -> raise E_PARAMETRO_INVALIDO — data-dependent
+--   4) fn_preventivo_riga_componenti_init, override di una chiave che non e' un componente:
+--      si passa dal listino, nessun crash sull'operatore ?
+--   5) override a 0 su un componente obbligatorio -> E_PARAMETRO_INVALIDO
+--   6) override con un prezzo valido -> il componente nasce con quel prezzo
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -32,7 +32,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(5);
+SELECT plan(6);
 
 -- =========================================================
 -- 1) Regressione: jsonb ? text ritorna TRUE se chiave presente
@@ -75,161 +75,88 @@ SELECT lives_ok(
 );
 
 -- =========================================================
--- 4) fn_preventivo_riga_componenti_init con override non-match
---    La chiave nel JSON non corrisponde a nessun componente BoM:
---    la fn esegue il ramo resolver (non override), ma l'operatore ?
---    DEVE essere chiamato senza crash. Errori business (P0001) sono
---    attesi e catturati; errori 42883 (operatore non esiste) propagano
---    e fanno fallire il test — regressione corretta.
---    Skip se nessuna riga preventivo con articolo composito disponibile.
+-- Fixture dei test 4-6 (rev 2026-12-29: costruita, prima si cercava un kit nei preventivi).
+--   Un preventivo in bozza con tre righe, ognuna un kit suo con lo stesso componente
+--   obbligatorio. Il cliente ha una categoria tutta sua, senza listino: un componente senza
+--   prezzo dato a mano non lo trova, su qualunque database.
 -- =========================================================
-SELECT CASE
-    WHEN NOT EXISTS (
-             SELECT 1 FROM vendite.preventivi_righe pr
-               JOIN catalogo.articoli a ON a.id = pr.articolo_id
-              WHERE a.is_composito = TRUE
-                AND EXISTS (
-                    SELECT 1 FROM catalogo.articoli_componenti ac
-                     WHERE ac.prodotto_id = a.id
-                       AND COALESCE(ac.attivo, TRUE) = TRUE
-                       AND ac.validita @> script.fn_data_operativa()
-                )
-         )
-    THEN skip('4) nessuna riga composita con BoM attiva: skip test operatore ?')
-    ELSE lives_ok(
-        $$
-        DO $inner$
-        DECLARE
-            v_riga_id bigint;
-            v_dummy   integer;
-        BEGIN
-            SELECT pr.id INTO v_riga_id
-              FROM vendite.preventivi_righe pr
-              JOIN catalogo.articoli a ON a.id = pr.articolo_id
-             WHERE a.is_composito = TRUE
-               AND EXISTS (
-                   SELECT 1 FROM catalogo.articoli_componenti ac
-                    WHERE ac.prodotto_id = a.id
-                      AND COALESCE(ac.attivo, TRUE) = TRUE
-                      AND ac.validita @> script.fn_data_operativa()
-               )
-             LIMIT 1;
+CREATE TEMP TABLE _p AS
+SELECT * FROM dbops.fn_pgtap_crea_preventivo('override dei componenti');
 
-            BEGIN
-                SELECT vendite.fn_preventivo_riga_componenti_init(
-                    v_riga_id,
-                    1::bigint,
-                    script.fn_data_operativa(),
-                    '{"chiave-non-esistente-xxxxxxxx": 50.00}'::jsonb
-                ) INTO v_dummy;
-            EXCEPTION WHEN SQLSTATE 'P0001' THEN
-                -- Errori business attesi (resolver fail, emittente invalido, BOM vuota)
-                -- L'importante e' che NON sia SQLSTATE 42883 (operatore non esiste)
-                NULL;
-            END;
-        END
-        $inner$
-        $$,
-        '4) fn_init con override non-match: nessun crash su operatore ? (regression ??)'
-    )
-END;
+CREATE TEMP TABLE _cat AS
+WITH ins AS (
+    INSERT INTO anagrafiche.categorie_clienti (codice, codice_interno, descrizione, partecipa_promo)
+    SELECT x.sigla, x.sigla, 'Fixture pgTAP: override dei componenti', false
+      FROM (SELECT 'PGTAP-OVR-' || substr(md5(clock_timestamp()::text || random()::text), 1, 12) AS sigla) x
+    RETURNING id
+)
+SELECT id FROM ins;
+UPDATE anagrafiche.billing_account SET categoria_cliente_id = (SELECT id FROM _cat)
+ WHERE id = (SELECT billing_account_id FROM _p);
+
+CREATE TEMP TABLE _cmp AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-OVR-COMP', false) AS id;
+CREATE TEMP TABLE _r AS
+SELECT v.caso, NULL::bigint AS riga_id,
+       dbops.fn_pgtap_crea_articolo('PGT-OVR-' || v.caso, false, p_is_composito => true) AS articolo_id
+  FROM (VALUES ('ALTRA'), ('ZERO'), ('PREZZO')) AS v(caso);
+
+INSERT INTO catalogo.articoli_componenti (prodotto_id, componente_id, coeff_qta, valido_dal, obbligatorio)
+SELECT r.articolo_id, c.id, 1, script.fn_data_operativa() - 30, true FROM _r r, _cmp c;
+
+DO $righe$
+DECLARE
+    r      record;
+    v_riga bigint;
+BEGIN
+    FOR r IN SELECT * FROM _r ORDER BY caso LOOP
+        INSERT INTO vendite.preventivi_righe
+            (preventivo_id, articolo_id, descrizione, qta_operativa, uom_operativa_id, prezzo_unitario, iva_id)
+        SELECT (SELECT preventivo_id FROM _p), a.id, 'Fixture pgTAP: ' || r.caso, 1, a.uom_id, 1,
+               (SELECT i.id FROM config.iva i WHERE i.attivo AND i.aliquota_iva > 0 ORDER BY i.id LIMIT 1)
+          FROM catalogo.articoli a WHERE a.id = r.articolo_id
+        RETURNING id INTO v_riga;
+        UPDATE _r SET riga_id = v_riga WHERE caso = r.caso;
+    END LOOP;
+END
+$righe$;
+
+-- Chi rifiuta l'inizializzazione di una riga con questi override; NULL = passata.
+CREATE FUNCTION pg_temp.init(p_caso text, p_override jsonb) RETURNS text LANGUAGE sql AS $f$
+    SELECT dbops.fn_pgtap_codice_errore(format(
+        'SELECT vendite.fn_preventivo_riga_componenti_init(%s, %s, script.fn_data_operativa(), %L::jsonb)',
+        (SELECT riga_id FROM _r WHERE caso = p_caso),
+        (SELECT emittente_soggetto_ruolo_id FROM _p), p_override))
+$f$;
+CREATE TEMP TABLE _esiti (caso text, errore text);
+INSERT INTO _esiti SELECT 'ALTRA',  pg_temp.init('ALTRA', '{"chiave-di-nessun-componente": 50}');
+INSERT INTO _esiti SELECT 'ZERO',   pg_temp.init('ZERO',   jsonb_build_object(id::text, 0))  FROM _cmp;
+INSERT INTO _esiti SELECT 'PREZZO', pg_temp.init('PREZZO', jsonb_build_object(id::text, 15)) FROM _cmp;
 
 -- =========================================================
--- 5) fn_preventivo_riga_componenti_init: override con prezzo=0
---    su componente obbligatorio -> raise E_PARAMETRO_INVALIDO.
---    Verifica che il ramo override venga EFFETTIVAMENTE percorso
---    (chiave trovata dall'operatore ? + guard prezzo) e non che la
---    funzione, semplicemente, sollevi qualcosa.
---
--- ⚠️ IL SOGGETTO NON SI PESCA A CASO, e prima si faceva (corretto il
---    2026-08-05, dopo un rosso intermittente). Due difetti insieme:
---
---    1. MANCAVA LA CONDIZIONE CHE CONTA. La funzione ha una guardia di
---       idempotenza in testa — «se la riga ha gia' componenti, RETURN 0» —
---       e quindi su quelle righe non arriva MAI al guard del prezzo.
---       Misurato: dei 44 candidati che il test accettava, **33 uscivano
---       subito con RETURN 0** e solo 11 potevano far scattare il guard.
---       Il test aveva quindi tre probabilita' su quattro di fallire, e
---       quando era verde lo era per fortuna.
---
---    2. DUE `LIMIT 1` INDIPENDENTI, SENZA `ORDER BY`. Uno nell'EXISTS che
---       decide lo skip, uno nella SELECT che sceglie il soggetto: potevano
---       pescare righe diverse, e quale uscisse dipendeva dal piano del
---       planner. Dimostrato: cambiando `enable_hashjoin` la stessa query
---       restituiva la riga 163 oppure la 128.
---
---    Ora il soggetto si sceglie UNA VOLTA, con la condizione di
---    idempotenza inclusa e un ORDER BY che rende la scelta ripetibile, e
---    lo stesso soggetto serve sia allo skip sia all'asserzione.
+-- 4) La chiave non e' di nessun componente: il prezzo si chiede al listino
+--    L'operatore ? risponde «no» senza rompersi (col bug ?? sarebbe 42883), e il rifiuto e'
+--    quello del listino che non c'e'.
 -- =========================================================
-CREATE TEMP TABLE _t_ovr AS
-SELECT pr.id AS riga_id, ac.componente_id
-  FROM vendite.preventivi_righe pr
-  JOIN catalogo.articoli a  ON a.id = pr.articolo_id
-  JOIN catalogo.articoli_componenti ac ON ac.prodotto_id = a.id
- WHERE a.is_composito = TRUE
-   AND COALESCE(ac.obbligatorio, TRUE) = TRUE
-   AND COALESCE(ac.attivo, TRUE) = TRUE
-   AND ac.validita @> script.fn_data_operativa()
-   -- LA condizione che mancava: la funzione esce con RETURN 0 se la riga
-   -- ha gia' componenti, e non raggiunge mai il guard che si vuole provare.
-   AND NOT EXISTS (
-       SELECT 1 FROM vendite.preventivi_righe_componenti c
-        WHERE c.riga_preventivo_id = pr.id)
-   -- Preventivo in BOZZA (aggiunto il 2026-10-13): fuori bozza il lock
-   -- trg_preventivi_righe_componenti_a05_doc_bozza rifiuta l'INSERT dei
-   -- componenti fratelli (E_RIGA_DOC_NON_BOZZA) prima che il guard sul
-   -- prezzo parli. Stato letto con lo stesso lettore del lock; 'DRAFT' e'
-   -- lo stato bozza dichiarato nei suoi tgargs.
-   AND (SELECT s.stato
-          FROM script.fn_get_stato_testata_documento('PREVENTIVO', pr.preventivo_id) s) = 'DRAFT'
- -- Scelta ripetibile: senza, il soggetto cambia col piano di esecuzione.
- ORDER BY pr.id, ac.componente_id
- LIMIT 1;
+SELECT is((SELECT errore FROM _esiti WHERE caso = 'ALTRA'), 'E_CATEGORIA_LISTINO_NON_MAPPATA',
+    '4) override di un''altra chiave: il componente passa dal listino, che non c''e''');
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM _t_ovr)
-    THEN skip('5) nessuna riga composita SENZA componenti gia'' inizializzati: il guard non e'' raggiungibile, skip')
-    ELSE throws_like(
-        format(
-            $$
-            DO $inner$
-            BEGIN
-                -- Override con prezzo=0 su un componente OBBLIGATORIO di una
-                -- riga non ancora inizializzata: l'operatore ? deve trovare la
-                -- chiave e il guard deve bloccare.
-                PERFORM vendite.fn_preventivo_riga_componenti_init(
-                    %L::bigint, 1::bigint, script.fn_data_operativa(), %L::jsonb);
-            END
-            $inner$
-            $$,
-            (SELECT riga_id FROM _t_ovr),
-            -- ⚠️ L'override copre TUTTA la BoM, non il solo soggetto (corretto
-            --   il 2026-10-13, dopo un rosso «Contratto … modalita' C: articolo
-            --   … non negoziato»). Il loop della funzione non ha ORDER BY: un
-            --   componente senza override passa dal resolver, e se il resolver
-            --   fallisce PRIMA di arrivare al soggetto l'errore e' quello del
-            --   prezzo, non il guard. Con tutti i componenti in override il
-            --   resolver non viene mai chiamato: i fratelli prendono 1 e
-            --   passano, il soggetto prende 0 e fa scattare il guard,
-            --   qualunque sia l'ordine.
-            (SELECT jsonb_object_agg(
-                        ac.componente_id::text,
-                        CASE WHEN ac.componente_id = t.componente_id THEN 0 ELSE 1 END)
-               FROM _t_ovr t
-               JOIN vendite.preventivi_righe pr ON pr.id = t.riga_id
-               JOIN catalogo.articoli_componenti ac ON ac.prodotto_id = pr.articolo_id
-              WHERE COALESCE(ac.attivo, TRUE) = TRUE
-                AND ac.validita @> script.fn_data_operativa())
-        ),
-        -- Il testo viene dai parametri VARIADIC di fn_log_and_raise_error
-        -- (qui p_riga_id::text); l'hint 'prezzo override...' sta nel context
-        -- JSONB, non nel messaggio. Si matcha su 'Parametro non valido', che
-        -- identifica E_PARAMETRO_INVALIDO.
-        '%Parametro non valido%',
-        '5) fn_init override prezzo=0 su obbligatorio -> raise E_PARAMETRO_INVALIDO'
-    )
-END;
+-- =========================================================
+-- 5) Chiave trovata, prezzo 0 su un componente obbligatorio: rifiutato
+-- =========================================================
+SELECT is((SELECT errore FROM _esiti WHERE caso = 'ZERO'), 'E_PARAMETRO_INVALIDO',
+    '5) override a 0 su un componente obbligatorio: E_PARAMETRO_INVALIDO');
+
+-- =========================================================
+-- 6) Chiave trovata, prezzo valido: il componente nasce con quel prezzo (controllo di 4 e 5)
+-- =========================================================
+SELECT is(
+    (SELECT coalesce(errore, 'passa') FROM _esiti WHERE caso = 'PREZZO') || '/' ||
+    (SELECT string_agg(trim_scale(c.prezzo_unitario) || ' ' || c.origine_prezzo, ',')
+       FROM vendite.preventivi_righe_componenti c
+      WHERE c.riga_preventivo_id = (SELECT riga_id FROM _r WHERE caso = 'PREZZO')),
+    'passa/15 MANUALE',
+    '6) override a 15: il componente nasce a 15, provenienza MANUALE');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -21,6 +21,11 @@ AS $function$
 -- Regole:
 --   - Se la coppia non esiste o non e` attiva → errore E_LISTINO_TIPOLOGIA_UTILITY
 --   - Scatta solo su INSERT e UPDATE OF utility_id, tipologia_id
+--   - La frase nomina l'utility e il tipo con le loro descrizioni: gli id
+--     restano nel contesto
+DECLARE
+    v_utility   config.utilities.descrizione%TYPE;
+    v_tipologia config.listini_tipologie.descrizione%TYPE;
 BEGIN
     IF NOT EXISTS (
         SELECT 1
@@ -29,6 +34,14 @@ BEGIN
            AND ltu.tipologia_id = NEW.tipologia_id
            AND ltu.attivo = true
     ) THEN
+        SELECT u.descrizione INTO v_utility
+          FROM config.utilities u
+         WHERE u.id = NEW.utility_id;
+
+        SELECT lt.descrizione INTO v_tipologia
+          FROM config.listini_tipologie lt
+         WHERE lt.id = NEW.tipologia_id;
+
         PERFORM script.fn_log_and_raise_error(
             'vendite',
             'vendite.trgfn_listini_guard_tipologia_utility',
@@ -40,7 +53,8 @@ BEGIN
                 'tipologia_id', NEW.tipologia_id
             ),
             NULL::uuid,
-            NEW.utility_id::text, NEW.tipologia_id::text
+            COALESCE(v_utility, NEW.utility_id::text, '?'),
+            COALESCE(v_tipologia, NEW.tipologia_id::text, '?')
         );
     END IF;
 

@@ -106,7 +106,7 @@ class EmittenteAttivoView(DomainAPIView):
                         fields={
                             "opzioni": serializers.ListField(
                                 child=serializers.DictField(),
-                                help_text="emittente_fiscale_id, codice, ragione_sociale.",
+                                help_text="emittente_fiscale_id, codice, ragione_sociale, soggetto_ruolo_id, immagine_sha256 (l'impronta del logo, null se non c'e').",
                             ),
                         },
                     ),

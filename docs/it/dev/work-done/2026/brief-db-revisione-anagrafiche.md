@@ -126,7 +126,7 @@ Le voci dei giri chiusi, una per una, sono nell'archivio [brief-db-revisione-ana
 > [analisi-critiche-modello-clienti-utilities-catasto-v2](analisi-critiche-modello-clienti-utilities-catasto-v2.md)
 > parla dell'orchestratore Django del cliente, che la guida `generazione-cliente` dà ancora per «previsto» (§6).
 > [piano-be-fe-accessi-credenziale-e-vesti](piano-be-fe-accessi-credenziale-e-vesti.md) e
-> [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) sono lavoro BE/FE sugli accessi: non
+> [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) sono lavoro BE/FE sugli accessi: non
 > toccano le pagine `manual/`. Nel [registro dei residui](../../work-in-progress/registro-residui-aperti.md) tre voci hanno per oggetto
 > tabelle di `anagrafiche` (i residui di `brief-db-dati-fiscali-e-societari-del-soggetto`, «La coerenza tra codice
 > fiscale e sesso», «Le FK verso `django.auth_user`»): nessuna riguarda la documentazione, e nessuna segnalazione di

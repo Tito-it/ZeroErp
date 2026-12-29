@@ -38,7 +38,7 @@ non tocca la catena; S17 e S35 sono qui; §7 del suo vaglio segna da riscrivere 
 > **Origine:** censimento `UPDATE OF` di
 > [brief-db-esclusioni-implicite.md](brief-db-esclusioni-implicite.md) §6.2, verificato il
 > 2026-10-05. Tid (stesso giorno): «l'osservazione va risolta, anche il difetto del cliente».
-> Voce **D18** di [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> Voce **D18** di [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md).
 > ⚠️ **Eredità del 2026-10-14/15:** `trgfn_clienti_set_parent_istanza` è stato riscritto da
 > `20261014-17` per la catena delle istanze **fittizie** (C-9 di
 > [brief-db-cliente-manuale-uno-per-soggetto-e-utility](brief-db-cliente-manuale-uno-per-soggetto-e-utility.md)):

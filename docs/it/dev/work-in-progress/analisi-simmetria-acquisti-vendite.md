@@ -1,6 +1,6 @@
 # Analisi — la simmetria fra `acquisti` e `vendite`, su tutto lo schema
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-11
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
 **Riparte: Tid**, con le decisioni Q1 … Q7 del brief delle tabelle, [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md) (§7). Il riscontro
 sulla vendita di oggi è fatto per la struttura (passo 1): dove questa analisi e il §2 del brief non concordano, vale il
@@ -15,10 +15,11 @@ citano.
 | 2 | Tid | Q1 … Q7 del brief delle tabelle (Q1 è D-18 a); poi D-18 b, c, d e la forma degli stati (D-3) col brief delle funzioni; D-RFQ-1 … D-RFQ-3 con l'RFQ | brief §7, §8; §5, §9-ter | 1 |
 | 3 | sessione DB | Le tabelle (lotto 1a e RLS), poi il brief delle funzioni (lotti 1b e 2), poi la ricezione (lotto 3) | §10 | 2 |
 | 5 | sessione DB | Le righe del documento (posizione, descrizione, note di riga): le regole decise sulle vendite il 2026-12-07 si applicano agli acquisti; entrano nei lotti del §10 | §9-quater | 3 |
+| 6 | team BE/FE | Il portale fornitore: ordini ricevuti e pagamenti (passato qui il 2026-12-29). Non iniziato | §11-bis | la RLS armata (lotto 2) |
 | 4 | sessione DB | Il commento di `db/pgtap/dbops/test-sorgenti-struttura-v1.sql` (righe 17 e 84) cita ancora il nome vecchio di questo file: si allinea al primo changeSet che lo tocca | — | — |
 
 **Decisioni aperte di Tid:** Q1 … Q7 del brief delle tabelle, D-18 (§5), D-3 da riconfermare (§7), D-RFQ-1 … D-RFQ-3 (§9-ter).
-**Da committare:** il brief delle tabelle e gli aggiornamenti del 2026-12-11.
+**Da committare:** il §11-bis del 2026-12-29; il brief delle tabelle e gli aggiornamenti del 2026-12-11.
 
 > Stato: **ANALISI**. Nessuna migration, nessun backend, nessun frontend.
 >
@@ -150,7 +151,7 @@ Esistono però quattro documenti che ci girano intorno e che **non si possono ig
 | ~~sviluppo-preventivi-acquisti.md~~ → **§9-ter** (assorbito il 2026-12-02) | archiviato | È l'RFQ **a monte**. Dichiara come prerequisito «schema `acquisti` operativo: ordini, righe, ddt» e come proprio downstream l'ordine fornitore. ⇒ ciò che decidiamo qui sulla controparte e sugli stati **lo eredita** |
 | [listini-fornitori.md](listini-fornitori.md) | ANALISI | È il **prezzo** della riga d'ordine. Finché non c'è, il prezzo si digita (§9) |
 | [analisi-db-magazzino-aggancio-documento-e-produzione.md](../work-done/2026/analisi-db-magazzino-aggancio-documento-e-produzione.md) | APERTO | **D-1**: `magazzino.movimenti` ha due modi di dire «da dove viene», e il doppio «vale anche per `acquisti`, che ha lo stesso». **D-7**: «il DDT di acquisto non è una sorgente registrata». ⇒ il **carico** dipende da decisioni prese lì, non qui |
-| [sviluppo-multi-face-da-completare.md](sviluppo-multi-face-da-completare.md) | APERTO | Il `FORNITORE_PORTALE` è la veste per cui esistono già (spente) le policy RLS di acquisti — §4.1 |
+| [sviluppo-multi-face-da-completare.md](../work-done/2026/sviluppo-multi-face-da-completare.md) → **§11-bis** (assorbito il 2026-12-29) | archiviato | Il `FORNITORE_PORTALE` è la veste per cui esistono già (spente) le policy RLS di acquisti — §4.1 |
 
 ---
 
@@ -217,8 +218,7 @@ di chi ha scoperto il problema usandolo.
 ⚠️ E vale la distinzione già usata per il satellite: **non è un rischio sui dati** — è un
 dominio che smette di funzionare, e smette anche su un database appena ricostruito.
 
-📌 Perimetro: la veste `FORNITORE_PORTALE` resta quella di
-[sviluppo-multi-face-da-completare.md](sviluppo-multi-face-da-completare.md); qui si decide
+📌 Perimetro: che cosa il fornitore vede dal portale è al §11-bis; qui si decide
 solo che le sue policy **si armano** invece di restare dichiarate e spente.
 
 ### 4.1-ter ⭐ Cosa è arrivato su `vendite.ordini` DOPO questa analisi — e cosa se ne riporta (2026-09-14)
@@ -1359,8 +1359,22 @@ volte.
   che cosa ne discende per la partita.
 * **Il ledger di magazzino** — le decisioni D-1 e D-7 stanno nel brief magazzino. Qui si
   dichiara la dipendenza, non la si risolve.
-* **Il portale fornitore** — le due policy in dry-run sono sue; §4.1 dice solo che esistono e
-  non sono armate.
+* ~~Il portale fornitore~~ — **dentro dal 2026-12-29**, al §11-bis.
+
+---
+
+## 11-bis. Dopo la RLS: il portale fornitore
+
+Passato qui il 2026-12-29 da [sviluppo-multi-face-da-completare](../work-done/2026/sviluppo-multi-face-da-completare.md)
+(archiviato), su decisione di Tid. Il fornitore entra già: invito, attivazione, login e secondo fattore ci sono. Una volta
+dentro non trova niente, perché nessuna rotta gli legge un dato.
+
+- [ ] DB: le policy del fornitore su `acquisti.ordini` e `acquisti.ddt` si armano col lotto 2 (§4.1-bis). Anche i
+  **satelliti** che il fornitore legge (le righe, per prime) vogliono la loro `FOR SELECT` per `FORNITORE_PORTALE`
+- [ ] BE: gli ordini ricevuti, elenco e dettaglio, sotto `PortaleAPIView`
+- [ ] BE: i pagamenti verso di lui. Da quali dati si leggono **non è stato analizzato**
+- [ ] FE: layout e pagine. Resta una porta a sé, distinta dall'area clienti
+- [ ] La prova che un fornitore non vede gli ordini di un altro: zero righe
 
 ---
 
@@ -1387,3 +1401,4 @@ volte.
 | 2026-12-02 | 📦 **Documento unico degli acquisti** (Tid). Rinominato da `analisi-simmetria-ordini-acquisto.md`; nuovo blocco «Chi riparte»; nuovo **§0-bis** (la mappa di tutti i documenti di vendita e dei loro gemelli d'acquisto); nuovo **§9-ter**, l'RFQ assorbito da `sviluppo-preventivi-acquisti` (archiviato in `work-done/2026/`) con le parti del disegno d'aprile che non reggono più e **D-RFQ-1 … D-RFQ-3**. Numerazione delle sezioni invariata. Il riscontro con la vendita di oggi resta il passo 1, non è fatto in questo giro |
 | 2026-12-07 | **§9-quater: le righe del documento passano qui** da brief-db-righe-documento-posizione-descrizione-note (Tid: «per acquisti metti tutto nel documento acquisti, lo faremo dopo»). Posizione, descrizione a 200, note di riga che viaggiano, flag unico di stampa: decise sulle vendite, si applicano col lotto 1a e coi verbi dei lotti 2-3 |
 | 2026-12-11 | **Il riscontro sulla struttura di oggi** (passo 1; Tid: «prima le tabelle, poi le funzioni») è nel [brief-db-acquisti-allineamento-tabelle](brief-db-acquisti-allineamento-tabelle.md), che porta il lotto 1a e la RLS. Note di superamento al §4.1-bis (policy del fornitore), §4.2 (stati dell'ordine), §7-bis (ambito) |
+| 2026-12-29 | **§11-bis: il portale fornitore passa qui** da `sviluppo-multi-face-da-completare`, archiviato lo stesso giorno (Tid) |

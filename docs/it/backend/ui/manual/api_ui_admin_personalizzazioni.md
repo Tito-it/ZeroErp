@@ -794,21 +794,12 @@ Azioni di processo (seedate in `config.azioni_processo` 2026-05-08):
   `/amm-software/personalizzazioni-liste-tecniche`, voce sidebar
   `adminOnly: true`. Voce sidebar separata da `/config/personalizzazioni-liste`
   (Fase 1, operativa). Endpoint nuovi: §12-§21 della tabella sopra.
-- **Pagina FE: solo `/config/personalizzazioni-liste`** in Fase 1.
-  Decisione 2026-05-08: la doppia voce sidebar ipotizzata in §11/Blocco F
-  del WIP (config + amm-software) e' stata semplificata a una sola
-  entry-point in `config`. Motivazione: in Fase 1 i tab Fase 2
-  (Definizioni / Catalogo colonne) sono solo placeholder, quindi la
-  voce duplicata in amm-software era cosmeticamente confusa per il
-  super-admin. Tenant admin con azione abilitata e SUPER_ADMIN entrano
-  dallo stesso path. Quando atterra Fase 2 si crea una view dedicata
-  sotto `/amm-software/personalizzazioni-liste-tecniche` con i 2 tab
-  amministrativi reali (CRUD `lista_definizione` + `lista_colonna`),
-  separata semanticamente dalla pagina operativa di config.
-- DEF-5 ("Admin UI per gestione preset e catalogo") in
-  `sviluppo-personalizzazioni-liste_def.md` viene assorbito da Blocco F:
-  aggiornare DEF-5 quando Fase 2 atterra.
+- **Due pagine FE, separate per significato.** `/config/personalizzazioni-liste`
+  e' quella operativa (preset e permessi di colonna): ci entrano il tenant
+  admin con l'azione abilitata e il SUPER_ADMIN.
+  `/amm-software/personalizzazioni-liste-tecniche` e' quella tecnica
+  (definizioni e catalogo delle colonne), solo SUPER_ADMIN.
 - L'EmittenteFiscaleField del drawer preset ramo `emittente_fiscale`
   e' ancora un `InputNumber`. Switch al building block
-  `EmittenteFiscaleField` rinviato a Fase 2 (la prop-set auto-adaptive
+  `EmittenteFiscaleField` non ancora fatto (la prop-set auto-adaptive
   del component non e' immediato per il caso preset di sistema).

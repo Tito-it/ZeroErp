@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -650,7 +650,7 @@ un marcatore di revisione (`rev`), l'id di un changeSet, l'hash di un commit.
   (dal `20261111-18`) non le porta, in nessuno schema. Ferma il debito **nuovo**; il pregresso non
   blocca. Un'eccezione vera si dichiara in testa al file: `# comment-al-presente: ammesso — <perché>`.
 * `db/pgtap/dbops/test-comment-al-presente-v1.sql`, sul database vivo: nessun COMMENT degli schemi
-  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `pagamenti` e `script`), degli oggetti fuori
+  la cui famiglia è riscritta (l'elenco sta nel file: da `dbops` e `catalogo` fino a `script` e `shop`), degli oggetti fuori
   schema riscritti con loro, né di quelli che `dbops.fn_storico_arma_scope` scrive sulle shadow di
   `storico`, le porta. Uno schema entra nella lista del file quando la sua famiglia è riscritta: il
   presidio è uno, col perimetro in elenco, non un file per schema. ⚠️ Lo schema di un trigger e di una
@@ -2012,7 +2012,11 @@ USING ((SELECT script.fn_ruolo_applicativo_di_sessione('<schema>.<tabella>.<poli
                mittente_soggetto_ruolo_id))
 ```
 
-⚠️ In tutte e due il perimetro `NULL` (o vuoto) vuol dire **nessuno**, non tutti.
+Una riga che porta il **soggetto** (uuid) e non il conto, come l'immagine del soggetto, ha per la veste `CLIENTE` la
+coppia `script.fn_get_identita_soggetti_perimetro` (il suo soggetto e quello della sua azienda) e
+`script.fn_scope_soggetto_perimetro`, nella stessa forma.
+
+⚠️ In tutte il perimetro `NULL` (o vuoto) vuol dire **nessuno**, non tutti.
 Pagine: [`fn_get_identita_ba_perimetro`](/dbzero/script/funzioni/fn_get_identita_ba_perimetro),
 [`fn_scope_ba_perimetro`](/dbzero/script/funzioni/fn_scope_ba_perimetro),
 [`fn_resolve_controparte_ba_id`](/dbzero/script/funzioni/fn_resolve_controparte_ba_id),
@@ -2542,6 +2546,35 @@ ritirati quel giorno. Non è più una via.
   `90_end` arriverebbe tardi. ⚠️ La passata non copre una prova composta in
   `ROLLBACK`, che non arriva a `90_end`: lì l'SQL della passata va messo dopo
   l'upsert simulato.
+* ⛔ **Dove il CSV scrive l'`id`, i numeri bassi sono del programma e quelli alti
+  dell'installazione.** Senza questa divisione una riga creata dall'installazione
+  prende il primo numero libero, lo stesso che il CSV userà per la sua prossima
+  riga: al migrate successivo il mirror, chiavato sull'`id`, la riscrive con i
+  valori del programma (o si ferma, dove il `codice_interno` ha il lucchetto). La
+  soglia è **100.000**, **10.000** dove l'`id` è `smallint`: sotto stanno gli
+  `id` dei CSV, da lì in su quelli che distribuisce la sequenza. Tre pezzi la
+  tengono:
+    * il registro `dbops.seed_tabelle_per_id`
+      (`80_data/sql/dbops/seed_tabelle_per_id.csv`): una riga per tabella il cui
+      CSV porta l'`id`. Il perimetro è la **causa** (il programma sceglie
+      l'`id`), non un effetto (la tabella è nel pannello, l'applicazione ha
+      `INSERT`): vale anche per la tabella che oggi nessuno scrive;
+    * `dbops.fn_tabelle_id_riservato()`, che per ogni tabella iscritta rende la
+      sequenza e la soglia, e una passata `runAlways` di `90_end` che porta le
+      sequenze alla soglia a ogni migrate, senza mai arretrare;
+    * `scripts/guardrail_forme_changeset.py`: la regola `seed-id-non-iscritto`
+      rifiuta un caricamento con l'`id` su una tabella non iscritta, la regola
+      `csv-id-sopra-soglia` un `id` del CSV dalla soglia in su.
+
+  Chi aggiunge un seed con l'`id` su una tabella nuova **aggiunge la riga al
+  registro** nello stesso giro. Una tabella nuova che non ha una ragione per
+  portare l'`id` nel CSV non lo porta: la chiave consigliata resta quella
+  naturale, e allora niente di tutto questo la riguarda. ⚠️ Anche una riga che la
+  migrazione inserisce con un `INSERT` senza `id` nasce sopra la soglia: un
+  changeSet che ha bisogno di un numero del programma lo scrive. ⚠️ Una tabella
+  il cui `id` non ha un generatore (né identity né serial) non ha niente da
+  riservare: lì nessuna riga nasce senza l'`id` scritto. Presidio:
+  `db/pgtap/dbops/test-id-riservato-seed-per-id-v1.sql`.
 * **Un `id` scritto a mano nel CSV è un numero condiviso.** Nei CSV chiavati
   sull'`id` (le liste di `ui`) due lavori aperti insieme che appendono righe
   prendono gli stessi numeri: il conflitto arriva in git, o come chiave duplicata

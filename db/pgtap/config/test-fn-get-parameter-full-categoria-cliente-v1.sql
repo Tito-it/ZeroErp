@@ -50,7 +50,7 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SELECT plan(10);
 
 -- ============================================================
--- Setup: parametro di test + fixtures dai dati esistenti
+-- Setup: parametro di test e un soggetto per livello, costruiti (rev 2026-12-29)
 -- ============================================================
 
 -- Parametro dedicato al test.
@@ -68,17 +68,30 @@ SELECT MAX(id) + 1000,
        'TESTO'
   FROM config.parameters;
 
--- Raccoglie id delle entita' necessarie dalla fixture esistente.
+-- Un gruppo Django e una categoria del test; l'utente e l'azienda sono di chi agisce.
+CREATE TEMP TABLE tmp_gruppo AS
+WITH ins AS (
+    INSERT INTO django.auth_group (name)
+    VALUES ('pgTAP cascata ' || substr(md5(clock_timestamp()::text || random()::text), 1, 12))
+    RETURNING id
+)
+SELECT id FROM ins;
+CREATE TEMP TABLE tmp_categoria AS
+WITH ins AS (
+    INSERT INTO anagrafiche.categorie_clienti (codice, codice_interno, descrizione, partecipa_promo)
+    SELECT x.sigla, x.sigla, 'Fixture pgTAP: cascata dei parametri', false
+      FROM (SELECT 'PGTAP-CAS-' || substr(md5(clock_timestamp()::text || random()::text), 1, 12) AS sigla) x
+    RETURNING id
+)
+SELECT id FROM ins;
 CREATE TEMP TABLE tmp_cascata_ctx AS
 SELECT
     (SELECT id FROM config.parameters
       WHERE code = 'TEST_FN_CASCATA_CAT_CLI_20260515')           AS param_id,
-    (SELECT id FROM django.auth_user   ORDER BY id LIMIT 1)      AS user_id,
-    (SELECT id FROM django.auth_group  ORDER BY id LIMIT 1)      AS group_id,
-    (SELECT id FROM anagrafiche.emittenti_fiscali
-      WHERE attivo = true ORDER BY id LIMIT 1)                   AS emittente_id,
-    (SELECT id FROM anagrafiche.categorie_clienti
-      WHERE attivo = true ORDER BY id LIMIT 1)                   AS categoria_id;
+    current_setting('app.current_user_id')::integer              AS user_id,
+    (SELECT id FROM tmp_gruppo)                                  AS group_id,
+    script.fn_pgtap_emittente_operatore()                        AS emittente_id,
+    (SELECT id FROM tmp_categoria)                               AS categoria_id;
 
 -- Inserisce un override per ogni livello della cascata.
 -- La UNIQUE v4 su (parameter_id, emittente, user, group, categoria, session, function)
@@ -89,10 +102,8 @@ SELECT param_id, 'LIVELLO_USER', user_id FROM tmp_cascata_ctx;
 INSERT INTO config.parameter_overrides (parameter_id, overridden_value, categoria_cliente_id)
 SELECT param_id, 'LIVELLO_CATEGORIA', categoria_id FROM tmp_cascata_ctx;
 
--- Group level: solo se esiste almeno un gruppo Django (tabella potrebbe essere vuota).
 INSERT INTO config.parameter_overrides (parameter_id, overridden_value, django_group_id)
-SELECT param_id, 'LIVELLO_GROUP', group_id FROM tmp_cascata_ctx
- WHERE group_id IS NOT NULL;
+SELECT param_id, 'LIVELLO_GROUP', group_id FROM tmp_cascata_ctx;
 
 INSERT INTO config.parameter_overrides (parameter_id, overridden_value, emittente_fiscale_id)
 SELECT param_id, 'LIVELLO_EMITTENTE', emittente_id FROM tmp_cascata_ctx;
@@ -136,10 +147,7 @@ SELECT is(
 -- ============================================================
 -- 3) group vince su emittente
 -- ============================================================
-SELECT CASE
-    WHEN (SELECT group_id FROM tmp_cascata_ctx) IS NULL
-    THEN skip('3) Nessun gruppo Django disponibile — test saltato')
-    ELSE is(
+SELECT is(
         script.fn_get_parameter_full(
             'TEST_FN_CASCATA_CAT_CLI_20260515',
             p_group_ids            => ARRAY[(SELECT group_id FROM tmp_cascata_ctx)],
@@ -148,8 +156,7 @@ SELECT CASE
         ),
         'LIVELLO_GROUP',
         '3) group vince su emittente (nessun user, nessuna categoria)'
-    )
-END;
+    );
 
 -- ============================================================
 -- 4) emittente vince su function
@@ -207,10 +214,7 @@ SELECT is(
 -- ============================================================
 -- 8) p_categoria_cliente_id=NULL skippa il livello, cade su group
 -- ============================================================
-SELECT CASE
-    WHEN (SELECT group_id FROM tmp_cascata_ctx) IS NULL
-    THEN skip('8) Nessun gruppo Django disponibile — test saltato')
-    ELSE is(
+SELECT is(
         script.fn_get_parameter_full(
             'TEST_FN_CASCATA_CAT_CLI_20260515',
             p_categoria_cliente_id => NULL,
@@ -218,8 +222,7 @@ SELECT CASE
         ),
         'LIVELLO_GROUP',
         '8) categoria_cliente NULL skippa il livello, group prende il controllo'
-    )
-END;
+    );
 
 -- ============================================================
 -- 9) parametro inesistente -> raise ERRORE_PARAMETRI_TABELLA

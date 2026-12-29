@@ -18,6 +18,7 @@ sempre dal top-level della funzione DB, che legge la veste della sessione, senza
 arricchisce il payload con:
 
 - `is_admin_globale` — derivato da regola Q1 refactor operatore-emittenti
+- `soggetto.immagine_sha256` ed `emittente.immagine_sha256` — l'impronta della foto e del logo, `null` se non ci sono ([rotte](../../anagrafiche/manual/api_soggetti.md))
 - `emittente_attivo` — l'emittente dentro cui lavora la sessione (dal claim JWT), da `EmittenteAttivoService.descrivi`
 - `fuso_aziendale` — il nome IANA del fuso dell'azienda, dal BB `fuso_aziendale` (dal 2026-10-09)
 - `identita` — dettaglio dell'identita specifica del JWT corrente (§8.3.6 multi-face).
@@ -48,7 +49,7 @@ Il blocco `data` contiene il JSONB dalla funzione DB con le sezioni:
 | `soggetto` | object | Il soggetto della veste: per un cliente può essere una società, senza `nome` e `cognome`. Dati completi da `fn_get_soggetto_dati_by_ruolo` (identita', dati_societari) |
 | `emittente` | object/null | Dati emittente fiscale (`emittente_fiscale_id`, `emittente_codice`, `emittente_descrizione`, `user_emittente_fiscale_id`, ...) + soggetto ditta. `null` fuori dalla veste `OPERATORE`, e per l'operatore senza emittente configurato |
 | `is_admin_globale` | boolean | True se `is_super_admin` e `emittente.user_emittente_fiscale_id` e' NULL (nessuna riga in `user_emittenti_fiscali`). Calcolato in Python. Refactor operatore-emittenti Q1 |
-| `emittente_attivo` | object | Emittente di sessione: `emittente_fiscale_id` (dal claim JWT), `puo_scegliere`, `deve_scegliere`, `modalita_globale`, ... Vedi `/me/emittente-attivo/` sotto |
+| `emittente_attivo` | object | Emittente di sessione: `emittente_fiscale_id` (dal claim JWT), `immagine_sha256` (l'impronta del logo, `null` se non c'è), `puo_scegliere`, `deve_scegliere`, `modalita_globale`, ... Vedi `/me/emittente-attivo/` sotto |
 | `identita` | object/null | **§8.3.6 multi-face** — dettaglio dell'identita digitale specifica del JWT corrente: `id`, `soggetto_ruolo_id`, `ruolo_applicativo`, `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`. `null` per token pre-refactor (JwtAuditAuthentication §8.3.4 li rifiuta gia' con 401; caso difensivo) |
 | `permessi_area` | object | Mappa livello accesso per area funzionale: `{schema_db: "TUTTO"\|"LETTURA"\|"BLOCCATO"}`. Prodotta da `fn_get_user_permissions_map`. Porta le sole aree **accese**: un'area spenta non ha chiave, e chi legge la tratta come `BLOCCATO`. Il `SUPER_ADMIN` ha `TUTTO` su quelle presenti |
 | `azioni_abilitate` | object | Mappa azioni abilitate, `{codename: bool}`, da `fn_get_user_actions_map`. Porta le sole azioni attive: una ritirata non ha chiave, e vale `false` anche per il `SUPER_ADMIN`. L'azione di un'area spenta è `false` per tutti |
@@ -161,7 +162,7 @@ lavorare** (impersonazione di scope).
 
 | metodo | fa |
 |---|---|
-| `GET` | le opzioni selezionabili per l'utente corrente: `{"data": {"opzioni": [...]}}` (per l'operatore al piu' una, per il super admin tutti gli attivi) |
+| `GET` | le opzioni selezionabili per l'utente corrente: `{"data": {"opzioni": [...]}}`, ognuna con `immagine_sha256` (l'impronta del logo) (per l'operatore al piu' una, per il super admin tutti gli attivi) |
 | `POST` | cambia l'emittente attivo **e riemette i token** — body: `emittente_fiscale_id` (opzionale: assente/null/"" = torna alla vista completa); il refresh token corrente arriva dal cookie HttpOnly `zeroerp_refresh` (**obbligatorio**). Risposta `{"data": {"emittente_attivo": {...}, "access": "..."}}`; il refresh col claim aggiornato e' riscritto nel `Set-Cookie` (solo se 200) |
 
 ⭐ **Perche' il POST riemette i token invece di limitarsi a salvare la scelta.**

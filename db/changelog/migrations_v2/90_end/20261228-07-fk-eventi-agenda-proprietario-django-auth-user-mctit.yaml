@@ -1,0 +1,55 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PONTE DJANGO: pratiche.eventi_agenda.proprietario_auth_user_id -> django.auth_user.id
+#   Brief: brief-db-agenda-operatore-e-avvisi §10.3.
+#
+#   Nasce nel suo changeSet con onFail CONTINUE (linee-guida-sql §11.13): su un database
+#   nuovo la tabella di Django arriva dopo Liquibase, e la chiave nasce al primo migrate
+#   dopo. ON DELETE RESTRICT, come il richiedente di una pratica.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261228-07-fk-eventi-agenda-proprietario-django-auth-user-mctit.yaml
+
+  - changeSet:
+      id: 20261228-07-fk-eventi-agenda-proprietario-django-auth-user
+      author: mctit
+      comment: >
+        FK pratiche.eventi_agenda.proprietario_auth_user_id -> django.auth_user.id, ON DELETE RESTRICT.
+        Ponte django con onFail CONTINUE. Brief: brief-db-agenda-operatore-e-avvisi §10.3.
+      preConditions:
+        - onFail: CONTINUE
+        - and:
+            - tableExists:
+                schemaName: django
+                tableName: auth_user
+            - columnExists:
+                schemaName: pratiche
+                tableName: eventi_agenda
+                columnName: proprietario_auth_user_id
+            - not:
+                - foreignKeyConstraintExists:
+                    schemaName: pratiche
+                    foreignKeyName: fk_eventi_agenda_proprietario_auth_user
+      changes:
+        - addForeignKeyConstraint:
+            baseTableSchemaName: pratiche
+            baseTableName: eventi_agenda
+            baseColumnNames: proprietario_auth_user_id
+            constraintName: fk_eventi_agenda_proprietario_auth_user
+            referencedTableSchemaName: django
+            referencedTableName: auth_user
+            referencedColumnNames: id
+            onUpdate: CASCADE
+            onDelete: RESTRICT
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableSchemaName: pratiche
+            baseTableName: eventi_agenda
+            constraintName: fk_eventi_agenda_proprietario_auth_user

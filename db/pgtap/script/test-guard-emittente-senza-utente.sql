@@ -94,6 +94,7 @@ SELECT * FROM dbops.fn_pgtap_crea_cliente_ba('guard emittente senza utente');
 SET CONSTRAINTS ALL IMMEDIATE;
 
 -- L'emittente e' quello su cui l'operatore di contesto puo' davvero scrivere.
+CREATE TEMP TABLE tmp_gsu_altro AS SELECT * FROM dbops.fn_pgtap_crea_emittente();
 CREATE TEMP TABLE tmp_gsu_refs AS
 SELECT
     (SELECT c.soggetto_ruolo_id FROM tmp_gsu_cli c)
@@ -102,13 +103,8 @@ SELECT
         AS billing_account_id,
     script.fn_pgtap_emittente_operatore()
         AS emittente_fiscale_id,
-    -- L'ALTRO emittente attivo: serve al test 6. Puo' mancare, e in quel caso
-    -- il test 6 si dichiara saltato invece di fingere.
-    (SELECT ef.id
-       FROM anagrafiche.emittenti_fiscali ef
-      WHERE ef.attivo
-        AND ef.id <> script.fn_pgtap_emittente_operatore()
-      ORDER BY ef.id LIMIT 1)
+    -- L'ALTRO emittente, per il test 6 (rev 2026-12-29: costruito, prima si cercava).
+    (SELECT e.emittente_fiscale_id FROM tmp_gsu_altro e)
         AS emittente_altrui_id,
     (SELECT s.id FROM config.stati_doc_ordini s
       WHERE s.codice_interno = 'DRAFT' AND s.attivo ORDER BY s.id LIMIT 1)
@@ -181,16 +177,11 @@ SELECT throws_ok(
 -- uno, chi legge il log non saprebbe piu' se manca l'identita' o il permesso.
 DO $ctx2$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx2$;
 
-SELECT CASE
-    WHEN (SELECT emittente_altrui_id IS NULL FROM tmp_gsu_refs)
-        THEN skip('6. un solo emittente attivo: il caso «perimetro altrui» '
-                  'non e'' costruibile su questo database', 1)
-    ELSE throws_ok(
-        -- rev 2026-10-09: su un DDT SENZA BA (in bozza, senza causale: il
-        --   destinatario e' libero), perche' il guard emittente<->BA esca
-        --   subito e a parlare sia SOLO lo scope. Su un ordine, che il BA ce
-        --   l'ha sempre, parlerebbe prima lui (b < s) e il test diventerebbe
-        --   verde per la ragione sbagliata.
+-- rev 2026-10-09: su un DDT SENZA BA (in bozza, senza causale: il destinatario e' libero),
+--   perche' il guard emittente<->BA esca subito e a parlare sia SOLO lo scope. Su un ordine,
+--   che il BA ce l'ha sempre, parlerebbe prima lui (b < s).
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
         $$INSERT INTO vendite.ddt (
               destinatario_soggetto_ruolo_id, stato_doc_ddt_id, emittente_fiscale_id, meta
           )
@@ -198,12 +189,9 @@ SELECT CASE
                  (SELECT s.id FROM config.stati_doc_ddt s WHERE s.codice_interno = 'DRAFT'),
                  r.emittente_altrui_id,
                  jsonb_build_object('test_scope', 'pgtap_guard_senza_utente')
-            FROM tmp_gsu_refs r$$,
-        'P0001',
-        NULL,
-        '6. emittente fuori perimetro: si ferma per SCOPE, non per identita'''
-    )
-END;
+            FROM tmp_gsu_refs r$$),
+    'E_SCOPE_EMITTENTE',
+    '6. emittente fuori perimetro: E_SCOPE_EMITTENTE, non l''identita'' che manca');
 
 -- ============================================================
 -- 7..8) ⭐ Dentro una DEFINER (rev 2026-09-18, C1 del Lotto 2 di magazzino)

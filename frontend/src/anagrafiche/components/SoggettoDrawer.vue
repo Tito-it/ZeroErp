@@ -34,6 +34,8 @@ import ContattoForm from './ContattoForm.vue'
 import IndirizzoSoggettoForm from './IndirizzoSoggettoForm.vue'
 import DatiSocietariForm from './DatiSocietariForm.vue'
 import AppDrawer from '../../core/components/AppDrawer.vue'
+import ImmagineSoggettoModifica from '../../core/components/ImmagineSoggettoModifica.vue'
+import { FONTE_IMMAGINE } from '../../core/api/immagini'
 import PredefinitoSegno from '../../core/components/PredefinitoSegno.vue'
 import IndirizziSoggettoDrawer from './IndirizziSoggettoDrawer.vue'
 import IndirizziMancantiForm from './IndirizziMancantiForm.vue'
@@ -135,6 +137,14 @@ const daVerificare = ref(false)
 const capabilityVerifica = ref({})
 const PREFISSO_VERIFICA = 'can_verifica_soggetto'
 const verifica = useVerificaSoggetto()
+// L'immagine (logo o foto): si salva da sola, fuori dal «Salva» del form.
+const immagineSha256 = ref(null)
+const capabilityImmagine = ref({})
+const PREFISSO_IMMAGINE = 'can_modifica_immagine'
+const immagineSpenta = computed(() =>
+  bloccoAttivo(capabilityImmagine.value, PREFISSO_IMMAGINE, PREFISSO_IMMAGINE))
+const motivoImmagine = computed(() =>
+  motivoBloccoRiga(t, te, capabilityImmagine.value, PREFISSO_IMMAGINE))
 const verificaSpenta = computed(() =>
   bloccoAttivo(capabilityVerifica.value, PREFISSO_VERIFICA, PREFISSO_VERIFICA))
 const motivoVerifica = computed(() =>
@@ -423,6 +433,8 @@ function populateFromDetail(data) {
   capabilityElimina.value = ternaDa(data, PREFISSO_ELIMINA)
   capabilityCorrezione.value = ternaDa(data, PREFISSO_CORREZIONE)
   capabilityVerifica.value = ternaDa(data, PREFISSO_VERIFICA)
+  capabilityImmagine.value = ternaDa(data, PREFISSO_IMMAGINE)
+  immagineSha256.value = data.immagine_sha256 ?? null
   daVerificare.value = !!data.da_verificare
   motiviCambio.value = []
   indirizziMancanti.value = []
@@ -498,6 +510,8 @@ watch(() => props.visible, async (val) => {
     capabilityElimina.value = {}
     capabilityCorrezione.value = {}
     capabilityVerifica.value = {}
+    capabilityImmagine.value = {}
+    immagineSha256.value = null
     daVerificare.value = false
     motiviCambio.value = []
     indirizziMancanti.value = []
@@ -1077,6 +1091,27 @@ async function handleSave() {
       <div v-else style="color: var(--app-text-muted); font-size: 0.85rem;">
         {{ t('anagrafiche.soggetti.nessun_ruolo') }}
       </div>
+    </template>
+
+    <!-- Sezione: Immagine (edit), in fondo perche' e' la meno importante
+         (Tid, 2026-12-29): serve un soggetto che esiste gia'. Una
+         societa' ha un logo, che si mostra intero; una persona una foto. -->
+    <template v-if="isEdit && itemId">
+      <div class="app-drawer-section">
+        <h4>{{ t('core.immagine.titolo') }}</h4>
+      </div>
+      <ImmagineSoggettoModifica
+        :fonte="FONTE_IMMAGINE.SOGGETTO"
+        :id="itemId"
+        :soggetto-id="itemId"
+        :impronta="immagineSha256"
+        :intera="!soggetto.isPF.value"
+        :disabled="isReadonly || immagineSpenta"
+        :motivo="motivoImmagine"
+        @cambiata="(impronta) => { immagineSha256 = impronta }"
+      >
+        <i :class="soggetto.isPF.value ? MANAGE_ICONS.SOGGETTO : MANAGE_ICONS.BUILDING" aria-hidden="true" />
+      </ImmagineSoggettoModifica>
     </template>
   </AppDrawer>
 

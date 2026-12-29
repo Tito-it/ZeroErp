@@ -1,8 +1,6 @@
 -- ------------------------------------------------------------
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- pgTAP test per Zero ERP
--- rev 2026-10-28 (brief-modello-documento-vendita §16, giro 12): lo stato della versione
---   si legge dal vocabolario config.stati_doc_listino_versioni (codice_interno).
 --
 -- Test: §6.1 Guard ESCLUSIONE su figlio bundle vietata
 --       Migration: 20260516-05
@@ -24,10 +22,10 @@
 --   generica per contratto e offerta (script); le esclusioni nascono VUOTE
 --   (prima portavano qta_operativa 1, che la regola nuova rifiuta).
 --
---   Comportamento (COND: skip se nessun bundle in listini_righe_componenti):
---   3)  ESCLUSIONE su figlio bundle nel listino del contratto → raise P0001
---   4)  ESCLUSIONE su padre bundle (articolo padre composito) → ammessa
---   5)  ESCLUSIONE su articolo standalone (non figlio bundle) → ammessa
+--   Comportamento (rev 2026-12-29: kit, listino e contratto costruiti, nessuno skip):
+--   3)  ESCLUSIONE del componente di un kit → E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA
+--   4)  ESCLUSIONE del kit → ammessa, e la riga c'e'
+--   5)  ESCLUSIONE di un articolo fuori da ogni kit → ammessa, e la riga c'e'
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -51,74 +49,74 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- Setup fixture
 -- ============================================================
 
--- Trova un bundle con componenti attivi in una versione operativa.
--- Se non esiste alcun bundle nel DB, i test 3-5 vengono skippati.
-CREATE TEMP TABLE tmp_esc_bundle AS
-SELECT
-    lrc.articolo_figlio_id  AS figlio_id,
-    lrc.articolo_padre_id   AS padre_id,
-    lv.listino_id           AS listino_id,
-    lv.id                   AS listino_versione_id
-  FROM vendite.listini_righe_componenti lrc
-  JOIN vendite.listini_versioni lv ON lv.id = lrc.listino_versione_id
-  JOIN config.stati_doc_listino_versioni s ON s.id = lv.stato_doc_listino_versione_id
- WHERE lrc.attivo  = TRUE
-   AND lrc.validita @> script.fn_data_operativa()
-   AND lv.attivo   = TRUE
-   AND s.iniziale IS FALSE
-   AND lv.validita @> script.fn_data_operativa()
-   -- 2026-10-08 (§F.2): un bundle di un listino dell'emittente di chi agisce, perche'
-   --   il contratto del fixture e' suo.
-   AND EXISTS (SELECT 1 FROM vendite.listini l
-                WHERE l.id = lv.listino_id
-                  AND l.emittente_soggetto_ruolo_id = script.fn_pgtap_emittente_sr_operatore())
- ORDER BY lrc.id
- LIMIT 1;
-
--- 2026-10-08, brief-db-offerta-emissione-ed-erogazione §F.2: il listino del
---   documento e' della sua utility e del suo emittente (guard nuovo). Il listino e'
---   quello del bundle trovato nei dati (il soggetto del test), quindi il CLIENTE si
---   costruisce sulla sua utility, legato dal z90 all'emittente di chi agisce; prima
---   era il primo billing account in assoluto. Senza bundle la utility e' NULL, il
---   builder prende la prima, e il contratto non nasce comunque.
+-- rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»).
+--   KIT e' a listino coi prezzi dei suoi componenti, FIGLIO sta nella sua distinta, SOLO e'
+--   un articolo a listino fuori da ogni kit. La versione nasce in bozza (i componenti si
+--   scrivono solo li') e poi si attiva.
 CREATE TEMP TABLE tmp_esc_cli AS
-SELECT * FROM dbops.fn_pgtap_crea_cliente_ba(
-    'esclusione figlio bundle',
-    (SELECT l.utility_id FROM vendite.listini l
-      WHERE l.id = (SELECT listino_id FROM tmp_esc_bundle LIMIT 1)));
+SELECT * FROM dbops.fn_pgtap_crea_cliente_ba('esclusione figlio bundle');
 
-CREATE TEMP TABLE tmp_esc_ctx AS
-SELECT
-    c.billing_account_id    AS ba_id,
-    c.istanza_utility_id,
-    c.utility_id,
-    (SELECT id FROM config.stati_doc_contratti WHERE codice_interno = 'DRAFT'  LIMIT 1) AS id_draft,
-    (SELECT id FROM catalogo.unita_misura WHERE attivo = TRUE ORDER BY id LIMIT 1) AS uom_id
-  FROM tmp_esc_cli c;
+CREATE TEMP TABLE tmp_esc_lis AS
+SELECT * FROM dbops.fn_pgtap_crea_listino(
+    (SELECT utility_id FROM tmp_esc_cli), 'esclusione figlio bundle',
+    script.fn_data_operativa() - 30, NULL, p_in_bozza => true);
 
--- Articolo standalone nel listino del bundle (non è figlio di bundle)
-CREATE TEMP TABLE tmp_esc_standalone AS
-SELECT lr.articolo_id
-  FROM vendite.listini_righe lr
- WHERE lr.listino_versione_id = (SELECT listino_versione_id FROM tmp_esc_bundle LIMIT 1)
-   AND lr.attivo              = TRUE
-   AND NOT EXISTS (
-       SELECT 1 FROM vendite.listini_righe_componenti lrc2
-        WHERE lrc2.listino_versione_id = lr.listino_versione_id
-          AND lrc2.articolo_figlio_id  = lr.articolo_id
-          AND lrc2.attivo              = TRUE
-   )
- LIMIT 1;
+CREATE TEMP TABLE tmp_esc_art AS
+SELECT v.sigla,
+       dbops.fn_pgtap_crea_articolo('PGT-ESC-' || v.sigla, false,
+           p_listino_tipologia_id => (SELECT tipologia_id FROM tmp_esc_lis),
+           p_is_composito => v.sigla = 'KIT') AS id
+  FROM (VALUES ('KIT'), ('FIGLIO'), ('SOLO')) AS v(sigla);
 
--- Contratto DRAFT con il listino del bundle (per test 3, 4, 5)
-INSERT INTO vendite.contratti(
-    numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, listino_id, valido_dal, valido_al)
-SELECT 'PGTAP_ESC_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
-       c.id_draft, (SELECT listino_id FROM tmp_esc_bundle LIMIT 1),
-       '2073-01-01'::date, '2073-12-31'::date
-  FROM tmp_esc_ctx c
- WHERE (SELECT listino_id FROM tmp_esc_bundle LIMIT 1) IS NOT NULL;
+INSERT INTO catalogo.articoli_componenti (prodotto_id, componente_id, coeff_qta, valido_dal)
+SELECT k.id, f.id, 1, script.fn_data_operativa() - 60
+  FROM tmp_esc_art k, tmp_esc_art f
+ WHERE k.sigla = 'KIT' AND f.sigla = 'FIGLIO';
+
+SELECT dbops.fn_pgtap_listino_aggiungi_articoli(
+           l.listino_versione_id, ARRAY[(SELECT id FROM tmp_esc_art WHERE sigla = 'SOLO')])
+  FROM tmp_esc_lis l;
+
+INSERT INTO vendite.listini_righe_componenti (
+    listino_versione_id, articolo_componente_id, articolo_padre_id, articolo_figlio_id,
+    prezzo, valido_dal)
+SELECT l.listino_versione_id, ac.id, ac.prodotto_id, ac.componente_id, 50,
+       script.fn_data_operativa() - 30
+  FROM tmp_esc_lis l, catalogo.articoli_componenti ac
+ WHERE ac.prodotto_id = (SELECT id FROM tmp_esc_art WHERE sigla = 'KIT');
+
+SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', l.listino_versione_id, 'ATTIVA')
+  FROM tmp_esc_lis l;
+
+CREATE TEMP TABLE tmp_esc_cnt AS
+SELECT d.contratto_id
+  FROM tmp_esc_cli c, tmp_esc_lis l,
+       dbops.fn_pgtap_crea_contratto('esclusione figlio bundle', 'DRAFT', c.billing_account_id,
+                                     p_listino_id => l.listino_id) d;
+
+-- Chi rifiuta l'ESCLUSIONE di un articolo; NULL = la riga e' passata.
+CREATE FUNCTION pg_temp.escludi(p_sigla text) RETURNS text LANGUAGE sql AS $f$
+    SELECT dbops.fn_pgtap_codice_errore(format(
+        $q$ INSERT INTO vendite.contratti_righe (contratto_id, articolo_id, tipo_eccezione)
+            VALUES (%s, %L, 'ESCLUSIONE') $q$,
+        (SELECT contratto_id FROM tmp_esc_cnt),
+        (SELECT id FROM tmp_esc_art WHERE sigla = p_sigla)))
+$f$;
+-- Le tre prove prima, le asserzioni dopo: chi scrive e chi rilegge stanno in istruzioni diverse.
+CREATE TEMP TABLE tmp_esc_esiti (sigla text, errore text);
+INSERT INTO tmp_esc_esiti SELECT 'FIGLIO', pg_temp.escludi('FIGLIO');
+INSERT INTO tmp_esc_esiti SELECT 'KIT',    pg_temp.escludi('KIT');
+INSERT INTO tmp_esc_esiti SELECT 'SOLO',   pg_temp.escludi('SOLO');
+
+-- L'esito e quante righe di esclusione ci sono davvero sul contratto.
+CREATE FUNCTION pg_temp.esito(p_sigla text) RETURNS text LANGUAGE sql AS $f$
+    SELECT coalesce(e.errore, 'passa') || '/' ||
+           (SELECT count(*) FROM vendite.contratti_righe cr
+             WHERE cr.contratto_id = (SELECT contratto_id FROM tmp_esc_cnt)
+               AND cr.articolo_id = (SELECT id FROM tmp_esc_art WHERE sigla = p_sigla)
+               AND cr.tipo_eccezione = 'ESCLUSIONE')
+      FROM tmp_esc_esiti e WHERE e.sigla = p_sigla
+$f$;
 
 -- ============================================================
 SELECT plan(5);
@@ -158,66 +156,15 @@ SELECT ok(
 );
 
 -- ============================================================
--- 3) ESCLUSIONE su figlio bundle → raise P0001
---    COND: skip se nessun bundle disponibile nel DB
+-- 3-5) Il componente di un kit a listino non si esclude da solo; il kit e l'articolo
+--      singolo si'. Il rifiuto e' il codice della regola, e la riga ammessa si rilegge.
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_esc_bundle)
-         OR NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_ESC_CNT')
-    THEN skip('Nessun bundle in listini_righe_componenti o fixture non creata - skip', 1)
-    ELSE throws_ok(
-        format(
-            $$INSERT INTO vendite.contratti_righe(
-                contratto_id, articolo_id, tipo_eccezione)
-              SELECT c.id, %L::uuid, 'ESCLUSIONE'
-                FROM vendite.contratti c WHERE c.numero = 'PGTAP_ESC_CNT'$$,
-            (SELECT figlio_id FROM tmp_esc_bundle LIMIT 1)
-        ),
-        'P0001',
-        NULL,
-        '3) ESCLUSIONE su figlio bundle → raise E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA'
-    )
-END;
-
--- ============================================================
--- 4) ESCLUSIONE su padre bundle → ammessa (LIVES_OK)
---    Il padre composito non è un figlio, l'ESCLUSIONE è valida
--- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_esc_bundle)
-         OR NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_ESC_CNT')
-    THEN skip('Nessun bundle disponibile o fixture non creata - skip', 1)
-    ELSE lives_ok(
-        format(
-            $$INSERT INTO vendite.contratti_righe(
-                contratto_id, articolo_id, tipo_eccezione)
-              SELECT c.id, %L::uuid, 'ESCLUSIONE'
-                FROM vendite.contratti c WHERE c.numero = 'PGTAP_ESC_CNT'$$,
-            (SELECT padre_id FROM tmp_esc_bundle LIMIT 1)
-        ),
-        '4) ESCLUSIONE su padre bundle → ammessa (padre non è figlio)'
-    )
-END;
-
--- ============================================================
--- 5) ESCLUSIONE su articolo standalone (non figlio bundle) → ammessa
---    COND: skip se nessun articolo standalone trovato nel listino
--- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM tmp_esc_standalone)
-         OR NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_ESC_CNT')
-    THEN skip('Nessun standalone trovato nel listino o fixture non creata - skip', 1)
-    ELSE lives_ok(
-        format(
-            $$INSERT INTO vendite.contratti_righe(
-                contratto_id, articolo_id, tipo_eccezione)
-              SELECT c.id, %L::uuid, 'ESCLUSIONE'
-                FROM vendite.contratti c WHERE c.numero = 'PGTAP_ESC_CNT'$$,
-            (SELECT articolo_id FROM tmp_esc_standalone LIMIT 1)
-        ),
-        '5) ESCLUSIONE su standalone non-figlio → ammessa'
-    )
-END;
+SELECT is(pg_temp.esito('FIGLIO'), 'E_CONTRATTO_ESCLUSIONE_FIGLIO_BUNDLE_VIETATA/0',
+    '3) ESCLUSIONE del componente di un kit: rifiutata, nessuna riga');
+SELECT is(pg_temp.esito('KIT'), 'passa/1',
+    '4) ESCLUSIONE del kit: ammessa, la riga c''e''');
+SELECT is(pg_temp.esito('SOLO'), 'passa/1',
+    '5) ESCLUSIONE di un articolo fuori da ogni kit: ammessa, la riga c''e''');
 
 SELECT * FROM finish();
 ROLLBACK;

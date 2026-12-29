@@ -8,7 +8,7 @@
 --        la funzione dedicata vendite.trgfn_contratti_righe_guard_pending
 --        e' stata droppata, il trigger ripuntato al generico.)
 --
--- Indice test (1..8):
+-- Indice test (plan 12):
 --   Struttura:
 --   1)  Colonne stato_approvazione_prezzo e pratica_approvazione_prezzo_id
 --       presenti su contratti_righe
@@ -16,15 +16,18 @@
 --       script.trgfn_righe_guard_pending
 --   3)  Trigger trg_contratti_righe_a10_guard_pending_upd presente
 --
---   Comportamento guard (COND: skip se fixture non creata):
+--   Comportamento guard (ogni scrittura ammessa si rilegge: un UPDATE su zero
+--   righe sarebbe verde a vuoto):
 --   4)  Riga stato=NULL → UPDATE prezzo_unitario OK (guard non attivo)
 --   5)  Riga PENDING → UPDATE prezzo_unitario → raise E_RIGA_PREZZO_PENDENTE
 --   6)  Riga PENDING → UPDATE stato_approvazione_prezzo PENDING→APPROVED → OK
 --   7)  Riga PENDING → UPDATE pratica_approvazione_prezzo_id → OK
 --   8)  Riga PENDING → UPDATE meta → OK
+--   4b, 5b, 6b, 8b) il valore riletto dopo la scrittura (o il rifiuto)
 --
--- Nota: i test 4-8 saltano automaticamente se il contratto PGTAP_PND_CNT
---       non viene creato (mancanza dati prerequisito).
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   contratto, articolo e riga nascono dai builder; prima, senza un billing account
+--   nel database, i test 4-8 saltavano.
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -48,57 +51,25 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- Setup fixture
 -- ============================================================
 
--- BA senza tipi_utenze (evita guard tipo/classe), con emittente risolto dalla
--- stessa funzione usata dalla guard trgfn_contratti_guard_emittente_ba: cosi'
--- l'emittente_fiscale_id passato e' coerente per costruzione e il trigger
--- trgfn_contratti_default_emittente salta (GUC vuota in pgTAP).
-CREATE TEMP TABLE tmp_pnd_ctx AS
-SELECT
-    ba.id                   AS ba_id,
-    ba.istanza_utility_id,
-    ba.utility_id,
-    anagrafiche.fn_get_emittente_fiscale_pk(ba.id) AS emittente_fiscale_id,
-    (SELECT id FROM config.stati_doc_contratti WHERE codice_interno = 'DRAFT' LIMIT 1) AS id_draft,
-    (SELECT id FROM catalogo.unita_misura WHERE attivo = TRUE ORDER BY id LIMIT 1) AS uom_id
-  FROM anagrafiche.billing_account ba
- WHERE NOT EXISTS (SELECT 1 FROM config.tipi_utenze tu WHERE tu.utility_id = ba.utility_id)
- ORDER BY ba.id
- LIMIT 1;
+-- Una riga AGGIUNTA su un contratto in bozza: prezzo, quantita' ed erogazione sono
+--   quelli che la tabella pretende; l'articolo e' del test, non gestito a magazzino.
+CREATE TEMP TABLE tmp_pnd_cnt AS
+SELECT c.contratto_id FROM dbops.fn_pgtap_crea_contratto('guard pending') c;
 
--- Contratto DRAFT per i test (date 2074 per non collidere con altri pgTAP)
-INSERT INTO vendite.contratti(
-    numero, billing_account_id, istanza_utility_id, utility_id,
-    stato_doc_contratto_id, valido_dal, valido_al, emittente_fiscale_id)
-SELECT 'PGTAP_PND_CNT', c.ba_id, c.istanza_utility_id, c.utility_id,
-       c.id_draft, '2074-01-01'::date, '2074-12-31'::date, c.emittente_fiscale_id
-  FROM tmp_pnd_ctx c;
-
--- Articolo standalone (tipo_eccezione AGGIUNTA — non richiede listino)
-CREATE TEMP TABLE tmp_pnd_art AS
-SELECT a.id
-  FROM catalogo.articoli a
- WHERE a.attivo = TRUE AND a.is_composito = FALSE
-   -- rev 2026-10-07 (brief-db-offerta-emissione-ed-erogazione §C.9, giro B3): l'articolo
-   --   sta nel PERIMETRO delle righe: senza tipologia (decide la natura, la utility del
-   --   cliente non conta) e con UNA_TANTUM/FISSA ammessa, chiesto alla sede unica.
-   AND a.listino_tipologia_id IS NULL
-   AND EXISTS (SELECT 1 FROM vendite.fn_articolo_erogazioni(a.id) e
-                WHERE e.tipo_erogazione = 'UNA_TANTUM' AND e.fonte_quantita_attesa = 'FISSA')
- ORDER BY a.id
- LIMIT 1;
-
--- Riga contratto AGGIUNTA (prezzo valorizzato, qta_operativa richiesta
--- da trgfn_qta_from_operativa, tipo_eccezione richiesto NOT NULL dal refactor)
--- tipo_erogazione: obbligatoria su OVERRIDE/AGGIUNTA dal 2026-10-04 (brief-db-erogazione-obbligatoria-righe-fatturate).
-INSERT INTO vendite.contratti_righe(
-    contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, qta_operativa,
-    tipo_erogazione)
-SELECT c.id, a.id, 'AGGIUNTA', 100.00, 1.00, 'UNA_TANTUM'
-  FROM vendite.contratti c, tmp_pnd_art a
- WHERE c.numero = 'PGTAP_PND_CNT';
+CREATE TEMP TABLE tmp_pnd_riga AS
+WITH ins AS (
+    INSERT INTO vendite.contratti_righe(
+        contratto_id, articolo_id, tipo_eccezione, prezzo_unitario, qta_operativa,
+        tipo_erogazione)
+    SELECT c.contratto_id, dbops.fn_pgtap_crea_articolo('PGTAP-PND-ART', false),
+           'AGGIUNTA', 100.00, 1.00, 'UNA_TANTUM'
+      FROM tmp_pnd_cnt c
+    RETURNING id
+)
+SELECT id FROM ins;
 
 -- ============================================================
-SELECT plan(8);
+SELECT plan(12);
 -- ============================================================
 
 -- ============================================================
@@ -154,97 +125,83 @@ SELECT ok(
 -- ============================================================
 -- 4) Riga stato=NULL → UPDATE prezzo_unitario OK
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-    THEN skip('Fixture PGTAP_PND_CNT non creata - skip', 1)
-    ELSE lives_ok(
-        $$UPDATE vendite.contratti_righe
-             SET prezzo_unitario = 200.00
-           WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-             AND stato_approvazione_prezzo IS NULL$$,
-        '4) Riga stato=NULL → UPDATE prezzo_unitario OK (guard non attivo)'
-    )
-END;
+SELECT lives_ok(
+    format('UPDATE vendite.contratti_righe SET prezzo_unitario = 200.00 WHERE id = %s',
+           (SELECT id FROM tmp_pnd_riga)),
+    '4) Riga stato=NULL → UPDATE prezzo_unitario OK (guard non attivo)'
+);
+SELECT is(
+    (SELECT format('%s|%s', r.prezzo_unitario = 200, r.stato_approvazione_prezzo IS NULL)
+       FROM vendite.contratti_righe r WHERE r.id = (SELECT id FROM tmp_pnd_riga)),
+    't|t',
+    '4b) il prezzo e'' cambiato, su una riga senza stato di approvazione'
+);
 
 -- ============================================================
--- 5) Riga PENDING → UPDATE prezzo_unitario → raise P0001
---    Setup: porta riga in PENDING via DO block (DML non ammesso in espressione SELECT)
+-- 5) Riga PENDING → UPDATE prezzo_unitario → E_RIGA_PREZZO_PENDENTE
 -- ============================================================
-DO $$
-BEGIN
-    UPDATE vendite.contratti_righe
-       SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-     WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT');
-END;
-$$;
+UPDATE vendite.contratti_righe
+   SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
+ WHERE id = (SELECT id FROM tmp_pnd_riga);
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-    THEN skip('Fixture PGTAP_PND_CNT non creata - skip', 1)
-    ELSE throws_ok(
-        $$UPDATE vendite.contratti_righe
-             SET prezzo_unitario = 999.00
-           WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-             AND stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo$$,
-        'P0001',
-        NULL,
-        '5) Riga PENDING → UPDATE prezzo_unitario → raise E_RIGA_PREZZO_PENDENTE'
-    )
-END;
+SELECT is(
+    dbops.fn_pgtap_codice_errore(
+        format('UPDATE vendite.contratti_righe SET prezzo_unitario = 999.00 WHERE id = %s',
+               (SELECT id FROM tmp_pnd_riga))),
+    'E_RIGA_PREZZO_PENDENTE',
+    '5) Riga PENDING → UPDATE prezzo_unitario → E_RIGA_PREZZO_PENDENTE'
+);
+SELECT is(
+    (SELECT format('%s|%s', r.prezzo_unitario = 200, r.stato_approvazione_prezzo)
+       FROM vendite.contratti_righe r WHERE r.id = (SELECT id FROM tmp_pnd_riga)),
+    't|PENDING',
+    '5b) la riga e'' in attesa e il prezzo e'' rimasto quello di prima'
+);
 
 -- ============================================================
 -- 6) Riga PENDING → UPDATE stato PENDING→APPROVED → OK (transizione workflow)
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-    THEN skip('Fixture PGTAP_PND_CNT non creata - skip', 1)
-    ELSE lives_ok(
-        $$UPDATE vendite.contratti_righe
-             SET stato_approvazione_prezzo = 'APPROVED'::config.stato_approvazione_prezzo
-           WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-             AND stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo$$,
-        '6) Riga PENDING → UPDATE stato→APPROVED OK (transizione workflow)'
-    )
-END;
+SELECT lives_ok(
+    format('UPDATE vendite.contratti_righe
+               SET stato_approvazione_prezzo = ''APPROVED''::config.stato_approvazione_prezzo
+             WHERE id = %s', (SELECT id FROM tmp_pnd_riga)),
+    '6) Riga PENDING → UPDATE stato→APPROVED OK (transizione workflow)'
+);
+SELECT is(
+    (SELECT r.stato_approvazione_prezzo::text
+       FROM vendite.contratti_righe r WHERE r.id = (SELECT id FROM tmp_pnd_riga)),
+    'APPROVED',
+    '6b) la riga e'' approvata'
+);
 
 -- ============================================================
 -- 7) Riga PENDING → UPDATE pratica_approvazione_prezzo_id → OK
---    Dopo test 6 la riga è APPROVED: riporta in PENDING via DO block
+--    Dopo il 6 la riga e' APPROVED: torna in attesa.
 -- ============================================================
-DO $$
-BEGIN
-    UPDATE vendite.contratti_righe
-       SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
-     WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT');
-END;
-$$;
+UPDATE vendite.contratti_righe
+   SET stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo
+ WHERE id = (SELECT id FROM tmp_pnd_riga);
 
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-    THEN skip('Fixture PGTAP_PND_CNT non creata - skip', 1)
-    ELSE lives_ok(
-        $$UPDATE vendite.contratti_righe
-             SET pratica_approvazione_prezzo_id = NULL
-           WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-             AND stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo$$,
-        '7) Riga PENDING → UPDATE pratica_id OK (allowlist)'
-    )
-END;
+SELECT lives_ok(
+    format('UPDATE vendite.contratti_righe SET pratica_approvazione_prezzo_id = NULL WHERE id = %s',
+           (SELECT id FROM tmp_pnd_riga)),
+    '7) Riga PENDING → UPDATE pratica_id OK (allowlist)'
+);
 
 -- ============================================================
 -- 8) Riga PENDING → UPDATE meta → OK
 -- ============================================================
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-    THEN skip('Fixture PGTAP_PND_CNT non creata - skip', 1)
-    ELSE lives_ok(
-        $$UPDATE vendite.contratti_righe
-             SET meta = '{"note": "test pgtap"}'::jsonb
-           WHERE contratto_id = (SELECT id FROM vendite.contratti WHERE numero = 'PGTAP_PND_CNT')
-             AND stato_approvazione_prezzo = 'PENDING'::config.stato_approvazione_prezzo$$,
-        '8) Riga PENDING → UPDATE meta OK (allowlist)'
-    )
-END;
+SELECT lives_ok(
+    format('UPDATE vendite.contratti_righe SET meta = ''{"note": "test pgtap"}''::jsonb WHERE id = %s',
+           (SELECT id FROM tmp_pnd_riga)),
+    '8) Riga PENDING → UPDATE meta OK (allowlist)'
+);
+SELECT is(
+    (SELECT format('%s|%s', r.stato_approvazione_prezzo, r.meta ->> 'note')
+       FROM vendite.contratti_righe r WHERE r.id = (SELECT id FROM tmp_pnd_riga)),
+    'PENDING|test pgtap',
+    '8b) la nota e'' scritta e la riga e'' ancora in attesa'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

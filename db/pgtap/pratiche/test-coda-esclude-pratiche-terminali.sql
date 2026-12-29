@@ -8,11 +8,14 @@
 --       la pratica diventa terminale (ANNULLATA) sparisce dalla coda.
 --
 -- Indice test:
--- 0) Precondizioni (provisioning + verifica; richiede una risorsa umana)
+-- 0) Precondizioni (provisioning + operatore costruito)
 -- 1) Setup: pratica APERTA + flusso DA_ESEGUIRE assegnato all'operatore
--- 2) Pratica APERTA: il flusso compare in coda (regressione) [skip se no risorsa]
--- 3) Pratica ANNULLATA: il flusso sparisce dalla coda (fix) [skip se no risorsa]
+-- 2) Pratica APERTA: il flusso compare in coda (regressione)
+-- 3) Pratica ANNULLATA: il flusso sparisce dalla coda (fix)
 -- 4) Cleanup
+--
+-- rev 2026-12-29: l'operatore e il soggetto si costruiscono; prima la risorsa umana si
+--   cercava, e senza i casi 2 e 3 si saltavano.
 -- ------------------------------------------------------------
 
 -- ⚠️ Transazione, e non e' una formalita'. Il cleanup di questo file sta in
@@ -53,11 +56,13 @@ VALUES ('DA_ESEGUIRE', 'DA_ESEGUIRE', 'Da eseguire', true) ON CONFLICT (codice_i
 INSERT INTO config.priorita_pratiche (codice, codice_interno, descrizione, sequenza, attivo)
 VALUES ('NORMALE', 'NORMALE', 'Normale', 20, true) ON CONFLICT (codice_interno) DO NOTHING;
 
+CREATE TEMP TABLE tmp_ct_op AS SELECT * FROM dbops.fn_pgtap_crea_operatore_umano('coda terminale');
+
 CREATE TEMP TABLE tmp_ct_refs AS
 SELECT
   script.fn_pgtap_emittente_operatore() AS emittente_id,
-  (SELECT id FROM anagrafiche.soggetti ORDER BY id LIMIT 1) AS soggetto_id,
-  (SELECT id FROM anagrafiche.risorse_umane ORDER BY id LIMIT 1) AS risorsa_id,
+  (SELECT soggetto_id FROM tmp_ct_op) AS soggetto_id,
+  (SELECT risorsa_umana_id FROM tmp_ct_op) AS risorsa_id,
   (SELECT id FROM config.stati_pratiche WHERE codice_interno = 'APERTA') AS st_aperta,
   (SELECT id FROM config.stati_pratiche WHERE codice_interno = 'ANNULLATA') AS st_annullata,
   (SELECT id FROM config.stati_flussi_pratiche WHERE codice_interno = 'DA_ESEGUIRE') AS fl_da_eseguire,
@@ -66,7 +71,7 @@ SELECT
 SELECT ok(
   (SELECT emittente_id IS NOT NULL AND st_aperta IS NOT NULL
       AND st_annullata IS NOT NULL AND fl_da_eseguire IS NOT NULL
-      AND priorita_id IS NOT NULL
+      AND priorita_id IS NOT NULL AND risorsa_id IS NOT NULL
    FROM tmp_ct_refs),
   '0. Precondizioni soddisfatte (config presente)'
 );
@@ -109,7 +114,7 @@ WITH ins AS (
 )
 SELECT id AS pratica_id FROM ins;
 
--- Flusso (template-driven) assegnato all'operatore, se esiste una risorsa.
+-- Flusso (template-driven) assegnato all'operatore.
 CREATE TEMP TABLE tmp_ct_flusso AS
 WITH ins AS (
   INSERT INTO pratiche.flussi (pratica_id, template_flusso_id, stato_id, risorsa_umana_id)
@@ -117,7 +122,6 @@ WITH ins AS (
          (SELECT tf_id FROM tmp_ct_tf),
          (SELECT fl_da_eseguire FROM tmp_ct_refs),
          (SELECT risorsa_id FROM tmp_ct_refs)
-  WHERE (SELECT risorsa_id FROM tmp_ct_refs) IS NOT NULL
   RETURNING id
 )
 SELECT id AS flusso_id FROM ins;
@@ -130,20 +134,15 @@ SELECT ok(
 -- =========================================================
 -- 2) Pratica APERTA: il flusso compare in coda (regressione)
 -- =========================================================
-SELECT CASE
-  WHEN (SELECT risorsa_id FROM tmp_ct_refs) IS NULL THEN
-    skip('2. Nessuna risorsa umana nel DB di test: coda non verificabile', 1)
-  ELSE
-    ok(
-      EXISTS (
-        SELECT 1 FROM pratiche.fn_coda_lavoro_operatore(
-                        (SELECT risorsa_id FROM tmp_ct_refs),
-                        (SELECT emittente_id FROM tmp_ct_refs))
-         WHERE flusso_id = (SELECT flusso_id FROM tmp_ct_flusso)
-      ),
-      '2. Pratica APERTA: il flusso assegnato compare in coda'
-    )
-END;
+SELECT ok(
+    EXISTS (
+      SELECT 1 FROM pratiche.fn_coda_lavoro_operatore(
+                      (SELECT risorsa_id FROM tmp_ct_refs),
+                      (SELECT emittente_id FROM tmp_ct_refs))
+       WHERE flusso_id = (SELECT flusso_id FROM tmp_ct_flusso)
+    ),
+    '2. Pratica APERTA: il flusso assegnato compare in coda'
+  );
 
 -- =========================================================
 -- 3) Pratica ANNULLATA: il flusso sparisce dalla coda (fix)
@@ -152,20 +151,15 @@ UPDATE pratiche.pratiche
    SET stato_id = (SELECT st_annullata FROM tmp_ct_refs)
  WHERE id = (SELECT pratica_id FROM tmp_ct_pratica);
 
-SELECT CASE
-  WHEN (SELECT risorsa_id FROM tmp_ct_refs) IS NULL THEN
-    skip('3. Nessuna risorsa umana nel DB di test: coda non verificabile', 1)
-  ELSE
-    ok(
-      NOT EXISTS (
-        SELECT 1 FROM pratiche.fn_coda_lavoro_operatore(
-                        (SELECT risorsa_id FROM tmp_ct_refs),
-                        (SELECT emittente_id FROM tmp_ct_refs))
-         WHERE flusso_id = (SELECT flusso_id FROM tmp_ct_flusso)
-      ),
-      '3. Pratica ANNULLATA: il flusso non compare piu'' in coda'
-    )
-END;
+SELECT ok(
+    NOT EXISTS (
+      SELECT 1 FROM pratiche.fn_coda_lavoro_operatore(
+                      (SELECT risorsa_id FROM tmp_ct_refs),
+                      (SELECT emittente_id FROM tmp_ct_refs))
+       WHERE flusso_id = (SELECT flusso_id FROM tmp_ct_flusso)
+    ),
+    '3. Pratica ANNULLATA: il flusso non compare piu'' in coda'
+  );
 
 -- =========================================================
 -- 4) Cleanup

@@ -127,8 +127,8 @@ Una chiave fuori dall'elenco del body → `400 E_VENDITE_VALIDATION`.
 - `400` `E_VENDITE_VALIDATION`:
   - `utility_id`, `tipologia_id` o `emittente_soggetto_ruolo_id` mancanti, nulli, non numerici, non positivi
   - chiave fuori elenco
-  - Combinazione `(utility_id, tipologia_id)` non ammessa dalla matrice `config.listini_tipologie_utilities`
   - payload JSON non coerente
+- `400` `E_LISTINO_TIPOLOGIA_UTILITY`: l'utility non ammette listini di quel tipo (coppia assente o spenta nella matrice `config.listini_tipologie_utilities`). Lo dice il guard del DB, con le descrizioni di utility e tipo nel messaggio
 - `400` `E_PADRE_INESISTENTE`: `utility_id` / `tipologia_id` non esistenti, col campo (lo dice il DB prima della FK, dal 2026-12-03; prima `E_VENDITE_FK`)
 - `400` `E_UTILITY_NON_GESTITA`: l'azienda del listino non gestisce l'utility (`fk_listini_utility_gestita`, campo `utility_id`; dal 2026-11-29), in creazione e in modifica
 - `409` `E_VENDITE_DUPLICATO`: codice listino duplicato (`uq_listini_codice`)
@@ -189,6 +189,7 @@ Campi ammessi (tutti opzionali; almeno uno deve essere presente):
 
 - `codice` è immutabile a livello API (trigger DB `trg_listini_a10_protect_codice_upd` lo conferma).
 - `utility_id` e `tipologia_id` non possono essere inviati a `null`: se presenti nel payload devono essere interi positivi. Il cambio coppia è validato dal trigger DB `trg_listini_a10_guard_tipologia_utility_ins_upd` contro la matrice `config.listini_tipologie_utilities`.
+- ⚠️ Il guard ricontrolla la coppia ogni volta che una delle due chiavi è nel payload, anche con il valore di prima. Se il tipo è stato spento dopo la creazione del listino, chi corregge altri campi non le manda: altrimenti `E_LISTINO_TIPOLOGIA_UTILITY`.
 - La `PATCH` legge il corpo con `corpo_oggetto` (corpo non oggetto → `400 E_VALIDATION_INPUT`); una chiave fuori elenco → `400 E_VENDITE_VALIDATION`.
 - Se nessun campo supportato è presente nel payload, restituisce `400` `E_VENDITE_VALIDATION`.
 
@@ -197,8 +198,8 @@ Campi ammessi (tutti opzionali; almeno uno deve essere presente):
 - `404` `E_VENDITE_LISTINO_NOT_FOUND`
 - `400` `E_VENDITE_VALIDATION`:
   - `tipologia_id` inviato come `null`
-  - Combinazione `(utility_id, tipologia_id)` non ammessa dalla matrice
   - Payload vuoto
+- `400` `E_LISTINO_TIPOLOGIA_UTILITY`: l'utility non ammette listini di quel tipo
 
 ### 1.5 Elimina listino mai usato
 
@@ -231,7 +232,9 @@ Errori tipici:
 
 Endpoint di supporto per il frontend: dato un `utility_id`, restituisce le
 tipologie di listino ammesse dalla matrice
-`config.listini_tipologie_utilities` (solo righe attive). Usato dal
+`config.listini_tipologie_utilities` (solo righe attive). La matrice la configura il
+`SUPER_ADMIN`: [API utility / tipi di listino](/backend/config/manual/api_utilities_tipi_listino).
+Un elenco vuoto vuol dire che l'utility non ammette ancora nessun tipo. Usato dal
 `ListinoDrawer` per popolare il Select tipologia al cambio utility.
 
 ### 2bis.1 Lista tipologie per utility
@@ -450,8 +453,8 @@ ricopia; la copia non si ferma).
 
 Il clone retroattivo non modifica le fatturazioni gia` emesse nel periodo:
 queste continuano a basarsi sullo snapshot in `commesse_attivita` /
-`attivita_fatturabili`. Per correggerle e` necessaria una rettifica DB-L4
-(dominio separato, vedi `dev/work-in-progress/sviluppo-rettifiche.md`).
+`attivita_fatturabili`. La correzione del prezzo di una fattura gia` inviata
+non e` ancora costruita (vedi `dev/work-in-progress/sviluppo-rettifiche.md`).
 
 #### Errori tipici
 

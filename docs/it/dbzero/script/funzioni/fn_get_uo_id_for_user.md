@@ -24,7 +24,7 @@ BEGIN ATOMIC
 END
 
 COMMENT ON FUNCTION script.fn_get_uo_id_for_user(p_auth_user_id integer)
-IS 'L''unita organizzativa dell''operatore: quella della sua risorsa umana, se la veste OPERATORE dell''auth_user e'' utilizzabile (script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto attivo, rapporto in corso) e il rapporto e'' attivo e in corso alla data operativa. NULL per un auth_user senza veste OPERATORE utilizzabile, senza rapporto in corso o con un rapporto senza UO. La leggono le policy dell''ambito delle email (una volta per istruzione, poi la passano a script.fn_scope_email_ambito_perimetro), script.fn_scope_email_ambito, config.fn_email_destinatari_proposti e config.fn_email_bozza_da_documento.';
+IS 'L''unita organizzativa dell''operatore: quella della sua risorsa umana, se la veste OPERATORE dell''auth_user e'' utilizzabile (script.fn_veste_utilizzabile: veste attiva e nelle sue date, soggetto attivo, rapporto in corso) e il rapporto e'' attivo e in corso alla data operativa. NULL per un auth_user senza veste OPERATORE utilizzabile, senza rapporto in corso o con un rapporto senza UO. La leggono le policy dell''ambito delle email (una volta per istruzione, poi la passano a script.fn_scope_email_ambito_perimetro), script.fn_scope_email_ambito, config.fn_email_destinatari_proposti e config.fn_email_bozza_da_documento; per l''agenda pratiche.fn_agenda_voci, script.fn_get_uo_superiori_ids_for_user e pratiche.fn_salva_evento_agenda.';
 ```
 
 </div>

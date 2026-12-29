@@ -5,8 +5,8 @@
 --       brief-design-partita-merce-generalizzata.md
 --
 -- Elenco test (plan 2):
---   1) COPERTURA della misura: quanti ponti esistono (se zero, skip
---      dichiarato invece di un verde per sottrazione)
+--   1) le due ri-consegne costruite (tutto il reso, una parte) hanno il loro
+--      ponte, lungo quanto la riga della bolla
 --   2) ⭐ L'INVARIANTE: nessun ponte copre MENO della quantita' della sua
 --      riga di DDT
 --
@@ -34,9 +34,9 @@
 --   (vietarlo, oppure spezzare la riga, oppure contare per quantita' invece
 --   che per riga) va presa allora — con il caso vero davanti.
 --
--- ⚠️ Runner applicativo: la misura vede cio' che lo scope del contesto pgTAP
---   vede. Il test 1 lo dichiara, cosi' un ambiente in cui il perimetro
---   nasconde tutto non passa in silenzio.
+-- rev 2026-12-29: le ri-consegne si costruiscono (guida pgTAP, «Il mondo si
+--   costruisce»). Prima il file misurava i soli ponti gia' presenti, e su un
+--   database vuoto non provava niente.
 -- ------------------------------------------------------------
 
 -- ⚠️ 1. TRANSAZIONE. Senza, un fallimento a meta' lascia i dati di prova nel
@@ -52,6 +52,19 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
 SELECT plan(2);
 
+-- Due resi per ri-consegna di 3 pezzi: il primo torna intero, del secondo 2 pezzi.
+CREATE TEMP TABLE tmp_resi AS
+SELECT 'TUTTO'::text AS caso, r.* FROM dbops.fn_pgtap_crea_reso('ponte, tutto il reso', NULL, 3, 'RESO_PER_RICONSEGNA') r;
+INSERT INTO tmp_resi
+SELECT 'PARTE', r.* FROM dbops.fn_pgtap_crea_reso('ponte, una parte', NULL, 3, 'RESO_PER_RICONSEGNA') r;
+
+CREATE TEMP TABLE tmp_bolle AS
+SELECT x.caso, d.* FROM tmp_resi x, dbops.fn_pgtap_crea_ddt_riconsegna(x.reso_id) d WHERE x.caso = 'TUTTO';
+INSERT INTO tmp_bolle
+SELECT x.caso, d.* FROM tmp_resi x,
+       dbops.fn_pgtap_crea_ddt_riconsegna(x.reso_id, p_resi_riga_id => x.resi_riga_id, p_quantita => 2) d
+ WHERE x.caso = 'PARTE';
+
 -- I ponti visibili, con la quantita' coperta e quella della riga che li porta.
 -- La grana e' la riga di DDT NUOVA (quella di ri-consegna): e' lei che
 -- `e_riconsegna` esclude in blocco.
@@ -66,14 +79,14 @@ SELECT rc.ddt_riga_id            AS ddt_riga_nuova,
  GROUP BY rc.ddt_riga_id;
 
 -- ============================================================
--- 1) COPERTURA — quanto misura questo file
---    ⚠️ Senza, l'invariante sarebbe verde anche su un database dove i ponti
---    non esistono affatto: la forma giusta, la copertura zero.
+-- 1) I due ponti costruiti ci sono, e coprono la loro riga
 -- ============================================================
-SELECT CASE WHEN (SELECT COUNT(*) FROM tmp_ponti) = 0
-  THEN skip('nessun ponte di ri-consegna visibile in questo contesto: l''invariante del test 2 non e'' misurato', 1)
-  ELSE ok(true, '1) copertura: ci sono ponti di ri-consegna da misurare')
-END;
+SELECT is(
+  (SELECT string_agg(b.caso || ' ' || trim_scale(p.coperta) || ' su ' || trim_scale(p.quantita_riga), ', ' ORDER BY b.caso)
+     FROM tmp_bolle b JOIN tmp_ponti p ON p.ddt_riga_nuova = b.ddt_riga_id),
+  'PARTE 2 su 2, TUTTO 3 su 3',
+  '1) il ponte di ogni ri-consegna e'' lungo quanto la riga della sua bolla'
+);
 
 -- ============================================================
 -- 2) ⭐ L'INVARIANTE

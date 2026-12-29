@@ -128,31 +128,25 @@ SELECT throws_ok(
   'P0001', NULL, '10) fn_snapshot_indirizzo id inesistente -> errore'
 );
 
--- 11-12) fn_snapshot_indirizzo su un indirizzo reale (se il DB ne ha uno
---        risolvibile via vw_indirizzi_resolved_ruolo). Skip condizionale.
+-- 11-12) fn_snapshot_indirizzo sull'indirizzo di un cliente costruito (rev 2026-12-29: prima
+--        il primo indirizzo trovato nei dati).
 CREATE TEMP TABLE tmp_ind AS
-SELECT indirizzo_id
-  FROM anagrafiche.vw_indirizzi_resolved_ruolo
- WHERE indirizzo_display IS NOT NULL
- LIMIT 1;
+SELECT m.cliente_soggetto_ruolo_id, NULL::bigint AS indirizzo_id, NULL::text AS display
+  FROM dbops.fn_pgtap_crea_mondo_cliente('snapshot indirizzo') m;
+UPDATE tmp_ind t SET (indirizzo_id, display) =
+    (SELECT v.indirizzo_id, v.indirizzo_display FROM anagrafiche.vw_indirizzi_resolved_ruolo v
+      WHERE v.soggetto_ruolo_id = t.cliente_soggetto_ruolo_id
+      ORDER BY v.indirizzo_id LIMIT 1);
+CREATE TEMP TABLE tmp_snap AS
+SELECT s.* FROM tmp_ind t, script.fn_snapshot_indirizzo(t.indirizzo_id) s;
 
-SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM tmp_ind)
-  THEN skip('nessun indirizzo risolvibile nel DB: shape non testabile qui', 1)
-  ELSE ok(
-    (SELECT (snapshot ? 'display')
-       FROM script.fn_snapshot_indirizzo((SELECT indirizzo_id FROM tmp_ind))),
-    '11) fn_snapshot_indirizzo: snapshot contiene display'
-  )
-END;
-
-SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM tmp_ind)
-  THEN skip('nessun indirizzo risolvibile nel DB', 1)
-  ELSE ok(
-    (SELECT origine_soggetto_ruolo_id IS NOT NULL
-       FROM script.fn_snapshot_indirizzo((SELECT indirizzo_id FROM tmp_ind))),
-    '12) fn_snapshot_indirizzo: espone origine_soggetto_ruolo_id'
-  )
-END;
+SELECT ok(
+  (SELECT t.display <> '' AND s.snapshot ->> 'display' = t.display FROM tmp_ind t, tmp_snap s),
+  '11) fn_snapshot_indirizzo: lo snapshot porta il display dell''indirizzo');
+SELECT is(
+  (SELECT origine_soggetto_ruolo_id FROM tmp_snap),
+  (SELECT cliente_soggetto_ruolo_id FROM tmp_ind),
+  '12) fn_snapshot_indirizzo: origine_soggetto_ruolo_id e'' il cliente dell''indirizzo');
 
 -- 13) Simmetria: le 6 tabelle *_indirizzi documento esistono.
 SELECT is(

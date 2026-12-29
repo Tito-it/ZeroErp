@@ -19,8 +19,8 @@
 --   6) variazione PERCENTUALE 10 -> prezzo_da_listino = 110
 --   7) variazione VALORE_FISSO 5 -> prezzo_da_listino = 105
 --   8) nessuna variazione -> prezzo_da_listino = 100
---   Comportamentale offerta (COND, data-dependent):
---   9) fn_offerta_righe_espanse non restituisce righe ESCLUSIONE
+--   Comportamentale offerta (rev 2026-12-29: costruita, prima la prima offerta trovata):
+--   9) l'articolo escluso dall'offerta esce dalle righe espanse, l'altro resta
 --   Core, la riga di listino del prezzo (brief-db-provenienza-prezzo-segue-il-prezzo §8.16):
 --  10) la riga semplice cita la sua riga di listino
 --
@@ -51,11 +51,12 @@ DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 -- ============================================================
 -- Setup fixture: listino + versione + 1 riga standalone prezzo 100
 -- ============================================================
+CREATE TEMP TABLE tmp_ole_mondo AS
+SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('offerta righe espanse');
+
 CREATE TEMP TABLE tmp_ole_lis AS
 SELECT * FROM dbops.fn_pgtap_crea_listino(
-    (SELECT min(u.id) FROM config.utilities u
-      WHERE EXISTS (SELECT 1 FROM config.listini_tipologie_utilities ltu
-                     WHERE ltu.utility_id = u.id AND ltu.attivo)),
+    (SELECT utility_id FROM tmp_ole_mondo),
     'offerta righe espanse', p_in_bozza => true);
 
 CREATE TEMP TABLE tmp_ole_ver AS
@@ -66,8 +67,14 @@ SELECT dbops.fn_pgtap_crea_articolo(
            ('PGT-OLE-' || substr(md5(clock_timestamp()::text), 1, 10))::varchar, false,
            p_listino_tipologia_id => (SELECT tipologia_id FROM tmp_ole_lis)) AS id;
 
+-- Il secondo articolo a listino e' quello che l'offerta esclude (test 9).
+CREATE TEMP TABLE tmp_ole_escluso AS
+SELECT dbops.fn_pgtap_crea_articolo('PGT-OLE-ESCLUSO', false,
+           p_listino_tipologia_id => (SELECT tipologia_id FROM tmp_ole_lis)) AS id;
+
 SELECT dbops.fn_pgtap_listino_aggiungi_articoli(
-    (SELECT id FROM tmp_ole_ver), ARRAY[(SELECT id FROM tmp_ole_art)], 100);
+    (SELECT id FROM tmp_ole_ver),
+    ARRAY[(SELECT id FROM tmp_ole_art), (SELECT id FROM tmp_ole_escluso)], 100);
 
 SELECT dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni', v.id, 'ATTIVA')
   FROM tmp_ole_ver v;
@@ -143,20 +150,27 @@ SELECT is(
     '8) core: nessuna variazione -> prezzo invariato 100'
 );
 
--- 9) COND: su un'offerta esistente, nessuna riga espansa e' ESCLUSIONE
-SELECT CASE
-    WHEN NOT EXISTS (SELECT 1 FROM vendite.offerte_commerciali)
-    THEN skip('Nessuna offerta in tabella - skip test comportamentale', 1)
-    ELSE ok(
-        NOT EXISTS (
-            SELECT 1
-              FROM vendite.fn_offerta_righe_espanse(
-                       (SELECT id FROM vendite.offerte_commerciali ORDER BY id LIMIT 1))
-             WHERE origine = 'ESCLUSIONE'
-        ),
-        '9) fn_offerta_righe_espanse: nessuna riga ESCLUSIONE in output (rimosse)'
-    )
-END;
+-- 9) l'articolo escluso dall'offerta non esce fra le righe espanse, l'altro si'
+CREATE TEMP TABLE tmp_ole_off AS
+SELECT o.offerta_id
+  FROM tmp_ole_mondo m, tmp_ole_lis l,
+       dbops.fn_pgtap_crea_offerta('offerta righe espanse', 'BOZZA', m.billing_account_id, l.listino_id) o;
+CREATE FUNCTION pg_temp.espanse() RETURNS text LANGUAGE sql AS $f$
+    SELECT coalesce(string_agg(CASE e.articolo_id WHEN (SELECT id FROM tmp_ole_art) THEN 'RESTA'
+                                                  WHEN (SELECT id FROM tmp_ole_escluso) THEN 'ESCLUSO' END
+                               || ' ' || e.origine, ', ' ORDER BY e.articolo_codice), '-')
+      FROM vendite.fn_offerta_righe_espanse((SELECT offerta_id FROM tmp_ole_off)) e
+     WHERE e.articolo_id IN ((SELECT id FROM tmp_ole_art), (SELECT id FROM tmp_ole_escluso))
+$f$;
+CREATE TEMP TABLE tmp_ole_prima AS SELECT pg_temp.espanse() AS righe;
+INSERT INTO vendite.offerte_commerciali_eccezioni (offerta_id, articolo_id, tipo_eccezione)
+SELECT o.offerta_id, e.id, 'ESCLUSIONE' FROM tmp_ole_off o, tmp_ole_escluso e;
+
+SELECT is(
+    (SELECT array_length(string_to_array(righe, ', '), 1) FROM tmp_ole_prima) || ' -> ' || pg_temp.espanse(),
+    '2 -> RESTA DA_LISTINO',
+    '9) fn_offerta_righe_espanse: l''articolo escluso esce dalle righe, l''altro resta'
+);
 
 -- 10) la riga semplice cita la sua riga di listino
 SELECT is(

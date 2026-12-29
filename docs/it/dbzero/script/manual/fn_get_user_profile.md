@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_user_profile`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -83,6 +83,7 @@ Il profilo ha sempre gli stessi blocchi, qualunque sia la veste; cambia che cosa
 
 * Il tipo della veste e il soggetto si leggono dalla stessa riga: non possono dire cose diverse.
 * Il super admin e le tre mappe dei permessi vengono dalle loro sedi, che leggono il contesto della sessione: fuori dalla veste OPERATORE il bypass non c'è e ogni voce è chiusa, anche per chi da operatore è super admin.
+* I blocchi `soggetto` ed `emittente` portano l'impronta dell'immagine del loro soggetto ([soggetti_immagini](/dbzero/anagrafiche/tabelle/soggetti_immagini)): la foto della persona, il logo dell'azienda. Vuota se non c'è. Chi mostra il profilo sa da lì se chiedere l'immagine, e quando è cambiata. Si legge sotto la row level security: una sessione senza veste la trova sempre vuota.
 * L'obbligo di cambiare la password è della **credenziale**, non della veste: la password è una sola.
 
 ---
@@ -106,7 +107,7 @@ Il blocco descrive l'utente, non la sessione: non segue l'azienda scelta in alto
 
 ### Test
 
-`db/pgtap/script/test-fn-get-user-profile-guc-aware.sql` (la veste della sessione, il ripiego, i rifiuti), `db/pgtap/script/test-fn-get-soggetto-dati-and-user-profile.sql` (i blocchi del profilo dell'operatore), `db/pgtap/anagrafiche/test-veste-operatore-spenta-v1.sql` (la veste di operatore spenta e quella di cliente) e `db/pgtap/config/test-credenziale-login-v1.sql`.
+`db/pgtap/script/test-fn-get-user-profile-guc-aware.sql` (la veste della sessione, il ripiego, i rifiuti), `db/pgtap/script/test-fn-get-soggetto-dati-and-user-profile.sql` (i blocchi del profilo dell'operatore), `db/pgtap/anagrafiche/test-soggetti-immagini-v1.sql` (le impronte delle immagini), `db/pgtap/anagrafiche/test-veste-operatore-spenta-v1.sql` (la veste di operatore spenta e quella di cliente) e `db/pgtap/config/test-credenziale-login-v1.sql`.
 
 ---
 

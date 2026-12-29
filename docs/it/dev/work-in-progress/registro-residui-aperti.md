@@ -12,6 +12,15 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-29, ultima (archiviata `valutazione-modello-di-dominio-db`: passano qui i suoi tre residui).
+>
+> Ultima revisione: 2026-12-29, dopo (chiusa `migliorie-generali-da-test-valutazione`: passano qui D7, D9 e D11; lo stesso giorno si
+> chiudono l'apply di `20261228-12` e il ramo «ultimo SUPER_ADMIN», e Tid decide che nessun test dipende dai dati di
+> una macchina, nell'archivio).
+>
+> Ultima revisione: 2026-12-29 (chiuso `piano-be-fe-magazzino-lotto-3`: passano qui la vista della merce in viaggio e la
+> merce presso terzi).
+>
 > Ultima revisione: 2026-12-27, sera (chiuso `brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore`: passa qui
 > l'indirizzo del cliente nella ricerca universale).
 >
@@ -95,6 +104,33 @@
   video** (§5-bis compreso, l'iscrizione da sé) è il copione `work-in-progress/collaudo-in-app-accessi-clienti-invito-e-porta.md`.
   I debiti del brief, col loro brief `work-done/2026/brief-db-accessi-area-clienti-residui.md`, sono chiusi il
   2026-12-14 (archivio del registro).
+- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`** (dalla chiusura, 2026-12-29, §3 e §6). I test che su un
+  database vuoto saltavano per mancanza di dati sono riscritti tutti (2026-12-29, `work-done/2026/brief-db-pgtap-i-dati-si-costruiscono.md`). D8 sta nel brief delle tabelle di `acquisti`, D31 fra le briciole qui sopra. I numeri sono del 26/27-12 e si rileggono in `qualita-db-indicatori.md`:
+  - **D7, i rossi noti dei pgTAP**: gli 8 della CI, uno per uno (elenco in `db/pgtap/baseline-rossi-ci.tsv`), e quello
+    rimasto in sviluppo, `test-istanze-dati-precontrattuali` (`baseline-rossi.tsv`). Erano 12: quattro sono usciti il 2026-12-29 con la corsa `52522021807`. Da guardare con loro: in `vw-af-merce-per-riga` le asserzioni filtrano per id di
+    riga sintetici senza il documento del test; il test 3 di `trgfn-preventivi-default-emittente` non distingue «non
+    sovrascrive». Team DB;
+  - **D7, i test da rileggere o migrare**: i 276 file `pgtap-runner: owner` (il motivo scritto è ancora vero?), le copie a
+    mano di ordine, preventivo, commessa e attività al posto dei builder, e i salti nascosti (`pass('SKIP …')`,
+    `CASE … THEN true`) che la ricerca per testo può aver perso. Team DB;
+  - **D7, due cancelli da disegnare**: un pgTAP che pesca con `LIMIT 1` senza un builder è rosso, con una soglia che
+    cala; la finestra differita dopo la riga di contesto (il censimento del 21-09 dava 7 falsi positivi su 9). Il
+    cancello dichiara le scritture che non vede. Tid, poi team DB;
+  - **D9, il guard per-figlia**: valutare una primitiva unica che ricava le figlie da `pg_constraint` al posto di un
+    trigger per figlia, partendo da `catalogo.articoli` (56 trigger). Team DB;
+  - **D9-bis, la fase nel nome dei trigger** (`_a10_`, `_z90_`): manca sul 24%, dove l'ordine di scatto lo decide
+    l'alfabeto. Si aggiunge, o si dichiara che lì l'ordine è indifferente. Team DB;
+  - **D11, due registri senza un verso**: i `throws_ok` senza discriminante (87) e le FK da decidere (509). Si dice chi
+    li abbassa e di quanto, o si dichiarano congelati col motivo. Team DB;
+  - **D11-bis, i sette codici `W_` senza messaggio**: si scrive nel CSV dei messaggi, o si dichiara nel `note` che
+    nessun operatore li vede. Team DB.
+- **Residui di `work-done/2026/piano-be-fe-magazzino-lotto-3.md`** (dalla chiusura, 2026-12-29, §5), nessuno bloccante:
+  - **la vista della merce in viaggio** (P-13.2 di `work-done/2026/brief-db-magazzino-lotto-3-scarico-da-ddt.md`): fra
+    l'emissione e la consegna di una bolla di trasferimento la merce non è in nessuna giacenza, e nessuna schermata la
+    mostra. È una vista di lettura (i `transfer_uid` con la sola uscita), non un presidio: la merce in viaggio è
+    normale. In pausa, nasce col suo lettore. Team DB, poi BE/FE;
+  - **la merce presso terzi** (D-L3-g dello stesso brief): conto visione, riparazione e conto lavoro si emettono senza
+    muovere merce, quindi il registro non dice che è fuori. È una decisione a sé. Di Tid.
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`** (dalla chiusura, 2026-12-13, §19), nessuno bloccante:
   - **i due ripieghi del BE dopo la Q27**: in `backend/apps/core/services/error_messages_fallback.py` le soluzioni di
     `E_MAG_DOCUMENTO_MAGAZZINO_IMMUTABILE` ed `E_MAG_DOCUMENTO_PROVENIENZA_IMMUTABILE` dicono ancora «annullare il
@@ -567,6 +603,33 @@
   chiusura, classe C, sola lettura): **l'indirizzo del cliente nella ricerca universale** (§4.3). `script.fn_get_search_detail`, ramo `CL`,
   mostra l'indirizzo fisico dell'istanza, poi quello del ruolo o del soggetto: uno scritto sulla sola fornitura (residenza, sede legale,
   domicilio fiscale) non si vede. Tid decide se aggiungere la fornitura, al prossimo giro DB che tocca la funzione, o lasciare com'è.
+
+- **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`** [Tid] (ereditati il 2026-12-29 dalla chiusura): il collaudo a video (§6).
+  Provati il logo di un'azienda emittente e lo schermo piccolo. Il resto è provato dai test, o non lo è affatto (le misure sono CSS):
+  - **una foto scattata in verticale dal telefono**: resta dritta;
+  - **un operatore senza accesso alle anagrafiche**: vede il logo e cambia la propria foto;
+  - **tolta l'immagine**, tornano iniziali e nome;
+  - **telefono**: azienda senza logo e «Tutti gli emittenti», da operatore e da super admin;
+  - **desktop**: nome corto, su due righe, troncato; un logo orizzontale, uno quadrato, uno nero su trasparente.
+
+- **Residui di `work-done/2026/valutazione-modello-di-dominio-db.md`** [DB] (ereditati il 2026-12-29 dall'archiviazione):
+  - **lo stato sulla riga d'ordine** (V-8, classe C): `vendite.ordini_righe.stato_doc_ordine_id` riceve lo stato iniziale da
+    `vendite.fn_push_preventivo_a_ordine`, e non si è trovato chi lo aggiorni o lo legga: a ordine confermato la riga può dire ancora
+    «bozza». Si toglie, o si spiega che cosa vuol dire. Prima il censimento dei lettori (`pg_depend`, corpi, BE). La stessa colonna è in
+    `acquisti.ordini_righe`: la risposta vale per tutte e due;
+  - **le tabelle col solo `codice`** (V-5, da pesare caso per caso): cinquanta tabelle di dominio hanno `codice` e non
+    `codice_interno`; per tredici il lock è in `dbops.automation_lock_columns`, per queste trentasette no (lette sulla doc auto-generata e
+    sul CSV il 2026-12-29). La domanda per ognuna: il programma la cerca per codice? Se sì, la strada è quella delle linee guida SQL §6d.
+    - `vendite`: `fatturazione_lotti`, `listini`, `registri_fatturazione`, `area_geografica_fatturazione`, `articoli_spesa`,
+      `articoli_gruppi`, `promo_articoli`, `articoli_tipologie`;
+    - `magazzino`: `ubicazioni`, `lotti`; `catalogo`: `unita_misura`;
+    - `pratiche`: `pratiche`, `azioni_ui`, `handler_flussi`, `template_flussi`;
+    - `config`: `codici_errore`, `profili_accesso`, `iva_assoggettamenti`, `categoria_accisa`, `listini_tipologie`, `aspetti_beni`,
+      `causali_trasporto`, `valute`, `ambiti`, `messaggi_errore`, `eventi_dominio`, `iva_natura`, `modalita_pagamento`, `tipi_utenze`,
+      `forme_giuridiche`, `tipi_entita`, `email_template`, `periodicita`, `conti_contabili`, `tipi_tariffe_ee`, `codici_postali`,
+      `classi_utenze`;
+  - **`vendite.fatture_stampa_coda.documento_id`** (V-7, classe C): punta al documento generato e non ha una FK. Si aggiunge, o si
+    dichiara voluto nella pagina `manual/`.
 
 **Residui della roadmap fatturazione** (archiviata il 2026-09-12 in
 `docs/it/dev/work-done/2026/fatturazione-roadmap.md`, dove sta il *perché* di

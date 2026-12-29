@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Funzione Trigger `vendite.trgfn_listini_guard_tipologia_utility`
 
+> **Ultimo aggiornamento**: 29 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Tabelle:
@@ -36,15 +38,15 @@ Guard defense-in-depth: verifica che la coppia `(utility_id, tipologia_id)` su `
 
 | Codice | Condizione | Messaggio |
 | --- | --- | --- |
-| `E_LISTINO_TIPOLOGIA_UTILITY` | Coppia utility/tipologia non ammessa o non attiva nella matrice | Combinazione utility %s / tipologia %s non ammessa per questo listino |
+| `E_LISTINO_TIPOLOGIA_UTILITY` | Coppia utility/tipologia non ammessa o non attiva nella matrice | «L'utility %s non ammette listini di tipo %s.» I due valori sono le **descrizioni** dell'utility e del tipo, non gli id: gli id restano nel contesto dell'errore |
 
 ---
 
 ### Note operative
 
-* La matrice e` gestita come seed (`config.listini_tipologie_utilities`) — nuove combinazioni si aggiungono con INSERT, non con DDL.
+* La matrice la scrive il verbo [config.fn_imposta_tipo_listino_utility](/dbzero/config/manual/fn_imposta_tipo_listino_utility), dal SUPER_ADMIN: l'applicazione la legge soltanto.
 * Il trigger e` il terzo livello di validazione (dopo UI e service Python) — defense-in-depth.
-* Per disabilitare una combinazione senza cancellarla: `UPDATE config.listini_tipologie_utilities SET attivo = false WHERE ...`. I listini gia` creati con quella coppia restano validi, ma nuovi listini o modifiche vengono bloccati.
+* Una combinazione si spegne dal verbo, senza cancellarla. I listini gia` creati con quella coppia restano validi, ma nuovi listini o modifiche vengono bloccati.
 
 ---
 

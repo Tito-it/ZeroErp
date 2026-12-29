@@ -23,13 +23,9 @@
 --   testasse solo il jsonb sarebbe verde anche il giorno in cui qualcuno
 --   rimettesse una precondizione a mano dentro la fn di mutazione.
 --
--- ⚠️ FIXTURE SCELTE, NON COSTRUITE, e detto invece che nascosto.
---   Un lotto con fatture e attivita' agganciate e' il prodotto di due
---   step di pipeline: non si fabbrica in un pgTAP senza riscrivere la
---   pipeline. Il file SCEGLIE lotti reali per stato e lavora dentro
---   BEGIN/ROLLBACK. Dove il DB non ha un lotto in quello stato il test
---   si SALTA invece di fallire: un rosso da assenza di dati non dice
---   niente a nessuno. I test 1-5 sono strutturali e girano sempre.
+-- Rev 2026-12-29: la fixture si costruisce (guida pgTAP, «Il mondo si costruisce»):
+--   un lotto per stato, dal builder. L'11 e il 12 asseriscono il codice, lo stesso
+--   dalla check e dalla mutazione; il 7b aggiunge il verso negativo (azione spenta).
 -- ------------------------------------------------------------
 -- Indice test
 -- 1) Seed: i tre verbi di stato del lotto hanno action_key/label_key in matrice
@@ -39,6 +35,7 @@
 -- 5) Le fn_check rifiutano un lotto_id invalido
 -- 6) Lotto DRAFT: la capability espone annulla e non numera
 -- 7) Lotto DRAFT: enabled di annulla coincide col verdetto della fn_check
+-- 7b) Lotto DRAFT con una riga gia' accreditata: annulla c'e' ma e' spenta, col motivo
 -- 8) Lotto EMESSA: la capability espone numera e riporta_a_draft
 -- 9) Lotto EMESSA: enabled di riporta_a_draft coincide col verdetto della fn_check
 -- 10) Lotto DEFINITIVA: solo ristampa, can_change_state falso
@@ -67,7 +64,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Brief: brief-db-pgtap-runner-rls-baseline §8.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(16);
+SELECT plan(17);
 
 -- ============================================================
 -- Strutturali (girano sempre)
@@ -142,30 +139,35 @@ SELECT throws_ok(
 SELECT dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, 'numera_fatture_lotti');
 
 CREATE TEMP TABLE tmp_lotto_aal AS
-SELECT s.codice_interno AS stato,
-       (SELECT fl.id
-          FROM vendite.fatturazione_lotti fl
-         WHERE fl.stato_doc_fiscale_id = s.id
-         ORDER BY fl.id DESC
-         LIMIT 1) AS lotto_id
-  FROM config.stati_doc_fiscale s
- WHERE s.codice_interno IN ('DRAFT', 'EMESSA', 'DEFINITIVA');
+SELECT v.stato, l.lotto_id
+  FROM (VALUES ('DRAFT'), ('EMESSA'), ('DEFINITIVA')) AS v(stato)
+ CROSS JOIN LATERAL dbops.fn_pgtap_crea_lotto('capability ' || v.stato, v.stato) l;
 
--- Le due fixture dei test 11-12 non chiedono uno stato PRECISO ma una
--- CLASSE di stati: «non in bozza» e «oltre il pre-fiscale». Cercarle
--- cosi' invece che inchiodarle a DEFINITIVA e' la differenza fra due
--- test che girano e due test che si saltano su meta' dei database.
-CREATE TEMP TABLE tmp_lotto_aal_x AS
-SELECT (SELECT fl.id
-          FROM vendite.fatturazione_lotti fl
-          JOIN config.stati_doc_fiscale s ON s.id = fl.stato_doc_fiscale_id
-         WHERE s.codice_interno <> 'DRAFT'
-         ORDER BY fl.id DESC LIMIT 1) AS non_draft_id,
-       (SELECT fl.id
-          FROM vendite.fatturazione_lotti fl
-          JOIN config.stati_doc_fiscale s ON s.id = fl.stato_doc_fiscale_id
-         WHERE s.codice_interno NOT IN ('DRAFT', 'EMESSA')
-         ORDER BY fl.id DESC LIMIT 1) AS oltre_pre_fiscale_id;
+-- Un lotto in bozza che NON si puo' annullare: la riga della sua fattura e' gia'
+-- rettificata da una nota di credito. Serve al 7b.
+CREATE TEMP TABLE tmp_aal_com AS
+SELECT c.attivita_id, c.billing_account_id
+  FROM dbops.fn_pgtap_crea_commessa('capability rettifica', p_con_attivita => true) c;
+CREATE TEMP TABLE tmp_aal_fat AS
+SELECT x.* FROM tmp_aal_com c,
+       dbops.fn_pgtap_fattura_attivita('capability rettifica', ARRAY[c.attivita_id]) x;
+CREATE TEMP TABLE tmp_aal_nc AS
+SELECT x.fattura_id FROM tmp_aal_com c,
+       dbops.fn_pgtap_crea_fattura('capability nota', 'DRAFT', c.billing_account_id) x;
+CREATE TEMP TABLE tmp_aal_fermo AS
+SELECT x.lotto_id FROM tmp_aal_com c,
+       dbops.fn_pgtap_crea_lotto('capability fermo', 'DRAFT', c.billing_account_id) x;
+
+INSERT INTO vendite.fatture_righe (
+    fattura_id, riga_nr, articolo_id, descrizione, uom_id, qta, prezzo_unitario, iva_id,
+    imponibile_riga, competenza_dal, competenza_al, riga_rettificata_id)
+SELECT n.fattura_id, 1, r.articolo_id, 'Fixture pgTAP: nota', r.uom_id, -1, r.prezzo_unitario, r.iva_id,
+       -r.prezzo_unitario, r.competenza_dal, r.competenza_al, r.id
+  FROM tmp_aal_nc n, vendite.fatture_righe r
+ WHERE r.id = (SELECT fattura_riga_id FROM tmp_aal_fat);
+
+INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id)
+SELECT l.lotto_id, x.fattura_id FROM tmp_aal_fermo l, tmp_aal_fat x;
 
 -- ============================================================
 -- 6-7) Lotto in DRAFT
@@ -174,43 +176,46 @@ SELECT (SELECT fl.id
 -- non deve comparire: il gate fiscale I-7 vuole EMESSA, e la matrice lo
 -- dice gia' — se comparisse, vorrebbe dire che il filtro sullo stato di
 -- partenza non sta funzionando.
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT') IS NULL
-    THEN skip('nessun lotto in DRAFT su questo DB', 1)
-  ELSE ok(
-    EXISTS (
-      SELECT 1 FROM jsonb_array_elements(
-        script.fn_available_actions_lotto(
-          (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT')
-        ) -> 'available_actions') a
-       WHERE a->>'key' = 'annulla')
-    AND NOT EXISTS (
-      SELECT 1 FROM jsonb_array_elements(
-        script.fn_available_actions_lotto(
-          (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT')
-        ) -> 'available_actions') a
-       WHERE a->>'key' IN ('numera', 'riporta_a_draft')),
-    '6) Lotto DRAFT: la capability espone annulla e non numera')
-END;
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      script.fn_available_actions_lotto(
+        (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT')
+      ) -> 'available_actions') a
+     WHERE a->>'key' = 'annulla')
+  AND NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(
+      script.fn_available_actions_lotto(
+        (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT')
+      ) -> 'available_actions') a
+     WHERE a->>'key' IN ('numera', 'riporta_a_draft')),
+  '6) Lotto DRAFT: la capability espone annulla e non numera');
 
 -- L'equivalenza fra i due consumatori della stessa regola, lato UI:
 -- enabled DEVE essere il negato di «ci sono motivi». Se qualcuno domani
 -- ricalcolasse enabled con una condizione propria, qui si vede.
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT') IS NULL
-    THEN skip('nessun lotto in DRAFT su questo DB', 1)
-  ELSE is(
-    (SELECT (a->>'enabled')::boolean
-       FROM jsonb_array_elements(
-         script.fn_available_actions_lotto(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT')
-         ) -> 'available_actions') a
-      WHERE a->>'key' = 'annulla'),
-    (jsonb_array_length(
-       script.fn_check_lotto_annullabile(
-         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT'))) = 0),
-    '7) Lotto DRAFT: enabled di annulla coincide col verdetto della fn_check')
-END;
+SELECT is(
+  (SELECT (a->>'enabled')::boolean
+     FROM jsonb_array_elements(
+       script.fn_available_actions_lotto(
+         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT')
+       ) -> 'available_actions') a
+    WHERE a->>'key' = 'annulla'),
+  (jsonb_array_length(
+     script.fn_check_lotto_annullabile(
+       (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DRAFT'))) = 0),
+  '7) Lotto DRAFT: enabled di annulla coincide col verdetto della fn_check');
+
+-- Il lotto del 7 e' vuoto, quindi li' il verdetto e' «si puo'». Qui e' «non si puo'»:
+-- l'azione resta visibile, spenta, e la check dice perche'.
+SELECT is(
+  (SELECT format('%s|%s', a->>'enabled',
+                 script.fn_check_lotto_annullabile(l.lotto_id) -> 0 ->> 'codice')
+     FROM tmp_aal_fermo l,
+          jsonb_array_elements(script.fn_available_actions_lotto(l.lotto_id) -> 'available_actions') a
+    WHERE a->>'key' = 'annulla'),
+  'false|E_FATTURE_RIGHE_RETTIFICATE',
+  '7b) Lotto DRAFT con una riga accreditata: annulla e'' spenta, e la check dice il motivo');
 
 -- ============================================================
 -- 8-9) Lotto in EMESSA
@@ -219,34 +224,26 @@ END;
 -- indietro (riporta_a_draft). L'annullamento NON c'e' — e' il vicolo
 -- cieco del 2026-07-31, che ora non si puo' piu' ripresentare perche'
 -- la riga DRAFT->ANNULLATA parte da DRAFT e da nessun altro stato.
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA') IS NULL
-    THEN skip('nessun lotto in EMESSA su questo DB', 1)
-  ELSE is(
-    (SELECT array_agg(a->>'key' ORDER BY a->>'key')
-       FROM jsonb_array_elements(
-         script.fn_available_actions_lotto(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA')
-         ) -> 'available_actions') a),
-    ARRAY['numera', 'riporta_a_draft'],
-    '8) Lotto EMESSA: la capability espone numera e riporta_a_draft, e solo quelli')
-END;
+SELECT is(
+  (SELECT array_agg(a->>'key' ORDER BY a->>'key')
+     FROM jsonb_array_elements(
+       script.fn_available_actions_lotto(
+         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA')
+       ) -> 'available_actions') a),
+  ARRAY['numera', 'riporta_a_draft'],
+  '8) Lotto EMESSA: la capability espone numera e riporta_a_draft, e solo quelli');
 
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA') IS NULL
-    THEN skip('nessun lotto in EMESSA su questo DB', 1)
-  ELSE is(
-    (SELECT (a->>'enabled')::boolean
-       FROM jsonb_array_elements(
-         script.fn_available_actions_lotto(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA')
-         ) -> 'available_actions') a
-      WHERE a->>'key' = 'riporta_a_draft'),
-    (jsonb_array_length(
-       script.fn_check_lotto_riportabile_a_draft(
-         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA'))) = 0),
-    '9) Lotto EMESSA: enabled di riporta_a_draft coincide col verdetto della fn_check')
-END;
+SELECT is(
+  (SELECT (a->>'enabled')::boolean
+     FROM jsonb_array_elements(
+       script.fn_available_actions_lotto(
+         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA')
+       ) -> 'available_actions') a
+    WHERE a->>'key' = 'riporta_a_draft'),
+  (jsonb_array_length(
+     script.fn_check_lotto_riportabile_a_draft(
+       (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'EMESSA'))) = 0),
+  '9) Lotto EMESSA: enabled di riporta_a_draft coincide col verdetto della fn_check');
 
 -- ============================================================
 -- 10) Lotto DEFINITIVA
@@ -256,20 +253,16 @@ END;
 -- (I-4). can_change_state deve dire FALSO anche se un'azione c'e': e'
 -- il motivo per cui si calcola sulle sole transizioni abilitate e non
 -- sulla lunghezza dell'array.
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA') IS NULL
-    THEN skip('nessun lotto in DEFINITIVA su questo DB', 1)
-  ELSE ok(
-    (SELECT array_agg(a->>'key')
-       FROM jsonb_array_elements(
-         script.fn_available_actions_lotto(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA')
-         ) -> 'available_actions') a) = ARRAY['ristampa']
-    AND (script.fn_available_actions_lotto(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA')
-         ) ->> 'can_change_state')::boolean IS FALSE,
-    '10) Lotto DEFINITIVA: solo ristampa, can_change_state falso')
-END;
+SELECT ok(
+  (SELECT array_agg(a->>'key')
+     FROM jsonb_array_elements(
+       script.fn_available_actions_lotto(
+         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA')
+       ) -> 'available_actions') a) = ARRAY['ristampa']
+  AND (script.fn_available_actions_lotto(
+         (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA')
+       ) ->> 'can_change_state')::boolean IS FALSE,
+  '10) Lotto DEFINITIVA: solo ristampa, can_change_state falso');
 
 -- ============================================================
 -- 11-12) 🔴 Equivalenza check <-> funzione di mutazione
@@ -281,40 +274,34 @@ END;
 -- ne togliesse una), le due meta' si separerebbero e questo test
 -- diventerebbe rosso — cosa che nessun test sul solo jsonb farebbe.
 --
--- ⚠️ La chiamata alla mutazione e' dentro throws_ok proprio perche'
--- deve sollevare: una chiamata nuda abortirebbe la transazione e i
--- test successivi non verrebbero eseguiti affatto.
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA') IS NULL
-    THEN skip('nessun lotto oltre DRAFT su questo DB', 1)
-  WHEN jsonb_array_length(
-         script.fn_check_lotto_annullabile(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA'))) = 0
-    THEN ok(false,
-            '11) INCOERENZA: la fn_check dice annullabile un lotto che non e in DRAFT')
-  ELSE throws_ok(
-    format($$ SELECT * FROM vendite.fn_annulla_lotto_da_draft(%s) $$,
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA')),
-    'P0001',
-    NULL,
-    '11) Equivalenza (annulla): il check elenca motivi e la mutazione solleva')
-END;
+-- Si confronta il CODICE: «ha sollevato qualcosa» era verde anche col permesso negato, che
+-- i due verbi chiedono PRIMA dei motivi. I permessi sono quelli di
+-- vendite.fn_guard_passaggio_lotto: l'azione della riga del passaggio, letta dalla matrice,
+-- o il livello TUTTO sull'area vendite dove la riga non c'e' (l'annullo da DEFINITIVA).
+SELECT dbops.fn_pgtap_concedi_livello_area(current_setting('app.current_user_id')::integer, 'vendite', 'TUTTO');
+SELECT dbops.fn_pgtap_concedi_azione(current_setting('app.current_user_id')::integer, p.azione_processo_codename)
+  FROM script.fn_doc_passaggio('vendite.fatturazione_lotti'::regclass,
+           script.fn_doc_stato_id('vendite.fatturazione_lotti'::regclass, 'DEFINITIVA'),
+           script.fn_doc_stato_iniziale_id('vendite.fatturazione_lotti'::regclass)) p
+ WHERE p.azione_processo_codename IS NOT NULL;
 
-SELECT CASE
-  WHEN (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA') IS NULL
-    THEN skip('nessun lotto oltre il pre-fiscale su questo DB', 1)
-  WHEN jsonb_array_length(
-         script.fn_check_lotto_riportabile_a_draft(
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA'))) = 0
-    THEN ok(false,
-            '12) INCOERENZA: la fn_check dice riportabile un lotto oltre il pre-fiscale')
-  ELSE throws_ok(
-    format($$ SELECT * FROM vendite.fn_riporta_lotto_a_draft(%s) $$,
-           (SELECT lotto_id FROM tmp_lotto_aal WHERE stato = 'DEFINITIVA')),
-    'P0001',
-    NULL,
-    '12) Equivalenza (riporta): il check elenca motivi e la mutazione solleva')
-END;
+SELECT is(
+  (SELECT format('%s|%s',
+                 script.fn_check_lotto_annullabile(l.lotto_id) -> 0 ->> 'codice',
+                 dbops.fn_pgtap_codice_errore(
+                     format('SELECT * FROM vendite.fn_annulla_lotto_da_draft(%s)', l.lotto_id)))
+     FROM tmp_lotto_aal l WHERE l.stato = 'DEFINITIVA'),
+  'E_LOTTO_NON_ANNULLABILE|E_LOTTO_NON_ANNULLABILE',
+  '11) Equivalenza (annulla): la check e la mutazione dicono lo stesso motivo');
+
+SELECT is(
+  (SELECT format('%s|%s',
+                 script.fn_check_lotto_riportabile_a_draft(l.lotto_id) -> 0 ->> 'codice',
+                 dbops.fn_pgtap_codice_errore(
+                     format('SELECT * FROM vendite.fn_riporta_lotto_a_draft(%s)', l.lotto_id)))
+     FROM tmp_lotto_aal l WHERE l.stato = 'DEFINITIVA'),
+  'E_LOTTO_NON_RIPORTABILE_A_DRAFT|E_LOTTO_NON_RIPORTABILE_A_DRAFT',
+  '12) Equivalenza (riporta): la check e la mutazione dicono lo stesso motivo');
 
 -- ============================================================
 -- 13-16) La ristampa si legge dal vocabolario

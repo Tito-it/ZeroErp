@@ -64,7 +64,7 @@ toccati, i pgTAP nuovi e aggiornati, la documentazione del L9 (§6.14), questo d
 > **Origine:** decisione D-2 (a) di Tid, 2026-10-13, sulla segnalazione BE del push batch CONTRATTO
 > (registro 2724: un contratto senza `valido_al` cadeva sul NOT NULL di
 > `commesse_attivita.competenza_al`). Registro: **D31** di
-> [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).
 
 ## 1. Il caso
 

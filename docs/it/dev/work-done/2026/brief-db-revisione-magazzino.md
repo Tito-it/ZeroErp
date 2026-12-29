@@ -100,7 +100,7 @@ registro dei residui, è committato (`94bcb4619`), e così il suo lato BE/FE (`a
 > contro lo standard, poi lo sviluppo contro le guide; per ogni incongruenza, se sbaglia la documentazione o
 > il codice, e come correggere.
 > **Brief vicini verificati:**
-> [piano-be-fe-magazzino-lotto-3](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md) e
+> [piano-be-fe-magazzino-lotto-3](piano-be-fe-magazzino-lotto-3.md) e
 > [collaudo-in-app-magazzino](../../work-in-progress/collaudo-in-app-magazzino.md) (il collaudo a video di Lotti 2, 3, 3-bis: nessun
 > punto in comune, il collaudo resta lì);
 > [analisi-db-magazzino-carico-e-scarico](analisi-db-magazzino-carico-e-scarico.md) e

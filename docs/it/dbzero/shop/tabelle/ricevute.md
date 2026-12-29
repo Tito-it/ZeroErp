@@ -3,7 +3,7 @@
 
 > 📝 **Descrizione**
 >
-> Ricevute consumer emesse dal canale shop B2C. Documento fiscale leggero (no SdI, no XML, no partita IVA emittente sul doc). Decisione dominio 20-04-2026: shop e' canale B2C autonomo. BA collegato deve avere canale_origine=SHOP (verifica service-side). Numerazione dedicata, generata lato service shop.
+> Le ricevute: il documento fiscale del cliente privato che non chiede la fattura. Non passa dallo SDI, non ha righe, bozza né stato: una riga è una ricevuta già emessa. L'azienda che emette e la visibilità si ricavano dal conto (billing_account_id). Predisposta: nessuna funzione la scrive, e la row level security non ha policy di scrittura; la sola policy, in lettura, è della veste CLIENTE. Alla nascita il conto deve essere del canale SHOP (shop.trgfn_ricevute_guard_ba_canale) e il suo soggetto non da verificare (shop.trgfn_ricevute_guard_soggetto_da_verificare).
 
 ## 🗂️ Campi principali
 | Colonna | Tipo | Nullable | Default |

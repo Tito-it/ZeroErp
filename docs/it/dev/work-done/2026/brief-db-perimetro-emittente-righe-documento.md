@@ -694,7 +694,7 @@ si legge. Chi legge questo documento deve saperlo.
 > Stima ≈ **3 giornate**, metà delle quali disegno e presidio: il lavoro è
 > **uno**, non 120, perché la forma delle tabelle storico è uniforme e generata.
 > Dettaglio aggiornato nel **D3** di
-> `work-in-progress/migliorie-generali-da-test-valutazione.md`.
+> `work-done/2026/migliorie-generali-da-test-valutazione.md`.
 
 ---
 

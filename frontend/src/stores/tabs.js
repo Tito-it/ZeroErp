@@ -22,10 +22,12 @@ function generateId() {
 
 // Scopo: questa rotta apre una scheda? La regola e' una sola: la applica il
 //        guard del router (che apre le schede) e la legge `AppLayout` (che
-//        cerca la scheda della rotta a video). Home e pagine d'errore no.
+//        cerca la scheda della rotta a video). Home e pagine d'errore no, e
+//        nemmeno l'area clienti: il suo layout le schede non le ha
+//        (`meta.senzaSchede`, sulla rotta madre).
 export function rottaApreScheda(rotta) {
   const domain = rotta?.meta?.domain
-  return Boolean(domain) && domain !== 'home'
+  return Boolean(domain) && domain !== 'home' && !rotta.meta.senzaSchede
     && rotta.name !== 'forbidden' && rotta.name !== 'not-found'
 }
 

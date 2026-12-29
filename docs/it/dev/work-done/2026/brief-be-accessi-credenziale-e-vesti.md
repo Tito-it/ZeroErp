@@ -18,7 +18,7 @@ Smoke Python e suite Django lanciati da Tid il 2026-11-27: verdi.
 
 **Decisioni aperte di Tid:** nessuna in questo brief (D-C1 decisa il 2026-11-27, §4.1; D-R1, D-R2, D-R4, D-R5 il 2026-11-25, §1.3). La forma della marca
 «revocata» la sceglie il DB nel suo brief. La registrazione da sé (D-R3, D-R6 e le decisioni R-1 … R-3 del
-2026-11-25) non sta qui: sta in [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md) §3.6.
+2026-11-25) non sta qui: sta in [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md) §3.6.
 
 > **Chi scrive:** sessione BE (`dev/backend-tid`), 2026-11-25. **A chi:** team BE/FE, Tid; la sessione DB per il
 > prerequisito di §1.1.
@@ -94,7 +94,7 @@ chiamante; lo spegnimento dell'admin passa da un verbo DB, e le due strade BE la
 | D-R5 | R-4 è il primo giro del brief DB, con S64, S67 e R-BE6; S59-S63 vengono dopo, così il BE non aspetta tutto T9 | ✅ **Tid, 2026-11-25: sì.** Il brief DB è unico con il modello dell'area clienti ([analisi-modello-area-clienti](../../work-in-progress/analisi-modello-area-clienti.md) §8) |
 
 D-R3 (il pulsante accende subito o chiede l'email) e D-R6 (la veste shop sta sul ruolo privato della persona, non
-sull'azienda) sono della registrazione da sé: [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md)
+sull'azienda) sono della registrazione da sé: [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md)
 §3.6. R-4 non le aspetta: la revoca regge in tutti e due i casi, e anche contro la reiscrizione.
 
 ⚠️ **2026-11-25, dopo:** Tid ha deciso una sola porta clienti

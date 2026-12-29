@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_get_uo_id_for_user`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -50,7 +50,7 @@ Nelle policy delle mail la funzione sta in una sottoquery non correlata: si calc
 
 ### Test
 
-`db/pgtap/script/test-fn-get-uo-id-for-user.sql` — con un operatore costruito: la sua unità, poi la veste scaduta e il rapporto chiuso, che non la danno più.
+`db/pgtap/script/test-fn-get-uo-id-for-user.sql` — con utenti costruiti: la sola veste cliente e il rapporto senza unità non ne danno nessuna, l'operatore ha la sua anche quando è pure cliente; la veste scaduta e il rapporto chiuso non la danno più.
 
 ---
 

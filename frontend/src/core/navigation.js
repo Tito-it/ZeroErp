@@ -138,6 +138,15 @@ export const NAV_ICONS = Object.freeze({
   //    testo + simbolo di che cosa registrano (main.css, `app-nav-icon-log-*`).
   ERROR_LOG: 'app-nav-icon app-nav-icon-log-errori',
   GIORNALE: 'pi pi-book',
+  // L'area clienti: le voci della sua barra. ⚠️ Il carrello e' quello del
+  // cliente; `VENDITE` porta lo stesso glifo ma e' il dominio dell'operatore,
+  // e le due barre non stanno mai insieme.
+  NEGOZIO_CATALOGO: 'pi pi-objects-column',
+  // ⛔ Non `ORDINI`, composta (documento + carrello): a 20px, accanto a glifi
+  // interi, si legge piccola, e ripete il carrello della voce vicina.
+  NEGOZIO_ORDINI: 'pi pi-receipt',
+  NEGOZIO_CARRELLO: 'pi pi-shopping-cart',
+  PROFILO: 'pi pi-user',
   HOME: 'pi pi-home',
   BACK: 'pi pi-arrow-left',
 

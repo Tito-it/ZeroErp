@@ -121,9 +121,11 @@ BEGIN
             'tipologia di prova: occhi del proprietario', true)
     RETURNING id INTO v_tipologia;
 
-    -- la coppia utility/tipologia la pretende il guard del listino
-    INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id)
-    VALUES (v_utility, v_tipologia);
+    -- la coppia utility/tipologia la pretende il guard del listino. La matrice
+    --   e' in sola lettura per l'applicazione: la scrive il verbo, qui chiamato
+    --   dal super admin del test e non dal builder, che rimetterebbe i vincoli
+    --   IMMEDIATE (i differiti di questa fixture devono restare aperti).
+    PERFORM config.fn_imposta_tipo_listino_utility(v_utility, v_tipologia, true);
 
     INSERT INTO vendite.listini
         (codice, descrizione, utility_id, tipologia_id, emittente_soggetto_ruolo_id)
@@ -139,9 +141,7 @@ BEGIN
 
     -- La riga della matrice si spegne: e' visibile a tutti e il suo block
     --   parlerebbe prima di quello del listino (ordine dei nomi).
-    UPDATE config.listini_tipologie_utilities
-       SET attivo = false
-     WHERE tipologia_id = v_tipologia;
+    PERFORM config.fn_imposta_tipo_listino_utility(v_utility, v_tipologia, false);
 
     PERFORM set_config('pgtap.d51_tipologia', v_tipologia::text, true);
     PERFORM set_config('pgtap.d51_listino', v_listino_id::text, true);

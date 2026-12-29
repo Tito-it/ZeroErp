@@ -11,6 +11,7 @@
 
 | Termine | Significato |
 | ------- | ----------- |
+| **Utility** | Il **tipo di business** per cui lavora l'azienda: gas, energia e acqua, ma anche il commercio e i servizi (utility «Base»). Un'azienda può gestirne più d'una. Vedi [L'utility: per quale tipo di business lavora l'azienda](/guide/tipo-di-business-utility). In questo glossario «settore utility» indica le sole forniture con contatore. |
 | **PDP** | **Punto Di Prelievo** — rappresenta il contatore o allaccio fisico presso un indirizzo. Nel database corrisponde alla tabella `anagrafiche.pdp`. Per il gas si chiama anche PDR, per l'energia elettrica POD, ma nel sistema usiamo un'unica entita PDP indipendente dalla commodity. |
 | **POD** | **Point Of Delivery** — codice identificativo nazionale per un punto di prelievo di energia elettrica (es. `IT001E12345678`). Nella pratica e un tipo specifico di PDP. |
 | **PDR** | **Punto Di Riconsegna** — codice identificativo nazionale per un punto di prelievo gas (es. `12345678901234`). Nella pratica e un tipo specifico di PDP. |

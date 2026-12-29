@@ -11,6 +11,7 @@
 //  3) dove manca lo spazio non sta accanto alla pagina: e' un drawer, chiuso
 //  4) una pratica cambiata altrove la rilegge, un'altra entita' no
 //  5) il ritorno in home la rilegge
+//  6) un evento cambiato la rilegge
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
@@ -19,8 +20,9 @@ import { flushPromises } from '@vue/test-utils'
 import { monta } from '../../../test/montaggio'
 
 const getAgenda = vi.hoisted(() => vi.fn())
+const getEventiAgenda = vi.hoisted(() => vi.fn())
 const contesto = vi.hoisted(() => ({}))
-vi.mock('../api/agenda', () => ({ getAgenda }))
+vi.mock('../api/agenda', () => ({ getAgenda, getEventiAgenda }))
 vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({}) }))
 vi.mock('../../stores/ui', () => ({ useUiStore: () => contesto.ui }))
 vi.mock('../../stores/tabs', () => ({ useTabsStore: () => contesto.tabs }))
@@ -40,6 +42,7 @@ beforeEach(() => {
     tabs: reactive({ isSplit: false }),
     route: reactive({ name: 'home', fullPath: '/' }),
   })
+  getEventiAgenda.mockReset().mockResolvedValue({ data: { data: { count: 0, results: [] } } })
   getAgenda.mockReset().mockResolvedValue({ data: { data: {
     vista: 'PERSONALE', count: 5, results: [],
     conteggi: [{ fascia: 'SCADUTA', numero: 3 }, { fascia: 'OGGI', numero: 2 }],
@@ -117,5 +120,12 @@ describe('AgendaLaterale', () => {
     const prima = getAgenda.mock.calls.length
     await vai('home', '/')
     expect(getAgenda.mock.calls.length).toBeGreaterThan(prima)
+  })
+
+  it('6) un evento cambiato la rilegge', async () => {
+    await montaLaterale()
+    const prima = getEventiAgenda.mock.calls.length
+    useTabEvents().emitDataChanged(TAB_ENTITIES.EVENTO_AGENDA, 'u1')
+    expect(getEventiAgenda.mock.calls.length).toBeGreaterThan(prima)
   })
 })

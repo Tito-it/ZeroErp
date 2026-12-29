@@ -20,7 +20,8 @@ import {
   LIVELLO_ACCESSO,
   CANALE_LOGIN,
   OBBLIGO_CREDENZIALE,
-  resolveCanaleLogin
+  resolveCanaleLogin,
+  resolveRuoloFeConfig
 } from '../core/constants'
 import { resetAllUserScopedStores } from '../core/pinia-plugins/auto-reset'
 import { syncUserLanguage } from '../core/i18n'
@@ -189,7 +190,9 @@ export const useAuthStore = defineStore('auth', () => {
       // restavano sulla chiave base globale (cross-user leak).
       const uid = user.value.utente?.auth_user_id ?? null
       if (uid != null) {
-        useUiStore().syncUserPreferences(uid)
+        useUiStore().syncUserPreferences(uid, {
+          scuroDiPartenza: resolveRuoloFeConfig(ruoloApplicativo.value)?.scuroDiPartenza,
+        })
         useNavigationStore().syncUserFavorites(uid)
         syncUserLanguage(uid)
       }
@@ -224,6 +227,16 @@ export const useAuthStore = defineStore('auth', () => {
         })
     }
     return riletturaPermessi
+  }
+
+  // Scopo: rilegge il profilo DOPO una scrittura che lo cambia (l'immagine).
+  // ⚠️ `aggiornaPermessi` da sola non basta: se una rilettura e' gia' in corso
+  //    ne restituisce la stessa, partita prima della scrittura. Succede davvero:
+  //    chiudere il selettore di file riporta il fuoco alla pagina, e il fuoco
+  //    rilegge i permessi.
+  async function rileggiProfilo() {
+    if (riletturaPermessi) await riletturaPermessi
+    return aggiornaPermessi()
   }
 
   // Scopo: la pagina torna davanti all'operatore (scheda del browser o
@@ -437,6 +450,8 @@ export const useAuthStore = defineStore('auth', () => {
       // eliminazione) era codice morto — tolto il 2026-08-02, vedi
       // `brief-emittente-ragione-sociale-dal-soggetto.md`.
       ragioneSociale: ef.ragione_sociale_completa ?? null,
+      // L'impronta del logo, null senza.
+      immagineSha256: ef.immagine_sha256 ?? null,
     }
   })
 
@@ -524,6 +539,25 @@ export const useAuthStore = defineStore('auth', () => {
       ?? emittenteAttivo.value?.ragione_sociale
       ?? null
   )
+
+  // Scopo: l'azienda da mostrare nella barra, `{ id, nome, impronta }`: le
+  //        stesse due sorgenti dell'emittente di scrittura. null = «Tutti gli
+  //        emittenti», o un operatore senza azienda.
+  const marchioAzienda = computed(() => {
+    const id = emittenteScritturaId.value
+    if (id === null) return null
+    return {
+      id,
+      nome: emittenteScritturaNome.value ?? '',
+      impronta: (emittenteCorrente.value
+        ? emittenteCorrente.value.immagineSha256
+        : emittenteAttivo.value?.immagine_sha256) ?? null,
+    }
+  })
+
+  // Scopo: l'impronta della propria immagine, null senza.
+  const immaginePropria = computed(() => user.value?.soggetto?.immagine_sha256 ?? null)
+  const soggettoId = computed(() => user.value?.soggetto?.soggetto_id ?? null)
 
   // Scopo: Domini visibili. Filtri applicati:
   //   - adminOnly: solo SUPER_ADMIN (es. Amm. Software).
@@ -702,6 +736,10 @@ export const useAuthStore = defineStore('auth', () => {
     emittenteScritturaSoggettoRuoloId,
     emittenteScritturaNome,
     emittenteScritturaId,
+    marchioAzienda,
+    immaginePropria,
+    soggettoId,
+    rileggiProfilo,
     perimetroMultiEmittente,
     puoScegliereEmittente,
     deveScegliereEmittente,

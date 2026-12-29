@@ -249,4 +249,4 @@ motivata come esenzione della **misura**; si ritira da sola quando la vista vedr
 
 La cecità è della forma (otto funzioni, 24 codici su dbdev al 2026-10-10), non di questo brief: la
 richiesta al team DB, il fatto datato e il ritiro dell'esenzione stanno nella voce **D24** di
-[migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+[migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).

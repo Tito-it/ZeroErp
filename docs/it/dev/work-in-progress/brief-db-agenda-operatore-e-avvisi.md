@@ -5,13 +5,13 @@
 > **Tipo:** brief di cantiere. Il modello sta nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1 e §10.6: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-28
+> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-29
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Ripartono: Tid**, col commit e il collaudo a video di agenda laterale e calendario (§9); **il team DB**, con gli eventi (§9.4).
+**Riparte: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda, calendario ed eventi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -25,14 +25,15 @@
 | 4 | ✅ | endpoint e pannello in home (2026-12-28) | §8 | — |
 | 4-bis | ✅ | `/verifica` in una sessione nuova (2026-12-28): quattro difetti corretti | §8.4 | — |
 | 4-ter | ✅ | l'agenda laterale, in ogni pagina: BE/FE (2026-12-28) | §9 | — |
-| 5 | Tid | il commit, poi il collaudo a video | §8.3, §9.3 | 4-ter |
+| 5 | Tid | il collaudo a video, sul copione da spuntare | [copione](collaudo-in-app-agenda-operatore-e-calendario.md) | 4-ter |
 | 6 | ✅ | il calendario completo (giorno, settimana, mese) in una pagina sua: FE (2026-12-28) | §9.2-bis | — |
 | 6-bis | ✅ | `/verifica` di agenda laterale e calendario (2026-12-28): quattro difetti corretti | §9.5 | — |
-| 7 | DB | gli eventi dell'operatore: il modello | §9.4 | — |
-| 8 | BE/FE | creare e modificare un evento, dal pannello e dal calendario | §9.4 | 6, 7 |
+| 7 | ✅ | gli eventi dell'operatore: il modello, applicato (DB, 2026-12-28) | §10 | — |
+| 8 | ✅ | leggere, creare e modificare un evento, dal pannello e dal calendario: BE/FE (2026-12-29) | §10.7 | — |
+| 9 | ✅ | `/verifica` degli eventi in una sessione nuova (2026-12-29): un difetto corretto | §10.8 | — |
 
 **Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
-**Da committare:** l'agenda laterale e il calendario (§9).
+**Da committare:** niente. Gli eventi (§10.7) sono nello stesso commit dell'immagine del soggetto (2026-12-29).
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -324,6 +325,8 @@ I test li ha lanciati Tid: verdi. Del «Non provato» di §7.4 resta il database
 
 ### 8.3 Da guardare al collaudo
 
+> ➡️ Dal 2026-12-28 si spunta nel [copione](collaudo-in-app-agenda-operatore-e-calendario.md), che comprende §8.3, §9.3 e §9.6.
+
 > ⚠️ Il pannello non è più in home: è a destra, in ogni pagina (§9). I casi da provare restano questi, più quelli di §9.3.
 
 - [ ] un operatore con attività scadute, di oggi, senza data e sospese: numeri in testa e sezioni
@@ -402,6 +405,8 @@ Le fasce restano: sono i numeri in testa, e il filtro dell'elenco.
 
 ### 9.4 Che cosa manca
 
+> ⚠️ Letto insieme a §10.1, che ne corregge tre punti; la forma proposta è in §10.3.
+
 **Gli eventi (richiesta al team DB, forma da proporre).** Un evento non è uno step: ha una tabella sua, fuori da `pratiche.flussi`, e non
 è l'`ext_appuntamento` della guida, che è l'estensione di uno step.
 
@@ -446,3 +451,187 @@ la lista delle pratiche e «Nuova pratica». Su «Tutti gli emittenti» resta co
   o quella scelta) e non più `emittenteCorrente` (la sola azienda di permesso). Database e backend non cambiano.
 - Provato sul database con un `SUPER_ADMIN` costruito e due aziende: `test_pratiche_super_admin_db`. Frontend: `pratiche.spec.js`.
 - [ ] al collaudo: da `SUPER_ADMIN`, dentro un'azienda e poi su «Tutti gli emittenti»
+
+---
+
+## 10. Gli eventi dell'operatore: l'analisi del team DB (2026-12-28)
+
+Letta sulla doc auto-generata e, in sola lettura, sul repository dell'agenda. Che cosa è costruito: §10.4.
+
+### 10.1 Le correzioni a §9.4
+
+| # | §9.4 dice | Che cosa risulta | Che cosa si propone |
+| --- | --- | --- | --- |
+| 1 | l'evento entra nell'agenda come un tipo di voce in più | `pratiche.fn_agenda_voci` rende **tutte** le voci, senza periodo, e i conteggi le contano. Un evento che si ripete senza fine non ha un insieme intero da rendere | una lettura a parte, **per periodo**. Voci, conteggi e firme di oggi non cambiano; pannello e calendario uniscono le due letture |
+| 2 | «il mio reparto» come la vista di Q-AG-2 | sono due versi opposti: quella vista dice quali reparti vede **chi guarda**, qui si dice a quali reparti si mostra **chi scrive** | Q-AG-10 |
+| 3 | il collegato è della stessa azienda dell'evento | dell'azienda dell'evento non si dice niente. I reparti (`config.unita_organizzative`) non hanno un'azienda: un evento di reparto senza azienda lo leggerebbero gli operatori di tutte | Q-AG-11 |
+
+### 10.2 Le decisioni Q-AG-10 … Q-AG-13 (Tid, 2026-12-28)
+
+Accettate come proposte.
+
+| # | Domanda | Decisione |
+| --- | --- | --- |
+| Q-AG-10 | Rossi è nel reparto Vendite e condivide un evento col «mio reparto». Chi lo legge? | **Vendite e i reparti sotto**, come dice §9.4 alla lettera. Il reparto sopra Vendite no. L'alternativa è il verso della vista del reparto: Vendite e chi sta **sopra** |
+| Q-AG-11 | Di quale azienda è un evento? | **Quella di chi lo crea** (l'azienda dell'operatore, o quella scelta dal `SUPER_ADMIN`). Su «tutti gli emittenti» si crea solo un evento «solo io», senza collegamento. I propri eventi si vedono sempre, qualunque azienda sia scelta |
+| Q-AG-12 | Il `SUPER_ADMIN` legge gli eventi «solo io» degli altri? | **No**: «solo io» vale per tutti, e lo applica il database. Anche quelli di reparto li legge solo se è fra i destinatari |
+| Q-AG-13 | Fin dove arriva la ricorrenza nel primo giro? | Ogni N **giorni, settimane** (coi giorni scelti)**, mesi o anni**, senza fine o fino a una data. Si modifica o si elimina **la serie intera**; di una serie si può **saltare una data**. Spostare una sola data = saltarla e creare un evento singolo |
+
+### 10.3 La forma proposta
+
+- **`pratiche.eventi_agenda`**: un `uuid` stabile, da usare col calendario esterno; proprietario (l'utente della sessione, fermo dopo la nascita);
+  titolo, note, visibilità; azienda e reparto; conto cliente **o** pratica, mai tutti e due.
+- **Due forme di durata, in alternativa per `CHECK`**: con orario, due istanti (`timestamptz`) e il nome del fuso, perché una riunione
+  che si ripete alle 9 resti alle 9 anche dopo il cambio dell'ora; a giornata intera, due date e nessun istante.
+- **La ricorrenza in colonne**, non in un testo libero: la regola si controlla con `CHECK` e si traduce nel formato dei calendari
+  (iCalendar) senza perdite. ⚠️ Le date saltate stanno sulla riga dell'evento, non in una tabella figlia (§10.4).
+- **Il reparto si scrive sull'evento**: se Rossi cambia reparto, i vecchi eventi restano a chi li leggeva. ⚠️ Un evento non deve
+  impedire di spegnere un reparto: la chiave va dichiarata fra le eccezioni dei blocchi automatici.
+- **Tre verbi**: salva (crea o riscrive), salta una data, elimina (⚠️ crea e modifica sono uno solo, §10.4). L'applicazione ha la sola lettura della tabella.
+- **La lettura per periodo**: una riga per occorrenza, in ordine, con un periodo massimo. Il collegato arriva con codice e nome; se chi
+  legge non può vederlo, la riga dice solo che c'è.
+- **Cancellare una pratica** collegata svuota il collegamento e lascia l'evento. Il conto cliente non si cancella mai, quindi lì il caso non esiste.
+- **Niente area `pratiche`**: gli eventi li ha anche chi l'ha bloccata, come le richieste (Q-AG-5).
+- **Niente storico**: una copia di note private sarebbe un secondo posto da proteggere, per un dato che non è un documento.
+- **Dove si vede**: in «Personale» i propri eventi e quelli condivisi con chi guarda; in «Tutto il reparto» i soli condivisi.
+
+**Fuori:** il collegamento a Google, gli inviti ad altre persone, i promemoria.
+
+**Garanzie ritirate:** nessuna. **Guide:** `gestione-pratiche`, §«L'agenda dell'operatore», è **indietro** (non nomina gli eventi) e si
+aggiorna nel giro; `architettura-permessi-e-autorizzazioni` si rilegge prima di scrivere le policy: una riga che nemmeno il
+`SUPER_ADMIN` legge (Q-AG-12) lì va detta.
+
+⚠️ **Numeri dei changeSet:** lo stesso giorno un'altra sessione DB lavora all'immagine del soggetto, nello
+stesso albero: occupa già `20261227-68` … `-77`. Gli eventi partono da `20261228-01` (Tid). In
+comune ci sono anche sei file non committati: i CSV di codici, messaggi, lucchetti ed eccezioni ATTIVO, il loop dei grant e il
+provisioning. Si modificano per righe, rileggendoli subito prima.
+
+### 10.4 Che cosa è scritto e come è provato (2026-12-28)
+
+| ChangeSet | Che cosa fa |
+| --- | --- |
+| `-01`, `-03` | `pratiche.eventi_agenda`, e la sua policy di sola lettura |
+| `-02` | `script.fn_get_uo_superiori_ids_for_user` e `script.fn_scope_evento_agenda`: chi legge un evento |
+| `-04` | `pratiche.fn_evento_occorrenze`: la regola di ricorrenza, in una sede sola |
+| `-05` | i verbi `pratiche.fn_salva_evento_agenda`, `fn_salta_data_evento_agenda`, `fn_elimina_evento_agenda` |
+| `-06` | `pratiche.fn_agenda_eventi`: la lettura per periodo |
+| `-07` … `-09` (`90_end`) | la chiave verso `django.auth_user`; la postura; i lucchetti di colonna |
+
+Più dieci righe in cinque CSV (due codici d'errore coi messaggi, due lucchetti, due eccezioni ATTIVO, due FK senza indice) e la postura nelle
+altre due sedi.
+
+**Che cosa è cambiato rispetto a §10.3:**
+
+- **crea e modifica sono un verbo solo**: i controlli sono gli stessi, e in due corpi divergerebbero;
+- **le date saltate stanno sulla riga dell'evento**: una tabella figlia avrebbe voluto una policy sua per ripetere la stessa regola;
+- **saltata l'ultima data, la serie si elimina**: resterebbe una riga che nessuno può più vedere né togliere. Per la stessa ragione una
+  modifica che non lascia nessuna data è rifiutata;
+- **chi ha perso l'accesso alla pratica corregge ancora il suo evento**: il collegamento si controlla solo quando cambia.
+
+**Le prove** (scratch, da proprietario, transazione annullata; i CSV simulati con le righe generate dai file):
+
+- `pratiche/test-eventi-agenda-v1`: 60 su 60 (63 dopo la verifica, §10.6), con le policy forzate dove si legge;
+- quattordici mutazioni del corpo: dodici prese alla prima corsa. Una ha chiesto un caso in più (il 60, il collegato di un'altra azienda); l'altra
+  non è raggiungibile, perché il vincolo tiene vuoto il reparto di un evento `PERSONALE`;
+- 28 pgTAP vicini, nessun rosso nuovo; `script/test-policy-funzioni-cost-v1` adeguato con la misura della funzione di scope. Erano già
+  rossi senza questo giro `dbops/test-dbops-sola-lettura-app-v1` (2) e `script/test-rubinetto-primo-motivo-v1` (1, il conteggio che aspetta
+  l'apply dell'immagine del soggetto);
+- con le automazioni montate, un reparto che ha degli eventi si spegne;
+- ritorno di `-01` … `-06` e `-08`: nessun oggetto resta;
+- con 3.000 eventi e le policy forzate, sei settimane si leggono in circa 50 millisecondi. Dice la forma, non la durata vera;
+- i guardrail statici, verdi.
+
+**Non provato** (⚠️ dopo l'apply resta il solo database costruito da zero, che lo prova la CI)**:** come applicazione (lo scratch non lascia prendere il ruolo `zeroerp_app`: lo dicono i pgTAP dopo l'apply), i caricatori dei
+CSV, il database costruito da zero, la `-07` (non è SQL da estrarre; è la copia di `20261227-55`).
+
+⚠️ **All'apply e al commit:** quattro CSV (codici, messaggi, lucchetti, eccezioni ATTIVO), il loop dei grant, il provisioning e `test-policy-funzioni-cost-v1` portano anche le righe
+dell'immagine del soggetto, non ancora committate. I due giri si committano e si applicano insieme, o si separano per righe.
+
+**Guide verificate:** `gestione-pratiche` **aggiornata** (sezione «Gli eventi»); `architettura-permessi-e-autorizzazioni` **aggiornata** (§7.1);
+`risorse-umane-e-accessi` **coerente** nella parte sul cambio di reparto. Le altre trovate da `scripts/guide_coinvolte.py` nominano gli
+oggetti letti dai verbi, che non cambiano: non sono state rilette per intero.
+
+### 10.5 Consegna al BE/FE (dopo l'apply)
+
+| Che cosa | Contratto |
+| --- | --- |
+| Leggi | `SELECT * FROM pratiche.fn_agenda_eventi(dal, al, vista) WITH ORDINALITY … ORDER BY ordinality`; al massimo 366 giorni; vista `PERSONALE` o `REPARTO` |
+| Crea o modifica | `pratiche.fn_salva_evento_agenda(…)` → `uid`. I parametri si passano **per nome**; senza `p_evento_uid` crea |
+| Salta una data | `pratiche.fn_salta_data_evento_agenda(uid, giorno)` → vero se la serie continua, falso se era l'ultima e l'evento non c'è più |
+| Elimina | `pratiche.fn_elimina_evento_agenda(uid)`: tutta la serie |
+
+- ⚠️ **La modifica riscrive tutto**: un campo non passato si svuota. Il form parte dalle colonne `serie_*`, non da `inizio` e `fine` della riga, che
+  sono dell'occorrenza aperta: rimandarle sposterebbe l'inizio della serie.
+- **Il collegato** torna in `collegato_id`: per il proprietario c'è sempre, anche con `collegato_leggibile` falso. Va rimandato
+  com'è, in `p_billing_account_id` (tipo `CLIENTE`) o `p_pratica_id` (tipo `PRATICA`).
+- **Chi può cambiare** lo dice `mio`. Le voci di oggi e i conteggi non cambiano; il calendario unisce le due letture.
+- **Gli endpoint non chiedono l'area `pratiche`**, come il resto dell'agenda. La vista del reparto segue la regola che c'è già.
+- **Le ore** si mandano come istanti col fuso. I giorni della settimana vanno da 1 (lunedì) a 7 (domenica).
+- **Su «tutti gli emittenti»** si crea solo un evento «solo io» senza collegamento: gli altri rispondono `E_EMITTENTE_NON_RISOLTO`.
+- **Durata di chi si ripete**: meno dell'intervallo con cui si ripete (§10.6). Il rifiuto arriva sul campo `fine` o `giorno_al`.
+- **Codici nuovi**, da rigenerare in `error_policies_generated.py` e nel ripiego dei messaggi: `E_EVENTO_AGENDA_NOT_FOUND`,
+  `E_EVENTO_AGENDA_SENZA_REPARTO` (campo `visibilita`). Gli altri rifiuti portano il campo da accendere.
+- **Doc backend**: gli endpoint nuovi, accanto ad `api_agenda`.
+
+### 10.6 La verifica in una sessione nuova (2026-12-28)
+
+Corretto nei file `20261228-01` … `-06`, non ancora applicati:
+
+| Classe | Che cosa | Correzione |
+| --- | --- | --- |
+| B | il vincolo sull'ordine delle date non fermava niente: `inizio < fine OR giorno_dal <= giorno_al` con una forma di durata sempre vuota dà `NULL`, e un `CHECK` nullo passa. Lo copriva solo il verbo | `coalesce(inizio < fine, giorno_dal <= giorno_al)`; caso 62 |
+| C | l'azienda era `emittente_fiscale_id`: una tabella nuova usa `emittente_soggetto_ruolo_id` (linee guida SQL §2, Tid 2026-10-04) | colonna, chiave, policy, verbo, lettura e i due CSV. `fn_agenda_eventi` rende ancora `emittente_fiscale_id`: per il BE/FE non cambia niente |
+| C | il caso 50 passava con qualunque errore; mancavano la lettura dei clienti e la sessione di un'altra veste | il 50 chiede il codice; casi 61 e 63 |
+| C | cinque `COMMENT` che elencano chi legge la funzione non nominavano gli eventi | riscritti in `-02`, `-05`, `-06`, dal testo vivo |
+
+**Prove:** 63 su 63, e più di sessanta test vicini, senza rossi nuovi. Restano i limiti di §10.4.
+
+**Q-AG-14, decisa come proposta (Tid, 2026-12-28): un evento che si ripete dura meno del suo passo.** Senza limite, un evento condiviso
+che si ripete ogni giorno, con l'anno di fine sbagliato (2207 per 2027), dopo decenni si sovrappone a sé stesso migliaia di volte: sei
+settimane del 2100 rendevano 26.705 righe a tutto il reparto.
+
+- `20261228-10`: il vincolo `chk_eventi_agenda_ricorrenza_durata`. `20261228-11`: il rifiuto del verbo, `E_PARAMETRO_INVALIDO` sul campo
+  `fine` o `giorno_al`.
+- Il passo si conta sul calendario dalla prima occorrenza, non in giorni fissi: «ogni tre mesi» ammette un evento lungo tutto il trimestre.
+  `giorno_al` è compreso, quindi una giornata intera si ripete ogni giorno. Con un orario si confrontano le ore sull'orologio.
+- Con SETTIMANA il passo è `ripeti_ogni` settimane, anche se i giorni scelti sono più d'uno: un evento di tre giorni che comincia il lunedì e il
+  mercoledì si sovrappone a sé stesso, ma non cresce nel tempo.
+- **Prove:** casi 64-66, col vincolo e il verbo sugli stessi quattordici casi; 66 su 66 sullo scratch, andata e ritorno. Applicati il 2026-12-28, coi
+  pgTAP verdi (Tid).
+
+**Il test dell'immagine del soggetto**, rosso dopo l'apply, era un difetto del test: una riga stampata cominciava per `ok` e `pg_prove` la
+contava. Corretto, 33 su 33 su dbdev come applicazione.
+
+### 10.7 Il giro BE/FE (2026-12-29)
+
+**Che cosa è scritto**
+
+- **Backend:** `agenda/eventi/` ([api_eventi_agenda](../../backend/pratiche/manual/api_eventi_agenda.md)): lettura per periodo, crea,
+  riscrivi, elimina, salta una data. La modifica è un `PUT` e **rifiuta un corpo senza tutti i campi**: il verbo svuota ciò che non riceve.
+- **Frontend:** `EventoAgendaDialog` (il form), `EventoAgendaVoce` (la voce coi suoi gesti), `PraticaLookup`, `useEventoAgenda`. «Nuovo
+  evento» sta nel pannello e nel calendario. Un gesto annuncia l'evento cambiato, e rileggono tutti e due.
+- **Voci, conteggi e numeri in testa non cambiano.** Un evento è un elemento a parte, col suo colore: niente fascia, niente «scaduto». Se
+  dura più giorni sta in ognuno. Nella settimana lo dice un punto.
+- I due codici d'errore erano già rigenerati, nel giro dell'immagine del soggetto: qui non sono stati toccati.
+
+**Scelte di questa sessione, che Tid può cambiare**
+
+- Il clic su un proprio evento nel calendario apre il form; su quello di un collega apre il giorno, dove si legge coi dettagli.
+- Dal collegamento a un cliente si apre la scheda del suo **soggetto**: la lettura dà quello, non l'id della lista clienti.
+- Spostando l'inizio la durata resta. Un evento nuovo dura un'ora: dalla prossima se è per oggi, altrimenti dalle 9.
+- Nel mese il tetto di tre per giorno vale per eventi e voci insieme, con gli eventi davanti.
+- Il calendario non ha ancora una griglia delle ore: l'orario è scritto sull'evento.
+
+**Le prove:** endpoint col repository finto (9) e sul DB vero, in transazione annullata (6): serie saltata fino all'ultima data,
+collegamento conservato senza la lettura, rifiuti col loro campo, evento di un altro. Frontend: form (9), voce (6), pannello, calendario e
+colonna laterale. **Non provato:** niente è stato visto a video; il copione è in [§10-bis](collaudo-in-app-agenda-operatore-e-calendario.md).
+
+**Guide verificate** (2026-12-29): `gestione-pratiche` **guida indietro** (non diceva dove si scrive un evento), aggiornata;
+`architettura-permessi-e-autorizzazioni` §7.1 **coerente**.
+
+### 10.8 La verifica degli eventi in una sessione nuova (2026-12-29)
+
+**Un difetto corretto (B), nel form:** un evento a cavallo della notte, reso «Tutto il giorno» e poi spostato, perdeva un giorno: l'ora
+rimasta sotto accorciava lo spostamento. A giornata intera ora contano i soli giorni (caso 10 di `EventoAgendaDialog.spec`, rosso prima).
+
+Backend, verbi e guide degli eventi: letti a confronto, nessuna differenza dal contratto di §10.5.

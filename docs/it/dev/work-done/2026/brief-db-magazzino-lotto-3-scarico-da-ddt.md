@@ -6,7 +6,7 @@
 > dopo il merge viene rifiutata.
 >
 > ✅ **Chiuso il 2026-10-14** (sessione BE, su richiesta di Tid): lato DB applicato e verde, richieste a
-> BE/FE fatte (giri del [piano BE/FE](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md) §3). Quel che
+> BE/FE fatte (giri del [piano BE/FE](piano-be-fe-magazzino-lotto-3.md) §3). Quel che
 > restava — collaudo a video, CI da zero, la vista della merce in viaggio (P-13.2) — e' raccolto nel piano, §5, e il copione e'
 > [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md).
 >
@@ -18,7 +18,7 @@
 > permesso (24/25-09).
 >
 > ⏩ **Lato BE/FE al 2026-10-13: R-1…R-5 fatti, da collaudare** — il dettaglio e il collaudo stanno in
-> [piano-be-fe-magazzino-lotto-3](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md) (giri A1, A2, B1, C1). Resta la CI da zero.
+> [piano-be-fe-magazzino-lotto-3](piano-be-fe-magazzino-lotto-3.md) (giri A1, A2, B1, C1). Resta la CI da zero.
 >
 > **Stato al 2026-09-28 (notte):** ✅ **LATO DB APPLICATO E VERDE.** I
 > ventiquattro changeSet `20260928-60 → -83` sono `EXECUTED` su dbdev, e il mirror
@@ -608,4 +608,4 @@ molti più pgTAP: il censimento dei test sui DDT va fatto prima di scrivere.
 | 2026-10-01 | 🧭 **Il registro di magazzino è un servizio dell'anello 2** (Tid): la dipendenza `vendite` → `magazzino` è verso l'interno; il verso inverso — `magazzino.fn_posta_ddt` nello schema `magazzino`, che legge le tabelle di `vendite` — si sposta in `vendite`. [brief-db-magazzino-registro-anello-interno](brief-db-magazzino-registro-anello-interno.md) — scritto lo stesso giorno: `vendite.fn_posta_ddt` (`20261001-18`), la `magazzino.fn_posta_ddt` ritirata in `90_end/20261001-24`, ⏳ da applicare |
 | 2026-09-29 | 📝 **Debito documentale chiuso** col giro del 3-bis: `magazzino/manual/movimenti_attesi` (i verbi del blocco, l'app in sola lettura) e `magazzino/manual/magazzini` (il predefinito unico per emittente e il default della bolla) |
 | 2026-09-29 | 🔴 **Due registri non censiti dal Lotto 3**, visti dal runner di Tid durante il 3-bis: `vendite.ddt_righe_prelievi` non era in `dbops.storico_scope_policy` (riga 123 aggiunta al CSV), e le esenzioni `movimenti_attesi.stato = CHIUSA` e `trasferimenti.stato_trasferimento = POSTED` di `dbops.stati_check_dichiarazioni` erano diventate debiti estinti (`fn_libera_blocco`, `fn_posta_trasferimento`): tolte dal CSV e da `80_data/changelog/20260929-03`. Dettaglio nel [brief del 3-bis](brief-db-magazzino-lotto-3-bis-carico-da-reso.md) |
-| 2026-10-14 | ✅ **Chiuso e archiviato** (sessione BE, su richiesta di Tid). I residui (CI da zero, vista della merce in viaggio P-13.2) passano al §5 del [piano BE/FE](../../work-in-progress/piano-be-fe-magazzino-lotto-3.md); il collaudo a video e' [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md) |
+| 2026-10-14 | ✅ **Chiuso e archiviato** (sessione BE, su richiesta di Tid). I residui (CI da zero, vista della merce in viaggio P-13.2) passano al §5 del [piano BE/FE](piano-be-fe-magazzino-lotto-3.md); il collaudo a video e' [collaudo-in-app-magazzino-bolla-e-reso](../../work-in-progress/collaudo-in-app-magazzino.md) |

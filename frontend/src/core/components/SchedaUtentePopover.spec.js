@@ -16,6 +16,7 @@
 //   2) l'operatore → nessuna lettura, solo le azioni sull'accesso
 //   3) una lettura fallita → nessuna voce, le azioni sull'accesso restano
 //   4) un soggetto senza denominazione → «senza nome», non un nome vuoto
+//   5) le voci del chiamante (`altreVoci`) → in coda, e il clic le esegue
 // ------------------------------------------------------------
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,8 +47,8 @@ const MenuFinto = defineComponent({
   },
 })
 
-const montaScheda = (messages = {}) =>
-  monta(SchedaUtentePopover, {}, { messages, global: { stubs: { Popover: PopoverFinto, Menu: MenuFinto } } })
+const montaScheda = (messages = {}, props = {}) =>
+  monta(SchedaUtentePopover, props, { messages, global: { stubs: { Popover: PopoverFinto, Menu: MenuFinto } } })
 
 const voci = (w) => w.findAll('button.voce').map((b) => b.text())
 
@@ -108,5 +109,14 @@ describe('scheda utente: entra per un altro soggetto (B5)', () => {
     w.vm.toggle(new Event('click'))
     await flushPromises()
     expect(voci(w)[0]).toBe('Entra per Soggetto senza nome')
+  })
+
+  it('5) le voci del chiamante → in coda, e il clic le esegue', async () => {
+    auth.user = { ruolo_applicativo: 'CLIENTE', identita: { ruolo_applicativo: 'CLIENTE' } }
+    const command = vi.fn()
+    const w = montaScheda({}, { altreVoci: [{ label: 'Esci', icon: 'x', command }] })
+    expect(voci(w)).toEqual(['auth.change_password', 'auth.secondo_fattore.titolo', 'Esci'])
+    await w.findAll('button.voce')[2].trigger('click')
+    expect(command).toHaveBeenCalledTimes(1)
   })
 })

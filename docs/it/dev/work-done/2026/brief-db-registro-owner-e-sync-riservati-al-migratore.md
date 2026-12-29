@@ -4,7 +4,7 @@
 > stato provato, l'esito dell'apply).** Poi §2 — la forma, e le due trappole che la cambiano.
 > Origine: [brief-db-fixture-che-costruiscono-d7-d6-d4.md](brief-db-fixture-che-costruiscono-d7-d6-d4.md)
 > §3 e §6.4 (chiuso e archiviato il 2026-09-19), a sua volta figlio di
-> [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md) §D6.
+> [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md) §D6.
 > Stima scritta lì: **≈ mezza giornata**. ⚠️ D6-bis (la forma canonica del
 > `search_path` sulle 38 DEFINER) **non** è qui: resta in `migliorie-generali`.
 >

@@ -13,7 +13,7 @@ Questo documento descrive come gestire questa complessita senza rompere il model
 Riferimenti correlati:
 
 - `docs/it/dev/work-done/2026/gestione-commesse-v2.md`
-- `docs/it/dev/work-in-progress/sviluppo-listini.md`
+- `docs/it/dev/work-done/2026/sviluppo-listini-v5.md`
 - `docs/it/dev/work-done/2026/pipeline-domini-engine.md`
 
 ---
@@ -237,6 +237,11 @@ La strutturazione in tabelle dedicate potra avvenire una volta stabilizzato il m
 
 ### 8.1 Architettura handler
 
+> ⚠️ **Superato in parte il 2026-12-29** (D-ME-4 di Tid,
+> [analisi del modello di estensione](analisi-modello-di-estensione.md) §4): gli handler di gas, energia e acqua
+> stanno nel **modulo** della loro utility e si iscrivono, non in `apps/vendite/services/`. La scelta della
+> versione con `implementation_key` resta.
+
 L'handler vive in `backend/apps/vendite/services/` e viene dispatchato via
 `implementation_key` dalla tabella `dbops.pipeline_task_registry_impl`.
 
@@ -383,15 +388,9 @@ Tutta l'infrastruttura a valle dell'handler e identica per commerciali e utiliti
 
 - Il ricalcolo di un consumo si ottiene rieseguendo l'handler sullo stesso consumo:
   i segment_key idempotenti producono UPSERT su `commesse_attivita`.
-- Per rettifiche post-fatturazione, usare il meccanismo delta gia previsto in
-  [sviluppo-rettifiche.md](sviluppo-rettifiche.md). Non creare percorsi paralleli.
-  > 🔴 **Riferimento corretto il 2026-08-18**: puntava a `sviluppo-listini.md`,
-  > che **non esiste piu'** — la specifica e' stata versionata in v1..v6 e il
-  > perimetro rettifiche estratto in `sviluppo-rettifiche.md`. La frase «non
-  > creare percorsi paralleli» puntava al vuoto.
-  >
-  > ⚠️ E vale la nota in testa a quel documento: il **come** e' superato. La
-  > correzione di **merce** (reso gia' fatturato) non passa di li' — ha il suo
+- Per le rettifiche dopo la fatturazione vale [sviluppo-rettifiche.md](sviluppo-rettifiche.md), non ancora costruito: la
+  procedura automatica (il suo §4.3) userà lo stesso verbo della correzione manuale. Non creare percorsi paralleli.
+  > ⚠️ La correzione di **merce** (reso gia' fatturato) non passa di li' — ha il suo
   > modello in [brief-design-note-credito-resi.md](../work-done/2026/brief-design-note-credito-resi.md).
 - Un ricalcolo NON modifica righe con `stato_emissione = 'EMESSA'` e `fatturato = TRUE`
   (guard in `fn_upsert_commessa_attivita` e `fn_emit`).

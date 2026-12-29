@@ -422,6 +422,7 @@
     "shop": "Shop",
     "collapse": "Collapse",
     "expand": "Expand",
+    "apri_menu": "Open the menu",
     "back_home": "Home",
     "set_favorite": "Set as default",
     "remove_favorite": "Remove favorite",
@@ -440,8 +441,10 @@
       "agenda": "Agenda"
     },
     "portale": {
-      "home": "Home",
-      "profile": "My profile"
+      "catalogo": "Catalogue",
+      "ordini": "Orders",
+      "carrello": "Cart",
+      "profile": "Profile"
     },
     "shop": {
       "home": "Home",
@@ -834,12 +837,22 @@
     "wip_title": "Under construction",
     "wip_message": "Features are currently being developed.",
     "coming_soon": "Coming soon",
-    "portale_home": {
-      "title": "Customer/Supplier portal",
+    "portale_catalogo": {
+      "title": "Catalogue",
       "features": [
-        "The self-service portal is coming with the next release.",
-        "You will be able to view invoices, due dates and orders from your private area.",
-        "In the meantime, contact your sales representative for any information."
+        "The items on sale, at your prices."
+      ]
+    },
+    "portale_ordini": {
+      "title": "My orders",
+      "features": [
+        "The list of your orders and their details."
+      ]
+    },
+    "portale_carrello": {
+      "title": "Cart",
+      "features": [
+        "The items you chose, the delivery address and the order confirmation."
       ]
     },
     "shop_home": {
@@ -892,6 +905,12 @@
     }
   },
   "portale": {
+    "area": {
+      "navigazione": "Customer area navigation",
+      "ordini_per": "Ordering for",
+      "accesso_per": "Signed in for",
+      "cambia_soggetto": "{nome}: change subject"
+    },
     "accesso_portale_title": "Portal access",
     "accesso_portale_help": "Send the client/supplier a portal account activation link via email. The recipient will set their own password on first access.",
     "email_destinatario": "Recipient email",
@@ -1364,8 +1383,26 @@
     },
     "matrici": {
       "tab_utilities_ruoli": "Utilities/Roles",
+      "tab_utilities_listini": "Utility/Price list types",
       "tab_indirizzi_ruoli": "Addresses/Roles",
       "tab_categorie_listini": "Categories/Price Lists"
+    },
+    "matrice_utilities_listini": {
+      "aiuto": "Which price list types each utility allows. A utility with no allowed types cannot have price lists. Combinations proposed by the software follow its updates until someone changes them: after a change, your choice stays.",
+      "col_tipo": "Price list type",
+      "col_ammesso": "Allowed",
+      "col_listini": "Price lists",
+      "col_origine": "Origin",
+      "dal_programma": "Proposed by the software",
+      "aggiunto_qui": "Added by the company",
+      "tipi_ammessi": "Allowed price list types",
+      "nessun_tipo": "This utility allows no price list type: until it does, it cannot have price lists.",
+      "ammesso": "Price list type allowed.",
+      "spento": "Price list type turned off.",
+      "spegni": "Turn off",
+      "spegni_titolo": "Turn off \"{tipo}\" for {utility}",
+      "spegni_listini": "Price lists of this type you can see now: {n} (with a working company selected, only its own are counted). Existing ones stay and keep providing prices; no new ones can be created.",
+      "spegni_articoli": "Items of type \"{tipo}\" can no longer be added to new offers and contracts of {utility}."
     },
     "matrice_utilities_ruoli": {
       "search_placeholder": "Search by code or description...",
@@ -3728,6 +3765,7 @@
       "field_tipologia": "Type",
       "tipologia_placeholder": "Select type",
       "tipologia_utility_first": "Select utility first",
+      "tipologia_nessuna_ammessa": "No price list type is allowed for this utility. The super admin chooses them in Software administration, Matrices, Utility/Price list types tab.",
       "selezionabili_utility_emittente_first": "Select utility and issuer first",
       "banner_emittente_corrente": "The new price list will be associated with fiscal issuer {nome}.",
       "banner_scegli_emittente": "To create a price list, first choose the fiscal issuer to work on (top bar): with «All issuers» it is not known which one to associate it with.",
@@ -7469,6 +7507,72 @@
         "successivo": "Next period",
         "altre": "1 more | {n} more",
         "senza_data": "One item without a date is not in the calendar: it is in the agenda panel. | {n} items without a date are not in the calendar: they are in the agenda panel."
+      },
+      "evento": {
+        "nuovo": "New event",
+        "modifica": "Edit the event",
+        "etichetta": "Event",
+        "giornata_intera": "All day",
+        "n_eventi": "no events | 1 event | {n} events",
+        "titolo": "Title",
+        "note": "Notes",
+        "inizio": "Start",
+        "fine": "End",
+        "visibilita": "Who can see it",
+        "visibilita_opzioni": {
+          "PERSONALE": "Only me",
+          "REPARTO": "My department"
+        },
+        "visibilita_aiuto": {
+          "PERSONALE": "Nobody else can see it, not even an administrator.",
+          "REPARTO": "Your colleagues in the department and its sub-departments can see it. Only you can change it."
+        },
+        "serve_azienda": "To share the event or link it, choose a company in the bar at the top.",
+        "ripeti": "Repeats",
+        "ripeti_opzioni": {
+          "MAI": "Never",
+          "GIORNO": "Every day",
+          "SETTIMANA": "Every week",
+          "MESE": "Every month",
+          "ANNO": "Every year"
+        },
+        "ripeti_ogni": {
+          "GIORNO": "Every how many days",
+          "SETTIMANA": "Every how many weeks",
+          "MESE": "Every how many months",
+          "ANNO": "Every how many years"
+        },
+        "ripeti_giorni": "On these days",
+        "ripeti_fino_al": "Until",
+        "ripeti_fino_al_aiuto": "Without a date it repeats forever.",
+        "si_ripete": "Repeats",
+        "tutta_la_serie": "The event repeats: the change applies to the whole series. For a single date, skip it and create a separate event.",
+        "collegato": "Linked to",
+        "collegato_opzioni": {
+          "NESSUNO": "Nothing",
+          "CLIENTE": "A customer",
+          "PRATICA": "A case"
+        },
+        "collegato_nascosto": {
+          "CLIENTE": "Linked to a customer you cannot see.",
+          "PRATICA": "Linked to a case you cannot see."
+        },
+        "apri_collegato": "Open the case",
+        "reparto": "Shared with {reparto}",
+        "di": "By {chi}",
+        "creato": "Event created.",
+        "modificato": "Event updated.",
+        "salta": "Skip this date",
+        "salta_conferma": "\"{titolo}\" will not take place on {giorno}. The other dates stay.",
+        "saltata": "Date skipped.",
+        "saltata_ultima": "It was the last date: the event has been deleted.",
+        "elimina_serie": "Delete the whole series",
+        "elimina_serie_conferma": "\"{titolo}\" repeats: all its dates will be deleted.",
+        "eliminato": "Event deleted."
+      },
+      "pratica_lookup": {
+        "search_placeholder": "Search by code, description or party...",
+        "no_results": "No case found"
       }
     },
     "richiesta_amministratore": {
@@ -7512,9 +7616,19 @@
     "documento_drawer": {
       "caricamento_fallito": "The document could not be opened. Reload the page and try again."
     },
+    "immagine": {
+      "titolo": "Image",
+      "carica": "Upload image",
+      "cambia": "Change image",
+      "togli": "Remove image",
+      "togli_conferma": "The image will be deleted: to put it back you will have to upload the file again.",
+      "salvata": "Image saved.",
+      "tolta": "Image removed."
+    },
     "emittente_attivo": {
       "serve_per_creare": "You are working across all issuers: pick one from the top bar to create records.",
       "tutti": "All issuers",
+      "tutti_breve": "All",
       "aria": "Active issuer",
       "conferma_titolo": "Change working issuer?",
       "cambio_errore": "Could not switch issuer. Please retry.",

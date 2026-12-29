@@ -4,6 +4,34 @@
 # Upsert dati config.listini_tipologie_utilities
 # ------------------------------------------------------------
 
+# ⭐ REV 2026-12-29 — la chiave del caricamento e' quella naturale, e il CSV non porta piu' l'id
+#   (brief-db-be-fe-tipi-di-listino-per-utility §5, DB-1 e DB-3; Q-1 di Tid).
+#
+# -- LA SPECIE -----------------------------------------------------------------
+#   Primo impianto, per riga: la riga 10 di dbops.automazione_seed_primo_impianto
+#   monta script.trgfn_seed_primo_impianto. Il CSV crea le righe e le aggiorna
+#   finche' l'installazione non le modifica; una coppia accesa o spenta dal
+#   SUPER_ADMIN (config.fn_imposta_tipo_listino_utility) non riceve piu' niente dal
+#   CSV. Il runner, quando crea il trigger, segna come nate dal seed le righe con
+#   user_insert SEED. La chiave (utility_id, tipologia_id) e' ferma per conto suo:
+#   lucchetto di colonna (dbops.automation_lock_columns).
+#
+# -- LA CHIAVE DEL CARICAMENTO ----------------------------------------------------
+#   (utility_id, tipologia_id), UNIQUE sulla tabella (uq_listini_tipologie_utilities).
+#   Fino a qui la chiave era l'id, scritto nel CSV: con l'interfaccia che crea
+#   righe, una riga nuova del CSV avrebbe potuto portare il numero di una riga
+#   dell'installazione e riscriverla. Per chiave naturale la riga del CSV trova
+#   la sua coppia ovunque sia, e una coppia che manca nasce con l'identity.
+#   Dove le righe esistono gia' la prima corsa le aggiorna per chiave: i valori
+#   coincidono, gli id restano quelli che sono. Da zero le sedici righe nascono
+#   nell'ordine del file, cioe' con gli stessi id di prima.
+#
+# -- PERCHE' QUI E NON IN UN CARICAMENTO NUOVO --------------------------------------
+#   Un CSV ha un mirror solo (linee-guida-sql §11.2), e questo e' runOnChange con
+#   validCheckSums ANY: si ritocca. Un caricamento ri-ancorato piu' avanti
+#   lascerebbe la matrice vuota, da zero, per tutti i seed che vengono fra questo
+#   numero e il suo.
+
 databaseChangeLog:
   - logicalFilePath: migrations_v2/80_data/changelog/20260413-04-upsert-config-listini-tipologie-utilities-mctit.yaml
 
@@ -27,9 +55,8 @@ databaseChangeLog:
             schemaName: config
             separator: ","
             encoding: UTF-8
-            primaryKey: "id"
+            primaryKey: "utility_id,tipologia_id"
             columns:
-              - column: { name: id, type: STRING }
               - column: { name: utility_id, type: NUMERIC }
               - column: { name: tipologia_id, type: NUMERIC }
               - column: { name: attivo, type: BOOLEAN }

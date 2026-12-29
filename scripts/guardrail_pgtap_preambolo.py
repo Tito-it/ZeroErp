@@ -93,7 +93,7 @@ RADICE = pathlib.Path(__file__).resolve().parent.parent / "db" / "pgtap"
 #   duplicato su `uq_articoli_codice`). La sonda che l'ha trovata: sostituire il
 #   discriminante con uno impossibile e leggere dal messaggio di pgTAP lo
 #   SQLSTATE vero. Dettaglio in D11 di
-#   docs/it/dev/work-in-progress/migliorie-generali-da-test-valutazione.md.
+#   docs/it/dev/work-done/2026/migliorie-generali-da-test-valutazione.md.
 # 2026-09-24: 118 -> 117. Il test 1 di
 #   db/pgtap/vendite/test-preventivi-approvazione-prezzo.sql era un
 #   `throws_ok(..., NULL, NULL)`: passava con qualunque errore, anche uno della
@@ -116,7 +116,11 @@ RADICE = pathlib.Path(__file__).resolve().parent.parent / "db" / "pgtap"
 #   giro 5): stampa, file, eventi, risorse e versioni asseriscono il codice o il
 #   vincolo che rifiuta (dbops.fn_pgtap_codice_errore). Il 108 del giro 2 non era
 #   stato annotato qui.
-SOGLIA_THROWS_SENZA_DISCRIMINANTE = 93
+# 2026-12-29: 93 -> 90. db/pgtap/shop/test-canale-origine-immutable.sql riscritto
+#   coi builder: i tre rifiuti asseriscono E_CANALE_ORIGINE_IMMUTABILE.
+# 2026-12-29: 90 -> 87. I venticinque pgTAP dei gruppi A, B e C
+#   (brief-db-pgtap-i-dati-si-costruiscono): tre rifiuti asseriscono il codice o P0001.
+SOGLIA_THROWS_SENZA_DISCRIMINANTE = 87
 
 RX_BEGIN = re.compile(r"^\s*BEGIN\s*;", re.M)
 RX_SETC = re.compile(r"SET\s+CONSTRAINTS\s+ALL\s+IMMEDIATE", re.I)

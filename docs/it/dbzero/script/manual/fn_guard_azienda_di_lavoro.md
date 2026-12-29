@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_guard_azienda_di_lavoro`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -8,7 +8,7 @@
 >
 > * [script.fn_resolve_emittente_for_user](/dbzero/script/funzioni/fn_resolve_emittente_for_user) — l'azienda di lavoro di un utente
 > * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_nuovo_emittente_sr_id) — la domanda gemella del billing account, che ripiega sulla predefinita
-> * [anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore), [anagrafiche.fn_crea_reseller](/dbzero/anagrafiche/funzioni/fn_crea_reseller) — chi la chiama
+> * [anagrafiche.fn_crea_fornitore](/dbzero/anagrafiche/funzioni/fn_crea_fornitore), [anagrafiche.fn_crea_reseller](/dbzero/anagrafiche/funzioni/fn_crea_reseller), [pratiche.fn_invia_richiesta_amministratore](/dbzero/pratiche/funzioni/fn_invia_richiesta_amministratore), [pratiche.fn_salva_evento_agenda](/dbzero/pratiche/funzioni/fn_salva_evento_agenda) — chi la chiama
 >
 > Guide:
 >

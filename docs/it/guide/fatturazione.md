@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -1670,6 +1670,10 @@ La nota di credito copre ciò che è già **uscito**. Prima valgono le altre:
 * ciò che è **numerato e non arrivato allo SDI** si recupera, liberando il numero, o
   si corregge, tenendolo (§«Recuperare i numeri» e §«Correggere una fattura
   numerata»).
+
+⚠️ **Il solo prezzo sbagliato su una fattura inviata oggi non ha una strada.** Una nota di credito nasce dal
+reso di merce o da un documento che somma negativo, come lo storno di un canone: non c'è un gesto che
+restituisca la differenza di prezzo.
 
 ---
 

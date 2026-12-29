@@ -1,0 +1,48 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# Via l'indice su vendite.preventivi_righe(preventivo_id), ridondante per
+# prefisso (linee-guida-sql §8.6).
+#
+# Lo copre uq_preventivi_righe_riga_nr (preventivo_id, riga_nr), nata con
+# 20261208-08: serve le stesse ricerche, controllo referenziale di
+# fk_prevrighe_preventivi compreso, e regge l'unicita' del numero di riga.
+#
+# DUE NOMI, LO STESSO INDICE. Dove il database e' costruito da zero si chiama
+# ix_prevrighe_preventivo, dal CREATE TABLE della prima generazione
+# (20250830-07, congelata: §11.11); su dbdev si chiama
+# ix_vendite_preventivi_righe_preventivo_id. IF EXISTS su tutti e due.
+#
+# DROP a mano e non dalla politica FK: nessuna riga di dbops.fk_index_policy
+# li nomina (origine MANUALE nella vista), e la FK resta coperta, quindi
+# apply_fk_index_policy() non li ricrea.
+#
+# Il rollback ne ricrea uno solo, col nome di 20250830-07.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261228-12-drop-indici-preventivi-righe-ridondanti-per-prefisso-mctit.yaml
+
+  - changeSet:
+      id: 20261228-12-drop-indici-preventivi-righe-ridondanti-per-prefisso
+      author: mctit
+      comment: >
+        Via l'indice su preventivi_righe(preventivo_id), nei suoi due nomi: lo copre uq_preventivi_righe_riga_nr.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP INDEX IF EXISTS vendite.ix_prevrighe_preventivo;
+              DROP INDEX IF EXISTS vendite.ix_vendite_preventivi_righe_preventivo_id;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              CREATE INDEX IF NOT EXISTS ix_prevrighe_preventivo ON vendite.preventivi_righe USING btree (preventivo_id);

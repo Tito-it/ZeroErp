@@ -175,10 +175,10 @@ non sono la stessa cosa e non vanno letti insieme ai due sopra.
 - ⏳ **Magazzino, Lotti 1, 2, 3 e 3-bis** (il motore; la merce esce con la bolla e rientra col reso): DB e BE/FE
   fatti, i brief in `work-done/2026/`; API in `docs/it/backend/magazzino/manual/api_magazzino.md`. Restano il
   collaudo a video di Tid, `work-in-progress/collaudo-in-app-magazzino.md` (Parte I i Lotti 1-2, Parte II i Lotti 3
-  e 3-bis), e i residui di `work-in-progress/piano-be-fe-magazzino-lotto-3.md` §5 (la vista della merce in viaggio,
-  in pausa).
+  e 3-bis, Parte III il ritiro e le causali), e due voci del registro dei residui (la merce in viaggio, la merce
+  presso terzi).
 - **`acquisti`**: il documento unico del cantiere è `work-in-progress/analisi-simmetria-acquisti-vendite.md`
-  (la mappa di tutti i documenti, ordini, ricezione, RFQ). Si parte dalle tabelle:
+  (la mappa di tutti i documenti, ordini, ricezione, RFQ, portale fornitore). Si parte dalle tabelle:
   `work-in-progress/brief-db-acquisti-allineamento-tabelle.md` (2026-12-11, aspetta Q1 … Q7 di Tid); poi il building
   block delle azioni dei documenti, con le otto funzioni di vendita (§8-bis); le funzioni d'acquisto in un secondo brief. Le due date di `acquisti.ordini_righe` sono a DB **senza consumatore** (nessun
   repository di righe, nessuna chiave i18n). Alla ripartenza: quali articoli ammettono le righe
@@ -214,6 +214,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   ritirato il 2026-12-04: va riallineato sulla veste `CLIENTE` prima di eseguirlo.
 - ⏳ **Listini e prezzi**: i kit, la richiesta e l'approvazione di un prezzo, la sola lettura, i prezzi bloccati
   (`work-in-progress/collaudo-in-app-listini-e-prezzi.md`).
+- ⏳ **Agenda dell'operatore, calendario ed eventi** (`work-in-progress/collaudo-in-app-agenda-operatore-e-calendario.md`).
 - ⏳ **Titoli IVA**: la nota di credito che rende il plafond; in più il cambio di natura col titolo di un'altra azienda (§7-bis)
   (`work-in-progress/collaudo-in-app-titoli-iva-restituzione-plafond.md`).
 
@@ -227,7 +228,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-in-progress/analisi-modello-area-clienti.md`, Tid 2026-11-25): il DB è chiuso
   (`work-done/2026/brief-db-accessi-area-clienti.md`) e la guida multi-face è sul modello nuovo (Tid, 2026-12-26).
   Restano il collaudo a video, la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al
-  privato, senza brief, e la doc manuale del DB ancora sulle due vesti (§5.2). Il negozio ne è uscito: voce qui sotto.
+  privato, senza brief, la doc manuale del DB ancora sulle due vesti (§5.2) e, passate qui il 2026-12-29 da
+  `sviluppo-multi-face-da-completare` (archiviato), le fatture nell'area clienti e i residui degli accessi (§11). Il negozio ne è uscito: voce qui sotto.
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),
@@ -238,7 +240,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   carrello). Dal riscontro col brief dell'interfaccia (`work-in-progress/brief-fe-negozio-interfaccia.md`; §10)
   D-N14 … D-N17 (le categorie del negozio, più d'una per articolo). Il piano è
   `work-in-progress/brief-negozio-area-clienti.md`: due giri DB e due BE/FE invece di sei lotti. Le
-  decisioni Q-1 … Q-6 sono prese; non iniziato: riparte Tid, col via al giro DB 1.
+  decisioni Q-1 … Q-6 sono prese. La base del frontend è costruita e gli schermi sono approvati
+  (2026-12-29); riparte la sessione DB col giro DB 1, via dato da Tid. A Tid resta la prova del vetro su un telefono.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
@@ -247,7 +250,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
   pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato.
   Il giro DB (`20261227-62` … `-66`) è applicato e quello BE/FE è scritto (§8, 2026-12-28), con l'agenda a destra in ogni pagina e il
-  calendario (§9): restano il collaudo a video e gli eventi dell'operatore, che ripartono dal team DB (§9.4).
+  calendario (§9), e con gli eventi dell'operatore (DB `20261228-01` … `-11`, BE/FE §10.7, 2026-12-29): resta il collaudo a video.
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).
@@ -261,6 +264,23 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   pratiche si riprende (Tid, 2026-12-28; il perimetro emittente lato Python è chiuso), e viene prima il secondo consumatore non-vendite, la richiesta all'amministratore
   (Tid, 2026-12-27; `work-in-progress/gestione-pratiche-come-procedere.md` §5.4); lì si collaudano anche i sei tab dei figli e il
   rientro nell'editor dei workflow (§2).
+- 📝 **Le rettifiche di prezzo: correggere il prezzo di una fattura già inviata** (`work-in-progress/sviluppo-rettifiche.md`):
+  oggi una nota di credito nasce solo da un reso o dallo storno di un canone. Per ora nessuna correzione automatica; servono
+  sia i due documenti sia il documento unico (Tid, 2026-12-29). Non iniziato: aspetta le domande del §5 e il via.
+- 📝 **Il modello di estensione: come un modulo o un cliente aggiunge senza toccare il nucleo**
+  (`work-in-progress/analisi-modello-di-estensione.md`, 2026-12-29): analisi senza codice. Decise da Tid D-ME-1 … D-ME-4:
+  un modulo è la versione per un tipo di business, cioè per una o più utility (`config.utilities`). Accettate anche le
+  linee di Q-1 (il modulo dichiara le utility che serve) e Q-2 (le varianti dell'articolo nel nucleo), da approfondire. Che
+  cos'è un'utility: guida `tipo-di-business-utility`. Da valutare sei proposte (§4-ter); due vanno decise prima del
+  primo modulo: P-1, il business fatto di caratteristiche, che cambierebbe Q-1, e P-6, il modulo dichiara quali vesti lo vedono.
+- 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
+  (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
+  avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato e committato; giro BE/FE scritto lo stesso giorno (§6-ter), la scheda «Utility/Tipi di listino» delle Matrici: restano il collaudo a video e una richiesta al team DB (DB-8, il guard dei listini), che non blocca.
+- 📝 **Una riga aggiunta dal pannello non deve essere riscritta da un aggiornamento** [DB]
+  (`work-in-progress/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`, 2026-12-29): su sedici tabelle del pannello il seed
+  cerca la riga per `id`, e può riscrivere senza errore una riga creata dall'azienda (classe A). Deciso (Tid): numeri riservati al programma (sotto 100.000) per **ogni tabella il cui CSV di seed porta l'`id`**, elencate nel registro `dbops.seed_tabelle_per_id`. Giro DB, changeSet `20261228-15` … `-19`, applicato, pgTAP verdi e committato il 2026-12-29. Resta R-1, la domanda al team BE/FE sui codici e gli `id` fissi (§5-bis), che non blocca.
+- 📝 **Le viste nominate delle liste, poi la condivisione** (`work-in-progress/sviluppo-personalizzazioni-liste_def.md`): una
+  vista ricorda anche i filtri, solo per le liste (Tid, 2026-12-29). Sviluppo futuro, non iniziato: aspetta che Tid lo riapra.
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da
   leggere prima) e si prepara l'uscita: OpenVue in osservazione (P2 aspetta il via di Tid), Vuetify la riserva.
 
@@ -319,6 +339,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-storico-scrivibile-dall-app.md`**: le assegnazioni esplicite `user_update = current_user`; i COMMENT storici delle viste ricreate dal blocco 2b
 - **L'unità catastale lasciata da un'istanza cancellata** [DB]
 - **Residui di `work-done/2026/brief-db-revisione-anagrafiche.md`**: `anagrafiche` sul verbo, per tutte le specializzazioni insieme; le pagine delle tre ombre di `storico`; la descrizione di `sync_auth_user_expired_daily` nel seed dei processi; i collaudi a video; i conti di prova sulla filiale 6
+- **Residui di `work-done/2026/migliorie-generali-da-test-valutazione.md`**: D7, i rossi noti dei pgTAP, i test da rileggere, due cancelli; D9, il guard per-figlia e la fase dei trigger; D11, due registri senza un verso e sette `W_` senza messaggio
+- **Residui di `work-done/2026/piano-be-fe-magazzino-lotto-3.md`**: la vista della merce in viaggio; la merce presso terzi
 - **Residui di `work-done/2026/brief-db-revisione-magazzino.md`**: i due ripieghi del BE dopo la Q27; la prova a video del ritiro e del pannello; il pulsante «Registra» acceso su un seriale che l'operatore non vede
 - **L'analisi dei contratti: scadenze, non rinnovati, pricing** [BE/FE]
 - **Residui di `work-done/2026/brief-db-immutabilita-parla-per-prima.md`**: il prefisso accorciato su tre tabelle; D-IM-7, DELETE_BLOCK resta in `a10`; due commenti `--` con un nome di trigger vecchio; il `COMMENT` di `vendite.trgfn_doc_fornitura_segue_cliente` [DB]
@@ -327,6 +349,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - **Residui di `work-done/2026/brief-db-revisione-script.md`**: il rapporto di lavoro in corso; la sorgente di una tabella; la grammatica della segment key; i presidi deboli
 - **Residui di `work-done/2026/brief-db-be-residui-fattura-numerata.md`**: il collaudo a video (uscite dal lotto, «escludi dal giro», arrotondamento, reso di una riga spezzata, dichiarazione nel recupero); nessuna stampa di fattura per mail finché l'invio SDI non scrive `INVIATA`
 - **Residui di `work-done/2026/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`**: l'indirizzo del cliente nella ricerca universale
+- **Residui di `work-done/2026/brief-db-be-fe-immagine-del-soggetto.md`**: il resto del collaudo a video
+- **Residui di `work-done/2026/valutazione-modello-di-dominio-db.md`**: lo stato sulla riga d'ordine; le tabelle col solo `codice`; `vendite.fatture_stampa_coda.documento_id`
 - **Residui della roadmap fatturazione**: Esercizio fiscale come entità; Vista push; Alerting sui dati; Preview di fatturazione del contratto
 
 ### Note operative

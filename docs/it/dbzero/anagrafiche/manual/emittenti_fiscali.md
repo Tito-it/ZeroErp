@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali`
 
-> **Ultimo aggiornamento**: 12 dicembre 2026
+> **Ultimo aggiornamento**: 28 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -106,7 +106,9 @@ esigibilità differita, salvo le esclusioni di `script.fn_esigibilita_iva`).
   `anagrafiche.emittenti_fiscali_utilities`, e quelli effettivi li dice `anagrafiche.fn_parametri_importo_utility`.
 * `valuta_id`: la valuta dell'azienda, quando ne ha una propria; è una valuta che esiste in `config.valute`
   (`fk_emittenti_fiscali_valute`).
-* `brand_meta`: i dati d'impaginazione dei documenti (logo, contatti, note).
+* `brand_meta`: i dati d'impaginazione dei documenti (contatti, note). ⛔ Non il logo, che ha due sedi sue: per le stampe
+  [documenti.template_asset](/dbzero/documenti/tabelle/template_asset), per il video l'immagine del soggetto,
+  [anagrafiche.soggetti_immagini](/dbzero/anagrafiche/tabelle/soggetti_immagini).
 
 I dati societari e fiscali del soggetto (partita IVA, sede, forma giuridica) restano sul soggetto.
 

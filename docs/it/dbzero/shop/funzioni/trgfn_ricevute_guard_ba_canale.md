@@ -76,7 +76,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.trgfn_ricevute_guard_ba_canale()
-IS 'Trigger function: blocca INSERT/UPDATE di shop.ricevute se billing_account_id punta a un BA con canale_origine != SHOP. Applicata BEFORE INSERT + UPDATE OF billing_account_id. Codice errore E_SHOP_RICEVUTA_BA_CANALE_INVALIDO (id 386).';
+IS 'Guard di shop.ricevute, all''inserimento e quando si scrive billing_account_id: il conto deve essere del canale SHOP, altrimenti E_SHOP_RICEVUTA_BA_CANALE_INVALIDO, con la ricevuta e il canale trovato. Legge il conto coi permessi di chi scrive: un conto che la row level security nasconde vale come canale mancante, e la ricevuta è rifiutata. INVOKER.';
 ```
 
 </div>

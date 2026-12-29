@@ -79,6 +79,7 @@ d'occhio.
 Il livello concettuale, diviso in due:
 
 - **Come funziona ZeroErp** — il percorso del lavoro reale:
+  - *da dove si comincia*: [l'utility, cioè il tipo di business](guide/tipo-di-business-utility.md) per cui lavora l'azienda
   - *anagrafiche*: soggetti e ruoli, generazione di un cliente, indirizzi,
     contatti, conti bancari, istanze utility e il loro catasto, emittenti fiscali
     (le aziende che emettono, le utility che ciascuna gestisce e le porte da cui

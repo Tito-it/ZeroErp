@@ -93,10 +93,9 @@ SELECT v.k, m.*
 
 -- I servizi a canone vivono su un listino SERVIZI: la coppia con l'utility
 -- del mondo si ammette qui.
-INSERT INTO config.listini_tipologie_utilities (utility_id, tipologia_id)
-SELECT DISTINCT m.utility_id, pg_temp.tip('SERVIZI') FROM tmp_can_mondo m
- WHERE NOT EXISTS (SELECT 1 FROM config.listini_tipologie_utilities x
-                    WHERE x.utility_id = m.utility_id AND x.tipologia_id = pg_temp.tip('SERVIZI'));
+-- La matrice e' in sola lettura per l'applicazione: la scrive il verbo, dal builder.
+SELECT dbops.fn_pgtap_imposta_tipo_listino_utility(u.utility_id, pg_temp.tip('SERVIZI'))
+  FROM (SELECT DISTINCT m.utility_id FROM tmp_can_mondo m) u;
 
 CREATE TEMP TABLE tmp_can_lst AS
 WITH ins AS (

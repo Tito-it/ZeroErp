@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -12,6 +12,7 @@
 > * [config.credenziali](/dbzero/config/tabelle/credenziali) — lo stato della credenziale (tentativi, blocco, cambio password, secondo fattore)
 > * [config.profili_accesso](/dbzero/config/tabelle/profili_accesso) · [config.profili_accesso_bindings](/dbzero/config/tabelle/profili_accesso_bindings) — cosa si può fare
 > * [config.token_monouso](/dbzero/config/tabelle/token_monouso) — inviti, attivazioni, reset, conferma di una domanda d'iscrizione
+> * [shop.ricevute](/dbzero/shop/tabelle/ricevute) — la ricevuta, il documento fiscale del privato
 >
 > **Vedi anche** — funzioni DB:
 >
@@ -20,6 +21,7 @@
 > * [script.fn_get_user_profile](/dbzero/script/funzioni/fn_get_user_profile) — il profilo di chi è entrato, nella veste della sessione
 > * [anagrafiche.fn_invita_veste](/dbzero/anagrafiche/funzioni/fn_invita_veste) · [anagrafiche.fn_crea_veste](/dbzero/anagrafiche/funzioni/fn_crea_veste) — l'invito e la nascita di una veste esterna
 > * [script.fn_get_identita_ba_perimetro](/dbzero/script/funzioni/fn_get_identita_ba_perimetro) · [script.fn_scope_ba_perimetro](/dbzero/script/funzioni/fn_scope_ba_perimetro) — il perimetro del cliente: i suoi conti con l'azienda della veste
+> * [script.fn_get_identita_soggetti_perimetro](/dbzero/script/funzioni/fn_get_identita_soggetti_perimetro) · [script.fn_scope_soggetto_perimetro](/dbzero/script/funzioni/fn_scope_soggetto_perimetro) — il cliente sulle righe che portano un soggetto: il suo e quello dell'azienda della veste
 > * [script.fn_get_identita_sr_perimetro](/dbzero/script/funzioni/fn_get_identita_sr_perimetro) · [script.fn_scope_sr_perimetro](/dbzero/script/funzioni/fn_scope_sr_perimetro) — il perimetro del fornitore
 > * [script.fn_get_profili_accesso_applicabili](/dbzero/script/funzioni/fn_get_profili_accesso_applicabili) — i profili di un utente, in ordine di priorità
 > * [anagrafiche.fn_sync_auth_user_is_active](/dbzero/anagrafiche/funzioni/fn_sync_auth_user_is_active) — il flag di login di Django
@@ -343,6 +345,7 @@ Ogni perimetro è scritto **una volta**, in building block che le policy compong
 | --- | --- | --- | --- |
 | operatore | `script.fn_get_emittenti_scope_pk_ids` (gli emittenti dell'utente) | `script.fn_resolve_emittente_fiscale_id` | `script.fn_scope_ef_perimetro` |
 | cliente | `script.fn_get_identita_ba_perimetro` (i conti del suo cliente con l'azienda della veste, se la veste è utilizzabile) | la colonna del conto, o `script.fn_resolve_controparte_ba_id` (il conto del documento padre) | `script.fn_scope_ba_perimetro` |
+| cliente, sulle righe che portano un soggetto (l'immagine) | `script.fn_get_identita_soggetti_perimetro` (il suo soggetto e quello dell'azienda della veste, se la veste è utilizzabile) | la colonna del soggetto sulla riga | `script.fn_scope_soggetto_perimetro` |
 | fornitore | `script.fn_get_identita_sr_perimetro` (il `soggetto_ruolo` della veste, se utilizzabile) | la colonna del soggetto sulla riga | `script.fn_scope_sr_perimetro` |
 
 Il perimetro si calcola in una sottoquery non correlata, valutata una volta per istruzione (Linee guida
@@ -375,7 +378,7 @@ sistemazioni) e su `shop.ricevute`. Ogni tabella ha una policy per veste:
 
 | Veste | Policy | Dove |
 | --- | --- | --- |
-| `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS |
+| `OPERATORE` | `rls_<tabella>_ef_whitelist`, **`FOR ALL`** | tutte le tabelle sotto RLS, tranne `shop.ricevute`: lì l'operatore non ha ancora una policy, e non vede niente |
 | `CLIENTE` | `FOR SELECT`, sul perimetro dei conti: `rls_<tabella>_ba_ownership` (la famiglia delle fatture, e i movimenti registrati su di loro), `rls_<tabella>_cliente_ownership` (la famiglia degli ordini), `rls_<tabella>_self_ownership` (`billing_account`, `clienti`, `shop.ricevute`), `rls_note_cliente` | le tabelle i cui dati arrivano a un conto del cliente |
 | `FORNITORE_PORTALE` | `FOR SELECT`, sul soggetto-ruolo della veste: `rls_fornitori_self_ownership`; `rls_acquisti_<tabella>_fornitore_ownership` | `anagrafiche.fornitori`; `acquisti.ordini` e `acquisti.ddt`, dove sono **scritte ma non attive**, perché su quelle tabelle la RLS non è accesa |
 
@@ -457,10 +460,11 @@ rifiuta la modifica: la colonna racconta l'origine, non l'ultimo che ha toccato 
 `PORTALE` modificato da un operatore resta `PORTALE`; l'ultimo editor è in `user_update` e nel giornale
 pratiche.
 
-**Le ricevute dello shop stanno in una tabella loro**, `shop.ricevute`, non in `vendite.fatture`: lo shop
-emette ricevute consumer, mai fatture elettroniche. Così `vendite.fatture` resta la tabella fiscale B2B
-(emittente, SdI, XML). La ricevuta è legata a un conto, e il cliente la vede come il resto: dal perimetro
-dei suoi conti. La ricevuta è un documento fiscale emesso quando nasce: il cliente
+**Le ricevute stanno in una tabella loro**, `shop.ricevute`, non in `vendite.fatture`: la ricevuta è il
+documento del privato che non chiede la fattura, e non passa dallo SDI. La tabella è predisposta: nessuna
+funzione e nessun endpoint la scrive ancora, e pretende un conto del canale `SHOP`. La ricevuta è legata a
+un conto, e il cliente la vede come il resto: dal perimetro dei suoi conti. È un documento fiscale emesso
+quando nasce: il cliente
 **da verificare** non la riceve finché un operatore non lo verifica (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`,
 vedi [Soggetti e ruoli](/guide/soggetti-e-ruoli-anagrafici#il-soggetto-da-verificare)).
 
@@ -487,7 +491,7 @@ dominio per portale e shop, che le useranno, non ci sono ancora (§12).
 `/api/v1/<dominio>/`, e sono le permission a chiudergliele. Sulle rotte con un'area lo fa il livello, che per
 una veste non `OPERATORE` è `BLOCCATO` ovunque (§7.3, il profilo). Sulle rotte senza area
 (`skip_area_check`) lo fa la veste: lo skip vale per la sola veste `OPERATORE`, e le rotte su sé stessi
-(profilo, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
+(profilo, propria immagine, password, sessioni, secondo fattore, uscita, cambio di veste) dichiarano `ogni_veste = True`.
 Così un cliente non legge dai lookup i dipendenti, i parametri, il piano dei conti. Il registro delle rotte aperte a ogni veste è
 `test_skip_area_check_registro`, e una rotta nuova nasce chiusa al cliente.
 

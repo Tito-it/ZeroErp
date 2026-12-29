@@ -282,7 +282,7 @@ Marcato `pgtap-runner: owner`: fa DDL (prima forma ammessa in `scripts/testpgtap
 * **Trovato prima, il 2026-09-23**, da
   [brief-db-fixture-che-costruiscono-giro-2.md](brief-db-fixture-che-costruiscono-giro-2.md)
   §10 punto 2 e da
-  [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md)
+  [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
   (Lotto 1): solo `parameters`, e le altre quattro scartate come falsi positivi
   perché provate su righe non storicizzate. Entrambi ora rimandano qui.
 * **Il registro dei rossi**: `config/test-parameter-fk-surrogate-dispatch-v1.sql`

@@ -26,7 +26,7 @@ parlano i codici di `config.sorgenti`: da quel lato questo cantiere può partire
 > **Chi scrive:** team DB (`dev/db-tid`), 2026-10-13. **A chi:** Tid, poi il team DB.
 > **Origine:** trovato verificando `trg_ddt_a10_gen_numero_emesso_upd` nel giro del `20261013-53`
 > (la bolla generata da un ordine nasceva senza magazzino). Registro: **D32** di
-> [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).
 
 ## 1. Il caso
 

@@ -2,7 +2,7 @@
 # Zero ERP - Open Source ERP Framework
 **Licenza: AGPL v3** (doppia licenza: open source o commerciale)
 
-> **Ultimo aggiornamento**: 2 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 
 ---
 
@@ -20,7 +20,7 @@
 - Multi-servizi
 - Fatturazione, contratti e anagrafiche, Magazzino, Ordini
 - Piccole, medie e grandi imprese
-- Utility (Gas, Energia, Acqua, Fonia)
+- Più tipi di business nello stesso programma, dal commercio alle forniture di gas, energia, acqua e telefonia: ogni tipo è una [utility](guide/tipo-di-business-utility.md)
 
 ### Obiettivi principali
 

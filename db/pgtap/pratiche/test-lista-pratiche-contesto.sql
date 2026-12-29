@@ -10,8 +10,8 @@
 -- Indice test:
 -- 0) Precondizioni (provisioning + verifica)
 -- 1) Setup: tipo prestazione + 4 pratiche (RUOLO, ISTANZA, SOGGETTO, INTERNA)
--- 2) Lente ruolo: ritorna la pratica del ruolo con bucket RUOLO (skip senza dati)
--- 3) Lente istanza: ritorna la pratica dell'istanza con bucket ISTANZA (skip senza dati)
+-- 2) Lente ruolo: ritorna la pratica del ruolo con bucket RUOLO
+-- 3) Lente istanza: ritorna la pratica dell'istanza con bucket ISTANZA
 -- 4) Lente interne: include la INTERNA, esclude le pratiche con soggetto
 -- 5) Nessuna lente: tutte le pratiche di test presenti con bucket corretti
 -- 6) Guard: due lenti insieme -> errore (mutua esclusivita')
@@ -60,22 +60,15 @@ SELECT
   (SELECT id FROM config.stati_pratiche WHERE codice_interno = 'BOZZA') AS st_bozza,
   (SELECT id FROM config.priorita_pratiche WHERE codice_interno = 'NORMALE') AS priorita_id;
 
--- Contesti coerenti: ruolo (con il suo soggetto) e istanza (con il suo
--- soggetto), da righe reali — il guard contesto verifica l'appartenenza.
+-- Contesti coerenti, di un cliente costruito (rev 2026-12-29: prima il primo ruolo e la prima
+-- istanza dei dati): il guard contesto verifica che ruolo e istanza siano del soggetto.
+CREATE TEMP TABLE tmp_lc_m AS SELECT * FROM dbops.fn_pgtap_crea_mondo_cliente('lente contesto');
 CREATE TEMP TABLE tmp_lc_ruolo AS
-SELECT sr.id AS ruolo_id, sr.soggetto_id
-  FROM anagrafiche.soggetti_ruoli sr
- ORDER BY sr.id
- LIMIT 1;
-
+SELECT cliente_soggetto_ruolo_id AS ruolo_id, cliente_soggetto_id AS soggetto_id FROM tmp_lc_m;
 CREATE TEMP TABLE tmp_lc_istanza AS
-SELECT iu.id AS istanza_id, iu.soggetto_id
-  FROM anagrafiche.istanze_utilities iu
- ORDER BY iu.id
- LIMIT 1;
-
+SELECT istanza_utility_id AS istanza_id, cliente_soggetto_id AS soggetto_id FROM tmp_lc_m;
 CREATE TEMP TABLE tmp_lc_sogg AS
-SELECT (SELECT id FROM anagrafiche.soggetti ORDER BY id LIMIT 1) AS soggetto_id;
+SELECT cliente_soggetto_id AS soggetto_id FROM tmp_lc_m;
 
 SELECT ok(
     (SELECT emittente_id IS NOT NULL
@@ -97,7 +90,7 @@ CREATE TEMP TABLE tmp_lc_tp AS WITH ins AS (
 )
 SELECT id AS tp_id FROM ins;
 
--- Pratica RUOLO (solo se esiste un ruolo nel DB di test)
+-- Pratica RUOLO
 CREATE TEMP TABLE tmp_lc_p_ruolo AS WITH ins AS (
   INSERT INTO pratiche.pratiche (
       emittente_fiscale_id, tipo_prestazione_id, soggetto_id, soggetto_ruolo_id,
@@ -112,12 +105,11 @@ CREATE TEMP TABLE tmp_lc_p_ruolo AS WITH ins AS (
       (SELECT priorita_id FROM tmp_lc_refs),
       'test lente: pratica del ruolo'
     FROM tmp_lc_ruolo r
-   WHERE r.ruolo_id IS NOT NULL
   RETURNING id
 )
 SELECT id AS pratica_id FROM ins;
 
--- Pratica ISTANZA (solo se esiste un'istanza nel DB di test)
+-- Pratica ISTANZA
 CREATE TEMP TABLE tmp_lc_p_istanza AS WITH ins AS (
   INSERT INTO pratiche.pratiche (
       emittente_fiscale_id, tipo_prestazione_id, soggetto_id, istanza_utility_id,
@@ -132,7 +124,6 @@ CREATE TEMP TABLE tmp_lc_p_istanza AS WITH ins AS (
       (SELECT priorita_id FROM tmp_lc_refs),
       'test lente: pratica dell''istanza'
     FROM tmp_lc_istanza i
-   WHERE i.istanza_id IS NOT NULL
   RETURNING id
 )
 SELECT id AS pratica_id FROM ins;
@@ -181,64 +172,54 @@ SELECT ok(
 -- =========================================================
 -- 2) Lente ruolo: solo la pratica del ruolo, bucket RUOLO
 -- =========================================================
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_lc_p_ruolo) THEN
-    skip('2. Nessun soggetto con ruolo nel DB di test: lente ruolo non verificabile', 1)
-  ELSE
-    ok(
-      (SELECT EXISTS (
-         SELECT 1
-           FROM pratiche.fn_lista_pratiche_per_contesto(
-                  (SELECT emittente_id FROM tmp_lc_refs),
-                  p_soggetto_ruolo_id := (SELECT ruolo_id FROM tmp_lc_ruolo)
-                ) l
-          WHERE l.pratica_id = (SELECT pratica_id FROM tmp_lc_p_ruolo)
-            AND l.contesto = 'RUOLO'
-       ))
-      AND NOT EXISTS (
-         SELECT 1
-           FROM pratiche.fn_lista_pratiche_per_contesto(
-                  (SELECT emittente_id FROM tmp_lc_refs),
-                  p_soggetto_ruolo_id := (SELECT ruolo_id FROM tmp_lc_ruolo)
-                ) l
-          WHERE l.pratica_id IN (
-                  (SELECT pratica_id FROM tmp_lc_p_sogg),
-                  (SELECT pratica_id FROM tmp_lc_p_interna))
-       ),
-      '2. Lente ruolo: include la pratica del ruolo (bucket RUOLO), esclude le altre'
-    )
-END;
+SELECT ok(
+    (SELECT EXISTS (
+       SELECT 1
+         FROM pratiche.fn_lista_pratiche_per_contesto(
+                (SELECT emittente_id FROM tmp_lc_refs),
+                p_soggetto_ruolo_id := (SELECT ruolo_id FROM tmp_lc_ruolo)
+              ) l
+        WHERE l.pratica_id = (SELECT pratica_id FROM tmp_lc_p_ruolo)
+          AND l.contesto = 'RUOLO'
+     ))
+    AND NOT EXISTS (
+       SELECT 1
+         FROM pratiche.fn_lista_pratiche_per_contesto(
+                (SELECT emittente_id FROM tmp_lc_refs),
+                p_soggetto_ruolo_id := (SELECT ruolo_id FROM tmp_lc_ruolo)
+              ) l
+        WHERE l.pratica_id IN (
+                (SELECT pratica_id FROM tmp_lc_p_sogg),
+                (SELECT pratica_id FROM tmp_lc_p_interna))
+     ),
+    '2. Lente ruolo: include la pratica del ruolo (bucket RUOLO), esclude le altre'
+  );
 
 -- =========================================================
 -- 3) Lente istanza: solo la pratica dell'istanza, bucket ISTANZA
 -- =========================================================
-SELECT CASE
-  WHEN NOT EXISTS (SELECT 1 FROM tmp_lc_p_istanza) THEN
-    skip('3. Nessuna istanza utility nel DB di test: lente istanza non verificabile', 1)
-  ELSE
-    ok(
-      (SELECT EXISTS (
-         SELECT 1
-           FROM pratiche.fn_lista_pratiche_per_contesto(
-                  (SELECT emittente_id FROM tmp_lc_refs),
-                  p_istanza_utility_id := (SELECT istanza_id FROM tmp_lc_istanza)
-                ) l
-          WHERE l.pratica_id = (SELECT pratica_id FROM tmp_lc_p_istanza)
-            AND l.contesto = 'ISTANZA'
-       ))
-      AND NOT EXISTS (
-         SELECT 1
-           FROM pratiche.fn_lista_pratiche_per_contesto(
-                  (SELECT emittente_id FROM tmp_lc_refs),
-                  p_istanza_utility_id := (SELECT istanza_id FROM tmp_lc_istanza)
-                ) l
-          WHERE l.pratica_id IN (
-                  (SELECT pratica_id FROM tmp_lc_p_sogg),
-                  (SELECT pratica_id FROM tmp_lc_p_interna))
-       ),
-      '3. Lente istanza: include la pratica dell''istanza (bucket ISTANZA), esclude le altre'
-    )
-END;
+SELECT ok(
+    (SELECT EXISTS (
+       SELECT 1
+         FROM pratiche.fn_lista_pratiche_per_contesto(
+                (SELECT emittente_id FROM tmp_lc_refs),
+                p_istanza_utility_id := (SELECT istanza_id FROM tmp_lc_istanza)
+              ) l
+        WHERE l.pratica_id = (SELECT pratica_id FROM tmp_lc_p_istanza)
+          AND l.contesto = 'ISTANZA'
+     ))
+    AND NOT EXISTS (
+       SELECT 1
+         FROM pratiche.fn_lista_pratiche_per_contesto(
+                (SELECT emittente_id FROM tmp_lc_refs),
+                p_istanza_utility_id := (SELECT istanza_id FROM tmp_lc_istanza)
+              ) l
+        WHERE l.pratica_id IN (
+                (SELECT pratica_id FROM tmp_lc_p_sogg),
+                (SELECT pratica_id FROM tmp_lc_p_interna))
+     ),
+    '3. Lente istanza: include la pratica dell''istanza (bucket ISTANZA), esclude le altre'
+  );
 
 -- =========================================================
 -- 4) Lente interne: include la INTERNA, esclude chi ha soggetto
@@ -282,7 +263,8 @@ SELECT is(
             END),
     (SELECT count(*)::integer
        FROM pratiche.pratiche p
-      WHERE p.tipo_prestazione_id = (SELECT tp_id FROM tmp_lc_tp)),
+      WHERE p.tipo_prestazione_id = (SELECT tp_id FROM tmp_lc_tp)
+     HAVING count(*) = 4),
     '5. Nessuna lente: tutte le pratiche di test presenti con bucket coerente'
 );
 

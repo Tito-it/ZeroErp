@@ -1,126 +1,77 @@
-## 📘 Documentazione Concettuale – Trigger Function `shop.trgfn_ricevute_guard_ba_canale()`
+## 📘 Documentazione Concettuale – Trigger function `shop.trgfn_ricevute_guard_ba_canale`
 
-> **Ultimo aggiornamento**: 6 dicembre 2026
-
+> **Ultimo aggiornamento**: 28 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
-> Tabelle correlate:
+> Approfondimento tabelle:
 >
-> [shop.ricevute](/dbzero/shop/tabelle/ricevute) — tabella guardata
-> [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — BA con colonna `canale_origine` verificata
+> * [shop.ricevute](/dbzero/shop/tabelle/ricevute) — la tabella su cui è montato
+> * [anagrafiche.billing_account](/dbzero/anagrafiche/tabelle/billing_account) — il conto di cui legge `canale_origine`
 >
 > Approfondimento funzioni:
 >
-> [script.fn_log_and_raise_error](/dbzero/script/funzioni/fn_log_and_raise_error)
+> * [script.trgfn_canale_origine_immutable](/dbzero/script/funzioni/trgfn_canale_origine_immutable) — il canale di un conto non cambia
+> * [anagrafiche.fn_crea_billing_account](/dbzero/anagrafiche/funzioni/fn_crea_billing_account) — dove il conto riceve il suo canale
 >
 > Guide:
 >
-> [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) §6.4 — Tracciabilita' canale sui dati transazionali
-> [Linee Guida Trigger](/linee-guida-trigger) — convenzioni naming e fasi
-
-La trigger function **`shop.trgfn_ricevute_guard_ba_canale()`** blinda
-l'invariante "ricevuta shop → BA di canale SHOP". E' specifica della
-tabella `shop.ricevute` (non generica), perche' l'invariante e' un
-vincolo di dominio dedicato allo schema shop.
+> * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — §6.4, il canale di origine
 
 ---
 
 ### 🎯 Scopo Principale
 
-(latest revision 21-04-2026)
-
-* **Separazione di canale** — decisione di dominio 20-04-2026: lo shop
-  B2C e' canale autonomo rispetto al portale B2B. I `billing_account`
-  sono discriminati da `canale_origine` (ADMIN / PORTALE / SHOP) e le
-  ricevute shop devono vivere **solo** su BA di canale SHOP, non su BA
-  portale dello stesso cliente anagrafico.
-* **Difesa DB-side** — la verifica era inizialmente solo applicativa
-  (service-side). Il trigger la sposta nel DB: qualsiasi writer
-  (backend, Liquibase data-fixup, psql manuale) non puo' aggirare
-  l'invariante.
-* **Coerenza con RLS** — le policy RLS di `shop.ricevute` filtrano per
-  ownership tramite `soggetto_ruolo_id` comune all'identita
-  `SHOP_CUSTOMER`. Se una ricevuta venisse ancorata a un BA portale,
-  l'utente shop continuerebbe a vederla (la RLS non guarda il BA) ma la
-  contabilita' sarebbe ambigua tra i due canali. Il trigger impedisce
-  questa ambiguita' alla radice.
+Rifiuta una ricevuta legata a un conto che non è del canale `SHOP`.
 
 ---
 
-### Logica
+### Quando giudica
 
-1. `SELECT canale_origine INTO v_ba_canale FROM anagrafiche.billing_account
-   WHERE id = NEW.billing_account_id`.
-2. Se `v_ba_canale IS DISTINCT FROM 'SHOP'` (incluso il caso `NULL`
-   per BA inesistente — caso di race estrema, gia' protetto dalla FK):
-   chiama `script.fn_log_and_raise_error` con codice
-   `E_SHOP_RICEVUTA_BA_CANALE_INVALIDO` (id 386). Il raise interrompe
-   la transazione.
-3. Se `v_ba_canale = 'SHOP'`: `RETURN NEW`, operazione accettata.
-
-Context di errore riportato nel payload JSONB:
-
-* `op` — operazione (`TG_OP`: `INSERT` o `UPDATE`)
-* `ricevuta_id` — `NEW.id` (UUID v7 della ricevuta)
-* `billing_account_id` — il FK rifiutato
-* `canale_ba` — canale effettivo del BA (o `'NULL'` se non trovato)
-
-Messaggio format: "Ricevuta shop `<id>`: il billing_account collegato
-ha canale_origine `<canale>`, atteso SHOP."
+All'inserimento, e quando una modifica nomina `billing_account_id`. Le altre modifiche non lo svegliano, e non serve: il
+canale di un conto non cambia dopo la nascita, quindi un conto accettato resta valido.
 
 ---
 
-### Applicazione
+### ⚠️ Un conto che non si vede vale come sbagliato
 
-Trigger creato dalla migration `20260421-02-02`:
+La funzione legge il conto coi permessi di chi scrive. Se la row level security glielo nasconde, il canale risulta
+vuoto e la ricevuta è rifiutata con lo stesso errore, che al posto del canale dice `NULL`. Il dubbio chiude, ma il
+messaggio non distingue «canale sbagliato» da «conto fuori dal perimetro».
 
-* **`trg_ricevute_a10_guard_ba_canale_ins_upd`** su `shop.ricevute`
-
-Specifiche:
-
-* Timing: **BEFORE INSERT OR UPDATE OF billing_account_id**
-* Fase: **_a10_** (guard/block)
-* Scope: **FOR EACH ROW**
+Un conto che non esiste non arriva fin qui: lo ferma prima il trigger generico dei padri, con `E_PADRE_INESISTENTE`.
 
 ---
 
-### Codice errore sollevato
+### ⚠️ Viene dal modello dei due canali
 
-**`E_SHOP_RICEVUTA_BA_CANALE_INVALIDO`** (id 386) —
-`config.messaggi_errore` CSV. Seminato in PR DB shop B2C (20-04-2026).
-
-Messaggio utente: "Il billing_account referenziato dalla ricevuta shop
-non e' un BA di canale SHOP. Le ricevute shop vivono su BA dedicati con
-`canale_origine='SHOP'` (separati dai BA portale B2B)."
-
-Soluzione suggerita nel CSV: "Verificare che la ricevuta punti a un
-billing_account con `canale_origine='SHOP'`. Se il cliente non ha
-ancora un BA shop, crearne uno prima di emettere la ricevuta."
+La regola nasce quando il negozio aveva conti separati da quelli del portale. Oggi l'area clienti è una sola, il canale
+racconta da dove è nato un dato e non fa da confine, e chi si iscrive da sé ha un conto `PORTALE`: su quel conto il guard
+ferma la ricevuta. Resta finché non è deciso a che cosa si lega la ricevuta.
 
 ---
 
-### Quando NON scatta
+### Codici errore
 
-* UPDATE che non tocca `billing_account_id`: la clausola
-  `UPDATE OF billing_account_id` evita la valutazione del trigger. Un
-  UPDATE su `pagamento_esito`, `meta`, `totale_iva` non rivaluta il
-  vincolo (performance, e il BA non puo' cambiare canale per effetto
-  del trigger `trg_billing_account_a03_canale_origine_immutable_upd`).
-* UPDATE di `billing_account_id` con stesso valore: il trigger scatta,
-  ma se l'`OLD` era gia' su BA SHOP anche il `NEW` lo e' → accettato.
-* DELETE: il trigger non scatta (scope `INSERT OR UPDATE`).
+* `E_SHOP_RICEVUTA_BA_CANALE_INVALIDO` — con la ricevuta e il canale trovato.
 
 ---
 
-### Note implementative
+### Test
 
-* `LANGUAGE plpgsql` — necessario per variabile locale e RAISE via
-  `fn_log_and_raise_error`.
-* **Non generalizzabile** con `trgfn_canale_origine_immutable` perche'
-  quella verifica immutabilita' (OLD vs NEW della stessa riga), questa
-  verifica un valore su una riga **diversa** (join FK → BA). Sono
-  responsabilita' disgiunte.
-* La FK `fk_shop_ricevute_billing_account` garantisce l'esistenza del
-  BA; il trigger si concentra sul canale. Il fail-closed su
-  `v_ba_canale IS NULL` e' difesa addizionale contro race condition
-  (DELETE + INSERT nel gap tra FK check e trigger).
+* `db/pgtap/shop/test-ricevute-guard-conto-canale-v1.sql` — il montaggio; una ricevuta sul conto `ADMIN` è rifiutata, sul
+  conto `SHOP` passa; un conto inesistente lo ferma prima il trigger dei padri.
+* `db/pgtap/anagrafiche/test-soggetto-da-verificare-v1.sql` (10) — il guard viene prima di quello sul soggetto da
+  verificare.
+
+⚠️ Lo spostamento di una ricevuta già scritta su un altro conto non è provato: del caso si controlla solo il montaggio.
+
+---
+
+### Note di migrazione
+
+* 2026-04-21 — porta nel database una regola che era affidata all'applicazione.
+
+---
+
+{% include-markdown "signature-core.md" %}

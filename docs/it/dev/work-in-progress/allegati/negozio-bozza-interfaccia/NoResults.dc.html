@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Telefono · Ricerca senza risultati</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#14201A;text-decoration:none}a:hover{color:#157A4C}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #EEF2F0; font-family: Inter, system-ui, sans-serif; color: #14201A">
+
+<main style="position: absolute; inset: 0; padding: 80px 16px 110px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Catalogo</h1>
+    
+  </div>
+  <label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; background: #FFFFFF; border-radius: 14px; border: 1px solid #D9E0DC"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55635B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" aria-label="Cerca nel catalogo" value="valvola 3 pollici" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: #14201A"></label>
+  <div style="display: flex; gap: 8px; margin-right: -16px; overflow: hidden"><button style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #D9E0DC; background: #FFFFFF; color: #14201A; font-size: 14px; font-weight: 500">Tutti</button><button style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #14201A; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600">Idraulica</button><button style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #D9E0DC; background: #FFFFFF; color: #14201A; font-size: 14px; font-weight: 500">Elettrico</button><button style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #D9E0DC; background: #FFFFFF; color: #14201A; font-size: 14px; font-weight: 500">Utensili</button></div>
+  <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 0 12px">
+    <div style="width: 88px; height: 88px; border-radius: 44px; background: #FFFFFF; color: #157A4C; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></div>
+    <h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em">Nessun articolo trovato</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #55635B">Non c'è niente per «valvola 3 pollici» in Idraulica. Prova con meno parole o col codice.</p>
+    <div style="align-self: stretch; margin-top: 6px; display: flex; flex-direction: column; gap: 10px"><a href="#" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 1.5px solid #14201A; background: #FFFFFF; color: #14201A; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">Cerca in tutte le categorie</a><a href="#" style="height: 48px; padding: 0 20px; border-radius: 24px; border: 1.5px solid #14201A; background: #FFFFFF; color: #14201A; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">Azzera la ricerca</a></div>
+  </div>
+</main>
+<header style="position: absolute; top: 10px; left: 10px; right: 10px; height: 56px; border-radius: 28px; padding: 0 6px 0 12px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 8px 24px rgba(20, 40, 30, 0.14)">
+  <svg role="img" aria-label="ZeroErp" width="32" height="32" viewBox="0 0 32 32" style="flex: none"><circle cx="16" cy="16" r="16" fill="#3DBF7F"></circle><circle cx="16" cy="16" r="11" fill="none" stroke="#14201A" stroke-width="1.5"></circle><circle cx="16" cy="16" r="6.5" fill="none" stroke="#14201A" stroke-width="1"></circle><circle cx="16" cy="16" r="2" fill="#14201A"></circle></svg>
+  <button style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; text-align: left; display: flex; flex-direction: column; justify-content: center; color: #14201A">
+    <span style="font-size: 11px; color: #3D4A43; white-space: nowrap">Stai ordinando per Rossi Impianti Srl</span>
+    <span style="font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 4px; white-space: nowrap">Commercio, Via Roma 1<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></span>
+  </button>
+  <button aria-label="Menu utente" style="flex: none; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #14201A; color: #FFFFFF; font-size: 14px; font-weight: 600">MR</button>
+</header>
+<nav aria-label="Navigazione dell'area clienti" style="position: absolute; left: 14px; right: 14px; bottom: 14px; height: 68px; border-radius: 34px; padding: 0 8px; box-sizing: border-box; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; background: {{chromeBg}}; backdrop-filter: {{chromeFilter}}; -webkit-backdrop-filter: {{chromeFilter}}; border: 1px solid {{chromeBorder}}; box-shadow: 0 10px 30px rgba(20, 40, 30, 0.18)">
+  <a href="Main.dc.html" aria-current="page" style="position: relative; height: 52px; border-radius: 26px; background: rgba(20, 32, 26, 0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Catalogo</a>
+  <a href="Orders.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg>Ordini</a>
+  <a href="Cart.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 4h3l2.5 11h9.5l2-8H7"></path><circle cx="10" cy="19" r="1.5"></circle><circle cx="17" cy="19" r="1.5"></circle></svg>Carrello<span style="position: absolute; top: 2px; left: 50%; margin-left: 6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: {{accent}}; color: #FFFFFF; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center">3</span></a>
+  <a href="Invoices.dc.html" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 13h7M9 17h5"></path></svg>Fatture</a>
+  <a href="#profilo" style="position: relative; height: 52px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: #14201A"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Profilo</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#157A4C","options":["#157A4C","#1D5FD1","#14201A"]},"vetro":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const vetro = this.props.vetro ?? true;
+    return {
+      accent: this.props.accent ?? '#157A4C',
+      chromeBg: vetro ? 'rgba(255, 255, 255, 0.58)' : '#FFFFFF',
+      chromeFilter: vetro ? 'blur(18px) saturate(180%)' : 'none',
+      chromeBorder: vetro ? 'rgba(255, 255, 255, 0.75)' : '#D9E0DC'
+    };
+  }
+}
+</script>
+</body>
+</html>

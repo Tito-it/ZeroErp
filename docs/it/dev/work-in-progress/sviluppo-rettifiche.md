@@ -1,249 +1,163 @@
-# Sviluppo Rettifiche Prezzi — ZeroERP (WIP)
+# Rettifiche di prezzo — correggere il prezzo di una fattura già inviata
 
-> Stato: **DA IMPLEMENTARE** (DB-L4 della roadmap pricing)
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
+
+**Riparte: Tid, col via alla Parte 1 e le domande del §5.** Aperto, non iniziato: niente è costruito.
+
+| # | Chi | Che cosa | Dove | Aspetta |
+| --- | --- | --- | --- | --- |
+| 1 | ✅ Tid | Niente correzioni automatiche per ora; servono sia i due documenti sia il documento unico (2026-12-29) | §2 | — |
+| 2 | Tid, col commercialista | Quando si usa l'una e quando l'altra forma, e la validità fiscale di tutte e due | §5, 1 e 2 | — |
+| 3 | Tid | Le altre domande del §5, e il via | §5 | 2 |
+| 4 | sessione DB, poi team BE/FE | Parte 1: la correzione manuale di una riga di fattura | §4.1 | 3 |
+| 5 | sessione DB, poi team BE/FE | Parte 2: l'elenco delle righe fatturate a un prezzo superato | §4.2 | 4 |
+| 6 | da definire | Parte 3: la procedura che ricalcola e rettifica da sola. **Futuro** | §4.3 | una decisione nuova di Tid |
+
+**Decisioni aperte di Tid:** le domande del §5.
+**Da committare**: questa riscrittura, la riga in `PROJECT_CONTEXT.md`, i rimandi in `api_listini.md` e in
+`fatturazione-modello-utilities-gas-ee-idrico.md`, la guida `fatturazione` e tre pagine `manual/` di `vendite`.
+
+> **Riscritto il 2026-12-29** (sessione DB, su richiesta di Tid). La stesura di aprile proponeva un modello suo, con le
+> tabelle `vendite.rettifiche`, e un avvio automatico: il §6 dice perché non regge. Il testo vecchio è in `git log`.
 >
-> ---
+> **Brief vicini verificati:**
+> [brief-design-note-credito-resi](../work-done/2026/brief-design-note-credito-resi.md), l'accredito della merce resa: il
+> modello da riusare. [brief-db-be-correzione-fattura-numerata](../work-done/2026/brief-db-be-correzione-fattura-numerata.md):
+> la fattura **non** inviata. [brief-db-rettifiche-e-componenti](../work-done/2026/brief-db-rettifiche-e-componenti.md), il
+> verbale di febbraio. Il [registro dei residui](registro-residui-aperti.md) ha due voci sullo stesso bordo: la nota di
+> credito «dal segno» ad aliquota ordinaria e la rettifica di uno sconto che non muove il plafond.
 >
-> ## ⚠️ NOTA DEL 2026-08-18 — leggere prima di riprendere questo cantiere
->
-> **Il PERCHÉ di questo documento regge; il COME è superato in più punti.** Il
-> testo è di aprile 2026 e non ha visto quattro cose arrivate dopo, tutte sul
-> suo stesso terreno:
->
-> | Cosa è cambiato | Dove |
-> | --- | --- |
-> | `tipo_movimento` è una **colonna** su `commesse_attivita` e `attivita_fatturabili` con CHECK `NORMALE \| RETTIFICA \| ONERE` | `20260717-01..04` |
-> | Le quantità sono **immutabili** dopo l'emissione: le correzioni sono **righe nuove**, mai UPDATE | [brief immutabilità e porta oneri](../work-done/2026/brief-db-immutabilita-quantita-e-porta-oneri.md) |
-> | Le voci di puro valore hanno **una porta sola** (`fn_aggiungi_onere_commessa`, causali a catalogo) | stesso brief, §4c |
-> | La correzione di **merce** ha ora il suo modello completo: contatore, `tipo_movimento='RETTIFICA'`, `resi_righe_accrediti` | [brief nota di credito](../work-done/2026/brief-design-note-credito-resi.md) |
->
-> 🔴 **Il punto su cui questo documento va riscritto, non aggiornato**: il §6.2
-> e il §7.1 propongono `vendite.rettifiche` + `vendite.rettifiche_righe` come
-> modello di audit delle correzioni, e il §3.3 dice *«attività negativa/positiva
-> se la riga non è ancora fatturata, nota di credito/debito se è già in
-> fattura»*. **Costruirlo così oggi significherebbe creare il SECONDO modello di
-> correzione**, accanto a quello che esiste — e due modelli di correzione sulla
-> stessa catena divergono, perché ognuno è coerente con sé stesso.
->
-> ⭐ **Ma il cantiere resta valido, ed è distinto**: qui si corregge un **prezzo**
-> (il listino cambia dopo la fattura, il delta è un errore di valore); là si
-> corregge la **merce** (il cliente rende roba già fatturata, il delta è un
-> fatto fisico). Due domini diversi con la stessa parola. Chi riprende deve
-> **riusare** il modello esistente — la rettifica è già una riga di commessa con
-> il suo `tipo_movimento` — non affiancargliene un altro.
->
-> ⚠️ Il §6.2 chiede *«tabella dedicata o campi su `attivita_fatturabili`?»*:
-> quella domanda **ha già una risposta** dall'altro cantiere, e va letta prima
-> di ri-porla.
->
-> ⚠️ E le due funzioni DB del §7.2 non sono mai state scritte: il riallineamento
-> prezzo è arrivato **in Python** (`fn_riallinea_prezzo` + endpoint). Il verbale
-> della richiesta di febbraio è in
-> [work-done/2026/brief-db-rettifiche-e-componenti.md](../work-done/2026/brief-db-rettifiche-e-componenti.md).
->
-> ---
->
-> Ultima revisione: aprile 2026
->
-> Documento estratto da `sviluppo-listini.md` per isolare il perimetro rettifiche come fase autonoma.
->
-> Prerequisiti:
->
-> * Schema `vendite.listini*` operativo fino a DB-L3 (listini, versioni, righe, associazioni, resolver, integrazione commessa)
-> * Pipeline fatturazione a lotti operativa (emissione fatture da `attivita_fatturabili`)
-> * Campi tecnici `prezzo_bloccato` (su `commesse_attivita` e `attivita_fatturabili`) e `prezzo_da_riallineare` (su `commesse_attivita`) gia' in schema
->
-> Riferimenti:
->
-> * [sviluppo-listini-v5.md](../work-done/2026/sviluppo-listini-v5.md) — architettura pricing, resolver, integrazione commessa (documento padre; il vecchio `sviluppo-listini.md` non esiste più, la specifica è stata versionata in v1..v6 e la v5 è quella di riferimento — v6 ne raccoglie i debiti tecnici)
-> * [gestione-commesse-v2.md](../work-done/2026/gestione-commesse-v2.md) — pipeline commesse e fatturazione
-> * [fatturazione-modello-utilities-gas-ee-idrico.md](fatturazione-modello-utilities-gas-ee-idrico.md) — modello pricing utilities
+> **Guide verificate:** [fatturazione](../../guide/fatturazione.md), [gestione-listini](../../guide/gestione-listini.md),
+> [gestione-contratti](../../guide/gestione-contratti.md): coerenti con lo stato di oggi. La prima dichiara, dal 2026-12-29,
+> che il solo prezzo sbagliato non ha una strada: la Parte 1 toglie quell'avviso.
 
 ---
 
-## 1) Obiettivo
+## 1. Il problema
 
-Gestire le **modifiche retroattive ai prezzi di listino** senza riscrivere documenti gia' emessi. Quando un prezzo viene corretto dopo che una o piu' fatture hanno gia' applicato il valore precedente, il sistema deve produrre **documenti correttivi delta** (note di credito/debito o attivita' negative/positive) tracciati in modo deterministico e idempotente.
+Una fattura è partita con un prezzo sbagliato. Il cliente non rende niente: va restituita, o chiesta, la sola differenza.
 
-Il motore serve sia scenari di correzione puntuale (operatore che corregge un errore) sia scenari massivi (job automatico che rileva un update retroattivo di `listini_versioni`/`listini_righe` e apre l'analisi di impatto su tutto il perimetro storico).
+| Il prezzo è sbagliato e… | Che cosa si fa oggi |
+| --- | --- |
+| nessun documento l'ha ancora usato | la rettifica della riga di listino, col motivo (`vendite.fn_rettifica_riga_listino`) |
+| la riga è in commessa, non fatturata | il riallineamento al listino, o la variazione eccezionale col motivo |
+| la fattura è numerata e non inviata | la correzione guidata, che tiene numero e data, se il cliente non ha una fattura successiva; oppure il recupero del numero |
+| la fattura è inviata, il prezzo era **troppo alto** | ⛔ **niente**: una nota di credito nasce solo da un reso di merce o dallo storno di un canone |
+| la fattura è inviata, il prezzo era **troppo basso** | un onere in commessa, ma senza legame con la riga sbagliata |
 
----
+⚠️ **Il prezzo può diventare sbagliato dopo.** Una versione di listino si può attivare con decorrenza passata: le fatture già
+uscite in quel periodo tengono il prezzo di prima, e nessuno lo segnala.
 
-## 2) Principi
+## 2. Le decisioni di Tid — 2026-12-29
 
-1. **Nessuna riscrittura distruttiva di fatture emesse**. Le fatture storiche restano immutate in `fatture` e `fatture_righe`.
-2. **Rettifica sempre tramite delta tracciato**, con audit completo della modifica originale + dei documenti correttivi emessi.
-3. **Motore unico** per canale manuale e automatico, per evitare divergenze di risultato tra processi umani e batch.
-4. **Idempotenza**: rilanciare la stessa analisi produce lo stesso set di delta (no doppi conteggi).
-5. **Confinamento al layer pricing**: il motore delta non deve conoscere dettagli di fatturazione fiscale, si appoggia su `attivita_fatturabili`.
+| # | Decisione |
+| --- | --- |
+| D-1 | **Per ora nessuna correzione automatica.** Una versione retroattiva non corregge da sola le fatture emesse: decide l'operatore |
+| D-2 | **In futuro ci saranno casi automatici**: il calcolo di una fattura farà da sé le rettifiche, con una procedura apposita che ricalcola. Si progetta allora (§4.3) |
+| D-3 | **Servono tutte e due le forme.** Due documenti: il primo restituisce tutto, il secondo riaddebita il giusto. Oppure un documento unico, con la sola differenza. Dipende dal caso |
 
----
+D-1 conferma la regola dei contratti: ciò che è già addebitato non cambia, qualunque cosa faccia il listino
+([gestione-contratti](../../guide/gestione-contratti.md) §11.2). D-2 la rivedrà nei casi che si decideranno.
 
-## 3) Flusso comune (entrambi i canali)
+## 3. Il modello proposto
 
-Passi logici del motore, validi sia per canale manuale sia per canale automatico:
+### 3.1 Due righe sole, per tutte e due le forme
 
-1. **Rilevazione mismatch prezzo**
-   - confronto tra il nuovo prezzo risolto (via `fn_resolve_prezzo_listino`) e il prezzo gia' snapshottato su `attivita_fatturabili` (se `prezzo_bloccato = FALSE`)
-2. **Calcolo delta per perimetro** (riga / documento / periodo)
-   - perimetro puo' essere una singola riga, un intero documento o un intervallo temporale a seconda del trigger
-3. **Emissione documento correttivo**
-   - attivita' negativa/positiva se la riga non e' ancora fatturata
-   - nota di credito/debito se la riga e' gia' in fattura emessa
-   - la scelta tra i due canali segue policy documento (decisione aperta, vedi §6)
-4. **Audit esito**
-   - registrazione delta calcolato, riga sorgente, riga correttiva, motivo, canale, operatore/job
+Esempio: 100 € fatturati al posto di 80 €.
 
----
+| Riga in commessa | Importo | Che cos'è |
+| --- | --- | --- |
+| **storno** | −100 | una riga `RETTIFICA`, che cita la riga di fattura e ne copia prezzo, sconto e IVA |
+| **riaddebito** | +80 | la stessa quantità al prezzo giusto, legata allo storno |
 
-## 4) Rettifiche retroattive (fatture gia emesse)
+| Forma | Che cosa riceve il cliente |
+| --- | --- |
+| **Due documenti** | una nota di credito di 100 € e una fattura di 80 € |
+| **Documento unico** | una nota di credito di 20 €, con dentro le due righe |
 
-### 4.1 Perimetro minimo di ricerca impatti
+Cambia **solo come le righe si raggruppano in documenti**: il calcolo, il legame con la fattura e la traccia restano uguali.
+Così non nasce un secondo modello di correzione, e lo storno rispetta la regola di oggi: una rettifica copia il prezzo
+fatturato, non lo ricalcola.
 
-Una ricerca di impatti deve considerare:
+⚠️ **È una proposta, da verificare sul motore.** Oggi le righe `RETTIFICA` fanno gruppo a sé e non si compensano mai con altre
+([fatturazione](../../guide/fatturazione.md), «La natura la dà il segno del documento»). Il documento unico chiede
+un'eccezione a quella regola, solo per la coppia storno e riaddebito. L'alternativa è una riga unica di −20 €, che però non
+copia più la riga fatturata e vuole un tipo di rettifica nuovo.
 
-1. righe emesse con `listino_versione_id` coinvolto nella modifica retroattiva,
-2. `data_competenza` nel range temporale corretto (intersezione fra validita' versione e periodo di competenza riga),
-3. combinazione dimensionale coerente (`articolo`, `uom`, `BA/utility/emittente`),
-4. stato documento **gia' emesso/fatturato** (riga presente in `fatture_righe`, non solo in `attivita_fatturabili`).
+### 3.2 Ciò che si riusa
 
-### 4.2 Regola operativa
+- il legame di riga `fattura_riga_rettificata_id` e l'indice fra documenti `vendite.fatture_rettifiche`;
+- la strada di sempre: commessa, attività fatturabile, lotto, numerazione;
+- il criterio dell'accredito dei resi: l'operazione scrive in commessa e il documento nasce dopo. Finché non è entrata in un
+  lotto si annulla, col motivo.
 
-1. Nessun update della fattura storica.
-2. Solo emissione di un delta correttivo tracciato.
-3. Il delta deve essere **atomico rispetto all'analisi**: o si emettono tutti i delta del perimetro, o nessuno.
+## 4. Che cosa si costruisce
 
-### 4.3 Trigger di avvio analisi
+### 4.1 Parte 1 — La correzione manuale
 
-**Canale automatico**:
+- [ ] DB: il controllo «questa riga di fattura si può correggere?», coi suoi motivi
+- [ ] DB: il verbo che scrive storno e riaddebito in una transazione sola. Vuole riga, prezzo giusto, motivo e forma, e un
+  permesso suo
+- [ ] DB: il raggruppamento del documento unico (§3.1)
+- [ ] DB: l'annullo, finché le righe non sono in un lotto
+- [ ] BE: anteprima, conferma, annullo
+- [ ] FE: dal drawer della fattura, il pulsante «Correggi il prezzo» sulla riga, con l'anteprima di ciò che riceverà il cliente
+- [ ] pgTAP: le due forme; prezzo più alto e più basso; la stessa riga corretta due volte; un reso dopo una correzione; una
+  fattura con dichiarazione d'intento
+- [ ] Guida `fatturazione`: la strada nuova
 
-1. trigger su `UPDATE` retroattivo di `listini_versioni` o `listini_righe` (update che tocca periodi con fatturazione gia' emessa)
-2. il trigger accoda un job di analisi impatti (non esegue in-line per evitare lock prolungati su transazione applicativa)
-3. il job esegue il motore delta sul perimetro identificato
+### 4.2 Parte 2 — L'elenco degli impatti
 
-**Canale manuale**:
+Dopo l'attivazione di una versione con decorrenza passata, l'elenco delle righe fatturate in quel periodo a un prezzo diverso
+da quello nuovo, con la differenza. L'operatore sceglie quali correggere e usa la Parte 1.
 
-1. operatore avvia l'analisi da UI amministrativa indicando perimetro (riga, documento, periodo, combinazione dimensionale)
-2. il motore restituisce il preview delta
-3. operatore conferma → emissione documenti correttivi
+- [ ] DB: la lettura, che non scrive niente. Esclude i prezzi bloccati, quelli variati a mano e i contratti a prezzi bloccati
+- [ ] BE/FE: la lista, e la correzione di più righe insieme, dove ognuna riesce o si ferma per conto suo
+- [ ] FE: l'avviso all'attivazione di una versione con decorrenza passata
 
-Entrambi i canali usano lo stesso motore di ricerca impatti e lo stesso algoritmo delta: cambia solo l'innesco.
+### 4.3 Parte 3 — La procedura automatica (futuro)
 
----
+Decisa in linea di principio (D-2), non progettata. Il caso più vicino sono i conguagli delle utility, che ricalcolano un
+periodo già fatturato ([modello di fatturazione utilities](fatturazione-modello-utilities-gas-ee-idrico.md) §10.9).
 
-## 5) Canali di esecuzione (enum `canale_rettifica`)
+Due vincoli da tenere già adesso, perché la Parte 1 non vada rifatta:
 
-| Canale | Innesco | Conferma | Uso tipico |
-| --- | --- | --- | --- |
-| `MANUALE` | Operatore da UI | Esplicita (preview → confirm) | Volumi piccoli, correzioni puntuali |
-| `AUTOMATICA` | Job schedulato su modifica retroattiva listino | Policy-driven (soglie, perimetro) | Volumi massivi utilities |
+1. **La procedura chiama il verbo della Parte 1**, non ne scrive uno suo: manuale e automatico danno lo stesso risultato;
+2. **rilanciarla non corregge due volte**: ogni confronto parte dal prezzo già corretto, non da quello della prima fattura.
 
-**Motivazione**:
+## 5. Le domande da chiudere
 
-1. copre sia volumi piccoli sia utilities massive,
-2. stesso algoritmo riduce divergenze di risultato,
-3. audit unico semplifica compliance e troubleshooting.
+1. **Quando due documenti e quando uno solo?** Lo sceglie l'operatore ogni volta, lo dice una regola (il tipo di cliente,
+   l'utility, il motivo), o una regola propone e l'operatore può cambiare?
+2. **La conferma del commercialista** sulle due forme, e sui termini per la nota di credito.
+3. **Il prezzo troppo basso nel documento unico**: la differenza è a favore nostro. Esce una fattura o una nota di debito? La
+   natura `NOTA_DEBITO` è nel vocabolario, ma non ho trovato chi la fa nascere.
+4. **Fino a quando si torna indietro?** Un limite di tempo, o nessuno?
+5. **Il reso dopo la correzione**: l'accredito deve usare il prezzo corretto, non quello della prima fattura.
+6. **La fattura già incassata**: la differenza diventa un credito da rimborsare, che nessun elenco mostra ancora
+   ([brief degli incassi](brief-incassi-riconciliazione-rate-promemoria.md) §3.4).
+7. **Il conto della merce fatturata** somma le righe normali e le rettifiche: lo storno da solo farebbe risultare la merce
+   «da fatturare» di nuovo. Il riaddebito deve rientrare nello stesso conto, così il totale non cambia.
+8. **I kit**: si corregge il prezzo del kit, dei componenti, o tutti e due?
 
----
+## 6. Che cosa cade della stesura di aprile
 
-## 6) Bloccanti da chiudere prima di avviare lo sviluppo
+| Proposta di aprile | Perché cade |
+| --- | --- |
+| Le tabelle `vendite.rettifiche` e `vendite.rettifiche_righe` | sarebbero un secondo modello di correzione accanto alle righe `RETTIFICA`. In più `magazzino.rettifiche` esiste già, e parla di merce |
+| L'avvio automatico quando si modifica una riga di listino | una riga già usata da un documento non si può più modificare. Il prezzo cambia all'indietro solo con una versione nuova |
+| Il canale automatico nella prima versione | D-1: futuro, §4.3 |
+| Una riga col solo delta | da valutare solo come alternativa al §3.1: una rettifica copia il prezzo fatturato |
 
-Aggiornati al aprile 2026. Sono i punti 7-10 della vecchia checklist `gestione-listini.md` §11, tutti ancora aperti:
-
-1. [ ] **Perimetro ricerca rettifiche retroattive** — definire il comportamento esatto per:
-   - finestra temporale massima di retroattivita' (es. "rettifiche ammesse solo entro N anni")
-   - criterio di stop se il perimetro intercetta righe con `prezzo_bloccato = TRUE` (skippare? errore? emettere comunque?)
-   - gestione righe con override manuale documento (escludere?)
-
-2. [ ] **Formato audit rettifica minimo** — definire:
-   - tabella/e dedicate (`vendite.rettifiche` + `vendite.rettifiche_righe`? oppure campi su `attivita_fatturabili`?)
-   - campi minimi: id originale, id correttiva, delta, motivo, canale, operatore/job, timestamp, hash idempotenza
-   - visibilita' e query di lettura (esposte a chi, con quali permessi)
-
-3. [ ] **Perimetro v1: solo `FIXED` attivo** — formalizzare che:
-   - rettifiche v1 agiscono solo su pricing in modalita' `FIXED`
-   - `FORMULA` e `SCAGLIONI` (v2) avranno motore rettifica separato o esteso
-
-4. [ ] **Regole operative di segmentazione listini** — definire linee guida per minimizzare le collisioni `AMBIGUOUS_PRICE_MATCH` in produzione (tema operativo, non DB). Deve essere chiuso prima di dare il via a modifiche retroattive su listini condivisi.
-
-**Gate**: senza i punti 1 e 2 chiusi non si puo' avviare l'implementazione DB-L4. I punti 3 e 4 vanno chiusi entro il gate di chiusura.
-
----
-
-## 7) Roadmap DB-L4 (proposta)
-
-### 7.1 Schema base rettifiche
-
-- [ ] tabella `vendite.rettifiche` (testata: id, canale, stato, operatore, data_avvio, data_conferma, perimetro_json, totale_delta)
-- [ ] tabella `vendite.rettifiche_righe` (dettaglio: id, rettifica_id, attivita_fatturabile_origine_id, attivita_fatturabile_correttiva_id, delta, prezzo_vecchio, prezzo_nuovo, motivo)
-- [ ] indici per lookup idempotenza (hash su `(attivita_fatturabile_origine_id, listino_versione_id_old, listino_versione_id_new)`)
-
-### 7.2 Funzioni motore delta
-
-- [ ] `fn_rettifiche_analizza_perimetro(...)` — analisi senza side-effect, restituisce preview delta
-- [ ] `fn_rettifiche_conferma(rettifica_id)` — emette attivita' correttive e marca la rettifica come `CONFERMATA`
-- [ ] `fn_rettifiche_trigger_automatico()` — funzione trigger su UPDATE retroattivo listini (accoda job senza eseguire in-line)
-
-### 7.3 Canali
-
-- [ ] canale manuale (endpoint backend + UI)
-- [ ] canale automatico (job pgAgent + coda analisi)
-
-### 7.4 Audit
-
-- [ ] log su `dbops.audit_log` con categoria dedicata `RETTIFICA`
-- [ ] visibilita' delle rettifiche da pagina dedicata (vendite → rettifiche)
-
-### 7.5 Test pgtap
-
-- [ ] perimetro ricerca impatti corretto
-- [ ] delta calcolato correttamente su riga singola
-- [ ] delta calcolato correttamente su perimetro multiplo
-- [ ] idempotenza: rilancio stessa analisi non duplica delta
-- [ ] trigger automatico su UPDATE retroattivo listini accoda job
-- [ ] rispetto `prezzo_bloccato` secondo policy definita in §6.1
-- [ ] audit completo su tutte le operazioni
+Restano validi i principi: una fattura emessa non si riscrive, ogni correzione è tracciata, il motore è uno solo per il
+manuale e l'automatico, rilanciare non raddoppia.
 
 ---
 
-## 8) Integrazione con backend/frontend
+## 7. Registro delle revisioni
 
-Una volta chiuso DB-L4, sara' necessario aggiungere:
-
-### Backend (apps/vendite)
-
-- [ ] `rettifiche_repository.py` — CRUD rettifiche, query di analisi perimetro, wrapper funzioni DB
-- [ ] `rettifiche_service.py` — orchestrazione flussi manuale/automatico, validazione perimetro
-- [ ] API views + urls (~6 endpoint: lista, dettaglio, avvia analisi, preview, conferma, annulla)
-- [ ] test service + API (~20 test)
-- [ ] job pgAgent di polling coda analisi automatica
-
-### Frontend (vendite)
-
-- [ ] API client `vendite/api/rettifiche.js`
-- [ ] store Pinia `vendite/stores/rettifiche.js`
-- [ ] `RettificheListView.vue` — lista rettifiche con filtri stato/canale/data
-- [ ] `RettificaDrawer.vue` — dettaglio con righe delta e azioni conferma/annulla
-- [ ] `AvviaRettificaManualeDialog.vue` — dialog per avvio canale manuale
-- [ ] navigazione sidebar + routing (voce vendite → Rettifiche)
-- [ ] i18n chiavi `rettifiche.*`
-
-### Fuori scope v1
-
-1. Formula engine completo utilities (v2)
-2. Scaglioni avanzati multi-fascia (v2)
-3. Rettifiche su modalita' `FORMULA`/`SCAGLIONI` (v2)
-
----
-
-## 9) Gate di chiusura
-
-- [ ] tutti i test pgtap rettifiche verdi
-- [ ] motore delta idempotente verificato con stress test
-- [ ] audit rettifiche completo e leggibile da UI
-- [ ] documentazione API in `docs/it/backend/vendite/manual/`
-- [ ] guida utente in `docs/it/guide/` (come si avvia una rettifica, come si interpreta un delta)
-
----
-
-*Sviluppo Rettifiche Prezzi — ZeroERP (aprile 2026, estratto da sviluppo-listini)*
+| Data | Che cosa |
+| --- | --- |
+| 2026-12-29 | Riscritto sullo stato reale. Decisioni D-1 … D-3 di Tid; il modello a due righe; tre parti al posto dei due canali |
+| 2026-08-18 | Nota in testa: il perché regge, il come è superato in più punti |
+| 2026-04 | Prima stesura, estratta da `sviluppo-listini` |

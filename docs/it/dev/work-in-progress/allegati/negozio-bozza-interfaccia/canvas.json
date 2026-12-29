@@ -1,0 +1,182 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Cart.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Telefono · Carrello",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "Desktop.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "title": "Schermo largo · Catalogo",
+   "w": 1360,
+   "x": 1410,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Telefono · Catalogo",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "Product.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Telefono · Scheda articolo",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "Supply.dc.html": {
+   "x": 0,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Per quale fornitura"
+  },
+  "CartStates.dc.html": {
+   "x": 470,
+   "y": 1450,
+   "w": 390,
+   "h": 1700,
+   "title": "Telefono · Carrello, stati della riga"
+  },
+  "PriceChanged.dc.html": {
+   "x": 940,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Conferma fermata, prezzo cambiato"
+  },
+  "Confirmed.dc.html": {
+   "x": 1410,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Ordine confermato"
+  },
+  "Orders.dc.html": {
+   "x": 1880,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · I miei ordini"
+  },
+  "OrderDetail.dc.html": {
+   "x": 2350,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Dettaglio ordine"
+  },
+  "EmptyCart.dc.html": {
+   "x": 2820,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Carrello vuoto"
+  },
+  "NoResults.dc.html": {
+   "x": 3290,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Ricerca senza risultati"
+  },
+  "NoShop.dc.html": {
+   "x": 3760,
+   "y": 1450,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Nessuna fornitura col negozio"
+  },
+  "Invoices.dc.html": {
+   "x": 0,
+   "y": 3650,
+   "w": 390,
+   "h": 960,
+   "title": "Telefono · Fatture"
+  },
+  "InvoiceDetail.dc.html": {
+   "x": 470,
+   "y": 3650,
+   "w": 390,
+   "h": 1310,
+   "title": "Telefono · Dettaglio fattura con un insoluto"
+  },
+  "ToPay.dc.html": {
+   "x": 940,
+   "y": 3650,
+   "w": 390,
+   "h": 940,
+   "title": "Telefono · Da pagare, rata per rata"
+  },
+  "NothingToPay.dc.html": {
+   "x": 1410,
+   "y": 3650,
+   "w": 390,
+   "h": 844,
+   "title": "Telefono · Niente da pagare"
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-27T12:00:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "titolo": {
+   "kind": "title1",
+   "maxW": 2770,
+   "text": "Negozio dell'area clienti — prima proposta, dati di prova",
+   "w": 240,
+   "x": 0,
+   "y": -300
+  },
+  "titolo2": {
+   "kind": "title1",
+   "maxW": 4150,
+   "text": "Schermi mancanti — seconda proposta, dati di prova",
+   "x": 0,
+   "y": 1150
+  },
+  "titolo3": {
+   "kind": "title1",
+   "maxW": 1800,
+   "text": "Fatture e pagamenti — terza proposta, dati di prova",
+   "x": 0,
+   "y": 3350
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Product.dc.html",
+  "Cart.dc.html",
+  "Desktop.dc.html",
+  "Supply.dc.html",
+  "CartStates.dc.html",
+  "PriceChanged.dc.html",
+  "Confirmed.dc.html",
+  "Orders.dc.html",
+  "OrderDetail.dc.html",
+  "EmptyCart.dc.html",
+  "NoResults.dc.html",
+  "NoShop.dc.html",
+  "Invoices.dc.html",
+  "InvoiceDetail.dc.html",
+  "ToPay.dc.html",
+  "NothingToPay.dc.html"
+ ],
+ "pages": [],
+ "title": "Negozio area clienti — interfaccia"
+}

@@ -4,7 +4,7 @@
 > **Origine:** [brief-db-veste-utilizzabile](brief-db-veste-utilizzabile.md) §7.4: la
 > correzione delle fixture-operatore ha lasciato un debito che non era di quel cantiere.
 > Figlio del cantiere «fixture che costruiscono»
-> ([migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md)
+> ([migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
 > §3 D7; giro 2 in
 > [work-done](brief-db-fixture-che-costruiscono-giro-2.md)).
 > ✅ **CHIUSO il 2026-10-07, spostato in `work-done/`.** Tre giri, tutti verdi (Tid:
@@ -12,7 +12,7 @@
 > costruiscono il loro documento, e con loro quattro builder nuovi in `dbops`. Il debito
 > che resta — le copie a mano di ordine, preventivo, commessa e attività negli altri
 > pgTAP — torna nel documento principale,
-> [migliorie-generali-da-test-valutazione.md](../../work-in-progress/migliorie-generali-da-test-valutazione.md)
+> [migliorie-generali-da-test-valutazione.md](migliorie-generali-da-test-valutazione.md)
 > §3 D7.
 
 ## 1. Il difetto

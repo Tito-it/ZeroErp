@@ -3,7 +3,7 @@
 > ⛔ **Archiviato il 2026-12-06** (Tid): superato. Non si riprende da qui.
 >
 > * Le voci di §1, §2 e §3 le ha riassorbite, sullo stato reale,
->   [sviluppo-multi-face-da-completare](../../work-in-progress/sviluppo-multi-face-da-completare.md);
+>   [sviluppo-multi-face-da-completare](sviluppo-multi-face-da-completare.md);
 >   l'ultima voce rimasta solo qui (§1.6.7, il drawer degli accessi dalle liste) è passata nel suo §2.6.
 > * La RLS non è «da accendere» (§2.1, §3.4, §4): è accesa dal 2026-06-01.
 > * Il modello di portale e shop come due porte, la registrazione del solo shop (§1.4) e la ricevuta come

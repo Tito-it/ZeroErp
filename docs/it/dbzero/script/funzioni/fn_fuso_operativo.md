@@ -91,7 +91,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_fuso_operativo()
-IS 'Il nome del fuso dell''azienda (parametro SYSTEM_FUSO_ORARIO di config.parameters). Sede unica della lettura: la usano script.fn_data_operativa (che giorno e'' oggi), script.fn_inizio_giorno_operativo (quando comincia un giorno), script.fn_giorno_operativo (in che giorno cade un istante) e il backend, per le ore a video. ⛔ Legge il default e non la cascata degli override di script.fn_get_parameter_full: lo stesso fatto avrebbe giorni diversi secondo chi lo guarda. Parametro assente, vuoto, o un nome che il sistema non riconosce: E_CONFIG_MANCANTE, mai un ripiego a UTC. Che il nome sia valido lo controlla alla scrittura il registro config.parameter_fk_surrogate. STABLE, INVOKER.';
+IS 'Il nome del fuso dell''azienda (parametro SYSTEM_FUSO_ORARIO di config.parameters). Sede unica della lettura: la usano script.fn_data_operativa (che giorno e'' oggi), script.fn_inizio_giorno_operativo (quando comincia un giorno), script.fn_giorno_operativo (in che giorno cade un istante), pratiche.fn_salva_evento_agenda (il fuso scritto su un evento) e il backend, per le ore a video. ⛔ Legge il default e non la cascata degli override di script.fn_get_parameter_full: lo stesso fatto avrebbe giorni diversi secondo chi lo guarda. Parametro assente, vuoto, o un nome che il sistema non riconosce: E_CONFIG_MANCANTE, mai un ripiego a UTC. Che il nome sia valido lo controlla alla scrittura il registro config.parameter_fk_surrogate. STABLE, INVOKER.';
 ```
 
 </div>

@@ -422,6 +422,7 @@
     "shop": "Shop",
     "collapse": "Comprimi",
     "expand": "Espandi",
+    "apri_menu": "Apri il menu",
     "back_home": "Home",
     "set_favorite": "Imposta come default",
     "remove_favorite": "Rimuovi preferito",
@@ -440,8 +441,10 @@
       "agenda": "Agenda"
     },
     "portale": {
-      "home": "Home",
-      "profile": "Il mio profilo"
+      "catalogo": "Catalogo",
+      "ordini": "Ordini",
+      "carrello": "Carrello",
+      "profile": "Profilo"
     },
     "shop": {
       "home": "Home",
@@ -834,12 +837,22 @@
     "wip_title": "Area in costruzione",
     "wip_message": "Le funzionalità sono in fase di sviluppo.",
     "coming_soon": "Prossimamente",
-    "portale_home": {
-      "title": "Portale clienti/fornitori",
+    "portale_catalogo": {
+      "title": "Catalogo",
       "features": [
-        "Il portale self-service arrivera' con la prossima release.",
-        "Potrai consultare fatture, scadenze e ordini dalla tua area riservata.",
-        "Nel frattempo contatta il tuo referente commerciale per qualsiasi informazione."
+        "Gli articoli in vendita, coi tuoi prezzi."
+      ]
+    },
+    "portale_ordini": {
+      "title": "I miei ordini",
+      "features": [
+        "L'elenco dei tuoi ordini e il loro dettaglio."
+      ]
+    },
+    "portale_carrello": {
+      "title": "Carrello",
+      "features": [
+        "Gli articoli scelti, l'indirizzo di consegna e la conferma dell'ordine."
       ]
     },
     "shop_home": {
@@ -892,6 +905,12 @@
     }
   },
   "portale": {
+    "area": {
+      "navigazione": "Navigazione dell'area clienti",
+      "ordini_per": "Stai ordinando per",
+      "accesso_per": "Accesso per",
+      "cambia_soggetto": "{nome}: cambia soggetto"
+    },
     "accesso_portale_title": "Accesso portale",
     "accesso_portale_help": "Invia al cliente/fornitore un link di attivazione account portale via email. Il destinatario sceglierà autonomamente la password al primo accesso.",
     "email_destinatario": "Email destinatario",
@@ -1364,8 +1383,26 @@
     },
     "matrici": {
       "tab_utilities_ruoli": "Utilities/Ruoli",
+      "tab_utilities_listini": "Utility/Tipi di listino",
       "tab_indirizzi_ruoli": "Indirizzi/Ruoli",
       "tab_categorie_listini": "Categorie/Listini"
+    },
+    "matrice_utilities_listini": {
+      "aiuto": "Quali tipi di listino ammette ogni utility. Un'utility senza tipi ammessi non può avere listini. Le combinazioni proposte dal programma seguono i suoi aggiornamenti finché nessuno le cambia: dopo una modifica resta la tua scelta.",
+      "col_tipo": "Tipo di listino",
+      "col_ammesso": "Ammesso",
+      "col_listini": "Listini",
+      "col_origine": "Origine",
+      "dal_programma": "Proposta dal programma",
+      "aggiunto_qui": "Aggiunta dall'azienda",
+      "tipi_ammessi": "Tipi di listino ammessi",
+      "nessun_tipo": "Questa utility non ammette nessun tipo di listino: finché è così non può avere listini.",
+      "ammesso": "Tipo di listino ammesso.",
+      "spento": "Tipo di listino spento.",
+      "spegni": "Spegni",
+      "spegni_titolo": "Spegni «{tipo}» per {utility}",
+      "spegni_listini": "Listini di questo tipo che vedi ora: {n} (con un'azienda di lavoro scelta si contano solo i suoi). Quelli che ci sono restano e continuano a dare i prezzi; di nuovi non se ne potranno creare.",
+      "spegni_articoli": "Gli articoli di tipo «{tipo}» non entreranno più in offerte e contratti nuovi di {utility}."
     },
     "matrice_utilities_ruoli": {
       "search_placeholder": "Cerca per codice o descrizione...",
@@ -3728,6 +3765,7 @@
       "field_tipologia": "Tipologia",
       "tipologia_placeholder": "Seleziona la tipologia",
       "tipologia_utility_first": "Seleziona prima l'utility",
+      "tipologia_nessuna_ammessa": "Nessun tipo di listino è ammesso per questa utility. Li sceglie il super admin in Amm. Software, Matrici, scheda Utility/Tipi di listino.",
       "selezionabili_utility_emittente_first": "Seleziona prima utility ed emittente",
       "banner_emittente_corrente": "Il nuovo listino verra' associato all'emittente fiscale {nome}.",
       "banner_scegli_emittente": "Per creare un listino scegli prima, in alto, l'emittente fiscale su cui lavorare: con «Tutti gli emittenti» non si sa a quale associarlo.",
@@ -7469,6 +7507,72 @@
         "successivo": "Periodo successivo",
         "altre": "un'altra | altre {n}",
         "senza_data": "Una voce senza data non è nel calendario: è nel pannello dell'agenda. | {n} voci senza data non sono nel calendario: sono nel pannello dell'agenda."
+      },
+      "evento": {
+        "nuovo": "Nuovo evento",
+        "modifica": "Modifica l'evento",
+        "etichetta": "Evento",
+        "giornata_intera": "Tutto il giorno",
+        "n_eventi": "nessun evento | 1 evento | {n} eventi",
+        "titolo": "Titolo",
+        "note": "Note",
+        "inizio": "Inizio",
+        "fine": "Fine",
+        "visibilita": "Chi lo vede",
+        "visibilita_opzioni": {
+          "PERSONALE": "Solo io",
+          "REPARTO": "Il mio reparto"
+        },
+        "visibilita_aiuto": {
+          "PERSONALE": "Non lo vede nessun altro, nemmeno un amministratore.",
+          "REPARTO": "Lo vedono i colleghi del tuo reparto e dei suoi sotto-reparti. Lo cambi solo tu."
+        },
+        "serve_azienda": "Per condividere l'evento o collegarlo scegli un'azienda dalla barra in alto.",
+        "ripeti": "Si ripete",
+        "ripeti_opzioni": {
+          "MAI": "Mai",
+          "GIORNO": "Ogni giorno",
+          "SETTIMANA": "Ogni settimana",
+          "MESE": "Ogni mese",
+          "ANNO": "Ogni anno"
+        },
+        "ripeti_ogni": {
+          "GIORNO": "Ogni quanti giorni",
+          "SETTIMANA": "Ogni quante settimane",
+          "MESE": "Ogni quanti mesi",
+          "ANNO": "Ogni quanti anni"
+        },
+        "ripeti_giorni": "Nei giorni",
+        "ripeti_fino_al": "Fino al",
+        "ripeti_fino_al_aiuto": "Senza una data si ripete senza fine.",
+        "si_ripete": "Si ripete",
+        "tutta_la_serie": "L'evento si ripete: la modifica vale per tutta la serie. Per una data sola, saltala e crea un evento singolo.",
+        "collegato": "Collegato a",
+        "collegato_opzioni": {
+          "NESSUNO": "Niente",
+          "CLIENTE": "Un cliente",
+          "PRATICA": "Una pratica"
+        },
+        "collegato_nascosto": {
+          "CLIENTE": "Collegato a un cliente che non puoi vedere.",
+          "PRATICA": "Collegato a una pratica che non puoi vedere."
+        },
+        "apri_collegato": "Apri la pratica",
+        "reparto": "Condiviso con {reparto}",
+        "di": "Di {chi}",
+        "creato": "Evento creato.",
+        "modificato": "Evento modificato.",
+        "salta": "Salta questa data",
+        "salta_conferma": "«{titolo}» non ci sarà il {giorno}. Le altre date restano.",
+        "saltata": "Data saltata.",
+        "saltata_ultima": "Era l'ultima data: l'evento è stato eliminato.",
+        "elimina_serie": "Elimina tutta la serie",
+        "elimina_serie_conferma": "«{titolo}» si ripete: verranno eliminate tutte le sue date.",
+        "eliminato": "Evento eliminato."
+      },
+      "pratica_lookup": {
+        "search_placeholder": "Cerca per codice, descrizione o soggetto...",
+        "no_results": "Nessuna pratica trovata"
       }
     },
     "richiesta_amministratore": {
@@ -7512,9 +7616,19 @@
     "documento_drawer": {
       "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."
     },
+    "immagine": {
+      "titolo": "Immagine",
+      "carica": "Carica immagine",
+      "cambia": "Cambia immagine",
+      "togli": "Togli immagine",
+      "togli_conferma": "L'immagine sarà eliminata: per rimetterla bisogna caricare di nuovo il file.",
+      "salvata": "Immagine salvata.",
+      "tolta": "Immagine tolta."
+    },
     "emittente_attivo": {
       "serve_per_creare": "Stai lavorando su tutti gli emittenti: scegline uno dalla barra in alto per poter creare.",
       "tutti": "Tutti gli emittenti",
+      "tutti_breve": "Tutti",
       "aria": "Emittente attivo",
       "conferma_titolo": "Cambiare emittente di lavoro?",
       "cambio_errore": "Cambio emittente non riuscito. Riprova.",

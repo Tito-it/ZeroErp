@@ -16,7 +16,8 @@ import { useAgendaStore } from '../stores/agenda'
 import { useContextStore } from '../../stores/context'
 import { DOMAINS, NAV_ICONS } from '../navigation'
 import { getAIStatus } from '../api/ai-api'
-import { setAppLanguage, SUPPORTED_LOCALES, intlLocale } from '../i18n'
+import { FONTE_IMMAGINE } from '../api/immagini'
+import { intlLocale } from '../i18n'
 import { MANAGE_ICONS, PROCESSI_TABS, READONLY_DOMAINS, SHORTCUTS, STATUS_ICONS } from '../constants'
 import { conScorciatoia } from '../utils/scorciatoie'
 import AgendaPulsante from './AgendaPulsante.vue'
@@ -25,19 +26,21 @@ import AiAssistantDrawer from './AiAssistantDrawer.vue'
 import CodeLavoroDrawer from './CodeLavoroDrawer.vue'
 import InformazioniDialog from './InformazioniDialog.vue'
 import EmittenteAttivoSelect from './EmittenteAttivoSelect.vue'
+import ImmagineSoggetto from './ImmagineSoggetto.vue'
 import SchedaUtentePopover from './SchedaUtentePopover.vue'
 import { menuItemClass } from '../utils/rowActions'
 import { useNavigationFavorites } from '../composables/useNavigationFavorites'
 import { useQueueCountsPolling } from '../composables/useQueueCountsPolling'
 import { usePresidiPolling } from '../composables/usePresidiPolling'
-import { useNotify } from '../composables/useNotify'
+import { useVociUtente } from '../composables/useVociUtente'
 import { displayTime, displayOggiEsteso } from '../utils/date'
 
 const { t, te, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const notify = useNotify()
+// Lingua, tema, «Informazioni» e uscita: comuni a ogni layout.
+const { lingua, tema, informazioni, informazioniVisibile, esci } = useVociUtente()
 const ui = useUiStore()
 const agenda = useAgendaStore()
 
@@ -47,7 +50,6 @@ const agenda = useAgendaStore()
 //    veste che non e' l'operatore, per cui il guard non le carica. Dopo la
 //    prima apertura resta montata (la chiusura anima e lo stato si conserva).
 const ricercaMontata = ref(false)
-const informazioniVisibile = ref(false)
 watch(() => ui.searchDrawerVisible, (aperta) => { if (aperta) ricercaMontata.value = true }, { immediate: true })
 const context = useContextStore()
 // La scheda dell'utente (badge): `toggle(event)`.
@@ -92,26 +94,6 @@ const areaDominio = computed(() => {
 
 // La data di OGGI dell'azienda, non del PC (T-1): la sede e' `date.js`.
 const formattedDate = computed(() => displayOggiEsteso(intlLocale(locale.value)))
-
-async function handleLogout() {
-  // `false` = la sessione è ancora aperta: si resta qui e lo si dice.
-  if (await auth.logout()) router.push('/login')
-  else notify.error(t('auth.logout_non_completato'))
-}
-
-// Scopo: switch lingua IT/EN. Toggle sulla prossima locale supportata in
-//        SUPPORTED_LOCALES; persistita in localStorage da setAppLanguage.
-//        Le prossime chiamate axios invieranno Accept-Language aggiornato
-//        (interceptor in core/api.js) che popola la GUC `myapp.user_language`.
-async function toggleLanguage() {
-  const idx = SUPPORTED_LOCALES.indexOf(locale.value)
-  const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length]
-  // setAppLanguage e' async: carica il chunk della locale prima di
-  // attivarla (la prima volta che si passa a EN scarica en.json).
-  await setAppLanguage(next)
-}
-
-const languageLabel = computed(() => locale.value.toUpperCase())
 
 // Badge code di lavoro (D-B/D-C brief gestione-code): due segmenti — job vivi
 // della coda lavori (propri) e stampe vive (per emittente). Polling lento 60s
@@ -235,18 +217,8 @@ const userKebabItems = computed(() => {
     class: TOPBAR_MENU_CLASS,
     items: favoritesSubmenu.value,
   })
-  items.push({
-    label: `${t('common.language')} · ${languageLabel.value}`,
-    icon: MANAGE_ICONS.LINGUA,
-    class: TOPBAR_MENU_CLASS,
-    command: () => toggleLanguage(),
-  })
-  items.push({
-    label: ui.isDark ? t('common.light_mode') : t('common.dark_mode'),
-    icon: ui.isDark ? MANAGE_ICONS.TEMA_CHIARO : MANAGE_ICONS.TEMA_SCURO,
-    class: TOPBAR_MENU_CLASS,
-    command: () => ui.toggleDarkMode(),
-  })
+  items.push({ ...lingua.value, class: TOPBAR_MENU_CLASS })
+  items.push({ ...tema.value, class: TOPBAR_MENU_CLASS })
   // La guida rapida: i tasti e il significato delle icone (anche col «?»).
   items.push({
     // Il tasto si dice solo dove c'e' una tastiera.
@@ -260,12 +232,7 @@ const userKebabItems = computed(() => {
   // Licenza e codice sorgente (AGPL §13): dentro l'app, dal dialog
   // «Informazioni». Fuori dall'app lo apre `LinkInformazioni` sulle pagine di
   // accesso.
-  items.push({
-    label: t('informazioni.titolo'),
-    icon: MANAGE_ICONS.INFORMAZIONI,
-    class: TOPBAR_MENU_CLASS,
-    command: () => { informazioniVisibile.value = true },
-  })
+  items.push({ ...informazioni.value, class: TOPBAR_MENU_CLASS })
   return items
 })
 
@@ -289,7 +256,17 @@ onMounted(async () => {
 <template>
   <header class="app-topbar">
     <div class="topbar-left">
-      <i v-if="!showHamburger" class="topbar-emittente-icon" :class="MANAGE_ICONS.BUILDING"></i>
+      <!-- Il menu su mobile: primo a sinistra, dal lato da cui si apre il suo
+           drawer (Tid, 2026-12-28; prima stava a destra, accanto al kebab). -->
+      <button
+        v-if="showHamburger"
+        type="button"
+        class="app-accent-icon-btn topbar-menu-btn"
+        :aria-label="t('nav.apri_menu')"
+        @click="emit('toggle-menu')"
+      >
+        <i :class="MANAGE_ICONS.MENU"></i>
+      </button>
       <EmittenteAttivoSelect />
 
       <!-- Operatore: iniziali (piu' il chip SUPER_ADMIN), subito dopo l'emittente.
@@ -310,6 +287,7 @@ onMounted(async () => {
         aria-haspopup="true"
         @click="schedaUtente?.toggle($event)"
       >
+        <!-- La foto, se c'e', sta al posto delle iniziali (D-IS-4). -->
         <!-- ⭐ Le iniziali ci sono sempre, anche per il super-amministratore:
              dicono CHI e' l'operatore. Il chip accanto dice solo che e' super
              admin. Decisione di Tid, 2026-10-18: prima il super admin aveva
@@ -317,7 +295,9 @@ onMounted(async () => {
              pulsante: cliccandole si apre la scheda, anche su mobile, dove il
              chip sparisce e al suo posto resta la corona rossa. -->
         <span class="user-initials-badge">
-          {{ auth.iniziali }}
+          <ImmagineSoggetto :fonte="FONTE_IMMAGINE.PROPRIA" :impronta="auth.immaginePropria">
+            {{ auth.iniziali }}
+          </ImmagineSoggetto>
         </span>
         <i
           v-if="auth.isSuperAdmin"
@@ -441,15 +421,6 @@ onMounted(async () => {
         </button>
       </div>
 
-      <!-- Hamburger su mobile: a destra, subito prima del kebab. -->
-      <button
-        v-if="showHamburger"
-        class="app-accent-icon-btn"
-        @click="emit('toggle-menu')"
-      >
-        <i :class="MANAGE_ICONS.MENU"></i>
-      </button>
-
       <!-- Kebab utente: preferiti (submenu) + lingua + dark/light + informazioni.
            Standard di kebab (stessa palette `app-menu-item-action`).
            Sempre visibile, subito prima del logout. -->
@@ -472,7 +443,7 @@ onMounted(async () => {
       <button
         class="app-accent-icon-btn topbar-logout-btn"
         v-tooltip.bottom="t('auth.logout')"
-        @click="handleLogout"
+        @click="esci"
       >
         <i :class="MANAGE_ICONS.LOGOUT"></i>
       </button>
@@ -518,6 +489,16 @@ onMounted(async () => {
   color: var(--app-icon-color);
 }
 
+/* Il pulsante del menu resta un pulsante-icona come quelli a destra: la regola
+   qui sopra gli darebbe il colore e la misura delle icone di contorno. */
+.topbar-left .topbar-menu-btn {
+  flex: none;
+}
+.topbar-left .topbar-menu-btn i {
+  font-size: inherit;
+  color: inherit;
+}
+
 /* La combo emittente e' del figlio (scoped): qui si impone solo che si
    stringa con l'ala invece di tenere i suoi 16rem e spingere fuori il resto.
    Il badge operatore invece non cede mai: e' gia' al minimo. */
@@ -528,12 +509,6 @@ onMounted(async () => {
 .topbar-left .admin-chip,
 .topbar-left .user-initials-badge {
   flex: none;
-}
-
-.topbar-company {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .topbar-center {
@@ -688,24 +663,22 @@ onMounted(async () => {
     gap: 0.75rem;
   }
 
+  /* Il marchio ha gia' il suo massimo (`EmittenteMarchio` compatto): l'ala non
+     cede, o il logo si taglia. A troncarsi e' il titolo. */
   .topbar-left {
-    flex: 0 1 auto;
+    flex: none;
   }
 
   .topbar-center {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    overflow: hidden;
   }
 
   .topbar-right {
     flex: none;
   }
 
-  .topbar-company,
   .topbar-date {
-    display: none;
-  }
-
-  .topbar-emittente-icon {
     display: none;
   }
 
@@ -730,10 +703,11 @@ onMounted(async () => {
   }
 }
 
-/* Tablet — il nome azienda si tronca con ellipsis */
+/* Tablet — la combo e il chip del super admin arrivano al titolo: il badge
+   rinuncia al suo margine in piu'. */
 @media (max-width: 1023.98px) and (min-width: 768px) {
-  .topbar-company {
-    max-width: 120px;
+  .topbar-utente-btn {
+    margin-left: 0;
   }
 
   .context-chip-label {

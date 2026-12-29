@@ -4,7 +4,7 @@
 > **Da dove viene**: tre giorni di lavoro nell'agosto 2026, e ogni regola qui
 > sotto è costata un difetto vero. Storia e misure:
 > `docs/it/dev/work-done/2026/brief-db-pgtap-runner-rls-baseline.md`.
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 
 ## La cosa da sapere per prima
 
@@ -110,6 +110,22 @@ conto: sull'ordine risponde prima il guard che lega emittente e conto.
 
 ### Il mondo si costruisce, non si cerca — e prima del contesto
 
+⛔ **Un test si costruisce sempre i suoi dati** (Tid, 2026-12-29). Non esistono «test di macchina»: nessun file
+dipende da una partita IVA, un cliente, un documento o un punto di fornitura che c'è solo su un certo database. Dal
+database si legge il solo catalogo di seed.
+
+`skip()` perché **mancano i dati** non è ammesso: su un database vuoto il file risulta verde senza aver provato
+niente. Resta per due casi, col motivo scritto:
+
+* manca un pezzo dell'**ambiente** (pgAgent, il canale `dblink`, un ruolo di sistema, una tabella di Django);
+* il **modello non ammette più** quel caso, e il controllo resta solo come difesa.
+
+⛔ Un salto non si traveste da successo: `pass('SKIP …')`, `ok(true, …)` o un `CASE … THEN true` quando la riga manca
+non si vedono nemmeno fra gli `skip`, e chi legge l'esito crede che il caso sia provato.
+
+Si verifica sullo scratch, che non ha dati di lavoro: `pg_prove -v` stampa ogni `# SKIP` col suo motivo, mentre la
+corsa normale li riassume soltanto.
+
 Su un database ricostruito dai changelog (la CI, un'installazione nuova) il
 **catalogo** c'è tutto e le **anagrafiche** sono a zero: nessun emittente,
 nessun operatore, nessun cliente. Una fixture che li *cerca* (`SELECT … FROM
@@ -156,6 +172,7 @@ Costruire i casi significa costruire anche **l'azienda e chi ci lavora**:
 | un **super admin** (senza azienda, come in produzione) | `dbops.fn_pgtap_crea_operatore_umano('<etichetta>', p_super_admin := true)` — sotto, §«Un super admin non ha un'azienda» |
 | **un profilo di accesso**, con le sue aree e azioni, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_scrivi_profilo_accesso('<tipo>', '<codice>', '<descrizione>'[, <aree>[, <azioni>[, <campi>]]])` — gli argomenti del verbo `config.fn_scrivi_profilo_accesso` |
 | **un profilo legato a un'identità**, dal verbo vero chiamato da un super admin costruito | `dbops.fn_pgtap_lega_profilo_identita(<profilo_id>, <identita_id>)` |
+| **un tipo di listino ammesso per un'utility**, o spento: l'app non scrive la matrice `config.listini_tipologie_utilities`. Dal verbo vero chiamato da un super admin costruito. ⚠️ Un test con dei vincoli differiti aperti e un super admin suo chiama il verbo `config.fn_imposta_tipo_listino_utility` dal suo contesto: il builder rimette i vincoli `IMMEDIATE` | `dbops.fn_pgtap_imposta_tipo_listino_utility(<utility_id>, <tipologia_id>[, <attivo>])` |
 | **l'azienda di un operatore**, o il passaggio a un'altra, dal verbo vero | `dbops.fn_pgtap_sposta_scope_operatore(<auth_user_id>, <emittente_id>)` |
 | **una veste esterna che nasce** (`CLIENTE` con la sua azienda, `FORNITORE_PORTALE` senza), accesa o spenta, dalla madre delle vesti e senza permesso: una veste `CLIENTE` con l'azienda `NULL` prende quella dei conti del ruolo, se è una sola (il cliente appena nato dai builder). La usano anche i test Django sul database vero; la nascita col permesso è il verbo dell'invito | `dbops.fn_pgtap_crea_veste(<auth_user_id>, <soggetto_ruolo_id>, 'CLIENTE', NULL, true)` |
 | **una veste nello stato o nella forma del caso** (spenta, accesa, scaduta, con l'invito spedito, su un altro tipo, ruolo o azienda), senza scriverla direttamente: l'app non scrive le vesti. Solo le colonne nominate fra `attivo`, `valido_dal`, `valido_al`, `invito_inviato_at`, `ruolo_applicativo`, `soggetto_ruolo_id`, `emittente_soggetto_ruolo_id`; il segno della revoca passa dai suoi verbi, e una veste revocata non cambia forma. La usano anche i test Django sul database vero | `dbops.fn_pgtap_imposta_veste(<identita_id>, '{"attivo": false}'::jsonb)` |

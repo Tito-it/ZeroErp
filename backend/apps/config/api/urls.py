@@ -7,6 +7,10 @@
 
 from django.urls import path
 
+from apps.config.api.views_utilities_tipi_listino import (
+    UtilitiesTipiListinoCoppiaView,
+    UtilitiesTipiListinoView,
+)
 from apps.config.api.views_utilities_tipi_ruolo import (
     UtilitiesTipiRuoloDetailView,
     UtilitiesTipiRuoloUsageView,
@@ -34,6 +38,17 @@ urlpatterns = [
         "utilities-tipi-ruolo/",
         UtilitiesTipiRuoloView.as_view(),
         name="config-utilities-tipi-ruolo-list",
+    ),
+    # Matrice utilities x tipi di listino
+    path(
+        "utilities-tipi-listino/<int:utility_id>/<int:tipologia_id>/",
+        UtilitiesTipiListinoCoppiaView.as_view(),
+        name="config-utilities-tipi-listino-detail",
+    ),
+    path(
+        "utilities-tipi-listino/",
+        UtilitiesTipiListinoView.as_view(),
+        name="config-utilities-tipi-listino-list",
     ),
     # Matrice tipi_ruolo x tipi_indirizzo
     path(

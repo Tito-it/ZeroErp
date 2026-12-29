@@ -178,6 +178,8 @@ class EmittenteAttivoService:
             if voci:
                 descrizione["ragione_sociale"] = voci[0]["ragione_sociale"]
                 descrizione["soggetto_ruolo_id"] = voci[0]["soggetto_ruolo_id"]
+                # L'impronta del logo, per la barra in alto (None = senza logo).
+                descrizione["immagine_sha256"] = voci[0]["immagine_sha256"]
         # Perimetro EFFETTIVO della sessione: sta guardando piu' di un
         # emittente? Alimenta le etichette di perimetro su contatori e ricerca
         # (P-2c): «Da fatturare: 240.000 € — tutti gli emittenti» e'

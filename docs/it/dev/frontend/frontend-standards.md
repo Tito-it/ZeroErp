@@ -3,7 +3,7 @@
 > Questo documento definisce le regole di progettazione e sviluppo dell'interfaccia utente di ZeroERP.
 > È vincolante per qualsiasi contributo al frontend. Le deroghe devono essere documentate e motivate.
 >
-> Ultimo aggiornamento: 26 dicembre 2026
+> Ultimo aggiornamento: 29 dicembre 2026
 >
 > Vedi anche:
 >
@@ -79,7 +79,9 @@ src/
                         scelta template), condivisa dai domini che stampano
   config/             ← configurazione (tabelle, impostazioni, modelli documenti)
   ui/                 ← personalizzazione delle liste (definizioni, colonne, preset)
-  portale/            ← portale esterno (attivazione, profilo)
+  portale/            ← area clienti (`/portale`: layout, navigazione, profilo,
+                        attivazione; il negozio nasce in `portale/negozio/`) —
+                        §«Area clienti»
   shop/               ← shop esterno (attivazione)
   router/             ← definizione rotte
   stores/             ← store Pinia globali (auth, ui, tabs, navigation, context,
@@ -247,10 +249,14 @@ logica di navigazione.
 ### Topbar
 
 - Altezza fissa 48px
-- Selettore dell'emittente attivo, **titolo dell'area** (il dominio della rotta
+- Su mobile il pulsante del menu è il **primo a sinistra**, dal lato da cui si apre il suo drawer (Tid, 2026-12-28)
+- **L'azienda** (`EmittenteMarchio`, Tid 2026-12-28): logo e nome piccolo su due righe al massimo; sul telefono il
+  solo logo, o il nome troncato se il logo non c'è. Il logo sta su fondo bianco (`--app-marchio-bg`). Chi sceglie
+  l'emittente la trova dentro la combo; chi non sceglie, sul telefono la tocca e legge il nome intero
+- **Titolo dell'area** (il dominio della rotta
   con la sua icona — non la pagina: quella la dicono già la scheda e il
   breadcrumb; decisione di Tid 2026-09-19), chip del contesto globale
-- Iniziali dell'utente (chip `SUPER_ADMIN` per chi lo è) e data
+- Foto dell'utente, o le sue iniziali (chip `SUPER_ADMIN` per chi lo è) e data
 - ⭐ **Il gruppo «salute del sistema»** (`.topbar-actions-inline`), due contatori
   ambientali gemelli, entrambi sopra `useRefreshPeriodico`, entrambi spenti su
   403 per chi non passa la porta: il **badge delle code** (`pi-inbox`, lavori ·
@@ -297,6 +303,29 @@ logica di navigazione.
 - Occupa tutto lo spazio rimanente (flex: 1)
 - Padding uniforme (token `--app-content-padding` di `theme.css`)
 - Il contenuto non scrolla — la DataTable gestisce il suo scroll interno
+
+### Area clienti (`/portale`) — un layout a parte
+
+L'area del cliente e del fornitore ha un layout suo, `AreaClientiLayout`, e non una variante di
+`AppLayout` (D-FE-2, Tid 2026-12-27): niente sidebar, schede, briciole né scorciatoie.
+
+- **Il telefono è la base**: ogni schermo si disegna a 390 px e si allarga. Sotto `BREAKPOINTS.TABLET` la
+  navigazione sta in basso, da lì in su nella barra in alto.
+- **Chi vede una voce lo dice la rotta**: `meta.vesti` in `router/index.js`, letto dal guard e dalla barra
+  (`vociDellArea`). Una pagina nuova riservata al cliente porta `vesti: [RUOLO_APPLICATIVO.CLIENTE]`.
+- **La cornice dell'operatore non si vede mai**: anche `not-found` e `forbidden`, che stanno sotto `AppLayout`,
+  riportano alla casa della veste. Dentro `/portale` un indirizzo sbagliato ha la sua pagina d'errore.
+- **Niente schede né KeepAlive** (`meta.senzaSchede` sulla rotta madre): le pagine si rimontano, quindi caricano
+  in `onMounted`. A scorrere è la pagina, non un riquadro.
+- **Colori, raggi e misure** vengono dai token `--app-clienti-*`. La classe `app-area-clienti` su `<html>` dà ai
+  token comuni e al primario di PrimeVue i valori dell'area: un componente condiviso ne prende l'aspetto da sé.
+- **I pulsanti d'azione sono verdi**, l'accento del logo (D-FE-5): eccezione alla regola «i pulsanti di azione
+  sono blu», per la sola area clienti.
+- **Il vetro** (`app-clienti-vetro`) sta solo sulla cromatura che galleggia, mai sotto un contenuto. Per spegnerlo:
+  i token `--app-clienti-vetro-*`.
+- **L'area parte chiara**, l'operatore scuro: `scuroDiPartenza` in `RUOLO_FE_NAMESPACE`. La scelta salvata
+  dall'utente vince.
+- **Ogni bersaglio da toccare misura almeno 44 px** (`--app-clienti-tocco`).
 
 ---
 
@@ -1584,6 +1613,9 @@ voleva dire niente per chi guarda.
 **Sede unica**: `--app-btn-action-*` in `theme.css`. I tre punti che erano verdi
 — `app-action-btn`, `app-reload-btn`, `app-menu-item-action` — puntano lì. Per
 tornare al verde si cambiano quelle tre righe, **non** i blocchi in `main.css`.
+
+⭐ **Eccezione: l'area clienti** (`/portale`), dove l'azione è verde (D-FE-5, Tid
+2026-12-27). La fa `:root.app-area-clienti` in `theme.css`; vedi §«Area clienti».
 
 ⛔ **Restano intatti i colori che PORTANO un significato**: rosso per
 cancellazione e PDF, arancio per gli avvisi. Uniformare quelli cancellerebbe
@@ -3016,6 +3048,8 @@ La schermata di login e' l'unica pagina senza sidebar e topbar.
 - Pulsante **Accedi** (larghezza piena del form)
 - Messaggio di errore inline (non toast)
 - Nessun link "Registrati" — accesso solo su invito
+- **La scelta del soggetto** (più vesti sulla porta) esce dal cerchio: è `SceltaVeste`, con l'aspetto dell'area
+  clienti
 - **Secondo passo** (dal 2026-10-02): col secondo fattore attivo la password porta
   una sfida e la stessa scheda chiede il codice dell'app, con «usa un codice di
   recupero» e il ritorno alla password. Una sfida scaduta riporta alla password

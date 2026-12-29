@@ -43,6 +43,11 @@
 --       (E_RUOLO_APPLICATIVO_RITIRATO, rev 2026-10-02)
 --   10. Identita riattivata dopo disabilitazione -> auth_user.is_active=true
 --
+-- rev 2026-12-29: due clienti e un fornitore costruiti (guida pgTAP, «Il mondo si
+--   costruisce»): prima si cercavano liberi nei dati e i casi 4-10 si saltavano.
+--   Il 3a era rosso per il confronto ('t' contro 'true'), non per la funzione.
+--   Ogni caso mette la credenziale al valore OPPOSTO all'atteso prima della sync.
+--
 -- BEGIN; + ROLLBACK a fine file (isolamento completo).
 -- ------------------------------------------------------------
 
@@ -70,7 +75,7 @@ SELECT plan(11);
 -- =========================================================
 SELECT throws_ok(
     $$ SELECT anagrafiche.fn_sync_auth_user_is_active(NULL::integer) $$,
-    NULL,
+    'P0001',
     NULL,
     '1. Guard: auth_user_id NULL -> raise E_PARAMETRO_INVALIDO'
 );
@@ -80,7 +85,7 @@ SELECT throws_ok(
 -- =========================================================
 SELECT throws_ok(
     $$ SELECT anagrafiche.fn_sync_auth_user_is_active(0::integer) $$,
-    NULL,
+    'P0001',
     NULL,
     '2. Guard: auth_user_id <= 0 -> raise E_PARAMETRO_INVALIDO'
 );
@@ -112,10 +117,8 @@ $pgtap$;
 --   una credenziale senza vesti accesa, e ora la spengono anche il trigger
 --   e il job.
 SELECT is(
-    format('%s|%s',
-           anagrafiche.fn_sync_auth_user_is_active((SELECT au_id FROM _t_au_orfano)),
-           '-'),
-    'true|-',
+    anagrafiche.fn_sync_auth_user_is_active((SELECT au_id FROM _t_au_orfano)),
+    true,
     '3a. Utente orfano (nessuna identita) acceso -> la sync lo spegne (true)'
 );
 SELECT is(
@@ -125,310 +128,85 @@ SELECT is(
 );
 
 -- =========================================================
--- Setup casi 4..10: 3 auth_user distinti + 3 SR diversi (CL/FO/CL
--- per la seconda veste CLIENTE): ogni cliente ha il suo conto.
+-- Setup casi 4..10: tre credenziali, ciascuna con la sua veste.
+--   CLI1, CLI2  due clienti diversi, veste CLIENTE
+--   FORN        un fornitore, veste FORNITORE_PORTALE
 -- =========================================================
-CREATE TEMP TABLE _t_setup (
-    case_cli_au       int,      -- CLIENTE auth_user
-    case_cli_sr       bigint,   -- SR cliente
-    case_cli_id_id    bigint,   -- identita id
-    case_cli_ready    boolean DEFAULT false,
-    case_forn_au      int,      -- FORNITORE_PORTALE
-    case_forn_sr      bigint,
-    case_forn_id_id   bigint,
-    case_forn_ready   boolean DEFAULT false,
-    case_shop_au      int,      -- la seconda veste CLIENTE
-    case_shop_sr      bigint,
-    case_shop_id_id   bigint,
-    case_shop_ready   boolean DEFAULT false
-);
-INSERT INTO _t_setup DEFAULT VALUES;
-
--- Setup CLIENTE
-DO $pgtap$
+CREATE TEMP TABLE _v (caso text, au_id int, veste_id bigint);
+DO $vesti$
 DECLARE
-    v_sr bigint; v_au int; v_id bigint;
+    k    record;
+    v_au int;
 BEGIN
-    -- SR cliente con soggetto attivo, senza identita attiva
-    SELECT c.soggetto_ruolo_id INTO v_sr
-      FROM anagrafiche.clienti c
-      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
-      JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
-     WHERE s.attivo = true
-       AND NOT EXISTS (
-           SELECT 1 FROM anagrafiche.identita_digitali id
-            WHERE id.soggetto_ruolo_id = c.soggetto_ruolo_id
-              AND id.attivo = true
-       )
-     ORDER BY c.soggetto_ruolo_id
-     LIMIT 1;
-
-    IF v_sr IS NULL THEN RETURN; END IF;
-
-    INSERT INTO django.auth_user
-        (username, password, is_active, is_staff, is_superuser,
-         first_name, last_name, email, date_joined)
-    VALUES
-        ('_pgtap_sync_cli_' || substring(md5(clock_timestamp()::text) from 1 for 8),
-         '!', true, false, false, '', '', '', now())
-    RETURNING id INTO v_au;
-
-    v_id := dbops.fn_pgtap_crea_veste(v_au, v_sr, 'CLIENTE', NULL, true);
-
-    UPDATE _t_setup
-       SET case_cli_au = v_au, case_cli_sr = v_sr,
-           case_cli_id_id = v_id, case_cli_ready = true;
+    FOR k IN
+        SELECT v.caso, 'CLIENTE'::config.ruolo_applicativo AS ruolo, c.soggetto_ruolo_id AS sr
+          FROM (VALUES ('CLI1'), ('CLI2')) v(caso), dbops.fn_pgtap_crea_cliente('sync ' || v.caso) c
+        UNION ALL
+        SELECT 'FORN', 'FORNITORE_PORTALE', f.soggetto_ruolo_id
+          FROM (SELECT dbops.fn_pgtap_crea_soggetto_pg('Fornitore sync') AS id) s,
+               anagrafiche.fn_crea_fornitore(s.id) f
+    LOOP
+        INSERT INTO django.auth_user
+            (username, password, is_active, is_staff, is_superuser, first_name, last_name, email, date_joined)
+        VALUES ('_pgtap_sync_' || k.caso || '_' || substring(md5(clock_timestamp()::text) from 1 for 8),
+                '!', true, false, false, '', '', '', now())
+        RETURNING id INTO v_au;
+        INSERT INTO _v VALUES (k.caso, v_au, dbops.fn_pgtap_crea_veste(v_au, k.sr, k.ruolo, NULL, true));
+    END LOOP;
 END
-$pgtap$;
+$vesti$;
 
--- Setup FORNITORE_PORTALE
-DO $pgtap$
-DECLARE
-    v_sr bigint; v_au int; v_id bigint;
+-- La sync partendo da una credenziale messa a p_prima: rende com'e' dopo.
+--   Lo stato finale e' il contratto; il valore di ritorno (true se ha scritto) lo prova il 3a.
+CREATE FUNCTION pg_temp.sync(p_caso text, p_prima boolean) RETURNS boolean LANGUAGE plpgsql AS $f$
+DECLARE v_au int := (SELECT au_id FROM _v WHERE caso = p_caso);
 BEGIN
-    SELECT f.soggetto_ruolo_id INTO v_sr
-      FROM anagrafiche.fornitori f
-      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = f.soggetto_ruolo_id
-      JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
-     WHERE s.attivo = true
-       AND NOT EXISTS (
-           SELECT 1 FROM anagrafiche.identita_digitali id
-            WHERE id.soggetto_ruolo_id = f.soggetto_ruolo_id
-              AND id.attivo = true
-       )
-     ORDER BY f.soggetto_ruolo_id
-     LIMIT 1;
+    UPDATE django.auth_user SET is_active = p_prima WHERE id = v_au;
+    PERFORM anagrafiche.fn_sync_auth_user_is_active(v_au);
+    RETURN (SELECT is_active FROM django.auth_user WHERE id = v_au);
+END $f$;
+CREATE FUNCTION pg_temp.veste(p_campi jsonb) RETURNS void LANGUAGE sql AS $f$
+    SELECT dbops.fn_pgtap_imposta_veste((SELECT veste_id FROM _v WHERE caso = 'CLI1'), p_campi)
+$f$;
 
-    IF v_sr IS NULL THEN RETURN; END IF;
+SELECT is(pg_temp.sync('CLI1', false), true,
+    '4. CLIENTE attiva + soggetto attivo -> auth_user.is_active=true');
 
-    INSERT INTO django.auth_user
-        (username, password, is_active, is_staff, is_superuser,
-         first_name, last_name, email, date_joined)
-    VALUES
-        ('_pgtap_sync_forn_' || substring(md5(clock_timestamp()::text) from 1 for 8),
-         '!', true, false, false, '', '', '', now())
-    RETURNING id INTO v_au;
+SELECT pg_temp.veste('{"attivo": false}');
+SELECT is(pg_temp.sync('CLI1', true), false,
+    '5. CLIENTE con identita.attivo=false -> auth_user.is_active=false');
 
-    v_id := dbops.fn_pgtap_crea_veste(v_au, v_sr, 'FORNITORE_PORTALE', NULL, true);
+-- Tutte e due le date nel passato: chk_identita_digitali_date vuole valido_dal <= valido_al.
+SELECT pg_temp.veste(jsonb_build_object('attivo', true, 'valido_dal', script.fn_data_operativa() - 2,
+                                        'valido_al', script.fn_data_operativa() - 1));
+SELECT is(pg_temp.sync('CLI1', true), false,
+    '6. CLIENTE fuori finestra temporale (valido_al ieri) -> auth_user.is_active=false');
+SELECT pg_temp.veste(jsonb_build_object('valido_dal', script.fn_data_operativa(), 'valido_al', NULL));
 
-    UPDATE _t_setup
-       SET case_forn_au = v_au, case_forn_sr = v_sr,
-           case_forn_id_id = v_id, case_forn_ready = true;
-END
-$pgtap$;
-
--- Setup della seconda veste CLIENTE (SR cliente diverso da quello del primo caso)
-DO $pgtap$
-DECLARE
-    v_sr bigint; v_au int; v_id bigint;
-    v_sr_cli bigint;
-BEGIN
-    SELECT case_cli_sr INTO v_sr_cli FROM _t_setup;
-
-    SELECT c.soggetto_ruolo_id INTO v_sr
-      FROM anagrafiche.clienti c
-      JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
-      JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
-     WHERE s.attivo = true
-       AND c.soggetto_ruolo_id <> COALESCE(v_sr_cli, 0::bigint)
-       AND NOT EXISTS (
-           SELECT 1 FROM anagrafiche.identita_digitali id
-            WHERE id.soggetto_ruolo_id = c.soggetto_ruolo_id
-              AND id.attivo = true
-       )
-     ORDER BY c.soggetto_ruolo_id
-     LIMIT 1;
-
-    IF v_sr IS NULL THEN RETURN; END IF;
-
-    INSERT INTO django.auth_user
-        (username, password, is_active, is_staff, is_superuser,
-         first_name, last_name, email, date_joined)
-    VALUES
-        ('_pgtap_sync_shop_' || substring(md5(clock_timestamp()::text) from 1 for 8),
-         '!', true, false, false, '', '', '', now())
-    RETURNING id INTO v_au;
-
-    v_id := dbops.fn_pgtap_crea_veste(v_au, v_sr, 'CLIENTE', NULL, true);
-
-    UPDATE _t_setup
-       SET case_shop_au = v_au, case_shop_sr = v_sr,
-           case_shop_id_id = v_id, case_shop_ready = true;
-END
-$pgtap$;
-
--- =========================================================
--- NOTA sulle asserzioni 4..10
--- =========================================================
--- Verifichiamo solo lo STATO FINALE di auth_user.is_active dopo la
--- chiamata a fn_sync_auth_user_is_active. Il valore di ritorno della
--- funzione (bool "ha modificato") e' un dettaglio implementativo che
--- dipende dallo stato precedente: se auth_user era gia' al valore
--- atteso, la funzione ritorna false (no-op legittimo). L'invariante
--- semantica che testiamo e' "post-sync, auth_user.is_active riflette
--- lo stato dell'identita".
-
--- =========================================================
--- 4) CLIENTE attiva + soggetto attivo -> auth_user.is_active=true
--- =========================================================
-UPDATE django.auth_user SET is_active = false
- WHERE id = (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready);
-
-SELECT anagrafiche.fn_sync_auth_user_is_active(
-    (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready)
-)
- WHERE (SELECT case_cli_ready FROM _t_setup);
-
-SELECT CASE
-    WHEN (SELECT case_cli_ready FROM _t_setup)
-    THEN ok(
-        (SELECT is_active FROM django.auth_user
-          WHERE id = (SELECT case_cli_au FROM _t_setup)) = true,
-        '4. CLIENTE attiva + soggetto attivo -> auth_user.is_active=true'
-    )
-    ELSE skip('Nessun cliente libero: test 4 skippato', 1)
-END;
-
--- =========================================================
--- 5) CLIENTE con identita attivo=false -> auth_user.is_active=false
--- =========================================================
-SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('attivo', false))
-  FROM anagrafiche.identita_digitali idg
- WHERE id = (SELECT case_cli_id_id FROM _t_setup WHERE case_cli_ready);
-
-SELECT anagrafiche.fn_sync_auth_user_is_active(
-    (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready)
-)
- WHERE (SELECT case_cli_ready FROM _t_setup);
-
-SELECT CASE
-    WHEN (SELECT case_cli_ready FROM _t_setup)
-    THEN ok(
-        (SELECT is_active FROM django.auth_user
-          WHERE id = (SELECT case_cli_au FROM _t_setup)) = false,
-        '5. CLIENTE con identita.attivo=false -> auth_user.is_active=false'
-    )
-    ELSE skip('Setup 4 non ready: test 5 skippato', 1)
-END;
-
--- =========================================================
--- 6) CLIENTE fuori finestra (valido_al < script.fn_data_operativa()) -> is_active=false
--- =========================================================
--- Sposto sia valido_dal sia valido_al nel passato per rispettare il
--- vincolo chk_identita_digitali_date (valido_dal <= valido_al).
-SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('attivo', true, 'valido_dal', script.fn_data_operativa() - INTERVAL '2 days', 'valido_al', script.fn_data_operativa() - INTERVAL '1 day'))
-  FROM anagrafiche.identita_digitali idg
- WHERE id = (SELECT case_cli_id_id FROM _t_setup WHERE case_cli_ready);
-
-UPDATE django.auth_user SET is_active = true
- WHERE id = (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready);
-
-SELECT anagrafiche.fn_sync_auth_user_is_active(
-    (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready)
-)
- WHERE (SELECT case_cli_ready FROM _t_setup);
-
-SELECT CASE
-    WHEN (SELECT case_cli_ready FROM _t_setup)
-    THEN ok(
-        (SELECT is_active FROM django.auth_user
-          WHERE id = (SELECT case_cli_au FROM _t_setup)) = false,
-        '6. CLIENTE fuori finestra temporale (valido_al ieri) -> auth_user.is_active=false'
-    )
-    ELSE skip('Setup non ready: test 6 skippato', 1)
-END;
-
--- Reset finestra per i test successivi (la veste CLIENTE torna aperta).
-SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('valido_dal', script.fn_data_operativa(), 'valido_al', NULL))
-  FROM anagrafiche.identita_digitali idg
- WHERE id = (SELECT case_cli_id_id FROM _t_setup WHERE case_cli_ready);
-
--- =========================================================
--- 7) FORNITORE_PORTALE attiva -> auth_user.is_active=true
--- =========================================================
-UPDATE django.auth_user SET is_active = false
- WHERE id = (SELECT case_forn_au FROM _t_setup WHERE case_forn_ready);
-
-SELECT anagrafiche.fn_sync_auth_user_is_active(
-    (SELECT case_forn_au FROM _t_setup WHERE case_forn_ready)
-)
- WHERE (SELECT case_forn_ready FROM _t_setup);
-
-SELECT CASE
-    WHEN (SELECT case_forn_ready FROM _t_setup)
-    THEN ok(
-        (SELECT is_active FROM django.auth_user
-          WHERE id = (SELECT case_forn_au FROM _t_setup)) = true,
-        '7. FORNITORE_PORTALE attiva -> auth_user.is_active=true'
-    )
-    ELSE skip('Nessun fornitore libero: test 7 skippato', 1)
-END;
-
--- =========================================================
--- 8) la seconda veste CLIENTE attiva -> auth_user.is_active=true
--- =========================================================
-UPDATE django.auth_user SET is_active = false
- WHERE id = (SELECT case_shop_au FROM _t_setup WHERE case_shop_ready);
-
-SELECT anagrafiche.fn_sync_auth_user_is_active(
-    (SELECT case_shop_au FROM _t_setup WHERE case_shop_ready)
-)
- WHERE (SELECT case_shop_ready FROM _t_setup);
-
-SELECT CASE
-    WHEN (SELECT case_shop_ready FROM _t_setup)
-    THEN ok(
-        (SELECT is_active FROM django.auth_user
-          WHERE id = (SELECT case_shop_au FROM _t_setup)) = true,
-        '8. la seconda veste CLIENTE attiva -> auth_user.is_active=true'
-    )
-    ELSE skip('Nessun secondo cliente libero: test 8 skippato', 1)
-END;
+SELECT is(pg_temp.sync('FORN', false), true,
+    '7. FORNITORE_PORTALE attiva -> auth_user.is_active=true');
+SELECT is(pg_temp.sync('CLI2', false), true,
+    '8. la seconda veste CLIENTE attiva -> auth_user.is_active=true');
 
 -- =========================================================
 -- 9) Cambio ruolo_applicativo a DISABILITATO -> rifiutato
 --    (rev 2026-10-02, R-DB-1): spegnere una veste e' attivo = false,
 --    il tipo resta. Il guard di coerenza parla prima del CHECK
---    chk_identita_digitali_ruolo_non_ritirato; il codice viaggia nel
---    canale CONSTRAINT_NAME dell'eccezione P0001.
+--    chk_identita_digitali_ruolo_non_ritirato.
 -- =========================================================
-
-SELECT CASE
-    WHEN (SELECT case_cli_ready FROM _t_setup)
-    THEN is(
-        dbops.fn_pgtap_codice_errore(format(
-            $$SELECT dbops.fn_pgtap_imposta_veste(%s, '{"ruolo_applicativo": "DISABILITATO"}'::jsonb)$$,
-            (SELECT case_cli_id_id FROM _t_setup))),
-        'E_RUOLO_APPLICATIVO_RITIRATO',
-        '9. ruolo_applicativo=DISABILITATO -> rifiutato (E_RUOLO_APPLICATIVO_RITIRATO)'
-    )
-    ELSE skip('Setup non ready: test 9 skippato', 1)
-END;
+SELECT is(
+    dbops.fn_pgtap_codice_errore($$SELECT pg_temp.veste('{"ruolo_applicativo": "DISABILITATO"}')$$),
+    'E_RUOLO_APPLICATIVO_RITIRATO',
+    '9. ruolo_applicativo=DISABILITATO -> rifiutato (E_RUOLO_APPLICATIVO_RITIRATO)');
 
 -- =========================================================
--- 10) Riattivazione: ruolo -> CLIENTE + attivo=true -> is_active=true
+-- 10) Riattivazione: spenta, la credenziale segue; riaccesa, torna
 -- =========================================================
-SELECT dbops.fn_pgtap_imposta_veste(idg.id, jsonb_build_object('ruolo_applicativo', 'CLIENTE'::config.ruolo_applicativo, 'attivo', true))
-  FROM anagrafiche.identita_digitali idg
- WHERE id = (SELECT case_cli_id_id FROM _t_setup WHERE case_cli_ready);
-
-UPDATE django.auth_user SET is_active = false
- WHERE id = (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready);
-
-SELECT anagrafiche.fn_sync_auth_user_is_active(
-    (SELECT case_cli_au FROM _t_setup WHERE case_cli_ready)
-)
- WHERE (SELECT case_cli_ready FROM _t_setup);
-
-SELECT CASE
-    WHEN (SELECT case_cli_ready FROM _t_setup)
-    THEN ok(
-        (SELECT is_active FROM django.auth_user
-          WHERE id = (SELECT case_cli_au FROM _t_setup)) = true,
-        '10. Riattivazione ruolo CLIENTE + attivo=true -> auth_user.is_active=true'
-    )
-    ELSE skip('Setup non ready: test 10 skippato', 1)
-END;
+SELECT pg_temp.veste('{"attivo": false}');
+CREATE TEMP TABLE _spenta AS SELECT pg_temp.sync('CLI1', true) AS accesa;
+SELECT pg_temp.veste('{"attivo": true}');
+SELECT is((SELECT accesa FROM _spenta)::text || ' -> ' || pg_temp.sync('CLI1', false)::text, 'false -> true',
+    '10. Veste spenta e poi riaccesa -> auth_user.is_active la segue');
 
 SELECT * FROM finish();
 ROLLBACK;

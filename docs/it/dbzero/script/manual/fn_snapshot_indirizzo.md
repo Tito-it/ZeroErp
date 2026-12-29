@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_snapshot_indirizzo`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -74,8 +74,8 @@ lettura.
 
 ### Test
 
-* `db/pgtap/vendite/test-indirizzi-documenti-simmetria-v1.sql` — l'id inesistente solleva, la forma su un indirizzo
-  reale, il ruolo di provenienza.
+* `db/pgtap/vendite/test-indirizzi-documenti-simmetria-v1.sql` — l'id inesistente solleva, il testo
+  dell'indirizzo di un cliente costruito, il ruolo di provenienza.
 * `db/pgtap/vendite/test-snapshot-indirizzi-fattura-v1.sql` — lo snapshot del layer ruolo dentro la catena della fattura.
 
 ---

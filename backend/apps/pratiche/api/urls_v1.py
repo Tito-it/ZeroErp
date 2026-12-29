@@ -36,6 +36,11 @@ from apps.pratiche.api.views_definizioni import (
     ApiStepPrerequisitiListaExportView,
     ApiStepPrerequisitiListaView,
 )
+from apps.pratiche.api.views_eventi_agenda import (
+    ApiEventiAgenda,
+    ApiEventoAgendaDetail,
+    ApiEventoAgendaSalta,
+)
 from apps.pratiche.api.views_richieste_amministratore import (
     ApiRichiestaAmministratoreChiudi,
     ApiRichiestaAmministratoreLetta,
@@ -81,6 +86,9 @@ from apps.pratiche.api.views import (
 urlpatterns = [
     # --- Agenda dell'operatore (home) ---
     path("agenda/", ApiAgenda.as_view(), name="pratiche-agenda"),
+    path("agenda/eventi/", ApiEventiAgenda.as_view(), name="pratiche-agenda-eventi-list"),
+    path("agenda/eventi/<uuid:evento_uid>/", ApiEventoAgendaDetail.as_view(), name="pratiche-agenda-eventi-detail"),
+    path("agenda/eventi/<uuid:evento_uid>/salta/", ApiEventoAgendaSalta.as_view(), name="pratiche-agenda-eventi-salta"),
     # --- Coda lavoro e competenze ---
     path("coda-lavoro/", ApiCodaLavoro.as_view(), name="pratiche-coda-lavoro"),
     path("operatori/", ApiOperatoriReparto.as_view(), name="pratiche-operatori-reparto"),

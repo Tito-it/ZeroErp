@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -164,7 +164,7 @@ di fatturazione, che raccoglie clienti diversi) `fn_get_emittente_fiscale_id` ri
 | Apre, corregge, accende o spegne una porta dell'emittente | sì | no |
 | Assegna un operatore a un emittente | sì | no |
 | Lavora dentro un emittente | in quello che sceglie, oppure in «Tutti gli emittenti» in sola lettura | sempre e solo nel suo |
-| Cambia l'emittente di lavoro | sì, dalla barra in alto | no: vede il nome del suo, come testo |
+| Cambia l'emittente di lavoro | sì, dalla barra in alto | no: vede il logo e il nome del suo |
 | Vede i dati | di tutti gli emittenti, o di quello scelto | del suo emittente; nessuno se non è assegnato |
 
 **Super admin** vuol dire avere attivo il profilo `SUPER_ADMIN` sull'identità operatore
@@ -302,7 +302,8 @@ gestore globale non tocca nessun cliente, e non si giudica.
 
 ### Le utilities che l'azienda gestisce
 
-Ogni azienda **gestisce** un elenco di utilities, e tratta solo quelle: una riga in
+Un'utility è un tipo di business ([che cosa vuol dire](/guide/tipo-di-business-utility)). Ogni azienda **gestisce**
+un elenco di utilities, e tratta solo quelle: una riga in
 [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) per
 utility. Un'azienda senza righe non ne gestisce nessuna. L'elenco lo scrive il super admin, e un'utility si può
 attivare solo se la matrice Utilities/Ruoli la ammette per il ruolo `EF`
@@ -527,7 +528,8 @@ Il super admin senza assegnazione **sceglie** l'emittente di lavoro.
 * **Al primo accesso** si apre la finestra «Seleziona l'emittente di lavoro», che non si chiude con ESC: si sceglie
   un'azienda e si preme «Inizia», oppure «Continua senza selezionare». Con un solo emittente la scelta è già
   proposta. Con nessun emittente la finestra non compare.
-* **Dopo**, la scelta sta nella barra in alto: «Tutti gli emittenti» in testa, poi le aziende attive. Cambiare chiede
+* **Dopo**, la scelta sta nella barra in alto: «Tutti gli emittenti» in testa, poi le aziende attive, ognuna col suo
+  logo se ce l'ha (è [l'immagine del suo soggetto](/guide/soggetti-e-ruoli-anagrafici)). Sul telefono si vede il solo logo. Cambiare chiede
   conferma, **chiude le schede aperte e ricarica la pagina**; la conferma dice quante schede hanno modifiche non
   salvate, che andrebbero perse.
 * La scelta è una **preferenza**, non un permesso

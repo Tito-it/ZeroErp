@@ -17,7 +17,7 @@ Residui (§7): fanno parte dello sviluppo delle utility (Tid, 2026-10-15); la ca
 > **Origine:** lo smoke `smoke-test-clienti.sh` del giro notturno (commit BE `b3e35f899`), il passo
 > lasciato rosso come «DOMANDA APERTA» (registro `backend/scripts/tests/baseline-smoke.tsv`). Tid,
 > 2026-10-13: **va impedito**. Registro: **D33** di
-> [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md).
+> [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md).
 
 ## 1. Il caso
 
@@ -428,4 +428,4 @@ Archiviato dal team DB dopo il giro BE (§6-bis, commit `8aaf95296`). I residui 
 brief loro: per decisione di Tid del 2026-10-15 fanno parte dello sviluppo delle utility, e lì si
 riprendono. La catena sul PDP resta in
 [brief-db-catena-istanze-pdp](brief-db-catena-istanze-pdp.md) (D18) col ramo delle
-fittizie. D33 chiusa in [migliorie-generali-da-test-valutazione](../../work-in-progress/migliorie-generali-da-test-valutazione.md) §7.
+fittizie. D33 chiusa in [migliorie-generali-da-test-valutazione](migliorie-generali-da-test-valutazione.md) §7.

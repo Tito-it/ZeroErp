@@ -14,6 +14,7 @@ import { useUtilityDefaultId } from '../../core/composables/useUtilityDefaultId'
 import { useAuthStore } from '../../stores/auth'
 import { DRAWER_WIDTH } from '../../core/constants'
 import { NAV_ICONS } from '../../core/navigation'
+import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import UtilityPerRuoloSelect from '../../core/components/UtilityPerRuoloSelect.vue'
 import TipologiaListinoSelect from './TipologiaListinoSelect.vue'
@@ -117,8 +118,10 @@ async function loadDetail() {
       attivo: data.attivo ?? true
     }
   } finally {
-    // nextTick non serve: il watch e' flush:'post' di default e vedra'
-    // entrambe le assegnazioni nello stesso batch con isLoadingDetail true.
+    // ⛔ Il flag si abbassa DOPO il giro dei watch: girano nel flush successivo,
+    //    e con il flag gia' basso quello su `utility_id` azzerava la tipologia
+    //    appena caricata (Salva spento finche' non la si risceglieva).
+    await nextTick()
     isLoadingDetail.value = false
   }
 }
@@ -177,6 +180,17 @@ watch(() => form.value.utility_id, (newVal, oldVal) => {
   form.value.tipologia_id = null
 })
 
+// Il tipo che il listino ha gia', per la tendina: resta suo anche se le Matrici
+// non lo ammettono piu'. Con un'altra utility nel form non vale piu'.
+const voceTipologia = computed(() => (
+  form.value.utility_id === detail.value?.utility_id
+    ? voceDalDettaglio(detail.value, {
+      valore: 'tipologia_id',
+      campi: { codice: 'tipologia_codice', descrizione: 'tipologia_descrizione' },
+    })
+    : null
+))
+
 // Scopo: in create l'emittente fiscale e' quello dell'operatore corrente
 // (refactor operatore-emittenti: relazione 1-a-1). Gli admin globali non hanno
 // un emittente personale e quindi non possono creare listini da questa UI.
@@ -197,10 +211,14 @@ const canSave = computed(() => {
 async function handleSave() {
   const f = form.value
   if (isEdit.value) {
-    const payload = {
-      descrizione: f.descrizione?.trim() || '',
-      utility_id: f.utility_id,
-      tipologia_id: f.tipologia_id,
+    const payload = { descrizione: f.descrizione?.trim() || '' }
+    // ⭐ Utility e tipo viaggiano solo se uno dei due cambia, e allora in coppia.
+    //    Il DB ricontrolla la coppia ogni volta che arriva, anche uguale: con il
+    //    tipo spento nelle Matrici, correggere la sola descrizione di un listino
+    //    che c'e' gia' sarebbe rifiutato (E_LISTINO_TIPOLOGIA_UTILITY).
+    if (f.utility_id !== detail.value?.utility_id || f.tipologia_id !== detail.value?.tipologia_id) {
+      payload.utility_id = f.utility_id
+      payload.tipologia_id = f.tipologia_id
     }
     // Col flag bloccato non lo si manda: non lo si puo' cambiare da qui.
     if (!attivoBloccato.value) payload.attivo = f.attivo
@@ -299,7 +317,7 @@ function chiudiDopoSalvataggio() {
             <div class="form-field">
               <label>{{ t('vendite.listini.field_tipologia') }} *</label>
               <TipologiaListinoSelect v-model="form.tipologia_id"
-                :utility-id="form.utility_id" />
+                :utility-id="form.utility_id" :voce-corrente="voceTipologia" />
             </div>
             <div class="form-field">
               <label>{{ t('vendite.listini.field_descrizione') }} *</label>

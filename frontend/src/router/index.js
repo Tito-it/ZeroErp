@@ -5,7 +5,7 @@ import { rottaApreScheda, useTabsStore } from '../stores/tabs'
 import { apriSchedaDellaRotta } from './aperturaScheda'
 import { creaNavigazioneDrawer } from './navigazioneDrawer'
 import { DOMAINS, findMenuItem, isMenuItemAllowed, resolveNavigationLabel, resolveTabIcon } from '../core/navigation'
-import { FE_NAMESPACE, STATUS_ICONS, resolveRuoloFeConfig } from '../core/constants'
+import { FE_NAMESPACE, RUOLO_APPLICATIVO, STATUS_ICONS, resolveRuoloFeConfig } from '../core/constants'
 import { MOTIVO_USCITA, sessioneDichiarataChiusa } from '../core/sessione'
 import { caricaMisurePagina } from '../core/misurePagina'
 import i18n from '../core/i18n'
@@ -151,6 +151,51 @@ const routes = [
     name: ROTTA_AVVIO_NON_RIUSCITO,
     component: () => import('../core/views/ErrorView.vue'),
     meta: { errorKey: 'avvio_non_riuscito', errorIcon: STATUS_ICONS.ERRORE }
+  },
+
+  // --- Area clienti: namespace portale (clienti/fornitori) ---
+  // Un layout suo, non `AppLayout` (D-FE-2 di brief-fe-negozio-interfaccia):
+  // niente sidebar ne' schede (`senzaSchede`, ereditato dai figli).
+  // Il namespace e' derivato dal path nel guard (`resolvePathNamespace`).
+  // ⭐ `vesti`: chi puo' aprire la pagina; assente = ogni veste dell'area. La
+  //    leggono il guard e la barra dell'area (`vociDellArea`), cosi' una voce a
+  //    video e' sempre una pagina che si apre.
+  {
+    path: '/portale',
+    component: () => import('../portale/components/AreaClientiLayout.vue'),
+    meta: { domain: 'portale', senzaSchede: true },
+    children: [
+      {
+        path: '',
+        name: 'portale-home',
+        component: () => import('../core/views/PlaceholderView.vue'),
+        meta: { domain: 'portale', menuKey: 'catalogo', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'ordini',
+        name: 'portale-ordini',
+        component: () => import('../core/views/PlaceholderView.vue'),
+        meta: { domain: 'portale', menuKey: 'ordini', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'carrello',
+        name: 'portale-carrello',
+        component: () => import('../core/views/PlaceholderView.vue'),
+        meta: { domain: 'portale', menuKey: 'carrello', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'profile',
+        name: 'portale-profile',
+        component: () => import('../portale/views/ProfileView.vue'),
+        meta: { domain: 'portale', menuKey: 'profile' }
+      },
+      {
+        path: ':pathMatch(.*)*',
+        name: 'portale-catchall',
+        component: () => import('../core/views/ErrorView.vue'),
+        meta: { domain: 'portale', errorKey: 'not_found', errorIcon: STATUS_ICONS.NON_TROVATO }
+      }
+    ]
   },
 
   // Rotte autenticate — con layout principale
@@ -687,33 +732,6 @@ const routes = [
       // --- Rotte placeholder per domini senza pagine dedicate ---
       ...domainPlaceholderRoutes(),
 
-      // --- Namespace portale (clienti/fornitori) — §8.5.6 + §8.6 ---
-      // Il namespace e' derivato dinamicamente dal path nel guard
-      // (`resolvePathNamespace`), quindi le rotte non devono
-      // ridichiararlo in meta — `domain`+`menuKey` bastano a PlaceholderView
-      // per risolvere la chiave i18n.
-      {
-        path: 'portale',
-        name: 'portale-home',
-        component: () => import('../core/views/PlaceholderView.vue'),
-        meta: { domain: 'portale', menuKey: 'home' }
-      },
-      // §8.6.3: profilo portale (anagrafica + stato accessi). Accessibile
-      // solo a vesti CLIENTE/FORNITORE_PORTALE
-      // via namespace guard router (§8.5.4).
-      {
-        path: 'portale/profile',
-        name: 'portale-profile',
-        component: () => import('../portale/views/ProfileView.vue'),
-        meta: { domain: 'portale', menuKey: 'profile' }
-      },
-      {
-        path: 'portale/:pathMatch(.*)*',
-        name: 'portale-catchall',
-        component: () => import('../core/views/PlaceholderView.vue'),
-        meta: { domain: 'portale', menuKey: 'home' }
-      },
-
       // --- Namespace shop — §8.5.6 stub ---
       // MVP arriva con PR-C. Per ora placeholder "Shop in arrivo".
       {
@@ -834,14 +852,23 @@ async function guardiaNavigazione(to, from) {
   // `portale` per CLIENTE/FORNITORE_PORTALE; `shop` dal 2026-12-04 non ha
   // vesti, D2 aperta).
   // Regole:
-  //   - rotte universali (cambio password, forbidden, 404) esentate;
+  //   - rotte universali (cambio password, forbidden, 404) esentate, tranne le
+  //     pagine d'errore dell'operatore per chi ha un'area sua;
   //   - veste senza namespace FE (API_CLIENT) → forbidden;
   //   - path in namespace diverso dalla veste → grace redirect alla home
   //     namespace (UX: utente portale che digita / → /portale, non 403).
   // La mappa ruolo→config e' in `constants.RUOLO_FE_NAMESPACE` — single
   // source di verita' condivisa con eventuali altri consumer UI.
-  if (!UNIVERSAL_ROUTE_NAMES.has(to.name)) {
-    const ruoloConfig = resolveRuoloFeConfig(auth.ruoloApplicativo)
+  const ruoloConfig = resolveRuoloFeConfig(auth.ruoloApplicativo)
+  const sottoAppLayout = to.matched.some((r) => r.components?.default === AppLayout)
+  if (UNIVERSAL_ROUTE_NAMES.has(to.name)) {
+    // Le pagine d'errore sotto `AppLayout` hanno la cornice dell'operatore: chi
+    // ha un'area sua (un cliente su un indirizzo inesistente) va alla sua casa.
+    // Una veste senza area (API_CLIENT) resta sulla pagina d'errore.
+    if (sottoAppLayout && ruoloConfig && ruoloConfig.namespace !== FE_NAMESPACE.ADMIN) {
+      return ruoloConfig.homePath
+    }
+  } else {
     if (!ruoloConfig) {
       return { name: 'forbidden' }
     }
@@ -850,6 +877,11 @@ async function guardiaNavigazione(to, from) {
       // Usa homeRouteName (se definito dalla config) per evitare redirect
       // loop su rotte child di AppLayout; altrimenti path string.
       if (ruoloConfig.homeRouteName) return { name: ruoloConfig.homeRouteName }
+      return ruoloConfig.homePath
+    }
+    // Una pagina dell'area che non e' di questa veste (il catalogo per un
+    // fornitore): alla sua casa, come per un namespace non suo.
+    if (to.meta.vesti && !to.meta.vesti.includes(auth.ruoloApplicativo)) {
       return ruoloConfig.homePath
     }
   }
@@ -862,8 +894,8 @@ async function guardiaNavigazione(to, from) {
   //    ⛔ Nessun ripiego se la chiamata fallisce (sarebbe una copia del
   //    catalogo): si apre la pagina d'errore, fuori dal layout.
   if (
-    to.matched.some((r) => r.components?.default === AppLayout) &&
-    resolveRuoloFeConfig(auth.ruoloApplicativo)?.namespace === FE_NAMESPACE.ADMIN
+    sottoAppLayout &&
+    ruoloConfig?.namespace === FE_NAMESPACE.ADMIN
   ) {
     try {
       await caricaMisurePagina()

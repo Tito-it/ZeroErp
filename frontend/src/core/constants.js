@@ -348,22 +348,29 @@ export const FE_NAMESPACE = {
 //   - quale namespace il ruolo puo' navigare (`namespace`)
 //   - dove ridirigere il ruolo se approda su un namespace estraneo
 //     (`homePath` + opzionale `homeRouteName` per evitare child-path
-//     non gia' risolti come route name).
+//     non gia' risolti come route name);
+//   - con quale tema parte chi non ne ha scelto uno (`scuroDiPartenza`):
+//     l'area clienti parte chiara (D-FE-3), l'operatore scuro.
 // Aggiungendo un ruolo qui, il guard del router lo supporta automaticamente
 // senza toccare la logica di navigazione.
 export const RUOLO_FE_NAMESPACE = {
   [RUOLO_APPLICATIVO.OPERATORE]: {
     namespace: FE_NAMESPACE.ADMIN,
     homePath: '/',
-    homeRouteName: 'home'
+    homeRouteName: 'home',
+    scuroDiPartenza: true
   },
   [RUOLO_APPLICATIVO.CLIENTE]: {
     namespace: FE_NAMESPACE.PORTALE,
-    homePath: '/portale'
+    homePath: '/portale',
+    scuroDiPartenza: false
   },
+  // Il fornitore non compra: `/portale` e' il catalogo, e la sua casa e' il
+  // profilo finche' non ha pagine sue.
   [RUOLO_APPLICATIVO.FORNITORE_PORTALE]: {
     namespace: FE_NAMESPACE.PORTALE,
-    homePath: '/portale'
+    homePath: '/portale/profile',
+    scuroDiPartenza: false
   }
   // ⏸️ Nessuna veste naviga il namespace SHOP dal 2026-12-04 (SHOP_CUSTOMER
   //    ritirata, D2 aperta).
@@ -451,6 +458,12 @@ export const FASCIA_AGENDA = Object.freeze({
   SENZA_DATA: 'SENZA_DATA',
   DA_PRENDERE: 'DA_PRENDERE',
 })
+
+// Gli eventi dell'agenda (`pratiche.eventi_agenda`): chi li vede, ogni quanto si
+// ripetono, a che cosa si collegano. Vocabolari chiusi (`CHECK` del database).
+export const VISIBILITA_EVENTO = Object.freeze({ PERSONALE: 'PERSONALE', REPARTO: 'REPARTO' })
+export const RIPETI_EVENTO = Object.freeze({ GIORNO: 'GIORNO', SETTIMANA: 'SETTIMANA', MESE: 'MESE', ANNO: 'ANNO' })
+export const COLLEGATO_EVENTO = Object.freeze({ CLIENTE: 'CLIENTE', PRATICA: 'PRATICA' })
 
 // Stato edizione workflow versionata (pratiche.workflow_definizioni.stato).
 export const STATO_DEFINIZIONE = {
@@ -852,6 +865,9 @@ export const MANAGE_ICONS = {
   // Allegare file a un documento / evento «allegato aggiunto» / file caricato
   // in attesa.
   ALLEGATI: 'pi pi-paperclip',
+  // Caricare un file che diventa il dato stesso (l'immagine di un soggetto), non
+  // un allegato di qualcosa.
+  CARICA_FILE: 'pi pi-upload',
   // Direzione di un collegamento nella lineage (← origine, → destinazione).
   // ⛔ Non `BACK` (`pi-arrow-left`, torna indietro). Il ramo inverso e'
   // `CORREZIONE`.
@@ -908,6 +924,8 @@ export const MANAGE_ICONS = {
   RIPORTA: 'pi pi-calendar-plus',
   // L'agenda dell'operatore, in home.
   AGENDA: 'pi pi-calendar',
+  // Togliere una data da un evento che si ripete: la serie resta.
+  SALTA_DATA: 'pi pi-calendar-minus',
   // La scheda «fondi da decidere» del tool di fatturazione: denaro in attesa
   // di destinazione. ⛔ Non `pi-wallet` (Distinte, conti bancari).
   FONDI: 'pi pi-euro',
@@ -1241,6 +1259,8 @@ export const TAB_ENTITIES = {
   PRATICA: 'pratica',
   PREVENTIVO: 'preventivo',
   PROFILO_REPARTO: 'profilo-reparto',
+  // Producer = il form e i gesti di un evento; consumer = pannello e calendario.
+  EVENTO_AGENDA: 'evento_agenda',
   PROMO_ARTICOLI: 'promo_articoli',
   PROVINCIA: 'provincia',
   // T13 (2026-11-30): producer = i verbi dello store `psp`; consumer = la lista.
@@ -1261,6 +1281,9 @@ export const TAB_ENTITIES = {
   UI_PRESET: 'ui_preset',
   UOM_TIPI: 'uom_tipi',
   UNITA_MISURA: 'unita_misura',
+  // Producer = la scheda «Utility/Tipi di listino» delle Matrici; consumer = la
+  // tendina del tipo nel drawer del listino (`TipologiaListinoSelect`).
+  UTILITIES_TIPI_LISTINO: 'utilities_tipi_listino',
   UTILITIES_TIPI_RUOLO: 'utilities_tipi_ruolo',
   // T13 (2026-11-30): producer = i verbi dello store `vettori`; consumer = la lista.
   VETTORE: 'vettore',
