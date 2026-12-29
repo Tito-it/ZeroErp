@@ -1,6 +1,6 @@
 # Guida — Configurare il sistema senza perdere le modifiche agli aggiornamenti
 
-> **Ultimo aggiornamento**: 23 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: chi configura il sistema per un'azienda (amministratori, consulenti di avvio),
 > analisti funzionali, chi assiste gli operatori; sviluppatori che vogliono il quadro prima del
@@ -46,6 +46,14 @@ Non tutti i dati che il programma installa si comportano allo stesso modo.
 | **Dati dell'azienda** | clienti, fornitori, utenti, documenti | l'azienda | il programma non li crea e non li tocca |
 
 Questa guida parla del secondo tipo, la **configurazione proposta**.
+
+⭐ **Le righe del programma e quelle dell'azienda non si pestano i piedi.** Molte tabelle di
+configurazione contengono sia righe installate dal programma sia righe aggiunte dall'azienda (una
+causale, un'unità di misura, una categoria di clienti). Ogni riga ha un numero interno, e i due
+gruppi lo prendono da intervalli separati: i numeri bassi sono del programma, quelli da 100.000
+in su dell'azienda (da 10.000 nelle poche tabelle che ne hanno pochi a disposizione). Così una
+riga che il programma aggiunge con un aggiornamento non finisce mai sopra una riga creata
+dall'azienda. Per questo una riga nuova creata dall'azienda ha un numero alto: è voluto.
 
 ---
 
@@ -204,6 +212,12 @@ runner e porta di manutenzione sono descritti in [Automazione DB §4.9](/guide/a
 Le tre specie di seed, il criterio per scegliere la forma di una tabella (per riga, per colonna,
 solo inserimento, figlia) e il divieto di ritoccare il CSV nello stesso rilascio in cui la tabella
 entra nel registro stanno in [linee-guida SQL §11.7](/linee-guida-sql).
+
+I numeri riservati (§1): le tabelle che il programma installa scrivendo il numero della riga
+sono elencate in [dbops.seed_tabelle_per_id](/dbzero/dbops/tabelle/seed_tabelle_per_id); la soglia
+di ciascuna la dice
+[dbops.fn_tabelle_id_riservato](/dbzero/dbops/funzioni/fn_tabelle_id_riservato). La regola per
+chi aggiunge un seed è in [linee-guida SQL §11.2](/linee-guida-sql).
 
 Le pagine di amministrazione leggono «proposta dal programma» e «campi del programma» da
 [dbops.fn_seed_superficie](/dbzero/dbops/funzioni/fn_seed_superficie): l'elenco dei campi non si

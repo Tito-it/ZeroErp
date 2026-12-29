@@ -1,0 +1,115 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE SEQUENZE DELLE TABELLE SEMINATE PER ID PARTONO DALLA SOGLIA DELL'INSTALLAZIONE
+#   Brief: brief-db-seed-per-id-e-righe-nate-dal-pannello §5-bis e §5-ter (P-3, P-6; Q-1 e
+#   Q-2-bis di Tid, 2026-12-29).
+#
+# -- PERCHE' ------------------------------------------------------------------
+#   Vedi 20_code/dbops/20261228-19: una riga creata dall'installazione prendeva il
+#   primo numero libero, lo stesso che il CSV del programma avrebbe usato per la
+#   sua prossima riga. Qui le sequenze del perimetro passano alla soglia: la
+#   riga dell'installazione nasce da li' in su, e il CSV resta sotto
+#   (scripts/guardrail_forme_changeset.py, regola csv-id-sopra-soglia).
+#
+# -- CHE COSA FA -----------------------------------------------------------------
+#   Per ogni tabella di dbops.fn_tabelle_id_riservato() porta la sequenza
+#   dell'id a «soglia - 1 gia' distribuito», cosi' il prossimo numero e' la
+#   soglia. Solo in avanti: una sequenza che e' gia' oltre non si tocca. Una
+#   tabella vuota si sposta lo stesso (la prima riga dell'installazione deve
+#   nascere alla soglia), a differenza del riallineamento.
+#   Una tabella del perimetro senza sequenza si salta: il suo id non ha un
+#   generatore, nessuna riga nasce senza l'id scritto e non c'e' niente da
+#   riservare. Dove invece il pannello accetta righe nuove e' un difetto, e lo
+#   segnala il pgTAP dbops/test-id-riservato-seed-per-id-v1.
+#
+# -- QUANDO GIRA -----------------------------------------------------------------
+#   runAlways in 90_end, DOPO 20260818-72 (il riallineamento a MAX(id), che
+#   viene prima per nome): a quel punto ogni sequenza e' almeno al massimo
+#   presente, e questo passo la alza alla soglia se e' sotto. A ogni migrate,
+#   quindi vale da zero, sul database di sviluppo e per una tabella iscritta al
+#   registro dopo. Idempotente; nessun `dbms:` (linee-guida-sql §11.1).
+#   ⚠️ Fra il mirror che iscrive una tabella (80_data) e questo passo, nello
+#   stesso migrate, nessuna installazione scrive: l'applicazione gira dopo.
+#   ⚠️ Anche una riga che la MIGRAZIONE inserisce senza id (un INSERT in un
+#   changeSet) da qui in avanti nasce sopra la soglia: e' voluto, i numeri
+#   sotto sono solo degli id scritti nei CSV.
+#
+# -- LE RIGHE GIA' NATE SOTTO SOGLIA (P-6) ---------------------------------------
+#   Restano dove sono, e non e' una dimenticanza: il progetto non e' in
+#   produzione, e sul database di sviluppo le righe create a mano sotto la
+#   soglia non si rinumerano (decine di FK le citano). Da qui in avanti la riga
+#   dell'installazione nasce sopra.
+#
+# -- ROLLBACK --------------------------------------------------------------------
+#   Vuoto: una sequenza non si riporta indietro (i numeri distribuiti nel
+#   frattempo sarebbero ridati).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261228-16-riserva-id-al-programma-seed-per-id-mctit.yaml
+
+  - changeSet:
+      id: 20261228-16-riserva-id-al-programma-seed-per-id
+      author: mctit
+      runAlways: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Porta la sequenza dell'id di ogni tabella seminata con l'id nel CSV alla soglia
+        dell'installazione (dbops.fn_tabelle_id_riservato), solo in avanti. I numeri sotto la
+        soglia restano agli id espliciti dei CSV di seed.
+      changes:
+        - sql:
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $riserva$
+              DECLARE
+                  r          record;
+                  -- Tipi nudi DICHIARATI: lo stato di una sequenza e contatori.
+                  v_last     bigint;
+                  v_called   boolean;
+                  v_erogato  bigint;   -- il piu' alto id gia' distribuito
+                  v_viste    integer := 0;
+                  v_spostate integer := 0;
+                  v_senza    integer := 0;
+              BEGIN
+                  FOR r IN
+                      SELECT t.schema_tabella, t.nome_tabella, t.sequenza, t.primo_id_installazione
+                        FROM dbops.fn_tabelle_id_riservato() t
+                  LOOP
+                      v_viste := v_viste + 1;
+
+                      -- Nessun generatore: nessuna riga nasce senza l'id scritto.
+                      IF r.sequenza IS NULL THEN
+                          v_senza := v_senza + 1;
+                          CONTINUE;
+                      END IF;
+
+                      EXECUTE format('SELECT last_value, is_called FROM %s', r.sequenza)
+                         INTO v_last, v_called;
+
+                      -- Una sequenza mai chiamata ha in last_value il PROSSIMO
+                      -- numero, non l'ultimo distribuito (come in 20260818-72).
+                      v_erogato := CASE WHEN v_called THEN v_last ELSE v_last - 1 END;
+
+                      IF v_erogato < r.primo_id_installazione - 1 THEN
+                          PERFORM setval(r.sequenza, r.primo_id_installazione - 1, true);
+                          v_spostate := v_spostate + 1;
+                          RAISE NOTICE 'Id riservato %.% -> % : distribuito % -> prossimo %',
+                                       r.schema_tabella, r.nome_tabella, r.sequenza,
+                                       v_erogato, r.primo_id_installazione;
+                      END IF;
+                  END LOOP;
+
+                  RAISE NOTICE 'Id riservato: % tabelle esaminate, % sequenze portate alla soglia, % senza generatore dell''id.',
+                               v_viste, v_spostate, v_senza;
+              END
+              $riserva$;

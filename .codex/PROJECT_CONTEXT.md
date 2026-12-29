@@ -275,6 +275,9 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
   (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
   avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Non iniziato: decisioni prese, aspetta il via di Tid.
+- 📝 **Una riga aggiunta dal pannello non deve essere riscritta da un aggiornamento** [DB]
+  (`work-in-progress/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`, 2026-12-29): su sedici tabelle del pannello il seed
+  cerca la riga per `id`, e può riscrivere senza errore una riga creata dall'azienda (classe A). Deciso (Tid): numeri riservati al programma (sotto 100.000) per **ogni tabella il cui CSV di seed porta l'`id`**, elencate nel registro `dbops.seed_tabelle_per_id`. Giro DB, changeSet `20261228-15` … `-19`, applicato, pgTAP verdi e committato il 2026-12-29. Resta R-1, la domanda al team BE/FE sui codici e gli `id` fissi (§5-bis), che non blocca.
 - 📝 **Le viste nominate delle liste, poi la condivisione** (`work-in-progress/sviluppo-personalizzazioni-liste_def.md`): una
   vista ricorda anche i filtri, solo per le liste (Tid, 2026-12-29). Sviluppo futuro, non iniziato: aspetta che Tid lo riapra.
 - **PrimeVue** (`work-in-progress/piano-migrazione-primevue-5.md`): si resta sulla 4.5.5 per la licenza (§1-bis, da

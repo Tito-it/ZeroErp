@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 28 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -2546,6 +2546,35 @@ ritirati quel giorno. Non è più una via.
   `90_end` arriverebbe tardi. ⚠️ La passata non copre una prova composta in
   `ROLLBACK`, che non arriva a `90_end`: lì l'SQL della passata va messo dopo
   l'upsert simulato.
+* ⛔ **Dove il CSV scrive l'`id`, i numeri bassi sono del programma e quelli alti
+  dell'installazione.** Senza questa divisione una riga creata dall'installazione
+  prende il primo numero libero, lo stesso che il CSV userà per la sua prossima
+  riga: al migrate successivo il mirror, chiavato sull'`id`, la riscrive con i
+  valori del programma (o si ferma, dove il `codice_interno` ha il lucchetto). La
+  soglia è **100.000**, **10.000** dove l'`id` è `smallint`: sotto stanno gli
+  `id` dei CSV, da lì in su quelli che distribuisce la sequenza. Tre pezzi la
+  tengono:
+    * il registro `dbops.seed_tabelle_per_id`
+      (`80_data/sql/dbops/seed_tabelle_per_id.csv`): una riga per tabella il cui
+      CSV porta l'`id`. Il perimetro è la **causa** (il programma sceglie
+      l'`id`), non un effetto (la tabella è nel pannello, l'applicazione ha
+      `INSERT`): vale anche per la tabella che oggi nessuno scrive;
+    * `dbops.fn_tabelle_id_riservato()`, che per ogni tabella iscritta rende la
+      sequenza e la soglia, e una passata `runAlways` di `90_end` che porta le
+      sequenze alla soglia a ogni migrate, senza mai arretrare;
+    * `scripts/guardrail_forme_changeset.py`: la regola `seed-id-non-iscritto`
+      rifiuta un caricamento con l'`id` su una tabella non iscritta, la regola
+      `csv-id-sopra-soglia` un `id` del CSV dalla soglia in su.
+
+  Chi aggiunge un seed con l'`id` su una tabella nuova **aggiunge la riga al
+  registro** nello stesso giro. Una tabella nuova che non ha una ragione per
+  portare l'`id` nel CSV non lo porta: la chiave consigliata resta quella
+  naturale, e allora niente di tutto questo la riguarda. ⚠️ Anche una riga che la
+  migrazione inserisce con un `INSERT` senza `id` nasce sopra la soglia: un
+  changeSet che ha bisogno di un numero del programma lo scrive. ⚠️ Una tabella
+  il cui `id` non ha un generatore (né identity né serial) non ha niente da
+  riservare: lì nessuna riga nasce senza l'`id` scritto. Presidio:
+  `db/pgtap/dbops/test-id-riservato-seed-per-id-v1.sql`.
 * **Un `id` scritto a mano nel CSV è un numero condiviso.** Nei CSV chiavati
   sull'`id` (le liste di `ui`) due lavori aperti insieme che appendono righe
   prendono gli stessi numeri: il conflitto arriva in git, o come chiave duplicata

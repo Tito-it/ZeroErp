@@ -1,0 +1,129 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# QUALI TABELLE HANNO L'ID DIVISO FRA PROGRAMMA E INSTALLAZIONE, E DA CHE NUMERO
+#   Brief: brief-db-seed-per-id-e-righe-nate-dal-pannello §5-bis e §5-ter (P-1; Q-1, Q-2-bis,
+#   D-1, D-2 di Tid, 2026-12-29).
+#
+# -- PERCHE' ------------------------------------------------------------------
+#   Il programma semina molte tabelle da un CSV con l'id scritto, e in quelle
+#   stesse tabelle l'installazione puo' aggiungere righe (dal pannello di
+#   configurazione, da un verbo, da un drawer). La riga dell'installazione
+#   prendeva il primo numero libero, e una riga nuova del CSV con lo stesso
+#   numero la riscriveva al migrate successivo: senza errore dove il
+#   codice_interno non e' fermo, con un migrate fermo dove lo e'. Programma e
+#   installazione prendevano i numeri dalla stessa fila.
+#   La regola: i numeri sotto la soglia sono del programma, da li' in su
+#   dell'installazione.
+#
+# -- CHE COSA FA -----------------------------------------------------------------
+#   Una funzione sola dice il perimetro e la soglia. Il perimetro e' il registro
+#   dbops.seed_tabelle_per_id (00_schema, 20261228-17): le tabelle il cui CSV
+#   porta l'id. E' la causa, non un effetto: non conta chi oggi scrive la
+#   tabella ne' da dove.
+#   La leggono il passo di 90_end che porta le sequenze alla soglia
+#   (20261228-16) e il pgTAP dbops/test-id-riservato-seed-per-id-v1.
+#   La soglia: 100.000; 10.000 dove l'id e' smallint (massimo 32.767).
+#   ⚠️ La stessa coppia di numeri sta in scripts/guardrail_forme_changeset.py
+#   (regola csv-id-sopra-soglia), che non ha un database da interrogare: chi
+#   cambia una soglia qui la cambia anche li'.
+#
+# -- LA FORMA --------------------------------------------------------------------
+#   plpgsql, STABLE, INVOKER: legge il catalogo e un registro di dbops che
+#   l'applicazione legge. Una tabella iscritta che non esiste (ritirata) o il
+#   cui id non e' intero non esce.
+#   sequenza NULL = l'id non ha un generatore (ne' identity ne' serial): in
+#   quella tabella nessuna riga nasce senza l'id scritto, quindi non c'e' niente
+#   da riservare. E' uno stato legittimo per un registro che scrive solo la
+#   migrazione; e' un difetto dove il pannello accetta righe nuove, e li' lo
+#   segnala il pgTAP.
+#   Ha un numero piu' alto del registro (-17) perche' il %TYPE della firma si
+#   risolve all'apply, e 00_schema e 20_code girano mescolati per numero
+#   (linee-guida-sql §11.14).
+#   Rollback: DROP della funzione (nasce qui).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/dbops/20261228-19-create-fn-tabelle-id-riservato-mctit.yaml
+
+  - changeSet:
+      id: 20261228-19-create-fn-tabelle-id-riservato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        dbops.fn_tabelle_id_riservato: le tabelle che il programma semina con l'id scritto nel CSV
+        (dbops.seed_tabelle_per_id), con la sequenza dell'id e il primo numero dell'installazione.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION dbops.fn_tabelle_id_riservato()
+              RETURNS TABLE (
+                  schema_tabella          dbops.seed_tabelle_per_id.schema_name%TYPE,
+                  nome_tabella            dbops.seed_tabelle_per_id.table_name%TYPE,
+                  -- ⚠️ `text` esplicito: il nome qualificato della sequenza come lo rende pg_get_serial_sequence, nessuna colonna di cui sia il riflesso.
+                  sequenza                text,
+                  -- ⚠️ `bigint` esplicito: una soglia della regola, la stessa forma per id smallint, integer e bigint.
+                  primo_id_installazione  bigint
+              )
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+              -- Scopo: il perimetro della regola «i numeri bassi dell'id sono del
+              --   programma, quelli alti dell'installazione», e la soglia di ogni
+              --   tabella.
+              -- Perimetro: le tabelle di dbops.seed_tabelle_per_id che esistono e
+              --   hanno una colonna id intera.
+              -- sequenza NULL: l'id non ha un generatore (ne' identity ne' serial),
+              --   quindi nessuna riga nasce senza l'id scritto.
+              DECLARE
+                  -- Il primo numero dell'installazione; sotto e' del programma.
+                  c_primo_id         CONSTANT bigint := 100000;
+                  -- Dove l'id e' smallint il massimo e' 32.767.
+                  c_primo_id_piccolo CONSTANT bigint := 10000;
+              BEGIN
+                  RETURN QUERY
+                  SELECT r.schema_name,
+                         r.table_name,
+                         pg_catalog.pg_get_serial_sequence(
+                             pg_catalog.format('%I.%I', r.schema_name, r.table_name), 'id'),
+                         CASE WHEN a.atttypid = 'pg_catalog.int2'::pg_catalog.regtype
+                              THEN c_primo_id_piccolo
+                              ELSE c_primo_id
+                         END
+                    FROM dbops.seed_tabelle_per_id r
+                    JOIN pg_catalog.pg_namespace n
+                      ON n.nspname = r.schema_name
+                    JOIN pg_catalog.pg_class c
+                      ON c.relnamespace = n.oid
+                     AND c.relname = r.table_name
+                     AND c.relkind IN ('r', 'p')
+                    JOIN pg_catalog.pg_attribute a
+                      ON a.attrelid = c.oid
+                     AND a.attname = 'id'
+                     AND a.attnum > 0
+                     AND NOT a.attisdropped
+                   WHERE a.atttypid IN ('pg_catalog.int2'::pg_catalog.regtype,
+                                        'pg_catalog.int4'::pg_catalog.regtype,
+                                        'pg_catalog.int8'::pg_catalog.regtype)
+                   ORDER BY r.schema_name, r.table_name;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION dbops.fn_tabelle_id_riservato() IS
+                  'Le tabelle in cui l''id e'' diviso fra programma e installazione: quelle iscritte a dbops.seed_tabelle_per_id (il loro CSV di seed porta l''id), che esistono e hanno una colonna id intera. Per ognuna: schema, nome, la sequenza dell''id (nome qualificato; NULL se l''id non ha un generatore, cioe'' nessuna riga nasce senza l''id scritto e non c''e'' niente da riservare) e primo_id_installazione, il primo numero che una riga creata dall''installazione puo'' prendere: 100000, oppure 10000 dove l''id e'' smallint. Sotto quella soglia i numeri sono del programma, cioe'' degli id dei CSV di seed; da li'' in su dell''installazione, che li prende dalla sequenza. Cosi'' una riga nuova del seed non arriva mai sull''id di una riga creata dall''installazione. Le sequenze le porta alla soglia un passo di fine migrazione, a ogni migrate e senza mai arretrare; il presidio e'' db/pgtap/dbops/test-id-riservato-seed-per-id-v1.sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS dbops.fn_tabelle_id_riservato();
