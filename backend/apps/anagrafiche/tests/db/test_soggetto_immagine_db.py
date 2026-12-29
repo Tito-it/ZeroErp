@@ -139,7 +139,7 @@ class SoggettoImmagineDbTests(unittest.TestCase):
             else fabbrica("/x/", **intestazioni)
         )
         force_authenticate(richiesta, user=self.utente)
-        punto = transaction.savepoint()
+        punto = transaction.savepoint_create()
         try:
             risposta = view.as_view()(richiesta, **kwargs)
         except Exception as exc:  # in linea lo traduce `ApiExceptionMiddleware`
