@@ -441,8 +441,10 @@
       "agenda": "Agenda"
     },
     "portale": {
-      "home": "Home",
-      "profile": "My profile"
+      "catalogo": "Catalogue",
+      "ordini": "Orders",
+      "carrello": "Cart",
+      "profile": "Profile"
     },
     "shop": {
       "home": "Home",
@@ -835,12 +837,22 @@
     "wip_title": "Under construction",
     "wip_message": "Features are currently being developed.",
     "coming_soon": "Coming soon",
-    "portale_home": {
-      "title": "Customer/Supplier portal",
+    "portale_catalogo": {
+      "title": "Catalogue",
       "features": [
-        "The self-service portal is coming with the next release.",
-        "You will be able to view invoices, due dates and orders from your private area.",
-        "In the meantime, contact your sales representative for any information."
+        "The items on sale, at your prices."
+      ]
+    },
+    "portale_ordini": {
+      "title": "My orders",
+      "features": [
+        "The list of your orders and their details."
+      ]
+    },
+    "portale_carrello": {
+      "title": "Cart",
+      "features": [
+        "The items you chose, the delivery address and the order confirmation."
       ]
     },
     "shop_home": {
@@ -893,6 +905,12 @@
     }
   },
   "portale": {
+    "area": {
+      "navigazione": "Customer area navigation",
+      "ordini_per": "Ordering for",
+      "accesso_per": "Signed in for",
+      "cambia_soggetto": "{nome}: change subject"
+    },
     "accesso_portale_title": "Portal access",
     "accesso_portale_help": "Send the client/supplier a portal account activation link via email. The recipient will set their own password on first access.",
     "email_destinatario": "Recipient email",

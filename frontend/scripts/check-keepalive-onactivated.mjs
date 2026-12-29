@@ -22,7 +22,8 @@
 //
 //    1) CHI STA SOTTO KEEPALIVE si legge da `router/index.js`: le rotte FIGLIE
 //       di `AppLayout`. Quelle di primo livello (login, attivazioni, reset
-//       password) non ci stanno, e per loro `onActivated` non scatterebbe mai.
+//       password) e quelle dell'area clienti, che ha un layout suo, non ci
+//       stanno, e per loro `onActivated` non scatterebbe mai.
 //
 //    2) CHI E' GIA' COPERTO si legge dai COMPOSABLE. `useSearchTable` ha un
 //       `onActivated` che salta la prima attivazione (per non raddoppiare il
@@ -99,16 +100,21 @@ for (let cambiato = true; cambiato; ) {
 
 // ── 2. Quali view stanno sotto KeepAlive ─────────────────────────────────────
 const router = readFileSync(ROUTER, 'utf8')
-const children = [...router.matchAll(/\bchildren:\s*\[/g)]
-if (children.length !== 1) {
+// ⭐ Dal 2026-12-29 i layout sono due: `AppLayout` (KeepAlive) e quello dell'area
+//    clienti (nessun KeepAlive, le pagine si rimontano). Il taglio e' il blocco
+//    di `AppLayout`, riconosciuto dal nome, che deve restare l'ULTIMO: cio' che
+//    sta prima e' fuori da KeepAlive, cio' che sta dopo e' sotto.
+const blocchi = [...router.matchAll(/\bchildren:\s*\[/g)]
+const diAppLayout = [...router.matchAll(/component:\s*AppLayout,\s*children:\s*\[/g)]
+if (diAppLayout.length !== 1 || diAppLayout[0].index < (blocchi.at(-2)?.index ?? -1)) {
   console.error(
-    `[ko] router/index.js ha ${children.length} blocchi \`children:\`: questo guard ne assume UNO\n` +
-    '     (quello di AppLayout) per dividere le rotte sotto KeepAlive da quelle di primo\n' +
-    '     livello. Va aggiornato il criterio, non disattivato il controllo.',
+    `[ko] router/index.js: il blocco \`children:\` di AppLayout dev'essere uno e l'ultimo\n` +
+    `     (trovati: ${diAppLayout.length}, su ${blocchi.length} blocchi): e' cio' che divide le rotte sotto\n` +
+    '     KeepAlive dalle altre. Va aggiornato il criterio, non disattivato il controllo.',
   )
   process.exit(2)
 }
-const taglio = children[0].index
+const taglio = diAppLayout[0].index
 
 // ⚠️ Si accettano `../` e l'alias `@/`: oggi il router usa solo la prima forma,
 //    ma un guard che conosce una sola convenzione diventa cieco il giorno in cui

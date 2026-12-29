@@ -15,6 +15,7 @@
 //   2) il clic su un soggetto → scegliVeste con la sfida e la veste, poi dentro
 //   3) una sfida scaduta alla scelta → torna alla password, col messaggio
 //   4) il codice con più vesti → l'elenco dopo il codice
+//   5) scelta in corso → «torna al login» è spento
 //   5) senza porta → nome utente, canale ADMIN, nessun link di cambio
 //   6) porta con un percorso → email, canale PORTALE, nessun link di cambio,
 //      anche se l'ultimo login del browser era ADMIN
@@ -102,6 +103,17 @@ describe('login «per chi» (B5)', () => {
     expect(w.find('input[type="password"]').exists()).toBe(true)
     expect(w.find('.login-error').text()).toBe('auth.secondo_fattore.sfida_scaduta')
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it('5) mentre si entra non si torna alla password', async () => {
+    auth.login.mockResolvedValue({ secondoPasso: false, sceltaVeste: true, sfida: 'scelta-1', vesti: VESTI })
+    auth.scegliVeste.mockReturnValue(new Promise(() => {}))
+    const w = montaVista()
+    await entraConLaPassword(w)
+    const annulla = w.findAll('button').find((b) => b.text() === 'auth.back_to_login')
+    expect(annulla.element.disabled).toBe(false)
+    await soggetti(w)[0].trigger('click')
+    expect(annulla.element.disabled).toBe(true)
   })
 
   it('4) il codice con più vesti → l\'elenco dopo il codice', async () => {

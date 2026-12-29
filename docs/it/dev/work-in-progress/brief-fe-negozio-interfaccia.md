@@ -1,23 +1,24 @@
 # Brief FE — L'interfaccia del negozio dell'area clienti
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-28
+## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
 **Riparte: dal piano di sviluppo, [brief-negozio-area-clienti](brief-negozio-area-clienti.md).** L'ordine del lavoro, il contratto col DB e chi riparte stanno di
 là. Questo brief tiene l'interfaccia: principi, navigazione, schermi, decisioni D-FE-1 … D-FE-6, approvate con la bozza
-a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il DB.
+a video (Tid, 2026-12-27). La base (fase 1) è costruita (2026-12-29), tranne la prova
+su un telefono.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | ✅ | Le decisioni D-FE-1 … D-FE-6, prese come proposte (Tid, 2026-12-27) | §6 | — |
 | 2 | ✅ | Il riscontro della sessione DB sulle cinque richieste (2026-12-27) | §5.1 | — |
-| 3 | team BE/FE | Fase 1: la base dell'area clienti (layout, navigazione, token) | §4 | il via di Tid |
+| 3 | Tid | Fase 1, costruita e rivista (`/verifica`) il 2026-12-29: la prova del vetro su un telefono economico (D-FE-6) | §4 | — |
 | 4 | team BE/FE | Fase 2: il catalogo e la scheda articolo | §4 | 3; il giro DB 1 |
 | 5 | team BE/FE | Fase 3: il carrello e la conferma | §4 | 3; il giro DB 1 |
 | 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 3; il giro DB 1. La scelta del documento: D-M6 |
 | 7 | chi chiude | Standard FE e catalogo BB aggiornati, collaudo a video, archiviazione | §4 | 3 … 6 |
 
 **Decisioni aperte di Tid:** nessuna.
-**Da committare:** il riscontro del 2026-12-27, qui e in `analisi-negozio-area-clienti.md`.
+**Da committare:** niente.
 
 > **Chi scrive:** sessione BE/FE (`dev/backend-tid`), 2026-12-27, su richiesta di Tid.
 > **A chi:** Tid; il team BE/FE; la sessione DB per il §5.1.
@@ -45,7 +46,9 @@ a video (Tid, 2026-12-27). La base (fase 1) parte al via di Tid e non aspetta il
 > **Guide verificate:** `scripts/guide_coinvolte.py` sui file di `frontend/src/portale`, `frontend/src/shop` e
 > sul layout non restituisce guide. Per `catalogo.articoli` ne restituisce sette (liste, kit, commesse,
 > preventivi, IVA di riga, unità di misura, obsoleto): **non lette in questo giro**, che non costruisce niente.
-> Si leggono all'apertura della fase 2, con [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md).
+> Si leggono all'apertura della fase 2.
+> **Fase 1, 2026-12-29:** [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §7.3 (scelta della
+> veste al login, «Entra per un altro soggetto» nella scheda dell'utente): **coerente**.
 
 ---
 
@@ -144,7 +147,7 @@ dal pilota.
 
 ## 3. Da dove si parte nel frontend
 
-Letto dal codice il 2026-12-27.
+Letto dal codice il 2026-12-27. ⚠️ Il primo punto è superato dal 2026-12-29: la fase 1 (§4) è costruita.
 
 - Le rotte `/portale` sono figlie di `AppLayout`, il layout dell'operatore: `portale-home` e il catch-all
   mostrano `PlaceholderView`, `portale/profile` mostra `ProfileView`. Un layout dell'area clienti non c'è.
@@ -170,15 +173,19 @@ In questo giro è stato solo cercato per parola: candidati al riuso `useUiStore`
   - [x] La bozza approvata nelle linee — 2026-12-27
   - [x] D-FE-1 … D-FE-6 — 2026-12-27 (§6)
 - **Fase 1 — La base dell'area clienti.** Non aspetta il DB.
-  - [ ] Il layout dell'area clienti, con la barra in alto e la navigazione nelle due forme (D-FE-2)
-  - [ ] I token del negozio in `theme.css`, chiaro e scuro: superfici, vetro, raggi (D-FE-3, D-FE-5)
-  - [ ] Le rotte `/portale` spostate sotto il layout nuovo; `ProfileView` dentro
-  - [ ] La scelta del soggetto all'ingresso nella grafica nuova, e il selettore del soggetto attivo, sul cambio di veste
-    esistente
-  - [ ] La radice i18n del negozio
-  - [ ] `frontend-standards` con la sezione dell'area clienti, e l'eccezione dell'accento verde scritta accanto
+  - [x] Il layout dell'area clienti, con la barra in alto e la navigazione nelle due forme (D-FE-2): `AreaClientiLayout`,
+    `AreaClientiNav`. Il numero sul carrello arriva col carrello (fase 3)
+  - [x] I token del negozio in `theme.css`, chiaro e scuro: superfici, vetro, raggi (D-FE-3, D-FE-5)
+  - [x] Le rotte `/portale` spostate sotto il layout nuovo; `ProfileView` dentro. Catalogo, Ordini e Carrello sono
+    segnaposto. Il fornitore vede il solo Profilo, che è la sua pagina d'ingresso
+  - [x] La scelta del soggetto all'ingresso nella grafica nuova (`SceltaVeste`), e il selettore del soggetto attivo, sul
+    cambio di veste esistente: il nome in alto apre la scheda dell'utente, dove stanno le voci «Entra per»
+  - [x] La radice i18n: `portale.area` per l'area; `portale.negozio` nasce col primo schermo del negozio
+  - [x] `frontend-standards` con la sezione dell'area clienti, e l'eccezione dell'accento verde scritta accanto
     alla regola «i pulsanti di azione sono blu» (D-FE-5); catalogo BB e indice rigenerato
-  - [ ] La prova del vetro su un telefono economico (D-FE-6)
+  - [ ] La prova del vetro su un telefono economico (D-FE-6). Provato solo in Chromium, a 390, 1024 e 1360 px, nei due
+    temi, con dati finti. Le correzioni della revisione (colori al passaggio del mouse, spazio in fondo per il
+    fornitore) non sono state guardate a video
 - **Fase 2 — Il catalogo e la scheda.** Aspetta la fase 1 del negozio (DB, poi BE) e le richieste del §5.
   - [ ] La scelta del cliente all'ingresso e il suo selettore in alto (§2.2)
   - [ ] La griglia con ricerca, categorie e paginazione
