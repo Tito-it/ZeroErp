@@ -1,6 +1,6 @@
 # Guida — Sicurezza di ZeroErp
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: chiunque voglia capire come ZeroErp protegge i dati e il codice, senza
 > bisogno di essere uno sviluppatore. Chi deve configurare o usare gli strumenti legge il
@@ -48,7 +48,8 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    mostrare ZeroErp dentro la pagina di qualcun altro.
 
 2. **Chi sei.** Per entrare servono credenziali, e chi entra lo fa da una **porta**: quella degli
-   operatori, quella del portale clienti e fornitori, quella del negozio online. La persona è una
+   operatori, oppure quella di un'azienda, da cui entrano i suoi clienti e i fornitori. La porta del
+   negozio online è prevista, ma oggi non fa entrare nessuno. La persona è una
    sola, con una sola password, anche se ha più ruoli. Chi sulla stessa porta lavora per più
    soggetti (per esempio il referente di due clienti) sceglie al login per chi entrare.
    * **Password robuste**: maiuscole, minuscole, cifre e simboli. La password la sceglie sempre la
@@ -88,8 +89,10 @@ Quando un utente apre una schermata, la sua richiesta attraversa questi cancelli
    che non dichiara la propria area è **negata per principio**: nel dubbio, il sistema dice no.
 
 4. **Cosa puoi vedere.** Anche dentro un'area, non tutti vedono tutto: un operatore vede i documenti
-   delle aziende del gruppo che gli sono assegnate, un reparto le proprie mail, un cliente del
-   portale solo i propri documenti, un cliente del negozio solo i propri acquisti fatti lì. Questa
+   delle aziende del gruppo che gli sono assegnate, un reparto le proprie mail, un cliente
+   solo il proprio rapporto con l'azienda che gli ha dato l'accesso, da qualunque canale sia nato
+   (vendita in sede, portale, negozio). Se è cliente di due aziende, dall'accesso di una non vede i
+   dati dell'altra. Questa
    regola non sta solo nel programma, ma **dentro il database**: anche se il programma avesse un
    errore, il database non restituirebbe righe che l'utente non deve vedere. Gli utenti tecnici che
    potrebbero scavalcare questa regola non sono usabili dal sito.

@@ -19,12 +19,12 @@ l'utility ha la sua guida: [tipo-di-business-utility](../../guide/tipo-di-busine
 | --- | --- | --- | --- | --- |
 | 1 | ✅ Tid | D-ME-1 … D-ME-4 (2026-12-29) | §4 | — |
 | 2 | Tid e sessione DB | L'approfondimento di Q-1 (il legame modulo-utility) e di Q-2 (le varianti dell'articolo): le linee sono accettate | §4 | quando riparte Tid |
-| 2-bis | Tid | Le cinque proposte sul tipo di business: quali tenere. P-1 va decisa **prima** del primo modulo, perché cambia Q-1 | §4-ter | — |
+| 2-bis | Tid | Le sei proposte: quali tenere. P-1 e P-6 vanno decise **prima** del primo modulo: P-1 cambia Q-1, P-6 aggiunge una parte a ciò che il modulo dichiara | §4-ter | — |
 | 3 | sessione DB | La pagina del contratto pubblico e il suo presidio | §5, passo 1 | il via di Tid |
 | 4 | sessione DB, poi BE/FE | Il posto dei moduli, col primo modulo vero | §5, passo 2 | L'approfondimento di Q-1 e la scelta del primo modulo |
 | 5 | chi chiude | Le regole decise passano in una guida, questa pagina in `work-done/` | — | 2 … 4 |
 
-**Decisioni aperte di Tid:** nessuna sulle linee; da valutare le proposte P-1 … P-5 (§4-ter).
+**Decisioni aperte di Tid:** nessuna sulle linee; da valutare le proposte P-1 … P-6 (§4-ter).
 **Da committare:** niente.
 
 ---
@@ -244,7 +244,8 @@ avere prezzi di listino (classe B: l'operatore è fermo). Il lavoro è DB e BE/F
 
 ## 4-ter. Proposte da valutare: approfondire l'utility come tipo di business
 
-> Idee della sessione DB, chieste da Tid il 2026-12-29. **Nessuna è decisa** e nessuna è nel piano del §5. Se altri
+> Idee della sessione DB, chieste da Tid il 2026-12-29. Le prime cinque riguardano il tipo di business; P-6 riguarda
+> chi entra nel modulo. **Nessuna è decisa** e nessuna è nel piano del §5. Se altri
 > prodotti le facciano già non è stato verificato.
 
 ### P-1 — Il business fatto di caratteristiche
@@ -303,10 +304,35 @@ Una persona descrive l'azienda; l'assistente propone la configurazione, il datab
 - **Che cosa c'è già:** l'anteprima in sola lettura e la conferma sulle scritture dell'assistente.
 - **Che cosa chiede prima:** P-2 e P-3, senza cui nessuno sa dire se la proposta è giusta, e un verbo per ogni scrittura.
 
+### P-6 — Il modulo dichiara chi lo vede
+
+In ZeroErp non entra solo l'operatore: entrano anche il cliente e il fornitore, ognuno con la sua **veste**
+([architettura multi-face](../../guide/architettura-multi-face-auth.md)). Q-1 dice per quale business vale un modulo, ma
+non **chi** lo vede. Nel mobilificio, per esempio, il cliente potrebbe seguire la consegna e il fornitore vedere gli ordini
+che lo riguardano.
+
+**Proposta:** per ogni tabella coi dati di un'azienda il modulo dichiara quali vesti la leggono e da dove si ricava il
+perimetro. Chi non è dichiarato non vede.
+
+| Veste | Il perimetro, già scritto nel nucleo |
+| --- | --- |
+| Operatore | Le aziende assegnate (`script.fn_scope_ef_perimetro`) |
+| Cliente | I suoi conti con l'azienda della veste (`script.fn_scope_ba_perimetro`) |
+| Fornitore | Il suo soggetto-ruolo (`script.fn_scope_sr_perimetro`) |
+
+- **Che cosa aggiunge a D-ME-1:** la conseguenza 3 chiede già una policy RLS su ogni tabella del modulo, ma non dice per
+  quali vesti. Le tre funzioni diventano candidate all'elenco pubblico di D-ME-2.
+- **Il confine:** il modulo **sceglie** fra le vesti che esistono, non ne crea. Una veste nuova (l'agente) resta un lavoro
+  del nucleo.
+- **Perché prima del primo modulo:** una tabella che non arriva a un conto non si può mostrare al cliente senza cambiarla.
+- **Il rischio:** progettare pagine che nessuno ha chiesto. Si dichiara il perimetro; le pagine per il cliente e il fornitore
+  nascono quando servono, e le API di dominio del portale oggi non ci sono.
+- **Da chiarire:** se la dichiarazione è un registro, o se bastano le policy e un presidio che le legge.
+
 ### L'ordine consigliato
 
 1. **P-2 e P-3**, sulla ferramenta che lavora su «Base»: costano meno e mostrano dove il percorso si interrompe.
-2. **P-1**, da decidere prima del primo modulo: dopo, cambiarla costa.
+2. **P-1 e P-6**, da decidere prima del primo modulo: dopo, cambiarle costa.
 3. **P-4**, quando i business provati sono almeno due.
 4. **P-5**, per ultima.
 
@@ -356,6 +382,8 @@ meccanismo di estensione):
 | gestione-pratiche | **Guida indietro**: descriveva il registro degli handler come una mappa scritta nel motore, mentre è il dominio a registrarsi. Corretta il 2026-12-29 |
 | linee-guida-sql §11 («una tabella, un CSV») | **Contraddetta** dalla conseguenza 2 di D-ME-1, accettata da Tid il 2026-12-29. Si aggiorna col passo 2 |
 | La pagina `config.utilities` (letta dopo la prima stesura) | Coerente nel modello, ed è la base di D-ME-4. Diceva già costruito il legame col modulo: riscritta il 2026-12-29, e il racconto è passato alla guida nuova [tipo-di-business-utility](../../guide/tipo-di-business-utility.md) |
+| architettura-multi-face-auth (letta il 2026-12-29 per P-6) | Coerente: il modello delle vesti c'è, e questa analisi non ne parlava |
+| sicurezza, architettura-permessi-e-autorizzazioni (lette con la precedente) | **Guide indietro** sul cliente del negozio e sulle permission di portale e negozio. Corrette il 2026-12-29 |
 | gestione-delle-istanze-utility, gestione-listini, emittenti-fiscali (le parti sull'utility) | Coerente: l'istanza vale per ogni business, listini e azienda distinguono per utility |
 
 Le altre guide restituite dallo script nominano uno di quegli oggetti per un motivo diverso, e non sono state

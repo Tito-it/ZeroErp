@@ -270,8 +270,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-in-progress/analisi-modello-di-estensione.md`, 2026-12-29): analisi senza codice. Decise da Tid D-ME-1 … D-ME-4:
   un modulo è la versione per un tipo di business, cioè per una o più utility (`config.utilities`). Accettate anche le
   linee di Q-1 (il modulo dichiara le utility che serve) e Q-2 (le varianti dell'articolo nel nucleo), da approfondire. Che
-  cos'è un'utility: guida `tipo-di-business-utility`. Da valutare cinque proposte sul tipo di business (§4-ter): P-1, il
-  business fatto di caratteristiche, cambierebbe Q-1 e va decisa prima del primo modulo.
+  cos'è un'utility: guida `tipo-di-business-utility`. Da valutare sei proposte (§4-ter); due vanno decise prima del
+  primo modulo: P-1, il business fatto di caratteristiche, che cambierebbe Q-1, e P-6, il modulo dichiara quali vesti lo vedono.
 - 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
   (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
   avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato, pgTAP verdi e committato il 2026-12-29: dopo il push riparte il BE/FE con P3 (§6, §6-bis).
