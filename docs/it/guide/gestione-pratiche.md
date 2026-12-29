@@ -753,9 +753,10 @@ La tabella [`handler_flussi`](/dbzero/pratiche/tabelle/handler_flussi) contiene 
 (`handler_key`). Il mapping `handler_key -> classe Handler` sta in Django, nel registro
 `apps/pratiche/services/handler_registry.py`. Il motore non nomina nessun dominio: è il dominio che
 si registra all'avvio, con `register_handler` dal proprio `AppConfig.ready()`
-([esempio](#area-tecnica-esempi)). Due regole:
+([esempio](#area-tecnica-esempi)). Tre regole:
 
 * Nessun path Python nel DB. Il DB valida solo l'esistenza della chiave
+* La `handler_key` non si cambia dopo la creazione: il backend cerca la classe da lì. Un handler si ritira spegnendolo
 * Il dispatch avviene via `pratiche_service.dispatch_handler(flusso_id)`
 
 ### Contratto handler

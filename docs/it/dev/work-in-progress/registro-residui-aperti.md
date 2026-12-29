@@ -12,6 +12,9 @@
 > chiusa; lo stesso per una voce che passa a un brief. I percorsi `work-done/…` e `work-in-progress/…` sono relativi
 > a `docs/it/dev/`.
 >
+> Ultima revisione: 2026-12-29, sera (chiuso `brief-db-seed-per-id-e-righe-nate-dal-pannello`: passa qui la modifica dal pannello
+> che si perde al migrate; la voce V-5 di `valutazione-modello-di-dominio-db` scende da trentasette tabelle a diciotto).
+>
 > Ultima revisione: 2026-12-29, ultima (archiviata `valutazione-modello-di-dominio-db`: passano qui i suoi tre residui).
 >
 > Ultima revisione: 2026-12-29, dopo (chiusa `migliorie-generali-da-test-valutazione`: passano qui D7, D9 e D11; lo stesso giorno si
@@ -612,22 +615,30 @@
   - **telefono**: azienda senza logo e «Tutti gli emittenti», da operatore e da super admin;
   - **desktop**: nome corto, su due righe, troncato; un logo orizzontale, uno quadrato, uno nero su trasparente.
 
+- **Residui di `work-done/2026/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`** [Tid, poi DB] (ereditato il 2026-12-29 dalla chiusura, §5-ter):
+  **la modifica dal pannello a una riga del programma si perde al migrate**. Sulle tabelle del pannello con un seed di catalogo, quando
+  il CSV di quella tabella cambia il mirror riscrive tutte le sue righe, e il valore messo dall'azienda torna quello del programma senza un
+  errore (classe A dove il valore entra in un documento o in un calcolo). Il brief ha chiuso l'altra metà, la riga **aggiunta**
+  dall'azienda. La strada c'è già: iscrivere la tabella al seed di primo impianto (guida automazione-db §4.9), come
+  `config.tipi_garanzia` e `magazzino.causali`. ⚠️ Cambia la specie della tabella (linee guida SQL §11.7): una riga modificata dall'azienda
+  non riceve più gli aggiornamenti del programma. Tid decide se e quali tabelle, una per una, con le colonne del software dichiarate. Il
+  caso di `vendite.famiglie_documento` ha già la sua voce («Il `codice` delle sei famiglie di documento…»).
+
 - **Residui di `work-done/2026/valutazione-modello-di-dominio-db.md`** [DB] (ereditati il 2026-12-29 dall'archiviazione):
   - **lo stato sulla riga d'ordine** (V-8, classe C): `vendite.ordini_righe.stato_doc_ordine_id` riceve lo stato iniziale da
     `vendite.fn_push_preventivo_a_ordine`, e non si è trovato chi lo aggiorni o lo legga: a ordine confermato la riga può dire ancora
     «bozza». Si toglie, o si spiega che cosa vuol dire. Prima il censimento dei lettori (`pg_depend`, corpi, BE). La stessa colonna è in
     `acquisti.ordini_righe`: la risposta vale per tutte e due;
   - **le tabelle col solo `codice`** (V-5, da pesare caso per caso): cinquanta tabelle di dominio hanno `codice` e non
-    `codice_interno`; per tredici il lock è in `dbops.automation_lock_columns`, per queste trentasette no (lette sulla doc auto-generata e
+    `codice_interno`; per tredici il lock era in `dbops.automation_lock_columns`, per trentasette no (lette sulla doc auto-generata e
     sul CSV il 2026-12-29). La domanda per ognuna: il programma la cerca per codice? Se sì, la strada è quella delle linee guida SQL §6d.
-    - `vendite`: `fatturazione_lotti`, `listini`, `registri_fatturazione`, `area_geografica_fatturazione`, `articoli_spesa`,
-      `articoli_gruppi`, `promo_articoli`, `articoli_tipologie`;
-    - `magazzino`: `ubicazioni`, `lotti`; `catalogo`: `unita_misura`;
-    - `pratiche`: `pratiche`, `azioni_ui`, `handler_flussi`, `template_flussi`;
-    - `config`: `codici_errore`, `profili_accesso`, `iva_assoggettamenti`, `categoria_accisa`, `listini_tipologie`, `aspetti_beni`,
-      `causali_trasporto`, `valute`, `ambiti`, `messaggi_errore`, `eventi_dominio`, `iva_natura`, `modalita_pagamento`, `tipi_utenze`,
-      `forme_giuridiche`, `tipi_entita`, `email_template`, `periodicita`, `conti_contabili`, `tipi_tariffe_ee`, `codici_postali`,
-      `classi_utenze`;
+    Per diciannove ha risposto lo stesso giorno il team BE/FE (`work-done/2026/brief-db-seed-per-id-e-righe-nate-dal-pannello.md`, §5-quinquies):
+    solo `pratiche.template_flussi` e `pratiche.handler_flussi`, e hanno il lock (`20261228-20`). Restano queste diciotto:
+    - `vendite`: `fatturazione_lotti`, `listini`, `registri_fatturazione`, `promo_articoli`;
+    - `magazzino`: `ubicazioni`, `lotti`;
+    - `pratiche`: `pratiche`, `azioni_ui`;
+    - `config`: `codici_errore`, `profili_accesso`, `listini_tipologie`, `messaggi_errore`, `eventi_dominio`, `tipi_entita`,
+      `email_template`, `periodicita`, `tipi_tariffe_ee`, `codici_postali`;
   - **`vendite.fatture_stampa_coda.documento_id`** (V-7, classe C): punta al documento generato e non ha una FK. Si aggiunge, o si
     dichiara voluto nella pagina `manual/`.
 

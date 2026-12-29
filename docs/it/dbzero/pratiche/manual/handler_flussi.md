@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.handler_flussi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,8 +44,15 @@ coerenza fra le chiavi del database e quelle del backend la verifica un test del
 
 ### Le colonne che non si capiscono dal nome
 
-* `handler_key` — la chiave, unica, con cui il backend trova la classe.
+* `handler_key` — la chiave, unica, con cui il backend trova la classe. ⛔ Non si cambia dopo la creazione
+  (lucchetto di colonna, `E_CODICE_NON_MODIFICABILE`): con un'altra chiave l'automazione non parte.
 * `codice` — un codice leggibile, unico, scritto in maiuscolo.
+
+---
+
+### Test
+
+* `pratiche/test-codice-step-e-chiave-handler-fermi-v1` — la chiave non si cambia, l'handler si può spegnere.
 
 ---
 

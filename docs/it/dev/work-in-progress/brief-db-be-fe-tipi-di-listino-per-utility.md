@@ -156,7 +156,7 @@ Le sedici: `catalogo.unita_misura`, `config.aspetti_beni`, `config.causali_trasp
 codice, che ferma solo il caso in cui il codice nuovo esiste già; `forme_giuridiche` e `template_flussi` nemmeno quello.
 Fra loro ci sono tabelle fiscali (natura IVA, modalità di pagamento): **classe A**. Una verifica precedente di questo
 punto non è stata trovata nei brief. ⛔ **Non è lavoro di questo brief**, che non tocca nessuna delle sedici: ha un
-brief suo (Tid, 2026-12-29), [brief-db-seed-per-id-e-righe-nate-dal-pannello](brief-db-seed-per-id-e-righe-nate-dal-pannello.md).
+brief suo (Tid, 2026-12-29), [brief-db-seed-per-id-e-righe-nate-dal-pannello](../work-done/2026/brief-db-seed-per-id-e-righe-nate-dal-pannello.md).
 
 ## 5. Il giro DB
 
@@ -380,7 +380,7 @@ Il collaudo prova l'intera catena di un business nuovo: se si ferma in un altro 
 
 ## 8. Vicini, guide, garanzie
 
-**Brief vicini verificati (2026-12-29):** [brief-db-seed-per-id-e-righe-nate-dal-pannello](brief-db-seed-per-id-e-righe-nate-dal-pannello.md),
+**Brief vicini verificati (2026-12-29):** [brief-db-seed-per-id-e-righe-nate-dal-pannello](../work-done/2026/brief-db-seed-per-id-e-righe-nate-dal-pannello.md),
 nato da Q-4: le righe aggiunte dal pannello e il seed cercato per `id`. Non tocca questa tabella. [analisi-modello-di-estensione](analisi-modello-di-estensione.md) §4-bis, che
 rimanda qui. Decide come un modulo si lega a un'utility e non serve per questo lavoro.
 [listini-fornitori](listini-fornitori.md) e [sviluppo-listini-da-flussi](sviluppo-listini-da-flussi.md) parlano di listini, non
