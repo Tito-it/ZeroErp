@@ -1383,8 +1383,26 @@
     },
     "matrici": {
       "tab_utilities_ruoli": "Utilities/Ruoli",
+      "tab_utilities_listini": "Utility/Tipi di listino",
       "tab_indirizzi_ruoli": "Indirizzi/Ruoli",
       "tab_categorie_listini": "Categorie/Listini"
+    },
+    "matrice_utilities_listini": {
+      "aiuto": "Quali tipi di listino ammette ogni utility. Un'utility senza tipi ammessi non può avere listini. Le combinazioni proposte dal programma seguono i suoi aggiornamenti finché nessuno le cambia: dopo una modifica resta la tua scelta.",
+      "col_tipo": "Tipo di listino",
+      "col_ammesso": "Ammesso",
+      "col_listini": "Listini",
+      "col_origine": "Origine",
+      "dal_programma": "Proposta dal programma",
+      "aggiunto_qui": "Aggiunta dall'azienda",
+      "tipi_ammessi": "Tipi di listino ammessi",
+      "nessun_tipo": "Questa utility non ammette nessun tipo di listino: finché è così non può avere listini.",
+      "ammesso": "Tipo di listino ammesso.",
+      "spento": "Tipo di listino spento.",
+      "spegni": "Spegni",
+      "spegni_titolo": "Spegni «{tipo}» per {utility}",
+      "spegni_listini": "Listini di questo tipo che vedi ora: {n} (con un'azienda di lavoro scelta si contano solo i suoi). Quelli che ci sono restano e continuano a dare i prezzi; di nuovi non se ne potranno creare.",
+      "spegni_articoli": "Gli articoli di tipo «{tipo}» non entreranno più in offerte e contratti nuovi di {utility}."
     },
     "matrice_utilities_ruoli": {
       "search_placeholder": "Cerca per codice o descrizione...",
@@ -3747,6 +3765,7 @@
       "field_tipologia": "Tipologia",
       "tipologia_placeholder": "Seleziona la tipologia",
       "tipologia_utility_first": "Seleziona prima l'utility",
+      "tipologia_nessuna_ammessa": "Nessun tipo di listino è ammesso per questa utility. Li sceglie il super admin in Amm. Software, Matrici, scheda Utility/Tipi di listino.",
       "selezionabili_utility_emittente_first": "Seleziona prima utility ed emittente",
       "banner_emittente_corrente": "Il nuovo listino verra' associato all'emittente fiscale {nome}.",
       "banner_scegli_emittente": "Per creare un listino scegli prima, in alto, l'emittente fiscale su cui lavorare: con «Tutti gli emittenti» non si sa a quale associarlo.",

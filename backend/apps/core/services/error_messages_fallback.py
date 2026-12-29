@@ -861,7 +861,9 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     #    unita', articolo e giorno con dei `%s`; qui la regola senza argomenti.
     "E_LISTINO_UOM_NON_CONVERTIBILE": "L'unita' del prezzo non si converte per l'articolo in tutto il periodo della versione: aggiungere la conversione per tutto il periodo, oppure usare un'altra unita' o un periodo piu' corto.",
     "E_LISTINO_VARIAZIONE_FUORI_INTERVALLO": "La variazione percentuale o i decimali dell'arrotondamento sono fuori dai limiti ammessi: correggerli e ripetere la variazione.",
-    "E_LISTINO_TIPOLOGIA_UTILITY": "Combinazione utility / tipologia non ammessa per questo listino.",
+    # Il catalogo nomina l'utility e il tipo con dei `%s`; qui la regola senza argomenti.
+    "E_LISTINO_TIPOLOGIA_UTILITY": "L'utility non ammette listini di questo tipo.",
+    "E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE": "L'utility e il tipo di listino di una riga della matrice non si cambiano.",
     "E_LISTINO_VERSIONE_CAMPO_NON_MODIFICABILE": "Fuori dalla bozza questo campo della versione di listino non si cambia: si cambia solo la fine della validita', e nemmeno quella se la versione e' finita e il listino ne ha una successiva.",
     "E_LISTINO_VERSIONE_CHIUSA_DATE_IMMUTABILI": "La versione di listino e' chiusa: le sue date di validita' non si possono piu' modificare.",
     "E_LISTINO_VERSIONE_CITATA": "La versione di listino e' gia' usata da altri documenti: non si puo' eliminare. Toglierla dai documenti che la usano, oppure lasciarla in bozza.",

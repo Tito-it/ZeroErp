@@ -1281,6 +1281,9 @@ export const TAB_ENTITIES = {
   UI_PRESET: 'ui_preset',
   UOM_TIPI: 'uom_tipi',
   UNITA_MISURA: 'unita_misura',
+  // Producer = la scheda «Utility/Tipi di listino» delle Matrici; consumer = la
+  // tendina del tipo nel drawer del listino (`TipologiaListinoSelect`).
+  UTILITIES_TIPI_LISTINO: 'utilities_tipi_listino',
   UTILITIES_TIPI_RUOLO: 'utilities_tipi_ruolo',
   // T13 (2026-11-30): producer = i verbi dello store `vettori`; consumer = la lista.
   VETTORE: 'vettore',

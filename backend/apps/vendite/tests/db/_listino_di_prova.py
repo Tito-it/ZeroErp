@@ -15,6 +15,10 @@
 #       utility/tipologia sono un seed di `80_data`
 #       (`config/listini_tipologie_utilities.csv`), cioe' contratto. Le due
 #       copie saltavano, e su un DB senza il seed sarebbero passate a vuoto.
+#       ⚠️ Dal 2026-12-29 e' un seed di PRIMO IMPIANTO: l'installazione ne
+#       ammette e ne spegne dalle Matrici. Qui serve UNA coppia accesa, non
+#       quelle del CSV: un test che ne vuole una precisa la ammette da se'
+#       (`dbops.fn_pgtap_imposta_tipo_listino_utility`).
 #       ⚠️ Chi ha un CLIENTE prende la sua utility dal mondo
 #       (`fn_pgtap_crea_mondo_cliente`): e' un'altra domanda, e resta li'.
 #       ⭐ La scelta e' `min(id)` fra le utility adatte: deterministica, e

@@ -6,21 +6,22 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: il team BE/FE, con P3 (§6, §6-bis), dopo il push di Tid. Il giro DB è chiuso il 2026-12-29: applicato alle 14:42 su dbdev e sullo scratch, `ci_apply` compreso, pgTAP verdi sul runner, doc auto-generata rigenerata, verifica critica fatta, committato. ⚠️ Il test del backend di BE-4 è rosso finché non passa dal verbo: è il primo passo di P3.**
+**Riparte: Tid, col push e il collaudo a video (§7). P0 e P3 sono scritti, verificati e committati il 2026-12-29 (§6-ter): la scheda «Utility/Tipi di listino» delle Matrici, i suoi endpoint, la frase nella tendina del listino. Prima del collaudo il backend va ricaricato. In parallelo c'è una richiesta al team DB (DB-8, §6-ter), che non blocca.**
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 0 | ✅ Tid | Q-1, Q-2 e Q-3, come proposte (2026-12-29) | §4 | — |
 | 0-bis | ✅ Tid | Q-3 riconfermata (A); Q-4: nessun brief nuovo, basta il lucchetto sul codice interno (2026-12-29) | §4, §9 | — |
 | 1 | ✅ Tid | Il via per P1, e il range `20261229-01` … `-12` (2026-12-29). Usati `-01` … `-06`; `-07` … `-12` liberi | — | — |
-| 1-bis | team BE/FE | P0: ciò che non aspetta il DB (FE-2, i censimenti, il building block) | §6-bis | — |
+| 1-bis | ✅ team BE/FE | P0: FE-2, i censimenti, il building block (2026-12-29) | §6-ter | — |
 | 2 | ✅ sessione DB | P1: il giro DB, un lotto solo (2026-12-29) | §5, §5-bis, §6-bis | — |
-| 3 | ✅ Tid | P2 (2026-12-29): apply e `ci_apply` (14:42), pgTAP verdi sul runner, doc auto-generata, verifica critica, commit. Resta il **push**, e il messaggio all'altra sessione DB (§8, I-2) | §5-bis | — |
-| 4 | **team BE/FE** | P3: la pagina della matrice, un giro solo | §6, §6-bis | il push |
-| 5 | Tid | Il collaudo a video | §7 | 4 |
+| 3 | ✅ Tid | P2 (2026-12-29): apply e `ci_apply` (14:42), pgTAP verdi sul runner, doc auto-generata, verifica critica, commit. Il push è fatto; resta il messaggio all'altra sessione DB (§8, I-2) | §5-bis | — |
+| 4 | ✅ team BE/FE | P3: la pagina della matrice, un giro solo (2026-12-29) | §6-ter | — |
+| 4-bis | team DB | DB-8: il guard dei listini confronta la coppia, non la presenza delle colonne | §6-ter | — |
+| 5 | **Tid** | Il push del giro BE/FE, poi il collaudo a video | §7 | 4 |
 | 6 | chi chiude | Le guide del §8, poi il brief in `work-done/` | §8 | 5 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** niente; il lotto di P1 è committato il 2026-12-29, manca il push.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente; il giro BE/FE è committato il 2026-12-29, manca il push.
 
 ---
 
@@ -228,36 +229,37 @@ caricamento **da zero** lo prova la CI al push.
 
 ## 6. La richiesta al BE/FE
 
-- [ ] **BE-1.** Elenco, creazione e modifica della matrice, riservati al super admin (`AdminAPIView`), sul modello di
+- [x] **BE-1.** Elenco, creazione e modifica della matrice, riservati al super admin (`AdminAPIView`), sul modello di
   `views_utilities_tipi_ruolo.py`. La scrittura chiama il verbo di DB-4. Nell'elenco, le **descrizioni** di utility e tipo,
   e il **segno del seed** dalla vista di DB-7: una riga proposta dal programma, una volta modificata, non riceve più gli
   aggiornamenti, e la pagina lo dice.
-- [ ] **BE-2.** Il numero dei listini che usano la coppia, per l'avviso di Q-3; il modello c'è,
+- [x] **BE-2.** Il numero dei listini che usano la coppia, per l'avviso di Q-3; il modello c'è,
   `UtilitiesTipiRuoloUsageView`. L'avviso dice anche che gli articoli di quel tipo non entreranno più in offerte e contratti
   nuovi (Q-3).
-- [ ] **BE-3.** I codici d'errore nuovi (`genera_error_policies`) e la pagina della doc API: il rifiuto del lucchetto
+- [x] **BE-3.** I codici d'errore nuovi (`genera_error_policies`) e la pagina della doc API: il rifiuto del lucchetto
   (DB-2), `E_SEED_COLONNA_DEL_SOFTWARE`, `E_SEED_RIGA_NON_CANCELLABILE`, il rifiuto di chi non è super admin. I nomi
   sono quelli del §6-bis, definitivi dal 2026-12-29.
-- [ ] **BE-4.** `apps/vendite/tests/db/test_prezzo_riga_commessa_db.py` (riga 411) scrive la matrice con un `INSERT`: con
+- [x] **BE-4.** `apps/vendite/tests/db/test_prezzo_riga_commessa_db.py` (riga 411) scrive la matrice con un `INSERT`: con
   la tabella in sola lettura passa dal verbo, o dal costruttore pgTAP
   `dbops.fn_pgtap_imposta_tipo_listino_utility(<utility_id>, <tipologia_id>[, <attivo>])`. ⚠️ **Da P2 quel test è rosso**
   finché non cambia: è il primo passo di P3.
-- [ ] **BE-5** (trovato in P1, 2026-12-29). `backend/apps/core/services/error_messages_fallback.py` (riga 864) porta la
+- [x] **BE-5** (trovato in P1, 2026-12-29). `backend/apps/core/services/error_messages_fallback.py` (riga 864) porta la
   frase vecchia di `E_LISTINO_TIPOLOGIA_UTILITY`. Quella nuova è «L'utility %s non ammette listini di tipo %s.», e i due
   valori sono descrizioni. Manca la voce di `E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE`: «L'utility e il tipo di listino di
   una riga della matrice non si cambiano.»
-- [ ] **FE-1.** Una quarta scheda, «Utility/Tipi di listino», in `MatriciListView.vue`, accanto a Utilities/Ruoli, con
+- [x] **FE-1.** Una quarta scheda, «Utility/Tipi di listino», in `MatriciListView.vue`, accanto a Utilities/Ruoli, con
   elenco e drawer sul modello di `UtilityTipoRuoloDrawer.vue`. Le etichette in `it.json` e `en.json`. ⚠️ È la quarta
   matrice della pagina: prima di ricopiare si cerca nel catalogo dei building block, e alla seconda copia si estrae
   (regola del 2).
-- [ ] **FE-2.** Nel drawer del listino, quando la tendina dei tipi è vuota, una frase che dice perché e dove si configura.
-- [ ] **Da censire:** chi legge la tendina dei tipi di listino e ne tiene una copia in memoria, perché dopo una modifica
+- [x] **FE-2.** Nel drawer del listino, quando la tendina dei tipi è vuota, una frase che dice perché e dove si configura.
+- [x] **Da censire:** chi legge la tendina dei tipi di listino e ne tiene una copia in memoria, perché dopo una modifica
   la veda aggiornata.
-- [ ] **Da censire, la garanzia ritirata (§8):** i lettori di `config.listini_tipologie_utilities` che contano sul fatto che
+- [x] **Da censire, la garanzia ritirata (§8):** i lettori di `config.listini_tipologie_utilities` che contano sul fatto che
   le righe siano quelle del seed. Uno è noto: `apps/vendite/tests/db/_listino_di_prova.py` (riga 16) dichiara il seed
   «contratto». L'elenco non è chiuso.
 
-⚠️ La sessione DB ha letto questi file solo per scrivere la richiesta: la forma la decide il team BE/FE.
+⚠️ La sessione DB ha letto questi file solo per scrivere la richiesta: la forma la decide il team BE/FE. Com'è stato
+fatto, e dove è diverso da qui: §6-ter.
 
 ## 6-bis. Il piano di sviluppo: un giro DB, un giro BE/FE
 
@@ -282,10 +284,10 @@ l'utente, e la chiave della vista si chiama `listini_tipologie_utilities_id`.
 
 | Passo | Chi | Che cosa | Dipende da |
 | --- | --- | --- | --- |
-| **P0** | BE/FE, **subito** | Ciò che non aspetta il DB: FE-2 (la frase sotto la tendina vuota), i due censimenti del §6 (chi tiene in memoria la tendina; chi conta sul contenuto del seed), la ricerca del building block per la quarta scheda (FE-1) | — |
+| **P0** ✅ 2026-12-29 | BE/FE | Ciò che non aspetta il DB: FE-2 (la frase sotto la tendina vuota), i due censimenti del §6 (chi tiene in memoria la tendina; chi conta sul contenuto del seed), la ricerca del building block per la quarta scheda (FE-1) | — |
 | **P1** ✅ 2026-12-29 | sessione DB | **Un solo lotto di changeSet**, tutto DB-1 … DB-7: il verbo, la vista, il messaggio del guard; la riga del registro, il lucchetto, il codice e il messaggio nuovi, il CSV senza `id` col suo caricamento portato sulla chiave naturale; il lucchetto rigenerato; la sola lettura nel loop dei grant. Con i pgTAP nuovi e i sei riletti, le pagine `manual/` e le guide del DB | il via di Tid |
-| **P2** ✅ 2026-12-29, manca il push | Tid | **Un solo** apply, `ci_apply`, pgTAP, doc auto-generata, commit e push | P1 |
-| **P3** | BE/FE | **Un solo giro**: BE-1 … BE-4, FE-1, e ciò che P0 ha trovato. Poi la guida tipo-di-business-utility | P2 |
+| **P2** ✅ 2026-12-29 | Tid | **Un solo** apply, `ci_apply`, pgTAP, doc auto-generata, commit e push | P1 |
+| **P3** ✅ 2026-12-29 | BE/FE | **Un solo giro**: BE-1 … BE-4, FE-1, e ciò che P0 ha trovato. Poi la guida tipo-di-business-utility | P2 |
 | **P4** | Tid | Il collaudo a video (§7) | P3 |
 | **P5** | chi chiude | La suite intera una volta, il brief in `work-done/`, la riga tolta da `PROJECT_CONTEXT.md` | P4 |
 
@@ -299,13 +301,80 @@ l'utente, e la chiave della vista si chiama `listini_tipologie_utilities_id`.
   scratch non esegue `loadUpdateData`: la prova vera è l'apply di P2, da zero e su dbdev che ha già le righe. Se non
   regge, si ferma P2, non P3.
 
+## 6-ter. Il giro BE/FE (2026-12-29): com'è fatto, e che cosa ha trovato
+
+**La forma della pagina è diversa da FE-1, e il motivo è sul modello.** FE-1 chiedeva un elenco con drawer, come la gemella.
+Quell'elenco è una lista configurabile, e vuole una definizione nel catalogo `ui.*` che non c'è: sarebbe servito un secondo
+giro DB. Ma utility e tipi di listino li decidono i loro cataloghi, e il verbo ha un gesto solo: è una **matrice limitata dal
+catalogo**, l'eccezione che lo standard del frontend prevede. A sinistra le utility col numero dei tipi ammessi, a destra
+tutti i tipi con un interruttore che salva da solo (`ElencoDettaglio` e `MatriceCatalogo`, già a catalogo). Nessun building
+block nuovo, nessuna «riga nuova» da creare.
+
+| Punto | Com'è fatto |
+| --- | --- |
+| BE-1, BE-2 | `GET /config/utilities-tipi-listino/`: tutte le coppie, col segno del seed e il numero dei listini. `PUT …/<utility_id>/<tipologia_id>/` con `{"attivo"}`: chiama il verbo. Pagina: `backend/config/manual/api_utilities_tipi_listino.md` |
+| BE-3, BE-5 | Policy rigenerate (una voce nuova), i due ripieghi scritti. ⚠️ Quello di `E_LISTINO_TIPOLOGIA_UTILITY` non porta i `%s`: è la regola senza argomenti |
+| BE-4 | `test_prezzo_riga_commessa_db` passa dal builder; 7 test verdi |
+| FE-1 | `UtilitiesTipiListinoView.vue`, seconda scheda delle Matrici. Spegnere rilegge e chiede conferma, con le due conseguenze di Q-3 |
+| FE-2 | `TipologiaListinoSelect.vue`: la frase sotto la tendina, solo a lettura riuscita |
+| Censimento: chi tiene in memoria la tendina | Solo `TipologiaListinoSelect`: rilegge quando la matrice cambia in un'altra scheda. Il lookup `config.listini_tipologie` è l'elenco dei tipi, non la matrice |
+| Censimento: chi conta sulle righe del seed | Nessuno. L'applicazione legge la matrice solo in `ListiniRepository.list_tipologie_per_utility`; i test (`_listino_di_prova`, `test_listini_selezionabili_db`, `test_utility_non_gestita_db`, `test_date_validita_guard_comune_db`) cercano una coppia accesa qualunque |
+
+**Due fatti da sapere guardando la pagina:**
+
+* il **numero dei listini** segue la RLS: con un'azienda di lavoro scelta conta solo i suoi, e l'avviso lo dice;
+* il **segno del seed** non cambia dopo una modifica: la pagina può dire «proposta dal programma», non «già modificata».
+
+**Trovato e corretto nel drawer del listino** (`ListinoDrawer.vue`):
+
+* in modifica il tipo appena caricato veniva azzerato, e il Salva restava spento finché non lo si risceglieva. C'era già
+  prima di questo lavoro (classe B);
+* un listino col tipo spento mostrerebbe il campo vuoto: ora la tendina tiene la sua voce, marcata «non attiva»;
+* il salvataggio mandava sempre utility e tipo: ora solo se uno dei due cambia.
+
+**Verifica critica del giro BE/FE** (sessione nuova, 2026-12-29). Un difetto nella pagina, corretto (classe B): non scorreva, e i
+tipi o le utility oltre il bordo basso non si raggiungevano. Misurato con Chromium e il CSS del progetto, su una pagina ricostruita
+con la stessa catena di contenitori; nell'applicazione vera si guarda al collaudo (§7, passo 2). Aggiornata anche la nota in
+[analisi-modello-di-estensione](analisi-modello-di-estensione.md) §4-bis, che diceva ancora «da nessuna pagina».
+
+**Doc API riletta** (2026-12-29). La pagina nuova corrisponde al codice. Corrette due pagine rimaste indietro: `api.md` non la
+elencava fra quelle di Config; `api_listini.md` dava la coppia non ammessa come `E_VENDITE_VALIDATION`, mentre esce
+`E_LISTINO_TIPOLOGIA_UTILITY` (400), provato su dbdev in transazione annullata. Ora la pagina dice anche che la `PATCH` con la
+coppia di prima è rifiutata se il tipo è spento: ⚠️ quella nota si toglie quando DB-8 è fatto.
+
+**Richiesta al team DB:**
+
+- [ ] **DB-8.** `vendite.listini`, trigger `trg_listini_a10_guard_tipologia_utility_ins_upd`: è `UPDATE OF utility_id,
+  tipologia_id`, e scatta quando le colonne sono **nominate**, anche se il valore non cambia. Provato su dbdev il 2026-12-29,
+  in transazione annullata: spenta la coppia, un `UPDATE` con la descrizione nuova e la coppia di prima è rifiutato con
+  `E_LISTINO_TIPOLOGIA_UTILITY`. Contraddice Q-3 («guarda il listino che nasce o cambia tipo»). Serve il confronto fra valore
+  vecchio e nuovo. Il drawer non ci arriva più, ma ogni altro chiamante sì (classe B). La sessione DB guardi se i guard delle
+  righe di contratto e di offerta, che leggono la matrice da `script.fn_check_riga_erogazione`, hanno la stessa forma.
+
+**Provato:** i test nuovi (API 5, DB vero 5, vitest 12), i test di `apps.config`, vitest di `amministrazione` e dei componenti
+di `vendite`, lint, guard del frontend, presìdi di OpenAPI, doc API, codici d'errore e i18n. **Non provato:** la pagina nel
+browser (è il §7) e la suite intera (P5).
+
+**I file del giro BE/FE** (l'albero porta anche file del negozio, di un'altra sessione: si committano questi e non altri):
+
+* backend: `apps/config/` (`api/urls.py`, `api/views_utilities_tipi_listino.py`, `db/utilities_tipi_listino_repository.py`,
+  `services/utilities_tipi_listino_service.py`, i due test), `apps/core/services/error_messages_fallback.py` e
+  `error_policies_generated.py`, `apps/vendite/tests/db/_listino_di_prova.py` e `test_prezzo_riga_commessa_db.py`;
+* frontend: `amministrazione/` (`api/utilitiesTipiListino.js`, `views/UtilitiesTipiListinoView.vue` col suo spec,
+  `views/MatriciListView.vue`), `vendite/components/` (`TipologiaListinoSelect.vue` e `ListinoDrawer.vue` coi loro spec),
+  `core/constants.js`, `locales/it.json` e `en.json`;
+* doc: `backend/config/index.md` e `manual/api_utilities_tipi_listino.md`, `backend/vendite/manual/api_listini.md`, `dev/api.md`, la guida tipo-di-business-utility, il catalogo dei
+  building block del frontend, `PROJECT_CONTEXT.md`, l'analisi-modello-di-estensione, questo brief.
+
 ## 7. Il collaudo a video
 
 1. Dal pannello, un'utility nuova «Mobilificio», senza contatore.
-2. In Matrici, i ruoli emittente e cliente; poi, nella scheda nuova, i tipi Prodotti e Servizi.
+2. In Matrici, i ruoli emittente e cliente; poi, nella scheda nuova, i tipi Prodotti e Servizi. Con la finestra
+   bassa, la scheda scorre fino all'ultimo tipo.
 3. Sull'azienda, si accende l'utility.
 4. Si crea un listino di tipo Prodotti: **deve riuscire**. Nella tendina non c'è «Consumi».
 5. Si spegne Prodotti: l'avviso conta un listino; quello esistente resta, uno nuovo è rifiutato (Q-3).
+6. Si riapre il listino esistente: il tipo si legge ancora, «non attiva», e la descrizione si corregge e si salva.
 
 Il collaudo prova l'intera catena di un business nuovo: se si ferma in un altro punto, è un difetto da segnare qui.
 
@@ -332,7 +401,7 @@ applicati nello stesso migrate delle 14:42). Gli oggetti non si toccano: il peri
 
 | Guida | Esito |
 | --- | --- |
-| tipo-di-business-utility | Coerente oggi: dice che il passo 3 non ha una pagina. **Si aggiorna alla chiusura**, con la voce in «Che cosa oggi non c'è» |
+| tipo-di-business-utility | ✅ Aggiornata il 2026-12-29: il passo 3 ha la sua pagina, e che cosa succede spegnendo un tipo |
 | configurazione-iniziale-e-aggiornamenti | ✅ Aggiornata il 2026-12-29: il §4 nomina i tipi di listino, la gemella, i tipi di garanzia e le causali di magazzino |
 | automazione-db | ✅ Aggiornata il 2026-12-29: il §4.9 nomina la vista di DB-7 |
 | architettura-permessi-e-autorizzazioni | Coerente: il lavoro usa i meccanismi che descrive |

@@ -1383,8 +1383,26 @@
     },
     "matrici": {
       "tab_utilities_ruoli": "Utilities/Roles",
+      "tab_utilities_listini": "Utility/Price list types",
       "tab_indirizzi_ruoli": "Addresses/Roles",
       "tab_categorie_listini": "Categories/Price Lists"
+    },
+    "matrice_utilities_listini": {
+      "aiuto": "Which price list types each utility allows. A utility with no allowed types cannot have price lists. Combinations proposed by the software follow its updates until someone changes them: after a change, your choice stays.",
+      "col_tipo": "Price list type",
+      "col_ammesso": "Allowed",
+      "col_listini": "Price lists",
+      "col_origine": "Origin",
+      "dal_programma": "Proposed by the software",
+      "aggiunto_qui": "Added by the company",
+      "tipi_ammessi": "Allowed price list types",
+      "nessun_tipo": "This utility allows no price list type: until it does, it cannot have price lists.",
+      "ammesso": "Price list type allowed.",
+      "spento": "Price list type turned off.",
+      "spegni": "Turn off",
+      "spegni_titolo": "Turn off \"{tipo}\" for {utility}",
+      "spegni_listini": "Price lists of this type you can see now: {n} (with a working company selected, only its own are counted). Existing ones stay and keep providing prices; no new ones can be created.",
+      "spegni_articoli": "Items of type \"{tipo}\" can no longer be added to new offers and contracts of {utility}."
     },
     "matrice_utilities_ruoli": {
       "search_placeholder": "Search by code or description...",
@@ -3747,6 +3765,7 @@
       "field_tipologia": "Type",
       "tipologia_placeholder": "Select type",
       "tipologia_utility_first": "Select utility first",
+      "tipologia_nessuna_ammessa": "No price list type is allowed for this utility. The super admin chooses them in Software administration, Matrices, Utility/Price list types tab.",
       "selezionabili_utility_emittente_first": "Select utility and issuer first",
       "banner_emittente_corrente": "The new price list will be associated with fiscal issuer {nome}.",
       "banner_scegli_emittente": "To create a price list, first choose the fiscal issuer to work on (top bar): with «All issuers» it is not known which one to associate it with.",
