@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.listini_tipologie_utilities`
 
+> **Ultimo aggiornamento**: 29 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Tabelle:
@@ -45,13 +47,14 @@ Analogo a `config.utilities_tipi_ruolo` — matrice N:M con flag `attivo`. La va
 
 | Utility | Tipologie ammesse |
 | --- | --- |
-| Gas (1) | CONSUMO, QUOTA_FISSA, IMPOSTA, ONERE_SISTEMA |
-| Energia (2) | CONSUMO, QUOTA_FISSA, IMPOSTA, ONERE_SISTEMA |
-| Idrico (3) | CONSUMO, QUOTA_FISSA, IMPOSTA |
-| Teleriscaldamento (4) | CONSUMO, QUOTA_FISSA, IMPOSTA |
-| Base (5) | PRODOTTI, SERVIZI |
+| Energia elettrica | CONSUMO, QUOTA_FISSA, IMPOSTA, ONERE_SISTEMA |
+| Gas naturale | CONSUMO, QUOTA_FISSA, IMPOSTA, ONERE_SISTEMA |
+| Acqua potabile | CONSUMO, QUOTA_FISSA, IMPOSTA |
+| Telefonia | CONSUMO, QUOTA_FISSA, IMPOSTA |
+| Servizio Base | PRODOTTI, SERVIZI |
 
-Per aggiungere una nuova combinazione basta un INSERT nella matrice — nessuna migration DDL necessaria.
+La matrice non ha una pagina nell'applicazione: una combinazione nuova entra dal CSV del seed. Un'utility senza
+righe qui non può avere listini (`E_LISTINO_TIPOLOGIA_UTILITY`).
 
 ---
 

@@ -750,8 +750,10 @@ divergenza in **entrambe** le direzioni.
 > Vedi anche: [Messaggi di Errore e Generazione Log](./Messaggi-di-Errore-e-Generazione-Log) per il sistema di error handling usato dagli handler
 
 La tabella [`handler_flussi`](/dbzero/pratiche/tabelle/handler_flussi) contiene le chiavi di dispatch
-(`handler_key`). Django mantiene un mapping statico `handler_key -> classe Handler` nel codice Python,
-nel file `apps/pratiche/services/handler_registry.py` ([esempio](#area-tecnica-esempi)). Due regole:
+(`handler_key`). Il mapping `handler_key -> classe Handler` sta in Django, nel registro
+`apps/pratiche/services/handler_registry.py`. Il motore non nomina nessun dominio: è il dominio che
+si registra all'avvio, con `register_handler` dal proprio `AppConfig.ready()`
+([esempio](#area-tecnica-esempi)). Due regole:
 
 * Nessun path Python nel DB. Il DB valida solo l'esistenza della chiave
 * Il dispatch avviene via `pratiche_service.dispatch_handler(flusso_id)`
@@ -759,7 +761,7 @@ nel file `apps/pratiche/services/handler_registry.py` ([esempio](#area-tecnica-e
 ### Contratto handler
 
 Ogni handler implementa il protocollo `BaseFlussoHandler` con un unico metodo,
-`execute(flusso_id, pratica_id, meta, handler_params)`, che restituisce un `dict`
+`execute(flusso_id, pratica_id, meta, handler_params, user)`, che restituisce un `dict`
 ([firma](#area-tecnica-esempi)).
 
 **Input ricevuto:**
@@ -1064,8 +1066,8 @@ sequenza, i prerequisiti che formano il grafo e — se servono — i canali di v
 ### 2. Backend Django (opzionale: handler automatizzato)
 
 Se uno step è automatizzato servono **due registrazioni**, una per lato: la chiave in
-`pratiche.handler_flussi` (che il database valida) e il mapping in `HANDLER_MAP` dentro
-`apps/pratiche/services/handler_registry.py` ([esempio](#area-tecnica-esempi)). Il database
+`pratiche.handler_flussi` (che il database valida) e la classe, con `register_handler` dall'`apps.py`
+del dominio ([esempio](#area-tecnica-esempi)). Il database
 controlla che la chiave esista: non che esista un handler che la sappia eseguire.
 
 ### 3. Integrazione dal dominio
@@ -1220,7 +1222,7 @@ Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anel
 2. INSERT in `pratiche.template_flussi` per ogni step del workflow
 3. INSERT in `pratiche.template_flussi_prerequisiti` per il grafo di dipendenze
 4. (opzionale) INSERT in `pratiche.template_flussi_canali` per visibilita' esterna
-5. (opzionale) INSERT in `pratiche.handler_flussi` + registrare handler in `HANDLER_MAP` Django
+5. (opzionale) INSERT in `pratiche.handler_flussi` + `register_handler` dall'`apps.py` del dominio
 6. (opzionale) INSERT in `pratiche.regole_generazione` per generazione cross-pratica
 7. (opzionale) INSERT in `pratiche.formule_tempo` per soglie temporali tra coppie di flussi
 
@@ -1234,7 +1236,7 @@ Le funzionalita' implementate appartengono all'**anello infrastrutturale** (Anel
 
 1. Creare classe che implementa `BaseFlussoHandler.execute()`
 2. Registrare `handler_key` in `pratiche.handler_flussi` (DB)
-3. Aggiungere mapping in `HANDLER_MAP` (Python)
+3. Registrare la classe con `register_handler` nell'`AppConfig.ready()` del dominio (Python)
 4. Associare `handler_id` al template flusso desiderato
 
 ---
@@ -1291,14 +1293,15 @@ ORDER BY data_inizio DESC;
 ```
 
 **La mappa degli handler** — lato Django: chiave di dispatch e classe che la esegue. Sta in
-`apps/pratiche/services/handler_registry.py`:
+`apps/pratiche/services/handler_registry.py`, nasce vuota e la riempiono i domini all'avvio:
 
 ```python
 # apps/pratiche/services/handler_registry.py
-HANDLER_MAP: dict[str, type[BaseFlussoHandler]] = {
-    # "APPUNTAMENTO": AppuntamentoHandler,
-    # "SOPRALLUOGO": SopralluogoHandler,
-}
+HANDLER_MAP: dict[str, type[BaseFlussoHandler]] = {}
+
+
+def register_handler(handler_key: str, handler_class: type[BaseFlussoHandler]) -> None:
+    HANDLER_MAP[handler_key] = handler_class
 ```
 
 **La firma del contratto handler** — l'unico metodo che un handler deve implementare:
@@ -1310,6 +1313,7 @@ def execute(
     pratica_id: int,
     meta: dict[str, Any],
     handler_params: dict[str, Any],
+    user: str | None = None,
 ) -> dict[str, Any]:
     ...
 ```
@@ -1325,13 +1329,18 @@ VALUES ('INVIO_RISPOSTA_RECLAMO', 'Invio email risposta reclamo');
 ```python
 # apps/reclami/handlers/risposta_handler.py
 class InvioRispostaReclamoHandler:
-    def execute(self, flusso_id, pratica_id, meta, handler_params):
+    def execute(self, flusso_id, pratica_id, meta, handler_params, user=None):
         # handler_params: configurazione statica dal template
         # meta: dati specifici dell'istanza flusso
         return {"email_inviata": True}
 
-# apps/pratiche/services/handler_registry.py
-HANDLER_MAP["INVIO_RISPOSTA_RECLAMO"] = InvioRispostaReclamoHandler
+# apps/reclami/apps.py
+class ReclamiConfig(AppConfig):
+    def ready(self) -> None:
+        from apps.pratiche.services.handler_registry import register_handler
+        from apps.reclami.handlers.risposta_handler import InvioRispostaReclamoHandler
+
+        register_handler("INVIO_RISPOSTA_RECLAMO", InvioRispostaReclamoHandler)
 ```
 
 **Aggiungere un dominio: il catalogo** — tipo prestazione, i suoi step con la sequenza, il grafo dei

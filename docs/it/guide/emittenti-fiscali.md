@@ -302,7 +302,8 @@ gestore globale non tocca nessun cliente, e non si giudica.
 
 ### Le utilities che l'azienda gestisce
 
-Ogni azienda **gestisce** un elenco di utilities, e tratta solo quelle: una riga in
+Un'utility è un tipo di business ([che cosa vuol dire](/guide/tipo-di-business-utility)). Ogni azienda **gestisce**
+un elenco di utilities, e tratta solo quelle: una riga in
 [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) per
 utility. Un'azienda senza righe non ne gestisce nessuna. L'elenco lo scrive il super admin, e un'utility si può
 attivare solo se la matrice Utilities/Ruoli la ammette per il ruolo `EF`

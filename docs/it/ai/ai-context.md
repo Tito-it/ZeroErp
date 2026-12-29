@@ -11,6 +11,7 @@
 - **Giornale di bordo**: registro immutabile di tutti gli eventi di una pratica (append-only, mai modificabile).
 - **Soggetto**: identita' anagrafica — persona fisica (PF), persona giuridica (PG) o ente (ENTE).
 - **Ruolo anagrafico**: funzione di un soggetto nel sistema. Lo stesso soggetto puo' avere piu' ruoli contemporaneamente (cliente, fornitore, risorsa umana).
+- **Utility**: il tipo di business per cui lavora l'azienda. Non solo gas, energia e acqua: anche il commercio e i servizi (utility «Base»). Un'azienda puo' gestirne piu' d'una; il cliente ha un billing account per ogni utility.
 - **Istanza utility**: rapporto contrattuale tra un soggetto con ruolo e una business area (es. fornitura gas, energia).
 - **Emittente fiscale**: entita' giuridica che emette fatture. Ogni operatore e' associato a uno o piu' emittenti.
 - **Operatore**: utente del sistema con profilo, reparto e permessi per area funzionale.

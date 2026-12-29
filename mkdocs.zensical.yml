@@ -152,6 +152,7 @@ nav:
 
         - Guide:
                   - Come funziona ZeroErp:
+                            - L'utility, il tipo di business: it/guide/tipo-di-business-utility.md
                             - Soggetti e ruoli anagrafici: it/guide/soggetti-e-ruoli-anagrafici.md
                             - Gli emittenti fiscali: it/guide/emittenti-fiscali.md
                             - Generazione di un cliente: it/guide/generazione-cliente.md
