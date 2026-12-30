@@ -902,6 +902,19 @@ FROM (VALUES ('config.listini_tipologie_utilities')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ IL NEGOZIO DELL'AREA CLIENTI (dal 2026-12-29): brief
+--   brief-negozio-area-clienti, §3.3. Vetrina, carrello e immagini dell'articolo li
+--   scrivono i loro verbi, da proprietario; i formati ammessi li possiede il CSV. Stesso
+--   elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261229-36; `db/pgtap/shop/test-negozio-postura-v1.sql` lo dice se
+--   non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('shop.categorie'), ('shop.articoli_vendibili'), ('shop.articoli_vendibili_categorie'),
+             ('shop.carrelli'), ('shop.carrelli_righe'), ('catalogo.articoli_immagini'),
+             ('config.articoli_immagini_formati')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -1061,7 +1074,30 @@ WHERE (n.nspname, p.proname) IN (
         ('anagrafiche', 'fn_crea_indirizzi_operatore'),
         ('anagrafiche', 'fn_check_ba_coppia_emittente_omogenea'),
         ('anagrafiche', 'fn_aziende_dei_conti_del_soggetto'),
-        ('anagrafiche', 'fn_get_storia_emittente_ba'))
+        ('anagrafiche', 'fn_get_storia_emittente_ba'),
+        -- ⭐ Dal 2026-12-29 le funzioni interne del negozio dell'area clienti: ci si arriva
+        --   solo dai verbi DEFINER, che decidono chi e' il cliente. Forward
+        --   90_end/20261229-36; presidio shop/test-negozio-postura-v1.
+        ('shop', 'fn_negozio_aperto'),
+        ('shop', 'fn_cliente_contesto'),
+        ('shop', 'fn_cliente_di_sessione'),
+        ('shop', 'fn_articoli_in_vista'),
+        ('shop', 'fn_articolo_in_vista'),
+        ('shop', 'fn_unita_vendita'),
+        ('shop', 'fn_prezzo'),
+        ('shop', 'fn_indirizzi_consegna_candidati'),
+        ('shop', 'fn_carrello_righe_calcolate'),
+        ('shop', 'fn_check_carrello_confermabile'),
+        ('shop', 'fn_carrello_componi'),
+        ('shop', 'fn_ordini_del_cliente'),
+        ('shop', 'fn_ordine_componi'),
+        ('shop', 'fn_carrello_aperto_blocca'),
+        ('shop', 'fn_guard_scrittura_negozio'),
+        ('shop', 'fn_guard_azienda_negozio'),
+        ('shop', 'fn_richiesta_prezzo_blocca'),
+        ('script', 'fn_veste_cliente_su_emittente'),
+        ('shop', 'fn_guard_processo_invio'),
+        ('shop', 'fn_invio_blocca'))
   AND p.prokind = 'f'
 \gexec
 

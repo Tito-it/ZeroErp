@@ -1,0 +1,87 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA DESCRIZIONE PER IL CLIENTE: 2000 CARATTERI
+#   vendite.articoli_descrizioni_aggiuntive.descrizione
+#   Brief: brief-negozio-area-clienti §3.3, §7 (Q-3 di Tid, 2026-12-27), §11 punto 4.
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   I testi di un articolo, in ordine, sono cio' che la scheda del negozio
+#   mostra al cliente: 255 caratteri non bastano a un testo di scheda.
+#
+# ── L'INDICE BTREE SI RITIRA NELLO STESSO CHANGESET ──────────────
+#   ix_articoli_descrizione_aggiuntiva (00_schema/dbops/20260120-01) e' un
+#   btree sulla colonna intera. Una voce btree ha un tetto di circa 2700
+#   byte: un testo di 2000 caratteri puo' superarlo, e l'operatore
+#   riceverebbe un errore di PostgreSQL al salvataggio. Per la ricerca resta
+#   il trigram, ix_vendite_articoli_descrizione_aggiuntiva_trgm.
+#
+#   Nessuna vista legge la colonna (pg_depend, letto il 2026-12-29): il
+#   cambio di tipo non chiede di ricreare niente.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261229-11-alter-articoli-descrizioni-aggiuntive-descrizione-2000-mctit.yaml
+
+  - changeSet:
+      id: 20261229-11-alter-articoli-descrizioni-aggiuntive-descrizione-2000
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.articoli_descrizioni_aggiuntive.descrizione passa a 2000 caratteri, e l'indice btree sulla
+        colonna si ritira. Brief: brief-negozio-area-clienti §3.3 (Q-3).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'vendite.articoli_descrizioni_aggiuntive'::regclass
+                 AND a.attname = 'descrizione'
+                 AND NOT a.attisdropped
+                 AND pg_catalog.format_type(a.atttypid, a.atttypmod) = 'character varying(255)';
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP INDEX vendite.ix_articoli_descrizione_aggiuntiva;
+
+              ALTER TABLE vendite.articoli_descrizioni_aggiuntive
+                  ALTER COLUMN descrizione TYPE VARCHAR(2000);
+
+              COMMENT ON TABLE vendite.articoli_descrizioni_aggiuntive IS
+                  'I testi di un articolo oltre alla sua descrizione: quanti servono, in ordine, comuni a tutte le aziende come l''articolo. Sono cio'' che la scheda del negozio dell''area clienti mostra al cliente (shop.fn_articolo). Non vanno sulla riga di un documento, che prende la descrizione dell''articolo. Li scrivono catalogo.fn_scrivi_testo_articolo e catalogo.fn_togli_testo_articolo. Sono anagrafica dell''articolo: non lo rendono «usato» (catalogo.fn_articolo_usato).';
+              COMMENT ON COLUMN vendite.articoli_descrizioni_aggiuntive.descrizione IS
+                  'Il testo, fino a 2000 caratteri. La ricerca per contenuto passa dall''indice trigram.';
+              COMMENT ON COLUMN vendite.articoli_descrizioni_aggiuntive.ordine IS
+                  'L''ordine in cui i testi si mostrano: dal piu'' basso; a parita'', il piu'' vecchio.';
+              COMMENT ON COLUMN vendite.articoli_descrizioni_aggiuntive.attivo IS
+                  'Un testo spento non si mostra al cliente.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Un testo oltre i 255 caratteri ferma il ritorno: va accorciato prima.
+              ALTER TABLE vendite.articoli_descrizioni_aggiuntive
+                  ALTER COLUMN descrizione TYPE VARCHAR(255);
+              CREATE INDEX IF NOT EXISTS ix_articoli_descrizione_aggiuntiva
+                  ON vendite.articoli_descrizioni_aggiuntive USING btree (descrizione)
+                  WITH (fillfactor = 100, deduplicate_items = true);
+              COMMENT ON TABLE vendite.articoli_descrizioni_aggiuntive IS
+                  'Estensione degli articoli: descrizioni aggiuntive opzionali (cataloghi, documenti, ecc.)';
+              COMMENT ON COLUMN vendite.articoli_descrizioni_aggiuntive.descrizione IS
+                  'Descrizione aggiuntiva dell''articolo';
+              COMMENT ON COLUMN vendite.articoli_descrizioni_aggiuntive.ordine IS
+                  'Ordine di visualizzazione della descrizione';
+              COMMENT ON COLUMN vendite.articoli_descrizioni_aggiuntive.attivo IS
+                  'Flag attivo/non attivo';

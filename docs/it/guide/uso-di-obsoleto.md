@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -14,6 +14,7 @@
 > * [script.fn_check_articolo_riga_su_contesto](/dbzero/script/funzioni/fn_check_articolo_riga_su_contesto) — la check delle righe di documento, con il motivo `E_ARTICOLO_OBSOLETO`
 > * [script.fn_check_magazzino_ritirabile](/dbzero/script/funzioni/fn_check_magazzino_ritirabile) — il ritiro di un magazzino o di un'ubicazione: si può?
 > * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi) — il picker degli articoli di riga, che legge la stessa check
+> * [shop.fn_articoli_in_vista](/dbzero/shop/funzioni/fn_articoli_in_vista) — la vetrina del negozio dell'area clienti, che chiede alla stessa check se l'articolo è una scelta nuova ammessa
 >
 > **Vedi anche** — tabelle:
 >
@@ -31,6 +32,7 @@
 > * [Gestione dei conti bancari](/guide/gestione-conti-bancari) — il conto chiuso si ritira, coi legami, i mandati e i canali
 > * [Gli Emittenti Fiscali](/guide/emittenti-fiscali) — l'azienda si ritira: che cosa si ferma, che cosa continua
 > * [Presidi e registri del debito](/guide/presidi-e-registri-del-debito) — gli altri ritiri che usano questo stesso asse
+> * [Il negozio dell'area clienti](negozio-area-clienti.md) — la vetrina, il carrello e l'ordine del cliente
 > * [Linee guida SQL](/linee-guida-sql) — le regole generali su catalogo e istanze
 
 ---
@@ -230,6 +232,14 @@ nascita: dopo, conta solo il cambio di articolo.
   quante righe ha saltato (`righe_saltate`).
 * **La revisione di un preventivo** ricopia anche l'articolo ritirato: è la stessa proposta allo
   stesso cliente. L'operatore lo toglie a mano, se vuole.
+* **La vetrina del negozio dell'area clienti** non mostra l'articolo ritirato, anche se è ancora
+  segnato «in vendita» e sta in un listino: fra le condizioni per comparire c'è che una riga
+  d'ordine lo accetti come scelta nuova, e la domanda è fatta alla stessa check
+  ([`shop.fn_articoli_in_vista`](/dbzero/shop/funzioni/fn_articoli_in_vista)). L'articolo ritirato
+  mentre è in un carrello ci resta come riga «non vendibile», e il carrello non si conferma
+  finché il cliente non la toglie. Le righe dell'ordine nato dal carrello sono scelte nuove, non
+  righe derivate: il carrello è la provenienza della sola testata. Il resto è nella guida
+  [Il negozio dell'area clienti](negozio-area-clienti.md).
 * **L'onere di commessa**: si controlla solo l'onere scelto a mano dalla porta oneri. Quello
   arrivato da un ordine o da una bolla è derivato e passa. Le righe normali e le rettifiche non
   si controllano: arrivano in commessa già predisposte per la fattura.

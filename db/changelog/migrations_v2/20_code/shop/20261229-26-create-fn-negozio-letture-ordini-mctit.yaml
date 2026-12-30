@@ -1,0 +1,259 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: «I MIEI ORDINI»
+#   Brief: brief-negozio-area-clienti §4.1, §4.5.
+#
+#   shop.fn_ordini_del_cliente   gli ordini che una veste CLIENTE legge
+#   shop.fn_ordine_componi       un ordine nella forma che esce
+#   shop.fn_ordini               la lista
+#   shop.fn_ordine               il dettaglio
+#
+# Non chiedono il negozio aperto: chi non compra piu' legge ancora cio' che
+# ha comprato. Ci sono anche gli ordini scritti da un operatore, mai le bozze.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-26-create-fn-negozio-letture-ordini-mctit.yaml
+
+  - changeSet:
+      id: 20261229-26-create-fn-negozio-letture-ordini
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: la lista e il dettaglio degli ordini per la veste CLIENTE.
+        Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_ordini_del_cliente(
+                  p_chi       text,
+                  p_ordine_id vendite.ordini.id%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  ordine_id            vendite.ordini.id%TYPE,
+                  numero               vendite.ordini.numero%TYPE,
+                  data                 vendite.ordini.data%TYPE,
+                  stato                config.stati_doc_ordini.codice_interno%TYPE,
+                  stato_descrizione    config.stati_doc_ordini.descrizione%TYPE,
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  totale_con_iva       vendite.ordini.totale_doc%TYPE,
+                  anno                 vendite.ordini.anno%TYPE,
+                  serie                vendite.ordini.serie%TYPE,
+                  progressivo          vendite.ordini.progressivo%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(p_chi);
+                  v_perimetro bigint[];
+                  v_bozza     config.stati_doc_ordini.id%TYPE;
+              BEGIN
+                  -- Scopo: gli ordini che la veste CLIENTE della sessione legge (tutti,
+                  --   o il solo p_ordine_id): quelli dei conti del suo perimetro, fuori
+                  --   dalla bozza. Senza una veste CLIENTE: zero righe.
+                  IF v_identita IS NULL
+                     OR script.fn_ruolo_applicativo_di_sessione(p_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
+                      RETURN;
+                  END IF;
+                  v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
+                  v_bozza     := script.fn_stato_iniziale_id('config.stati_doc_ordini'::regclass);
+
+                  RETURN QUERY
+                  SELECT o.id, o.numero, o.data, st.codice_interno, st.descrizione,
+                         c.id, u.descrizione,
+                         (SELECT r.snapshot ->> 'display'
+                            FROM script.fn_resolve_indirizzo_documento(
+                                     c.soggetto_ruolo_id, c.istanza_utility_id, 'FORNITURA') r),
+                         round(o.totale_doc, 2), o.anno, o.serie, o.progressivo
+                    FROM vendite.ordini o
+                    JOIN config.stati_doc_ordini st ON st.id = o.stato_doc_ordine_id
+                    JOIN config.utilities u         ON u.id  = o.utility_id
+                    LEFT JOIN anagrafiche.clienti c ON c.billing_account_id = o.billing_account_id
+                   WHERE script.fn_scope_ba_perimetro(v_perimetro, o.billing_account_id)
+                     AND o.stato_doc_ordine_id <> v_bozza
+                     AND (p_ordine_id IS NULL OR o.id = p_ordine_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordini_del_cliente(text, vendite.ordini.id%TYPE) IS
+                  'Gli ordini che la veste CLIENTE della sessione legge nel negozio (tutti, o il solo p_ordine_id): quelli dei conti del suo perimetro (script.fn_get_identita_ba_perimetro), fuori dallo stato iniziale. Ci sono gli ordini nati dal carrello e quelli scritti da un operatore, gli annullati si'', le bozze mai. Non chiede il negozio aperto: il cliente cessato legge ancora i suoi ordini. Per ognuno: numero, data, stato (codice e descrizione), il cliente del conto con la descrizione dell''utility e l''indirizzo della fornitura, totale, e anno, serie e progressivo per l''ordinamento. Senza una veste CLIENTE: zero righe. Sede unica del perimetro per shop.fn_ordini e shop.fn_ordine. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_ordine_componi(
+                  p_chi       text,
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_t   record;
+                  v_out jsonb;
+              BEGIN
+                  -- Scopo: un ordine che la veste legge, nella forma che esce dal
+                  --   dettaglio e dalla conferma del carrello.
+                  SELECT * INTO v_t FROM shop.fn_ordini_del_cliente(p_chi, p_ordine_id);
+                  IF NOT FOUND OR p_ordine_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_ORD_NOT_FOUND',
+                          jsonb_build_object('campo', 'ordine_id', 'ordine_id', p_ordine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT jsonb_build_object(
+                             'ordine_id',           v_t.ordine_id,
+                             'numero',              v_t.numero,
+                             'data',                v_t.data,
+                             'stato',               v_t.stato,
+                             'stato_descrizione',   v_t.stato_descrizione,
+                             'cliente_id',          v_t.cliente_id,
+                             'utility_descrizione', v_t.utility_descrizione,
+                             'fornitura_indirizzo', v_t.fornitura_indirizzo,
+                             'consegna',            (SELECT oi.snapshot ->> 'display'
+                                                       FROM vendite.ordini_indirizzi oi
+                                                       JOIN config.tipi_indirizzi t ON t.id = oi.tipo_indirizzo_id
+                                                      WHERE oi.ordine_id = o.id
+                                                        AND t.codice_interno = 'CON'),
+                             'documento',           'FATTURA',
+                             'righe',               coalesce((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'riga_nr',         r.riga_nr,
+                                            'articolo_id',     r.articolo_id,
+                                            'codice',          a.codice,
+                                            'descrizione',     r.descrizione,
+                                            'quantita',        coalesce(r.qta_operativa, r.quantita),
+                                            'uom_codice',      um.codice,
+                                            -- Il prezzo di una unita' della riga: la riga lo porta
+                                            -- per l'unita' base.
+                                            'prezzo_unitario', round(r.prezzo_unitario * r.factor_to_base, 6),
+                                            'aliquota',        b.aliquota_effettiva,
+                                            'importo',         round(b.imponibile_riga_full, 2),
+                                            'omaggio',         (r.prezzo_unitario = 0),
+                                            'componenti',      coalesce((
+                                                SELECT jsonb_agg(jsonb_build_object(
+                                                           'codice',      ca.codice,
+                                                           'descrizione', ca.descrizione,
+                                                           'quantita',    k.quantita,
+                                                           'uom_codice',  cu.codice)
+                                                       ORDER BY k.ordine, k.id)
+                                                  FROM vendite.ordini_righe_componenti k
+                                                  JOIN catalogo.articoli ca     ON ca.id = k.componente_id
+                                                  JOIN catalogo.unita_misura cu ON cu.id = coalesce(k.uom_operativa_id, ca.uom_id)
+                                                 WHERE k.riga_ordine_id = r.id
+                                                   AND k.attivo),
+                                                jsonb_build_array()))
+                                        ORDER BY r.riga_nr, r.id)
+                                   FROM vendite.ordini_righe r
+                                   JOIN vendite.vw_ordini_righe_iva_base b ON b.riga_id = r.id
+                                   JOIN catalogo.articoli a      ON a.id  = r.articolo_id
+                                   JOIN catalogo.unita_misura um ON um.id = coalesce(r.uom_operativa_id, a.uom_id)
+                                  WHERE r.ordine_id = o.id),
+                                 jsonb_build_array()),
+                             'riepilogo_iva',       coalesce((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'aliquota',   q.iva_aliquota,
+                                            'imponibile', q.imponibile,
+                                            'imposta',    q.imposta)
+                                        ORDER BY q.iva_aliquota, q.iva_id)
+                                   FROM vendite.vw_ordini_riepilogo_iva_dettaglio q
+                                  WHERE q.ordine_id = o.id),
+                                 jsonb_build_array()),
+                             'imponibile_tot',      round(o.imponibile_tot, 2),
+                             'iva_tot',             round(o.iva_tot, 2),
+                             'totale_con_iva',      round(o.totale_doc, 2),
+                             'note',                coalesce((
+                                 SELECT jsonb_agg(coalesce(n.testo, n.testo_md) ORDER BY n.posizione, n.seq, n.id)
+                                   FROM vendite.note_ordini n
+                                  WHERE n.target_id = o.id
+                                    AND n.anchor_tipo = 'DOCUMENTO'
+                                    AND n.in_stampa),
+                                 jsonb_build_array()))
+                    INTO v_out
+                    FROM vendite.ordini o
+                   WHERE o.id = v_t.ordine_id;
+
+                  RETURN v_out;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordine_componi(text, vendite.ordini.id%TYPE) IS
+                  'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_ordini(
+                  p_limite integer DEFAULT 50,
+                  p_salta  integer DEFAULT 0)
+               RETURNS TABLE(
+                  ordine_id            vendite.ordini.id%TYPE,
+                  numero               vendite.ordini.numero%TYPE,
+                  data                 vendite.ordini.data%TYPE,
+                  stato                config.stati_doc_ordini.codice_interno%TYPE,
+                  stato_descrizione    config.stati_doc_ordini.descrizione%TYPE,
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  totale_con_iva       vendite.ordini.totale_doc%TYPE,
+                  totale_righe         bigint)
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  SELECT o.ordine_id, o.numero, o.data, o.stato, o.stato_descrizione,
+                         o.cliente_id, o.utility_descrizione, o.fornitura_indirizzo,
+                         o.totale_con_iva, count(*) OVER ()
+                    FROM shop.fn_ordini_del_cliente('shop.fn_ordini') o
+                   ORDER BY o.anno DESC NULLS LAST, o.serie, o.progressivo DESC NULLS LAST, o.ordine_id DESC
+                   LIMIT  least(greatest(coalesce(p_limite, 50), 1), 200)
+                   OFFSET greatest(coalesce(p_salta, 0), 0)
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordini(integer, integer) IS
+                  'Lettura del negozio dell''area clienti, «I miei ordini»: una pagina degli ordini di tutti i clienti della veste CLIENTE della sessione (shop.fn_ordini_del_cliente), col cliente accanto: ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo, totale_con_iva, e totale_righe ripetuto. Dal piu'' recente: anno, serie, progressivo. p_limite da 1 a 200, predefinito 50. Non chiede il negozio aperto. Zero righe senza una veste CLIENTE. SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_ordine(
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  SELECT shop.fn_ordine_componi('shop.fn_ordine', p_ordine_id)
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordine(vendite.ordini.id%TYPE) IS
+                  'Lettura del negozio dell''area clienti: il dettaglio di un ordine, in sola lettura, nella forma di shop.fn_ordine_componi. Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND. Non chiede il negozio aperto. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_ordini_del_cliente(text, bigint),
+                  shop.fn_ordine_componi(text, bigint),
+                  shop.fn_ordini(integer, integer),
+                  shop.fn_ordine(bigint)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_ordine(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_ordini(integer, integer);
+              DROP FUNCTION IF EXISTS shop.fn_ordine_componi(text, bigint);
+              DROP FUNCTION IF EXISTS shop.fn_ordini_del_cliente(text, bigint);

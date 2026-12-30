@@ -1,0 +1,137 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: LE SUPERFICI DELLE AZIONI DI RIGA DELL'OPERATORE
+#   Brief: brief-negozio-area-clienti §4.5; linee-guida-sql §12.5.
+#
+#   shop.vw_richieste_prezzo_azioni       rispondi, rifiuta, fai ripartire l'avviso
+#   shop.vw_ordini_conferma_mail_azioni   fai ripartire la conferma per mail
+#   vendite.vw_ordini_vendita_azioni      conferma la vendita, sull'ordine
+#   vendite.vw_ddt_vendita_azioni         conferma la vendita, sulla bolla senza ordine
+#
+# Ogni azione ha le sue due colonne (il motivo e la chiave del suo testo), prese dalla
+# funzione di controllo che chiama anche il verbo: il pulsante spento e l'errore dicono la
+# stessa frase. Le sei azioni sono iscritte in config.azioni_riga
+# (80_data/sql/config/azioni_riga.csv), e il presidio
+# db/pgtap/config/test-azioni-riga-registro-v1.sql le verifica una per una.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-35-create-vw-negozio-azioni-di-riga-mctit.yaml
+
+  - changeSet:
+      id: 20261229-35-create-vw-negozio-azioni-di-riga
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le quattro viste delle azioni di riga del negozio e della conferma della vendita: il motivo per cui
+        l'azione non si puo' fare, dalla stessa funzione del verbo. Brief: brief-negozio-area-clienti §4.5.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "5"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (
+                         ('shop', 'fn_check_richiesta_prezzo_decidibile'),
+                         ('shop', 'fn_check_avviso_prezzo_ripartibile'),
+                         ('shop', 'fn_check_conferma_mail_ripartibile'),
+                         ('vendite', 'fn_check_ordine_vendita_confermabile'),
+                         ('vendite', 'fn_check_ddt_vendita_confermabile'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- Le richieste di prezzo: rispondi, rifiuta, fai ripartire l'avviso.
+              -- ------------------------------------------------------------
+              CREATE VIEW shop.vw_richieste_prezzo_azioni
+              WITH (security_invoker = true) AS
+              SELECT r.id AS riga_id,
+                     shop.fn_stato_invio(r.avviso_stato, r.avviso_email_id)   AS avviso_stato,
+                     r.avviso_tentativi,
+                     r.avviso_ultimo_errore,
+                     (dec.motivi -> 0 ->> 'reason')      AS risposta_blocco_reason,
+                     (dec.motivi -> 0 ->> 'reason_key')  AS risposta_blocco_reason_key,
+                     (dec.motivi -> 0 ->> 'reason')      AS rifiuto_blocco_reason,
+                     (dec.motivi -> 0 ->> 'reason_key')  AS rifiuto_blocco_reason_key,
+                     (avv.motivi -> 0 ->> 'reason')      AS avviso_riparti_blocco_reason,
+                     (avv.motivi -> 0 ->> 'reason_key')  AS avviso_riparti_blocco_reason_key
+                FROM shop.carrelli_righe r
+               CROSS JOIN LATERAL (SELECT shop.fn_check_richiesta_prezzo_decidibile(r.id) AS motivi) dec
+               CROSS JOIN LATERAL (SELECT shop.fn_check_avviso_prezzo_ripartibile(r.id) AS motivi) avv
+               WHERE r.prezzo_chiesto_at IS NOT NULL;
+
+              COMMENT ON VIEW shop.vw_richieste_prezzo_azioni IS
+                  'Le azioni dell''operatore su una richiesta di prezzo del negozio, una riga per riga di carrello di cui il cliente ha chiesto il prezzo. Sulla riga di un carrello gia'' confermato le due azioni sulla richiesta rispondono RIGA_NON_TROVATA: la richiesta si decide a carrello aperto. Per ogni azione due colonne, il motivo e la sua chiave di testo, vuote se l''azione e'' ammessa: rispondi e rifiuta (da shop.fn_check_richiesta_prezzo_decidibile), fai ripartire l''avviso per mail (da shop.fn_check_avviso_prezzo_ripartibile). Sono le stesse funzioni che i verbi chiamano: il pulsante spento e l''errore dicono la stessa frase. Porta anche lo stato dell''avviso al cliente (shop.fn_stato_invio: DA_FARE, IN_INVIO, SPEDITA, FALLITA; vuoto finche'' non c''e'' una risposta), i tentativi e l''ultimo errore del processo. security_invoker: l''operatore vede le righe dei carrelli dei clienti che vede.';
+
+              -- ------------------------------------------------------------
+              -- La conferma per mail di un ordine del negozio: fai ripartire.
+              -- ------------------------------------------------------------
+              CREATE VIEW shop.vw_ordini_conferma_mail_azioni
+              WITH (security_invoker = true) AS
+              SELECT k.ordine_id,
+                     k.id AS carrello_id,
+                     shop.fn_stato_invio(k.conferma_stato, k.conferma_email_id) AS conferma_mail_stato,
+                     k.conferma_tentativi     AS conferma_mail_tentativi,
+                     k.conferma_ultimo_errore AS conferma_mail_ultimo_errore,
+                     (rip.motivi -> 0 ->> 'reason')     AS riparti_blocco_reason,
+                     (rip.motivi -> 0 ->> 'reason_key') AS riparti_blocco_reason_key
+                FROM shop.carrelli k
+               CROSS JOIN LATERAL (SELECT shop.fn_check_conferma_mail_ripartibile(k.ordine_id) AS motivi) rip
+               WHERE k.ordine_id IS NOT NULL;
+
+              COMMENT ON VIEW shop.vw_ordini_conferma_mail_azioni IS
+                  'La conferma per mail degli ordini nati dal negozio, una riga per ordine: lo stato che si mostra (shop.fn_stato_invio: DA_FARE, IN_INVIO, SPEDITA, FALLITA), i tentativi e l''ultimo errore del processo, e le due colonne dell''azione «fai ripartire» (motivo e chiave di testo, vuote se e'' ammessa), da shop.fn_check_conferma_mail_ripartibile, la stessa funzione del verbo shop.fn_conferma_mail_riparti. Un ordine scritto da un operatore non ha una riga: non ha una conferma da mandare. security_invoker: l''operatore vede i carrelli dei clienti che vede.';
+
+              -- ------------------------------------------------------------
+              -- La conferma della vendita al cliente sospeso, sull'ordine e sulla bolla.
+              -- ------------------------------------------------------------
+              CREATE VIEW vendite.vw_ordini_vendita_azioni
+              WITH (security_invoker = true) AS
+              SELECT o.id AS ordine_id,
+                     anagrafiche.fn_cliente_sospeso_del_billing_account(o.billing_account_id) AS cliente_sospeso,
+                     o.vendita_confermata_at,
+                     o.vendita_confermata_da_auth_user_id,
+                     (chk.motivi -> 0 ->> 'reason')     AS vendita_conferma_blocco_reason,
+                     (chk.motivi -> 0 ->> 'reason_key') AS vendita_conferma_blocco_reason_key
+                FROM vendite.ordini o
+               CROSS JOIN LATERAL (SELECT vendite.fn_check_ordine_vendita_confermabile(o.id) AS motivi) chk;
+
+              COMMENT ON VIEW vendite.vw_ordini_vendita_azioni IS
+                  'L''azione «conferma la vendita» sugli ordini, una riga per ordine: le due colonne del motivo (vuote se l''azione e'' ammessa), da vendite.fn_check_ordine_vendita_confermabile, la stessa funzione del verbo vendite.fn_ordine_conferma_vendita. Con loro cio'' che serve a decidere se mostrare il gesto: cliente_sospeso (il cliente del conto e'' sospeso oggi, anagrafiche.fn_cliente_sospeso_del_billing_account) e il segno gia'' scritto, quando e da chi. A un cliente sospeso le bolle dell''ordine si emettono solo dopo la conferma. security_invoker.';
+
+              CREATE VIEW vendite.vw_ddt_vendita_azioni
+              WITH (security_invoker = true) AS
+              SELECT d.id AS ddt_id,
+                     anagrafiche.fn_cliente_sospeso_del_billing_account(d.billing_account_id) AS cliente_sospeso,
+                     vendite.fn_ddt_vendita_confermata(d.id) AS vendita_confermata,
+                     d.vendita_confermata_at,
+                     d.vendita_confermata_da_auth_user_id,
+                     (chk.motivi -> 0 ->> 'reason')     AS vendita_conferma_blocco_reason,
+                     (chk.motivi -> 0 ->> 'reason_key') AS vendita_conferma_blocco_reason_key
+                FROM vendite.ddt d
+               CROSS JOIN LATERAL (SELECT vendite.fn_check_ddt_vendita_confermabile(d.id) AS motivi) chk;
+
+              COMMENT ON VIEW vendite.vw_ddt_vendita_azioni IS
+                  'L''azione «conferma la vendita» sulle bolle, una riga per bolla: le due colonne del motivo (vuote se l''azione e'' ammessa), da vendite.fn_check_ddt_vendita_confermabile, la stessa funzione del verbo vendite.fn_ddt_conferma_vendita. Con loro cliente_sospeso (il cliente del conto e'' sospeso oggi), vendita_confermata (il segno che vale per l''emissione: quello degli ordini che la bolla evade, o il suo se non nasce da un ordine, vendite.fn_ddt_vendita_confermata) e il segno scritto sulla bolla, quando e da chi. security_invoker.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS vendite.vw_ddt_vendita_azioni;
+              DROP VIEW IF EXISTS vendite.vw_ordini_vendita_azioni;
+              DROP VIEW IF EXISTS shop.vw_ordini_conferma_mail_azioni;
+              DROP VIEW IF EXISTS shop.vw_richieste_prezzo_azioni;

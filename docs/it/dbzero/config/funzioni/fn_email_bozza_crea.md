@@ -32,7 +32,7 @@ DECLARE
 BEGIN
     -- 0) Il permesso.
     v_utente := script.fn_utente_di_sessione(v_chi);
-    PERFORM script.fn_guard_azione(v_utente, 'invia_email');
+    PERFORM config.fn_email_guard_autore(v_utente);
 
     -- 1) I campi: lo stato e l'autore non si passano.
     PERFORM script.fn_guard_campi_ammessi(
@@ -56,11 +56,10 @@ BEGIN
                                                'creato_da_user_id', v_utente));
 
     RETURN (v_riga ->> 'id')::bigint;
-END
-$function$
+END$function$
 
 COMMENT ON FUNCTION config.fn_email_bozza_crea(p_dati jsonb)
-IS 'Verbo: fa nascere la bozza di una mail (config.email_outbox, stato DRAFT) dai campi di p_dati, e ne ritorna l''id. E'' la sola nascita di una bozza: la compongono anche i verbi che la preparano da un documento. Campi ammessi: ambito (obbligatorio: REPARTO, OPERATORE o SISTEMA), emittente_fiscale_id, unita_organizzativa_id, pratica_id, soggetto_ruolo_id (la controparte), auth_user_id (l''utente a cui la mail e'' diretta), destinatario, destinatari_cc, oggetto, corpo_html, corpo_testo, email_account_id, email_template_id, contesto_json; un campo fuori elenco e'' E_CAMPO_NON_AMMESSO. Lo stato e l''autore non si passano: la bozza nasce DRAFT, di chi la crea. Senza ambito: E_VALIDAZIONE. Il destinatario puo'' mancare: si scrive dopo, e serve alla conferma. Permesso: l''azione invia_email (E_PERMESSO_NEGATO). INVOKER: il perimetro lo giudica la RLS, la forma i CHECK e i trigger della tabella.';
+IS 'Verbo: fa nascere la bozza di una mail (config.email_outbox, stato DRAFT) dai campi di p_dati, e ne ritorna l''id. E'' la sola nascita di una bozza: la compongono anche i verbi che la preparano da un documento. Campi ammessi: ambito (obbligatorio: REPARTO, OPERATORE o SISTEMA), emittente_fiscale_id, unita_organizzativa_id, pratica_id, soggetto_ruolo_id (la controparte), auth_user_id (l''utente a cui la mail e'' diretta), destinatario, destinatari_cc, oggetto, corpo_html, corpo_testo, email_account_id, email_template_id, contesto_json; un campo fuori elenco e'' E_CAMPO_NON_AMMESSO. Lo stato e l''autore non si passano: la bozza nasce DRAFT, di chi la crea. Senza ambito: E_VALIDAZIONE. Il destinatario puo'' mancare: si scrive dopo, e serve alla conferma. Permesso: config.fn_email_guard_autore (l''azione invia_email, oppure l''identita'' viva del processo invia_conferme_negozio) (E_PERMESSO_NEGATO). INVOKER: il perimetro lo giudica la RLS, la forma i CHECK e i trigger della tabella.';
 ```
 
 </div>

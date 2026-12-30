@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: operatori dell'area incassi, analisti funzionali, sviluppatori database e backend
 >
@@ -913,7 +913,10 @@ Per chi sviluppa: la row security sta su canali, distinte, righe, legami coi lot
 e sistemazioni, e risponde alla veste `OPERATORE`; la veste `CLIENTE` legge i soli movimenti delle
 sue fatture. Il blocco in scrittura è
 [script.trgfn_guard_emittente_scope](/dbzero/script/funzioni/trgfn_guard_emittente_scope) su
-distinta, riga (per distinta e per fattura) e movimento (per fattura e per distinta). Centri, stati, matrici e mandati SEPA
+distinta, riga (per distinta e per fattura) e movimento (per fattura e per distinta). Lo stesso blocco
+lascia passare un cliente dell'area clienti solo dentro un verbo che scrive per lui, come la conferma
+di un ordine dal negozio: `pagamenti` non ha verbi così, e il cliente che scrive da sé una di queste
+tabelle è rifiutato come un operatore di un'altra azienda. Centri, stati, matrici e mandati SEPA
 non hanno row security. Il permesso nel verbo segue
 [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni).
 

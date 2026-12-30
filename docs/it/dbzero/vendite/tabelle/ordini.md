@@ -43,6 +43,8 @@
 | is_abortito_snapshot | boolean | NO | false |
 | sorgente_id | bigint | YES |  |
 | progressivo | bigint | YES |  |
+| vendita_confermata_at | timestamp with time zone | YES |  |
+| vendita_confermata_da_auth_user_id | integer | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
@@ -55,6 +57,7 @@
 | CHECK | chk_ordini_sorgente_forma |  |
 | CHECK | chk_ordini_tasso_cambio_finito |  |
 | CHECK | chk_ordini_totale_doc_finito |  |
+| CHECK | chk_ordini_vendita_confermata_intera |  |
 | FOREIGN KEY | fk_ordini_ba_cliente | billing_account_id, soggetto_ruolo_id, utility_id |
 | FOREIGN KEY | fk_ordini_emittente_fiscale | emittente_fiscale_id |
 | FOREIGN KEY | fk_ordini_registro | registro_id |
@@ -67,6 +70,7 @@
 | FOREIGN KEY | fk_ordini_v_stato_ordine | stato_doc_ordine_id |
 | FOREIGN KEY | fk_ordini_v_utility | utility_id |
 | FOREIGN KEY | fk_ordini_v_valute | valuta_id |
+| FOREIGN KEY | fk_ordini_vendita_confermata_da_auth_user | vendita_confermata_da_auth_user_id |
 | PRIMARY KEY | pk_ordini | id |
 
 ## 📑 Indici

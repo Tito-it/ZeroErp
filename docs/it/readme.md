@@ -1,6 +1,6 @@
 # ZeroERP
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 
 **ERP open-source per aziende italiane, progettato con approccio DB-first e sviluppo concentrico.**
 
@@ -252,7 +252,8 @@ sono le sue trappole. Le guide, raggruppate per area:
   [DDT](guide/gestione-ddt.md) · [fatturazione](guide/fatturazione.md) ·
   [cruscotti fatturazione](guide/cruscotti-fatturazione.md) ·
   [i legami della fattura](guide/legami-della-fattura.md) ·
-  [commesse](guide/gestione-commesse.md) · [listini](guide/gestione-listini.md)
+  [commesse](guide/gestione-commesse.md) · [listini](guide/gestione-listini.md) ·
+  [il negozio dell'area clienti](guide/negozio-area-clienti.md)
 - **Regole trasversali ai documenti** — [numerazione: come nasce un numero o un
   codice](guide/numerazione-documenti-e-codici.md) ·
   [il risolutore IVA di riga](guide/iva-risolutore-di-riga.md) ·

@@ -10,6 +10,7 @@ search:
 - [area_model_overrides](manual/area_model_overrides.md)
 - [area_model_relations](manual/area_model_relations.md) — Dice quali oggetti del catalogo dei permessi sono **pezzi di altri**: gli indirizzi di un cliente, i contatti di un soggetto. Serve a chi assegna i permessi, che nella matrice trova il figlio accanto ai suoi padri.
 - [aree_funzionali](manual/aree_funzionali.md) — * Definire il **perimetro funzionale** su cui si applicano i livelli di accesso (TUTTO / LETTURA / BLOCCATO). * Fornire il **mapping area → schema DB** per la risoluzione automatica dei permessi in Django. * Gestire l'**ordine di visualizzazione** nell'interfaccia di configurazione profili reparto.
+- [articoli_immagini_formati](manual/articoli_immagini_formati.md) — `config.articoli_immagini_formati` elenca i **formati di file ammessi** per le immagini di un articolo: una riga per formato.
 - [aspetti_beni](manual/aspetti_beni.md) — (rev 2026-08-21)
 - [assets_ownership](manual/assets_ownership.md) — * Definire un **catalogo univoco e governato** delle modalità di proprietà degli asset. * Assicurare coerenza tra domini diversi (magazzino, installazioni, contratti, fatturazione, manutenzione). * Abilitare logiche avanzate, tra cui:
 - [auth_totp_device](manual/auth_totp_device.md) — (riscritta il 29-09-2026)

@@ -148,9 +148,11 @@ search:
 - [fn_check_commessa_sorgente_emittente_omogeneo](funzioni/fn_check_commessa_sorgente_emittente_omogeneo.md)
 - [fn_check_contratto_provenienza](funzioni/fn_check_contratto_provenienza.md) — (rev 2026-10-21, richiesta del backend sullo smoke del raggruppamento per contratto, decisione di Tid D-1)
 - [fn_check_ddt_riga_richiede_prezzo](funzioni/fn_check_ddt_riga_richiede_prezzo.md) — (creata 2026-08-19 — brief-ddt-righe-senza-prezzo §9 slice C)
+- [fn_check_ddt_vendita_confermabile](funzioni/fn_check_ddt_vendita_confermabile.md)
 - [fn_check_fondo_cancellabile](funzioni/fn_check_fondo_cancellabile.md) — Risponde a una domanda sola: **«perché questo atto di fondo non si può cancellare?»** — oppure `NULL`, che vuol dire *si può*.
 - [fn_check_listino_provenienza](funzioni/fn_check_listino_provenienza.md) — (rev 2026-10-16, brief `brief-db-coerenza-listino-della-riga-di-commessa`, decisioni di Tid)
 - [fn_check_listino_provenienza_emittente](funzioni/fn_check_listino_provenienza_emittente.md)
+- [fn_check_ordine_vendita_confermabile](funzioni/fn_check_ordine_vendita_confermabile.md)
 - [fn_check_rollback_step_automatico](funzioni/fn_check_rollback_step_automatico.md)
 - [fn_chiave_lucchetto_coppia_registro](funzioni/fn_chiave_lucchetto_coppia_registro.md) — `vendite.fn_chiave_lucchetto_coppia_registro` calcola il numero del lucchetto di transazione dei registri di un'azienda. Un'azienda numera ogni coppia (tipo documento, natura) su un registro solo, e chi cambia quali coppie coprono i suoi registri si mette in fila con questo lucchetto.
 - [fn_chiudi_contratto_per_successione](funzioni/fn_chiudi_contratto_per_successione.md) — `vendite.fn_chiudi_contratto_per_successione(...)` è la **seconda metà** del meccanismo di successione: dopo che [`fn_contratto_sovrapposto`](/dbzero/vendite/funzioni/fn_contratto_sovrapposto) ha individuato un contratto in conflitto, questa funzione lo **accorcia** per fare spazio al nuovo, impostando:
@@ -189,6 +191,7 @@ search:
 - [fn_create_fatturazione_lotto](funzioni/fn_create_fatturazione_lotto.md) — (latest review 12-11-2026) La funzione **`vendite.fn_create_fatturazione_lotto()`** crea un lotto di fatturazione con parametri coerenti (competenza, utility, tipo documento, BA). Lo stato non lo sceglie: il lotto nasce nello stato iniziale del vocabolario [`config.stati_doc_fiscale`](/dbzero/config/manual/stati_doc_fiscale), che mette il trigger della nascita.
 - [fn_ddt_beneficiario](funzioni/fn_ddt_beneficiario.md) — **Dice per chi esce la merce di una bolla**: il suo destinatario, nel suo ruolo. Di lui sono i blocchi di magazzino che l'uscita può attraversare, e che consuma.
 - [fn_ddt_causale_magazzino](funzioni/fn_ddt_causale_magazzino.md)
+- [fn_ddt_conferma_vendita](funzioni/fn_ddt_conferma_vendita.md)
 - [fn_ddt_merce_da_movimentare](funzioni/fn_ddt_merce_da_movimentare.md)
 - [fn_ddt_muove_merce](funzioni/fn_ddt_muove_merce.md)
 - [fn_ddt_push_diagnosi](funzioni/fn_ddt_push_diagnosi.md) — `vendite.fn_ddt_push_diagnosi(...)` è la **fonte unica dell'eleggibilità al push a commessa**. Per ogni riga attiva di un DDT risponde a *perché questa riga non è inviabile a commessa?* — `motivo = NULL` se è eleggibile, altrimenti **il** motivo di esclusione, per precedenza — ed espone i quattro fatti che servono a chi agisce su quella risposta: il billing account, la riga d'ordine sorgente, lo stato-push del segmento e la **dose** da spingere.
@@ -198,6 +201,7 @@ search:
 - [fn_ddt_riga_evasa](funzioni/fn_ddt_riga_evasa.md)
 - [fn_ddt_riga_ritira_legami](funzioni/fn_ddt_riga_ritira_legami.md)
 - [fn_ddt_trigger_ordine_testata](funzioni/fn_ddt_trigger_ordine_testata.md)
+- [fn_ddt_vendita_confermata](funzioni/fn_ddt_vendita_confermata.md)
 - [fn_ddt_vincoli_cliente](funzioni/fn_ddt_vincoli_cliente.md) — (nata il 2026-10-11, brief `brief-db-testata-dopo-emissione`, §11, R-DB-1)
 - [fn_diagnostica_gruppi_fatturabili](funzioni/fn_diagnostica_gruppi_fatturabili.md) — `vendite.fn_diagnostica_gruppi_fatturabili` è la fotografia di uno o più gruppi fatturabili: quante righe hanno, in che classe di emittibilità sono, in che stato è la testata della commessa che le contiene, in quale corsia ricade il lavoro ancora pronto e quale lotto trattiene quello che non lo è.
 - [fn_doc_fornitura_da_anagrafica](funzioni/fn_doc_fornitura_da_anagrafica.md)
@@ -323,6 +327,7 @@ search:
 - [fn_offerta_righe_espanse](funzioni/fn_offerta_righe_espanse.md)
 - [fn_offerta_righe_preview](funzioni/fn_offerta_righe_preview.md) — (funzione nata il 2026-10-04, `20261004-72`)
 - [fn_offerta_scaduta](funzioni/fn_offerta_scaduta.md)
+- [fn_ordine_conferma_vendita](funzioni/fn_ordine_conferma_vendita.md)
 - [fn_ordine_ha_residuo_evasione](funzioni/fn_ordine_ha_residuo_evasione.md) — (rev 2026-07-13 — **reso-aware**; rev 2026-11-03 — **solo merce**, `20261103-22`)
 - [fn_ordine_proietta_stato_evasione](funzioni/fn_ordine_proietta_stato_evasione.md)
 - [fn_ordine_riga_componenti_init](funzioni/fn_ordine_riga_componenti_init.md)
@@ -453,6 +458,7 @@ search:
 - [trgfn_ddt_default_magazzino](funzioni/trgfn_ddt_default_magazzino.md)
 - [trgfn_ddt_gen_numero_emesso](funzioni/trgfn_ddt_gen_numero_emesso.md) — (rev 2026-08-31, sera)
 - [trgfn_ddt_guard_causale_emissione](funzioni/trgfn_ddt_guard_causale_emissione.md) — (rev 2026-08-28)
+- [trgfn_ddt_guard_cliente_emissione](funzioni/trgfn_ddt_guard_cliente_emissione.md)
 - [trgfn_ddt_guard_cliente_sorgente](funzioni/trgfn_ddt_guard_cliente_sorgente.md) — **Una bolla ha il cliente del documento da cui nasce.**
 - [trgfn_ddt_guard_destinatario](funzioni/trgfn_ddt_guard_destinatario.md) — Una bolla **senza cliente** ha il destinatario libero: il deposito, il terzista. Questo guard impedisce che sia il cliente di un'azienda che chi scrive non vede.
 - [trgfn_ddt_guard_indirizzi_obbligatori](funzioni/trgfn_ddt_guard_indirizzi_obbligatori.md) — (rev 2026-07-11)
@@ -588,6 +594,7 @@ search:
 - [vw_ddt_riepilogo_iva_dettaglio](views/vw_ddt_riepilogo_iva_dettaglio.md) — (rev 2026-08-21)
 - [vw_ddt_righe_dettaglio](views/vw_ddt_righe_dettaglio.md) — (vista nata il 2026-09-28, `20260928-19`)
 - [vw_ddt_righe_iva_base](views/vw_ddt_righe_iva_base.md) — (rev 2026-08-21)
+- [vw_ddt_vendita_azioni](views/vw_ddt_vendita_azioni.md)
 - [vw_documenti_trattenuti_da_lotto](views/vw_documenti_trattenuti_da_lotto.md)
 - [vw_documento_lineage_archi](views/vw_documento_lineage_archi.md) — `vendite.vw_documento_lineage_archi` è il grafo di genealogia e transito dei documenti di vendita in forma normalizzata: una riga per arco, cioè per relazione padre → figlio fra due documenti.
 - [vw_documento_lineage_nodi](views/vw_documento_lineage_nodi.md) — La **dimensione nodo** del grafo di genealogia dei documenti di vendita: **una riga per documento** delle otto testate-nodo (preventivo, offerta, ordine, contratto, bolla, fattura, commessa, reso), con la chiave del nodo e lo stato e la fase normalizzati.
@@ -612,6 +619,7 @@ search:
 - [vw_ordini_riepilogo_iva_dettaglio](views/vw_ordini_riepilogo_iva_dettaglio.md) — (latest review 05-06-2026)
 - [vw_ordini_righe_dettaglio](views/vw_ordini_righe_dettaglio.md) — (vista nata il 2026-09-28, `20260928-18`; ultima revisione 2026-11-03, `20261103-65`)
 - [vw_ordini_righe_iva_base](views/vw_ordini_righe_iva_base.md) — (latest review 05-06-2026)
+- [vw_ordini_vendita_azioni](views/vw_ordini_vendita_azioni.md)
 - [vw_partite_merce](views/vw_partite_merce.md) — (latest review 2026-08-17)
 - [vw_preventivi](views/vw_preventivi.md) — (rev 15-05-2026 · aggiornata 2026-08-28)
 - [vw_preventivi_lista](views/vw_preventivi_lista.md) — (rev 2026-06-03 — rev1)
