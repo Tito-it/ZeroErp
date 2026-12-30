@@ -45,6 +45,8 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
         "stato_descrizione": "Completato",
         "esito": "POSITIVO",
         "esito_descrizione": "Positivo",
+        "risorsa_umana_display": "Rossi Mario",
+        "unita_organizzativa_descrizione": "Ufficio commerciale",
         "ripetibile_adesso": false,
         "completato": true,
         "percorribile": true,
@@ -74,6 +76,9 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
 - `stato_descrizione` / `esito_descrizione` — le descrizioni umane dello stato e
   dell'esito dell'ultima istanza (`config.stati_flussi_pratiche`,
   `config.esiti_flussi_pratiche`); `null` senza istanza.
+- `risorsa_umana_display` / `unita_organizzativa_descrizione` — l'operatore e il
+  reparto a cui è assegnata l'ultima istanza dello step; `null` se non assegnata o
+  senza istanza. Sono quelli **dello step**: il reparto della pratica non si eredita qui.
 - `template_azione_ui_key` — la chiave dell'azione UI del template (`pratiche.azioni_ui`);
   `template_attende_sorgente_tipo_id` — il tipo di documento sorgente che lo step attende
   (step guidato dalla proiezione); entrambi `null` se assenti.
@@ -146,6 +151,7 @@ documento (es. scadenza flippata dal job notturno, non ricalcolata qui).
 - `pratiche.template_flussi` (i template attivi della definizione pinnata sulla pratica)
 - `pratiche.azioni_ui`, `config.esiti_flussi_pratiche` (display)
 - `pratiche.flussi` (istanze) + `config.stati_flussi_pratiche`
+- `anagrafiche.risorse_umane`, `anagrafiche.soggetti_ruoli`, `anagrafiche.soggetti`, `config.unita_organizzative` (assegnazione, display)
 - `pratiche.fn_check_ripetibilita_flusso` (D3 — `ripetibile_adesso`)
 - `pratiche.fn_check_chiusura_pratica` (D4 — `completato`/`percorribile`/`bloccante`)
 - `pratiche.fn_check_prerequisiti_flusso` (distinzione `RAMO_CHIUSO`/`FUTURO`)

@@ -28,6 +28,7 @@ import PraticaNoteTab from './PraticaNoteTab.vue'
 import PraticaAllegatiTab from './PraticaAllegatiTab.vue'
 import PraticaSospensioniTab from './PraticaSospensioniTab.vue'
 import PraticaGiornaleTab from './PraticaGiornaleTab.vue'
+import AssegnazioneDialog from './AssegnazioneDialog.vue'
 import SospensionePraticaDialog from './SospensionePraticaDialog.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import InputText from 'primevue/inputtext'
@@ -271,6 +272,18 @@ async function onSospensioneSaved(result) {
   await reloadDetail()
   emit('saved', result)
 }
+
+// --- Assegnazione: il responsabile della pratica intera (gli step hanno il loro) ---
+const assegnaVisible = ref(false)
+
+// Scopo: dopo l'assegnazione si rilegge il solo dettaglio. Il form non si
+//        ripopola e il drawer resta aperto: l'assegnazione non e' un campo del
+//        form, e le modifiche non ancora salvate restano. Lista e agenda le
+//        avvisa lo store.
+async function onAssegnata() {
+  detail.value = await store.fetchDetail(props.praticaId)
+}
+
 function onAnnullaPratica() {
   confirmAction({
     header: t('pratiche.azione_annulla'),
@@ -319,6 +332,17 @@ const drawerActions = computed(() => {
       visible: s === STATO_PRATICA.SOSPESA,
       hideWhenReadonly: true,
       command: onRiattivaPratica,
+    },
+    // `action`: lo stesso permesso di processo che chiede il backend.
+    {
+      key: 'assegna',
+      kind: 'manage',
+      label: t('pratiche.flusso_assegna'),
+      icon: MANAGE_ICONS.ASSIGN,
+      action: 'assegna_pratica',
+      visible: s !== '' && !STATI_PRATICA_TERMINALI.includes(s),
+      hideWhenReadonly: true,
+      command: () => { assegnaVisible.value = true },
     },
     // Chiusura: rimossa come azione manuale — ora e' guidata dal workflow
     // (auto-chiusura al completamento dei flussi, trgfn_flussi_autochiusura_pratica).
@@ -570,9 +594,18 @@ const footerDrawer = useFooterDocumento({
               <InputText :model-value="displayDate(detail.data_apertura)" disabled />
             </div>
           </div>
-          <div v-if="detail.risorsa_umana_display" class="form-field">
-            <label>{{ t('pratiche.col_assegnata_a') }}</label>
-            <InputText :model-value="detail.risorsa_umana_display" disabled />
+          <div
+            v-if="detail.risorsa_umana_display || detail.unita_organizzativa_descrizione"
+            class="form-grid-2col"
+          >
+            <div v-if="detail.unita_organizzativa_descrizione" class="form-field">
+              <label>{{ t('pratiche.flusso_reparto') }}</label>
+              <InputText :model-value="detail.unita_organizzativa_descrizione" disabled />
+            </div>
+            <div v-if="detail.risorsa_umana_display" class="form-field">
+              <label>{{ t('pratiche.col_assegnata_a') }}</label>
+              <InputText :model-value="detail.risorsa_umana_display" disabled />
+            </div>
           </div>
         </div>
       </TabPanel>
@@ -609,6 +642,15 @@ const footerDrawer = useFooterDocumento({
 
       </TabPanels>
     </Tabs>
+
+    <AssegnazioneDialog
+      v-model:visible="assegnaVisible"
+      :assegna="payload => store.assegna(props.praticaId, payload)"
+      :success-message="t('pratiche.pratica_assegnata')"
+      :current-risorsa-id="detail.risorsa_umana_id"
+      :current-unita-id="detail.unita_organizzativa_id"
+      @saved="onAssegnata"
+    />
 
     <!-- Dialog condiviso sospendi/riattiva (data/ora manuale) aperto dai
          pulsanti della DrawerActionsBar. -->

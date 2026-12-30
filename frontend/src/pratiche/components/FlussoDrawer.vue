@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useDrawerFormPreserve } from '../../core/composables/useDrawerFormPreserve'
 import { useInjectReadonly, READONLY_KEY } from '../../core/composables/useReadonlyMode'
-import { cambiaStatoFlusso } from '../api/pratiche-api'
+import { assegnaFlusso, cambiaStatoFlusso } from '../api/pratiche-api'
 import { useInjectTechnicalMode } from '../../core/composables/useTechnicalMode'
 import { getUiActivity } from '../uiActivityRegistry'
 import { getCompletionDialog } from '../flussoCompletionRegistry'
@@ -18,7 +18,7 @@ import { statoFlussoSeverity, esitoFlussoSeverity } from '../../core/utils/sever
 import AppDrawer from '../../core/components/AppDrawer.vue'
 import PraticaContextHeader from './PraticaContextHeader.vue'
 import DrawerActionsBar from '../../core/components/DrawerActionsBar.vue'
-import FlussoAssegnaDialog from './FlussoAssegnaDialog.vue'
+import AssegnazioneDialog from './AssegnazioneDialog.vue'
 import Tag from 'primevue/tag'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
@@ -510,11 +510,11 @@ async function onDomainComplete() {
 
     <!-- Dialog assegnazione: reparto + operatore del reparto. Su saved chiude il
          drawer (emit saved) → il parent ricarica percorso/coda/lista. -->
-    <FlussoAssegnaDialog
+    <AssegnazioneDialog
       v-if="flusso"
       v-model:visible="assegnaVisible"
-      :pratica-id="praticaId"
-      :flusso-id="flusso.id"
+      :assegna="payload => assegnaFlusso(praticaId, flusso.id, payload)"
+      :success-message="t('pratiche.flusso_assegnato')"
       :current-risorsa-id="flusso.risorsa_umana_id"
       :current-unita-id="flusso.unita_organizzativa_id"
       @saved="() => { emit('saved'); emit('update:visible', false) }"

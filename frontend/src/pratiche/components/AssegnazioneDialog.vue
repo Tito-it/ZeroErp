@@ -1,5 +1,7 @@
 <script setup>
-// Scopo: Dialog di assegnazione di un flusso a un reparto e/o a un operatore.
+// Scopo: Dialog di assegnazione a un reparto e/o a un operatore: di uno step
+// (`FlussoDrawer`) o della pratica intera (`PraticaDrawer`). Che cosa si assegna
+// lo sa chi lo apre, che passa la scrittura in `assegna`.
 // Policy reparto-first: si sceglie prima il reparto, poi (opzionale) un operatore
 // di quel reparto. Entrambi svuotabili → de-assegnazione. Il dialog rappresenta
 // lo stato completo di assegnazione: alla conferma invia entrambe le chiavi
@@ -7,7 +9,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApiHandler } from '../../core/composables/useApiHandler'
-import { assegnaFlusso, fetchOperatoriReparto } from '../api/pratiche-api'
+import { fetchOperatoriReparto } from '../api/pratiche-api'
 import AppDialog from '../../core/components/AppDialog.vue'
 import LookupSelect from '../../core/components/LookupSelect.vue'
 import Select from 'primevue/select'
@@ -18,8 +20,9 @@ const { execute, loading } = useApiHandler()
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
-  praticaId: { type: Number, default: null },
-  flussoId: { type: Number, default: null },
+  // La scrittura: riceve { unita_organizzativa_id, risorsa_umana_id }.
+  assegna: { type: Function, required: true },
+  successMessage: { type: String, required: true },
   // Valori correnti per il pre-fill del dialog.
   currentRisorsaId: { type: Number, default: null },
   currentUnitaId: { type: Number, default: null },
@@ -61,11 +64,11 @@ function onRepartoChange(val) {
 
 async function onSave() {
   const result = await execute(
-    () => assegnaFlusso(props.praticaId, props.flussoId, {
+    () => props.assegna({
       unita_organizzativa_id: repartoId.value ?? null,
       risorsa_umana_id: operatoreId.value ?? null,
     }),
-    { successMessage: t('pratiche.flusso_assegnato') },
+    { successMessage: props.successMessage },
   )
   if (result !== null) {
     emit('saved')

@@ -55,6 +55,7 @@ PRATICHE_ORDER_COLS: dict[str, str] = {
     "priorita_descrizione": "priorita_descrizione",
     "soggetto_display": "soggetto_display",
     "risorsa_umana_display": "risorsa_umana_display",
+    "in_carico_display": "in_carico_display",
 }
 
 
@@ -194,6 +195,31 @@ class PraticheRepository:
         uo.descrizione AS unita_organizzativa_descrizione,
     """ + _DOC_SORGENTE_SELECT
 
+    # Chi ha in carico la pratica ADESSO, dagli step aperti: e' un'altra cosa da
+    # `risorsa_umana_display`, che e' il responsabile della pratica intera.
+    #   in_carico_display   → gli operatori degli step aperti, in ordine di nome;
+    #   passi_da_assegnare  → quanti step aperti non hanno un operatore.
+    # Una pratica conclusa non e' in carico a nessuno, anche se ha step rimasti
+    # aperti: sono fermi. «Aperto» e «viva» li dicono le due viste, sedi uniche.
+    # Solo per la LISTA: sottoquery scalari e non un LATERAL, cosi' con un altro
+    # ordinamento PostgreSQL le calcola sulle sole righe della pagina.
+    _IN_CARICO_DA = """
+              FROM pratiche.flussi fa
+              LEFT JOIN anagrafiche.risorse_umane rua ON rua.id = fa.risorsa_umana_id
+              LEFT JOIN anagrafiche.soggetti_ruoli sra ON sra.id = rua.soggetto_ruolo_id
+              LEFT JOIN anagrafiche.soggetti sa ON sa.id = sra.soggetto_id
+             WHERE fa.pratica_id = p.id
+               AND fa.stato_id IN (SELECT va.stato_id FROM pratiche.vw_stati_flusso_aperti va)
+               AND p.stato_id IN (SELECT vv.stato_id FROM pratiche.vw_stati_pratica_vivi vv)
+    """
+    _IN_CARICO_SELECT = f"""
+        (SELECT string_agg(DISTINCT sa.ragione_sociale_completa, ', '
+                           ORDER BY sa.ragione_sociale_completa)
+         {_IN_CARICO_DA}) AS in_carico_display,
+        (SELECT count(*) FILTER (WHERE fa.risorsa_umana_id IS NULL)
+         {_IN_CARICO_DA}) AS passi_da_assegnare
+    """
+
     # JOIN base (senza LATERAL): per la COUNT della lista, che non proietta
     # colonne — il LATERAL del descrittore e' cardinalita'-neutro (LIMIT 1)
     # ma costerebbe una risoluzione per riga filtrata, per zero output.
@@ -325,7 +351,8 @@ class PraticheRepository:
         """  # noqa: S608 — join costanti di classe, WHERE da frammenti letterali + colonne _RICERCA_PRATICHE, valori come parametri
 
         data_sql = f"""
-            SELECT {self._PRATICA_SELECT}
+            SELECT {self._PRATICA_SELECT},
+            {self._IN_CARICO_SELECT}
             FROM pratiche.pratiche p
             {self._PRATICA_JOINS}
             {where_clause}
@@ -747,6 +774,10 @@ class PraticheRepository:
                 sf.descrizione AS stato_descrizione,
                 f.esito,
                 ef.descrizione AS esito_descrizione,
+                -- Chi ha in carico lo step: gli stessi display fields del
+                -- dettaglio flusso (_FLUSSO_SELECT).
+                sru.ragione_sociale_completa AS risorsa_umana_display,
+                uo.descrizione AS unita_organizzativa_descrizione,
                 pratiche.fn_check_ripetibilita_flusso(p.id, tf.id) AS ripetibile_adesso,
                 COALESCE(cc.completato, false) AS completato,
                 COALESCE(cc.percorribile, false) AS percorribile,
@@ -788,7 +819,8 @@ class PraticheRepository:
             LEFT JOIN pratiche.fn_check_chiusura_pratica(%s) cc
               ON cc.template_flusso_id = tf.id
             LEFT JOIN LATERAL (
-                SELECT ff.id, ff.stato_id, ff.esito
+                SELECT ff.id, ff.stato_id, ff.esito,
+                       ff.risorsa_umana_id, ff.unita_organizzativa_id
                 FROM pratiche.flussi ff
                 WHERE ff.pratica_id = p.id AND ff.template_flusso_id = tf.id
                 ORDER BY ff.id DESC
@@ -798,6 +830,10 @@ class PraticheRepository:
             -- Descrizione umana dell'esito (data-driven da config.esiti_flussi_pratiche,
             -- vocabolario globale): il FE mostra `esito_descrizione`, non il codice grezzo.
             LEFT JOIN config.esiti_flussi_pratiche ef ON ef.codice_interno = f.esito
+            LEFT JOIN anagrafiche.risorse_umane ru ON ru.id = f.risorsa_umana_id
+            LEFT JOIN anagrafiche.soggetti_ruoli srr ON srr.id = ru.soggetto_ruolo_id
+            LEFT JOIN anagrafiche.soggetti sru ON sru.id = srr.soggetto_id
+            LEFT JOIN config.unita_organizzative uo ON uo.id = f.unita_organizzativa_id
             {_doc_sorgente_flusso("f.id")}
             WHERE p.id = %s
             ORDER BY tf.sequenza, tf.id

@@ -8,6 +8,7 @@ import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick, mar
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import { useDrawerState } from '../../core/composables/useDrawerState'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useNotify } from '../../core/composables/useNotify'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
@@ -35,8 +36,9 @@ const drawer = useDrawerState()
 // cambiare `selectedPraticaId` fa partire un watch che carica il percorso, ma a
 // PARITA' di pratica quel watch non scatta — e il carico va chiesto a mano,
 // altrimenti un rientro sulla stessa pratica mostrerebbe un percorso stantio.
-// Estratto alla 2a copia (regola del 2): lo usano i due link d'arrivo della
-// pratica e del flusso (`apriPraticaArrivata`, `apriFlussoArrivato`).
+// La usa chiunque scelga una pratica: i due link d'arrivo, il clic sulla riga
+// e la pratica appena creata. Un carico chiesto a mano accanto al cambio
+// dell'id farebbe partire due richieste.
 function selezionaPratica(praticaId) {
   if (store.selectedPraticaId !== praticaId) {
     store.selectedPraticaId = praticaId // il watch carica il percorso
@@ -78,13 +80,23 @@ const percorsoLoading = ref(false)
 // stato dashboard per l'evidenziazione dello step d'origine nel percorso.
 const selectedFlussoId = ref(null)
 
+// Scopo: carica il percorso della pratica. Una risposta superata da una
+//        richiesta piu' recente si scarta: mostrerebbe i passi di un'altra
+//        pratica sotto il codice di quella selezionata.
+const versionePercorso = useFetchVersion()
 async function loadPercorsoPratica(praticaId) {
-  if (!praticaId) { percorso.value = []; return }
+  const versione = versionePercorso.tag()
+  if (!praticaId) {
+    percorso.value = []
+    percorsoLoading.value = false
+    return
+  }
   percorsoLoading.value = true
   try {
-    percorso.value = await store.loadPercorso(praticaId)
+    const passi = await store.loadPercorso(praticaId)
+    if (versionePercorso.isCurrent(versione)) percorso.value = passi
   } finally {
-    percorsoLoading.value = false
+    if (versionePercorso.isCurrent(versione)) percorsoLoading.value = false
   }
 }
 
@@ -189,10 +201,9 @@ applicaTipo(tipoArrivato(arrivatiAlMontaggio.tipo_prestazione_id), { ricarica: f
 
 // Quando cambia la pratica selezionata nella SearchTable
 function onRowClick(data) {
-  store.selectedPraticaId = data.id
   // Selezione dalla tabella: nessun flusso della coda evidenziato.
   selectedFlussoId.value = null
-  loadPercorsoPratica(data.id)
+  selezionaPratica(data.id)
 }
 
 // Apre la scheda pratica (drawer edit) sulla pratica selezionata: e' qui che
@@ -420,17 +431,27 @@ async function onActivitySaved(result) {
 }
 
 // --- PraticaDrawer ---
-async function onDrawerSaved() {
+// ⭐ La pratica appena creata diventa quella selezionata: col percorso di prima
+//    ancora a video, il passo si creava sulla pratica sbagliata.
+async function onDrawerSaved(salvata) {
+  const creata = drawer.state.mode === 'create' ? salvata?.id : null
   store.filters.offset = 0
   if (store.hasSearched) await store.fetchList()
-  if (store.selectedPraticaId) await loadPercorsoPratica(store.selectedPraticaId)
+  if (creata) {
+    selectedFlussoId.value = null
+    selezionaPratica(creata)
+  } else if (store.selectedPraticaId) {
+    await loadPercorsoPratica(store.selectedPraticaId)
+  }
   drawer.close()
 }
 
 // Watch selectedPraticaId per caricare flussi (copre anche cambio da altri componenti)
 watch(() => store.selectedPraticaId, (id, oldId) => {
-  if (id && id !== oldId) loadPercorsoPratica(id)
-  else if (!id) percorso.value = []
+  if (id === oldId) return
+  // I passi della pratica di prima non restano se la lettura nuova fallisce.
+  percorso.value = []
+  loadPercorsoPratica(id)
 })
 
 // Ricalcola layout DataTable quando hasSearched cambia (sidebar/flussi appaiono/scompaiono).
@@ -588,8 +609,13 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-/* Tabella: occupa lo spazio restante, overflow gestito internamente da DataTable */
+/* Tabella: occupa lo spazio restante, overflow gestito internamente da DataTable.
+   ⚠️ Colonna flex: `.app-tab-content` (la radice della lista) prende l'altezza
+   dal `flex: 1`. In un blocco sarebbe alta quanto le righe: col percorso aperto
+   quelle in fondo sparivano, senza barra di scorrimento. */
 .dashboard-table {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;

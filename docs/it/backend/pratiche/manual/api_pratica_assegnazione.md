@@ -14,8 +14,8 @@ Endpoint di scrittura che delega a `pratiche_service.assegna_pratica`. Aggiorna 
 - Path canonico: `/api/v1/pratiche/<pratica_id>/assegnazione/`
 - Header: `Content-Type: application/json`, `Authorization: Bearer <access_token>`
 - Body:
-  - `risorsa_umana_id` (int, opzionale) — ID risorsa umana
-  - `unita_organizzativa_id` (int, opzionale) — ID unita' organizzativa
+  - `risorsa_umana_id` (int|null, opzionale) — ID risorsa umana; `null` = de-assegna
+  - `unita_organizzativa_id` (int|null, opzionale) — ID unita' organizzativa; `null` = de-assegna
 
 ## Output
 
@@ -33,8 +33,9 @@ Endpoint di scrittura che delega a `pratiche_service.assegna_pratica`. Aggiorna 
 
 - `pratica_id` deve essere > 0.
 - Se nessun campo di assegnazione viene fornito, il servizio non esegue update (noop).
-- Aggiorna solo i campi presenti nel payload **e non `null`** (update parziale): un
-  `null` esplicito è ignorato, non azzera l'assegnazione.
+- Aggiorna solo i campi le cui chiavi sono presenti: chiave assente = non toccata, `null` = azzerata,
+  come [api_flusso_assegnazione](api_flusso_assegnazione.md).
+- È il responsabile della **pratica**: non assegna gli step, che hanno ciascuno il loro operatore.
 - Permission: `assegna_pratica` (area `pratiche`).
 - Endpoint v1 richiede JWT.
 

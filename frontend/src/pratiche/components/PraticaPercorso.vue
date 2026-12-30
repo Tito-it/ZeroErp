@@ -93,6 +93,15 @@ function stepTitolo(step) {
   return step.template_flusso_descrizione || step.template_flusso_codice
 }
 
+// Scopo: chi ha in carico il passo, detto come nell'agenda: l'operatore (o
+//        «Non assegnata») e il reparto dello step, se ce n'e' uno.
+function assegnazione(step) {
+  return [
+    step.risorsa_umana_display || t('core.agenda.non_assegnata'),
+    step.unita_organizzativa_descrizione,
+  ].filter(Boolean).join(' · ')
+}
+
 // Proiezione V10 (fase MOSTRA): lo step con documento agganciato mostra lo
 // stato VIVO del documento (display fields doc_* dal BE, read-time).
 // Asimmetria voluta fra le fasce: sui passi FATTI il Tag compare solo finche'
@@ -235,6 +244,8 @@ function isRamoChiuso(step) {
               />
             </div>
             <div class="rac-adesso-title">{{ stepTitolo(step) }}</div>
+            <!-- Un passo non ancora creato non ha un'assegnazione da dire. -->
+            <small v-if="step.flusso_id" class="app-text-muted">{{ assegnazione(step) }}</small>
             <!-- Stato vivo del documento collegato al passo (proiezione V10):
                  "sei qui nella vita del documento" senza uscire dalla pratica. -->
             <div v-if="docVivo(step)" class="rac-adesso-doc">

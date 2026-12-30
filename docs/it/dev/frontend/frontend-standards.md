@@ -296,6 +296,7 @@ logica di navigazione.
 - `AgendaLaterale`, solo per l'operatore, accanto all'area contenuto: larghezze nei token `--app-agenda-width` e
   `--app-agenda-width-collapsed`. In home nasce aperta, altrove chiusa a striscia
 - Sotto `DESKTOP_SPLIT`, o con lo split attivo, non occupa spazio: pulsante in topbar e `AppDrawer`
+- Un evento ha un colore suo, `--app-evento-color` (viola), nel punto della settimana, nel calendario e nell'etichetta della voce
 - ⚠️ Sta fuori dal KeepAlive: niente `onActivated`
 
 ### Area contenuto

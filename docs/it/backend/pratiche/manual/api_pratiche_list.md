@@ -112,6 +112,8 @@ Envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione
         "priorita_descrizione": "Normale",
         "soggetto_display": "Rossi Mario",
         "risorsa_umana_display": null,
+        "in_carico_display": "Rossi Mario, Verdi Anna",
+        "passi_da_assegnare": 0,
         "unita_organizzativa_descrizione": null
       }
     ]
@@ -159,7 +161,8 @@ Envelope di lista `{count, results}` (`pagina_con_totale`, [api.md §Paginazione
     e della sua istanza (FK composta `fk_pratiche_billing_account_istanza`)
 - `is_search_endpoint = True` sulla view GET: attiva throttling `SearchBurstRateThrottle`.
 - Ordinamento GET: configurabile via `order_by`/`order_dir`, default `data_insert DESC`, tiebreaker `id`.
-- Whitelist colonne ordinamento: `id`, `codice`, `descrizione`, `data_apertura`, `data_scadenza`, `data_insert`, `tipo_prestazione_descrizione`, `stato_descrizione`, `priorita_descrizione`, `soggetto_display`, `risorsa_umana_display`. Su `data_scadenza` il vuoto (nessuna scadenza) va come il massimo: lo dichiara il catalogo (`ui.lista_colonna.vuoto_ordinato_come_massimo`, dal 2026-11-24; prima andava come il minimo).
+- `risorsa_umana_display` è il responsabile della pratica; `in_carico_display` sono gli operatori dei suoi step aperti (`null` se nessuno), e `passi_da_assegnare` quanti step aperti non hanno un operatore. Su una pratica conclusa sono `null` e `0`. Solo nella lista, non nel dettaglio.
+- Whitelist colonne ordinamento: `id`, `codice`, `descrizione`, `data_apertura`, `data_scadenza`, `data_insert`, `tipo_prestazione_descrizione`, `stato_descrizione`, `priorita_descrizione`, `soggetto_display`, `risorsa_umana_display`, `in_carico_display`. Su `data_scadenza` il vuoto (nessuna scadenza) va come il massimo: lo dichiara il catalogo (`ui.lista_colonna.vuoto_ordinato_come_massimo`, dal 2026-11-24; prima andava come il minimo).
 - Ogni riga espone `billing_account_id`, **colonna della pratica** dal 2026-10-08
   (brief-db-istanza-nasce-col-ba, D-9): il cliente di cui la pratica parla; `null` per le
   pratiche di altri ruoli, interne o con la sola istanza. Fino a quella data era
