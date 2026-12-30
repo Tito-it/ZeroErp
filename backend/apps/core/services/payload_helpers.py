@@ -65,6 +65,9 @@ INTEGER_MIN = -2_147_483_648
 INTEGER_MAX = 2_147_483_647
 BIGINT_MIN = -9_223_372_036_854_775_808
 BIGINT_MAX = 9_223_372_036_854_775_807
+# Il massimo di una colonna `numeric(18,6)`: quantita' e prezzi unitari. Oltre, la
+# scrittura fallisce a DB (22003), un 500. E' il `max_value` dei decimali.
+NUMERIC_18_6_MAX = Decimal("999999999999.999999")
 
 
 # Sentinel per distinguere "chiave assente" (non aggiornare) da "valore None
@@ -838,6 +841,9 @@ class PayloadValidator:
     # ⚠️ `min_value` e' INCLUSIVO (`>=`), come il range di `optional_smallint`:
     #    i guard stretti di dominio (`> 0` su un prezzo) restano nel chiamante,
     #    con la loro frase.
+    # ⭐ `max_value` (2026-12-30, ok Tid), inclusivo anche lui: la misura della
+    #    colonna che riceve il numero (`NUMERIC_18_6_MAX`). Lo dichiara il
+    #    chiamante: il BB non sa in quale colonna finisce, e senza non c'e' tetto.
 
     # Scopo: Coerce di un valore SCALARE a Decimal finito — la forma per chi
     #        riceve il numero come parametro di firma e non dentro un payload
@@ -849,13 +855,15 @@ class PayloadValidator:
         *,
         field: str,
         min_value: Decimal | None = None,
+        max_value: Decimal | None = None,
         message: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
     ) -> Decimal:
         em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
         return self._coerce_decimal(
-            raw, field=field, message=message, min_value=min_value, em=em,
+            raw, field=field, message=message, min_value=min_value,
+            max_value=max_value, em=em,
         )
 
     # Scopo: Il corpo della coercizione, coi kwargs di ErrorManager gia' risolti.
@@ -866,6 +874,7 @@ class PayloadValidator:
         field: str,
         message: str | None,
         min_value: Decimal | None,
+        max_value: Decimal | None,
         em: dict[str, Any],
     ) -> Decimal:
         if raw is None:
@@ -916,6 +925,15 @@ class PayloadValidator:
                 context={"field": field, field: str(valore), "min_value": str(min_value)},
                 **em,
             )
+        if max_value is not None:
+            ErrorManager.require(
+                valore <= max_value,
+                code=self._code,
+                message=message or f"Campo '{field}' troppo grande: al massimo {max_value}.",
+                detail=f"{field} deve essere <= {max_value} (ricevuto: {valore}).",
+                context={"field": field, field: str(valore), "max_value": str(max_value)},
+                **em,
+            )
         return valore
 
     # Scopo: Estrae un Decimal obbligatorio dal payload. Rifiuta None
@@ -926,13 +944,15 @@ class PayloadValidator:
         key: str,
         *,
         min_value: Decimal | None = None,
+        max_value: Decimal | None = None,
         message: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
     ) -> Decimal:
         em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
         return self._coerce_decimal(
-            payload.get(key), field=key, message=message, min_value=min_value, em=em,
+            payload.get(key), field=key, message=message, min_value=min_value,
+            max_value=max_value, em=em,
         )
 
     # Scopo: Estrae un Decimal opzionale. Ritorna None se chiave assente o
@@ -943,6 +963,7 @@ class PayloadValidator:
         key: str,
         *,
         min_value: Decimal | None = None,
+        max_value: Decimal | None = None,
         message: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
@@ -951,7 +972,8 @@ class PayloadValidator:
             return None
         em = self._em_kwargs(log_to_db=log_to_db, function_name=function_name)
         return self._coerce_decimal(
-            payload[key], field=key, message=message, min_value=min_value, em=em,
+            payload[key], field=key, message=message, min_value=min_value,
+            max_value=max_value, em=em,
         )
 
     # Scopo: Estrae un Decimal opzionale distinguendo 3 stati (per i PATCH),
@@ -966,6 +988,7 @@ class PayloadValidator:
         *,
         nullable: bool = False,
         min_value: Decimal | None = None,
+        max_value: Decimal | None = None,
         message: str | None = None,
         log_to_db: bool | None = None,
         function_name: str | None = None,
@@ -985,7 +1008,8 @@ class PayloadValidator:
             )
             return None
         return self._coerce_decimal(
-            value, field=key, message=message, min_value=min_value, em=em,
+            value, field=key, message=message, min_value=min_value,
+            max_value=max_value, em=em,
         )
 
     # =================================================================

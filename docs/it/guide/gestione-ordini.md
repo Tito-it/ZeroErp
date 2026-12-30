@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -715,7 +715,9 @@ un processo automatico dell'azienda (`invia_conferme_negozio`). Se la stampa o l
 non riescono l'ordine **resta confermato**: non torna in bozza.
 
 ⚠️ Un ordine confermato del negozio può quindi **non avere il PDF**: finché il processo
-non è passato, e per sempre se la conferma per mail resta fallita.
+non è passato, e per sempre se la conferma per mail resta fallita (per esempio perché il
+cliente non ha un indirizzo). In «Documenti PDF» dell'ordine l'operatore trova allora
+**«Genera il PDF»**; se poi la mail riparte, il processo usa quella stampa.
 
 A che punto è la conferma per mail lo dice, per ogni ordine nato dal negozio, la vista
 [`shop.vw_ordini_conferma_mail_azioni`](/dbzero/shop/views/vw_ordini_conferma_mail_azioni):
@@ -730,8 +732,8 @@ A che punto è la conferma per mail lo dice, per ogni ordine nato dal negozio, l
 Su una conferma `FALLITA` l'operatore ha l'azione **«fai ripartire»**
 ([`shop.fn_conferma_mail_riparti`](/dbzero/shop/funzioni/fn_conferma_mail_riparti)): la
 conferma torna da fare e il processo ricomincia da capo. Vale per le due cause, e chiede
-il livello di scrittura sul negozio. Negli altri stati il pulsante è spento, col motivo
-che la stessa vista porta (`E_SHOP_CONFERMA_NON_FALLITA` se lo si chiede lo stesso).
+il livello di scrittura sul negozio. Negli altri stati il pulsante non si vede, e chi
+chiede lo stesso l'azione riceve `E_SHOP_CONFERMA_NON_FALLITA`; il motivo sta nella stessa vista.
 
 ### 9.2 «Conferma la vendita» a un cliente sospeso
 
@@ -744,7 +746,8 @@ dell'ordine e chiede l'azione `emetti_ordine`. Si fa una volta sola
 (`E_ORDINE_VENDITA_GIA_CONFERMATA`). La vista
 [`vendite.vw_ordini_vendita_azioni`](/dbzero/vendite/views/vw_ordini_vendita_azioni) porta,
 per ogni ordine, se il cliente è sospeso, se la vendita è già confermata e il motivo per
-cui il pulsante è spento.
+cui il pulsante è spento. A video il pulsante c'è solo se il cliente è sospeso e la
+vendita è ancora da confermare.
 
 ---
 

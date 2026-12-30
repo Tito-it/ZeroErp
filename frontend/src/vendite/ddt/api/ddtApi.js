@@ -93,6 +93,11 @@ export function pushDdtACommessa(id) {
   return api.post(`${BASE}/${id}/push/`, {})
 }
 
+// La vendita a un cliente sospeso, su una bolla senza ordine: da li' si emette.
+export function confermaVenditaDdt(id) {
+  return api.post(`${BASE}/${id}/conferma-vendita/`, {})
+}
+
 // Scopo: Riepilogo IVA aggregato del DDT (una entry per aliquota, regola
 // fiscale DPR 633/72 art. 21). Calcolo gia' eseguito in DB dalla vista
 // derivata vw_ddt_riepilogo_iva_dettaglio (stessa formula di preventivi e

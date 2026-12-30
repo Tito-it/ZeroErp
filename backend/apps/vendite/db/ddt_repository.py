@@ -46,6 +46,10 @@ from apps.vendite.db._righe_repo_mixin import (
     RICERCA_RIGHE_COMMERCIALI,
     RigheDocumentoRepositoryMixin,
 )
+from apps.vendite.db._vendita_azioni import (
+    conferma_vendita_ddt,
+    unisci_azioni_ddt,
+)
 
 
 # Scopo: Whitelist colonne ORDER BY per la lista DDT (SQL injection safe). Le
@@ -179,6 +183,7 @@ class DdtRepository(
         order_by: str = "data",
         order_dir: str = "desc",
         max_limit: int = MAX_LIMIT,
+        con_azioni: bool = False,
     ) -> tuple[list[dict[str, Any]], int]:
         # NULL = valore MINIMO (lo mette `sql_order_clause`): il `numero` e' NULL
         # su tutte le bozze (lo assegna il trigger a EMESSO) e i default
@@ -261,6 +266,9 @@ class DdtRepository(
         # Le colonne del grafo dalla sintesi, per le chiavi della pagina
         # (brief-db-lineage-seminata-per-chiave B1): la vista non le porta piu'.
         unisci_sintesi_lineage(results, tipo_codice_interno=SORGENTE_DDT_VENDITA)
+        # Le azioni di riga servono a video, non nell'export.
+        if con_azioni:
+            unisci_azioni_ddt(results)
         return results, total_count
 
     # Scopo: Dettaglio singolo DDT. Riusa la vista canonica (decodifiche +
@@ -309,6 +317,15 @@ class DdtRepository(
         with connection.cursor() as cursor:
             cursor.execute(sql, [ddt_id])
             return row_to_dict(cursor)
+
+    # Scopo: Aggiunge al dettaglio le colonne delle azioni (`_vendita_azioni`).
+    def unisci_azioni(self, testata: dict[str, Any]) -> None:
+        unisci_azioni_ddt([testata])
+
+    # Scopo: Conferma la vendita di una bolla senza ordine a un cliente sospeso
+    #        (`_vendita_azioni`).
+    def conferma_vendita(self, ddt_id: int) -> None:
+        conferma_vendita_ddt(ddt_id)
 
     # Scopo: Capability data-driven del DDT per il detail API. Wrapper su
     #        `script.fn_available_actions_ddt` (matrice transizioni

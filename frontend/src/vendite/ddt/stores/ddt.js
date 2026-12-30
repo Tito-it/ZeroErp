@@ -21,6 +21,7 @@ import { TAB_ENTITIES } from '../../../core/constants'
 import { avvisaDopoAzione } from '../../_shared/annullo/avvisoDocumentiCollegati'
 import {
   cambiaStatoDdt,
+  confermaVenditaDdt,
   correggiQtaEvasa as apiCorreggiQtaEvasa,
   createDdt,
   createRiga,
@@ -123,6 +124,13 @@ export const useDdtStore = storeDellaScheda('vendite-ddt', (id) => defineStore(i
     return res.data.data
   }
 
+  // La vendita a un cliente sospeso, su una bolla senza ordine.
+  async function confermaVendita(id) {
+    const res = await confermaVenditaDdt(id)
+    emitDataChanged(TAB_ENTITIES.DDT, id)
+    return res.data.data
+  }
+
   // Push singolo a commessa (DDT SPEDITO/CONSEGNATO). Ritorna il report orchestrator.
   async function push(id) {
     const res = await pushDdtACommessa(id)
@@ -183,7 +191,7 @@ export const useDdtStore = storeDellaScheda('vendite-ddt', (id) => defineStore(i
     // testata
     fetchDetail, create, update, elimina,
     // transizioni
-    emetti, cambiaStato, push,
+    emetti, cambiaStato, push, confermaVendita,
     // riepilogo IVA
     loadRiepilogoIva,
     // righe

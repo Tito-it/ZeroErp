@@ -11,6 +11,7 @@ Esporre via HTTP il backend `catalogo`:
 - UoM operative articolo
 - distinta base: legami, lista configurabile, chiusura coi prezzi bundle
 - note di catalogo (articolo e legame di distinta)
+- immagini e testi di un articolo, per il negozio dell'area clienti
 - anagrafica unità di misura, tipologie e conversioni UoM
 - metadata immutabilita' campi (`non_editable_fields`) sui detail
 - capability di riga (`puo_gestire_bom`, `puo_eliminarsi`, `puo_chiudersi`…)
@@ -899,6 +900,45 @@ il padre. ⛔ La rotta a parte del dettaglio (`/api/v1/catalogo/note/{nota_id}/`
 Prove: `apps/catalogo/tests/db/test_note_catalogo_db.py` (sul DB vero),
 `apps/catalogo/tests/api/test_catalogo_api.py` (rotte e cancello),
 `apps/core/tests/services/test_partitioned_note_service.py` (`SedeSenzaRighe`).
+
+---
+
+## 5-bis. Immagini e testi di un articolo
+
+Ciò che il negozio dell'area clienti mostra nella scheda (2026-12-30; che cosa sono e chi li scrive è nella guida
+[negozio-area-clienti](../../../guide/negozio-area-clienti.md), §3.3). Sono dell'articolo, comuni a tutte le aziende.
+Leggere chiede il livello `LETTURA` sull'articolo, scrivere `TUTTO`.
+
+| Metodo | URL | Che cosa fa |
+| --- | --- | --- |
+| `GET` | `/api/v1/catalogo/articoli/{articolo_id}/immagini/` | le immagini, nel loro ordine |
+| `POST` | `/api/v1/catalogo/articoli/{articolo_id}/immagini/` | carica un'immagine in coda: `multipart/form-data`, campo `file` (201) |
+| `PUT` | `/api/v1/catalogo/articoli/{articolo_id}/immagini/ordine/` | `immagine_ids` (**tutte**, nell'ordine voluto) e `principale_id` (se manca, la prima) |
+| `DELETE` | `/api/v1/catalogo/articoli/{articolo_id}/immagini/{immagine_id}/` | toglie l'immagine e il suo file |
+| `GET` | `/api/v1/catalogo/articoli/{articolo_id}/immagini/{immagine_id}/miniatura/` | la miniatura PNG, lato massimo 480 pixel, con `ETag` e 304 |
+| `GET` | `/api/v1/catalogo/articoli/{articolo_id}/testi/` | i testi, accesi e spenti |
+| `POST` | `/api/v1/catalogo/articoli/{articolo_id}/testi/` | aggiunge un testo: `descrizione` (al massimo 2000 caratteri), `ordine`, `attivo` (201) |
+| `PATCH` | `/api/v1/catalogo/articoli/{articolo_id}/testi/{testo_id}/` | corregge i soli campi presenti |
+| `DELETE` | `/api/v1/catalogo/articoli/{articolo_id}/testi/{testo_id}/` | toglie il testo |
+
+* Ogni scrittura risponde con l'**elenco riletto**, `{count, results}`, come la lettura: l'ordine e la principale li
+  decide il DB. Un'immagine porta `id`, `ordine`, `principale`, `file_name`, `file_size_bytes`, `sha256`; un testo `id`,
+  `descrizione`, `ordine`, `attivo`. La chiave dello storage non esce.
+* Le `POST` vogliono l'`Idempotency-Key`.
+* Il file si riscrive prima di conservarlo: dritto, lato massimo 1600 pixel, senza metadati. Il formato lo dicono i
+  byte, e gli ammessi stanno in `config.articoli_immagini_formati`; il peso massimo è il parametro
+  `articolo_immagine_upload_max_mb`.
+* Una correzione senza `ordine` o senza `attivo`, o con `null`, li lascia com'erano.
+
+| Caso | Risposta |
+| --- | --- |
+| file assente, vuoto, rovinato, troppo pesante, con troppi pixel | 400 `E_VALIDATION_INPUT`, campo `file` |
+| formato non ammesso | 400 `E_ARTICOLO_IMMAGINE_FORMATO_NON_AMMESSO`, campo `file` |
+| elenco dell'ordine che non è quello delle immagini di adesso | 409 `E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO` |
+| immagine o testo inesistente, o di un altro articolo | 404 `E_ARTICOLO_IMMAGINE_NON_TROVATA`, `E_ARTICOLO_TESTO_NON_TROVATO` |
+| articolo inesistente | 404 `E_ARTICOLO_NOT_FOUND` |
+
+Prove: `apps/catalogo/tests/db/test_articoli_contenuti_db.py` (sul DB vero).
 
 ---
 

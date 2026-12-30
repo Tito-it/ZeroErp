@@ -183,6 +183,8 @@ _RICERCHE: tuple[tuple[str, object], ...] = (
     # La coda delle domande d'iscrizione (2026-12-08, R-B6-1 di
     # brief-db-accessi-area-clienti §5.15.18): lista 117 sulla vista.
     ("anagrafiche.iscrizioni", _da_costante("apps.anagrafiche.db.iscrizioni_operatore_repository", "_RICERCA_ISCRIZIONI")),
+    # Le richieste di prezzo del negozio (2026-12-30, brief-negozio-area-clienti §14.5).
+    ("shop.richieste_prezzo", _da_costante("apps.vendite.db.negozio_richieste_prezzo_repository", "_RICERCA")),
     ("anagrafiche.categorie_clienti_listini", _da_costante("apps.anagrafiche.db.categorie_clienti_listini_repository", "_RICERCA_MATRICE")),
     ("anagrafiche.operatori", _da_costante("apps.amm_software.db.amm_software_repository", "_RICERCA_OPERATORI")),
     ("anagrafiche.accessi_altri", _da_costante("apps.amm_software.db.accessi_repository", "_RICERCA_ACCESSI_ALTRI")),

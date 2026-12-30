@@ -136,6 +136,7 @@ class ApiDdtList(DomainAPIView):
             offset=p["offset"],
             order_by=p["order_by"],
             order_dir=p["order_dir"],
+            con_azioni=True,
             **f,
         )
         return success_response(pagina_con_totale(results, total))
@@ -351,6 +352,22 @@ class ApiDdtRighePerReso(DomainAPIView):
         from apps.vendite.services import resi_service
         return success_response(
             resi_service.list_righe_ddt_per_reso(int(ddt_id)),
+        )
+
+
+class ApiDdtConfermaVendita(DomainAPIView):
+    """POST …/ddt/<id>/conferma-vendita/ — la vendita a un cliente sospeso.
+
+    Non e' la conferma del documento: non ne cambia lo stato. Scrive chi e
+    quando, e da li' la bolla si emette."""
+
+    area_funzionale = "vendite"
+    post_permission = "emetti_ordine"
+
+    @extend_schema(request=None, responses={200: _DDT_RESPONSE})
+    def post(self, request: Request, ddt_id: int) -> JsonResponse:
+        return handle_post_json(
+            request, handler=lambda _corpo: ddt_service.conferma_vendita(int(ddt_id)),
         )
 
 

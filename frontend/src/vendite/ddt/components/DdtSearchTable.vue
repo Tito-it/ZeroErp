@@ -32,7 +32,9 @@ import LineageFrontieraChip from '../../_shared/lineage/LineageFrontieraChip.vue
 import ExportDialog from '../../../core/components/ExportDialog.vue'
 import PdfDocumentiSorgenteDialog from '../../../documenti/components/PdfDocumentiSorgenteDialog.vue'
 import VenditeNoteDrawer from '../../_shared/note/VenditeNoteDrawer.vue'
-import { useInjectBlocked } from '../../../core/composables/useReadonlyMode'
+import { useInjectBlocked, useInjectReadonly } from '../../../core/composables/useReadonlyMode'
+import { useConfermaVendita } from '../../composables/useVenditaAzioni'
+import { AZIONE_RIGA_VENDITA } from '../../constants'
 import { useListaConfigurabilePage } from '../../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../../core/composables/useStoreFilterBindings'
 import { useTabFreshness } from '../../../core/composables/useTabFreshness'
@@ -49,6 +51,7 @@ const emit = defineEmits(['new', 'row-click'])
 const { t } = useI18n()
 const store = useDdtStore()
 const isBlocked = useInjectBlocked()
+const isReadonly = useInjectReadonly()
 
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
@@ -99,6 +102,13 @@ function onNoteClick(row) {
   noteDrawerVisible.value = true
 }
 
+// Le azioni della vendita fuori dagli stati: cliente sospeso (BB).
+const confermaVendita = useConfermaVendita({
+  codice: AZIONE_RIGA_VENDITA.CONFERMA_DDT,
+  messaggioKey: 'vendite.vendita.conferma_messaggio_ddt',
+  conferma: store.confermaVendita, dopo: () => store.fetchList(), readonly: () => isReadonly.value,
+})
+
 // Scopo: azioni contestuali di riga. Modifica = click riga. Emissione/cambio
 // stato/push vivono nel drawer (dove sono caricate le capability), non in lista:
 // la lista resta consultazione + gestione documenti generati + note (gemelli
@@ -113,6 +123,7 @@ function buildRowActions(data) {
       icon: MANAGE_ICONS.NOTE,
       command: () => onNoteClick(data),
     },
+    confermaVendita.azione(data),
   ]
 }
 

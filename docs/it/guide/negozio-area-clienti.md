@@ -1,6 +1,6 @@
 # Guida — Il negozio dell'area clienti
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: chi configura la vendita ai clienti dall'area clienti, chi risponde alle richieste di prezzo, chi
 > sviluppa le rotte e gli schermi del negozio
@@ -243,7 +243,8 @@ gesto del cliente. Un indirizzo del soggetto resta cancellabile: l'ordine ne tie
 
 La **stampa**. L'ordine dell'operatore la produce quando viene emesso; quello del negozio nasce confermato senza PDF,
 e lo riceve dal processo delle mail (§8). Se quel processo fallisce, l'ordine resta valido e senza stampa finché un
-operatore non lo fa ripartire.
+operatore non lo fa ripartire, oppure non la produce da sé con «Genera il PDF», in «Documenti PDF» dell'ordine: la mail,
+quando riparte, usa quella.
 
 ---
 

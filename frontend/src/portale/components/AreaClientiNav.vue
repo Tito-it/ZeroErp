@@ -13,6 +13,8 @@ import { useRoute } from 'vue-router'
 defineProps({
   // Da `vociDellArea`: `[{ key, icon, rotta }]`.
   voci: { type: Array, required: true },
+  // key della voce → il numero da mostrarle accanto (le righe del carrello).
+  numeri: { type: Object, default: () => ({}) },
   forma: { type: String, required: true, validator: (v) => ['alto', 'basso'].includes(v) },
 })
 
@@ -40,6 +42,7 @@ const attiva = (voce) => voce.key === route.meta.menuKey
     >
       <i v-if="forma === 'basso'" :class="voce.icon" class="area-nav__icona" aria-hidden="true" />
       <span>{{ t(`nav_menu.portale.${voce.key}`) }}</span>
+      <span v-if="numeri[voce.key]" class="area-nav__numero">{{ numeri[voce.key] }}</span>
     </RouterLink>
   </nav>
 </template>
@@ -50,6 +53,7 @@ const attiva = (voce) => voce.key === route.meta.menuKey
 }
 
 .area-nav__voce {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -82,6 +86,30 @@ const attiva = (voce) => voce.key === route.meta.menuKey
 .area-nav--basso .area-nav__voce--attiva {
   background: var(--app-clienti-voce-attiva-bg);
   font-weight: 700;
+}
+
+.area-nav__numero {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  color: var(--app-clienti-accent-contrast);
+  background: var(--app-clienti-accent);
+  border-radius: 9px;
+}
+
+.area-nav--basso .area-nav__numero {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+}
+
+.area-nav--alto .area-nav__numero {
+  margin-left: 0.375rem;
 }
 
 .area-nav__icona {

@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -483,9 +483,10 @@ nato.
 | `/api/v1/portale/` | clienti e fornitori | `PortaleAPIView` | `PortaleBasePermission` |
 | `/api/v1/shop/` | negozio online | `ShopAPIView` | `ShopBasePermission` |
 
-Il confine sta nel routing e nella base della view, non nel codice di ogni endpoint. Oggi i namespace
-`portale/` e `shop/` ospitano l'attivazione dell'invito, che è anonima e non usa queste basi: le API di
-dominio per portale e shop, che le useranno, non ci sono ancora (§12).
+Il confine sta nel routing e nella base della view, non nel codice di ogni endpoint. Sotto `portale/` ci sono
+l'attivazione dell'invito, che è anonima e non usa queste basi, e il
+[negozio dell'area clienti](negozio-area-clienti.md), che è la prima API di dominio del portale. Sotto `shop/` c'è la
+sola attivazione. Che cosa manca è al §12.
 
 ⛔ **Il routing non ferma il token.** Un cliente entrato dalla porta ha un Bearer valido anche per
 `/api/v1/<dominio>/`, e sono le permission a chiudergliele. Sulle rotte con un'area lo fa il livello, che per
@@ -500,6 +501,10 @@ Così un cliente non legge dai lookup i dipendenti, i parametri, il piano dei co
 I service di dominio restano gli stessi per tutte le porte. Una view del portale chiamerà lo stesso
 service delle fatture usato dall'operatore: la differenza la fanno i GUC della sessione, perché le policy
 RLS filtrano la query. Nessuna logica di business duplicata.
+
+Il negozio segue un'altra strada, per lo stesso fine: il cliente non legge listini, articoli in vendita né carrelli, e
+passa da funzioni del database che decidono per lui che cosa può vedere. La veste e il suo perimetro li leggono dagli
+stessi GUC.
 
 ### 7.3 Login per porta
 
@@ -882,10 +887,9 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
 
 **Non ancora costruito:**
 
-* le **API di dominio** di portale e shop (fatture visibili al cliente, ordini del fornitore, catalogo
-  B2C, carrello, checkout): chiedono decisioni di design (quali dati esporre, prezzi B2C, ricevute) e si
-  affronteranno quando servirà. Non chiedono di rifare l'auth: si aggiungono endpoint sotto
-  `/api/v1/portale/` o `/api/v1/shop/`, sulle loro basi;
+* le altre **API di dominio** del portale (fatture visibili al cliente, ordini del fornitore, ricevute): chiedono
+  decisioni di design (quali dati esporre) e si affronteranno quando servirà. Non chiedono di rifare l'auth: si
+  aggiungono endpoint sotto `/api/v1/portale/`, sulla loro base;
 * la **RLS del fornitore sui documenti**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle
   tabelle va accesa con le API del fornitore;
 

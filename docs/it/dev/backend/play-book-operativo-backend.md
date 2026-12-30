@@ -426,6 +426,7 @@ in due posti prima o poi dissente.
 | `zeroerp-fatturazione-immediata` | `run_fatturazione_batch --modalita immediata` | timer | `*:0/2` | spento / spento — emette documenti |
 | `zeroerp-fatturazione-differita` | `run_fatturazione_batch --modalita differita` | timer | `*:00` + dovuto: il 1° dalle 00:00 aziendali | spento / spento — idem |
 | `zeroerp-send-pending-emails` | `send_pending_emails` | timer | `*:0/5` | acceso / acceso — non si spegne |
+| `zeroerp-conferme-negozio` | `invia_conferme_negozio` | timer | `*:0/2` | acceso / acceso |
 | `zeroerp-digest-presidi-giornaliero` | `digest_presidi --cadenza giornaliera` | timer | `*:00` + dovuto: ogni giorno dalle 07:00 aziendali | acceso / acceso — non si spegne |
 | `zeroerp-digest-presidi-settimanale` | `digest_presidi --cadenza settimanale` | timer | `*:00` + dovuto: il lunedi' dalle 07:30 aziendali | acceso / acceso — non si spegne |
 | `zeroerp-listen-permessi` | `listen_permessi` | **servizio** | — | acceso / acceso — non si spegne |

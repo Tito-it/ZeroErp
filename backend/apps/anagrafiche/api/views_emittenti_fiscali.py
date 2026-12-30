@@ -279,6 +279,7 @@ class EmittentiFiscaliUtilitiesView(AdminAPIView):
             "minimo_soglia_min": serializers.FloatField(required=False, allow_null=True),
             "minimo_soglia_max": serializers.FloatField(required=False, allow_null=True),
             "aperta_iscrizione": serializers.BooleanField(required=False),
+            "aperta_negozio": serializers.BooleanField(required=False),
         }),
         responses={200: inline_serializer(
             name="EmittenteFiscaleUtilityCreateResp",
@@ -302,6 +303,7 @@ class EmittentiFiscaliUtilitiesDetailView(AdminAPIView):
             "arrotondamento_importi_dec": serializers.IntegerField(required=False, allow_null=True),
             "metodo_arrotondamento_importi": serializers.CharField(required=False, allow_null=True),
             "aperta_iscrizione": serializers.BooleanField(required=False),
+            "aperta_negozio": serializers.BooleanField(required=False),
         }),
         responses={200: inline_serializer(
             name="EmittenteFiscaleUtilityUpdateResp",

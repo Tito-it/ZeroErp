@@ -35,18 +35,20 @@
 //    (`PdfDocumentiSorgenteDialog`), e un import statico chiuderebbe il cerchio.
 // ⭐ MODO SCELTA (`scelta`): niente kebab, e ogni file della riga espansa ha
 //    «Allega», che esce come `scegli-file` col file. E' il picker della mail.
-import { defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDocumentiPerSorgenteStore } from '../stores/documentiPerSorgente'
 import { useDocumentiSorgenteListaStore } from '../stores/documentiSorgenteLista'
 import { useDrawerTabLista } from '../../core/composables/useDrawerTabLista'
 import { messaggioErroreDownload } from '../../core/composables/useFileDownload'
 import { useNotify } from '../../core/composables/useNotify'
+import { useApiHandler } from '../../core/composables/useApiHandler'
 import DrawerTabLista from '../../core/components/DrawerTabLista.vue'
 import AnteprimaFileDialog from '../../core/components/AnteprimaFileDialog.vue'
 import RowActionsMenu from '../../core/components/RowActionsMenu.vue'
 import DocumentoEmissioneDialog from './DocumentoEmissioneDialog.vue'
 import DocumentoFileElenco from './DocumentoFileElenco.vue'
+import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
 import { downloadBlob } from '../../core/utils/download'
@@ -80,6 +82,13 @@ const props = defineProps({
   // `PdfDocumentiSorgenteDialog`: in modalita' picker ha senso mostrare
   // subito il contenuto completo.
   defaultExpanded: { type: Boolean, default: false },
+  // Se true, su un elenco VUOTO offre «Genera il PDF» (`documenti/genera/`).
+  // ⭐ Un ordine confermato puo' non avere la sua stampa: quello del negozio la
+  //    riceve dal processo della mail, e senza un indirizzo del cliente non
+  //    arriva mai (brief-negozio-area-clienti §3.6).
+  // ⛔ Solo a elenco vuoto: dove una stampa c'e', una nuova col modello e coi
+  //    dati di oggi si confonderebbe con la ristampa.
+  generaSeVuota: { type: Boolean, default: false },
   // Modo scelta: niente azioni di riga, «Allega» su ogni file (`scegli-file`).
   scelta: { type: Boolean, default: false },
 })
@@ -208,6 +217,17 @@ function buildRowActions(row) {
   return actions
 }
 
+// Scopo: la prima stampa di un documento che non ne ha.
+const { execute, loading: generaInCorso } = useApiHandler()
+const puoGenerare = computed(
+  () => props.generaSeVuota && !props.scelta && !searchText.value && !store.erroreCaricamento,
+)
+async function onGenera() {
+  azioni.setSorgente(props.sorgenteCode, props.sorgenteId)
+  const fatto = await execute(() => azioni.genera(), { successMessage: t('documenti.lista.generato_ok') })
+  if (fatto !== null) await store.fetchList()
+}
+
 function apriEmail(documentoId) {
   emailDocumentoId.value = documentoId
   emailDrawerVisibile.value = true
@@ -327,6 +347,11 @@ async function onRistampaFedele(documentoId) {
            per un'altra ragione. -->
       <template #empty>
         <span v-if="!store.erroreCaricamento">{{ t('documenti.lista.empty') }}</span>
+        <Button
+          v-if="puoGenerare"
+          :label="t('documenti.lista.genera')" :icon="MANAGE_ICONS.GENERA_DOCUMENTO"
+          text size="small" :loading="generaInCorso" @click="onGenera"
+        />
       </template>
 
       <template #cell-stato="{ data }">

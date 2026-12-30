@@ -2,7 +2,10 @@
 // Un solo punto di modifica per i colori di stato in tutta l'applicazione.
 // Ogni mappa associa codice_interno (con trim) a una severity PrimeVue.
 
-import { LIVELLO_ACCESSO, MANAGE_ICONS, STATO_ISCRIZIONE, STATO_VESTE, STATUS_ICONS } from '../constants'
+import {
+  LIVELLO_ACCESSO, MANAGE_ICONS, STATO_INVIO_NEGOZIO, STATO_ISCRIZIONE, STATO_RICHIESTA_PREZZO, STATO_VESTE,
+  STATUS_ICONS,
+} from '../constants'
 
 // --- Resolver generico ---
 // Scopo: Risolve severity da una mappa. Trim automatico, fallback 'secondary'.
@@ -869,4 +872,33 @@ export const STATO_ISCRIZIONE_MAP = {
 
 export function statoIscrizioneSeverity(codice) {
   return resolveSeverity(STATO_ISCRIZIONE_MAP, codice)
+}
+
+// --- Mappa dello stato di una richiesta di prezzo del negozio ---
+// Arancio = tocca all'operatore; azzurro = il listino l'ha superata; grigio =
+// chiusa senza che ci sia da fare.
+export const STATO_RICHIESTA_PREZZO_MAP = {
+  [STATO_RICHIESTA_PREZZO.IN_ATTESA]: 'warn',
+  [STATO_RICHIESTA_PREZZO.RISPOSTA]: 'success',
+  [STATO_RICHIESTA_PREZZO.SCADUTA]: 'secondary',
+  [STATO_RICHIESTA_PREZZO.RIFIUTATA]: 'danger',
+  [STATO_RICHIESTA_PREZZO.PRONTA]: 'info',
+  [STATO_RICHIESTA_PREZZO.NON_ORDINABILE]: 'danger',
+  [STATO_RICHIESTA_PREZZO.NON_VENDIBILE]: 'secondary',
+}
+
+export function statoRichiestaPrezzoSeverity(codice) {
+  return resolveSeverity(STATO_RICHIESTA_PREZZO_MAP, codice)
+}
+
+// --- Mappa dello stato di una mail del negozio al cliente ---
+export const STATO_INVIO_NEGOZIO_MAP = {
+  [STATO_INVIO_NEGOZIO.DA_FARE]: 'secondary',
+  [STATO_INVIO_NEGOZIO.IN_INVIO]: 'info',
+  [STATO_INVIO_NEGOZIO.SPEDITA]: 'success',
+  [STATO_INVIO_NEGOZIO.FALLITA]: 'danger',
+}
+
+export function statoInvioNegozioSeverity(codice) {
+  return resolveSeverity(STATO_INVIO_NEGOZIO_MAP, codice)
 }

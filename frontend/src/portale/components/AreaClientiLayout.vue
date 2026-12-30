@@ -15,10 +15,12 @@
 //       browser dei telefoni ritirano la loro barra.
 //       ⭐ Il soggetto si cambia dalla scheda dell'utente («Entra per»), la sede
 //       che c'e' gia': qui il nome diventa un pulsante solo se c'e' da
-//       scegliere.
+//       scegliere. Nel negozio, con una fornitura scelta, il pulsante mostra
+//       quella e porta a cambiarla; il soggetto resta nella didascalia, e si
+//       cambia dalle iniziali.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import LogoBrand from '../../core/components/LogoBrand.vue'
 import SchedaUtentePopover from '../../core/components/SchedaUtentePopover.vue'
 import InformazioniDialog from '../../core/components/InformazioniDialog.vue'
@@ -28,16 +30,26 @@ import { useUiStore } from '../../stores/ui'
 import { useVociUtente } from '../../core/composables/useVociUtente'
 import { MANAGE_ICONS } from '../../core/constants'
 import { vociDellArea } from '../navigazione'
+import { useNegozioStore } from '../negozio/store'
+import { nomeFornitura } from '../negozio/formato'
+import '../negozio/negozio.css'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
+const negozio = useNegozioStore()
 const auth = useAuthStore()
 const ui = useUiStore()
 
 const voci = computed(() => vociDellArea(router, auth.ruoloApplicativo))
 // Con una voce sola non c'e' niente fra cui navigare: niente barra in basso, e
 // nemmeno lo spazio che le si lascia sotto il contenuto.
-const navInBasso = computed(() => !ui.isDesktop && voci.value.length > 1)
+// Dove una pagina ha la sua barra d'azione (`BarraAzione`), quella prende il
+// posto della navigazione: si torna indietro dalla freccia in alto.
+const conBarraAzione = computed(() => negozio.barreAzione > 0)
+const navInBasso = computed(() => !ui.isDesktop && voci.value.length > 1 && !conBarraAzione.value)
+const indietro = computed(() => (ui.isDesktop ? null : route.meta.indietro ?? null))
+const numeri = computed(() => ({ carrello: negozio.numeroRighe }))
 
 // Dentro l'area i token comuni prendono i suoi valori (theme.css). La classe
 // sta su <html>: menu e dialog di PrimeVue vivono fuori da questo elemento.
@@ -51,9 +63,23 @@ onBeforeUnmount(() => document.documentElement.classList.remove(CLASSE_AREA))
 
 const scheda = ref(null)
 const soggettoCambiabile = computed(() => (scheda.value?.altreVesti?.length ?? 0) > 0)
-const didascalia = computed(() =>
-  auth.isCliente ? t('portale.area.ordini_per') : t('portale.area.accesso_per')
+const fornitura = computed(() => nomeFornitura(negozio.cliente))
+const fornituraCambiabile = computed(() => !!fornitura.value && negozio.clienti.length > 1)
+const didascalia = computed(() => {
+  if (fornitura.value) return t('portale.area.ordini_per_soggetto', { nome: auth.displayName })
+  return auth.isCliente ? t('portale.area.ordini_per') : t('portale.area.accesso_per')
+})
+const nome = computed(() => fornitura.value || auth.displayName)
+const cambiabile = computed(() => fornituraCambiabile.value || soggettoCambiabile.value)
+const etichettaCambio = computed(() => fornituraCambiabile.value
+  ? t('portale.area.cambia_fornitura', { nome: fornitura.value })
+  : t('portale.area.cambia_soggetto', { nome: auth.displayName })
 )
+
+function cambia(evento) {
+  if (fornituraCambiabile.value) router.push({ name: 'portale-fornitura' })
+  else scheda.value?.toggle(evento)
+}
 
 // Le preferenze e l'uscita, in coda alla scheda dell'utente: quest'area non ha
 // un kebab suo.
@@ -62,23 +88,26 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
 </script>
 
 <template>
-  <div class="area-clienti" :class="{ 'area-clienti--nav-basso': navInBasso }">
+  <div class="area-clienti" :class="{ 'area-clienti--nav-basso': navInBasso || conBarraAzione }">
     <header class="area-barra app-clienti-vetro">
-      <LogoBrand :show-text="false" />
-      <AreaClientiNav v-if="ui.isDesktop" :voci="voci" forma="alto" />
+      <RouterLink v-if="indietro" :to="{ name: indietro }" class="area-indietro" :aria-label="t('portale.area.indietro')">
+        <i :class="MANAGE_ICONS.BACK" aria-hidden="true" />
+      </RouterLink>
+      <LogoBrand v-else :show-text="false" />
+      <AreaClientiNav v-if="ui.isDesktop" :voci="voci" :numeri="numeri" forma="alto" />
 
       <component
-        :is="soggettoCambiabile ? 'button' : 'div'"
+        :is="cambiabile ? 'button' : 'div'"
         class="area-soggetto"
-        :type="soggettoCambiabile ? 'button' : undefined"
-        :aria-label="soggettoCambiabile ? t('portale.area.cambia_soggetto', { nome: auth.displayName }) : undefined"
-        :aria-haspopup="soggettoCambiabile ? 'true' : undefined"
-        @click="soggettoCambiabile && scheda?.toggle($event)"
+        :type="cambiabile ? 'button' : undefined"
+        :aria-label="cambiabile ? etichettaCambio : undefined"
+        :aria-haspopup="cambiabile && !fornituraCambiabile ? 'true' : undefined"
+        @click="cambiabile && cambia($event)"
       >
         <span class="area-soggetto__didascalia">{{ didascalia }}</span>
         <span class="area-soggetto__riga">
-          <span class="area-soggetto__nome">{{ auth.displayName }}</span>
-          <i v-if="soggettoCambiabile" :class="MANAGE_ICONS.EXPAND" class="area-soggetto__freccia" aria-hidden="true" />
+          <span class="area-soggetto__nome">{{ nome }}</span>
+          <i v-if="cambiabile" :class="MANAGE_ICONS.EXPAND" class="area-soggetto__freccia" aria-hidden="true" />
         </span>
       </component>
 
@@ -102,6 +131,7 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
       v-if="navInBasso"
       class="area-nav-fissa"
       :voci="voci"
+      :numeri="numeri"
       forma="basso"
     />
     <InformazioniDialog v-model:visible="informazioniVisibile" />
@@ -118,8 +148,8 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
   color: var(--app-clienti-text);
 }
 
-/* Lo spazio della barra in basso: l'ultima riga del contenuto si deve poter
-   leggere sopra di lei. */
+/* Lo spazio della barra in basso (la navigazione, o la barra d'azione di una
+   pagina): l'ultima riga del contenuto si deve poter leggere sopra di lei. */
 .area-clienti--nav-basso {
   padding-bottom: 110px;
 }
@@ -159,7 +189,21 @@ button.area-soggetto {
 }
 
 .area-soggetto__didascalia {
+  max-width: 100%;
   font-size: 0.7rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.area-indietro {
+  flex: none;
+  width: var(--app-clienti-tocco);
+  height: var(--app-clienti-tocco);
+  display: grid;
+  place-items: center;
+  color: inherit;
+  border-radius: 50%;
 }
 
 .area-soggetto__riga {
@@ -195,6 +239,7 @@ button.area-soggetto {
   cursor: pointer;
 }
 
+.area-indietro:focus-visible,
 .area-soggetto:focus-visible,
 .area-utente:focus-visible {
   outline: 2px solid var(--app-clienti-accent);
@@ -221,6 +266,10 @@ button.area-soggetto {
   .area-clienti {
     --area-margine: 14px;
     padding: var(--area-margine) 20px 40px;
+  }
+
+  .area-clienti--nav-basso {
+    padding-bottom: 110px;
   }
 
   .area-barra {

@@ -56,6 +56,15 @@
       "nota": "Nato il 2026-09-06: prima questo processo non aveva NESSUN artefatto di deploy, ed e' quello che il brief della sveglia usa come esempio del guasto-per-assenza. Cadenza piu' lenta dei due drainer perche' le email di SISTEMA partono gia' in sincrono (brief email §1): questo giro e' il ripiego e il ritentativo, non la strada principale."
     },
     {
+      "unit": "zeroerp-conferme-negozio",
+      "processo_codice": "invia_conferme_negozio",
+      "forma": "timer",
+      "comando": ["invia_conferme_negozio"],
+      "oncalendar": "*:0/2",
+      "avvio_manuale": true,
+      "nota": "Nato il 2026-12-30 (brief-negozio-area-clienti §3.5). Prepara e conferma le mail del negozio dell'area clienti; a spedirle e' zeroerp-send-pending-emails. Due minuti: il cliente ha appena confermato un ordine e aspetta la mail. Niente da fare = nessun effetto."
+    },
+    {
       "unit": "zeroerp-digest-presidi-giornaliero",
       "processo_codice": "digest_presidi",
       "forma": "timer",
