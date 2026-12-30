@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1549, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1551, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -780,6 +780,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_DDT_TRASPORTO_NON_DOVUTO": "CONFLITTO_STATO",
     "E_DDT_VALIDAZIONE": "DATO_ERRATO",
     "E_DDT_VENDITA_DA_CONFERMARE": "CONFLITTO_STATO",
+    "E_DDT_VENDITA_NON_IN_BOZZA": "CONFLITTO_STATO",
     "E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE": "CONFLITTO_STATO",
     # vendite.trgfn_ddt_guard_vettore_attivo (BEFORE INSERT OR UPDATE OF vettore_soggetto_ruolo_id su vendite.ddt): la bolla che sceglie o cambia vettore lo vuole acceso; il vettore gia' scritto non si rigiudica. CONFLITTO_STATO. VARIADIC: codice del vettore. Brief: brief-db-revisione-anagrafiche §25.7 (D-T8c-9 a).
     "E_DDT_VETTORE_NON_ATTIVO": "CONFLITTO_STATO",
@@ -1707,6 +1708,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ORDINE_RIGA_NON_TROVATA": "NON_TROVATO",
     "E_ORDINE_TRANSIZIONE_NON_AMMESSA": "CONFLITTO_STATO",
     "E_ORDINE_VENDITA_GIA_CONFERMATA": "CONFLITTO_STATO",
+    "E_ORDINE_VENDITA_ORDINE_ANNULLATO": "CONFLITTO_STATO",
     "E_ORD_NESSUNA_RIGA": "CONFLITTO_STATO",
     # Ordini di vendita (scheletro CRUD + conferma + push singolo). Famiglia · speculare a E_PREV_*. I codici trigger DB (E_ORDINE_*) passano invece · via regex in ordini_service._db_errors.
     "E_ORD_NOT_FOUND": "NON_TROVATO",

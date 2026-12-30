@@ -3660,7 +3660,8 @@
         "soggetto_da_verificare": "Il cliente si è iscritto da sé e i suoi dati non sono ancora verificati: la merce parte dopo la verifica, dalla sua scheda.",
         "vendita_da_confermare": "Il cliente è sospeso: prima di emettere la bolla va confermata la vendita, sull'ordine o sulla bolla se non nasce da un ordine.",
         "vendita_gia_confermata": "La vendita è già stata confermata.",
-        "vendita_si_conferma_sull_ordine": "La bolla nasce da un ordine: la vendita si conferma sull'ordine."
+        "vendita_si_conferma_sull_ordine": "La bolla nasce da un ordine: la vendita si conferma sull'ordine.",
+        "ddt_non_in_bozza": "La bolla non è più in bozza: non c'è una vendita da confermare."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "La quantità evasa si corregge solo finché la bolla è in bozza.",
@@ -4575,7 +4576,8 @@
         "iva_mancante": "Una o più righe hanno un prezzo ma nessuna aliquota IVA. L'aliquota non si sceglie sul documento: si imposta sull'articolo, e la riga la riprende. In alternativa togli il prezzo, se la merce non si valorizza.",
         "solo_oneri": "L'ordine ha solo oneri e nessuna merce: non si può confermare. Aggiungi la merce a cui l'onere si riferisce, o addebitalo in commessa.",
         "ordine_non_trovato": "L'ordine non c'è più, o è di un'azienda che non gestisci.",
-        "vendita_gia_confermata": "La vendita è già stata confermata."
+        "vendita_gia_confermata": "La vendita è già stata confermata.",
+        "ordine_annullato": "L'ordine è annullato: non c'è una vendita da confermare."
       },
       "stato_info": {
         "evaso": "L'ordine è evaso: lo stato si ricalcola dai DDT, non si imposta a mano.",
