@@ -85,7 +85,7 @@ su un telefono.
 Il menu laterale dell'operatore qui non c'è: il cliente ha poche destinazioni, e il carrello resta sempre a
 video col numero delle righe.
 
-La barra in alto è parente di quella dell'operatore: logo, il soggetto attivo («Stai ordinando per»), utente. Il
+La barra in alto è parente di quella dell'operatore: logo, il benvenuto col nome del soggetto attivo (Tid, 2026-12-30: non più «Stai ordinando per»), utente. Il
 soggetto attivo è la **veste** della sessione: cambiarlo è il cambio di veste che esiste già
 (`cambiaVesteDiSessione`), non un parametro delle chiamate. Chi ha una veste sola non vede il selettore.
 
@@ -101,7 +101,7 @@ clienti diversi.
 - Con una scelta sola il passo si salta: chi ha un cliente solo entra dritto nel catalogo.
 - La voce del passo 2 mostra l'utility, e l'indirizzo della fornitura quando due clienti hanno la stessa: «Gas, via
   Roma 1» e «Gas, via Milano 5».
-- La barra in alto mostra il soggetto («Stai ordinando per») e il cliente scelto. Ognuno si cambia da lì, se ce n'è più
+- La barra in alto dà il benvenuto al soggetto, e mostra il cliente scelto se ce n'è più d'uno. Ognuno si cambia da lì, se ce n'è più
   d'uno. Cambiare soggetto apre una sessione nuova e ripropone il cliente; cambiare cliente no.
 - Il **conto** non si mostra: è quello del cliente scelto.
 - Cambiando cliente cambiano catalogo, prezzi e **carrello**: ogni cliente ha il suo. Quello lasciato resta dov'era.
@@ -116,9 +116,9 @@ clienti diversi.
 | Catalogo | disegnato (telefono e largo) | ricerca, categorie, griglia: immagine, codice, nome, prezzo, «+». Senza prezzo: «Chiedi il prezzo» (D-N3) |
 | Scheda articolo | disegnato | immagini, «Il tuo prezzo», quantità, descrizione, barra d'acquisto fissa |
 | Carrello | disegnato; gli stati della riga il 2026-12-29 | righe con quantità, consegna scelta fra gli indirizzi che il cliente ha già (D-N16), riepilogo, «Conferma ordine» con la nota di D-N4. Gli stati della riga di D-N13: in attesa del prezzo, prezzo ricevuto con la scadenza, prezzo scaduto. Con una riga in attesa o scaduta non si conferma |
-| Ordine confermato | disegnato (2026-12-29) | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download |
+| Ordine confermato | disegnato (2026-12-29) | il numero dell'ordine, e l'avviso che la conferma arriva per mail (D-N14). Nessun download qui; dal 2026-12-30 il PDF si scarica dal dettaglio dell'ordine, dopo R-14 |
 | I miei ordini | disegnato, elenco e dettaglio (2026-12-29) | elenco e dettaglio in sola lettura |
-| Profilo | da disegnare | esiste `ProfileView`: va portata nel layout nuovo |
+| Profilo | costruito senza disegno (2026-12-30) | nome ed email. Le forniture, con consegna abituale e fatturazione, dopo R-11 ([piano](brief-negozio-area-clienti.md) §14.12) |
 | Fatture, dettaglio, da pagare | disegnato e approvato (2026-12-29) | [analisi-modello-area-clienti](analisi-modello-area-clienti.md) §11.1 |
 | Richiesta del prezzo | negli stati della riga del carrello | aspetta la fase 5 del negozio |
 | Stati vuoti ed errori | disegnato (2026-12-29) | catalogo senza risultati, carrello vuoto, articolo non più vendibile |
@@ -137,7 +137,7 @@ nell'area clienti:
 
 | Che cosa | Azienda | Privato |
 | --- | --- | --- |
-| Intestazione | «Stai ordinando per» + il soggetto, e il cliente se ne ha più d'uno | il nome della persona, e il cliente se ne ha più d'uno |
+| Intestazione | «Benvenuto» + il soggetto, e il cliente se ne ha più d'uno | «Benvenuto» + il nome della persona, e il cliente se ne ha più d'uno |
 | Prezzi | IVA esclusa, IVA nel riepilogo | IVA inclusa, «di cui IVA» nel riepilogo (D-FE-4) |
 | Documento nel carrello | riga fissa «Fattura» | scelta Ricevuta / Fattura (M-2) |
 

@@ -248,7 +248,7 @@ export function dominioListinoSeverity(codice) {
 
 // --- Mappa origine match resolver pricing v5 ---
 // PROMO=arancio (offerta speciale, stadio 0 batte tutto),
-// CONTRATTO/CONTRATTO_LISTINO/CONTRATTO_OVERRIDE=azzurro (condizioni cliente
+// CONTRATTO/CONTRATTO_LISTINO/CONTRATTO_OVERRIDE/CONTRATTO_AGGIUNTA=azzurro (condizioni cliente
 // specifiche), CATEGORIA=verde (listino di default per categoria cliente),
 // LISTINO_BUNDLE=help (prezzo bundle del padre composito, modello unificato
 // componenti BoM 2026-05-13, resolver bundle-aware STADIO 0; tinta distinta
@@ -263,6 +263,7 @@ export const PRICING_ORIGINE_MAP = {
   CONTRATTO: 'info',
   CONTRATTO_LISTINO: 'info',
   CONTRATTO_OVERRIDE: 'info',
+  CONTRATTO_AGGIUNTA: 'info',
   CATEGORIA: 'success',
   LISTINO_BUNDLE: 'help',
   MANUALE: 'secondary',
@@ -282,6 +283,7 @@ export const PRICING_ORIGINE_LABEL_KEY = {
   CONTRATTO: 'vendite.preventivi.badge_origine_contratto',
   CONTRATTO_LISTINO: 'vendite.preventivi.badge_origine_contratto',
   CONTRATTO_OVERRIDE: 'vendite.preventivi.badge_origine_contratto_override',
+  CONTRATTO_AGGIUNTA: 'vendite.preventivi.badge_origine_contratto_aggiunta',
   CATEGORIA: 'vendite.preventivi.badge_origine_categoria',
   LISTINO_BUNDLE: 'vendite.preventivi.badge_origine_listino_bundle',
   MANUALE: 'vendite.preventivi.badge_origine_manuale',

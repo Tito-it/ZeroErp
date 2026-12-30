@@ -381,3 +381,8 @@ export const CAMPI_FORM_TESTATA_CONTRATTO = Object.freeze([
 // L'azione di processo che apre e chiude la correzione di una fattura numerata
 // (`config.azioni_processo`); la stessa che il BE dichiara in `post_permission`.
 export const AZIONE_CORREGGI_FATTURA = 'correggi_fattura_numerata'
+
+// Da dove arriva un ordine (ENUM `config.canale_origine`), nell'ordine del filtro.
+// Il canale dell'operatore e' la norma: a video non si segnala.
+export const CANALE_OPERATORE = 'ADMIN'
+export const CANALI_ORIGINE = Object.freeze([CANALE_OPERATORE, 'SHOP', 'PORTALE'])

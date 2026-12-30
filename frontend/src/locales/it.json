@@ -908,12 +908,11 @@
   "portale": {
     "area": {
       "navigazione": "Navigazione dell'area clienti",
-      "ordini_per": "Stai ordinando per",
-      "accesso_per": "Accesso per",
+      "benvenuto": "Benvenuto",
       "cambia_soggetto": "{nome}: cambia soggetto",
-      "ordini_per_soggetto": "Stai ordinando per {nome}",
+      "benvenuto_nome": "Benvenuto, {nome}",
       "cambia_fornitura": "{nome}: cambia fornitura",
-      "indietro": "Torna indietro"
+      "torna_a": "Torna a: {pagina}"
     },
     "negozio": {
       "errore_titolo": "Qualcosa non ha funzionato",
@@ -1080,15 +1079,9 @@
     "activation_cross_success": "Accesso portale attivato: accedi con la tua email e la password che hai già.",
     "profile": {
       "title": "Il tuo profilo",
-      "anagrafica_title": "Dati anagrafici",
+      "dati_title": "I tuoi dati",
       "nome": "Nome",
-      "username": "Username",
-      "email": "Email",
-      "ruolo": "Ruolo",
-      "accessi_title": "Accessi",
-      "accesso_portale": "Accesso portale",
-      "stato_attivo": "Attivo",
-      "stato_non_attivo": "Non attivo"
+      "email": "Email di accesso"
     },
     "referenti_nessuno": "Nessun referente invitato.",
     "btn_invita_referente": "Invita un referente al portale"
@@ -4650,6 +4643,7 @@
       "col_totale_iva": "IVA",
       "col_fatturazione_trigger": "Momento fatt.",
       "col_canale_origine": "Canale",
+      "canale_spiegazione": "L'ordine l'ha scritto il cliente dalla sua area, non un operatore.",
       "col_modalita_pagamento": "Mod. pagamento",
       "col_termine_pagamento": "Termine pag.",
       "col_valuta": "Valuta",
@@ -4764,6 +4758,7 @@
       "badge_origine_promo": "Promo",
       "badge_origine_contratto": "Contratto",
       "badge_origine_contratto_override": "Override contratto",
+      "badge_origine_contratto_aggiunta": "Aggiunta da contratto",
       "badge_origine_categoria": "Listino",
       "badge_origine_listino_bundle": "Listino composito",
       "contesto_pricing_contratto": "Contratto {contratto} · Listino {listino}",

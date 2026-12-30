@@ -34,6 +34,7 @@ from django.test import SimpleTestCase
 from apps.core.tests._helpers.jwt_mock import ClientApi
 
 from apps.core.tests._helpers.jwt_mock import JwtMockedApiTest
+from apps.ui.tests._coda_export import coda_export_finta
 
 _AUTH = "rest_framework_simplejwt.authentication.JWTAuthentication.authenticate"
 _SVC = "apps.vendite.services.ordini_service"
@@ -75,6 +76,20 @@ class TestOrdiniApi(JwtMockedApiTest):
         body = resp.json()["data"]
         self.assertEqual(body["count"], 1)
         self.assertEqual(body["results"][0]["numero"], "ORD0001")
+
+    # Il canale arriva alla lettura uguale da lista ed export, e uno che non
+    # esiste e' un 400: non una lista vuota.
+    @patch(_AUTH, return_value=(Mock(), None))
+    def test_filtro_canale(self, _auth) -> None:
+        with patch(f"{_SVC}.list_ordini_rows", return_value=([], 0)) as mock_list, coda_export_finta() as file:
+            for url in (f"{_BASE}?canale_origine=shop", f"{_BASE}export/?formato=csv&canale_origine=shop"):
+                with self.subTest(url=url):
+                    self.assertEqual(self.client.get(url).status_code, 200)
+                    self.assertEqual(mock_list.call_args.kwargs["canale_origine"], "SHOP")
+            # Il file dice per quale canale e' stato filtrato.
+            self.assertEqual(file.return_value.render.call_args.kwargs["filtri_applicati"]["Canale"], "SHOP")
+        resp = self.client.get(f"{_BASE}?canale_origine=APP")
+        self.assertEqual((resp.status_code, resp.json()["error"]["code"]), (400, "E_ORD_VALIDAZIONE"))
 
     @patch(_AUTH, return_value=(Mock(), None))
     @patch(f"{_SVC}.crea_ordine")

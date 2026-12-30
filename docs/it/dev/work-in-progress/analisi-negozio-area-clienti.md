@@ -162,7 +162,7 @@ Decise col riscontro dell'interfaccia (§10):
 
 | # | Domanda | Decisione |
 | --- | --- | --- |
-| D-N14 | Come riceve il cliente il PDF della conferma d'ordine | **Per mail**, come le altre comunicazioni. Dal negozio non si scarica: l'ordine si rilegge a video fra «I miei ordini» |
+| D-N14 | Come riceve il cliente il PDF della conferma d'ordine | **Per mail**, come le altre comunicazioni. ~~Dal negozio non si scarica~~: l'ordine si rilegge a video fra «I miei ordini». ⚠️ **Rivista da Tid il 2026-12-30**: la mail resta, e il PDF **si scarica anche** dal dettaglio dell'ordine, come per le fatture (R-14 del [brief](brief-negozio-area-clienti.md) §9) |
 | D-N15 | Immagini e descrizione per il cliente: comuni o per azienda | **Comuni a tutte le aziende**, come l'articolo. Per azienda resta la sola tabella «vendibile» (D-N2) |
 | D-N16 | L'indirizzo di consegna | Il cliente **sceglie fra gli indirizzi che ha già**. Nel pilota non ne inserisce di nuovi |
 | D-N17 | Da dove viene la categoria del negozio | **Da un elenco del negozio**, separato da gruppo e tipologia. Un articolo può stare in **più categorie**: non si duplica mai un articolo per mostrarlo in due posti (§10.3) |

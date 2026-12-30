@@ -177,7 +177,8 @@ Che cosa lo distingue dagli altri:
 
 - la provenienza della testata è il **carrello** (sorgente `CARRELLO_NEGOZIO`); le
   righe non hanno una provenienza, perché sono scelte nuove del cliente;
-- il canale di origine è `SHOP`;
+- il canale di origine è `SHOP`: nella testata dell'ordine l'operatore legge il segno
+  «Negozio», e nella lista lo isola col filtro per canale (§11);
 - chi lo ha scritto e confermato **non è un operatore**: chi legge l'autore di un
   ordine, o chi ha fatto il passaggio a confermato, non può darlo per scontato;
 - l'azienda, il conto, l'utility sono quelli del cliente; la consegna è l'indirizzo che
@@ -795,7 +796,8 @@ vista `vw_ordini_lista` (`data_consegna_richiesta_cliente_min`): si accende da
 «Personalizza colonne», non è nella vista standard.
 
 Filtri principali: ricerca testuale (numero, ragione sociale, codice cliente, codice
-fiscale/P.IVA), stato, cliente, utility, intervallo di date. La lista rispetta
+fiscale/P.IVA), stato, cliente, utility, canale di origine (operatore, negozio,
+portale; vale anche per l'export), intervallo di date. La lista rispetta
 automaticamente lo **scope dell'emittente** dell'utente: ognuno vede solo i propri
 ordini.
 

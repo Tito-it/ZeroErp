@@ -9,6 +9,7 @@
 import { useI18n } from 'vue-i18n'
 import { MANAGE_ICONS } from '../../../core/constants'
 import { useNegozioStore } from '../store'
+import TornaIndietro from './TornaIndietro.vue'
 
 const emit = defineEmits(['scelta'])
 const { t } = useI18n()
@@ -22,6 +23,7 @@ function scegli(cliente) {
 
 <template>
   <section class="negozio-pagina negozio-pagina--stretta">
+    <TornaIndietro />
     <header class="negozio-testata">
       <h1>{{ t('portale.negozio.fornitura.titolo') }}</h1>
       <p>{{ t('portale.negozio.fornitura.testo') }}</p>

@@ -8,10 +8,11 @@
 // riga. Righe dalla vista canonica `vw_ordini_lista`:
 // cliente=`ragione_sociale_completa`, id.fiscale=`id_fiscale_univoco_cf_piva`,
 // ba_codice, fatturazione_trigger, agente_denominazione, documento_origine_*.
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 
 import AccessoBloccatoPanel from '../../../core/components/AccessoBloccatoPanel.vue'
 import LookupSelect from '../../../core/components/LookupSelect.vue'
@@ -32,7 +33,7 @@ import PdfDocumentiSorgenteDialog from '../../../documenti/components/PdfDocumen
 import { SORGENTE_CODES } from '../../../documenti/constants'
 import { useInjectBlocked, useInjectReadonly } from '../../../core/composables/useReadonlyMode'
 import { useConfermaVendita, useRipartiConfermaMail } from '../../composables/useVenditaAzioni'
-import { AZIONE_RIGA_VENDITA } from '../../constants'
+import { AZIONE_RIGA_VENDITA, CANALI_ORIGINE } from '../../constants'
 import { useListaConfigurabilePage } from '../../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../../core/composables/useStoreFilterBindings'
 import { useTabFreshness } from '../../../core/composables/useTabFreshness'
@@ -64,6 +65,8 @@ const {
 const { bindSelect, bindPeriodo } = useStoreFilterBindings(store, applyFilters)
 const { value: statoFilter, onChange: onStatoChange } = bindSelect('stato_codice_interno')
 const { value: utilityFilter, onChange: onUtilityChange } = bindSelect('utility_id')
+const { value: canaleFilter, onChange: onCanaleChange } = bindSelect('canale_origine')
+const canaleOptions = computed(() => CANALI_ORIGINE.map((value) => ({ value, label: t(`vendite.ordini.canale.${value}`) })))
 // Il periodo e' UN filtro con due estremi: un binding, un componente.
 const periodo = bindPeriodo()
 
@@ -172,6 +175,16 @@ onMounted(() => store.fetchList())
             show-clear
             apply-default
             @change="onUtilityChange"
+          />
+          <Select
+            v-model="canaleFilter"
+            class="app-filter-w-sm"
+            :options="canaleOptions"
+            option-label="label"
+            option-value="value"
+            :placeholder="t('vendite.ordini.col_canale_origine')"
+            show-clear
+            @change="onCanaleChange"
           />
           <FiltroPeriodo :periodo="periodo" />
         </FiltriLista>

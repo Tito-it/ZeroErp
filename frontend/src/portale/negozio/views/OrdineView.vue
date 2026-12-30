@@ -16,6 +16,7 @@ import { getOrdine } from '../api'
 import { formatPrezzo, nomeFornitura } from '../formato'
 import RiepilogoTotali from '../components/RiepilogoTotali.vue'
 import StatoVuoto from '../components/StatoVuoto.vue'
+import TornaIndietro from '../components/TornaIndietro.vue'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -37,6 +38,7 @@ onMounted(async () => {
     <RouterLink :to="{ name: 'portale-ordini' }" class="negozio-btn">{{ t('portale.negozio.ordini.titolo') }}</RouterLink>
   </StatoVuoto>
   <section v-else class="negozio-pagina negozio-pagina--stretta">
+    <TornaIndietro />
     <header class="negozio-testata">
       <h1>{{ ordine.numero }}</h1>
       <p>

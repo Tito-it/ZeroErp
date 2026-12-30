@@ -14,6 +14,7 @@ from apps.portale.api.views import (
     AttivazionePortaleValidateView,
     AttivazionePortaleView,
 )
+from apps.portale.api.views_azienda import AziendaDellAreaLogoView, AziendaDellAreaView
 from apps.portale.api.views_negozio import (
     NegozioArticoloView,
     NegozioCarrelloArticoloView,
@@ -45,6 +46,8 @@ urlpatterns = [
         name="portale-attivazione-conferma",
     ),
     # Il negozio, per la veste CLIENTE.
+    path("azienda/", AziendaDellAreaView.as_view(), name="portale-azienda"),
+    path("azienda/logo/", AziendaDellAreaLogoView.as_view(), name="portale-azienda-logo"),
     path("negozio/clienti/", NegozioClientiView.as_view(), name="portale-negozio-clienti-list"),
     path(f"{_CLIENTE}/categorie/", NegozioCategorieView.as_view(), name="portale-negozio-categorie-list"),
     path(f"{_CLIENTE}/articoli/", NegozioCatalogoView.as_view(), name="portale-negozio-articoli-list"),
