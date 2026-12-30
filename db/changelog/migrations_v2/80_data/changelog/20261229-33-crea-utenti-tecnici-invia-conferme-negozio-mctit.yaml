@@ -1,0 +1,100 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# GLI UTENTI TECNICI DEL PROCESSO invia_conferme_negozio
+#   Brief: brief-negozio-area-clienti §3.5 (G-2, Q-15).
+#
+# Il processo che manda al cliente le mail del negozio e' di DOMINIO: lavora un'azienda alla
+# volta, con un utente tecnico suo per ciascuna (un utente tecnico serve un processo solo,
+# uq_processi_identita_auth_user). Qui nascono quelli delle aziende che ci sono.
+#
+# Seed di macchina (context: dati_macchina, linee-guida-sql §11.7): gira dove girano i dati
+# di macchina, una volta. Le coppie mancanti le dice dbops.vw_emittenti_non_serviti, la stessa
+# vista del presidio: seed e presidio non possono divergere. Ripetibile: una coppia gia'
+# servita non e' nella vista.
+#
+# ⚠️ Un'azienda nata DOPO questo changeSet non ha il suo utente tecnico: lo crea il
+#   SUPER_ADMIN con script.fn_crea_utente_tecnico, guidato dalla stessa vista. Fino ad allora
+#   le mail di quell'azienda restano da fare, e non diventano fallite.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261229-33-crea-utenti-tecnici-invia-conferme-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261229-33-crea-utenti-tecnici-invia-conferme-negozio
+      author: mctit
+      context: dati_macchina
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Crea l'utente tecnico del processo invia_conferme_negozio per ogni azienda attiva che non lo ha.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM dbops.processi p
+               WHERE p.codice = 'invia_conferme_negozio'
+                 AND p.classe = 'DOMINIO'
+                 AND p.canale = 'COMMAND';
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'script'
+                 AND p.proname = 'fn_crea_utente_tecnico'
+                 AND p.pronargs = 3;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $crea$
+              DECLARE
+                  -- Nessun %TYPE su django.*.
+                  v_auth_user_id integer;
+                  v_coppia       record;
+                  v_creati       integer := 0;
+              BEGIN
+                  FOR v_coppia IN
+                      SELECT n.processo_codice, n.emittente_codice
+                        FROM dbops.vw_emittenti_non_serviti n
+                       WHERE n.processo_codice = 'invia_conferme_negozio'
+                       ORDER BY n.emittente_codice
+                  LOOP
+                      v_auth_user_id := script.fn_crea_utente_tecnico(
+                          v_coppia.processo_codice,
+                          v_coppia.emittente_codice);
+                      v_creati := v_creati + 1;
+                      RAISE NOTICE 'Utente tecnico creato: %@% (auth_user_id=%)',
+                                   v_coppia.processo_codice, v_coppia.emittente_codice, v_auth_user_id;
+                  END LOOP;
+
+                  IF v_creati = 0 THEN
+                      RAISE NOTICE 'Niente da fare: nessuna azienda attiva, oppure tutte gia'' servite.';
+                  END IF;
+              END
+              $crea$;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Si spegne il legame, non si cancellano le identita': le corse del
+              -- giornale che nominano quegli utenti restano leggibili.
+              UPDATE dbops.processi_identita pi
+                 SET attivo = false
+                FROM dbops.processi p
+               WHERE p.id = pi.processo_id
+                 AND p.codice = 'invia_conferme_negozio';

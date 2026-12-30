@@ -58,6 +58,7 @@ DECLARE
     v_modalita_descr     config.modalita_addebito_trasporto.descrizione%TYPE;
     v_presenti    integer[];
     v_mancanti    text[];
+    v_soggetto_da_verificare anagrafiche.soggetti.id%TYPE;
 BEGIN
     -- 1. STRUTTURA — zero righe attive = niente da trasportare (543).
     --    Il "DDT di solo trasporto" resta legittimo: quello e' righe
@@ -378,6 +379,35 @@ BEGIN
         END IF;
     END IF;
 
+    -- 5-bis. IL CLIENTE DA VERIFICARE. La merce non parte verso un cliente che si
+    --   e' iscritto da se' e che nessun operatore ha ancora controllato. Il
+    --   soggetto e' quello del conto della bolla, dalla stessa porta del freno
+    --   della fattura; senza conto non c'e' un soggetto, e il freno non scatta.
+    v_soggetto_da_verificare :=
+        anagrafiche.fn_soggetto_da_verificare_del_billing_account(p_ddt.billing_account_id);
+    IF v_soggetto_da_verificare IS NOT NULL THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice',     'E_DDT_SOGGETTO_DA_VERIFICARE',
+            'reason',     'SOGGETTO_DA_VERIFICARE',
+            'reason_key', 'vendite.ddt.azione_reason.soggetto_da_verificare',
+            'dettaglio',  jsonb_build_object(
+                              'soggetto_id',        v_soggetto_da_verificare,
+                              'billing_account_id', p_ddt.billing_account_id));
+    END IF;
+
+    -- 5-ter. IL CLIENTE SOSPESO. A un cliente sospeso la merce parte solo dopo
+    --   che un operatore ha confermato la vendita: sull'ordine, per la bolla
+    --   nata da un ordine; sulla bolla, per quella che non ne ha.
+    IF anagrafiche.fn_cliente_sospeso_del_billing_account(p_ddt.billing_account_id)
+       AND NOT vendite.fn_ddt_vendita_confermata(p_ddt.id) THEN
+        v_motivi := v_motivi || jsonb_build_object(
+            'codice',     'E_DDT_VENDITA_DA_CONFERMARE',
+            'reason',     'VENDITA_DA_CONFERMARE',
+            'reason_key', 'vendite.ddt.azione_reason.vendita_da_confermare',
+            'dettaglio',  jsonb_build_object(
+                              'billing_account_id', p_ddt.billing_account_id));
+    END IF;
+
     -- 6. LA MERCE — rev 2026-09-28 (brief-db-magazzino-lotto-3-scarico-da-ddt,
     --   P-6): se la bolla muove merce, i motivi FISICI — magazzino, prelievi,
     --   posizione, disponibilita' — da script.fn_check_ddt_merce, accodati.
@@ -393,7 +423,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_ddt_emittibile(p_ddt vendite.ddt)
-IS 'I motivi che impediscono l''emissione (EMESSO) di una bolla. Pura: non solleva; [] se emittibile, altrimenti un array ordinato di {codice, reason, reason_key, dettaglio}, e l''ordine e'' il contratto (la capability legge il primo). 1) righe attive (543); 1-bis) almeno una riga di merce, E_DDT_EMISSIONE_SOLO_ONERI (un addebito senza merce si fa in commessa); 2) causale (544); 2-bis) il cliente, se la causale lo chiede (config.causali_trasporto.richiede_cliente): E_DDT_CLIENTE_OBBLIGATORIO; 3) prezzo risolvibile, se la causale e'' fatturabile (545); 3-bis) l''aliquota su ogni riga attiva con prezzo, E_DDT_RIGA_IVA_MANCANTE (il discrimine e'' il prezzo della riga, come in vw_ddt_righe_iva_base); 3-ter) la riga-onere che non verrebbe mai fatturata, E_DDT_ONERE_NON_FATTURABILE: qualunque onere su una causale non fatturabile, o un onere senza legame su una bolla il cui ordine di testata fattura alla conferma (il trigger da vendite.fn_ddt_trigger_ordine_testata, con la sorgente intera della bolla); 3-quater) il trasporto non dovuto, E_DDT_TRASPORTO_NON_DOVUTO: un articolo con causale onere TRASPORTO su una bolla con addebito ASSEGNATO o TERZI; 4) indirizzi obbligatori; 4-bis) indirizzi del cliente della bolla (script.fn_check_indirizzi_documento_cliente), E_INDIRIZZO_DOC_NON_DEL_CLIENTE; 5) se la causale vende, i prezzi dei componenti attivi di righe attive: non autorizzati (script.fn_check_prezzi_autorizzati: E_DOC_PREZZO_PENDENTE, E_DOC_PREZZO_RIFIUTATO) o non ancora messi (E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE); 6) in coda, i motivi fisici di una bolla che muove merce (script.fn_check_ddt_merce). Li sollevano i guard della bolla (vendite.trgfn_ddt_guard_causale_emissione, trgfn_ddt_guard_indirizzi_obbligatori, trgfn_ddt_guard_transizione_approvazione) e il verbo vendite.fn_cambia_stato_ddt.';
+IS 'I motivi che impediscono l''emissione (EMESSO) di una bolla. Pura: non solleva; [] se emittibile, altrimenti un array ordinato di {codice, reason, reason_key, dettaglio}, e l''ordine e'' il contratto (la capability legge il primo). 1) righe attive (543); 1-bis) almeno una riga di merce, E_DDT_EMISSIONE_SOLO_ONERI (un addebito senza merce si fa in commessa); 2) causale (544); 2-bis) il cliente, se la causale lo chiede (config.causali_trasporto.richiede_cliente): E_DDT_CLIENTE_OBBLIGATORIO; 3) prezzo risolvibile, se la causale e'' fatturabile (545); 3-bis) l''aliquota su ogni riga attiva con prezzo, E_DDT_RIGA_IVA_MANCANTE (il discrimine e'' il prezzo della riga, come in vw_ddt_righe_iva_base); 3-ter) la riga-onere che non verrebbe mai fatturata, E_DDT_ONERE_NON_FATTURABILE: qualunque onere su una causale non fatturabile, o un onere senza legame su una bolla il cui ordine di testata fattura alla conferma (il trigger da vendite.fn_ddt_trigger_ordine_testata, con la sorgente intera della bolla); 3-quater) il trasporto non dovuto, E_DDT_TRASPORTO_NON_DOVUTO: un articolo con causale onere TRASPORTO su una bolla con addebito ASSEGNATO o TERZI; 4) indirizzi obbligatori; 4-bis) indirizzi del cliente della bolla (script.fn_check_indirizzi_documento_cliente), E_INDIRIZZO_DOC_NON_DEL_CLIENTE; 5) se la causale vende, i prezzi dei componenti attivi di righe attive: non autorizzati (script.fn_check_prezzi_autorizzati: E_DOC_PREZZO_PENDENTE, E_DOC_PREZZO_RIFIUTATO) o non ancora messi (E_DOC_COMPONENTI_PENDING_VALORIZZAZIONE); 5-bis) il cliente da verificare: il soggetto del conto della bolla porta il segno da_verificare (anagrafiche.fn_soggetto_da_verificare_del_billing_account, la porta del freno della fattura), E_DDT_SOGGETTO_DA_VERIFICARE; senza conto non scatta; 5-ter) il cliente sospeso: il cliente del conto della bolla e'' sospeso (anagrafiche.fn_cliente_sospeso_del_billing_account) e la vendita non e'' confermata (vendite.fn_ddt_vendita_confermata), E_DDT_VENDITA_DA_CONFERMARE; valgono per ogni bolla, con un ordine o senza; 6) in coda, i motivi fisici di una bolla che muove merce (script.fn_check_ddt_merce). Li sollevano i guard della bolla (vendite.trgfn_ddt_guard_cliente_emissione, vendite.trgfn_ddt_guard_causale_emissione, trgfn_ddt_guard_indirizzi_obbligatori, trgfn_ddt_guard_transizione_approvazione) e il verbo vendite.fn_cambia_stato_ddt.';
 ```
 
 </div>

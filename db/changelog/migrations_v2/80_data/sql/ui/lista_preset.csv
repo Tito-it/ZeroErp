@@ -128,3 +128,6 @@ id,lista_id,codice,descrizione,ambito,profilo_accesso_id,emittente_fiscale_id,pa
 127,127,incassi_da_risolvere_default,Vista standard incassi da risolvere,sistema,,,,"[{""col"":""data_contabile"",""dir"":""desc""}]",t,2026-12-14 00:00:00,SEED
 128,128,resellers_default,Vista standard reseller,sistema,,,,"[{""col"":""ragione_sociale_completa"",""dir"":""asc""}]",t,2026-12-20 00:00:00,SEED
 129,129,recuperi_numeri_default,Vista standard recuperi di numeri,sistema,,,,"[{""col"":""data_recupero"",""dir"":""desc""}]",t,2026-12-24 00:00:00,SEED
+130,130,richieste_prezzo_default,Vista standard richieste di prezzo,sistema,,,,"[{""col"":""chiesto_il"",""dir"":""asc""}]",t,2026-12-29 00:00:00,SEED
+131,131,articoli_vendibili_default,Vista standard articoli in vendita,sistema,,,,"[{""col"":""articolo_codice"",""dir"":""asc""}]",t,2026-12-29 00:00:00,SEED
+132,132,categorie_default,Vista standard categorie del negozio,sistema,,,,"[{""col"":""ordine"",""dir"":""asc""}]",t,2026-12-29 00:00:00,SEED

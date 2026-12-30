@@ -30,20 +30,11 @@ DECLARE
   -- La data del documento, letta dalla testata.
   v_data_doc     date;
 
-  -- Le regole della quantita' della mappatura alla data.
-  v_qty_step     catalogo.articoli_uom_operativa.qty_step%TYPE;
-  v_max_dec      catalogo.articoli_uom_operativa.max_decimals%TYPE;
-  v_forbid_frac  catalogo.articoli_uom_operativa.forbid_fraction%TYPE;
-
   -- Il fattore usato. numeric nudo DICHIARATO: arriva dal factor_to_base della
   -- riga, che su sei tabelle ha scale diverse (resi_righe e' numeric senza
   -- scala), o dall'inversa di una conversione: un ancoraggio a numeric(18,6)
   -- lo arrotonderebbe in silenzio.
   v_factor_used  numeric;
-
-  -- Per le frasi degli errori.
-  v_art_codice   catalogo.articoli.codice%TYPE;
-  v_uom_codice   catalogo.unita_misura.codice%TYPE;
 BEGIN
   -- ------------------------------------------------------------
   -- script.trgfn_qta_from_operativa()
@@ -200,67 +191,12 @@ BEGIN
   END IF;
 
   --------------------------------------------------------------------
-  -- 4) Le regole della quantita': quelle della mappatura alla data.
-  --    Un'unita' senza mappatura (convertita dalle conversioni generali)
-  --    non ne ha.
+  -- 4) Le regole della quantita': quelle della mappatura alla data, dalla
+  --    sede comune (script.fn_guard_qta_operativa).
   --------------------------------------------------------------------
-  SELECT m.qty_step, m.max_decimals, m.forbid_fraction
-    INTO v_qty_step, v_max_dec, v_forbid_frac
-    FROM catalogo.fn_uom_operativa_alla_data(NEW.articolo_id, NEW.uom_operativa_id, v_data_doc) m;
-
-  IF v_forbid_frac IS TRUE AND NEW.qta_operativa <> TRUNC(NEW.qta_operativa) THEN
-    PERFORM script.fn_log_and_raise_error(
-      'database','script.trgfn_qta_from_operativa',
-      'E_QTA_OPERATIVA_NON_INTERA',
-      jsonb_build_object(
-        'campo', 'qta_operativa',
-        'articolo_id', NEW.articolo_id,
-        'uom_operativa_id', NEW.uom_operativa_id,
-        'qta_operativa', NEW.qta_operativa
-      ),
-      NULL::uuid,
-      'articolo_id', NEW.articolo_id::text,
-      'uom_operativa_id', NEW.uom_operativa_id::text
-    );
-  END IF;
-
-  -- I decimali che contano: trim_scale toglie gli zeri in coda (2,50 ha un
-  -- decimale, non due).
-  IF v_max_dec IS NOT NULL AND scale(trim_scale(NEW.qta_operativa)) > v_max_dec THEN
-    SELECT a.codice INTO v_art_codice FROM catalogo.articoli a WHERE a.id = NEW.articolo_id;
-    SELECT u.codice INTO v_uom_codice FROM catalogo.unita_misura u WHERE u.id = NEW.uom_operativa_id;
-    PERFORM script.fn_log_and_raise_error(
-      'script', 'script.trgfn_qta_from_operativa',
-      'E_QTA_OPERATIVA_DECIMALI',
-      jsonb_build_object(
-        'campo', 'qta_operativa',
-        'articolo_id', NEW.articolo_id,
-        'uom_operativa_id', NEW.uom_operativa_id,
-        'qta_operativa', NEW.qta_operativa,
-        'max_decimals', v_max_dec),
-      NULL::uuid,
-      NEW.qta_operativa::text, COALESCE(v_uom_codice, '—'),
-      COALESCE(v_art_codice, '—'), v_max_dec::text);
-  END IF;
-
-  IF v_qty_step IS NOT NULL AND v_qty_step > 0 THEN
-    IF abs(NEW.qta_operativa / v_qty_step - ROUND(NEW.qta_operativa / v_qty_step)) > 1e-9 THEN
-      PERFORM script.fn_log_and_raise_error(
-        'database','script.trgfn_qta_from_operativa',
-        'E_QTA_OPER_STEP_INVALIDO',
-        jsonb_build_object(
-          'campo', 'qta_operativa',
-          'articolo_id', NEW.articolo_id,
-          'uom_operativa_id', NEW.uom_operativa_id,
-          'qta_operativa', NEW.qta_operativa,
-          'qty_step', v_qty_step
-        ),
-        NULL::uuid,
-        'articolo_id',NEW.articolo_id::text,
-        'uom_operativa_id',NEW.uom_operativa_id::text
-      );
-    END IF;
-  END IF;
+  PERFORM script.fn_guard_qta_operativa(
+              NEW.articolo_id, NEW.uom_operativa_id, NEW.qta_operativa, v_data_doc,
+              'script.trgfn_qta_from_operativa');
 
   --------------------------------------------------------------------
   -- 5) La quantita' base.
@@ -272,7 +208,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.trgfn_qta_from_operativa()
-IS 'Calcola quantita (unita'' base) da qta_operativa per il fattore: quantita e'' una colonna calcolata, la scrive solo questo trigger. Il fattore e'' quello scritto sulla riga (factor_to_base: la fotografia, anche quella copiata da un documento sorgente), altrimenti il fattore alla data del documento, e senza fattore la riga e'' rifiutata (script.fn_fattore_uom_alla_data, E_UOM_MISSING). Se un UPDATE cambia l''unita'' e non il fattore, il fattore si rilegge. Se cambia l''articolo e non l''unita'', si rileggono tutti e due: unita'' base e fattore dell''articolo nuovo; un''unita'' cambiata nella stessa istruzione si rispetta. Le regole della quantita'' della mappatura alla data (catalogo.fn_uom_operativa_alla_data): intera (E_QTA_OPERATIVA_NON_INTERA), al massimo max_decimals decimali (E_QTA_OPERATIVA_DECIMALI), a passi di qty_step (E_QTA_OPER_STEP_INVALIDO). Unita'' operativa NULL = l''unita'' base dell''articolo. Con qta_operativa NULL: E_QTA_MISSING. TG_ARGV: [0] fill_factor_to_base (scrive il fattore usato se la riga non l''ha); [1] la colonna della fonte della quantita'' (vuota se la tabella non ce l''ha): con una fonte a valle (script.fn_fonte_porta_quantita = false) quantita vale NULL; [2] la tabella della testata, [3] la colonna della riga che la punta, [4] la colonna data della testata (la data del documento). Senza [2]-[4]: E_SCRIPT_CHIAMATA_NON_VALIDA. Se la testata non si vede (o non c''e'') non calcola niente: parlano la RLS o la FK. Su UPDATE non fa niente se articolo, qta_operativa, unita'', fattore e fonte non cambiano.';
+IS 'Calcola quantita (unita'' base) da qta_operativa per il fattore: quantita e'' una colonna calcolata, la scrive solo questo trigger. Il fattore e'' quello scritto sulla riga (factor_to_base: la fotografia, anche quella copiata da un documento sorgente), altrimenti il fattore alla data del documento, e senza fattore la riga e'' rifiutata (script.fn_fattore_uom_alla_data, E_UOM_MISSING). Se un UPDATE cambia l''unita'' e non il fattore, il fattore si rilegge. Se cambia l''articolo e non l''unita'', si rileggono tutti e due: unita'' base e fattore dell''articolo nuovo; un''unita'' cambiata nella stessa istruzione si rispetta. Le regole della quantita'' della mappatura alla data le giudica script.fn_guard_qta_operativa: intera (E_QTA_OPERATIVA_NON_INTERA), al massimo max_decimals decimali (E_QTA_OPERATIVA_DECIMALI), a passi di qty_step (E_QTA_OPER_STEP_INVALIDO). Unita'' operativa NULL = l''unita'' base dell''articolo. Con qta_operativa NULL: E_QTA_MISSING. TG_ARGV: [0] fill_factor_to_base (scrive il fattore usato se la riga non l''ha); [1] la colonna della fonte della quantita'' (vuota se la tabella non ce l''ha): con una fonte a valle (script.fn_fonte_porta_quantita = false) quantita vale NULL; [2] la tabella della testata, [3] la colonna della riga che la punta, [4] la colonna data della testata (la data del documento). Senza [2]-[4]: E_SCRIPT_CHIAMATA_NON_VALIDA. Se la testata non si vede (o non c''e'') non calcola niente: parlano la RLS o la FK. Su UPDATE non fa niente se articolo, qta_operativa, unita'', fattore e fonte non cambiano.';
 ```
 
 </div>

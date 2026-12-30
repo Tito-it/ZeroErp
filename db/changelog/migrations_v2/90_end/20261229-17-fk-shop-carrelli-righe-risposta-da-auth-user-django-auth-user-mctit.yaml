@@ -1,0 +1,57 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PONTE DJANGO — shop.carrelli_righe.risposta_da_auth_user_id -> django.auth_user.id
+#   Brief: brief-negozio-area-clienti §3.3.
+#
+#   Una FK nuova del ponte: nasce nel suo changeSet con onFail CONTINUE
+#   (linee-guida-sql §11.13). Su un database nuovo la tabella di Django
+#   arriva dopo Liquibase: il changeSet si salta senza segnarsi e nasce al
+#   primo migrate dopo `manage.py migrate`. ON DELETE RESTRICT: chi ha risposto a una richiesta di prezzo
+#   non si cancella, la traccia non scade.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261229-17-fk-shop-carrelli-righe-risposta-da-auth-user-django-auth-user-mctit.yaml
+
+  - changeSet:
+      id: 20261229-17-fk-shop-carrelli-righe-risposta-da-auth-user-django-auth-user
+      author: mctit
+      comment: >
+        FK shop.carrelli_righe.risposta_da_auth_user_id -> django.auth_user.id, ON DELETE RESTRICT.
+        Ponte django con onFail CONTINUE (linee-guida-sql §11.13). Brief: brief-negozio-area-clienti §3.3.
+      preConditions:
+        - onFail: CONTINUE
+        - and:
+            - tableExists:
+                schemaName: django
+                tableName: auth_user
+            - columnExists:
+                schemaName: shop
+                tableName: carrelli_righe
+                columnName: risposta_da_auth_user_id
+            - not:
+                - foreignKeyConstraintExists:
+                    schemaName: shop
+                    foreignKeyName: fk_carrelli_righe_risposta_da_auth_user
+      changes:
+        - addForeignKeyConstraint:
+            baseTableSchemaName: shop
+            baseTableName: carrelli_righe
+            baseColumnNames: risposta_da_auth_user_id
+            constraintName: fk_carrelli_righe_risposta_da_auth_user
+            referencedTableSchemaName: django
+            referencedTableName: auth_user
+            referencedColumnNames: id
+            onUpdate: CASCADE
+            onDelete: RESTRICT
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableSchemaName: shop
+            baseTableName: carrelli_righe
+            constraintName: fk_carrelli_righe_risposta_da_auth_user

@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -25,6 +25,8 @@
 > * [vendite.fn_annulla_ddt](/dbzero/vendite/funzioni/fn_annulla_ddt) / [vendite.fn_documento_legami](/dbzero/vendite/funzioni/fn_documento_legami) — l'annullo di una bolla con righe legate a ordini o resi
 > * [vendite.fn_list_ddt_da_pushare](/dbzero/vendite/funzioni/fn_list_ddt_da_pushare) — righe eleggibili al push a commessa
 > * [vendite.trgfn_ddt_gen_numero_emesso](/dbzero/vendite/funzioni/trgfn_ddt_gen_numero_emesso) / [script.trgfn_lock_columns](/dbzero/script/funzioni/trgfn_lock_columns) — numero e progressivo assegnati a EMESSO, mai scritti a mano
+> * [script.fn_check_ddt_emittibile](/dbzero/script/funzioni/fn_check_ddt_emittibile) / [vendite.trgfn_ddt_guard_cliente_emissione](/dbzero/vendite/funzioni/trgfn_ddt_guard_cliente_emissione) — i motivi che fermano l'emissione, e il freno sul cliente da verificare o sospeso
+> * [vendite.fn_ddt_conferma_vendita](/dbzero/vendite/funzioni/fn_ddt_conferma_vendita) / [vendite.vw_ddt_vendita_azioni](/dbzero/vendite/views/vw_ddt_vendita_azioni) — «conferma la vendita» sulla bolla senza ordine di un cliente sospeso
 > * [vendite.trgfn_ddt_guard_indirizzi_obbligatori](/dbzero/vendite/funzioni/trgfn_ddt_guard_indirizzi_obbligatori) — indirizzo di consegna obbligatorio all'emissione
 > * [vendite.trgfn_ddt_normalize](/dbzero/vendite/funzioni/trgfn_ddt_normalize) — eredità dal contesto (BA/utility/valuta/emittente)
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) / [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — emittente fiscale di default (il building block unico, montato sui DDT con «lascia NULL» e «salta con sorgente») e coerenza col cliente
@@ -544,6 +546,36 @@ l'indirizzo obbligatorio (tipo `CON`): il guard DB
 `trgfn_ddt_guard_indirizzi_obbligatori` blocca l'emissione, e l'interfaccia
 avvisa già in fase di bozza. Vedi §10.
 
+**Precondizione: il cliente.** La merce non parte verso due clienti, e il freno sta
+sull'emissione della bolla, non sull'ordine: l'ordine nasce e si conferma lo stesso,
+anche quando lo fa il cliente dal [negozio dell'area clienti](negozio-area-clienti.md).
+
+| Il cliente della bolla… | La bolla si emette quando… | Altrimenti |
+| --- | --- | --- |
+| è **da verificare**: si è iscritto da sé e nessun operatore lo ha ancora controllato | un operatore ha verificato il soggetto | `E_DDT_SOGGETTO_DA_VERIFICARE` |
+| è **sospeso** (sospeso fatturabile, sospeso non fatturabile, richiesta di sospensione) | un operatore ha **confermato la vendita** | `E_DDT_VENDITA_DA_CONFERMARE` |
+
+Una bolla senza cliente non ha nessuno dei due freni. I due motivi stanno in coda agli
+altri motivi dell'emissione
+([`script.fn_check_ddt_emittibile`](/dbzero/script/funzioni/fn_check_ddt_emittibile)):
+il pulsante «Emetti» è spento con lo stesso motivo che il database solleva
+([`vendite.trgfn_ddt_guard_cliente_emissione`](/dbzero/vendite/funzioni/trgfn_ddt_guard_cliente_emissione)).
+
+**Dove si conferma la vendita al cliente sospeso.** Dipende da dove nasce la bolla:
+
+* la bolla che **evade un ordine** legge la conferma dell'ordine, e se evade più ordini
+  devono averla tutti: si conferma sull'ordine
+  (guida [Gestione Ordini](/guide/gestione-ordini), §9.2), una volta per tutte le sue bolle;
+* la bolla **senza ordine** ha la sua conferma:
+  [`vendite.fn_ddt_conferma_vendita`](/dbzero/vendite/funzioni/fn_ddt_conferma_vendita)
+  scrive sulla bolla quando e chi, e chiede l'azione `emetti_ordine`. Chiesta su una
+  bolla che evade un ordine risponde `E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE`; chiesta
+  due volte, `E_ORDINE_VENDITA_GIA_CONFERMATA`.
+
+La vista [`vendite.vw_ddt_vendita_azioni`](/dbzero/vendite/views/vw_ddt_vendita_azioni)
+porta, per ogni bolla, se il cliente è sospeso, se la vendita è confermata e il motivo
+per cui il pulsante è spento.
+
 Cosa contiene il PDF: numero e data DDT, cliente/destinatario, emittente, dati di
 trasporto (causale, aspetto beni, vettore, colli/pesi), **luogo di consegna**,
 righe con quantità (e prezzi/IVA se valorizzati) e note.
@@ -729,6 +761,9 @@ Codici sollevati dal dominio DDT (registrati in `error_policies`):
 | `E_DDT_ONERE_NON_FATTURABILE`        | Emissione con un onere che non verrebbe mai fatturato (§3.6)                                                 |
 | `E_DDT_RIGA_ONERE_NON_CORREGGIBILE`  | «Correggi quantità evasa» sulla riga di un onere (§3.6)                                                      |
 | `E_RESO_RIGA_ONERE`                  | Reso sulla riga di un onere (§3.6)                                                                           |
+| `E_DDT_SOGGETTO_DA_VERIFICARE`       | Emissione di una bolla a un cliente che si è iscritto da sé e non è ancora stato verificato (§9) |
+| `E_DDT_VENDITA_DA_CONFERMARE`        | Emissione di una bolla a un cliente sospeso, senza la conferma della vendita (§9) |
+| `E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE` | «Conferma la vendita» su una bolla che evade un ordine: si conferma sull'ordine (§9) |
 | `E_DDT_TRASPORTO_NON_DOVUTO`         | Emissione con un onere di trasporto su una bolla in porto assegnato o con addebito a terzi (§3.6)            |
 | `E_DOCUMENTI_*`                      | Stampa: template/versione non risolti, input invalido o render fallito                                       |
 

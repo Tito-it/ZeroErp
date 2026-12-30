@@ -8,6 +8,7 @@ search:
 ## 📚 Tabelle
 - [articoli](tabelle/articoli.md) — Anagrafica unica di articoli, servizi e oneri, comune a tutte le aziende. Ogni riga di documento, listino, commessa e movimento di magazzino punta a un articolo di questa tabella.
 - [articoli_componenti](tabelle/articoli_componenti.md) — La distinta base di vendita: ogni riga lega un articolo composito (il kit, `prodotto_id`) a un suo componente (`componente_id`), con un coefficiente di quantità e un periodo di validità da `valido_dal` a `valido_al`.
+- [articoli_immagini](tabelle/articoli_immagini.md) — `catalogo.articoli_immagini` contiene le **immagini di un articolo**: quante servono, in ordine, con una principale.
 - [articoli_uom_operativa](tabelle/articoli_uom_operativa.md) — Per ogni articolo elenca le unità di misura in cui lo si può vendere, comprare o movimentare, e per ognuna il fattore verso l'unità base dell'articolo. Così si lavora con le confezioni (la scatola da 50 pezzi, il cartone da 6 bottiglie) e le quantità restano confrontabili nell'unità base.
 - [note](tabelle/note.md) — La tabella madre delle note del catalogo, divisa in partizioni per `target_tipo`: non annota un bersaglio proprio, le note stanno nelle partizioni `note_articoli` e `note_articoli_componenti`, una per ciascuna tabella annotata.
 - [note_articoli](tabelle/note_articoli.md) — La partizione delle note di catalogo che annotano un articolo ([catalogo.articoli](/dbzero/catalogo/tabelle/articoli)).
@@ -17,9 +18,11 @@ search:
 - [uom_tipi](tabelle/uom_tipi.md) — È l'elenco delle famiglie di unità di misura (massa, lunghezza, energia, tempo…). Ogni unità di `catalogo.unita_misura` appartiene a una sola famiglia, e una conversione globale si scrive solo fra due unità della stessa famiglia.
 
 ## ⚙️ Funzioni
+- [fn_aggiungi_immagine_articolo](funzioni/fn_aggiungi_immagine_articolo.md)
 - [fn_articoli_ammessi](funzioni/fn_articoli_ammessi.md) — Il picker degli articoli di una riga: dato il documento e il testo cercato, restituisce gli articoli trovati, ciascuno col primo motivo per cui il documento non lo ammette. Un motivo vuoto vuol dire ammesso; prima vengono gli ammessi, poi gli esclusi, ciascun gruppo per codice.
 - [fn_articolo_colonne_struttura](funzioni/fn_articolo_colonne_struttura.md) — Restituisce le colonne strutturali di un articolo: quelle che non cambiano più quando l'articolo è usato, e che il SUPER_ADMIN può correggere. È l'unico posto da cui si legge l'elenco.
 - [fn_articolo_componente_di_distinta_in_vigore](funzioni/fn_articolo_componente_di_distinta_in_vigore.md) — Dice se un articolo è **componente di una distinta in vigore**: se compare come componente in almeno un legame attivo di `catalogo.articoli_componenti` la cui validità contiene il giorno aziendale (`script.fn_data_operativa()`). Un articolo NULL non è componente di niente.
+- [fn_articolo_contenuti_blocca](funzioni/fn_articolo_contenuti_blocca.md)
 - [fn_articolo_correggi_struttura](funzioni/fn_articolo_correggi_struttura.md) — Il SUPER_ADMIN corregge le colonne strutturali di un articolo anche se l'articolo è usato. Serve per un errore di caricamento; per vendere o gestire un articolo in modo diverso, la via normale resta un articolo nuovo.
 - [fn_articolo_flag_etichetta](funzioni/fn_articolo_flag_etichetta.md) — Dà il **nome che l'operatore riconosce** di una colonna strutturale dell'articolo: «composito», «solo componente», «natura di vendita», «causale onere», «tipologia di listino», «gestito a magazzino», «gestito a lotti», «gestito a matricola». Per un'altra colonna non risponde niente.
 - [fn_articolo_padre_di_distinta_da_oggi](funzioni/fn_articolo_padre_di_distinta_da_oggi.md) — Dice se un articolo è il **padre di una distinta in vigore o futura**: se ha almeno un legame attivo in `catalogo.articoli_componenti`, come prodotto, la cui validità interseca l'intervallo che va dal giorno aziendale in poi. Un articolo NULL non è padre di niente. Un legame scaduto è storia e non conta.
@@ -30,7 +33,11 @@ search:
 - [fn_distinta_alla_data](funzioni/fn_distinta_alla_data.md) — Restituisce **i legami della distinta di un padre a una data**: le righe di `catalogo.articoli_componenti` del padre che sono attive e la cui validità contiene quella data. I due estremi della validità sono compresi: un legame che finisce oggi c'è ancora oggi, uno che comincia domani non c'è ancora.
 - [fn_get_uom_base](funzioni/fn_get_uom_base.md) — Restituisce l'unità di misura base di un articolo, cioè il suo `articoli.uom_id`. Se l'articolo non esiste restituisce NULL, e il chiamante decide se è un errore.
 - [fn_get_uom_factor](funzioni/fn_get_uom_factor.md) — Restituisce il fattore che porta una quantità espressa in un'unità di misura all'unità base di un articolo, a una data: quante unità base vale una unità richiesta quel giorno. Se non trova un fattore restituisce NULL.
+- [fn_ordina_immagini_articolo](funzioni/fn_ordina_immagini_articolo.md)
 - [fn_riattiva_articolo](funzioni/fn_riattiva_articolo.md) — Riaccende un articolo spento (`attivo = true`). Tocca solo l'articolo: i figli spenti con lui, come le unità operative o i legami di distinta, restano spenti.
+- [fn_scrivi_testo_articolo](funzioni/fn_scrivi_testo_articolo.md)
+- [fn_togli_immagine_articolo](funzioni/fn_togli_immagine_articolo.md)
+- [fn_togli_testo_articolo](funzioni/fn_togli_testo_articolo.md)
 - [fn_uom_conversione_capability](funzioni/fn_uom_conversione_capability.md) — Dice che cosa si può fare oggi su una conversione versionata, la mappatura di un articolo o una conversione generale, partendo dalle sue date: eliminarla, spegnerla o riaccenderla, chiuderla, e da quale giorno.
 - [fn_uom_conversione_nome](funzioni/fn_uom_conversione_nome.md) — Dà il nome di una conversione nei valori dei messaggi d'errore, nella forma delle unità: «CRT → PZ (ART-1)» per la mappatura di un articolo, «KG → G» per una conversione generale.
 - [fn_uom_fonti_conversione](funzioni/fn_uom_fonti_conversione.md) — Dice **da dove** un'unità si converte nell'unità base di un articolo, e per quali giorni. Una riga per fonte, col fattore (quante unità base vale un'unità) e il periodo:

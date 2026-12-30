@@ -1,6 +1,6 @@
 # Guida — I lavori automatici: che natura hanno e per conto di chi girano
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > Destinatari: chiunque debba capire, aggiungere o controllare un lavoro che il
 > sistema fa da solo — sviluppatori, analisti, e chi guarda se stanotte è andato
@@ -280,6 +280,26 @@ profilo, nessuna capacità speciale. Il loro potere è soltanto l'elenco delle
 aziende che possono toccare. Dare a chi spedisce le email i permessi per
 fatturare sarebbe stato regalare potere che nessuno aveva chiesto.
 
+⭐ **Quando un lavoro deve fare una cosa che a una persona chiede un permesso,
+la funzione riconosce il lavoro, non gli regala il permesso.** Il caso è
+`invia_conferme_negozio`, il lavoro che manda al cliente le mail del negozio
+dell'area clienti: la conferma di un ordine e l'avviso di una risposta al prezzo.
+Preparare e confermare una mail d'azienda chiede a una persona il permesso di
+spedire; il lavoro non ce l'ha, e non lo riceve. Le funzioni della bozza da cui
+passa controllano che chi chiama sia il tesserino acceso **di quel lavoro**
+([fn_scope_identita_processo](/dbzero/script/funzioni/fn_scope_identita_processo),
+dalla porta [config.fn_email_guard_autore](/dbzero/config/funzioni/fn_email_guard_autore)):
+il tesserino di un altro lavoro è rifiutato come una persona senza permesso. È
+la stessa forma con cui chi spedisce le email ne registra l'esito. Il resto lo
+racconta [Gestione Mail](/guide/gestione-mail).
+
+Lo stesso lavoro mostra che cosa succede a un'azienda nata **dopo**
+l'installazione: i tesserini delle aziende che ci sono li crea il software coi
+suoi dati di partenza, quello dell'azienda nuova lo crea il `SUPER_ADMIN`,
+guidato da [vw_emittenti_non_serviti](/dbzero/dbops/views/vw_emittenti_non_serviti).
+Fino ad allora le mail di quell'azienda restano da fare: non partono, e non
+risultano fallite.
+
 ---
 
 ## 6. Come si vede se è andata bene
@@ -352,6 +372,10 @@ Non si va a memoria: ci sono viste che rispondono a una domanda ciascuna, e che
 | [vw_processi_programmazione_da_guardare](/dbzero/dbops/views/vw_processi_programmazione_da_guardare) | c'è un processo che doveva farsi vivo e non l'ha fatto — un job pgAgent, o un COMMAND col suo contratto? |
 | [vw_lotti_fermi_da_guardare](/dbzero/dbops/views/vw_lotti_fermi_da_guardare) | c'è un giro di fatturazione fermo da più di un'ora che nessuno ha rilanciato né sciolto? (dal 19-09-2026: il verdetto «fermo» è quello del banner, letto dalla stessa sede). Guarda i giri ancora pre-fiscali; un lotto congelato con documenti in errore lo guarda [vw_lotti_congelati_con_errori_da_guardare](/dbzero/dbops/views/vw_lotti_congelati_con_errori_da_guardare) |
 
+Le mail del negozio dell'area clienti non hanno una coda da guardare qui: se una resta fallita, lo
+stato sta sull'ordine o sulla richiesta di prezzo, lo vede l'operatore del negozio e la fa ripartire lui
+([Negozio dell'area clienti](/guide/negozio-area-clienti)).
+
 ### ⚠️ Un debito dichiarato non è un allarme
 
 Qualche riga in quelle viste ci resta di proposito. Sono i casi che
@@ -365,6 +389,14 @@ programma. Una riga che non se l'aspettava nessuno è un allarme.
 ⚠️ E il prezzo va detto: dichiarare un debito **zittisce** il controllo su quel
 caso. Per questo dichiararlo richiede scrivere il perché, e non è un gesto che
 si fa distrattamente.
+
+Due righe così le porta il lavoro delle mail del negozio: scrive lo stato
+dell'invio sul carrello e sulla riga del carrello, due tabelle che i controlli
+non sanno giudicare (l'applicazione le ha in sola lettura, e la riga di un
+carrello aperto non porta ancora un'azienda). Lì la difesa sono i verbi del
+negozio, che chiedono l'identità del lavoro e l'azienda giusta: il perché sta
+scritto accanto a ciascuna riga in
+[dbops.processi_bersagli](/dbzero/dbops/tabelle/processi_bersagli).
 
 ⛔ Non tutti i controlli ammettono un debito. Quello sul **passe-partout**
 ([vw_processi_che_bypassano](/dbzero/dbops/views/vw_processi_che_bypassano)) deve

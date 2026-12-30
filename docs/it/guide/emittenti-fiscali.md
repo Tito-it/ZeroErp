@@ -349,6 +349,13 @@ che chiede il PDP non si apre, perché chi si iscrive non ne ha ancora uno (`E_U
 un'utility aperta in qualche azienda non passa a chiedere il PDP finché non la chiudono tutte
 (`E_UTILITY_APERTA_ISCRIZIONE`).
 
+**Le utilities col negozio.** Sulla stessa riga l'azienda dice anche se su quell'utility ha il **negozio
+dell'area clienti** (`aperta_negozio`): i clienti che hanno il conto su di lei, su quell'utility, vedono il catalogo e
+ordinano. Senza il segno il cliente non compra, e nell'area clienti rilegge soltanto gli ordini già fatti. Il segno
+nasce spento, è indipendente dall'apertura all'iscrizione, e si accende anche su un'utility che chiede il PDP: il
+negozio serve anche chi ha il contatore. Chi lo legge, e le altre condizioni per cui il negozio
+è aperto a un cliente, stanno in [Negozio dell'area clienti](/guide/negozio-area-clienti).
+
 ### Le porte: da dove entrano i clienti dell'azienda
 
 Un cliente non sceglie l'azienda di cui è cliente: la dice l'indirizzo da cui entra. Ogni azienda ha le sue

@@ -59,6 +59,7 @@
 >
 > * [Guida Soggetti & Ruoli Anagrafici](/guide/soggetti-e-ruoli-anagrafici) — il prerequisito anagrafico
 > * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — il modello delle vesti
+> * [Negozio dell'area clienti](/guide/negozio-area-clienti) — l'ordine che il cliente conferma da se'
 > * [Contratto GUC `app.*`](/guide/contratto-guc-app) — i parametri di sessione PostgreSQL
 > * [Risorse Umane e Accessi](/guide/risorse-umane-e-accessi) — il ciclo di vita degli operatori
 
@@ -1118,6 +1119,19 @@ quando lavora in prima persona. Se la scrittura arriva da una funzione che gira
 con i diritti del proprietario (`SECURITY DEFINER`) ma per conto di qualcun altro,
 quella eccezione non vale: senza un utente, una riga che appartiene a un'azienda
 non si scrive.
+
+**E se chi scrive e' un cliente?** Un cliente dell'area clienti non ha un ambito di
+aziende: scritta da lui, una riga che appartiene a un'azienda e' rifiutata come quella
+di un operatore fuori ambito (`E_SCOPE_EMITTENTE`), sugli ordini come sulle tabelle dei
+pagamenti. C'e' una sola strada per cui passa: quando la scrittura arriva da un verbo
+che gira con i diritti del proprietario (`SECURITY DEFINER`), cioe' da una funzione che
+ha gia' deciso che cosa quel cliente puo' scrivere, e solo se l'azienda della riga e'
+quella di un conto del cliente stesso
+([fn_veste_cliente_su_emittente](/dbzero/script/funzioni/fn_veste_cliente_su_emittente)).
+E' il caso dell'ordine che il cliente conferma dal carrello del negozio
+([Negozio dell'area clienti](/guide/negozio-area-clienti)): l'ordine nasce a suo nome,
+sull'azienda del suo conto. Chi legge l'autore di un ordine non puo' piu' dare per
+scontato che sia un operatore.
 
 **Una tabella per azienda senza RLS: gli override dei parametri.** Il guard qui
 sopra lavora accanto a una policy: la policy toglie di mezzo le righe delle altre

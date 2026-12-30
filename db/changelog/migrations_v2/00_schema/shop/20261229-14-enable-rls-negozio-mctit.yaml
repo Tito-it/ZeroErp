@@ -1,0 +1,130 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI VEDE LE TABELLE DEL NEGOZIO
+#   Brief: brief-negozio-area-clienti §3.2, §3.7.
+#
+#   Le sei tabelle le legge solo la veste OPERATORE, e in sola lettura: le
+#   scrivono i verbi, da proprietario. Il cliente non ne legge nessuna: cio'
+#   che gli spetta (il catalogo in vista, il suo carrello) glielo danno le
+#   funzioni di lettura di shop, che decidono riga per riga.
+#
+#   - categorie, articoli_vendibili: le righe delle aziende del perimetro
+#     dell'operatore, piu' la riga comune (azienda vuota). Il ramo «vuota» e'
+#     scritto num_nulls (linee-guida-sql §10.6-bis);
+#   - articoli_vendibili_categorie, carrelli_righe: via padre;
+#   - carrelli: via anagrafiche.clienti, che porta il perimetro del cliente;
+#   - catalogo.articoli_immagini: ogni operatore, come l'articolo.
+# FORCE resta spento (linee-guida-sql §10.5).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/shop/20261229-14-enable-rls-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261229-14-enable-rls-negozio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le tabelle del negozio e le immagini dell'articolo in row level security: le legge l'operatore, nel perimetro delle sue aziende.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "6"
+            sql: >
+              SELECT count(*) FROM pg_catalog.pg_class c
+               WHERE c.oid IN (to_regclass('shop.categorie'), to_regclass('shop.articoli_vendibili'),
+                               to_regclass('shop.articoli_vendibili_categorie'), to_regclass('shop.carrelli'),
+                               to_regclass('shop.carrelli_righe'), to_regclass('catalogo.articoli_immagini'))
+                 AND NOT c.relrowsecurity;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE POLICY rls_categorie_ef_whitelist ON shop.categorie
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('shop.categorie.rls_categorie_ef_whitelist'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND (num_nulls(emittente_soggetto_ruolo_id) = 1
+                           OR script.fn_scope_ef_perimetro(
+                                  (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                              script.fn_utente_di_sessione('shop.categorie.rls_categorie_ef_whitelist'::text))),
+                                  emittente_soggetto_ruolo_id)));
+
+              CREATE POLICY rls_articoli_vendibili_ef_whitelist ON shop.articoli_vendibili
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('shop.articoli_vendibili.rls_articoli_vendibili_ef_whitelist'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND (num_nulls(emittente_soggetto_ruolo_id) = 1
+                           OR script.fn_scope_ef_perimetro(
+                                  (SELECT script.fn_get_emittenti_scope_sr_ids(
+                                              script.fn_utente_di_sessione('shop.articoli_vendibili.rls_articoli_vendibili_ef_whitelist'::text))),
+                                  emittente_soggetto_ruolo_id)));
+
+              CREATE POLICY rls_articoli_vendibili_categorie_via_vendibile ON shop.articoli_vendibili_categorie
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('shop.articoli_vendibili_categorie.rls_articoli_vendibili_categorie_via_vendibile'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND EXISTS (SELECT 1 FROM shop.articoli_vendibili v WHERE v.id = articoli_vendibili_categorie.articolo_vendibile_id));
+
+              CREATE POLICY rls_carrelli_via_cliente ON shop.carrelli
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('shop.carrelli.rls_carrelli_via_cliente'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND EXISTS (SELECT 1 FROM anagrafiche.clienti c WHERE c.id = carrelli.cliente_id));
+
+              CREATE POLICY rls_carrelli_righe_via_carrello ON shop.carrelli_righe
+                  FOR SELECT
+                  USING (
+                      (SELECT script.fn_ruolo_applicativo_di_sessione('shop.carrelli_righe.rls_carrelli_righe_via_carrello'::text) = 'OPERATORE'::config.ruolo_applicativo)
+                      AND EXISTS (SELECT 1 FROM shop.carrelli c WHERE c.id = carrelli_righe.carrello_id));
+
+              CREATE POLICY rls_articoli_immagini_operatore ON catalogo.articoli_immagini
+                  FOR SELECT
+                  USING ((SELECT script.fn_ruolo_applicativo_di_sessione('catalogo.articoli_immagini.rls_articoli_immagini_operatore'::text) = 'OPERATORE'::config.ruolo_applicativo));
+
+              ALTER TABLE shop.categorie ENABLE ROW LEVEL SECURITY;
+              ALTER TABLE shop.articoli_vendibili ENABLE ROW LEVEL SECURITY;
+              ALTER TABLE shop.articoli_vendibili_categorie ENABLE ROW LEVEL SECURITY;
+              ALTER TABLE shop.carrelli ENABLE ROW LEVEL SECURITY;
+              ALTER TABLE shop.carrelli_righe ENABLE ROW LEVEL SECURITY;
+              ALTER TABLE catalogo.articoli_immagini ENABLE ROW LEVEL SECURITY;
+
+              COMMENT ON POLICY rls_categorie_ef_whitelist ON shop.categorie IS
+                  'La sessione OPERATORE legge le categorie delle aziende del proprio perimetro e quelle comuni a tutte (azienda vuota). Sola lettura: le scrive shop.fn_categoria_scrivi.';
+              COMMENT ON POLICY rls_articoli_vendibili_ef_whitelist ON shop.articoli_vendibili IS
+                  'La sessione OPERATORE legge le scelte di vendita delle aziende del proprio perimetro e quella comune a tutte (azienda vuota). Sola lettura: le scrive shop.fn_vendibile_scrivi.';
+              COMMENT ON POLICY rls_articoli_vendibili_categorie_via_vendibile ON shop.articoli_vendibili_categorie IS
+                  'La sessione OPERATORE legge il legame con la categoria delle scelte di vendita che vede. Sola lettura.';
+              COMMENT ON POLICY rls_carrelli_via_cliente ON shop.carrelli IS
+                  'La sessione OPERATORE legge il carrello dei clienti che vede: il perimetro e'' quello di anagrafiche.clienti. Il cliente non legge la tabella: il suo carrello glielo da'' shop.fn_carrello. Sola lettura.';
+              COMMENT ON POLICY rls_carrelli_righe_via_carrello ON shop.carrelli_righe IS
+                  'La sessione OPERATORE legge le righe dei carrelli che vede. Sola lettura: le scrivono i verbi del carrello e della risposta al prezzo.';
+              COMMENT ON POLICY rls_articoli_immagini_operatore ON catalogo.articoli_immagini IS
+                  'La sessione OPERATORE legge le immagini di ogni articolo: l''articolo e'' comune a tutte le aziende. Il cliente non legge la tabella: le immagini di un articolo in vista gliele da'' shop.fn_articolo. Sola lettura.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE catalogo.articoli_immagini DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_articoli_immagini_operatore ON catalogo.articoli_immagini;
+              ALTER TABLE shop.carrelli_righe DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_carrelli_righe_via_carrello ON shop.carrelli_righe;
+              ALTER TABLE shop.carrelli DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_carrelli_via_cliente ON shop.carrelli;
+              ALTER TABLE shop.articoli_vendibili_categorie DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_articoli_vendibili_categorie_via_vendibile ON shop.articoli_vendibili_categorie;
+              ALTER TABLE shop.articoli_vendibili DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_articoli_vendibili_ef_whitelist ON shop.articoli_vendibili;
+              ALTER TABLE shop.categorie DISABLE ROW LEVEL SECURITY;
+              DROP POLICY IF EXISTS rls_categorie_ef_whitelist ON shop.categorie;

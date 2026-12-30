@@ -1,0 +1,47 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# SEED: I FORMATI DELL'IMMAGINE DELL'ARTICOLO
+#   config.articoli_immagini_formati, dal CSV 80_data/sql/config/articoli_immagini_formati.csv
+#
+# -- PERCHE' --------------------------------------------------------------
+#   Seed di catalogo: la lista e' del codice che la sa controllare, e il CSV
+#   ne e' l'unica sede. I formati stanno in config.formati_file, che il suo
+#   mirror (20261115-95) carica prima di questo. Nascono PNG, JPEG e WEBP.
+#   Brief: brief-negozio-area-clienti §3.3.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261229-20-seed-articoli-immagini-formati-mctit.yaml
+
+  - changeSet:
+      id: 20261229-20-seed-articoli-immagini-formati
+      author: mctit
+      runOnChange: true
+      validCheckSums:
+        - ANY
+      failOnError: true
+      comment: >
+        Seed di config.articoli_immagini_formati. Mirror loadUpdateData.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: config
+            tableName: articoli_immagini_formati
+      changes:
+        - loadUpdateData:
+            relativeToChangelogFile: true
+            file: ../sql/config/articoli_immagini_formati.csv
+            tableName: articoli_immagini_formati
+            schemaName: config
+            separator: ","
+            encoding: UTF-8
+            primaryKey: "id"
+            columns:
+              - column: { name: id, type: NUMERIC }
+              - column: { name: formato_file_id, type: NUMERIC }

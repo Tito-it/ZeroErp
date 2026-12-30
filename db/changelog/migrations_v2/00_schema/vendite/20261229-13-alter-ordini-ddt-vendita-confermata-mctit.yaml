@@ -1,0 +1,89 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA VENDITA CONFERMATA AL CLIENTE SOSPESO
+#   vendite.ordini.vendita_confermata_at, vendita_confermata_da_auth_user_id
+#   vendite.ddt.vendita_confermata_at,    vendita_confermata_da_auth_user_id
+#   Brief: brief-negozio-area-clienti §3.4, §4.5, §12.3 (Q-10-bis di Tid, 2026-12-29).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Un cliente sospeso ordina, ma la merce non parte finche' un operatore
+#   non conferma la vendita: lo guarda la bolla quando si emette
+#   (script.fn_check_ddt_emittibile, E_DDT_VENDITA_DA_CONFERMARE). Il segno
+#   sta sull'ordine, con chi e quando; la bolla senza ordine porta il suo.
+#   Sulla bolla nata da un ordine vale il segno dell'ordine, e le sue due
+#   colonne restano vuote.
+#
+#   Le scrivono solo i due verbi (vendite.fn_ordine_conferma_vendita,
+#   vendite.fn_ddt_conferma_vendita), con l'azione emetti_ordine: il guard
+#   della strada nasce con loro, in 20_code.
+#
+#   Le due chiavi verso django.auth_user nascono in 90_end (ponte django,
+#   linee-guida-sql §11.13).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261229-13-alter-ordini-ddt-vendita-confermata-mctit.yaml
+
+  - changeSet:
+      id: 20261229-13-alter-ordini-ddt-vendita-confermata
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.ordini e vendite.ddt: quando la vendita a un cliente sospeso e' stata confermata, e da chi.
+        Brief: brief-negozio-area-clienti §3.4 (Q-10-bis).
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid IN ('vendite.ordini'::regclass, 'vendite.ddt'::regclass)
+                 AND a.attname IN ('vendita_confermata_at', 'vendita_confermata_da_auth_user_id')
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.ordini
+                  ADD COLUMN vendita_confermata_at TIMESTAMPTZ,
+                  ADD COLUMN vendita_confermata_da_auth_user_id INTEGER,
+                  ADD CONSTRAINT chk_ordini_vendita_confermata_intera
+                      CHECK (num_nulls(vendita_confermata_at, vendita_confermata_da_auth_user_id) IN (0, 2));
+
+              ALTER TABLE vendite.ddt
+                  ADD COLUMN vendita_confermata_at TIMESTAMPTZ,
+                  ADD COLUMN vendita_confermata_da_auth_user_id INTEGER,
+                  ADD CONSTRAINT chk_ddt_vendita_confermata_intera
+                      CHECK (num_nulls(vendita_confermata_at, vendita_confermata_da_auth_user_id) IN (0, 2));
+
+              COMMENT ON COLUMN vendite.ordini.vendita_confermata_at IS
+                  'Quando un operatore ha confermato la vendita a un cliente sospeso (vendite.fn_ordine_conferma_vendita). Vuoto finche'' non e'' confermata: la bolla di un cliente sospeso non si emette (E_DDT_VENDITA_DA_CONFERMARE), e l''ordine non esce nell''esportazione. Per un cliente non sospeso il segno non serve.';
+              COMMENT ON COLUMN vendite.ordini.vendita_confermata_da_auth_user_id IS
+                  'La credenziale dell''operatore che ha confermato la vendita.';
+              COMMENT ON COLUMN vendite.ddt.vendita_confermata_at IS
+                  'Quando un operatore ha confermato la vendita a un cliente sospeso, per la bolla che non nasce da un ordine (vendite.fn_ddt_conferma_vendita). La bolla nata da un ordine legge il segno dell''ordine, e questo resta vuoto.';
+              COMMENT ON COLUMN vendite.ddt.vendita_confermata_da_auth_user_id IS
+                  'La credenziale dell''operatore che ha confermato la vendita sulla bolla.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.ddt
+                  DROP CONSTRAINT IF EXISTS chk_ddt_vendita_confermata_intera,
+                  DROP COLUMN IF EXISTS vendita_confermata_da_auth_user_id,
+                  DROP COLUMN IF EXISTS vendita_confermata_at;
+              ALTER TABLE vendite.ordini
+                  DROP CONSTRAINT IF EXISTS chk_ordini_vendita_confermata_intera,
+                  DROP COLUMN IF EXISTS vendita_confermata_da_auth_user_id,
+                  DROP COLUMN IF EXISTS vendita_confermata_at;

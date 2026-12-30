@@ -192,6 +192,17 @@ BEGIN
   -- 4. Verifica scope (canonica auth_user_id, bypass SUPER_ADMIN)
   IF NOT script.fn_check_user_emittente_scope(
            v_auth_user_id, v_emittente_fiscale_id) THEN
+    -- 4-bis. La veste CLIENTE non ha un perimetro di aziende, e da sola
+    --   resta ferma. Passa soltanto dentro una SECURITY DEFINER (chi
+    --   esegue non e' il ruolo di sessione: un verbo che ha gia' deciso
+    --   che cosa il cliente puo' scrivere) e soltanto sull'azienda di un
+    --   conto della sua veste.
+    IF current_user <> coalesce(nullif(current_setting('role'), 'none'), session_user) THEN
+      IF script.fn_veste_cliente_su_emittente(v_emittente_fiscale_id) THEN
+        RETURN NEW;
+      END IF;
+    END IF;
+
     PERFORM script.fn_log_and_raise_error(
       TG_TABLE_SCHEMA::text,
       'trgfn_guard_emittente_scope',
@@ -217,7 +228,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.trgfn_guard_emittente_scope()
-IS 'Guard di scrittura del perimetro emittente, montato BEFORE INSERT OR UPDATE FOR EACH ROW con TG_ARGV = (modo, colonna): un montaggio diverso, o una colonna che la tabella non ha, alza E_TRIGGER_ARGOMENTI_INVALIDI. Risolve l''emittente della riga con script.fn_resolve_emittente_fiscale_id (DEFINER: legge fuori dalla row security; un modo sconosciuto e'' un suo errore) e chiede a script.fn_check_user_emittente_scope se l''utente in sessione (script.fn_utente_di_sessione) puo'' scriverci: E_SCOPE_EMITTENTE altrimenti. Una riga senza padrone (colonna nulla o emittente non risolto) passa; su UPDATE passa se la colonna non cambia. Senza utente in sessione passa solo chi la RLS non filtrerebbe comunque (row_security_active: proprietario, superuser, BYPASSRLS), altrimenti E_SCOPE_SENZA_UTENTE. Dentro una SECURITY DEFINER row_security_active risponde per il proprietario e non per chi chiama: se current_user e'' diverso dal ruolo di sessione (il parametro role, o session_user se none) e la riga ha un padrone, senza identita'' si ferma; senza padrone (email di sistema) passa.';
+IS 'Guard di scrittura del perimetro emittente, montato BEFORE INSERT OR UPDATE FOR EACH ROW con TG_ARGV = (modo, colonna): un montaggio diverso, o una colonna che la tabella non ha, alza E_TRIGGER_ARGOMENTI_INVALIDI. Risolve l''emittente della riga con script.fn_resolve_emittente_fiscale_id (DEFINER: legge fuori dalla row security; un modo sconosciuto e'' un suo errore) e chiede a script.fn_check_user_emittente_scope se l''utente in sessione (script.fn_utente_di_sessione) puo'' scriverci: E_SCOPE_EMITTENTE altrimenti. Una riga senza padrone (colonna nulla o emittente non risolto) passa; su UPDATE passa se la colonna non cambia. Senza utente in sessione passa solo chi la RLS non filtrerebbe comunque (row_security_active: proprietario, superuser, BYPASSRLS), altrimenti E_SCOPE_SENZA_UTENTE. Dentro una SECURITY DEFINER row_security_active risponde per il proprietario e non per chi chiama: se current_user e'' diverso dal ruolo di sessione (il parametro role, o session_user se none) e la riga ha un padrone, senza identita'' si ferma; senza padrone (email di sistema) passa. La veste CLIENTE, che non ha un perimetro di aziende, passa solo dentro una SECURITY DEFINER e solo sull''azienda di un conto della sua veste (script.fn_veste_cliente_su_emittente): fuori da una DEFINER resta ferma con E_SCOPE_EMITTENTE.';
 ```
 
 </div>

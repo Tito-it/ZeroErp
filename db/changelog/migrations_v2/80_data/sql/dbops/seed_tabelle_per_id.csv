@@ -5,6 +5,7 @@ catalogo,unita_misura
 catalogo,unita_misura_conversioni
 catalogo,uom_tipi
 config,aree_funzionali
+config,articoli_immagini_formati
 config,aspetti_beni
 config,assets_ownership
 config,azioni_processo

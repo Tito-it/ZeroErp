@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -10,6 +10,7 @@
 > * [Guida Gestione Pratiche](/guide/gestione-pratiche)
 > * [Guida Documenti e Stampe](/guide/documenti-e-stampe) — il documento stampato che una mail allega
 > * [Sorgente polimorfa](/guide/sorgente-polimorfa) — da dove viene la controparte di un documento
+> * [Negozio dell'area clienti](/guide/negozio-area-clienti) — le mail che il negozio manda al cliente da solo
 > * [Configurare il sistema senza perdere le modifiche agli aggiornamenti](/guide/configurazione-iniziale-e-aggiornamenti) — perché account e template modificati restano come li hai lasciati
 > * [API Email (doc backend)](/backend/core/manual/api_email)
 > * [API Invito Operatore](/backend/core/manual/api_invito_operatore)
@@ -94,7 +95,7 @@ Funzioni:
 
 ### Invio diretto vs bozza (outbox)
 
-Il sistema supporta due modalita':
+Il sistema supporta tre modalita':
 
 **Invio diretto** — usato per email automatiche (inviti, reset, notifiche SLA):
 
@@ -111,11 +112,36 @@ Il sistema supporta due modalita':
 * Se l'invio fallisce, il sistema riprova da solo e la bozza resta confermata. Finiti i tentativi,
   la bozza torna a DRAFT: l'operatore corregge e conferma di nuovo
 
+**Bozza di un processo** — usato per le mail che il negozio dell'area clienti manda al cliente da solo: la
+conferma di un ordine nato dal carrello, e l'avviso che una richiesta di prezzo ha avuto una risposta o un
+rifiuto.
+
+* La mail e' d'azienda, quindi passa da una bozza come ogni altra: ma la bozza la prepara e la conferma un
+  lavoro automatico, `invia_conferme_negozio`, con l'utente tecnico dell'azienda. Nessun operatore la rivede
+* Il lavoro conferma e non spedisce: la spedizione, i tentativi della posta e l'esito sono quelli di ogni
+  bozza confermata
+* La bozza e' dell'utente tecnico che l'ha scritta (ambito `OPERATORE`): un operatore non la trova fra le
+  sue mail. A che punto e' lo legge sull'ordine o sulla richiesta di prezzo: da fare, in invio, spedita,
+  fallita
+* Una mail fallita non si corregge a mano: l'operatore la fa **ripartire** dal negozio, e il lavoro ne
+  scrive una nuova. Quella vecchia resta nel registro
+
+Che cosa parte, quando, e dopo quanti tentativi il lavoro si ferma, lo descrive
+[Negozio dell'area clienti](/guide/negozio-area-clienti).
+
 ### La bozza passa dai verbi del database
 
 Una bozza si crea, si modifica, si conferma e si annulla con funzioni del database, una per
 operazione. Ognuna controlla per prima cosa che chi la chiama abbia il permesso di spedire
 (`invia_email`), e lavora sulle sole mail che quella persona vede.
+
+Quattro di queste funzioni (creare una bozza, crearla da un documento stampato, allegare un documento
+stampato, confermare) accettano anche chi non ha quel permesso ma **e'** il lavoro automatico delle mail del
+negozio: un lavoro automatico non ha permessi, ha un'identita', e la porta la riconosce
+([config.fn_email_guard_autore](/dbzero/config/funzioni/fn_email_guard_autore)). Le altre funzioni
+(modificare, allegare un file caricato, togliere un allegato, annullare) chiedono il solo permesso: il lavoro
+non le usa. L'utente tecnico di un altro lavoro automatico e' rifiutato come un operatore senza permesso.
+Per questo l'autore di una bozza non e' sempre una persona col permesso di spedire.
 
 | Operazione | Funzione | Che cosa garantisce |
 | --- | --- | --- |
@@ -388,6 +414,9 @@ Il seed iniziale crea questi template in italiano:
 | `CAMBIO_PASSWORD_CONFERMA` | Notifica cambio password avvenuto | `nome`, `azienda`, `data_cambio` |
 | `NOTIFICA_GENERICA` | Template generico per notifiche | `oggetto_custom`, `corpo_custom` |
 | `INVIO_DOCUMENTO` | La mail che accompagna un documento stampato | `documento_tipo`, `documento_numero`, `documento_data`, `controparte`, `azienda`, `operatore` |
+| `NEGOZIO_CONFERMA_ORDINE` | La conferma al cliente di un ordine fatto dal negozio dell'area clienti, con la stampa in allegato | `ordine_numero`, `ordine_data`, `azienda` |
+| `NEGOZIO_PREZZO_RISPOSTA` | L'avviso al cliente che il prezzo chiesto dal carrello ha una risposta | `quantita`, `unita`, `articolo_codice`, `articolo_descrizione`, `prezzo`, `valido_fino`, `azienda` |
+| `NEGOZIO_PREZZO_RIFIUTO` | L'avviso al cliente che la richiesta di prezzo e' stata rifiutata, col motivo | `quantita`, `unita`, `articolo_codice`, `articolo_descrizione`, `motivo`, `azienda` |
 
 Le variabili le decide il codice che compone la mail: un template ne usa solo quelle che quel codice passa.
 Nel corpo HTML il valore di una variabile è sempre **testo**: un tag scritto in un nome o in `corpo_custom` si
@@ -527,6 +556,9 @@ legge solo un amministratore, senza scegliere un'azienda.
 
 `consulta_email_tutte` è un permesso di sola lettura: chi lo ha non modifica le bozze degli
 altri e non ne tocca gli allegati. Non apre le email di sistema.
+
+Le mail che il negozio dell'area clienti manda da solo non passano da `invia_email`: le prepara un lavoro
+automatico, riconosciuto per la sua identita' (vedi [La bozza passa dai verbi del database](#la-bozza-passa-dai-verbi-del-database)).
 
 Vedere un documento non dà la sua mail: la mail segue le regole di questa sezione, qualunque
 documento alleghi.

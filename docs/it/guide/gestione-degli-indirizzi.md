@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -21,6 +21,7 @@
 >
 > * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — la regola che sceglie l'indirizzo: prima il tipo, poi il livello
 > * [script.fn_resolve_indirizzo_slot](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) — l'indirizzo di uno slot di un documento, col suo ripiego
+> * [shop.fn_indirizzi_consegna](/dbzero/shop/funzioni/fn_indirizzi_consegna) / [shop.fn_carrello_consegna](/dbzero/shop/funzioni/fn_carrello_consegna) — gli indirizzi fra cui un cliente sceglie la consegna di un ordine del negozio, e la scelta
 > * [anagrafiche.trgfn_indirizzi_dettaglio_normalize](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_dettaglio_normalize) — i campi normalizzati del civico
 > * [anagrafiche.fn_build_indirizzo_normalizzato](/dbzero/anagrafiche/funzioni/fn_build_indirizzo_normalizzato) — la regola di normalizzazione del civico, in un posto solo
 > * [anagrafiche.trgfn_indirizzi_base_normalize](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_base_normalize) — normalizzazione e default sui due layer
@@ -215,6 +216,7 @@ prima ristampa.
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | Preventivo, offerta (la **radice** della catena) | **Risolve dall'anagrafica** con la regola qui sopra; la consegna ripiega sulla fatturazione |
 | Ordine, DDT, contratto (documenti **derivati**)  | **Copiano 1:1** lo snapshot del documento padre, filtrato sui tipi ammessi nel loro ambito |
+| Ordine del **negozio dell'area clienti** (senza padre) | La consegna è l'indirizzo **scelto dal cliente** nel carrello; la fatturazione si **risolve dall'anagrafica**, come per un ordine scritto a mano |
 | **Fattura**                                      | **Risolve dall'anagrafica**, come la radice; la fatturazione ripiega sul domicilio fiscale |
 
 La fattura è l'unica eccezione, e non è una svista: **aggrega N sorgenti**, e una
@@ -224,6 +226,37 @@ copre tutti i casi. La conseguenza va conosciuta: se l'anagrafica è cambiata do
 il DDT, la fattura può stampare un indirizzo **diverso** da quello del DDT che
 sta fatturando. È voluto — vince il dato corrente al momento in cui la fattura
 nasce — non un difetto.
+
+### L'ordine del negozio: la consegna la sceglie il cliente
+
+L'ordine che un cliente conferma dal carrello dell'area clienti
+([Il negozio dell'area clienti](negozio-area-clienti.md)) non ha un documento padre da
+cui copiare, e a scegliere non è un operatore. Per questo l'elenco fra cui si sceglie e
+il controllo della scelta stanno nel database:
+
+* **Fra quali indirizzi sceglie.** Quelli del suo ruolo cliente: del ruolo, o della sua
+  fornitura. Se il ruolo non ne ha nessuno, quelli del suo soggetto: è il caso di chi si
+  è iscritto da sé (§Gli indirizzi di chi si iscrive da sé). L'elenco lo dà
+  [`shop.fn_indirizzi_consegna`](/dbzero/shop/funzioni/fn_indirizzi_consegna), e ogni
+  voce dice da quale delle due parti viene (`RUOLO` o `SOGGETTO`): l'indirizzo si
+  nomina con la coppia provenienza e identificativo, perché sono due tabelle.
+* **Chi controlla la scelta.**
+  [`shop.fn_carrello_consegna`](/dbzero/shop/funzioni/fn_carrello_consegna) accetta solo
+  un indirizzo di quell'elenco: uno di un altro cliente, o che non c'è, è rifiutato
+  (`E_SHOP_INDIRIZZO_NON_AMMESSO`). La conferma **rilegge** l'indirizzo scelto: senza una
+  consegna il carrello non si conferma (`E_SHOP_CONSEGNA_MANCANTE`).
+* **Che cosa finisce sull'ordine.** La fotografia dell'indirizzo scelto, come indirizzo
+  di consegna; l'indirizzo di fatturazione risolto dall'anagrafica con la regola di ogni
+  ordine. Da lì la bolla copia dall'ordine, come sempre.
+* **Prima e dopo la conferma.** Finché il carrello è aperto l'indirizzo scelto si può
+  cancellare dall'anagrafica: il carrello resta senza consegna e il cliente ne sceglie
+  un'altra. Dopo la conferma un indirizzo **del ruolo** è l'origine di un documento, e
+  non si cancella più (vedi sotto, «Un indirizzo congelato da un documento»). Un
+  indirizzo **del soggetto** lascia sull'ordine la sola fotografia: l'ordine non lo
+  trattiene.
+
+⚠️ È un effetto che prima nasceva solo dal gesto di un operatore: adesso un cliente,
+confermando un ordine, rende non cancellabile un indirizzo del suo ruolo.
 
 ### La fattura risolve **per istanza**
 
