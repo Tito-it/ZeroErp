@@ -120,6 +120,12 @@ scartava in silenzio).
   (CONSUMO/PROVENIENZA), `origine_id` e il nome del documento dall'altra parte
   dal lineage (`origine_tipo_codice_interno`, `origine_codice`). `legami` e' il
   numero da dichiarare. Alimenta la finestra di conferma dell'annullo.
+- Conferma la vendita `POST /api/v1/vendite/ddt/<id>/conferma-vendita/` — per una bolla **senza ordine** a un
+  cliente sospeso: senza, l'emissione risponde `E_DDT_VENDITA_DA_CONFERMARE`. Nessun corpo; azione `emetti_ordine`;
+  risposta `{ddt_id}`. Rifiuti: 409 `E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE` (la bolla nasce da un ordine), 409
+  `E_ORDINE_VENDITA_GIA_CONFERMATA`, 404 `E_DDT_NOT_FOUND`. Lista e dettaglio portano (l'export no) `cliente_sospeso`,
+  `vendita_confermata` (il segno che vale: quello degli ordini della bolla, o il suo), `vendita_confermata_at`,
+  `vendita_confermata_da`, `vendita_conferma_blocco_reason` e `…_key`.
 - Push `POST /api/v1/vendite/ddt/<id>/push/` — push singolo a commessa
   (sorgente `DDT_VENDITA`, fatturazione differita). DDT senza righe eleggibili
   → `409 E_DDT_NESSUNA_RIGA`.

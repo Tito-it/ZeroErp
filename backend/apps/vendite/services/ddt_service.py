@@ -232,6 +232,7 @@ def list_ddt_rows(
     order_by: str = "data",
     order_dir: str = "desc",
     max_limit: int = MAX_LIMIT,
+    con_azioni: bool = False,
 ) -> tuple[list[Any], int]:
     # ⛔ Il filtro di stato esiste nel vocabolario, o e' un 400 sul campo: un
     #    valore sbagliato finiva nel WHERE e la lista rispondeva vuota con un
@@ -254,6 +255,7 @@ def list_ddt_rows(
         order_by=order_by,
         order_dir=order_dir,
         max_limit=max_limit,
+        con_azioni=con_azioni,
     )
 
 
@@ -285,6 +287,7 @@ def resolve_filtri_export_label(
 def get_ddt(ddt_id: int) -> dict[str, Any]:
     repo = DdtRepository()
     testata = _get_testata_or_raise(repo, ddt_id, op="get_ddt")
+    repo.unisci_azioni(testata)
     # Capability data-driven da script.fn_available_actions_ddt (matrice
     # config.transizioni_stati_ddt): available_actions, can_change_state,
     # can_edit_testata/righe, can_push_commessa(+reason), non_editable_fields,
@@ -575,6 +578,15 @@ def _passa_a(
 def emetti(ddt_id: int) -> dict[str, Any]:
     stato = stato_di_emissione(TESTATA_DDT, function_name=f"{_FN}.emetti")
     return _passa_a(ddt_id, stato.codice, legami_confermati=None, emissione=True)
+
+
+# Scopo: Conferma la vendita di una bolla senza ordine a un cliente sospeso, e
+#        da li' si emette. La bolla nata da un ordine la rifiuta il verbo: si
+#        conferma sull'ordine.
+def conferma_vendita(ddt_id: int) -> dict[str, Any]:
+    with _db_errors("conferma_vendita"):
+        DdtRepository().conferma_vendita(ddt_id)
+    return {"ddt_id": ddt_id}
 
 
 # ══════════════════════════════════════════════════════════

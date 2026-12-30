@@ -45,6 +45,11 @@ from apps.vendite.db._righe_repo_mixin import (
     RICERCA_RIGHE_COMMERCIALI,
     RigheDocumentoRepositoryMixin,
 )
+from apps.vendite.db._vendita_azioni import (
+    conferma_vendita_ordine,
+    riparti_conferma_mail,
+    unisci_azioni_ordini,
+)
 
 
 # Scopo: Whitelist colonne ORDER BY per la lista ordini (SQL injection safe).
@@ -201,6 +206,7 @@ class OrdiniRepository(
         order_by: str = "data",
         order_dir: str = "desc",
         max_limit: int = MAX_LIMIT,
+        con_azioni: bool = False,
     ) -> tuple[list[dict[str, Any]], int]:
         ordinamento = sql_order_clause(
             order_by, order_dir,
@@ -278,6 +284,9 @@ class OrdiniRepository(
         # Le colonne del grafo dalla sintesi, per le chiavi della pagina
         # (brief-db-lineage-seminata-per-chiave B1): la vista non le porta piu'.
         unisci_sintesi_lineage(results, tipo_codice_interno=SORGENTE_ORDINE_VENDITA)
+        # Le azioni di riga servono a video, non nell'export.
+        if con_azioni:
+            unisci_azioni_ordini(results)
         return results, total_count
 
     # Scopo: Dettaglio singolo ordine. Riusa la vista canonica (che ha gia'
@@ -335,6 +344,19 @@ class OrdiniRepository(
         with connection.cursor() as cursor:
             cursor.execute(sql, [int(ordine_id)])
             return row_to_dict(cursor)
+
+    # Scopo: Aggiunge al dettaglio le colonne delle azioni (`_vendita_azioni`).
+    def unisci_azioni(self, testata: dict[str, Any]) -> None:
+        unisci_azioni_ordini([testata])
+
+    # Scopo: Le due azioni dell'operatore fuori dalla matrice degli stati
+    #        (`_vendita_azioni`): confermare la vendita a un cliente sospeso,
+    #        e far ripartire la conferma per mail di un ordine del negozio.
+    def conferma_vendita(self, ordine_id: int) -> None:
+        conferma_vendita_ordine(ordine_id)
+
+    def riparti_conferma_mail(self, ordine_id: int) -> None:
+        riparti_conferma_mail(ordine_id)
 
     # Scopo: Capability data-driven dell'ordine per il detail API. Wrapper su
     #        `script.fn_available_actions_ordine` (matrice transizioni

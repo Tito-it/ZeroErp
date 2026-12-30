@@ -114,6 +114,7 @@ from django.db import IntegrityError
 from apps.core.services.payload_helpers import (
     BIGINT_MAX,
     MISSING,
+    NUMERIC_18_6_MAX,
     PayloadValidator,
     map_integrity_error,
 )
@@ -498,6 +499,27 @@ class TestDecimal(_Base):
         with self.assertRaisesValidation() as ctx:
             self.v.require_decimal({"q": "-0.01"}, "q", min_value=Decimal("0"))
         self.assertEqual(ctx.exception.context["min_value"], "0")
+
+    # Il tetto vale per i quattro metodi, ed e' inclusivo; senza, non c'e'.
+    def test_decimal_max_value(self):
+        sopra = {"q": "999999999999.9999994"}
+        self.assertEqual(
+            self.v.require_decimal({"q": str(NUMERIC_18_6_MAX)}, "q", max_value=NUMERIC_18_6_MAX), NUMERIC_18_6_MAX,
+        )
+        for metodo, primi in (
+            (self.v.require_decimal, (sopra, "q")),
+            (self.v.optional_decimal, (sopra, "q")),
+            (self.v.extract_optional_decimal, (sopra, "q")),
+        ):
+            with self.subTest(metodo=metodo.__name__):
+                with self.assertRaisesValidation() as ctx:
+                    metodo(*primi, max_value=NUMERIC_18_6_MAX)
+                self.assertEqual(ctx.exception.context["field"], "q")
+                self.assertEqual(ctx.exception.context["max_value"], str(NUMERIC_18_6_MAX))
+        with self.assertRaisesValidation():
+            self.v.coerce_decimal(1e13, field="q", max_value=NUMERIC_18_6_MAX)
+        self.assertIsNone(self.v.optional_decimal({}, "q", max_value=NUMERIC_18_6_MAX))
+        self.assertEqual(self.v.require_decimal({"q": "1e13"}, "q"), Decimal("1e13"))
 
     def test_optional_decimal_absent_none(self):
         self.assertIsNone(self.v.optional_decimal({}, "q"))

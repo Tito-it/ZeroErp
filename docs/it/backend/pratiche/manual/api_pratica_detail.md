@@ -22,6 +22,7 @@ GET delega a `pratiche_service.get_pratica`. PATCH delega a `pratiche_service.ag
 - Path canonico: `/api/v1/pratiche/<pratica_id>/`
 - Header: `Content-Type: application/json`, `Authorization: Bearer <access_token>`
 - Body (campi aggiornabili):
+  - `priorita_id` (int, opzionale; dal 2026-12-30). La pratica ha sempre una priorità: `null` è un 400
   - `descrizione` (string, opzionale)
   - `data_scadenza` (date, opzionale)
   - `soggetto_id` (UUID, opzionale)
@@ -130,7 +131,7 @@ il `404` nasce da `pratiche.pratiche`, che ha la RLS; la vista, che
 ## Regole
 
 - GET: se la pratica non esiste → `E_PRATICA_NOT_FOUND` (404).
-- PATCH: solo i campi nella whitelist sono aggiornabili (`descrizione`, `data_scadenza`, `soggetto_id`, `risorsa_umana_id`, `unita_organizzativa_id`, `meta`). Dal 2026-10-20 una chiave fuori whitelist e un corpo vuoto sono un 400 `E_PRATICA_VALIDATION`: prima la chiave si ignorava e il corpo vuoto rispondeva 200 senza scrivere.
+- PATCH: solo i campi nella whitelist sono aggiornabili (`priorita_id`, `descrizione`, `data_scadenza`, `soggetto_id`, `risorsa_umana_id`, `unita_organizzativa_id`, `meta`). Dal 2026-10-20 una chiave fuori whitelist e un corpo vuoto sono un 400 `E_PRATICA_VALIDATION`: prima la chiave si ignorava e il corpo vuoto rispondeva 200 senza scrivere.
 - PATCH: `pratica_id` deve essere > 0, altrimenti → `E_INVALID_ID` (400).
 - PATCH: verifica esistenza pratica prima dell'update.
 - PATCH: wrappato in `@transaction.atomic()`.

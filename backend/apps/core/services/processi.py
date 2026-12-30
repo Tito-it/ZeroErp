@@ -47,6 +47,9 @@ PROCESSO_DIGEST_PRESIDI = "digest_presidi"
 #    smoke scrivono dati di prova. Una corsa con regressioni chiude `ok=false` e
 #    la vede `maintenance.vw_job_run_da_guardare`, quindi il digest delle 7.
 PROCESSO_SMOKE_NOTTURNO = "smoke_notturno"
+# ⭐ 2026-12-30: le mail del negozio dell'area clienti (riga 51 di
+#    `dbops.processi`, classe `DOMINIO`): per azienda, col suo utente tecnico.
+PROCESSO_INVIA_CONFERME_NEGOZIO = "invia_conferme_negozio"
 
 # ⛔ `sync_auth_user_active` NON sta piu' qui: la riga 23 di `dbops.processi` e'
 #    RITIRATA (`obsoleto_dal = 2026-09-07`) a favore del gemello pgAgent

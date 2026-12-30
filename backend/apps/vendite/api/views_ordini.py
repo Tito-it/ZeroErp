@@ -212,6 +212,7 @@ class ApiOrdiniList(DomainAPIView):
             offset=p["offset"],
             order_by=p["order_by"],
             order_dir=p["order_dir"],
+            con_azioni=True,
             **f,
         )
         return success_response(pagina_con_totale(results, total))
@@ -435,6 +436,39 @@ ApiOrdineRiepilogoIva = build_riepilogo_iva_view(
     """,
     model_permission=("vendite", "ordine"),
 )
+
+
+class ApiOrdineConfermaVendita(DomainAPIView):
+    """POST …/ordini/<id>/conferma-vendita/ — la vendita a un cliente sospeso.
+
+    Non e' la conferma del documento: non ne cambia lo stato. Scrive chi e
+    quando, e da li' le bolle dell'ordine si emettono."""
+
+    area_funzionale = "vendite"
+    post_permission = "emetti_ordine"
+
+    @extend_schema(request=None, responses={200: _ORDINE_RESPONSE})
+    def post(self, request: Request, ordine_id: int) -> JsonResponse:
+        return handle_post_json(
+            request, handler=lambda _corpo: ordini_service.conferma_vendita(int(ordine_id)),
+        )
+
+
+class ApiOrdineRipartiConfermaMail(DomainAPIView):
+    """POST …/ordini/<id>/riparti-conferma-mail/ — la conferma per mail di un
+    ordine del negozio, rimasta fallita."""
+
+    # Il verbo chiede il livello di scrittura sul negozio, cioe' sull'area
+    # vendite (`shop.fn_guard_scrittura_negozio`). ⏸️ Con R-7 l'area cambia.
+    # Il gesto sta sull'ordine: chi non lo puo' scrivere non lo fa ripartire.
+    area_funzionale = "vendite"
+    model_permission = ("vendite", "ordine")
+
+    @extend_schema(request=None, responses={200: _ORDINE_RESPONSE})
+    def post(self, request: Request, ordine_id: int) -> JsonResponse:
+        return handle_post_json(
+            request, handler=lambda _corpo: ordini_service.riparti_conferma_mail(int(ordine_id)),
+        )
 
 
 class ApiOrdineRighe(DomainAPIView):

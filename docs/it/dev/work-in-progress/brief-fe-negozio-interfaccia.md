@@ -1,6 +1,6 @@
 # Brief FE — L'interfaccia del negozio dell'area clienti
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ⏭️ Chi riparte — aggiornato al 2026-12-30
 
 **Riparte: dal piano di sviluppo, [brief-negozio-area-clienti](brief-negozio-area-clienti.md).** L'ordine del lavoro, il contratto col DB e chi riparte stanno di
 là. Questo brief tiene l'interfaccia: principi, navigazione, schermi, decisioni D-FE-1 … D-FE-6, approvate con la bozza
@@ -12,9 +12,9 @@ su un telefono.
 | 1 | ✅ | Le decisioni D-FE-1 … D-FE-6, prese come proposte (Tid, 2026-12-27) | §6 | — |
 | 2 | ✅ | Il riscontro della sessione DB sulle cinque richieste (2026-12-27) | §5.1 | — |
 | 3 | Tid | Fase 1, costruita e rivista (`/verifica`) il 2026-12-29: la prova del vetro su un telefono economico (D-FE-6) | §4 | — |
-| 4 | team BE/FE | Fase 2: il catalogo e la scheda articolo | §4 | 3; il giro DB 1 |
-| 5 | team BE/FE | Fase 3: il carrello e la conferma | §4 | 3; il giro DB 1 |
-| 6 | team BE/FE | Fase 4: gli ordini, la richiesta del prezzo, il privato | §4 | 3; il giro DB 1. La scelta del documento: D-M6 |
+| 4 | team BE/FE | Fase 2: ✅ catalogo e scheda (2026-12-30). Restano le immagini (R-3 del piano) e le pagine dell'operatore | §4 | R-3 |
+| 5 | ✅ | Fase 3: il carrello e la conferma (2026-12-30) | §4 | — |
+| 6 | team BE/FE | Fase 4: ✅ gli ordini, la richiesta del prezzo, il privato (2026-12-30). Anche la pagina dell'operatore che risponde. Resta la scelta del documento | §4 | —. La scelta del documento: D-M6 |
 | 7 | chi chiude | Standard FE e catalogo BB aggiornati, collaudo a video, archiviazione | §4 | 3 … 6 |
 
 **Decisioni aperte di Tid:** nessuna. Il 2026-12-29 Tid ha approvato i tredici schermi nuovi e deciso D-S1 e D-S2
@@ -189,19 +189,19 @@ In questo giro è stato solo cercato per parola: candidati al riuso `useUiStore`
     temi, con dati finti. Le correzioni della revisione (colori al passaggio del mouse, spazio in fondo per il
     fornitore) non sono state guardate a video
 - **Fase 2 — Il catalogo e la scheda.** Aspetta la fase 1 del negozio (DB, poi BE) e le richieste del §5.
-  - [ ] La scelta del cliente all'ingresso e il suo selettore in alto (§2.2)
-  - [ ] La griglia con ricerca, categorie e paginazione
-  - [ ] La scheda articolo, con le immagini
-  - [ ] Gli stati vuoti
+  - [x] La scelta del cliente all'ingresso e il suo selettore in alto (§2.2)
+  - [x] La griglia con ricerca, categorie e paginazione
+  - [ ] La scheda articolo: fatta, senza le immagini (R-3 del piano)
+  - [x] Gli stati vuoti
   - [ ] Le pagine dell'operatore: «vendibile», immagini e descrizioni (§2.3)
 - **Fase 3 — Il carrello e la conferma.** Aspetta la fase 3 del negozio.
-  - [ ] Il «+» del catalogo e la barra d'acquisto della scheda
-  - [ ] Il carrello col riepilogo dal backend
-  - [ ] La scelta dell'indirizzo di consegna (D-N16)
-  - [ ] La conferma, e lo schermo dell'ordine confermato con l'avviso della mail (D-N14)
+  - [x] Il «+» del catalogo e la barra d'acquisto della scheda
+  - [x] Il carrello col riepilogo dal backend
+  - [x] La scelta dell'indirizzo di consegna (D-N16)
+  - [x] La conferma, e lo schermo dell'ordine confermato con l'avviso della mail (D-N14)
 - **Fase 4 — Il resto**
-  - [ ] I miei ordini
-  - [ ] La richiesta del prezzo, gli stati della riga nel carrello e la pagina dell'operatore che risponde (D-N13; fase 5
+  - [x] I miei ordini
+  - [x] La richiesta del prezzo, gli stati della riga nel carrello e la pagina dell'operatore che risponde (D-N13; fase 5
     del negozio)
   - [ ] La pagina dell'operatore per l'import (fase 2 del negozio): può venire prima, non dipende dalle altre voci
   - [ ] Il privato: prezzi IVA inclusa, e la scelta del documento quando D-M6 è chiusa

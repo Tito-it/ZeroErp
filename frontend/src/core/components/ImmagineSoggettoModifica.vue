@@ -21,12 +21,7 @@ import { useApiHandler } from '../composables/useApiHandler'
 import { useConfirmAction } from '../composables/useConfirmAction'
 import { useTabEvents } from '../composables/useTabEvents'
 import { useAuthStore } from '../../stores/auth'
-import { MANAGE_ICONS, TAB_ENTITIES } from '../constants'
-
-// I formati di `config.soggetti_immagini_formati`, solo per il selettore di
-// file: aiutano a scegliere (e un iPhone converte da se' le sue foto HEIC). Chi
-// accetta o rifiuta e' il backend, dai byte.
-const FORMATI = 'image/png,image/jpeg,image/webp'
+import { FORMATI_FILE_IMMAGINE, MANAGE_ICONS, TAB_ENTITIES } from '../constants'
 
 const props = defineProps({
   fonte: { type: String, required: true },
@@ -112,7 +107,7 @@ function chiediTogli() {
     <input
       ref="fileInput"
       type="file"
-      :accept="FORMATI"
+      :accept="FORMATI_FILE_IMMAGINE"
       :aria-label="etichettaCarica"
       style="display: none"
       @change="onFileScelto"

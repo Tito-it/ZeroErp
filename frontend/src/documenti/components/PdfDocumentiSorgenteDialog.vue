@@ -48,6 +48,8 @@ const props = defineProps({
   // Abilita l'azione di riga "Aggiungi allegati" sui documenti generati
   // (es. offerta in EMESSA). Default off: la lista resta sola lettura.
   allowAllegati: { type: Boolean, default: false },
+  // «Genera il PDF» a elenco vuoto (`DocumentiGeneratiSorgenteList`).
+  generaSeVuota: { type: Boolean, default: false },
   // Modo SCELTA (2026-12-20): niente azioni di riga, e ogni file della stampa
   // ha «Allega», che esce come `scegli-file` col file. Lo usa il picker della
   // mail di un documento (`EmailDocumentoDrawer`).
@@ -99,6 +101,7 @@ const padreEmail = {
               :sorgente-id="sorgenteId"
               :emittente-fiscale-id="emittenteFiscaleId"
               :allow-allegati="allowAllegati"
+              :genera-se-vuota="generaSeVuota"
               default-expanded
             />
           </TabPanel>

@@ -22,6 +22,7 @@ La struttura replica quella del DB: per ogni area applicativa ci sono due cartel
 - [Documenti](documenti/index.md)
 - [Magazzino](magazzino/index.md)
 - [Pagamenti](pagamenti/index.md)
+- [Portale](portale/index.md)
 - [Pratiche](pratiche/index.md)
 - [Storico](storico/index.md)
 - [UI — Personalizzazioni liste](ui/index.md)

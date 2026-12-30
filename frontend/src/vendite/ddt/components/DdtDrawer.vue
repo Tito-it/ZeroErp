@@ -14,6 +14,8 @@ import { useI18n } from 'vue-i18n'
 import { useDdtStore } from '../stores/ddt'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
 import { useNoteDocumento } from '../../../core/composables/useNoteDocumento'
+import { useConfermaVendita } from '../../composables/useVenditaAzioni'
+import VenditaSegni from '../../components/VenditaSegni.vue'
 import { useNotify } from '../../../core/composables/useNotify'
 import { useInjectReadonly, READONLY_KEY } from '../../../core/composables/useReadonlyMode'
 import { useConfirmAction } from '../../../core/composables/useConfirmAction'
@@ -31,7 +33,7 @@ import { useTestataDocumento } from '../../../core/composables/useTestataDocumen
 import { mapAvailableActionsToDrawerActions } from '../../../core/composables/useDrawerActions'
 import { statoDdtSeverity } from '../../../core/utils/severity'
 import { CAMPI_FORM_TESTATA_DDT } from '../constants'
-import { AZIONE_PUSH_COMMESSA } from '../../constants'
+import { AZIONE_PUSH_COMMESSA, AZIONE_RIGA_VENDITA } from '../../constants'
 import EntityPdfButton from '../../../documenti/components/EntityPdfButton.vue'
 import EmailDopoEmissione from '../../../documenti/components/EmailDopoEmissione.vue'
 import { SORGENTE_CODES } from '../../../documenti/constants'
@@ -731,6 +733,18 @@ async function dopoCambioStato(result) {
 // Azioni del drawer DDT consumate da DrawerActionsBar. Le transizioni di stato
 // arrivano data-driven da fn_available_actions_ddt (mapper condiviso); in
 // readonly puro (LETTURA/split) sono nascoste.
+// Dopo un'azione sulla vendita: il dettaglio, e la lista dietro.
+async function dopoVendita() {
+  await loadDetail()
+  emit('changed')
+}
+// Le azioni della vendita fuori dagli stati: cliente sospeso (BB).
+const confermaVendita = useConfermaVendita({
+  codice: AZIONE_RIGA_VENDITA.CONFERMA_DDT,
+  messaggioKey: 'vendite.vendita.conferma_messaggio_ddt',
+  conferma: store.confermaVendita, dopo: dopoVendita, readonly: () => isReadonlyPuro.value,
+})
+
 const drawerActions = computed(() => {
   if (!hasDetail.value) return []
   const readonlyPuro = props.readonly || parentReadonly.value
@@ -755,6 +769,7 @@ const drawerActions = computed(() => {
       icon: NAV_ICONS.RESI,
       command: () => { resoDialogVisible.value = true },
     }, { t, te }),
+    confermaVendita.azione(detail.value),
     contatoreNote.azione({
       label: t('vendite.ddt.gestisci_note'),
       command: () => apriNote(),
@@ -802,6 +817,7 @@ const drawerActions = computed(() => {
              la barra azioni, dove sta l'origine di TUTTI i domini (2026-07-25).
              Un solo posto, uguale ovunque, invece di un chip speciale del DDT. -->
 
+        <VenditaSegni :documento="detail" />
         <template #status>
           <Tag
             :value="detail.stato_descrizione"

@@ -6,7 +6,7 @@ import { apriSchedaDellaRotta } from './aperturaScheda'
 import { creaNavigazioneDrawer } from './navigazioneDrawer'
 import { DOMAINS, findMenuItem, isMenuItemAllowed, resolveNavigationLabel, resolveTabIcon } from '../core/navigation'
 import { FE_NAMESPACE, RUOLO_APPLICATIVO, STATUS_ICONS, resolveRuoloFeConfig } from '../core/constants'
-import { MOTIVO_USCITA, sessioneDichiarataChiusa } from '../core/sessione'
+import { MOTIVO_USCITA, sessioneDichiarataChiusa, sessioneMaiChiusa } from '../core/sessione'
 import { caricaMisurePagina } from '../core/misurePagina'
 import i18n from '../core/i18n'
 import { CODE } from '../pagamenti/vocabolari'
@@ -165,23 +165,43 @@ const routes = [
     component: () => import('../portale/components/AreaClientiLayout.vue'),
     meta: { domain: 'portale', senzaSchede: true },
     children: [
+      // Il negozio. ⭐ `indietro`: dove porta la freccia che sul telefono sta al
+      //    posto del logo.
       {
         path: '',
         name: 'portale-home',
-        component: () => import('../core/views/PlaceholderView.vue'),
+        component: () => import('../portale/negozio/views/CatalogoView.vue'),
         meta: { domain: 'portale', menuKey: 'catalogo', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'articoli/:articoloId',
+        name: 'portale-articolo',
+        component: () => import('../portale/negozio/views/ArticoloView.vue'),
+        meta: { domain: 'portale', menuKey: 'catalogo', indietro: 'portale-home', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'fornitura',
+        name: 'portale-fornitura',
+        component: () => import('../portale/negozio/views/FornituraView.vue'),
+        meta: { domain: 'portale', menuKey: 'catalogo', indietro: 'portale-home', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
       },
       {
         path: 'ordini',
         name: 'portale-ordini',
-        component: () => import('../core/views/PlaceholderView.vue'),
+        component: () => import('../portale/negozio/views/OrdiniView.vue'),
         meta: { domain: 'portale', menuKey: 'ordini', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'ordini/:ordineId(\\d+)',
+        name: 'portale-ordine',
+        component: () => import('../portale/negozio/views/OrdineView.vue'),
+        meta: { domain: 'portale', menuKey: 'ordini', indietro: 'portale-ordini', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
       },
       {
         path: 'carrello',
         name: 'portale-carrello',
-        component: () => import('../core/views/PlaceholderView.vue'),
-        meta: { domain: 'portale', menuKey: 'carrello', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+        component: () => import('../portale/negozio/views/CarrelloView.vue'),
+        meta: { domain: 'portale', menuKey: 'carrello', indietro: 'portale-home', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
       },
       {
         path: 'profile',
@@ -709,6 +729,12 @@ const routes = [
         component: () => import('../vendite/views/ApprovazioniPrezzoListView.vue'),
         meta: { domain: 'vendite', menuKey: 'approvazioni-prezzo', piuSchede: true }
       },
+      {
+        path: 'vendite/negozio/richieste-prezzo',
+        name: 'vendite-negozio-richieste-prezzo',
+        component: () => import('../vendite/views/NegozioRichiestePrezzoView.vue'),
+        meta: { domain: 'vendite', menuKey: 'negozio-richieste-prezzo', piuSchede: true }
+      },
 
       // --- Pratiche ---
       {
@@ -813,10 +839,12 @@ async function guardiaNavigazione(to, from) {
   // rinnova dal cookie del refresh: al ricaricamento della pagina, o dopo i
   // 10 minuti dell'access, è qui che la sessione si ritrova. Se il rinnovo
   // fallisce (cookie assente, scaduto, revocato) si va al login con
-  // reason=session_expired (`MOTIVO_USCITA.SESSIONE_SCADUTA`). Sostituisce il vecchio «refresh proattivo», che
+  // reason=session_expired (`MOTIVO_USCITA.SESSIONE_SCADUTA`), ma solo se una
+  // sessione c'era: a chi arriva per la prima volta, o dopo un logout, il login
+  // si mostra senza motivo (Tid, 2026-12-30). Sostituisce il vecchio «refresh proattivo», che
   // guardava la scadenza del refresh in localStorage.
   if (!(await auth.ripristinaSessione())) {
-    const query = { reason: MOTIVO_USCITA.SESSIONE_SCADUTA }
+    const query = sessioneMaiChiusa() ? { reason: MOTIVO_USCITA.SESSIONE_SCADUTA } : {}
     if (to.fullPath !== '/') query.redirect = to.fullPath
     return { name: 'login', query }
   }

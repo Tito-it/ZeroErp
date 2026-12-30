@@ -510,7 +510,8 @@
       "contratti": "Contracts",
       "promo-articoli": "Promo articles",
       "approvazioni-prezzo": "Price approvals",
-      "tool-fatturazione": "Invoicing tools"
+      "tool-fatturazione": "Invoicing tools",
+      "negozio-richieste-prezzo": "Price requests"
     },
     "pratiche": {
       "home": "Cases Home",
@@ -909,7 +910,137 @@
       "navigazione": "Customer area navigation",
       "ordini_per": "Ordering for",
       "accesso_per": "Signed in for",
-      "cambia_soggetto": "{nome}: change subject"
+      "cambia_soggetto": "{nome}: change subject",
+      "ordini_per_soggetto": "Ordering for {nome}",
+      "cambia_fornitura": "{nome}: change supply",
+      "indietro": "Go back"
+    },
+    "negozio": {
+      "errore_titolo": "Something went wrong",
+      "riprova": "Try again",
+      "torna_al_catalogo": "Back to the catalogue",
+      "fornitura": {
+        "titolo": "For which supply?",
+        "testo": "Catalogue, prices and cart are those of the supply you choose. You can change it at any time from the bar at the top.",
+        "nel_carrello": "{n} item in the cart | {n} items in the cart"
+      },
+      "senza_negozio": {
+        "titolo": "There is no shop here yet",
+        "testo": "None of the supplies of {nome} can buy online. Past orders remain available to you."
+      },
+      "catalogo": {
+        "prezzi_senza_iva": "Prices are those of your price list, VAT excluded.",
+        "prezzi_con_iva": "Prices include VAT.",
+        "cerca": "Search the catalogue",
+        "cerca_segnaposto": "Search by name or code",
+        "categorie": "Categories",
+        "tutti": "All",
+        "nessuno": "No items found",
+        "nessuno_per": "Nothing matches «{ricerca}». Try fewer words, or the code.",
+        "nessuno_in_categoria": "Nothing matches «{ricerca}» in {categoria}. Try fewer words, or the code.",
+        "vuoto": "Nothing is on sale here for now.",
+        "tutte_le_categorie": "Search all categories",
+        "azzera": "Clear the search",
+        "mostra_altri": "Show more ({n} of {totale})",
+        "nel_carrello": "In the cart: {quantita}",
+        "aggiungi": "Add to cart: {nome}"
+      },
+      "prezzo": {
+        "omaggio": "Free gift",
+        "con_iva": "VAT included",
+        "senza_iva": "VAT excluded",
+        "chiedi": "Ask for the price",
+        "chiedi_di_nuovo": "Ask for the price again",
+        "prima_era": "It was {prezzo} / {um}.",
+        "senza_prezzo": "Price not listed",
+        "zero_non_omaggio": "Cannot be ordered for now",
+        "iva_assente": "Cannot be ordered for now"
+      },
+      "quantita": {
+        "gruppo": "Quantity of {nome}",
+        "campo": "Quantity",
+        "meno": "Decrease the quantity",
+        "piu": "Increase the quantity"
+      },
+      "scheda": {
+        "il_tuo_prezzo": "Your price",
+        "unita": "How you buy it",
+        "unita_con_fattore": "{unita} of {fattore} {base}",
+        "descrizione": "Description",
+        "componenti": "What it contains",
+        "aggiungi": "Add to cart",
+        "aggiorna": "Update the cart",
+        "messo": "Cart updated",
+        "vai_al_carrello": "Go to the cart",
+        "ferma_titolo": "You asked for the price of this item",
+        "ferma": "The price applies to the quantity you asked for. To change it, remove the item from the cart and add it again."
+      },
+      "stato_riga": {
+        "RISPOSTA": "Price for you, valid until {scadenza}.",
+        "SENZA_PREZZO": "The price is not listed.",
+        "IN_ATTESA": "Price requested on {chiesto}. You will find it here as soon as we reply.",
+        "SCADUTA": "The price expired on {scadenza}.",
+        "RIFIUTATA": "We cannot give you a price for this item. Remove it to confirm the others.",
+        "NON_VENDIBILE": "No longer on sale. Remove it to confirm the others.",
+        "NON_ORDINABILE": "Cannot be ordered for now. Remove it to confirm the others."
+      },
+      "motivo": {
+        "carrello_vuoto": "The cart is empty.",
+        "riga_non_vendibile": "One item is no longer on sale. | {n} items are no longer on sale.",
+        "riga_rifiutata": "We have no price to give you for one item. | We have no price to give you for {n} items.",
+        "riga_in_attesa": "One item is waiting for its price. | {n} items are waiting for their price.",
+        "riga_scaduta": "One price has expired. | {n} prices have expired.",
+        "riga_senza_prezzo": "One item has no price: ask for it. | {n} items have no price: ask for it.",
+        "riga_non_ordinabile": "One item cannot be ordered for now. | {n} items cannot be ordered for now.",
+        "consegna_mancante": "Choose the delivery address."
+      },
+      "carrello": {
+        "vuoto_titolo": "The cart is empty",
+        "vuoto_testo": "Add items from the catalogue. The cart belongs to the supply: whoever signs in for the same one sees the same cart.",
+        "vai_al_catalogo": "Go to the catalogue",
+        "articoli": "{n} item | {n} items",
+        "non_confermabile": "You cannot confirm yet",
+        "non_partito": "The order was not placed",
+        "rimuovi": "Remove",
+        "altri_articoli": "Add more items",
+        "conferma": "Confirm order",
+        "nota_conferma": "Once you confirm, the order goes out right away: no operator approval is needed. You will receive the order confirmation as a PDF."
+      },
+      "consegna": {
+        "titolo": "Deliver to",
+        "cambia": "Change",
+        "da_scegliere": "Choose where to deliver",
+        "nessuno": "We have no delivery address for you. Contact us to add one."
+      },
+      "totali": {
+        "imponibile": "Taxable amount",
+        "iva": "VAT {aliquota}%",
+        "di_cui_iva": "Of which VAT {aliquota}%",
+        "totale": "Total",
+        "totale_con_iva": "Total with VAT",
+        "solo_con_prezzo": "Only includes items with a valid price."
+      },
+      "documento": {
+        "FATTURA": "Invoice"
+      },
+      "confermato": {
+        "titolo": "Order confirmed",
+        "numero": "Number {numero}",
+        "articoli": "Items",
+        "mail": "We will email you the order confirmation as a PDF. The order always stays in «My orders».",
+        "vedi": "View the order"
+      },
+      "ordini": {
+        "titolo": "My orders",
+        "testo": "For all your supplies, most recent first.",
+        "vuoto_titolo": "You have no orders yet",
+        "vuoto_testo": "Here you will find the orders of all your supplies.",
+        "fornitura": "Supply",
+        "documento": "Document",
+        "note": "Notes",
+        "righe_senza_iva": "Item prices are VAT excluded.",
+        "mostra_altri": "Show more ({n} of {totale})"
+      }
     },
     "accesso_portale_title": "Portal access",
     "accesso_portale_help": "Send the client/supplier a portal account activation link via email. The recipient will set their own password on first access.",
@@ -970,7 +1101,83 @@
     "activate_btn": "Activate shop account",
     "activation_cross_welcome": "You're about to activate shop access with your existing credentials. No new password required.",
     "activate_cross_btn": "Activate shop access",
-    "activation_cross_success": "Shop access activated: log in to the shop with your email and the password you already have."
+    "activation_cross_success": "Shop access activated: log in to the shop with your email and the password you already have.",
+    "ordini": {
+      "azione_reason": {
+        "conferma_non_fallita": "The confirmation email of this order has not failed: it was already sent, it is in progress, or the order did not come from the shop.",
+        "ordine_non_trovato": "The order is no longer there, or it belongs to a company you do not manage."
+      }
+    },
+    "richieste_prezzo": {
+      "azione_reason": {
+        "avviso_non_fallito": "The email notice has not failed: it was already sent, it is in progress, or the request has no reply yet.",
+        "non_in_attesa": "The request is no longer pending: it already has a reply, or the line got a price from the price list.",
+        "riga_non_trovata": "The request is no longer there: the customer removed the line or confirmed the cart."
+      },
+      "col_cliente": "Customer",
+      "col_articolo_codice": "Code",
+      "col_articolo_descrizione": "Item",
+      "col_quantita": "Quantity",
+      "col_uom": "Unit",
+      "col_chiesto_il": "Requested on",
+      "col_stato": "Status",
+      "col_risposta_prezzo": "Price given",
+      "col_risposta_valida_fino": "Valid until",
+      "col_risposta_il": "Replied on",
+      "col_rifiuto_motivo": "Reason for refusal",
+      "col_risposta_da": "Replied by",
+      "col_avviso_stato": "Notice to customer",
+      "col_avviso_ultimo_errore": "Notice error",
+      "col_emittente_fiscale": "Company",
+      "cerca": "Customer, code or item…",
+      "rispondi": "Give the price",
+      "rifiuta": "Refuse the request",
+      "riparti_avviso": "Resend the notice",
+      "rispondi_spiegazione": "{cliente} asks for the price of {quantita} of {articolo}. The price applies to this request only and does not enter the price list.",
+      "rifiuta_spiegazione": "{cliente} reads the reason in their cart and in the email.",
+      "campo_prezzo": "Price per {um}, VAT excluded",
+      "valido_fino_aiuto": "Last day the customer can order at this price.",
+      "risposta_data": "Price given: the customer finds it in the cart and receives an email.",
+      "rifiutata": "Request refused: the customer receives an email with the reason.",
+      "avviso_ripartito": "The notice restarts at the next email run.",
+      "stato": {
+        "IN_ATTESA": "Pending",
+        "RISPOSTA": "Price given",
+        "SCADUTA": "Price expired",
+        "RIFIUTATA": "Refused",
+        "PRONTA": "Superseded by the price list",
+        "NON_ORDINABILE": "Cannot be ordered",
+        "NON_VENDIBILE": "No longer on sale"
+      }
+    },
+    "articoli_vendibili": {
+      "col_articolo_codice": "Code",
+      "col_articolo_descrizione": "Item",
+      "col_vendibile": "On sale",
+      "col_omaggio": "Free gift",
+      "col_categorie": "Categories",
+      "col_immagini": "Images",
+      "col_generale": "For all companies",
+      "col_emittente_fiscale": "Company",
+      "col_articolo_attivo": "Item active",
+      "col_aggiornato_il": "Updated on"
+    },
+    "categorie": {
+      "col_codice": "Code",
+      "col_descrizione": "Description",
+      "col_ordine": "Order",
+      "col_attivo": "Active",
+      "col_articoli": "Items",
+      "col_generale": "For all companies",
+      "col_emittente_fiscale": "Company",
+      "col_aggiornato_il": "Updated on"
+    },
+    "stato_invio": {
+      "DA_FARE": "To be sent",
+      "IN_INVIO": "Being sent",
+      "SPEDITA": "Sent",
+      "FALLITA": "Failed"
+    }
   },
   "auth": {
     "username": "Username",
@@ -1881,6 +2088,8 @@
       "ut_col_stato": "Status",
       "ut_col_aperta_iscrizione": "Open to sign-up",
       "ut_col_aperta_iscrizione_hint": "People who sign up on their own from the company's gate can choose this utility. A utility that requires a PDP cannot be opened.",
+      "ut_col_aperta_negozio": "Shop",
+      "ut_col_aperta_negozio_hint": "Customers with an account on this utility see the catalogue and place orders from the customer area. With the shop off they can only view past orders.",
       "ut_stato_gestita": "Managed",
       "ut_stato_non_gestita": "Not managed",
       "ut_col_descrizione": "Utility",
@@ -2464,6 +2673,37 @@
       "esito_blocca": "prevents the closing",
       "nessun_prezzo": "In the meantime this component's bundle prices are gone: the link closes without touching any price list.",
       "spiegazione": "A bundle price only applies while the component is in the kit: by confirming, the listed prices end together with the link, and from that date the kit price in those price lists no longer includes the component."
+    },
+    "contenuti": {
+      "gestisci": "Manage images and texts",
+      "titolo": "Images and texts",
+      "spiegazione": "Customers see them on the item page, in the customer area shop. They apply to all companies.",
+      "immagini": "Images",
+      "testi": "Texts",
+      "nessuna_immagine": "No images",
+      "nessun_testo": "No texts",
+      "carica": "Upload image",
+      "caricata": "Image uploaded",
+      "principale": "Main",
+      "rendi_principale": "Make main image",
+      "sposta_prima": "Move earlier",
+      "sposta_dopo": "Move later",
+      "ordine_salvato": "Order saved",
+      "togli": "Remove image",
+      "togli_conferma": "Remove the image {nome}? The file will be deleted.",
+      "tolta": "Image removed",
+      "alt": "Item image {n}",
+      "non_leggibile": "Image not available",
+      "aggiungi_testo": "Add text",
+      "testo": "Text",
+      "visibile": "Visible to customers",
+      "non_visibile": "Not visible",
+      "testo_salvato": "Text saved",
+      "elimina_testo": "Delete text",
+      "elimina_testo_conferma": "Delete this text?",
+      "testo_eliminato": "Text deleted",
+      "riepilogo_immagini": "No images | 1 image | {count} images",
+      "riepilogo_testi": "no texts | 1 text | {count} texts"
     }
   },
   "billing_account": {
@@ -3422,7 +3662,12 @@
         "solo_oneri": "The delivery note has only charges and no goods: it cannot be issued. Add the goods, or remove the charges and bill them on the job order.",
         "onere_non_fatturabile": "A line is a charge that would never be invoiced: the delivery note's reason is not invoiceable, or the order is invoiced on confirmation and then the charge belongs on the order.",
         "trasporto_non_dovuto": "The delivery note bills the transport to the customer, but carriage is forward or charged to a third party: the customer does not owe it to us. Remove the transport line, or change the transport charge.",
-        "registro_chiuso": "An item has already been counted by a stock count on the delivery note date or later."
+        "registro_chiuso": "An item has already been counted by a stock count on the delivery note date or later.",
+        "ddt_non_trovato": "The delivery note is no longer there, or it belongs to a company you do not manage.",
+        "soggetto_da_verificare": "The customer signed up on their own and their data is not verified yet: goods leave after verification, from their record.",
+        "vendita_da_confermare": "The customer is suspended: the sale must be confirmed before issuing the delivery note, on the order, or on the delivery note if it has no order.",
+        "vendita_gia_confermata": "The sale has already been confirmed.",
+        "vendita_si_conferma_sull_ordine": "The delivery note comes from an order: the sale is confirmed on the order."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "The shipped quantity can only be corrected while the delivery note is a draft.",
@@ -4335,7 +4580,9 @@
         "ddt_collegati": "The order already has linked DDTs: the goods are out, and to bring them back you register a return.",
         "gia_in_commessa": "The order has already been sent to invoicing: cancel the job order activities first.",
         "iva_mancante": "One or more rows have a price but no VAT rate. The rate is not chosen on the document: set it on the item, and the row picks it up. Otherwise remove the price, if the goods are not valued.",
-        "solo_oneri": "The order has only charges and no goods: it cannot be confirmed. Add the goods the charge refers to, or bill it on the job order."
+        "solo_oneri": "The order has only charges and no goods: it cannot be confirmed. Add the goods the charge refers to, or bill it on the job order.",
+        "ordine_non_trovato": "The order is no longer there, or it belongs to a company you do not manage.",
+        "vendita_gia_confermata": "The sale has already been confirmed."
       },
       "stato_info": {
         "evaso": "The order is fulfilled: its status is recalculated from the DDTs, it is not set by hand.",
@@ -4413,7 +4660,12 @@
       "col_agente": "Agent",
       "col_data_insert": "Created",
       "col_data_consegna_richiesta_cliente_min": "Requested delivery",
-      "col_stato": "Status"
+      "col_stato": "Status",
+      "canale": {
+        "ADMIN": "Operator",
+        "PORTALE": "Portal",
+        "SHOP": "Shop"
+      }
     },
     "preventivi": {
       "note_titolo": "Quote notes",
@@ -5152,6 +5404,18 @@
       "field_periodicita": "Billing period",
       "select_periodicita": "Choose the billing period",
       "generazione_come_testata": "As in the header"
+    },
+    "vendita": {
+      "conferma": "Confirm the sale",
+      "confermata": "Sale confirmed",
+      "confermata_da": "Confirmed by {chi} on {quando}",
+      "conferma_messaggio_ordine": "The customer is suspended. Once the sale is confirmed, this order's delivery notes can be issued. Continue?",
+      "conferma_messaggio_ddt": "The customer is suspended. Once the sale is confirmed, this delivery note can be issued. Continue?",
+      "sospeso": "Customer suspended",
+      "sospeso_spiegazione": "Delivery notes can be issued only after confirming the sale.",
+      "riparti_mail": "Resend the confirmation email",
+      "mail_ripartita": "The confirmation email will be sent at the next run",
+      "mail": "Customer email: {stato}"
     }
   },
   "pagamenti": {
@@ -6182,6 +6446,25 @@
     "pratica": "Case",
     "pratica_creata": "Case created",
     "pratica_salvata": "Case saved",
+    "pratica_interna": "Internal case",
+    "responsabile": "Owner",
+    "senza_scadenza": "No date",
+    "azione_responsabile": "Change owner",
+    "annulla_modifiche": "Undo changes",
+    "chiudi_pratica": "Close the case",
+    "tab_lavoro": "Work",
+    "lavoro_conclusa": "The case is closed: nothing left to do.",
+    "lavoro_sospesa": "The case is suspended: its steps are on hold until you reactivate it.",
+    "lavoro_niente": "No step to do right now.",
+    "passo_chi": "Handled by: {chi}",
+    "flusso_registra_esito": "Record the outcome",
+    "percorso_da_fare": "To do now",
+    "percorso_completo": "Full path",
+    "percorso_da_iniziare": "To start",
+    "percorso_piu_avanti": "Later",
+    "percorso_non_eseguito": "Not done",
+    "percorso_dettagli": "Details",
+    "modalita_tecnica_esci": "Leave technical mode",
     "col_codice": "Code",
     "col_descrizione": "Description",
     "col_tipo_prestazione": "Type",
@@ -6236,21 +6519,13 @@
     "flusso_invio_commessa": "Send order to job",
     "attivita_documento_mancante": "Practice document not found: complete the previous step first.",
     "preventivo_collegato": "Quote linked to the case",
-    "percorso_titolo": "Path",
-    "percorso_adesso": "Now",
-    "percorso_poi": "Then",
-    "percorso_comprimi": "Collapse path",
-    "percorso_espandi": "Expand path",
     "percorso_vuoto": "No activity in the path",
     "percorso_da_creare": "To create",
-    "percorso_apri": "Open",
-    "percorso_crea": "Create and run",
-    "percorso_non_disponibile": "Not available",
+    "percorso_crea": "Start the step",
     "percorso_handler": "Automatic step",
     "percorso_ripeti": "Repeat",
     "percorso_ripeti_hint": "Create a new instance of this flow (the last one did not close positively)",
-    "percorso_ramo_chiuso": "Closed branch",
-    "percorso_ramo_chiuso_hint": "The fork took the other path: this step is not viable with the current outcomes",
+    "percorso_ramo_chiuso": "Path not taken",
     "filtro_solo_interne": "Internal only",
     "flussi_vuoti": "No flows",
     "flussi_titolo": "Case flows",
@@ -6332,8 +6607,6 @@
     "flusso_esito_dominio_senza_azione": "This step's outcome is computed by the domain process: complete it from the dedicated action, not here.",
     "flusso_esiti_non_disponibili": "Outcome list unavailable: close and reopen to retry",
     "competenze_flussi": "Flow competences",
-    "visualizzazione_pratica": "Viewing practice code: {codice}",
-    "apri_scheda": "Open case sheet",
     "modalita_tecnica": "Technical mode",
     "mie_attivita_espandi": "Expand",
     "mie_attivita_comprimi": "Collapse"
@@ -6387,7 +6660,9 @@
       "ristampa_fedele_contenuto": "Reprint faithful in content: the file differs from the original in bytes only (different print engine).",
       "ristampa_fedele_error": "Faithful reprint failed.",
       "tab_stampe": "Prints",
-      "tab_email": "Email"
+      "tab_email": "Email",
+      "genera": "Generate the PDF",
+      "generato_ok": "PDF generated"
     },
     "emissione": {
       "titolo": "Document issuance",
