@@ -4,7 +4,7 @@
   Scopo: Il marchio di un'azienda emittente: il logo e, accanto, il nome
          piccolo su due righe al massimo (D-IS-5). `compatto` (il telefono) da'
          il solo logo, o il nome troncato se il logo non c'e' (D-IS-6).
-  Note: ⭐ Una resa per la barra in alto, la combo dell'emittente e le sue voci.
+  Note: ⭐ Una resa per la barra in alto (anche dell'area clienti, con `fonte`), la combo dell'emittente e le sue voci.
         Senza `id` e' «Tutti gli emittenti»: icona del palazzo e testo, anche
         da compatto.
         Il nome si legge sempre: a video, o come testo dell'immagine quando c'e'
@@ -21,17 +21,20 @@ const props = defineProps({
   // `emittente_fiscale_id`; null = «Tutti gli emittenti».
   id: { type: Number, default: null },
   impronta: { type: String, default: null },
+  // Da quale porta si legge il logo; con quella dell'area clienti `id` non serve.
+  fonte: { type: String, default: FONTE_IMMAGINE.AZIENDA },
   compatto: { type: Boolean, default: false },
 })
 
 const { url, inAttesa, scarta } = useImmagineSoggetto(() => ({
-  fonte: FONTE_IMMAGINE.AZIENDA, id: props.id, impronta: props.impronta,
+  fonte: props.fonte, id: props.id, impronta: props.impronta,
 }))
 const soloLogo = computed(() => props.compatto && !!url.value)
+const tutti = computed(() => props.fonte === FONTE_IMMAGINE.AZIENDA && props.id === null)
 // L'icona tiene il posto del logo che non c'e'. Da compatto lo spazio serve al
 // nome, e mentre il logo arriva non lampeggia.
 const conIcona = computed(() =>
-  !url.value && !inAttesa.value && (!props.compatto || props.id === null))
+  !url.value && !inAttesa.value && (!props.compatto || tutti.value))
 </script>
 
 <template>

@@ -94,6 +94,7 @@ configurabile `vendite.ordini`). Scope emittente automatico (RLS +
 | `stato_codice_interno` | str | `codice_interno` stato (`DRAFT` \| `CONFERMATO` \| …). Fuori vocabolario `config.stati_doc_ordini` → 400 `E_ORD_VALIDAZIONE` col campo (2026-10-20: prima lista vuota con 200) |
 | `billing_account_id` | int | cliente |
 | `utility_id` | int | |
+| `canale_origine` | str | da dove arriva l'ordine: `ADMIN` (operatore) \| `SHOP` (negozio dell'area clienti) \| `PORTALE`. Un altro valore → 400 `E_ORD_VALIDAZIONE`. Vale anche per l'export |
 | `data_da` / `data_a` | str ISO | filtro su `data` (default lato UI, non backend) |
 | `order_by` | str | whitelist: `numero` \| `anno` \| `serie` \| `data` \| `ragione_sociale_completa` \| `ba_codice` \| `id_fiscale_univoco_cf_piva` \| `utility_codice` \| `utility_descrizione` \| `totale_doc` \| `imponibile_tot` \| `iva_tot` \| `fatturazione_trigger` \| `stato_descrizione` \| `data_insert` \| `pratica_numero` \| `fase`. Default `data`. `numero` ordina per anno, serie e progressivo del registro, non per il testo: chi non ha progressivo (numero scritto da fuori, documenti di prima dei registri) sta in fondo nei due versi, ordinato per il testo |
 | `order_dir` | str | `asc` \| `desc`; assente: `desc` sul default `data` («dal più recente», 2026-10-20: prima la view lo perdeva e l'elenco partiva crescente), `asc` sulle altre colonne. Tiebreaker `id` |

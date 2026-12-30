@@ -200,6 +200,8 @@ _FUORI_CATENA: dict[str, str] = {
     "apps.core.api.secondo_fattore_token_views.ShopSecondoFattoreTokenView": "anonima: la protegge la sfida del login, con freno",
     "apps.portale.api.views.AttivazionePortaleValidateView": "anonima: la protegge il token d'invito, con freno",
     "apps.portale.api.views.AttivazionePortaleView": "anonima: la protegge il token d'invito, con freno",
+    "apps.portale.api.views_azienda.AziendaDellAreaView": "il nome dell'azienda della veste, dalla sessione",
+    "apps.portale.api.views_azienda.AziendaDellAreaLogoView": "il logo dell'azienda della veste, dalla sessione",
     "apps.portale.api.views_negozio.NegozioArticoloView": "veste del portale (`PortaleBasePermission`); il cliente lo controlla il DB contro la veste",
     "apps.portale.api.views_negozio.NegozioCarrelloArticoloView": "veste del portale (`PortaleBasePermission`); il cliente lo controlla il DB contro la veste",
     "apps.portale.api.views_negozio.NegozioCarrelloChiediPrezzoView": "veste del portale (`PortaleBasePermission`); il cliente lo controlla il DB contro la veste",

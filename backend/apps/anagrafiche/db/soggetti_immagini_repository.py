@@ -53,6 +53,27 @@ class SoggettiImmaginiRepository:
             row = cursor.fetchone()
         return row[0] if row else None
 
+    # Scopo: l'azienda che concede l'accesso alla veste della sessione,
+    #        `{soggetto_id, nome, immagine_sha256}`; None se la sessione non ha
+    #        una veste utilizzabile o la veste non ha un'azienda. L'impronta e'
+    #        None anche quando la sessione non vede l'immagine (RLS).
+    def get_azienda_della_sessione(self) -> dict[str, Any] | None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT s.id::text AS soggetto_id,
+                       s.ragione_sociale_completa AS nome,
+                       si.sha256 AS immagine_sha256
+                  FROM script.fn_veste_della_sessione(
+                           script.fn_identita_di_sessione('api.azienda_della_sessione'),
+                           script.fn_utente_di_sessione('api.azienda_della_sessione')) v
+                  JOIN anagrafiche.soggetti_ruoli sr ON sr.id = v.emittente_soggetto_ruolo_id
+                  JOIN anagrafiche.soggetti s ON s.id = sr.soggetto_id
+                  LEFT JOIN anagrafiche.soggetti_immagini si ON si.soggetto_id = s.id
+                """
+            )
+            return row_to_dict(cursor)
+
     # Scopo: i formati ammessi, dal vocabolario del DB: `[{mime_type,
     #        estensione}]`. Il verbo li fa valere, qui si leggono per
     #        riconoscere il file prima di riscriverlo.

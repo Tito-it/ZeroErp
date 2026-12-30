@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
   listIndirizziConsegna: vi.fn(),
 }))
 vi.mock('../api', () => api)
-const route = reactive({ query: {} })
+const route = reactive({ query: {}, meta: {} })
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 vi.mock('../../../core/composables/useNotify', () => ({
   useNotify: () => ({ success: vi.fn(), error: vi.fn(), errorConAzioni: vi.fn(), systemError: vi.fn() }),

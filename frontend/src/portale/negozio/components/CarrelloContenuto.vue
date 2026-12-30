@@ -18,6 +18,7 @@ import CarrelloConsegna from './CarrelloConsegna.vue'
 import CarrelloRiga from './CarrelloRiga.vue'
 import RiepilogoTotali from './RiepilogoTotali.vue'
 import StatoVuoto from './StatoVuoto.vue'
+import TornaIndietro from './TornaIndietro.vue'
 
 const emit = defineEmits(['confermato'])
 const { t } = useI18n()
@@ -49,6 +50,7 @@ async function conferma() {
     </RouterLink>
   </StatoVuoto>
   <section v-else class="negozio-pagina negozio-pagina--stretta">
+    <TornaIndietro />
     <header class="negozio-testata">
       <h1>{{ t('nav_menu.portale.carrello') }}</h1>
       <p>{{ t('portale.negozio.carrello.articoli', { n: negozio.righe.length }, negozio.righe.length) }}</p>

@@ -13,6 +13,7 @@ import { CODE } from '../pagamenti/vocabolari'
 import { FAMIGLIA } from '../magazzino/vocabolari'
 import { UOM_TABS } from '../catalogo/constants'
 import { ACCESSI_TABS } from '../amministrazione/constants'
+import { vestePuoAprire } from '../portale/navigazione'
 import AppLayout from '../core/components/AppLayout.vue'
 import HomeView from '../core/views/HomeView.vue'
 
@@ -165,8 +166,8 @@ const routes = [
     component: () => import('../portale/components/AreaClientiLayout.vue'),
     meta: { domain: 'portale', senzaSchede: true },
     children: [
-      // Il negozio. ⭐ `indietro`: dove porta la freccia che sul telefono sta al
-      //    posto del logo.
+      // Il negozio. ⭐ `indietro`: la pagina a cui riporta `TornaIndietro`, sopra
+      //    il titolo.
       {
         path: '',
         name: 'portale-home',
@@ -189,7 +190,7 @@ const routes = [
         path: 'ordini',
         name: 'portale-ordini',
         component: () => import('../portale/negozio/views/OrdiniView.vue'),
-        meta: { domain: 'portale', menuKey: 'ordini', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+        meta: { domain: 'portale', menuKey: 'ordini', indietro: 'portale-home', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
       },
       {
         path: 'ordini/:ordineId(\\d+)',
@@ -207,7 +208,7 @@ const routes = [
         path: 'profile',
         name: 'portale-profile',
         component: () => import('../portale/views/ProfileView.vue'),
-        meta: { domain: 'portale', menuKey: 'profile' }
+        meta: { domain: 'portale', menuKey: 'profile', indietro: 'portale-home' }
       },
       {
         path: ':pathMatch(.*)*',
@@ -909,7 +910,7 @@ async function guardiaNavigazione(to, from) {
     }
     // Una pagina dell'area che non e' di questa veste (il catalogo per un
     // fornitore): alla sua casa, come per un namespace non suo.
-    if (to.meta.vesti && !to.meta.vesti.includes(auth.ruoloApplicativo)) {
+    if (!vestePuoAprire(to.meta, auth.ruoloApplicativo)) {
       return ruoloConfig.homePath
     }
   }

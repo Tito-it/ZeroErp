@@ -60,10 +60,11 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
       stato_codice_interno: null,
       billing_account_id: null,
       utility_id: null,
+      canale_origine: null,
       data_da: defaultDataDa,
       data_a: null,
     },
-    gateKeys: ['stato_codice_interno', 'billing_account_id', 'utility_id', 'data_da', 'data_a'],
+    gateKeys: ['stato_codice_interno', 'billing_account_id', 'utility_id', 'canale_origine', 'data_da', 'data_a'],
     // Default `data desc`: ordini con data piu' recente in cima (allineato al
     // default backend e al defaultSortField della OrdiniSearchTable). Il
     // ripiego del verso segue.

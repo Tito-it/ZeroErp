@@ -5,7 +5,7 @@
 <script setup>
 // Scopo: il layout dell'area clienti (`/portale`), per il cliente e per il
 //        fornitore (brief-fe-negozio-interfaccia §2.2, D-FE-2): la barra in
-//        alto col soggetto per cui si e' entrati e la scheda dell'utente, la
+//        alto con l'azienda da cui si entra, il soggetto per cui si e' entrati e la scheda dell'utente, la
 //        navigazione, il contenuto. Niente sidebar, schede ne' briciole: sono
 //        dell'operatore (`AppLayout`).
 // Note: ⭐ Disegnato dal telefono: sotto `BREAKPOINTS.TABLET` la navigazione sta
@@ -15,12 +15,14 @@
 //       browser dei telefoni ritirano la loro barra.
 //       ⭐ Il soggetto si cambia dalla scheda dell'utente («Entra per»), la sede
 //       che c'e' gia': qui il nome diventa un pulsante solo se c'e' da
-//       scegliere. Nel negozio, con una fornitura scelta, il pulsante mostra
-//       quella e porta a cambiarla; il soggetto resta nella didascalia, e si
-//       cambia dalle iniziali.
+//       scegliere. In alto c'e' il solo benvenuto (Tid, 2026-12-30); chi ha piu'
+//       forniture ci legge anche quella scelta, perche' prezzi e carrello sono
+//       i suoi, e da li' la cambia. Il soggetto allora si cambia dalle iniziali.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import EmittenteMarchio from '../../core/components/EmittenteMarchio.vue'
+import ImmagineSoggetto from '../../core/components/ImmagineSoggetto.vue'
 import LogoBrand from '../../core/components/LogoBrand.vue'
 import SchedaUtentePopover from '../../core/components/SchedaUtentePopover.vue'
 import InformazioniDialog from '../../core/components/InformazioniDialog.vue'
@@ -28,27 +30,29 @@ import AreaClientiNav from './AreaClientiNav.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { useVociUtente } from '../../core/composables/useVociUtente'
+import { FONTE_IMMAGINE } from '../../core/api/immagini'
 import { MANAGE_ICONS } from '../../core/constants'
+import { getAziendaDellArea } from '../api/area'
 import { vociDellArea } from '../navigazione'
 import { useNegozioStore } from '../negozio/store'
 import { nomeFornitura } from '../negozio/formato'
 import '../negozio/negozio.css'
 
 const { t } = useI18n()
-const route = useRoute()
 const router = useRouter()
 const negozio = useNegozioStore()
 const auth = useAuthStore()
 const ui = useUiStore()
 
 const voci = computed(() => vociDellArea(router, auth.ruoloApplicativo))
+// Il marchio in alto porta al catalogo, per chi ce l'ha (il fornitore no).
+const conCatalogo = computed(() => voci.value.some((v) => v.rotta === 'portale-home'))
 // Con una voce sola non c'e' niente fra cui navigare: niente barra in basso, e
 // nemmeno lo spazio che le si lascia sotto il contenuto.
 // Dove una pagina ha la sua barra d'azione (`BarraAzione`), quella prende il
-// posto della navigazione: si torna indietro dalla freccia in alto.
+// posto della navigazione: si torna indietro dalla pagina (`TornaIndietro`).
 const conBarraAzione = computed(() => negozio.barreAzione > 0)
 const navInBasso = computed(() => !ui.isDesktop && voci.value.length > 1 && !conBarraAzione.value)
-const indietro = computed(() => (ui.isDesktop ? null : route.meta.indietro ?? null))
 const numeri = computed(() => ({ carrello: negozio.numeroRighe }))
 
 // Dentro l'area i token comuni prendono i suoi valori (theme.css). La classe
@@ -58,18 +62,30 @@ onMounted(() => {
   document.documentElement.classList.add(CLASSE_AREA)
   // Se il soggetto si puo' cambiare lo si dice prima che la scheda si apra.
   scheda.value?.leggiVesti()
+  leggiAzienda()
 })
 onBeforeUnmount(() => document.documentElement.classList.remove(CLASSE_AREA))
 
+// L'azienda da cui si entra: undefined finche' non si sa, null se non si legge
+// (allora c'e' il marchio del programma).
+const azienda = ref(undefined)
+function leggiAzienda() {
+  getAziendaDellArea()
+    .then((dati) => { azienda.value = dati })
+    .catch(() => { azienda.value = null })
+}
+
 const scheda = ref(null)
+// Un logo si vede tutto, una foto riempie il cerchio.
+const conLogo = computed(() => !!auth.user?.soggetto?.ragione_sociale)
 const soggettoCambiabile = computed(() => (scheda.value?.altreVesti?.length ?? 0) > 0)
 const fornitura = computed(() => nomeFornitura(negozio.cliente))
 const fornituraCambiabile = computed(() => !!fornitura.value && negozio.clienti.length > 1)
 const didascalia = computed(() => {
-  if (fornitura.value) return t('portale.area.ordini_per_soggetto', { nome: auth.displayName })
-  return auth.isCliente ? t('portale.area.ordini_per') : t('portale.area.accesso_per')
+  if (fornituraCambiabile.value) return t('portale.area.benvenuto_nome', { nome: auth.displayName })
+  return t('portale.area.benvenuto')
 })
-const nome = computed(() => fornitura.value || auth.displayName)
+const nome = computed(() => fornituraCambiabile.value ? fornitura.value : auth.displayName)
 const cambiabile = computed(() => fornituraCambiabile.value || soggettoCambiabile.value)
 const etichettaCambio = computed(() => fornituraCambiabile.value
   ? t('portale.area.cambia_fornitura', { nome: fornitura.value })
@@ -90,10 +106,22 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
 <template>
   <div class="area-clienti" :class="{ 'area-clienti--nav-basso': navInBasso || conBarraAzione }">
     <header class="area-barra app-clienti-vetro">
-      <RouterLink v-if="indietro" :to="{ name: indietro }" class="area-indietro" :aria-label="t('portale.area.indietro')">
-        <i :class="MANAGE_ICONS.BACK" aria-hidden="true" />
-      </RouterLink>
-      <LogoBrand v-else :show-text="false" />
+      <component
+        :is="conCatalogo ? RouterLink : 'div'"
+        v-if="azienda !== undefined"
+        class="area-azienda"
+        :to="conCatalogo ? { name: 'portale-home' } : undefined"
+        :title="conCatalogo ? t('portale.area.torna_a', { pagina: t('nav_menu.portale.catalogo') }) : undefined"
+      >
+        <EmittenteMarchio
+          v-if="azienda"
+          :fonte="FONTE_IMMAGINE.AZIENDA_DELL_AREA"
+          :nome="azienda.nome"
+          :impronta="azienda.immagine_sha256"
+          :compatto="!ui.isDesktop"
+        />
+        <LogoBrand v-else :show-text="false" />
+      </component>
       <AreaClientiNav v-if="ui.isDesktop" :voci="voci" :numeri="numeri" forma="alto" />
 
       <component
@@ -118,7 +146,14 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
         aria-haspopup="true"
         @click="scheda?.toggle($event)"
       >
-        {{ auth.iniziali }}
+        <!-- L'immagine del soggetto, se c'e', sta al posto delle iniziali. -->
+        <ImmagineSoggetto
+          :fonte="FONTE_IMMAGINE.PROPRIA"
+          :impronta="auth.immaginePropria"
+          :intera="conLogo"
+        >
+          {{ auth.iniziali }}
+        </ImmagineSoggetto>
       </button>
       <SchedaUtentePopover ref="scheda" :altre-voci="vociUtente" />
     </header>
@@ -146,6 +181,19 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
   padding: var(--area-margine);
   background: var(--app-clienti-bg);
   color: var(--app-clienti-text);
+  isolation: isolate;
+}
+
+/* Il colore che il vetro lascia passare. Fermo, mentre la pagina scorre: un
+   elemento fisso, non `background-attachment`, che i telefoni ridisegnano a
+   ogni passo dello scorrimento. */
+.area-clienti::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--app-clienti-sfondo);
+  pointer-events: none;
 }
 
 /* Lo spazio della barra in basso (la navigazione, o la barra d'azione di una
@@ -167,6 +215,16 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
   align-items: center;
   gap: 0.75rem;
   border-radius: 28px;
+}
+
+.area-azienda {
+  flex: none;
+  min-height: var(--app-clienti-tocco);
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--app-clienti-radius-sm);
 }
 
 .area-soggetto {
@@ -194,16 +252,6 @@ button.area-soggetto {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.area-indietro {
-  flex: none;
-  width: var(--app-clienti-tocco);
-  height: var(--app-clienti-tocco);
-  display: grid;
-  place-items: center;
-  color: inherit;
-  border-radius: 50%;
 }
 
 .area-soggetto__riga {
@@ -239,7 +287,18 @@ button.area-soggetto {
   cursor: pointer;
 }
 
-.area-indietro:focus-visible,
+/* Fondo bianco: un logo scuro su trasparente, sul cerchio scuro, non si vedrebbe. */
+.area-utente :deep(.immagine-soggetto) {
+  box-sizing: border-box;
+  background: var(--app-marchio-bg);
+  border: 1px solid var(--app-clienti-border);
+}
+
+.area-utente :deep(.immagine-soggetto--intera) {
+  padding: 6px;
+}
+
+.area-azienda:focus-visible,
 .area-soggetto:focus-visible,
 .area-utente:focus-visible {
   outline: 2px solid var(--app-clienti-accent);
