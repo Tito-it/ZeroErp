@@ -7890,6 +7890,9 @@
       "ritira_conferma": "La richiesta viene annullata. Potrai mandarne un'altra.",
       "ritirata": "Richiesta ritirata."
     },
+    "dialog_alla_prima_apertura": {
+      "caricamento_fallito": "Non è stato possibile aprire la finestra. Ricarica la pagina e riprova."
+    },
     "documento_drawer": {
       "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."
     },

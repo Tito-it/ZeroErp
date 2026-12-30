@@ -29,6 +29,7 @@
 // 19) un giorno scelto durante una lettura resta, anche se poi una lettura fallisce
 // 20) passata la settimana, il giorno scelto non resta fuori da quella a video
 // 21) gli eventi del giorno si vedono anche senza lavoro, e non toccano i numeri
+// 22) «Nuovo evento» carica il suo dialog e lo apre sul giorno scelto
 // ------------------------------------------------------------
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
@@ -38,6 +39,7 @@ import { monta } from '../../../test/montaggio'
 import AgendaVoce from './AgendaVoce.vue'
 import RowActionsMenu from './RowActionsMenu.vue'
 import RispostaAmministratoreDialog from './RispostaAmministratoreDialog.vue'
+import EventoAgendaDialog from './EventoAgendaDialog.vue'
 
 const getAgenda = vi.hoisted(() => vi.fn())
 const getEventiAgenda = vi.hoisted(() => vi.fn())
@@ -406,5 +408,15 @@ describe('AgendaPanel', () => {
     await flushPromises()
     expect(w.text()).not.toContain('Fiera')
     expect(w.text()).toContain('core.agenda.vuota')
+  })
+
+  it('22) «Nuovo evento» carica il dialog e lo apre sul giorno scelto', async () => {
+    auth.isObjectBlocked = () => false
+    finge(risposta([]))
+    const w = await montaPannello()
+    expect(w.findComponent(EventoAgendaDialog).exists()).toBe(false)
+    await w.findAll('button').find(b => b.text() === 'core.agenda.evento.nuovo').trigger('click')
+    await vi.waitFor(() => expect(w.findComponent(EventoAgendaDialog).props('visible')).toBe(true))
+    expect(w.findComponent(EventoAgendaDialog).props()).toMatchObject({ giorno: orologio.oggi, evento: null })
   })
 })
