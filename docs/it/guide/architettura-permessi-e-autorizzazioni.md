@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -88,6 +88,7 @@ Le API Django ereditano l'area dallo schema del model che servono.
 | ------------- | --------------- | -------------------------------------- |
 | `anagrafiche` | Anagrafiche     | soggetti, clienti, contatti, emittenti |
 | `vendite`     | Vendite         | fatture, ordini, lotti                 |
+| `shop`        | Negozio         | vetrina, categorie, richieste di prezzo |
 | `acquisti`    | Acquisti        | ordini acquisto, DDT in ingresso       |
 | `catalogo`    | Catalogo        | articoli, listini                      |
 | `config`      | Configurazione  | parametri, tipi ruoli, qualifiche      |
@@ -133,6 +134,7 @@ Esempi:
 | `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
 | `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
 | `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |
+| `rispondi_prezzo_negozio` | shop   | Risposta o rifiuto a una richiesta di prezzo del negozio, e ripartenza dell'avviso al cliente. Distinta da `prezzo_override_manuale`, che è delle vendite |
 | `vedi_agenda_reparto`  | pratiche  | Consultazione dell'agenda di tutto il reparto. Nessun profilo la riceve alla nascita |
 
 Le azioni sono righe di `config.azioni_processo`, la sola sede del catalogo:

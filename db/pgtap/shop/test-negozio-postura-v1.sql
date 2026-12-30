@@ -130,8 +130,9 @@ SELECT is(
        FROM unnest(ARRAY['shop.fn_clienti_negozio()', 'shop.fn_catalogo(bigint, text, bigint, integer, integer)',
                          'shop.fn_carrello(bigint)', 'shop.fn_carrello_metti(bigint, uuid, bigint, numeric)',
                          'shop.fn_carrello_conferma(bigint, bigint, integer, numeric)',
-                         'shop.fn_ordini(integer, integer)', 'shop.fn_ordine(bigint)']) f),
-    't|f t|f t|f t|f t|f t|f t|f',
+                         'shop.fn_ordini(integer, integer)', 'shop.fn_ordine(bigint)',
+                         'shop.fn_immagine(bigint, bigint)']) f),
+    't|f t|f t|f t|f t|f t|f t|f t|f',
     '36) i verbi e le letture del cliente sono dell''app, non di PUBLIC');
 
 SELECT * FROM finish();

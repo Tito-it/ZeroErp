@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `shop.fn_vendibile_scrivi`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -72,7 +72,7 @@ Il segno dell'omaggio si mette solo sulla scelta di un'azienda, mai su quella co
 
 ### Il permesso
 
-Serve il livello di scrittura sull'area delle vendite. L'operatore non scrive le tabelle del negozio: passa da qui.
+Serve il livello di scrittura sull'area del negozio. L'operatore non scrive le tabelle del negozio: passa da qui.
 
 ---
 

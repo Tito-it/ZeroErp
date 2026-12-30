@@ -1545,3 +1545,5 @@ E_ARTICOLO_IMMAGINE_FORMATO_NON_AMMESSO,it,Il file %s non si carica: il formato 
 E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO,it,Le immagini dell'articolo sono cambiate: l'ordine non è stato salvato.,1826,"L'elenco da ordinare non coincide più con le immagini dell'articolo: un collega ne ha aggiunta o tolta una, oppure la principale indicata non è fra quelle.",Ricaricare la scheda dell'articolo e ripetere l'ordinamento.
 E_ARTICOLO_IMMAGINE_NON_TROVATA,it,L'immagine non c'è più.,1827,L'immagine è già stata tolta.,Ricaricare la scheda dell'articolo.
 E_ARTICOLO_TESTO_NON_TROVATO,it,Il testo dell'articolo non c'è più.,1828,"Il testo è già stato tolto, oppure non è di questo articolo.",Ricaricare la scheda dell'articolo.
+E_ORDINE_VENDITA_ORDINE_ANNULLATO,it,L'ordine è annullato: non c'è una vendita da confermare.,1829,"La conferma sblocca le bolle dell'ordine, e un ordine annullato non ne emette più.","Se la merce va spedita lo stesso, fare un ordine nuovo."
+E_DDT_VENDITA_NON_IN_BOZZA,it,La bolla non è più in bozza: non c'è una vendita da confermare.,1830,"La conferma serve a emettere la bolla, e questa è già emessa o annullata.",Ricaricare la pagina.

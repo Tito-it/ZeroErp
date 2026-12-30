@@ -46,10 +46,20 @@ BEGIN
     SELECT l.tipo, l.id,
            COALESCE(o.emittente_fiscale_id, x.emittente_fiscale_id),
            l.cliente_id, x.soggetto_ruolo_id,
-           (SELECT d.email
-              FROM script.fn_get_contatto_default(
-                       x.soggetto_id, x.soggetto_ruolo_id, x.istanza_utility_id, NULL, NULL) d
-             WHERE NULLIF(btrim(d.email), '') IS NOT NULL
+           -- Fra i predefiniti di istanza, ruolo e soggetto, il primo con una
+           -- mail. Non script.fn_get_contatto_default: li' un predefinito senza
+           -- mail vince lo stesso, e qui nessuno vedrebbe il campo vuoto.
+           (SELECT c.email
+              FROM anagrafiche.contatti c
+             WHERE c.soggetto_id = x.soggetto_id
+               AND c.is_default
+               AND NULLIF(btrim(c.email), '') IS NOT NULL
+               AND (c.soggetto_ruolo_id IS NULL OR c.soggetto_ruolo_id = x.soggetto_ruolo_id)
+               AND (c.istanza_utility_id IS NULL OR c.istanza_utility_id = x.istanza_utility_id)
+             ORDER BY CASE WHEN c.istanza_utility_id IS NOT NULL THEN 1
+                           WHEN c.soggetto_ruolo_id  IS NOT NULL THEN 2
+                           ELSE 3 END,
+                      c.id
              LIMIT 1),
            l.email_id, l.tentativi, l.ordine_id, o.numero,
            CASE WHEN r.risposta_at IS NOT NULL THEN 'RISPOSTA'
@@ -71,7 +81,7 @@ END
 $function$
 
 COMMENT ON FUNCTION shop.fn_invio_lavoro(p_limite integer)
-IS 'Il lavoro del processo invia_conferme_negozio: le mail del negozio ancora da mandare, per le aziende del perimetro della sua identita'' (script.fn_check_user_emittente_scope), le piu'' vecchie prima, al massimo p_limite. Due tipi. CONFERMA: un carrello confermato la cui conferma e'' DA_FARE; id e'' il carrello, con ordine_id e ordine_numero, e l''azienda e'' quella dell''ordine. AVVISO: la riga di un carrello aperto la cui richiesta di prezzo ha avuto una risposta o un rifiuto, col suo avviso DA_FARE; id e'' la riga, con esito (RISPOSTA, RIFIUTO), articolo, quantita'', unita'', prezzo e scadenza della risposta, motivo del rifiuto. Per tutti e due: cliente_id, soggetto_ruolo_id del cliente, destinatario (la posta del suo contatto predefinito, script.fn_get_contatto_default; vuoto se non ne ha), email_id (la bozza gia'' creata in un giro precedente, da cui ripartire) e tentativi. Non c''e'' una coda: il lavoro e'' lo stato scritto sul carrello e sulla riga. Solo il processo: ogni altro E_PERMESSO_NEGATO. SECURITY DEFINER.';
+IS 'Il lavoro del processo invia_conferme_negozio: le mail del negozio ancora da mandare, per le aziende del perimetro della sua identita'' (script.fn_check_user_emittente_scope), le piu'' vecchie prima, al massimo p_limite. Due tipi. CONFERMA: un carrello confermato la cui conferma e'' DA_FARE; id e'' il carrello, con ordine_id e ordine_numero, e l''azienda e'' quella dell''ordine. AVVISO: la riga di un carrello aperto la cui richiesta di prezzo ha avuto una risposta o un rifiuto, col suo avviso DA_FARE; id e'' la riga, con esito (RISPOSTA, RIFIUTO), articolo, quantita'', unita'', prezzo e scadenza della risposta, motivo del rifiuto. Per tutti e due: cliente_id, soggetto_ruolo_id del cliente, destinatario (la posta del primo contatto predefinito che ne ha una, nell''ordine istanza, ruolo, soggetto; vuoto se nessuno ce l''ha. Un contatto non predefinito non si sceglie), email_id (la bozza gia'' creata in un giro precedente, da cui ripartire) e tentativi. Non c''e'' una coda: il lavoro e'' lo stato scritto sul carrello e sulla riga. Solo il processo: ogni altro E_PERMESSO_NEGATO. SECURITY DEFINER.';
 ```
 
 </div>

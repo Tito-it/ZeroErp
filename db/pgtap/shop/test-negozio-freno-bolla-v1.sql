@@ -10,7 +10,7 @@
 --   vendite.fn_ordine_conferma_vendita, vendite.fn_ddt_conferma_vendita, le loro
 --   due funzioni di controllo, vendite.vw_ordini_vendita_azioni,
 --   vendite.vw_ddt_vendita_azioni.
--- ChangeSet: 20_code/vendite/20261229-30; 20_code/shop/20261229-35.
+-- ChangeSet: 20_code/vendite/20261229-30, 20261230-05; 20_code/shop/20261229-35.
 -- Brief: brief-negozio-area-clienti §3.8, caso 10; §3.4; il contratto e' al §4.5.
 --
 -- Gira come l'applicazione (runner di default). Il negozio lo costruisce
@@ -48,12 +48,16 @@
 --   17) il cliente sospeso, di un soggetto da verificare, conferma il carrello
 --   18) e l'ordine nato dal negozio non ha la vendita confermata
 --   19) la sua azione di conferma e' libera
+--   Dove la conferma non sblocca niente
+--   20) l'ordine annullato: E_ORDINE_VENDITA_ORDINE_ANNULLATO, e la vista lo dice prima
+--   21) la bolla emessa prima della sospensione: E_DDT_VENDITA_NON_IN_BOZZA, e la vista lo dice
+--   22) la bolla annullata: lo stesso
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(19);
+SELECT plan(22);
 
 -- ============================================================
 -- Fixture
@@ -121,6 +125,24 @@ $$;
 -- ============================================================
 SELECT is(pg_temp.motivi('da_ordine') || '|' || pg_temp.motivi('senza_ordine'), '-|-',
           '1) cliente attivo: nessuna delle due bolle ha i due motivi');
+
+-- Un ordine annullato e due bolle fuori dalla bozza, dal tempo in cui il cliente
+-- era attivo (casi 20, 21 e 22).
+CREATE TEMP TABLE t_annullato AS
+SELECT o.* FROM t_mondo m, t_articolo a,
+       dbops.fn_pgtap_crea_ordine_con_righe('negozio freno annullato', 'CONFERMATO', m.billing_account_id, 1, 10, a.articolo_id) o;
+GRANT SELECT ON t_annullato TO PUBLIC;
+DO $fx$ BEGIN
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.ordini'::regclass, (SELECT ordine_id FROM t_annullato), 'ANNULLATO');
+END $fx$;
+INSERT INTO t_bolla
+SELECT x.quale, d.ddt_id
+  FROM t_mondo m, t_articolo a, (VALUES ('emessa'), ('annullata')) x(quale),
+       LATERAL dbops.fn_pgtap_crea_ddt_senza_ordine('negozio freno ' || x.quale, 'DRAFT', m.billing_account_id, 1, 10, a.articolo_id) d;
+DO $fx$ BEGIN
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.ddt'::regclass, (SELECT ddt_id FROM t_bolla WHERE quale = 'emessa'), 'EMESSO');
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.ddt'::regclass, (SELECT ddt_id FROM t_bolla WHERE quale = 'annullata'), 'ANNULLATO');
+END $fx$;
 
 -- ============================================================
 -- Il cliente sospeso
@@ -256,6 +278,31 @@ SELECT is(
        FROM vendite.vw_ordini_vendita_azioni v
       WHERE v.ordine_id = (SELECT (n.o->>'ordine_id')::bigint FROM t_negozio n)),
     't|-', '19) la sua azione di conferma e'' libera');
+
+-- ============================================================
+-- Dove la conferma non sblocca niente
+-- ============================================================
+SELECT is(
+    pg_temp.codice(format('SELECT vendite.fn_ordine_conferma_vendita(%s)', (SELECT ordine_id FROM t_annullato)))
+    || '|' || (SELECT format('%s|%s', v.vendita_conferma_blocco_reason, v.vendita_conferma_blocco_reason_key)
+                 FROM vendite.vw_ordini_vendita_azioni v
+                WHERE v.ordine_id = (SELECT ordine_id FROM t_annullato)),
+    'E_ORDINE_VENDITA_ORDINE_ANNULLATO|ORDINE_ANNULLATO|vendite.ordini.azione_reason.ordine_annullato',
+    '20) l''ordine annullato: non si conferma, e la vista lo dice prima');
+
+CREATE OR REPLACE FUNCTION pg_temp.fuori_bozza(p_quale text) RETURNS text
+LANGUAGE sql AS $$
+    SELECT pg_temp.codice(format('SELECT vendite.fn_ddt_conferma_vendita(%s)', b.ddt_id))
+           || '|' || v.vendita_conferma_blocco_reason || '|' || v.vendita_conferma_blocco_reason_key
+      FROM t_bolla b JOIN vendite.vw_ddt_vendita_azioni v ON v.ddt_id = b.ddt_id
+     WHERE b.quale = p_quale
+$$;
+SELECT is(pg_temp.fuori_bozza('emessa'),
+          'E_DDT_VENDITA_NON_IN_BOZZA|DDT_NON_IN_BOZZA|vendite.ddt.azione_reason.ddt_non_in_bozza',
+          '21) la bolla emessa prima della sospensione: non si conferma, e la vista lo dice prima');
+SELECT is(pg_temp.fuori_bozza('annullata'),
+          'E_DDT_VENDITA_NON_IN_BOZZA|DDT_NON_IN_BOZZA|vendite.ddt.azione_reason.ddt_non_in_bozza',
+          '22) la bolla annullata: lo stesso');
 
 SELECT * FROM finish();
 ROLLBACK;

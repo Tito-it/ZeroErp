@@ -30,7 +30,7 @@
 --    3) la riga in attesa e' ferma: un'altra quantita', E_SHOP_RIGA_FERMA
 --    4) e ferma la conferma: E_SHOP_RIGA_IN_ATTESA
 --   Chi risponde
---    5) senza l'azione prezzo_override_manuale: E_PERMESSO_NEGATO
+--    5) senza l'azione rispondi_prezzo_negozio: E_PERMESSO_NEGATO
 --    6) l'operatore di un'altra azienda, che l'azione ce l'ha, non trova la
 --       riga: ne' per rispondere ne' per rifiutare (E_SHOP_RIGA_NON_TROVATA)
 --    7) e non legge ne' il carrello, ne' la riga, ne' la richiesta
@@ -95,7 +95,7 @@ LANGUAGE sql AS $$ SELECT coalesce(dbops.fn_pgtap_codice_errore(p_sql), 'ok') $$
 
 -- L'operatore dell'altra azienda ha l'azione: gli manca solo l'azienda.
 DO $fx$ BEGIN
-    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_altra), 'prezzo_override_manuale');
+    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_altra), 'rispondi_prezzo_negozio');
 END $fx$;
 
 SELECT pg_temp.operatore();
@@ -221,10 +221,10 @@ SELECT is(pg_temp.conferma(), 'E_SHOP_RIGA_IN_ATTESA', '4) e ferma la conferma: 
 -- ============================================================
 SELECT pg_temp.operatore();
 SELECT is(pg_temp.rispondi('F', '80', 'script.fn_data_operativa() + 5'), 'E_PERMESSO_NEGATO',
-          '5) senza l''azione prezzo_override_manuale: E_PERMESSO_NEGATO');
+          '5) senza l''azione rispondi_prezzo_negozio: E_PERMESSO_NEGATO');
 
 DO $fx$ BEGIN
-    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'prezzo_override_manuale');
+    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'rispondi_prezzo_negozio');
 END $fx$;
 
 SELECT pg_temp.operatore_altra_azienda();

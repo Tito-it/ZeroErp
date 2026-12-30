@@ -21,7 +21,7 @@
 > **Vedi anche** — funzioni e trigger DB:
 >
 > * [shop.fn_clienti_negozio](/dbzero/shop/funzioni/fn_clienti_negozio) — i clienti della persona per cui il negozio è aperto
-> * [shop.fn_categorie](/dbzero/shop/funzioni/fn_categorie), [shop.fn_catalogo](/dbzero/shop/funzioni/fn_catalogo), [shop.fn_articolo](/dbzero/shop/funzioni/fn_articolo) — il catalogo e la scheda
+> * [shop.fn_categorie](/dbzero/shop/funzioni/fn_categorie), [shop.fn_catalogo](/dbzero/shop/funzioni/fn_catalogo), [shop.fn_articolo](/dbzero/shop/funzioni/fn_articolo), [shop.fn_immagine](/dbzero/shop/funzioni/fn_immagine) — il catalogo, la scheda e il file di un'immagine
 > * [shop.fn_prezzo](/dbzero/shop/funzioni/fn_prezzo) — la porta del prezzo e dell'IVA
 > * [shop.fn_carrello](/dbzero/shop/funzioni/fn_carrello) — il carrello come lo legge il cliente
 > * [shop.fn_carrello_metti](/dbzero/shop/funzioni/fn_carrello_metti), [shop.fn_carrello_consegna](/dbzero/shop/funzioni/fn_carrello_consegna), [shop.fn_carrello_chiedi_prezzo](/dbzero/shop/funzioni/fn_carrello_chiedi_prezzo), [shop.fn_carrello_conferma](/dbzero/shop/funzioni/fn_carrello_conferma) — i verbi del cliente
@@ -112,7 +112,7 @@ comune mette in vendita.
 
 | Riga | Chi la scrive |
 | --- | --- |
-| dell'azienda | un operatore con il livello di scrittura sulle vendite, per le aziende che gestisce |
+| dell'azienda | un operatore con il livello di scrittura sul negozio, per le aziende che gestisce |
 | comune | il solo super admin |
 
 Lo stesso vale per le categorie: una categoria è di un'azienda oppure comune. Una categoria non si cancella: si spegne,
@@ -127,7 +127,8 @@ Un articolo a prezzo zero non si ordina, a meno che l'azienda l'abbia segnato co
 
 Le immagini stanno in `catalogo.articoli_immagini`: una è la principale, ed è quella che il catalogo mostra. Il file
 vive nello storage, al database arriva la sua descrizione; chi toglie un'immagine riceve la chiave del file da
-cancellare. I formati ammessi sono un elenco, `config.articoli_immagini_formati`.
+cancellare. I formati ammessi sono un elenco, `config.articoli_immagini_formati`. Il cliente riceve il file delle sole
+immagini degli articoli che vede: le altre rispondono come se non ci fossero.
 
 I testi sono le descrizioni aggiuntive dell'articolo, quelle che esistono già: la scheda del negozio mostra le sole
 accese, nel loro ordine.
@@ -252,7 +253,7 @@ quando riparte, usa quella.
 
 Le richieste aperte stanno in una lista, **Richieste di prezzo del negozio**: una riga per riga di un carrello aperto
 di cui il cliente ha chiesto il prezzo, con lo stato che legge il cliente. L'operatore ha due gesti, che chiedono
-l'azione «prezzo manuale»:
+l'azione `rispondi_prezzo_negozio`:
 
 | Gesto | Che cosa fa |
 | --- | --- |
@@ -323,15 +324,19 @@ dettagli del freno sono in [Gestione DDT](gestione-ddt.md).
 
 ## 10. Chi può fare che cosa
 
+Il negozio è un'**area funzionale sua**, distinta dalle vendite: chi cura la vetrina non per questo emette ordini, e chi
+emette ordini non per questo cambia la vetrina. «Livello di scrittura sul negozio» è il livello `TUTTO` su quell'area.
+L'azione `rispondi_prezzo_negozio` sta nella stessa area ed è distinta dal prezzo manuale sui documenti di vendita.
+
 | Gesto | Chi |
 | --- | --- |
 | leggere catalogo e carrello, mettere, chiedere il prezzo, confermare | la veste cliente, per i clienti dei suoi conti |
-| mettere in vendita un articolo, scrivere una categoria | l'operatore col livello di scrittura sulle vendite, per le sue aziende |
+| mettere in vendita un articolo, scrivere una categoria | l'operatore col livello di scrittura sul negozio, per le sue aziende |
 | la riga e la categoria comuni a tutte le aziende | il super admin |
 | scrivere immagini e testi di un articolo | l'operatore col livello di scrittura sull'articolo |
-| rispondere o rifiutare una richiesta di prezzo | l'operatore con l'azione «prezzo manuale» |
-| far ripartire la conferma per mail di un ordine | l'operatore col livello di scrittura sulle vendite |
-| far ripartire l'avviso di una risposta al prezzo | l'operatore con l'azione «prezzo manuale» |
+| rispondere o rifiutare una richiesta di prezzo | l'operatore con l'azione `rispondi_prezzo_negozio` |
+| far ripartire la conferma per mail di un ordine | l'operatore col livello di scrittura sul negozio |
+| far ripartire l'avviso di una risposta al prezzo | l'operatore con l'azione `rispondi_prezzo_negozio` |
 | confermare la vendita a un cliente sospeso | l'operatore che può emettere un ordine |
 | preparare le mail | il solo utente tecnico del processo, per la sua azienda |
 

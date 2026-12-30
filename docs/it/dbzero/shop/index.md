@@ -40,6 +40,7 @@ search:
 - [fn_guard_azienda_negozio](funzioni/fn_guard_azienda_negozio.md)
 - [fn_guard_processo_invio](funzioni/fn_guard_processo_invio.md)
 - [fn_guard_scrittura_negozio](funzioni/fn_guard_scrittura_negozio.md)
+- [fn_immagine](funzioni/fn_immagine.md)
 - [fn_indirizzi_consegna](funzioni/fn_indirizzi_consegna.md)
 - [fn_indirizzi_consegna_candidati](funzioni/fn_indirizzi_consegna_candidati.md)
 - [fn_invio_blocca](funzioni/fn_invio_blocca.md)

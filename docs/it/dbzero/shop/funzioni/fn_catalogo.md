@@ -12,7 +12,7 @@ CREATE FUNCTION fn_catalogo(p_cliente_id bigint, p_ricerca text, p_categoria_id 
 
 ```sql
 CREATE OR REPLACE FUNCTION shop.fn_catalogo(p_cliente_id bigint, p_ricerca text DEFAULT NULL::text, p_categoria_id bigint DEFAULT NULL::bigint, p_limite integer DEFAULT 50, p_salta integer DEFAULT 0)
- RETURNS TABLE(articolo_id uuid, codice character varying, descrizione character varying, immagine_id bigint, uom_id bigint, uom_codice character varying, imponibile numeric, aliquota numeric, prezzo_con_iva numeric, ordinabile boolean, omaggio boolean, richiedibile boolean, motivo_key text, nel_carrello numeric, totale_righe bigint)
+ RETURNS TABLE(articolo_id uuid, codice character varying, descrizione character varying, immagine_id bigint, uom_id bigint, uom_codice character varying, imponibile numeric, aliquota numeric, prezzo_con_iva numeric, ordinabile boolean, omaggio boolean, richiedibile boolean, motivo_key text, nel_carrello numeric, totale_righe bigint, passo numeric)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
@@ -60,7 +60,10 @@ BEGIN
              WHERE k.cliente_id = v_cli.cliente_id
                AND k.stato = 'APERTO'
                AND kr.articolo_id = g.id),
-           g.totale
+           g.totale,
+           (SELECT u.passo
+              FROM shop.fn_unita_vendita(g.id, v_oggi) u
+             WHERE u.predefinita)
       FROM pagina g
       JOIN catalogo.unita_misura um ON um.id = g.uom_id
      CROSS JOIN LATERAL shop.fn_prezzo(
@@ -73,7 +76,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_catalogo(p_cliente_id bigint, p_ricerca text, p_categoria_id bigint, p_limite integer, p_salta integer)
-IS 'Lettura del negozio dell''area clienti: gli articoli che il cliente vede (shop.fn_articoli_in_vista), una pagina alla volta. p_ricerca: «contiene», senza maiuscole, letterale, su codice o descrizione; vuota = tutti. p_categoria_id: i soli articoli di quella categoria. p_limite (da 1 a 200, predefinito 50) e p_salta. Per riga: codice, descrizione, l''immagine principale (o vuoto), l''unita'' di vendita predefinita (la base), i sette campi del prezzo di shop.fn_prezzo per quella unita'', la quantita'' gia'' nel carrello aperto (o vuoto), totale_righe ripetuto. Ordine: descrizione, poi codice; mai per prezzo, che si calcola sulle sole righe della pagina. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER: il cliente non legge listini, articoli in vendita ne'' carrelli.';
+IS 'Lettura del negozio dell''area clienti: gli articoli che il cliente vede (shop.fn_articoli_in_vista), una pagina alla volta. p_ricerca: «contiene», senza maiuscole, letterale, su codice o descrizione; vuota = tutti. p_categoria_id: i soli articoli di quella categoria. p_limite (da 1 a 200, predefinito 50) e p_salta. Per riga: codice, descrizione, l''immagine principale (o vuoto), l''unita'' di vendita predefinita (la base), i sette campi del prezzo di shop.fn_prezzo per quella unita'', la quantita'' gia'' nel carrello aperto (o vuoto), totale_righe ripetuto, il passo della quantita'' in quella unita'' (shop.fn_unita_vendita; vuoto se non ne ha uno). Ordine: descrizione, poi codice; mai per prezzo, che si calcola sulle sole righe della pagina. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER: il cliente non legge listini, articoli in vendita ne'' carrelli.';
 ```
 
 </div>

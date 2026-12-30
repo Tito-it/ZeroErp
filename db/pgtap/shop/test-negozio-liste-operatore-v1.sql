@@ -87,7 +87,7 @@ SELECT is(
 
 SELECT pg_temp.operatore();
 DO $fx$ BEGIN
-    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'prezzo_override_manuale');
+    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'rispondi_prezzo_negozio');
     PERFORM dbops.fn_pgtap_concedi_livello_area((SELECT operatore_auth_user_id FROM t_mondo), 'catalogo', 'TUTTO');
 END $fx$;
 

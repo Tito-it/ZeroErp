@@ -1,6 +1,6 @@
 # Guida — Gestione DDT di vendita
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali/logistici,
 > sviluppatori backend/frontend, DBA.
@@ -570,7 +570,9 @@ il pulsante «Emetti» è spento con lo stesso motivo che il database solleva
   [`vendite.fn_ddt_conferma_vendita`](/dbzero/vendite/funzioni/fn_ddt_conferma_vendita)
   scrive sulla bolla quando e chi, e chiede l'azione `emetti_ordine`. Chiesta su una
   bolla che evade un ordine risponde `E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE`; chiesta
-  due volte, `E_ORDINE_VENDITA_GIA_CONFERMATA`.
+  due volte, `E_ORDINE_VENDITA_GIA_CONFERMATA`; su una bolla non più in bozza, emessa o
+  annullata, `E_DDT_VENDITA_NON_IN_BOZZA`: il freno agisce all'emissione, e dopo non c'è
+  niente da sbloccare.
 
 La vista [`vendite.vw_ddt_vendita_azioni`](/dbzero/vendite/views/vw_ddt_vendita_azioni)
 porta, per ogni bolla, se il cliente è sospeso, se la vendita è confermata e il motivo
@@ -764,6 +766,7 @@ Codici sollevati dal dominio DDT (registrati in `error_policies`):
 | `E_DDT_SOGGETTO_DA_VERIFICARE`       | Emissione di una bolla a un cliente che si è iscritto da sé e non è ancora stato verificato (§9) |
 | `E_DDT_VENDITA_DA_CONFERMARE`        | Emissione di una bolla a un cliente sospeso, senza la conferma della vendita (§9) |
 | `E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE` | «Conferma la vendita» su una bolla che evade un ordine: si conferma sull'ordine (§9) |
+| `E_DDT_VENDITA_NON_IN_BOZZA` | «Conferma la vendita» su una bolla già emessa o annullata (§9) |
 | `E_DDT_TRASPORTO_NON_DOVUTO`         | Emissione con un onere di trasporto su una bolla in porto assegnato o con addebito a terzi (§3.6)            |
 | `E_DOCUMENTI_*`                      | Stampa: template/versione non risolti, input invalido o render fallito                                       |
 

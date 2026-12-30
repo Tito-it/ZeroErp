@@ -44,7 +44,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_ordine_conferma_vendita(p_ordine_id bigint)
-IS 'Verbo dell''operatore: conferma la vendita di un ordine, e scrive sull''ordine quando e chi (vendita_confermata_at, vendita_confermata_da_auth_user_id). Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata le bolle dell''ordine non si emettono (script.fn_check_ddt_emittibile, E_DDT_VENDITA_DA_CONFERMARE). Vale in qualunque stato dell''ordine, e non ne cambia lo stato. Rende l''id. Permesso: l''azione emetti_ordine (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori: E_ORD_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_ORDINE_VENDITA_GIA_CONFERMATA. SECURITY DEFINER.';
+IS 'Verbo dell''operatore: conferma la vendita di un ordine, e scrive sull''ordine quando e chi (vendita_confermata_at, vendita_confermata_da_auth_user_id). Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata le bolle dell''ordine non si emettono (script.fn_check_ddt_emittibile, E_DDT_VENDITA_DA_CONFERMARE). Vale in ogni stato dell''ordine tranne l''annullato, e non ne cambia lo stato. Rende l''id. Permesso: l''azione emetti_ordine (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori: E_ORD_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_ORDINE_VENDITA_GIA_CONFERMATA; E_ORDINE_VENDITA_ORDINE_ANNULLATO. SECURITY DEFINER.';
 ```
 
 </div>

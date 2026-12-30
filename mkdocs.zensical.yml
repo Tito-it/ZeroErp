@@ -145,6 +145,7 @@ nav:
                             - Documenti: it/backend/documenti/index.md
                             - Magazzino: it/backend/magazzino/index.md
                             - Pagamenti: it/backend/pagamenti/index.md
+                            - Portale: it/backend/portale/index.md
                             - Pratiche: it/backend/pratiche/index.md
                             - Storico: it/backend/storico/index.md
                             - Ui: it/backend/ui/index.md

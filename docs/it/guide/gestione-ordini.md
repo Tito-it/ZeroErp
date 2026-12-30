@@ -741,9 +741,10 @@ Un ordine a un cliente **sospeso** nasce e si conferma come ogni altro, anche da
 negozio: a fermarsi è la **bolla**, che non si emette finché un operatore non ha
 confermato la vendita (guida [Gestione DDT](/guide/gestione-ddt), §9). Il gesto è
 [`vendite.fn_ordine_conferma_vendita`](/dbzero/vendite/funzioni/fn_ordine_conferma_vendita):
-scrive sull'ordine quando e chi, non ne cambia lo stato, vale in qualunque stato
-dell'ordine e chiede l'azione `emetti_ordine`. Si fa una volta sola
-(`E_ORDINE_VENDITA_GIA_CONFERMATA`). La vista
+scrive sull'ordine quando e chi, non ne cambia lo stato e chiede l'azione
+`emetti_ordine`. Si fa una volta sola (`E_ORDINE_VENDITA_GIA_CONFERMATA`), in ogni stato
+dell'ordine tranne l'annullato, dove non ci sono più bolle da sbloccare
+(`E_ORDINE_VENDITA_ORDINE_ANNULLATO`). La vista
 [`vendite.vw_ordini_vendita_azioni`](/dbzero/vendite/views/vw_ordini_vendita_azioni) porta,
 per ogni ordine, se il cliente è sospeso, se la vendita è già confermata e il motivo per
 cui il pulsante è spento. A video il pulsante c'è solo se il cliente è sospeso e la
@@ -868,6 +869,7 @@ Codici sollevati dal dominio ordini (registrati in `config.messaggi_errore` /
 | `E_ORDINE_RIGA_IVA_MANCANTE` | Conferma di un ordine con una riga che porta un prezzo e non l'aliquota (§4.4) |
 | `E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO` | Conferma di un ordine con un prezzo dei componenti in attesa di autorizzazione, o rifiutato (§4.4) |
 | `E_ORDINE_VENDITA_GIA_CONFERMATA` | «Conferma la vendita» su un ordine che l'ha già (§9.2) |
+| `E_ORDINE_VENDITA_ORDINE_ANNULLATO` | «Conferma la vendita» su un ordine annullato (§9.2) |
 | `E_SHOP_CONFERMA_NON_FALLITA` | «Fai ripartire» su una conferma per mail che non è fallita, o su un ordine che non nasce dal negozio (§9.1) |
 | `E_RIGA_ONERE_DATA_CONSEGNA` | Una data di consegna sulla riga di un onere (§3.6) |
 | `E_RIGA_NATURA_NON_AMMESSA` | Un servizio che non è un onere su una riga d'ordine (§3.2) |

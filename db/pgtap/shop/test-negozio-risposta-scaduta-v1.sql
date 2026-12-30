@@ -78,7 +78,7 @@ $$;
 
 SELECT pg_temp.operatore();
 DO $fx$ BEGIN
-    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'prezzo_override_manuale');
+    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'rispondi_prezzo_negozio');
 END $fx$;
 
 -- F si vede senza prezzo: sta in un listino dell'utility che la categoria del cliente non usa.
