@@ -1,6 +1,6 @@
 # Pratiche — Configurazione e opzioni del workflow (appendice operativa)
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 
 > **Appendice** di [Gestione Pratiche e Workflow](gestione-pratiche.md). Mentre la
 > guida descrive il **modello**, qui si raccoglie il **come configurarlo**: ricette
@@ -39,7 +39,7 @@ Un template-step è una riga di `pratiche.template_flussi`. Campi da impostare:
 | Campo | Obbl. | Cosa controlla |
 |---|---|---|
 | `tipo_prestazione_id` | sì | A quale tipo prestazione appartiene lo step. |
-| `codice` | sì | Identificativo dello step (univoco per tipo, es. `RICHIESTA_CLIENTE`). |
+| `codice` | sì | Identificativo dello step (univoco nell'edizione, es. `RICHIESTA_CLIENTE`). Il programma riconosce lo step da qui, quindi dopo la creazione **non si cambia**, nemmeno nel preset o in bozza: uno step col codice sbagliato si cancella e si ricrea. |
 | `descrizione` | sì | Etichetta leggibile (mostrata in UI e nel giornale). |
 | `sequenza` | — | Ordine logico (0, 10, 20…). L'ordine *effettivo* è dato dai prerequisiti. |
 | `direzione` | — | `INTERNA` (default) / `ENTRATA` / `USCITA` — vedi §3 (vincola l'automatismo). |
@@ -62,8 +62,8 @@ Se lo step deve **eseguire logica di dominio** all'avvio (es. spingere un preven
 ordine/commessa), si associa un `handler_id` (catalogo `pratiche.handler_flussi`) la cui
 chiave è mappata a una classe Python nel registry (`HANDLER_MAP`). All'avvio il motore
 esegue l'handler e, su esito positivo dell'esecuzione, **completa lo step**
-automaticamente con `esito_default` (fallback POSITIVO). Esempio: `CONFERMA` →
-`vendita.push_preventivo`.
+automaticamente con `esito_default` (fallback POSITIVO). Nessuno step del
+preset `PREVENTIVI` ne ha uno: il suo unico handler è di evento (§4, `SMISTAMENTO`).
 
 ### 2.2 Step con attività UI (`azione_ui_id`)
 
@@ -135,18 +135,23 @@ fail-closed: nessuno step si chiude senza esito.
 
 ## 4. Esempio completo: le pratiche PREVENTIVI
 
-Catena `RICHIESTA_CLIENTE → PREVENTIVAZIONE → APPROVAZIONE_CLIENTE → CONFERMA`:
+Catena `RICHIESTA_CLIENTE → PREVENTIVAZIONE → APPROVAZIONE_CLIENTE → SMISTAMENTO → CONFERMA_ORDINE → INVIO_COMMESSA`
+(tipo prestazione `PREVENTIVI`):
 
 | Step | direzione | automazione | `modalita_esito` | `esito_default` | Effetto operativo |
 |---|---|---|---|---|---|
 | `RICHIESTA_CLIENTE` | ENTRATA | — | `CONTESTUALE` | POSITIVO | L'operatore registra la richiesta e l'esito in un colpo. |
 | `PREVENTIVAZIONE` | INTERNA | azione UI `APRI_PREVENTIVO` | `MANUALE` | — | Apre il drawer preventivo; il flusso si completa all'emissione del preventivo. |
-| `APPROVAZIONE_CLIENTE` | ENTRATA | handler evento `vendita.accetta_preventivo` su COMPLETATO+POSITIVO | `CONTESTUALE` | POSITIVO | L'operatore conferma l'approvazione; il preventivo passa ad ACCETTATO. |
-| `CONFERMA` | INTERNA | handler `vendita.push_preventivo` | `AUTOMATICO` | POSITIVO | Avvia e completa: spinge il preventivo a valle, chiude POSITIVO. |
+| `APPROVAZIONE_CLIENTE` | ENTRATA | nessun handler: avanza per proiezione dal preventivo | `CONTESTUALE` | POSITIVO | L'operatore accetta o rifiuta il preventivo; lo step si completa da solo col verdetto del documento. |
+| `SMISTAMENTO` | INTERNA | azione UI `SMISTAMENTO`; handler evento `vendita.post_smistamento` su COMPLETATO+`MERCE_PRESENTE` | `DOMINIO` | — | L'esito lo calcola il dominio e sceglie il ramo. |
+| `CONFERMA_ORDINE` | INTERNA | azione UI `CONFERMA_ORDINE` | `MANUALE` | — | Percorribile solo se lo smistamento ha dato `MERCE_PRESENTE`. |
+| `INVIO_COMMESSA` | INTERNA | azione UI `INVIO_COMMESSA` | `MANUALE` | — | Percorribile dopo `CONFERMA_ORDINE` positivo. |
 
 Lettura: gli step verso il cliente gestiti internamente diventano **un click**
-(CONTESTUALE), la conferma interna è **automatica**, mentre la preventivazione resta
-guidata dall'attività UI e si chiude all'emissione.
+(CONTESTUALE), la preventivazione resta guidata dall'attività UI e si chiude all'emissione,
+e l'approvazione segue il preventivo (vedi «Projection-driven vs handler-driven» in
+[Gestione Pratiche e Workflow](gestione-pratiche.md)). Con `DOMINIO` l'esito non lo sceglie
+l'operatore: è un esito di ramo, e `esito_default` non si può valorizzare.
 
 ## 5. Riferimento rapido — opzioni `template_flussi`
 
@@ -157,7 +162,7 @@ guidata dall'attività UI e si chiude all'emissione.
 | `obbligatorio` | bool | false | Richiesto per chiudere la pratica. |
 | `chiude_pratica` | bool | false | Flusso di chiusura (max 1/tipo, implica `obbligatorio`). |
 | `ripetibilita` | `MAI` / `SE_NON_POSITIVO` / `SEMPRE` | `SE_NON_POSITIVO` | Ri-istanziabilità nella stessa pratica. |
-| `modalita_esito` | `MANUALE` / `AUTOMATICO` / `CONTESTUALE` | `MANUALE` | Come si ottiene l'esito (§3). |
+| `modalita_esito` | `MANUALE` / `AUTOMATICO` / `CONTESTUALE` / `DOMINIO` | `MANUALE` | Come si ottiene l'esito (§3; `DOMINIO` nell'esempio del §4). |
 | `esito_default` | POSITIVO / NEGATIVO / PARZIALE / NON_APPLICABILE | NULL | Obbligatorio se `modalita_esito ≠ MANUALE`. |
 | `handler_id` | FK `handler_flussi` | NULL | Automazione di dominio all'avvio. |
 | `handler_params` | JSONB | `{}` | Parametri per l'handler. |

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `pratiche.template_flussi`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -44,13 +44,14 @@ l'inserimento si aggancia al preset del tipo.
 
 * Il `codice` è unico dentro l'edizione, ed è il contratto stabile con cui i building block del dominio
   riconoscono lo step: edizioni diverse dello stesso tipo hanno gli stessi codici. Si scrive in
-  maiuscolo.
+  maiuscolo. ⛔ Dopo la creazione non si cambia, nemmeno nel preset o in bozza (lucchetto di colonna,
+  `E_CODICE_NON_MODIFICABILE`): uno step col codice sbagliato si cancella e si ricrea.
 * Al più un template per edizione chiude la pratica.
 
 ⛔ **La struttura di un'edizione emessa non si tocca.** Se l'edizione è di un emittente ed è pubblicata
 o ritirata, template e figli non si inseriscono né si modificano (resta modificabile la sola
 `descrizione`); la cancellazione è vietata solo su un'edizione pubblicata, perché una ritirata resta
-cancellabile per pulizia. Il preset e le bozze restano liberi.
+cancellabile per pulizia. Il preset e le bozze restano liberi, tranne il `codice` dello step.
 
 ---
 
@@ -108,6 +109,8 @@ modifiche sono storicizzate.
 ### Codici errore
 
 * `E_TEMPLATE_DEFINIZIONE_CONGELATA` — modifica della struttura di un'edizione emessa.
+* `E_CODICE_NON_MODIFICABILE` — cambio del `codice` di uno step del preset o di una bozza; su un'edizione
+  emessa parla prima il codice qui sopra.
 * `E_TEMPLATE_FLUSSO_ESITO_DEFAULT_OBBLIGATORIO`, `E_TEMPLATE_FLUSSO_ESITO_DEFAULT_NON_VERDETTO`,
   `E_TEMPLATE_FLUSSO_DOMINIO_ESITO_DEFAULT_VIETATO`, `E_TEMPLATE_FLUSSO_AUTOMATICO_SOLO_INTERNA` — le
   regole dell'asse esito.
@@ -125,6 +128,7 @@ guard su `pratiche.flussi` e `pratiche.pratiche`.
   guidata dal workflow.
 * `pratiche/test-definizione-ritirata-edit-freeze` — la struttura di un'edizione emessa.
 * `pratiche/test-azioni-ui-template-flussi` — l'attività interattiva.
+* `pratiche/test-codice-step-e-chiave-handler-fermi-v1` — il codice dello step non si cambia.
 
 ---
 

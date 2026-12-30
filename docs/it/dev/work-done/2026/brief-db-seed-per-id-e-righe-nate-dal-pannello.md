@@ -3,11 +3,14 @@
 > **Aperto il** 2026-12-29 · **Ultima revisione:** 2026-12-29
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** Tid, team DB.
 > **Origine:** la verifica critica di
-> [brief-db-be-fe-tipi-di-listino-per-utility](brief-db-be-fe-tipi-di-listino-per-utility.md) (Q-4 e §9, V2).
+> [brief-db-be-fe-tipi-di-listino-per-utility](../../work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md) (Q-4 e §9, V2).
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ✅ Chiuso e archiviato — 2026-12-29
 
-**Giro DB chiuso il 2026-12-29: applicato su dbdev e sullo scratch (`ci_apply` compreso), verifica critica fatta, pgTAP verdi dal runner di Tid, doc auto-generata rigenerata, committato. R-1 ha la risposta del team BE/FE (§5-quinquies): due tabelle candidate, e Tid ha deciso Q-3. Riparte: la sessione DB, col lucchetto sulle due colonne (R-2).**
+**Riparte: nessuno.** I due giri DB (P-1 … P-7, §5-quater; R-2, §5-sexies) sono applicati su dbdev e sullo scratch, i pgTAP
+sono verdi dal runner di Tid e la doc auto-generata è rigenerata. Al backend non resta niente da fare.
+Il tema vicino del §5-ter, la **modifica** dal pannello che si perde al migrate, è una voce del
+[registro dei residui](../../work-in-progress/registro-residui-aperti.md).
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -19,14 +22,15 @@
 | 5 | ✅ Tid | Apply e `ci_apply` (14:42), verifica critica, pgTAP verdi, doc auto-generata; commit della sessione DB su sua richiesta (2026-12-29) | §5-quater | 4 |
 | 6 | ✅ team BE/FE | R-1: il censimento dei codici e degli `id` fissi (2026-12-29) | §5-quinquies | — |
 | 7 | ✅ Tid | Q-3: A, il lucchetto su `template_flussi.codice` e `handler_flussi.handler_key` (2026-12-29) | §5-quinquies | 6 |
-| 8 | **sessione DB** | R-2: il lucchetto sulle due colonne | §5-quinquies | — |
-| 9 | chi chiude | Il brief in `work-done/` | §6 | 8 |
+| 8 | ✅ sessione DB | R-2: il lucchetto sulle due colonne, scritto e provato in `ROLLBACK` sullo scratch (2026-12-29) | §5-sexies | — |
+| 9 | ✅ Tid | Apply di R-2 su dbdev e scratch (16:13 e 16:14), pgTAP verdi, doc auto-generata rigenerata (2026-12-29) | §5-sexies | 8 |
+| 10 | ✅ sessione DB | Il brief in `work-done/` (2026-12-29) | §6 | 9 |
 
-**Decisioni aperte di Tid:** nessuna. **Da committare:** questo brief, con la risposta a R-1 e la decisione Q-3.
+**Decisioni aperte di Tid:** nessuna. **Da committare:** niente.
 
 **I numeri dei changeSet** (Tid, 2026-12-29): questa sessione usa i `20261228-nn`, l'altra sessione DB i `20261229-nn`.
 `scripts/prossimo_changeset.py` propone la data più recente, quindi qui il numero si legge a mano: l'ultimo usato è
-`20261228-19`.
+`20261228-20`.
 
 ---
 
@@ -81,7 +85,7 @@ lucchetto trasforma il danno in un aggiornamento fermo; nelle 16 niente lo ferma
 | Un intervallo di numeri scelto a mano | `config.profili_accesso` («id range dedicato 9001-9003», pagina `manual/`); gli id 9001 … 9015 di sei CSV | Il precedente della strada A, al rovescio e tabella per tabella: lì è il programma che si mette in alto |
 
 Nessun brief e nessuna guida trattano il caso per le tabelle non iscritte al primo impianto. La guida
-[configurazione-iniziale-e-aggiornamenti](../../guide/configurazione-iniziale-e-aggiornamenti.md) §1 dice che le regole
+[configurazione-iniziale-e-aggiornamenti](../../../guide/configurazione-iniziale-e-aggiornamenti.md) §1 dice che le regole
 del programma «l'azienda non le modifica», e non nomina la riga che l'azienda **aggiunge** a una di quelle tabelle.
 
 ## 4. Le decisioni
@@ -386,7 +390,7 @@ Il lucchetto riguarda il **cambio di codice**, non il difetto del §1: quello è
 
 ### La richiesta alla sessione DB
 
-- [ ] **R-2.** Iscrivere `pratiche.template_flussi.codice` e `pratiche.handler_flussi.handler_key` in
+- [x] **R-2.** ✅ 2026-12-29, applicato (§5-sexies). Iscrivere `pratiche.template_flussi.codice` e `pratiche.handler_flussi.handler_key` in
   `dbops.automation_lock_columns`, da cui l'automazione LOCK_COLUMNS genera i trigger. Il codice d'errore e il suo
   messaggio li sceglie la sessione DB. Da provare col pgTAP: il cambio rifiutato su un preset e su una bozza; una
   modifica che non cambia il codice accettata (il backend, in modifica di uno step, può rimandare il codice uguale).
@@ -397,13 +401,47 @@ due tabelle, uso-di-obsoleto la prima. Cercate per parola, non rilette per inter
 Q-3: gestione-pratiche-configurazione, tabella degli step commerciali, dà ancora `APPROVAZIONE_CLIENTE` collegato
 all'handler `vendita.accetta_preventivo`, che il backend ha ritirato.
 
+## 5-sexies. Il giro di R-2 (sessione DB, 2026-12-29)
+
+- **Il registro**: due righe in `80_data/sql/dbops/automation_lock_columns.csv`, `pratiche.template_flussi.codice` e
+  `pratiche.handler_flussi.handler_key`.
+- **Il codice d'errore** è `E_CODICE_NON_MODIFICABILE`, che c'è già: «Impossibile modificare il valore interno della
+  colonna …». Nessun codice nuovo, quindi **il backend non rigenera le policy d'errore**.
+- **Il changeSet** `90_end/20261228-20`: chiama il runner sullo schema `pratiche`, perché il lucchetto nasca all'apply e
+  non al giro serale.
+- **Su un'edizione emessa** la frase resta quella di prima (`E_TEMPLATE_DEFINIZIONE_CONGELATA`): il guard dell'edizione
+  scatta prima del lucchetto.
+- **Il ritiro di un handler resta possibile**: si spegne (`attivo`), la chiave non si tocca.
+- **Il form**: le due colonne compaiono in `dbops.vw_non_editable_fields` appena il lucchetto è vivo.
+- **Il pgTAP** `pratiche/test-codice-step-e-chiave-handler-fermi-v1`, dieci asserzioni: preset, bozza, edizione
+  pubblicata, handler; il codice rimandato uguale, o in minuscolo, passa.
+
+**La prova prima dell'apply** (scratch, in `ROLLBACK`, da proprietario): il test nuovo è 5 su 10 senza il giro e 10 su 10 con il giro;
+nessuna regressione su 52 dei 53 pgTAP che nominano le due tabelle o provano i lucchetti. Il cinquantatreesimo,
+`pratiche/test-workflow-definizioni-fase0`, non si poteva provare così: scrive prima di aprire la transazione e lo strumento lo
+rifiuta. Sulle due tabelle fa solo `INSERT`, che il lucchetto non tocca.
+
+**Dopo l'apply** (2026-12-29): `20261228-20` registrato e i due lucchetti vivi su dbdev e sullo scratch, letti dal
+catalogo; pgTAP verdi dal runner di Tid; le pagine auto-generate delle due tabelle portano il trigger.
+
+**Garanzie ritirate:** nessuna, il giro ne aggiunge una.
+
+**Guide verificate** per R-2 (`scripts/guide_coinvolte.py`):
+
+| Guida | Esito |
+| --- | --- |
+| gestione-pratiche-configurazione | **Guida indietro.** ✅ Aggiornata: il §4 descriveva la catena dei tipi ritirati (`CONFERMA`, `vendita.accetta_preventivo`, `vendita.push_preventivo`), ora quella del tipo `PREVENTIVI`; il §2 dice che il `codice` non si cambia |
+| gestione-pratiche | **Guida indietro.** ✅ Aggiornata: la `handler_key` non si cambia, un handler si ritira spegnendolo |
+| automazione-db, linee guida trigger | Coerenti: il lucchetto si dichiara nel registro e lo monta il runner |
+| uso-di-obsoleto, presidi-e-registri-del-debito, distinta-dei-kit, unita-di-misura, note di magazzino | Restituite perché nominano `template_flussi` o il registro dei lucchetti. ⚠️ Cercate per parola, non rilette per intero: nessuna parla di queste due colonne |
+
 ## 6. Vicini, guide, garanzie
 
 **Brief vicini verificati (2026-12-29):**
-[brief-db-be-fe-tipi-di-listino-per-utility](brief-db-be-fe-tipi-di-listino-per-utility.md), da cui questo nasce: tratta
+[brief-db-be-fe-tipi-di-listino-per-utility](../../work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md), da cui questo nasce: tratta
 `config.utilities` (una delle 44) e la matrice dei tipi di listino, e rimanda qui. Nessun altro brief aperto parla del
 seed cercato per `id`. Chiuso, e da rileggere prima di scrivere:
-[brief-db-seed-primo-impianto-non-si-riscrive](../work-done/2026/brief-db-seed-primo-impianto-non-si-riscrive.md).
+[brief-db-seed-primo-impianto-non-si-riscrive](brief-db-seed-primo-impianto-non-si-riscrive.md).
 
 **Guide verificate** (`scripts/guide_coinvolte.py`, 2026-12-29):
 
