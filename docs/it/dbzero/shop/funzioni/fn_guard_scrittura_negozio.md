@@ -21,14 +21,14 @@ DECLARE
     v_utente integer := script.fn_utente_di_sessione(p_chi);
 BEGIN
     -- Scopo: chi scrive la vetrina del negozio ha il livello di
-    --   scrittura sull'area delle vendite. Rende l'utente.
-    PERFORM script.fn_guard_livello_area(v_utente, 'vendite', 'TUTTO'::config.livello_accesso);
+    --   scrittura sull'area del negozio. Rende l'utente.
+    PERFORM script.fn_guard_livello_area(v_utente, 'shop', 'TUTTO'::config.livello_accesso);
     RETURN v_utente;
 END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_guard_scrittura_negozio(p_chi text)
-IS 'Guard di prima riga dei verbi con cui un operatore scrive il negozio (articoli in vendita, categorie, ripartenza della conferma per mail): il livello di scrittura (TUTTO) sull''area funzionale vendite, con script.fn_guard_livello_area; altrimenti E_PERMESSO_NEGATO. Rende l''utente della sessione. Sede unica dell''area a cui il negozio risponde. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+IS 'Guard di prima riga dei verbi con cui un operatore scrive il negozio (articoli in vendita, categorie, ripartenza della conferma per mail): il livello di scrittura (TUTTO) sull''area funzionale del negozio (shop), con script.fn_guard_livello_area; altrimenti E_PERMESSO_NEGATO. Rende l''utente della sessione. Sede unica dell''area a cui il negozio risponde. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
 ```
 
 </div>

@@ -24,7 +24,7 @@ DECLARE
 BEGIN
     -- Scopo: l'operatore da' il prezzo chiesto dal cliente, per la
     --   quantita' e l'unita' della riga, con la sua scadenza.
-    PERFORM script.fn_guard_azione(v_utente, 'prezzo_override_manuale');
+    PERFORM script.fn_guard_azione(v_utente, 'rispondi_prezzo_negozio');
     PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
     PERFORM script.fn_raise_primo_motivo_se_presente(
         'shop', c_chi,
@@ -65,7 +65,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rispondi(p_riga_id bigint, p_prezzo numeric, p_valido_fino date)
-IS 'Verbo dell''operatore sul negozio: risponde a una richiesta di prezzo. p_prezzo e'' il prezzo senza IVA di una unita'' della riga, per la quantita'' e l''unita'' che la riga ha, che sono ferme; p_valido_fino e'' l''ultimo giorno in cui vale. La riga passa a RISPOSTA, col suo autore, e l''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione prezzo_override_manuale (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_PREZZO_RISPOSTA_NON_VALIDO (vuoto o non maggiore di zero); E_SHOP_SCADENZA_NON_VALIDA (vuota o gia'' passata alla data operativa). SECURITY DEFINER.';
+IS 'Verbo dell''operatore sul negozio: risponde a una richiesta di prezzo. p_prezzo e'' il prezzo senza IVA di una unita'' della riga, per la quantita'' e l''unita'' che la riga ha, che sono ferme; p_valido_fino e'' l''ultimo giorno in cui vale. La riga passa a RISPOSTA, col suo autore, e l''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione rispondi_prezzo_negozio (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_PREZZO_RISPOSTA_NON_VALIDO (vuoto o non maggiore di zero); E_SHOP_SCADENZA_NON_VALIDA (vuota o gia'' passata alla data operativa). SECURITY DEFINER.';
 ```
 
 </div>

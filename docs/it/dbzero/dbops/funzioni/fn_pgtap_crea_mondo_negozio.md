@@ -18,7 +18,8 @@ AS $function$
 -- Scopo: dare a una fixture pgTAP un negozio dell'area clienti gia' aperto, da
 --   un'azienda nuova fino alla veste del cliente:
 --     - un'azienda col suo operatore (una persona), col livello di scrittura
---       sull'area vendite, cioe' quello che i verbi del negozio chiedono;
+--       sull'area shop, cioe' quello che i verbi del negozio chiedono, e
+--       sulle vendite, per gli ordini e le bolle;
 --     - un cliente in fornitura, con l'utility dell'azienda aperta al negozio;
 --     - un listino attivo dell'utility, legato alla categoria del cliente con
 --       uno sconto del 5 per cento;
@@ -48,6 +49,7 @@ BEGIN
     SELECT * INTO v_ef FROM dbops.fn_pgtap_crea_emittente_operatore(p_persona => true);
     PERFORM script.fn_pgtap_set_contesto_operatore(v_ef.auth_user_id);
     PERFORM dbops.fn_pgtap_concedi_livello_area(v_ef.auth_user_id, 'vendite', 'TUTTO'::config.livello_accesso);
+    PERFORM dbops.fn_pgtap_concedi_livello_area(v_ef.auth_user_id, 'shop', 'TUTTO'::config.livello_accesso);
 
     SELECT * INTO v_cli FROM dbops.fn_pgtap_crea_cliente(p_etichetta, NULL, v_ef.soggetto_ruolo_id);
     SELECT * INTO v_lis FROM dbops.fn_pgtap_crea_listino(v_cli.utility_id, p_etichetta, v_oggi, NULL, true);
@@ -108,7 +110,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION dbops.fn_pgtap_crea_mondo_negozio(p_etichetta text)
-IS 'Fixture pgTAP: un negozio dell''area clienti gia'' aperto. Compone i builder che ci sono (dbops.fn_pgtap_crea_emittente_operatore con una persona, fn_pgtap_crea_cliente, fn_pgtap_crea_listino, fn_pgtap_crea_articolo, fn_pgtap_crea_veste_cliente_con_utente) e aggiunge quello che e'' del negozio: l''utility dell''azienda aperta al negozio, il listino legato alla categoria del cliente con uno sconto del 5 per cento, cinque articoli con l''IVA messi in vendita dal verbo shop.fn_vendibile_scrivi (S a 100, T a 100 come S, Z a zero, F fuori dal listino, K kit di due S coi componenti a 15), una veste CLIENTE accesa col suo utente. L''operatore riceve il livello TUTTO sull''area vendite, quello che i verbi del negozio chiedono. Rende gli id di tutto, e lascia la sessione nel contesto dell''operatore: alla veste il test passa con le variabili di sessione app.ruolo_applicativo, app.current_user_id e app.current_identita_id. Uso: CREATE TEMP TABLE t_mondo AS SELECT * FROM dbops.fn_pgtap_crea_mondo_negozio();';
+IS 'Fixture pgTAP: un negozio dell''area clienti gia'' aperto. Compone i builder che ci sono (dbops.fn_pgtap_crea_emittente_operatore con una persona, fn_pgtap_crea_cliente, fn_pgtap_crea_listino, fn_pgtap_crea_articolo, fn_pgtap_crea_veste_cliente_con_utente) e aggiunge quello che e'' del negozio: l''utility dell''azienda aperta al negozio, il listino legato alla categoria del cliente con uno sconto del 5 per cento, cinque articoli con l''IVA messi in vendita dal verbo shop.fn_vendibile_scrivi (S a 100, T a 100 come S, Z a zero, F fuori dal listino, K kit di due S coi componenti a 15), una veste CLIENTE accesa col suo utente. L''operatore riceve il livello TUTTO sull''area shop, quello che i verbi del negozio chiedono, e sull''area vendite, per gli ordini e le bolle. Rende gli id di tutto, e lascia la sessione nel contesto dell''operatore: alla veste il test passa con le variabili di sessione app.ruolo_applicativo, app.current_user_id e app.current_identita_id. Uso: CREATE TEMP TABLE t_mondo AS SELECT * FROM dbops.fn_pgtap_crea_mondo_negozio();';
 ```
 
 </div>

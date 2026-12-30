@@ -43,7 +43,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION shop.fn_unita_vendita(p_articolo_id uuid, p_data date)
-IS 'Le unita'' in cui un articolo si vende nel negozio a una data: l''unita'' base, sempre e per prima (predefinita), poi le mappature dell''articolo attive, di vendita (catalogo.articoli_uom_operativa.is_sell_uom) e in vigore quel giorno. Per ognuna il fattore verso la base e le regole della quantita'': passo, decimali, solo interi. Un kit si vende nella sola unita'' base: i suoi componenti si contano sulla quantita'' del padre. Il prezzo di ogni unita'' lo da'' shop.fn_prezzo: un''unita'' senza una riga di listino esce senza prezzo. La leggono shop.fn_articolo, shop.fn_catalogo e shop.fn_carrello_metti (E_SHOP_UOM_NON_AMMESSA).';
+IS 'Le unita'' in cui un articolo si vende nel negozio a una data: l''unita'' base, sempre e per prima (predefinita), poi le mappature dell''articolo attive, di vendita (catalogo.articoli_uom_operativa.is_sell_uom) e in vigore quel giorno. Per ognuna il fattore verso la base e le regole della quantita'': passo, decimali, solo interi. Un kit si vende nella sola unita'' base: i suoi componenti si contano sulla quantita'' del padre. Il prezzo di ogni unita'' lo da'' shop.fn_prezzo: un''unita'' senza una riga di listino esce senza prezzo. La leggono shop.fn_articolo, shop.fn_catalogo (il passo), shop.fn_carrello_componi (il passo), shop.fn_carrello_righe_calcolate (il fattore) e shop.fn_carrello_metti (E_SHOP_UOM_NON_AMMESSA).';
 ```
 
 </div>

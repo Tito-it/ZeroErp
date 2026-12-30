@@ -2,11 +2,11 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-30
 
-**Riparte: la sessione DB, dalle richieste R-3 … R-14 (§9).** **R-10 per prima: la conferma del carrello va in 500** quando un prezzo viene da una riga AGGIUNTA del contratto. Poi R-3 e R-7: il team BE/FE ha finito ciò che non le aspettava, e senza non chiude la riga 5. Ciò che è scritto è rivisto (`/verifica`, §14.11) e committato (2026-12-30). Il lato **cliente** è scritto (2026-12-30, §14): dodici rotte e gli
+**Ripartono in parallelo la sessione DB, con le richieste nuove R-10 … R-14 (§9), e il team BE/FE, con §15.4, che chiude la riga 5.** Al DB **R-10 per prima: la conferma del carrello va in 500** quando un prezzo viene da una riga AGGIUNTA del contratto. Al BE/FE il punto 1 del §15.4 per primo: finché manca, due test del backend sono rossi. Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Ciò che è scritto è rivisto (`/verifica`, §14.11) e committato (2026-12-30). Il lato **cliente** è scritto (2026-12-30, §14): dodici rotte e gli
 schermi, dalla scelta della fornitura all'ordine confermato. Sono scritti anche il processo delle mail (§14.4) e la
-pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10). Restano vetrina e categorie e le immagini per il cliente, che aspettano il DB (§14.3). Alla sessione DB: le richieste R-3 … R-14 (§9); **R-3 ferma le immagini per il cliente** e **R-7, l'area «Negozio», ferma vetrina e categorie**.
+pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10). Restano vetrina e categorie e le immagini per il cliente (§14.3): il DB c'è.
 
-Il giro DB 1 è **applicato e committato** (2026-12-30): i 31 changeSet `20261229-07` … `-38` sono su dbdev, i nove pgTAP e i presidi trasversali sono verdi come applicazione, la doc auto-generata è rigenerata. La revisione prima dell'apply ha corretto due difetti, e dopo l'apply un'asserzione del test delle letture (§13.5). Al team BE/FE: il giro BE/FE 1 (§5.2) con le sette richieste in fondo al §13.4; fra queste la richiesta 3, i testi di 12 chiavi dei motivi e di 33 intestazioni di colonna, che tengono rosso `check-i18n-keys` finché non arrivano. In parallelo la sessione DB può partire col giro DB 2 (riga 6), che aspetta da Tid un file vero del gestionale di origine (riga 6-bis). A Tid restano quattro scelte da confermare, nessuna ferma il BE/FE: il prezzo di riga in un'unità diversa dalla base (§13.2, in fondo); P-23, il negozio sotto l'area vendite o con un'area sua (§13.3); P-30, la mail del processo con ambito `OPERATORE`; P-36, «conferma la vendita» ammessa anche al cliente non sospeso (§13.4). Il contratto è scritto campo per campo (2026-12-29,
+Il giro DB 1 è **applicato e committato** (2026-12-30): i 31 changeSet `20261229-07` … `-38` sono su dbdev, i nove pgTAP e i presidi trasversali sono verdi come applicazione, la doc auto-generata è rigenerata. La revisione prima dell'apply ha corretto due difetti, e dopo l'apply un'asserzione del test delle letture (§13.5). Al team BE/FE: il giro BE/FE 1 (§5.2) con le sette richieste in fondo al §13.4; fra queste la richiesta 3, i testi di 12 chiavi dei motivi e di 33 intestazioni di colonna, che tengono rosso `check-i18n-keys` finché non arrivano. In parallelo la sessione DB può partire col giro DB 2 (riga 6), che aspetta da Tid un file vero del gestionale di origine (riga 6-bis). A Tid restano tre scelte da confermare, nessuna ferma il BE/FE: il prezzo di riga in un'unità diversa dalla base (§13.2, in fondo); P-30, la mail del processo con ambito `OPERATORE`; P-36, «conferma la vendita» ammessa anche al cliente non sospeso (§13.4). Il contratto è scritto campo per campo (2026-12-29,
 §4.5): il team BE/FE può scrivere le rotte su quelle forme. Lo precedono la lettura delle guide senza esito (§8, §12),
 le nove domande Q-10 … Q-18 con le tre precisazioni, tutte decise da Tid lo stesso giorno (§12.3), e diciassette
 correzioni al piano (§12.2). Il passo 0 è fatto (§3.2-bis). Tid ha dato il via il 2026-12-29, insieme a D-S1 e
@@ -29,18 +29,20 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 2-quinquies | ✅ Tid | Le nove domande Q-10 … Q-18 e le tre precisazioni, decise (2026-12-29) | §12.3 | — |
 | 3 | ✅ sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo, scritta e provata sullo scratch (2026-12-29). Lo stato, changeSet per changeSet, è al §13 | §3, §4.5, §9, §13 | — |
 | 4 | ✅ Tid e sessione DB | `/verifica-db`, l'apply, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-30) | §3, §13.5 | — |
-| 5 | team BE/FE | Giro BE/FE 1. ✅ Il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6, la revisione (`/verifica`, §14.11) e il commit (2026-12-30). Da fare: vetrina e categorie, dopo R-7, e le immagini per il cliente, dopo R-3 (§14.3) | §5.2, §14 | R-3 e R-7, dalla riga 8 |
+| 5 | team BE/FE | Giro BE/FE 1, e §15.4. ✅ Il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6, la revisione (`/verifica`, §14.11) e il commit (2026-12-30). Da fare: i sei punti del §15.4, con vetrina, categorie e immagini per il cliente (§14.3) | §5.2, §14, §15.4 | — |
 | 6 | sessione DB | Giro DB 2: import, codici esterni, esportazione. Va in parallelo alla riga 5 | §6 | 6-bis, e il via di Tid |
 | 6-bis | Tid | Un file vero del gestionale di origine | §6 | — |
 | 7 | team BE/FE | Giro BE/FE 2: la pagina dell'import e l'esportazione | §6 | 5, 6 |
-| 8 | sessione DB | Il giro di ritorno della vendita: le richieste nate nella riga 5, insieme (R-3 … R-14) | §9 | — |
+| 8 | ✅ sessione DB | Il giro di ritorno della vendita: R-3 … R-9, scritte e provate sullo scratch (2026-12-30) | §9, §15 | — |
+| 8-ter | ✅ Tid e sessione DB | `/verifica-db`, l'apply, i pgTAP verdi, la doc rigenerata, il commit (2026-12-30) | §15.3, §15.5 | — |
+| 8-quater | sessione DB | Il secondo giro di ritorno della vendita: R-10 … R-14, nate dalle prove di Tid (2026-12-30) | §9, §14.12 | — |
 | 8-bis | sessione DB | Il giro di ritorno dell'import: le richieste nate nella riga 7, insieme | §9 | 7 |
-| 9 | Tid | Il collaudo a video della vendita, su telefono vero | §8 | 8 |
+| 9 | Tid | Il collaudo a video della vendita, su telefono vero | §8 | 5, 8-quater |
 | 9-bis | Tid | Il collaudo a video dell'import e dell'esportazione | §8 | 8-bis |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9, 9-bis |
 
 **Decisioni aperte di Tid:** tre scelte da confermare (unità non base, P-30, P-36). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine.
-**Da committare:** il profilo e la barra in alto (§14.12), l'etichetta «Aggiunta da contratto» sui badge del prezzo, questo brief e quello dell'interfaccia. Il giro BE/FE 1 scritto fin qui è committato con la revisione (2026-12-30, §14).
+**Da committare:** niente.
 
 > **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-30
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
@@ -747,13 +749,13 @@ dell'import alla riga 8-bis. R-1 e R-2 sono nate prima del giro DB 1, ed entrano
 | --- | --- | --- | --- |
 | R-1 | **Il §4.1 non ha le letture di «I miei ordini»**. Servono l'elenco paginato, dal più recente, su tutti i clienti del soggetto, cessati compresi (Q-2): numero, data, stato, cliente, totale con IVA. E il dettaglio: righe, consegna, riepilogo IVA. `fn_clienti_negozio` non basta a dare i clienti, perché i cessati non li rende. Ci sono anche gli ordini scritti da un operatore, mai le bozze (D-S2) | Disegno, 2026-12-29 | ✅ chiusa (2026-12-29): `shop.fn_ordini` e `shop.fn_ordine`, changeSet `20_code/shop/20261229-26`, nella forma del §4.5 |
 | R-2 | `fn_carrello`: ogni riga rende anche quando il prezzo è stato chiesto e quando scade la risposta. Le colonne sono al §3.3, il §4.1 non le nomina | Disegno, 2026-12-29 | ✅ chiusa (2026-12-29): `fn_carrello` rende `prezzo_chiesto_at`, `risposta_valida_fino` e `rifiuto_motivo` su ogni riga (§4.5) |
-| R-3 | ⛔ **Il file dell'immagine per il cliente.** `fn_articolo`, `fn_catalogo` e `fn_carrello` rendono `immagine_id`, ma nella sessione del cliente niente dà la chiave del file: `catalogo.articoli_immagini` ha la sola policy dell'operatore (P-9). Serve una funzione, per esempio `shop.fn_immagine(p_cliente_id, p_immagine_id)`, che renda `storage_key`, `mime_type` e `sha256` se l'articolo è in vista per quel cliente, e «non trovata» altrimenti. ⛔ Non `fn_articolo` dentro la rotta: calcolerebbe i prezzi a ogni miniatura | Rotte del cliente, 2026-12-30 | aperta |
-| R-4 | `fn_carrello` (riga) e `fn_catalogo`: il `passo` dell'unità, che oggi rende la sola `fn_articolo`. Senza, il «+» del catalogo e del carrello si muove di uno, e su un'unità a passo diverso il cliente legge `E_QTA_OPER_STEP_INVALIDO` | Schermi del cliente, 2026-12-30 | aperta |
-| R-5 | `fn_carrello` (riga): l'importo **con** l'IVA, accanto a `importo`. Al privato si mostra il solo prezzo unitario, perché l'importo senza IVA accanto a un prezzo con l'IVA non torna, e il frontend non calcola | Schermi del cliente, 2026-12-30 | aperta |
-| R-6 | La `tolleranza_minuti` di `invia_conferme_negozio` in `dbops.processi` (G-3): la sveglia adesso c'è, ogni 2 minuti, con un tetto di 8. Proposta: 10, come `draina_coda_stampa` | Processo delle mail, 2026-12-30 | aperta |
-| R-7 | **L'area funzionale «Negozio»** (Tid, 2026-12-30, chiude P-23). (1) La riga in `config.aree_funzionali`: codice e `schema_db` `shop`, descrizione «Negozio». (2) `shop.fn_guard_scrittura_negozio` chiede `TUTTO` sull'area `shop` invece che su `vendite`; con lei `dbops.fn_pgtap_crea_mondo_negozio`, che oggi concede `vendite`, i pgTAP, i `COMMENT` e la guida del negozio (§3.1, §10). (3) Il livello di partenza dei profili che ci sono: lo stesso che hanno sulle vendite, così nessuno perde niente; poi Tid restringe. (4) Da censire: ogni altro punto che lega lo schema `shop` all'area `vendite` (`script.fn_area_di_oggetto`). Restano com'erano le azioni: `prezzo_override_manuale` per le richieste di prezzo, `emetti_ordine` per la conferma della vendita. ⚠️ **Cambia per primo il DB**: finché l'area non c'è, le rotte del BE restano sotto `vendite` | Decisione di Tid, 2026-12-30 | aperta |
-| R-8 | **«Conferma la vendita» si spegne dove non sblocca niente** (Tid, 2026-12-30, su P-36). `vendite.fn_check_ordine_vendita_confermabile`: un motivo per l'ordine **annullato**. `vendite.fn_check_ddt_vendita_confermabile`: un motivo per la bolla che **non è più in bozza** (già emessa, o annullata), perché il freno agisce all'emissione. Gli stati dal vocabolario, non per codice scritto. I verbi e le due viste di azione li prendono da sé, perché leggono le stesse funzioni. Servono: i codici d'errore a catalogo, le chiavi `vendite.ordini.azione_reason.*` e `vendite.ddt.azione_reason.*`, i casi nel pgTAP `shop/test-negozio-freno-bolla-v1`, i `COMMENT` dei due verbi e la guida Gestione ordini §9.2, che oggi dicono «in qualunque stato». Il BE/FE, dopo: policy d'errore e ripiego, i testi delle chiavi; il pulsante si spegne senza altro codice | Pulsanti su ordine e bolla, 2026-12-30 | aperta |
-| R-9 | **Le mail del negozio: un contatto senza email non vince su uno che ce l'ha** (Tid, 2026-12-30). Oggi `shop.fn_invio_lavoro` chiede il predefinito a `script.fn_get_contatto_default` e scarta l'email vuota **dopo** la scelta: se il predefinito dell'istanza non ha email, `destinatario` è vuoto e la mail non parte, anche quando il ruolo o il soggetto hanno un predefinito con l'email. Serve: fra i **predefiniti** dei tre contesti, nell'ordine di sempre (istanza, ruolo, soggetto), il primo **con un'email**. Un contatto non predefinito non si sceglie. Nessun predefinito con l'email: `destinatario` resta vuoto, come oggi (F-8). ⚠️ Un filtro sull'uscita non basta: `script.fn_get_contatti` rende un contatto per tipo, e quello dell'istanza senza email ha già tolto di mezzo quello del soggetto dello stesso tipo. ⛔ `fn_get_contatti` e `fn_get_contatto_default` non cambiano per gli altri lettori: per l'**invito al portale** Tid ha deciso il contrario (2026-11-26: il predefinito più specifico senza email non ripiega), perché lì un operatore vede il campo vuoto e scrive l'indirizzo; qui la mail parte da sola e nessuno lo vede. Dove mettere la regola lo sceglie il DB. Servono: i casi nel pgTAP `shop/test-negozio-invio-mail-v1` (istanza senza email e soggetto con, stesso tipo e tipo diverso; nessuno con l'email; un non predefinito con l'email), il `COMMENT` e la guida Gestione dei contatti, dove dice quale lettura usare per una comunicazione. Il BE/FE non cambia: legge `destinatario` | Prova dell'app, 2026-12-30 | aperta |
+| R-3 | ⛔ **Il file dell'immagine per il cliente.** `fn_articolo`, `fn_catalogo` e `fn_carrello` rendono `immagine_id`, ma nella sessione del cliente niente dà la chiave del file: `catalogo.articoli_immagini` ha la sola policy dell'operatore (P-9). Serve una funzione, per esempio `shop.fn_immagine(p_cliente_id, p_immagine_id)`, che renda `storage_key`, `mime_type` e `sha256` se l'articolo è in vista per quel cliente, e «non trovata» altrimenti. ⛔ Non `fn_articolo` dentro la rotta: calcolerebbe i prezzi a ogni miniatura | Rotte del cliente, 2026-12-30 | ✅ applicata (2026-12-30, §15): `20261230-03` |
+| R-4 | `fn_carrello` (riga) e `fn_catalogo`: il `passo` dell'unità, che oggi rende la sola `fn_articolo`. Senza, il «+» del catalogo e del carrello si muove di uno, e su un'unità a passo diverso il cliente legge `E_QTA_OPER_STEP_INVALIDO` | Schermi del cliente, 2026-12-30 | ✅ applicata (2026-12-30, §15): `20261230-04` |
+| R-5 | `fn_carrello` (riga): l'importo **con** l'IVA, accanto a `importo`. Al privato si mostra il solo prezzo unitario, perché l'importo senza IVA accanto a un prezzo con l'IVA non torna, e il frontend non calcola | Schermi del cliente, 2026-12-30 | ✅ applicata (2026-12-30, §15): `20261230-04` |
+| R-6 | La `tolleranza_minuti` di `invia_conferme_negozio` in `dbops.processi` (G-3): la sveglia adesso c'è, ogni 2 minuti, con un tetto di 8. Proposta: 10, come `draina_coda_stampa` | Processo delle mail, 2026-12-30 | ✅ applicata (2026-12-30, §15): `dbops/processi.csv`, tolleranza 10 |
+| R-7 | **L'area funzionale «Negozio»** (Tid, 2026-12-30, chiude P-23). (1) La riga in `config.aree_funzionali`: codice e `schema_db` `shop`, descrizione «Negozio». (2) `shop.fn_guard_scrittura_negozio` chiede `TUTTO` sull'area `shop` invece che su `vendite`; con lei `dbops.fn_pgtap_crea_mondo_negozio`, che oggi concede `vendite`, i pgTAP, i `COMMENT` e la guida del negozio (§3.1, §10). (3) Il livello di partenza dei profili che ci sono: lo stesso che hanno sulle vendite, così nessuno perde niente; poi Tid restringe. (4) Da censire: ogni altro punto che lega lo schema `shop` all'area `vendite` (`script.fn_area_di_oggetto`). Restano com'erano le azioni: `prezzo_override_manuale` per le richieste di prezzo, `emetti_ordine` per la conferma della vendita. ⚠️ **Cambia per primo il DB**: finché l'area non c'è, le rotte del BE restano sotto `vendite` | Decisione di Tid, 2026-12-30 | ✅ applicata (2026-12-30, §15): `20261230-01`, `-02`, `-07`, e i CSV |
+| R-8 | **«Conferma la vendita» si spegne dove non sblocca niente** (Tid, 2026-12-30, su P-36). `vendite.fn_check_ordine_vendita_confermabile`: un motivo per l'ordine **annullato**. `vendite.fn_check_ddt_vendita_confermabile`: un motivo per la bolla che **non è più in bozza** (già emessa, o annullata), perché il freno agisce all'emissione. Gli stati dal vocabolario, non per codice scritto. I verbi e le due viste di azione li prendono da sé, perché leggono le stesse funzioni. Servono: i codici d'errore a catalogo, le chiavi `vendite.ordini.azione_reason.*` e `vendite.ddt.azione_reason.*`, i casi nel pgTAP `shop/test-negozio-freno-bolla-v1`, i `COMMENT` dei due verbi e la guida Gestione ordini §9.2, che oggi dicono «in qualunque stato». Il BE/FE, dopo: policy d'errore e ripiego, i testi delle chiavi; il pulsante si spegne senza altro codice | Pulsanti su ordine e bolla, 2026-12-30 | ✅ applicata (2026-12-30, §15): `20261230-05` |
+| R-9 | **Le mail del negozio: un contatto senza email non vince su uno che ce l'ha** (Tid, 2026-12-30). Oggi `shop.fn_invio_lavoro` chiede il predefinito a `script.fn_get_contatto_default` e scarta l'email vuota **dopo** la scelta: se il predefinito dell'istanza non ha email, `destinatario` è vuoto e la mail non parte, anche quando il ruolo o il soggetto hanno un predefinito con l'email. Serve: fra i **predefiniti** dei tre contesti, nell'ordine di sempre (istanza, ruolo, soggetto), il primo **con un'email**. Un contatto non predefinito non si sceglie. Nessun predefinito con l'email: `destinatario` resta vuoto, come oggi (F-8). ⚠️ Un filtro sull'uscita non basta: `script.fn_get_contatti` rende un contatto per tipo, e quello dell'istanza senza email ha già tolto di mezzo quello del soggetto dello stesso tipo. ⛔ `fn_get_contatti` e `fn_get_contatto_default` non cambiano per gli altri lettori: per l'**invito al portale** Tid ha deciso il contrario (2026-11-26: il predefinito più specifico senza email non ripiega), perché lì un operatore vede il campo vuoto e scrive l'indirizzo; qui la mail parte da sola e nessuno lo vede. Dove mettere la regola lo sceglie il DB. Servono: i casi nel pgTAP `shop/test-negozio-invio-mail-v1` (istanza senza email e soggetto con, stesso tipo e tipo diverso; nessuno con l'email; un non predefinito con l'email), il `COMMENT` e la guida Gestione dei contatti, dove dice quale lettura usare per una comunicazione. Il BE/FE non cambia: legge `destinatario` | Prova dell'app, 2026-12-30 | ✅ applicata (2026-12-30, §15): `20261230-06` |
 | R-10 | ⛔ **La conferma del carrello va in 500 se il prezzo viene da una riga AGGIUNTA del contratto.** `vendite.fn_resolve_prezzo_listino_v2_esito` rende l'origine `CONTRATTO_AGGIUNTA`, ma `vendite.fn_origine_prezzo_ammessa` non la elenca: la `INSERT` di `shop.fn_carrello_conferma` viola `chk_ordini_righe_provenienza_prezzo`. **Il difetto non è del solo negozio**: lo stesso elenco lo leggono i `CHECK` di righe e componenti di preventivi, ordini, contratti, DDT e offerte (eccezioni), di `vendite.commesse_attivita` e di `vendite.attivita_fatturabili`, e la funzione `vendite.fn_upsert_commessa_attivita` (catalogo di dbdev, 2026-12-30). È esposta ogni riga che copia l'origine dal risolutore; provato è il solo carrello. Serve: `CONTRATTO_AGGIUNTA` nell'elenco unico, col suo `COMMENT`; il pgTAP `vendite/test-provenienza-prezzo-riga-documento-v1`, che fissa l'elenco; un caso di conferma del carrello con un articolo in AGGIUNTA, uno su una riga d'ordine scritta dall'operatore e uno sul push in commessa; l'elenco delle origini nella guida Gestione listini. ⛔ Non si traduce in `CONTRATTO_OVERRIDE` né in `MANUALE`: la riga perderebbe da dove viene il prezzo | Prova di Tid dal carrello, 2026-12-30 | aperta |
 | R-11 | **La consegna abituale e la fatturazione di ogni fornitura, nel profilo del cliente** (Tid, 2026-12-30). (1) Una lettura per la veste `CLIENTE`: per ogni fornitura del suo perimetro, anche a negozio chiuso, utility, indirizzo di fornitura, **consegna abituale** e **fatturazione**, risolte come sull'ordine (`script.fn_resolve_indirizzo_slot`, `ORDINE_VENDITA`, `CON` e `FATT`), col testo già composto. (2) Un verbo: il cliente **cambia la consegna abituale** scegliendo fra `shop.fn_indirizzi_consegna_candidati`; non scrive indirizzi nuovi (D-N16 resta). La fatturazione è in sola lettura: la cambia un operatore. (3) Il carrello nuovo nasce con la consegna abituale **già scelta**, e il cliente la può cambiare per quell'ordine. La scelta si tiene in **un riferimento sulla fornitura** all'indirizzo scelto, non riscrivendo il tipo `CON` (Q-19, Tid 2026-12-30, §14.12) | Pagina del profilo, 2026-12-30 | aperta |
 | R-12 | **La colonna «Canale» nella vista standard della lista ordini** (Tid, 2026-12-30): si vede a colpo d'occhio quali ordini ha scritto il cliente. La colonna c'è (`ui.lista_colonna` 116, `canale_origine`, lista 7 `vendite.ordini`), ma il preset di sistema 7 non la porta: serve la sua riga in `ui.lista_preset_colonna`, visibile, subito dopo «Stato» (112, ordine 90). Dal CSV di `80_data`, non con un `UPDATE`. Il filtro per canale e il segno nel dettaglio sono già fatti lato BE/FE | Lista ordini, 2026-12-30 | aperta |
@@ -1368,9 +1370,6 @@ passano ancora: lì un numero oltre la colonna resta un 500.
 coerenti sui punti che il giro tocca. Le altre che lo script restituisce entrano per i codici d'errore e gli oggetti che il
 giro legge soltanto: non aperte.
 
----
-{% include-markdown "signature-core.md" %}
-
 ### 14.12 Il profilo e la barra in alto — 2026-12-30
 
 Decisioni di Tid, guardando le pagine:
@@ -1408,3 +1407,89 @@ coerenti con ciò che è costruito; si aggiornano con R-11. Dalla revisione (`/v
 **indietro** (§2.4 e §11 non dicevano del segno «Negozio» né del filtro per canale), aggiornata; Soggetti e ruoli
 anagrafici («L'immagine del soggetto»: il cliente vede la propria e il logo dell'azienda da cui entra) è **coerente** con
 le due rotte `portale/azienda/`.
+
+## 15. Il giro di ritorno della vendita (DB) — 2026-12-30
+
+### 15.1 Che cosa è scritto
+
+| File | Richiesta | Che cosa fa |
+| --- | --- | --- |
+| `20_code/shop/20261230-01` | R-7 | il guard di scrittura chiede l'area `shop`; rispondere, rifiutare e far ripartire l'avviso chiedono l'azione `rispondi_prezzo_negozio` |
+| `20_code/dbops/20261230-02` | R-7 | la fixture del negozio dà all'operatore `TUTTO` su `shop`, e gli lascia le vendite |
+| `20_code/shop/20261230-03` | R-3 | `shop.fn_immagine(p_cliente_id, p_immagine_id)` |
+| `20_code/shop/20261230-04` | R-4, R-5 | `passo` in `fn_catalogo` e su ogni riga di `fn_carrello`; `importo_con_iva` sulla riga |
+| `20_code/vendite/20261230-05` | R-8 | i motivi `ORDINE_ANNULLATO` e `DDT_NON_IN_BOZZA` |
+| `20_code/shop/20261230-06` | R-9 | il destinatario: il primo predefinito con un'email |
+| `80_data/changelog/20261230-07` | R-7 | la copia una tantum dei permessi |
+
+Nei CSV: l'area 15 (`shop`, «Negozio»), l'azione 50 (`rispondi_prezzo_negozio`), i codici `E_ORDINE_VENDITA_ORDINE_ANNULLATO` e
+`E_DDT_VENDITA_NON_IN_BOZZA` coi messaggi 1829 e 1830, la tolleranza di `invia_conferme_negozio`.
+
+### 15.2 Le tre decisioni su R-7 (Tid, 2026-12-30)
+
+| Punto | Decisione |
+| --- | --- |
+| Le richieste di prezzo | **un'azione dell'area Negozio**, `rispondi_prezzo_negozio`. R-7 lasciava `prezzo_override_manuale`, che ha il tetto sull'area vendite: chi ha il solo negozio avrebbe visto la pagina senza poter rispondere |
+| Le eccezioni dei singoli utenti | si **copiano** come i profili, con la loro validità |
+| Il profilo del portale | **non** prende l'area: il cliente passa dalle funzioni `shop.fn_*` |
+
+La copia vale una volta: da lì i permessi del negozio e delle vendite vivono separati. Un profilo spento non si copia.
+
+**Il censimento di R-7 (4):** nessun'altra funzione lega lo schema `shop` all'area `vendite`. `script.fn_area_di_oggetto` rende l'`app_label`, e
+`config.area_model_overrides` non ha voci del negozio.
+
+### 15.3 Le prove, e che cosa resta
+
+Sullo scratch, da proprietario, in transazione annullata, coi CSV simulati:
+
+- `shop/test-negozio-area-propria-v1` (7) e `shop/test-negozio-immagine-passo-importo-v1` (11), nuovi: verdi;
+- `test-negozio-freno-bolla-v1`, casi 20-22, e `test-negozio-invio-mail-v1`, casi 31-35: verdi, provati **senza il tratto in cui il cliente
+  conferma l'ordine**, che da proprietario si ferma anche nella versione di prima. Senza le modifiche i casi 20-22, 32 e 33 sono rossi;
+- la copia dei permessi, su profili e utenti costruiti: cinque controlli verdi, e lanciata due volte non cambia niente;
+- andata e ritorno: corpi, commenti e privilegi tornano identici;
+- una sessantina di pgTAP vicini: nessun rosso nuovo; i guardrail statici verdi.
+
+**Dopo l'apply (Tid, 2026-12-30):** i changeSet e i CSV sono sul database, i pgTAP sono verdi, la doc auto-generata è rigenerata. Resta il database costruito
+da zero, che lo prova la CI.
+
+### 15.4 Richiesta al team BE/FE
+
+⚠️ **Due test del backend diventano rossi col DB nuovo**, finché non si fa il punto 1: `test_negozio_richieste_prezzo_db` e
+`test_negozio_invio_db` concedono `prezzo_override_manuale`, e i verbi ora chiedono l'altra azione. Le due metà vanno unite vicine.
+Nell'applicazione non si ferma nessuno: chi aveva la vecchia azione ha anche la nuova.
+
+1. **Richieste di prezzo**: azione `rispondi_prezzo_negozio` e area `shop`.
+   - Backend: `apps/vendite/api/views_negozio_richieste_prezzo.py` (le quattro rotte: `area_funzionale`, e `post_permission` con una
+     costante sua). ⛔ `AZIONE_OVERRIDE_PREZZO` non cambia valore: la usa anche il gate dei prezzi dei documenti
+     (`_pricing_gate_helpers.py`).
+   - Test: `apps/vendite/tests/db/test_negozio_richieste_prezzo_db.py`, `apps/portale/tests/db/test_negozio_invio_db.py`.
+   - Frontend: `vendite/views/NegozioRichiestePrezzoView.vue`, che legge `PRICING_ACTIONS.OVERRIDE` (`vendite/constants.js`: serve
+     una voce nuova, quella resta per i documenti); il suo spec; `router/index.js` (`meta.domain`) e `core/navigation.js`.
+   - «Fai ripartire la conferma per mail»: `ApiOrdineRipartiConfermaMail` in `apps/vendite/api/views_ordini.py`. Il verbo chiede
+     `TUTTO` su `shop`; il commento e l'area della view dicono ancora vendite.
+   - Doc: `docs/it/backend/vendite/manual/api_negozio_operatore.md` (contesto e tabella delle rotte) e `api_ordini.md` («Fai ripartire»).
+2. **Vetrina e categorie**, sotto l'area `shop`. Con le pagine torna verde `test_ricerca_full_seed`.
+3. **L'immagine per il cliente:** `SELECT storage_key, mime_type, sha256 FROM shop.fn_immagine(cliente, immagine)`. Un'immagine che non c'è, o di un
+   articolo che il cliente non vede: `E_ARTICOLO_IMMAGINE_NON_TROVATA`, già a catalogo.
+4. **`passo`** è l'ultima colonna di `fn_catalogo` e una chiave della riga del carrello; può essere vuoto. **`importo_con_iva`** è sulla riga; la somma
+   delle righe può scostarsi di qualche centesimo da `totale_con_iva`, che resta il numero da mostrare come totale.
+5. **I due codici nuovi** in `error_policies_generated.py` e nel ripiego, e le chiavi `vendite.ordini.azione_reason.ordine_annullato` e
+   `vendite.ddt.azione_reason.ddt_non_in_bozza`: `check-i18n-keys` diventa rosso quando si rigenera la doc, finché non ci sono. Nella doc, i
+   rifiuti di «Conferma la vendita» in `api_ordini.md` e `api_ddt.md`.
+6. **Altri lettori** da censire: chi nel backend o nel frontend decide l'accesso al negozio guardando l'area `vendite` o `prezzo_override_manuale`.
+
+**Guide verificate** (2026-12-30): `negozio-area-clienti`, `gestione-ordini` §9.2, `gestione-ddt` §9 e `gestione-dei-contatti` **guida indietro**,
+aggiornate; `architettura-permessi-e-autorizzazioni` **guida indietro** (§2.1 e §2.3, l'area e l'azione nuove), aggiornata nella revisione con le
+pagine `manual/` di `config.aree_funzionali` e `config.azioni_processo`; `processi-automatici-classe-e-identita`, `gestione-mail` e
+`modello-documento-di-vendita` **coerenti**.
+
+### 15.5 La revisione prima dell'apply (`/verifica-db`) — 2026-12-30
+
+Nessun difetto nei corpi: ognuno parte dalla versione viva, e i rollback la rendono identica. Corretti: il `COMMENT` di
+`shop.fn_carrello_componi` (`importo_con_iva` è vuoto anche senza aliquota) e quello di `shop.fn_unita_vendita` (chi la legge), nel
+`20261230-04`; il pgTAP dell'importo, che con una riga da 285,00 non distingueva l'imposta sull'arrotondato da quella sull'importo pieno, ha un
+caso a 1,145 (rosso con l'imposta sull'importo pieno); le pagine dell'area e dell'azione; l'elenco dei file del §15.4. Provata in più la copia di un'eccezione utente scaduta: resta
+scaduta.
+
+---
+{% include-markdown "signature-core.md" %}

@@ -69,6 +69,9 @@ BEGIN
                                     'quantita',             r.quantita,
                                     'uom_id',               r.uom_id,
                                     'uom_codice',           um.codice,
+                                    'passo',                (SELECT u.passo
+                                                               FROM shop.fn_unita_vendita(r.articolo_id, v_oggi) u
+                                                              WHERE u.uom_id = r.uom_id),
                                     'stato',                r.stato,
                                     'motivo_key',           r.motivo_key,
                                     'imponibile',           r.imponibile,
@@ -78,6 +81,9 @@ BEGIN
                                     'omaggio',              r.omaggio,
                                     'richiedibile',         r.richiedibile,
                                     'importo',              round(r.importo_pieno, 2),
+                                    -- Come il riepilogo: l'imposta sull'importo arrotondato.
+                                    'importo_con_iva',      round(r.importo_pieno, 2)
+                                                            + round(round(r.importo_pieno, 2) * r.aliquota / 100, 2),
                                     'modificabile',         r.modificabile,
                                     'e_kit',                r.e_kit,
                                     'prezzo_chiesto_at',    r.prezzo_chiesto_at,
@@ -136,7 +142,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_carrello_componi(p_cliente_id bigint, p_chi text)
-IS 'Il carrello aperto di un cliente nella forma che esce da shop.fn_carrello e dai verbi del carrello, in jsonb. carrello_id e versione (vuoti se il carrello non c''e''); consegna (origine, indirizzo_id, indirizzo: vuota se non scelta o se l''indirizzo scelto non e'' piu'' fra quelli ammessi); righe (da shop.fn_carrello_righe_calcolate: riga_id, articolo_id, codice, descrizione, immagine_id, quantita, uom_id, uom_codice, stato, motivo_key, i sette campi del prezzo, importo senza IVA a due decimali, modificabile, e_kit, prezzo_chiesto_at, risposta_valida_fino, rifiuto_motivo); riepilogo_iva (aliquota, imponibile, imposta), imponibile_tot, iva_tot, totale_con_iva, sulle sole righe PRONTA e RISPOSTA e con gli arrotondamenti del riepilogo dell''ordine (per aliquota: l''imponibile arrotondato sulla somma, l''imposta sull''imponibile); confermabile; motivi (codice, motivo_key, righe: shop.fn_check_carrello_confermabile). Senza carrello rende la stessa forma, vuota. p_chi e'' il nome di chi chiama, per i messaggi. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+IS 'Il carrello aperto di un cliente nella forma che esce da shop.fn_carrello e dai verbi del carrello, in jsonb. carrello_id e versione (vuoti se il carrello non c''e''); consegna (origine, indirizzo_id, indirizzo: vuota se non scelta o se l''indirizzo scelto non e'' piu'' fra quelli ammessi); righe (da shop.fn_carrello_righe_calcolate: riga_id, articolo_id, codice, descrizione, immagine_id, quantita, uom_id, uom_codice, passo della quantita'' (shop.fn_unita_vendita; vuoto se non ne ha uno), stato, motivo_key, i sette campi del prezzo, importo senza IVA a due decimali, importo_con_iva a due decimali (vuoto senza prezzo o senza aliquota; la somma delle righe puo'' differire di qualche centesimo da totale_con_iva, che arrotonda per aliquota), modificabile, e_kit, prezzo_chiesto_at, risposta_valida_fino, rifiuto_motivo); riepilogo_iva (aliquota, imponibile, imposta), imponibile_tot, iva_tot, totale_con_iva, sulle sole righe PRONTA e RISPOSTA e con gli arrotondamenti del riepilogo dell''ordine (per aliquota: l''imponibile arrotondato sulla somma, l''imposta sull''imponibile); confermabile; motivi (codice, motivo_key, righe: shop.fn_check_carrello_confermabile). Senza carrello rende la stessa forma, vuota. p_chi e'' il nome di chi chiama, per i messaggi. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
 ```
 
 </div>

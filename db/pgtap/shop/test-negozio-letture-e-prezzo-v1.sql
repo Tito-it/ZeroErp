@@ -553,7 +553,7 @@ $$;
 -- livello dell'area.
 CREATE OR REPLACE FUNCTION pg_temp.apre_distinta() RETURNS text
 LANGUAGE sql AS $$
-    SELECT pg_temp.codice(format('SELECT pagamenti.fn_apri_distinta(NULL, current_date, NULL, 0, NULL, %s)',
+    SELECT pg_temp.codice(format('SELECT pagamenti.fn_apri_distinta(NULL, script.fn_data_operativa(), NULL, 0, NULL, %s)',
                                  m.emittente_fiscale_id))
       FROM t_mondo m
 $$;

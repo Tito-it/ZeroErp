@@ -1,5 +1,7 @@
 ## 📘 Documentazione Concettuale – Tabella `config.aree_funzionali`
 
+> **Ultimo aggiornamento**: 30 dicembre 2026
+>
 > 👀 **Vedi anche**
 >
 Architettura di riferimento:
@@ -85,6 +87,8 @@ Un'area si spegne solo quando niente di attivo la usa: finché ha azioni attive,
 | pratiche | pratiche | 110 | 2026-04-10 |
 | documenti | documenti | 120 | 2026-05-03 (modelli documenti — gestione template/asset) |
 | strumenti | strumenti | 130 | 2026-07-21 (superfici operative self-service — code di lavoro/stampa; area *virtuale*, accesso dichiarato esplicitamente su `DomainAPIView`, non da mapping model→schema) |
+| ai_assistant | ai_assistant | 140 | 2026-09-25 (assistente AI) |
+| shop | shop | 25 | 2026-12-30 (il negozio dell'area clienti: vetrina, categorie, richieste di prezzo; prima rispondeva alle vendite) |
 
 ---
 

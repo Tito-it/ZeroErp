@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 13 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -244,6 +244,10 @@ usare quando serve un riferimento solo (il contatto di un documento, di una comu
 risultano più predefiniti, vince il contesto più specifico, l'istanza, poi il ruolo, poi il soggetto: la stessa
 regola della cascata. A parità, l'id più basso.
 
+⚠️ Un predefinito senza email vince lo stesso, e l'operatore vede il campo vuoto. Dove la mail parte da sola e
+nessuno lo vedrebbe, la lettura è un'altra: le mail del negozio prendono, fra gli stessi predefiniti e nello stesso
+ordine, il primo **che ha un'email** ([`shop.fn_invio_lavoro`](/dbzero/shop/funzioni/fn_invio_lavoro)).
+
 ---
 
 ## Buone pratiche
@@ -251,7 +255,8 @@ regola della cascata. A parità, l'id più basso.
 * Creare i contatti con `fn_crea_contatto`, non con una scrittura diretta sulla tabella.
 * Non impostare `default_context`: lo scrive il database. Per cambiare il predefinito si marca il contatto nuovo;
   il segno non si toglie.
-* Leggere con `fn_get_contatti` e `fn_get_contatto_default`, non con query dirette.
+* Leggere con `fn_get_contatti` e `fn_get_contatto_default`, non con query dirette. Fa eccezione la sola lettura del
+  negozio descritta sopra, che chiede un predefinito con un'email.
 * Scegliere il tipo giusto fa parte dell'inserimento; il reparto si indica quando il dato c'è.
 * Non creare tipi di contatto per canale, e tenere pochi tipi ben distinti.
 

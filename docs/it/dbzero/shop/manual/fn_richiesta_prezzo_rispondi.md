@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `shop.fn_richiesta_prezzo_rispondi`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -47,8 +47,8 @@ arriva segnato come prezzo dato a mano.
 
 ### Chi può rispondere
 
-Chi ha l'azione con cui si forza a mano il prezzo di una riga d'ordine: è lo stesso potere, esercitato prima che l'ordine
-esista. E solo sulle richieste dei clienti delle proprie aziende: la richiesta di un'altra azienda risponde come una
+Chi ha l'azione `rispondi_prezzo_negozio`, che sta nell'area del negozio. È distinta dall'azione con cui si forza a mano il
+prezzo di una riga d'ordine: chi cura il negozio può non lavorare sulle vendite. E solo sulle richieste dei clienti delle proprie aziende: la richiesta di un'altra azienda risponde come una
 riga che non c'è.
 
 ---
@@ -95,6 +95,7 @@ Nell'ordine:
 ### Note di migrazione
 
 * 2026-12-29 — nasce col negozio dell'area clienti.
+* 2026-12-30 — il permesso è l'azione del negozio, non più quella del prezzo manuale sulle vendite.
 
 ---
 

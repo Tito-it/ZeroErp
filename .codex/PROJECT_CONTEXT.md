@@ -241,7 +241,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   D-N14 … D-N17 (le categorie del negozio, più d'una per articolo). Il piano è
   `work-in-progress/brief-negozio-area-clienti.md`: due giri DB e due BE/FE invece di sei lotti. Le
   decisioni Q-1 … Q-6 sono prese. La base del frontend è costruita e gli schermi sono approvati
-  (2026-12-29). Il giro DB 1 è **applicato e committato** (2026-12-30; changeSet `20261229-07` … `-38`, nove pgTAP verdi come applicazione, guide, §13): del giro BE/FE 1 sono scritti il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6 (2026-12-30, §14), restano vetrina, categorie e immagini per il cliente, che aspettano il DB (§14.3), e al DB le richieste R-3 … R-9 (§9; R-7 è l'area «Negozio», decisa da Tid); in parallelo il giro DB 2 (import), che aspetta un file vero del gestionale. A Tid restano quattro scelte da confermare (testata del brief) e la prova del vetro su un telefono.
+  (2026-12-29). Il giro DB 1 è **applicato e committato** (2026-12-30; changeSet `20261229-07` … `-38`, nove pgTAP verdi come applicazione, guide, §13): del giro BE/FE 1 sono scritti il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6 (2026-12-30, §14), restano vetrina, categorie e immagini per il cliente (§14.3). Il giro di ritorno del DB, R-3 … R-9 con l'area «Negozio», è applicato (`20261230-01` … `-07`, §15, 2026-12-30): riparte il BE/FE (§15.4) e, in parallelo, il DB con le richieste nuove R-10 … R-14 (§9; la R-10 per prima: la conferma del carrello va in 500 con un prezzo da riga AGGIUNTA); in parallelo il giro DB 2 (import), che aspetta un file vero del gestionale. A Tid restano tre scelte da confermare (testata del brief) e la prova del vetro su un telefono.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
@@ -250,7 +250,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
   pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato.
   Il giro DB (`20261227-62` … `-66`) è applicato e quello BE/FE è scritto (§8, 2026-12-28), con l'agenda a destra in ogni pagina e il
-  calendario (§9), e con gli eventi dell'operatore (DB `20261228-01` … `-11`, BE/FE §10.7, 2026-12-29): resta il collaudo a video.
+  calendario (§9), e con gli eventi dell'operatore (DB `20261228-01` … `-11`, BE/FE §10.7, 2026-12-29). La colonna «In carico a»
+  della lista pratiche è scritta (due righe di seed, §11.4, 2026-12-30): restano l'apply e il collaudo a video.
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).

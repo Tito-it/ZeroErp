@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `shop.fn_carrello`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -38,6 +38,11 @@ nessuno abbia toccato il carrello.
 
 I totali contano le sole righe ordinabili, e sono arrotondati come li arrotonda l'ordine: il totale che il cliente legge
 è quello che l'ordine avrà.
+
+Ogni riga porta anche il suo importo con l'IVA. La somma di questi importi può scostarsi di qualche centesimo dal totale,
+che calcola l'imposta per aliquota e non per riga: quello che vale è il totale.
+
+Con l'unità della riga esce il suo **passo**, cioè di quanto la quantità può salire o scendere. È vuoto se l'unità non ne ha uno.
 
 ---
 
@@ -81,6 +86,7 @@ tabelle non le legge.
 * `db/pgtap/shop/test-negozio-carrello-e-conferma-v1.sql` (2, 4, 22) — non confermabile col suo motivo, il totale delle righe con la loro IVA, il carrello vuoto
   dopo la conferma.
 * `db/pgtap/shop/test-negozio-letture-e-prezzo-v1.sql` (7, 10, 13) — un carrello per cliente, il cliente di un altro, la riga a zero non ordinabile.
+* `db/pgtap/shop/test-negozio-immagine-passo-importo-v1.sql` (6-10) — il passo dell'unità della riga, l'importo con l'IVA e il suo arrotondamento.
 * `db/pgtap/shop/test-negozio-richieste-prezzo-v1.sql` (1, 16, 18, 24-26) — gli stati della riga con una richiesta di prezzo.
 
 ---

@@ -1,0 +1,94 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# CHI SCRIVEVA IL NEGOZIO CON L'AREA VENDITE LO SCRIVE ANCORA
+#   Brief: brief-negozio-area-clienti §9 (R-7; Tid, 2026-12-30).
+#
+# Una volta sola, alla nascita dell'area shop: ogni profilo prende sul negozio
+# il livello che ha sulle vendite, e l'azione rispondi_prezzo_negozio come ha
+# prezzo_override_manuale. Lo stesso per le eccezioni dei singoli utenti, con la
+# loro validita'. Da qui i due permessi vivono separati.
+#
+# I profili del portale restano fuori: il cliente entra nel negozio dalle
+# funzioni di shop, non da un'area.
+#
+# Sono righe dell'installazione, non del seed: i CSV non le portano, e su un
+# database costruito da zero non c'e' niente da copiare. Una riga che c'e' gia'
+# non si tocca. Le due righe di catalogo le caricano prima i mirror 20260228-17
+# (area) e 20260228-18 (azione).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/80_data/changelog/20261230-07-copia-permessi-vendite-su-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261230-07-copia-permessi-vendite-su-negozio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Copia una tantum dei permessi delle vendite sull'area shop, per profili e singoli utenti. Brief: brief-negozio-area-clienti §9, R-7.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "2"
+            sql: |
+              SELECT (SELECT count(*) FROM config.aree_funzionali WHERE codice_interno = 'shop' AND attivo)
+                   + (SELECT count(*) FROM config.azioni_processo WHERE permission_codename = 'rispondi_prezzo_negozio' AND attivo);
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              INSERT INTO config.profili_accesso_aree (profilo_accesso_id, area_id, livello, meta)
+              SELECT pa.profilo_accesso_id, nuova.id, pa.livello, pa.meta
+                FROM config.profili_accesso_aree pa
+                JOIN config.aree_funzionali vecchia ON vecchia.id = pa.area_id AND vecchia.codice_interno = 'vendite'
+                JOIN config.profili_accesso p       ON p.id = pa.profilo_accesso_id
+               CROSS JOIN (SELECT af.id FROM config.aree_funzionali af WHERE af.codice_interno = 'shop') nuova
+               WHERE p.tipo <> 'PORTALE'
+                 AND p.attivo
+              ON CONFLICT (profilo_accesso_id, area_id) DO NOTHING;
+
+              INSERT INTO config.profili_accesso_azioni (profilo_accesso_id, azione_id, abilitata, meta)
+              SELECT pz.profilo_accesso_id, nuova.id, pz.abilitata, pz.meta
+                FROM config.profili_accesso_azioni pz
+                JOIN config.azioni_processo vecchia ON vecchia.id = pz.azione_id
+                                                   AND vecchia.permission_codename = 'prezzo_override_manuale'
+                JOIN config.profili_accesso p       ON p.id = pz.profilo_accesso_id
+               CROSS JOIN (SELECT ap.id FROM config.azioni_processo ap
+                            WHERE ap.permission_codename = 'rispondi_prezzo_negozio') nuova
+               WHERE p.tipo <> 'PORTALE'
+                 AND p.attivo
+              ON CONFLICT (profilo_accesso_id, azione_id) DO NOTHING;
+
+              INSERT INTO config.user_override_aree (auth_user_id, area_id, livello, motivo, valido_dal, valido_al, meta)
+              SELECT uo.auth_user_id, nuova.id, uo.livello, uo.motivo, uo.valido_dal, uo.valido_al, uo.meta
+                FROM config.user_override_aree uo
+                JOIN config.aree_funzionali vecchia ON vecchia.id = uo.area_id AND vecchia.codice_interno = 'vendite'
+               CROSS JOIN (SELECT af.id FROM config.aree_funzionali af WHERE af.codice_interno = 'shop') nuova
+              ON CONFLICT (auth_user_id, area_id) DO NOTHING;
+
+              INSERT INTO config.user_override_azioni (auth_user_id, azione_id, abilitata, motivo, valido_dal, valido_al, meta)
+              SELECT uz.auth_user_id, nuova.id, uz.abilitata, uz.motivo, uz.valido_dal, uz.valido_al, uz.meta
+                FROM config.user_override_azioni uz
+                JOIN config.azioni_processo vecchia ON vecchia.id = uz.azione_id
+                                                   AND vecchia.permission_codename = 'prezzo_override_manuale'
+               CROSS JOIN (SELECT ap.id FROM config.azioni_processo ap
+                            WHERE ap.permission_codename = 'rispondi_prezzo_negozio') nuova
+              ON CONFLICT (auth_user_id, azione_id) DO NOTHING;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Le righe copiate non si distinguono da quelle date dopo a mano: tornando
+              -- indietro l'area shop non la legge piu' nessuno, e restano senza effetto.
+              SELECT 1;

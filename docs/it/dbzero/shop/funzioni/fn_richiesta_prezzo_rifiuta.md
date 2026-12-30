@@ -23,7 +23,7 @@ DECLARE
 BEGIN
     -- Scopo: l'operatore rifiuta una richiesta di prezzo, col motivo che
     --   il cliente leggera'.
-    PERFORM script.fn_guard_azione(v_utente, 'prezzo_override_manuale');
+    PERFORM script.fn_guard_azione(v_utente, 'rispondi_prezzo_negozio');
     PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
     PERFORM script.fn_raise_primo_motivo_se_presente(
         'shop', c_chi,
@@ -55,7 +55,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rifiuta(p_riga_id bigint, p_motivo text)
-IS 'Verbo dell''operatore sul negozio: rifiuta una richiesta di prezzo. Il motivo e'' obbligatorio, e il cliente lo legge sulla riga, che passa a RIFIUTATA e si puo'' solo togliere. L''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione prezzo_override_manuale (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_MOTIVO_OBBLIGATORIO. SECURITY DEFINER.';
+IS 'Verbo dell''operatore sul negozio: rifiuta una richiesta di prezzo. Il motivo e'' obbligatorio, e il cliente lo legge sulla riga, che passa a RIFIUTATA e si puo'' solo togliere. L''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione rispondi_prezzo_negozio (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_MOTIVO_OBBLIGATORIO. SECURITY DEFINER.';
 ```
 
 </div>

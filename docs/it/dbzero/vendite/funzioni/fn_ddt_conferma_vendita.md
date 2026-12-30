@@ -44,7 +44,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_ddt_conferma_vendita(p_ddt_id bigint)
-IS 'Verbo dell''operatore, gemello di vendite.fn_ordine_conferma_vendita per la bolla senza ordine: conferma la vendita, e scrive sulla bolla quando e chi. Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata la bolla non si emette (E_DDT_VENDITA_DA_CONFERMARE). Rende l''id. Permesso: l''azione emetti_ordine (E_PERMESSO_NEGATO). Errori: E_DDT_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE (le righe della bolla evadono righe d''ordine: il segno che vale e'' quello dell''ordine); E_ORDINE_VENDITA_GIA_CONFERMATA. SECURITY DEFINER.';
+IS 'Verbo dell''operatore, gemello di vendite.fn_ordine_conferma_vendita per la bolla senza ordine: conferma la vendita, e scrive sulla bolla quando e chi. Vale sulla sola bozza. Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata la bolla non si emette (E_DDT_VENDITA_DA_CONFERMARE). Rende l''id. Permesso: l''azione emetti_ordine (E_PERMESSO_NEGATO). Errori: E_DDT_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE (le righe della bolla evadono righe d''ordine: il segno che vale e'' quello dell''ordine); E_ORDINE_VENDITA_GIA_CONFERMATA; E_DDT_VENDITA_NON_IN_BOZZA. SECURITY DEFINER.';
 ```
 
 </div>

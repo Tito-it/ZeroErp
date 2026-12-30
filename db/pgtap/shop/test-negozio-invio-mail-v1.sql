@@ -65,12 +65,18 @@
 --   28) un ordine che non c'e': E_ORD_NOT_FOUND
 --   29) la fa ripartire: da fare, senza tentativi; due volte, E_SHOP_CONFERMA_NON_FALLITA
 --   30) e il lavoro la porta di nuovo
+--   Il destinatario: fra i predefiniti di istanza, ruolo e soggetto il primo con una mail
+--   31) istanza, ruolo e soggetto hanno la mail: vince l'istanza
+--   32) l'istanza senza mail, dello stesso tipo: la mail del ruolo
+--   33) anche il ruolo senza mail, e di un tipo diverso: quella del soggetto
+--   34) un non predefinito con la mail non si sceglie
+--   35) nessun predefinito con la mail: destinatario vuoto, e il lavoro c'e' lo stesso
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(30);
+SELECT plan(35);
 
 -- ============================================================
 -- Fixture
@@ -120,7 +126,7 @@ $$;
 
 SELECT pg_temp.operatore();
 DO $fx$ BEGIN
-    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'prezzo_override_manuale');
+    PERFORM dbops.fn_pgtap_concedi_azione((SELECT operatore_auth_user_id FROM t_mondo), 'rispondi_prezzo_negozio');
 END $fx$;
 
 -- Quanti tentativi ammette il parametro, per l'azienda del negozio.
@@ -377,6 +383,64 @@ SELECT is(
 
 SELECT pg_temp.processo();
 SELECT is(pg_temp.lavoro(), 'CONFERMA:0:-', '30) e il lavoro la porta di nuovo');
+
+-- ============================================================
+-- Il destinatario
+-- Le regole dei contatti (chi e' predefinito) le tengono i trigger: qui si scrive
+-- un contesto alla volta, e si toglie la mail a quello che non deve vincere.
+-- ============================================================
+CREATE OR REPLACE FUNCTION pg_temp.destinatario() RETURNS text
+LANGUAGE sql AS $$
+    SELECT coalesce(max(l.destinatario), '-') || '|' || count(*)
+      FROM shop.fn_invio_lavoro() l
+     WHERE l.emittente_fiscale_id = (SELECT emittente_fiscale_id FROM t_mondo)
+$$;
+
+SELECT pg_temp.operatore();
+CREATE TEMP TABLE t_tipo AS
+SELECT (SELECT id FROM config.tipi_contatti WHERE codice_interno = 'PRINCIPALE') AS uno,
+       (SELECT id FROM config.tipi_contatti WHERE codice_interno = 'REFERENTE')  AS altro;
+GRANT SELECT ON t_tipo TO PUBLIC;
+-- Il soggetto ha il suo dal builder; il ruolo e l'istanza ne prendono uno a testa.
+UPDATE anagrafiche.contatti SET nominativo = 'pgTAP soggetto', email = 'soggetto@example.test'
+ WHERE soggetto_id = (SELECT cliente_soggetto_id FROM t_mondo) AND soggetto_ruolo_id IS NULL AND is_default;
+INSERT INTO anagrafiche.contatti (tipo_contatto_id, soggetto_id, soggetto_ruolo_id, nominativo, email, is_default)
+SELECT t.uno, m.cliente_soggetto_id, m.cliente_soggetto_ruolo_id, 'pgTAP ruolo', 'ruolo@example.test', true FROM t_mondo m, t_tipo t;
+INSERT INTO anagrafiche.contatti (tipo_contatto_id, soggetto_id, soggetto_ruolo_id, istanza_utility_id, nominativo, email, is_default)
+SELECT t.uno, m.cliente_soggetto_id, m.cliente_soggetto_ruolo_id, c.istanza_utility_id, 'pgTAP istanza', 'istanza@example.test', true
+  FROM t_mondo m JOIN anagrafiche.clienti c ON c.id = m.cliente_id, t_tipo t;
+
+SELECT pg_temp.processo();
+SELECT is(pg_temp.destinatario(), 'istanza@example.test|1', '31) istanza, ruolo e soggetto hanno la mail: vince l''istanza');
+
+SELECT pg_temp.operatore();
+UPDATE anagrafiche.contatti SET email = NULL WHERE nominativo = 'pgTAP istanza'
+   AND soggetto_id = (SELECT cliente_soggetto_id FROM t_mondo);
+SELECT pg_temp.processo();
+SELECT is(pg_temp.destinatario(), 'ruolo@example.test|1', '32) l''istanza senza mail, dello stesso tipo: la mail del ruolo');
+
+SELECT pg_temp.operatore();
+UPDATE anagrafiche.contatti SET email = NULL, tipo_contatto_id = (SELECT altro FROM t_tipo) WHERE nominativo = 'pgTAP ruolo'
+   AND soggetto_id = (SELECT cliente_soggetto_id FROM t_mondo);
+SELECT pg_temp.processo();
+SELECT is(pg_temp.destinatario(), 'soggetto@example.test|1',
+          '33) anche il ruolo senza mail, e di un tipo diverso: quella del soggetto');
+
+SELECT pg_temp.operatore();
+UPDATE anagrafiche.contatti SET email = NULL WHERE nominativo = 'pgTAP soggetto'
+   AND soggetto_id = (SELECT cliente_soggetto_id FROM t_mondo);
+INSERT INTO anagrafiche.contatti (tipo_contatto_id, soggetto_id, nominativo, email, is_default)
+SELECT t.altro, m.cliente_soggetto_id, 'pgTAP non predefinito', 'altro@example.test', false FROM t_mondo m, t_tipo t;
+CREATE TEMP TABLE t_non_predefinito AS
+SELECT count(*) AS n FROM anagrafiche.contatti c
+ WHERE c.nominativo = 'pgTAP non predefinito' AND NOT c.is_default AND c.email IS NOT NULL
+   AND c.soggetto_id = (SELECT cliente_soggetto_id FROM t_mondo);
+GRANT SELECT ON t_non_predefinito TO PUBLIC;
+SELECT pg_temp.processo();
+SELECT is((SELECT n FROM t_non_predefinito) || ' ' || split_part(pg_temp.destinatario(), '|', 1), '1 -',
+          '34) un non predefinito con la mail non si sceglie');
+SELECT is(pg_temp.destinatario(), '-|1',
+          '35) nessun predefinito con la mail: destinatario vuoto, e il lavoro c''e'' lo stesso');
 
 SELECT * FROM finish();
 ROLLBACK;

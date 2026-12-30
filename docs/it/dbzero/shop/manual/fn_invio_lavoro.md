@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `shop.fn_invio_lavoro`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -95,9 +95,13 @@ due cause, il processo che si è arreso e la posta che non ha consegnato, e la r
 
 ### Che cosa trova il processo in ogni riga
 
-Il tipo, l'azienda, il cliente e il suo indirizzo di posta predefinito, la bozza di un giro precedente se c'è, e i
+Il tipo, l'azienda, il cliente e il suo indirizzo di posta, la bozza di un giro precedente se c'è, e i
 tentativi fatti. Per la conferma anche l'ordine e il suo numero; per l'avviso l'esito con articolo, quantità, prezzo e
 scadenza, oppure il motivo del rifiuto.
+
+L'indirizzo è quello del primo contatto **predefinito che ha una mail**, cercato sulla fornitura, poi sul ruolo di cliente, poi
+sul soggetto. Un predefinito senza mail non ferma la ricerca, perché qui nessuno vedrebbe il campo vuoto. Un contatto non
+predefinito non si sceglie mai.
 
 ⚠️ Un cliente senza un indirizzo di posta esce col destinatario vuoto: è un tentativo non riuscito come gli altri, e
 dopo il numero previsto la mail risulta fallita.

@@ -22,7 +22,7 @@ DECLARE
 BEGIN
     -- Scopo: l'operatore fa ripartire l'avviso al cliente di una risposta o
     --   di un rifiuto al prezzo, rimasto fallito.
-    PERFORM script.fn_guard_azione(script.fn_utente_di_sessione(c_chi), 'prezzo_override_manuale');
+    PERFORM script.fn_guard_azione(script.fn_utente_di_sessione(c_chi), 'rispondi_prezzo_negozio');
 
     PERFORM 1 FROM shop.carrelli_righe r WHERE r.id = p_riga_id FOR UPDATE;
 
@@ -43,7 +43,7 @@ END
 $function$
 
 COMMENT ON FUNCTION shop.fn_avviso_prezzo_riparti(p_riga_id bigint)
-IS 'Verbo dell''operatore: fa ripartire l''avviso per mail con cui il cliente sa che la sua richiesta di prezzo ha una risposta o un rifiuto, rimasto fallito per il processo o per la posta. L''avviso torna DA_FARE, i tentativi a zero, l''errore e la bozza si staccano. Permesso: l''azione prezzo_override_manuale, la stessa di chi risponde. Che cosa lo ferma lo dice shop.fn_check_avviso_prezzo_ripartibile, di cui solleva il primo motivo: E_SHOP_RIGA_NON_TROVATA, E_SHOP_AVVISO_NON_FALLITO. SECURITY DEFINER: shop.carrelli_righe si scrive solo dai verbi.';
+IS 'Verbo dell''operatore: fa ripartire l''avviso per mail con cui il cliente sa che la sua richiesta di prezzo ha una risposta o un rifiuto, rimasto fallito per il processo o per la posta. L''avviso torna DA_FARE, i tentativi a zero, l''errore e la bozza si staccano. Permesso: l''azione rispondi_prezzo_negozio, la stessa di chi risponde. Che cosa lo ferma lo dice shop.fn_check_avviso_prezzo_ripartibile, di cui solleva il primo motivo: E_SHOP_RIGA_NON_TROVATA, E_SHOP_AVVISO_NON_FALLITO. SECURITY DEFINER: shop.carrelli_righe si scrive solo dai verbi.';
 ```
 
 </div>

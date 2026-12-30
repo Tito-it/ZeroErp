@@ -48,3 +48,4 @@ id,area_id,permission_codename,descrizione,pericolosa,attivo,meta,data_insert,us
 47,2,recupera_numeri_fatture,Recupera i numeri di fatture numerate e mai inviate: abbassa il contatore del registro e riporta in bozza i lotti,t,t,{},2026-12-23 00:00:00+01,mctit,2026-12-23 00:00:00+01,mctit,TUTTO
 48,2,correggi_fattura_numerata,"Corregge una fattura numerata tenendo numero e data: la svuota, la rigenera dalle sorgenti e la riporta nel suo lotto",t,t,{},2026-12-26 00:00:00+01,mctit,2026-12-26 00:00:00+01,mctit,TUTTO
 49,12,vedi_agenda_reparto,Vede l'agenda di tutto il reparto e dei suoi sotto-reparti; sola consultazione,f,t,{},2026-12-27 00:00:00+01,mctit,2026-12-27 00:00:00+01,mctit,LETTURA
+50,15,rispondi_prezzo_negozio,"Risponde alle richieste di prezzo del negozio, le rifiuta e fa ripartire l'avviso al cliente",f,t,{},2026-12-30 00:00:00+01,mctit,2026-12-30 00:00:00+01,mctit,TUTTO
