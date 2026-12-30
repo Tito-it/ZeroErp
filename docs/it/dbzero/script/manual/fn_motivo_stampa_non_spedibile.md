@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_motivo_stampa_non_spedibile`
 
-> **Ultimo aggiornamento**: 24 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -10,6 +10,7 @@
 > * [vendite.fn_fattura_inviata_sdi](/dbzero/vendite/funzioni/fn_fattura_inviata_sdi) — la fattura inviata allo SDI
 > * [script.fn_check_invia_email_documento](/dbzero/script/funzioni/fn_check_invia_email_documento) — la chiama per il gesto «Invia per email»
 > * [config.fn_check_email_allegato_documento](/dbzero/config/funzioni/fn_check_email_allegato_documento) — la chiama per l'allegato e per la conferma
+> * [shop.fn_ordine_pdf](/dbzero/shop/funzioni/fn_ordine_pdf), [shop.fn_fattura_pdf](/dbzero/shop/funzioni/fn_fattura_pdf) — il PDF che il cliente scarica dall'area clienti esce con la stessa regola
 >
 > Guide:
 >
@@ -22,6 +23,9 @@
 
 Dice perché una stampa non si spedisce per email **per ciò che la stampa è**. È la sede unica di questi due motivi:
 le due check della mail di un documento li chiedono qui.
+
+La stessa regola decide quale stampa il cliente **scarica** dall'area clienti (`shop.fn_stampa_scaricabile`): una
+stampa che non si spedisce non si scarica nemmeno.
 
 ---
 

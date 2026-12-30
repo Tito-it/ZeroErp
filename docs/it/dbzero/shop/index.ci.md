@@ -11,6 +11,7 @@ search:
 - [carrelli](manual/carrelli.md) — `shop.carrelli` è il **carrello** del negozio dell'area clienti: ciò che un cliente sta per comprare, prima che diventi un ordine.
 - [carrelli_righe](manual/carrelli_righe.md) — `shop.carrelli_righe` contiene le **righe di un carrello**: una per articolo, con l'unità e la quantità scelte dal cliente, e con la richiesta del prezzo per l'articolo che non ne ha uno.
 - [categorie](manual/categorie.md) — `shop.categorie` è l'elenco delle **categorie del negozio**: le voci che il cliente tocca per restringere il catalogo.
+- [consegne_abituali](manual/consegne_abituali.md) — `shop.consegne_abituali` tiene **dove un cliente si fa consegnare di solito**, quando lo ha scelto lui dall'area clienti. È un riferimento a un indirizzo che il cliente ha già in anagrafica, al più uno per cliente.
 - [ricevute](manual/ricevute.md) — `shop.ricevute` è la testata delle **ricevute**, il documento fiscale del cliente privato che non chiede la fattura. Una riga è una ricevuta già emessa: nasce col suo numero, i suoi totali e l'esito del pagamento, e non ha una bozza né uno stato.
 
 ## ⚙️ Funzioni (manuale)

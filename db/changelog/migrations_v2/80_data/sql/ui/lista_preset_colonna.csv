@@ -77,6 +77,7 @@ preset_id,colonna_id,ordine,visibile,fissata
 7,110,70,t,f
 7,111,80,t,f
 7,112,90,t,f
+7,116,95,t,f
 7,114,125,f,f
 7,113,999,t,f
 4,185,200,t,f

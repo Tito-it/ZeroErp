@@ -65,7 +65,7 @@ Questa tabella è **solo CASO A**. Per CASO B la riga padre ha il prezzo diretta
 | `quantita` | Calcolata dal trigger `_m50_calcola_quantita` come `coeff_qta_snapshot × quantita_padre` |
 | `uom_operativa_id` | UoM **del componente** (non del kit), `NOT NULL` dal 2026-10-02 (`20261002-66`): la valorizza la funzione `_init` dalla UoM dell'articolo componente. Un kit può essere fatto di unità diverse (pezzi, metri, ore); il ripiego sulla UoM del padre è ritirato |
 | `prezzo_unitario` | Prezzo del componente (suggerito dal resolver, modificabile dall'operatore L1/L2/L3) |
-| `origine_prezzo` | Traccia l'origine: `PROMO`, `CONTRATTO_OVERRIDE`, `CONTRATTO_LISTINO`, `CATEGORIA`, `MANUALE` |
+| `origine_prezzo` | Traccia l'origine: una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`) |
 | `prezzo_resolver_context` | JSONB con contesto chiamata resolver (emittente, BA, data); in fallback contiene `error`/`sqlstate` |
 | `stato_approvazione_prezzo` | ENUM `config.stato_approvazione_prezzo` per workflow L3: `PENDING`/`APPROVED`/`REJECTED` |
 

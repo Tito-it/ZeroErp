@@ -1,6 +1,6 @@
 # Guida Tecnica – API Commesse (DB layer)
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > Destinatari: sviluppatori backend e database di Zero ERP
 >
@@ -796,7 +796,7 @@ della fattura**. Un prezzo cambiato a mano fa decadere la provenienza a `MANUALE
 | `listino_versione_id`           | Versione di listino da cui il prezzo e' venuto                                 |
 | `listino_riga_id`               | Riga di listino da cui il prezzo e' venuto (NULL per il componente di un kit: il suo prezzo sta in `listini_righe_componenti`) |
 | `prezzo_base_snapshot`          | Prezzo riga listino prima di qualunque variazione                              |
-| `origine_prezzo`                | `PROMO` / `CONTRATTO_OVERRIDE` / `CONTRATTO_LISTINO` / `CATEGORIA` / `LISTINO_BUNDLE` / `MANUALE` / `COMPONENTI` |
+| `origine_prezzo`                | `PROMO` / `CONTRATTO_OVERRIDE` / `CONTRATTO_AGGIUNTA` / `CONTRATTO_LISTINO` / `CATEGORIA` / `LISTINO_BUNDLE` / `MANUALE` / `COMPONENTI` |
 | `tipo_variazione_applicata`     | `PERCENTUALE` / `VALORE_FISSO` / `PREZZO_FISSO` / `NESSUNA`                    |
 | `valore_variazione_applicata`   | Valore firmato (negativo=sconto, positivo=maggiorazione)                       |
 | `promo_id`                      | FK promo se origine=PROMO                                                      |
@@ -807,7 +807,8 @@ della fattura**. Un prezzo cambiato a mano fa decadere la provenienza a `MANUALE
 Le origini sono un elenco solo, dalle righe di documento alle attivita' fatturabili
 (`vendite.fn_origine_prezzo_ammessa`): `COMPONENTI` e' il prezzo di un kit che e' la somma
 dei suoi componenti, ciascuno con la sua provenienza; `LISTINO_BUNDLE` e' il prezzo di un
-componente dentro il kit del listino. La coerenza (con un prezzo un'origine; una riga di
+componente dentro il kit del listino; `CONTRATTO_AGGIUNTA` e' il prezzo di una riga del
+contratto su un articolo che il suo listino non porta. La coerenza (con un prezzo un'origine; una riga di
 listino con la sua versione; `MANUALE` e `COMPONENTI` senza listino) la tiene
 `vendite.fn_provenienza_prezzo_coerente`, e la riga di listino citata deve essere
 dell'emittente del documento e mai di una bozza. Una riga di listino citata da un

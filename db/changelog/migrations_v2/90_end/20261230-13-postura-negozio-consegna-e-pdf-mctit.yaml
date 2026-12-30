@@ -1,0 +1,120 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA POSTURA DELLA CONSEGNA ABITUALE E DEL PDF
+#   Brief: brief-negozio-area-clienti §9 (R-11, R-14).
+#
+# Come 90_end/20261229-36, per gli oggetti di questo giro:
+#   1. shop.consegne_abituali resta in sola lettura per l'applicazione: la
+#      scrive shop.fn_consegna_abituale_scegli, da proprietario;
+#   2. quattro funzioni interne non le esegue l'applicazione ne' PUBLIC:
+#      shop.fn_indirizzi_consegna_candidati (ricreata in 20261230-10, e
+#      tornata dell'app coi privilegi di default), shop.fn_consegna_abituale,
+#      shop.fn_forniture_del_cliente, shop.fn_stampa_scaricabile. Prese da
+#      sole risponderebbero per un cliente o per un documento passati a mano.
+# Stesso elenco nel loop 20260205-41 e in scripts/sql/provision_zeroerp.sql;
+# db/pgtap/shop/test-negozio-postura-v1.sql lo dice se una sede resta indietro.
+# In coda i runner dei trigger generati (padri esistenti, audit, tx_id), per
+# la tabella nuova.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261230-13-postura-negozio-consegna-e-pdf-mctit.yaml
+
+  - changeSet:
+      id: 20261230-13-postura-negozio-consegna-e-pdf
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: shop.consegne_abituali in sola lettura per l'applicazione e quattro funzioni interne riservate al proprietario.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: shop
+            tableName: consegne_abituali
+        - sqlCheck:
+            expectedResult: "4"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE p.prokind = 'f'
+                 AND (n.nspname, p.proname) IN (
+                          ('shop', 'fn_indirizzi_consegna_candidati'), ('shop', 'fn_consegna_abituale'),
+                          ('shop', 'fn_forniture_del_cliente'), ('shop', 'fn_stampa_scaricabile'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              DECLARE
+                  v_app         boolean := EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app');
+                  v_destinatari text := 'PUBLIC';
+                  v_firma       text;
+              BEGIN
+                  IF v_app THEN
+                      v_destinatari := 'PUBLIC, zeroerp_app';
+                      REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE shop.consegne_abituali FROM zeroerp_app;
+                  ELSE
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: la revoca va solo a PUBLIC.';
+                  END IF;
+
+                  FOR v_firma IN
+                      SELECT p.oid::pg_catalog.regprocedure::text
+                        FROM pg_catalog.pg_proc p
+                        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE p.prokind = 'f'
+                         AND (n.nspname, p.proname) IN (
+                                  ('shop', 'fn_indirizzi_consegna_candidati'), ('shop', 'fn_consegna_abituale'),
+                                  ('shop', 'fn_forniture_del_cliente'), ('shop', 'fn_stampa_scaricabile'))
+                  LOOP
+                      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM %s', v_firma, v_destinatari);
+                  END LOOP;
+              END
+              $porta$;
+
+              -- La tabella nuova riceve subito i suoi trigger generati (padri esistenti, audit, tx_id),
+              -- senza aspettare il giro serale delle automazioni. I runner convergono: sulle altre tabelle
+              -- dello schema non cambiano niente.
+              SELECT dbops.fn_run_automations_padri_esistenti('AUTO', ARRAY['shop'], false);
+              SELECT dbops.fn_run_automations_audit_update('AUTO', ARRAY['shop'], false);
+              SELECT dbops.fn_run_automations_tx_id('AUTO', ARRAY['shop'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude.
+              DO $riapri$
+              DECLARE
+                  v_firma text;
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  IF to_regclass('shop.consegne_abituali') IS NOT NULL THEN
+                      GRANT INSERT, UPDATE, DELETE ON TABLE shop.consegne_abituali TO zeroerp_app;
+                  END IF;
+                  FOR v_firma IN
+                      SELECT p.oid::pg_catalog.regprocedure::text
+                        FROM pg_catalog.pg_proc p
+                        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE p.prokind = 'f'
+                         AND (n.nspname, p.proname) IN (
+                                  ('shop', 'fn_consegna_abituale'), ('shop', 'fn_forniture_del_cliente'),
+                                  ('shop', 'fn_stampa_scaricabile'))
+                  LOOP
+                      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO zeroerp_app', v_firma);
+                  END LOOP;
+              END
+              $riapri$;

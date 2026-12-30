@@ -1,0 +1,77 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'ELENCO DELLE ORIGINI DEL PREZZO PRENDE CONTRATTO_AGGIUNTA
+#   Brief: brief-negozio-area-clienti §9 (R-10), §16.
+#
+# Il resolver dei prezzi rende sei origini, e l'elenco unico ne ammetteva
+# cinque: mancava CONTRATTO_AGGIUNTA, il prezzo di una riga AGGIUNTA del
+# contratto (un articolo che il suo listino non porta). Chi copiava l'origine
+# dal resolver su una riga violava il CHECK della provenienza: e' cosi' che
+# la conferma del carrello del negozio si fermava con un errore non di dominio.
+#
+# Cambia il solo corpo: i CHECK delle tabelle con origine_prezzo,
+# vendite.fn_provenienza_prezzo_coerente e vendite.fn_upsert_commessa_attivita
+# chiamano la funzione, e prendono il valore da se'. Un CHECK che si allarga
+# non ha righe da rigiudicare.
+# Le colonne origine_prezzo sono varchar(32) e, sui componenti, varchar(30):
+# il valore nuovo ci sta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-08-update-fn-origine-prezzo-ammessa-contratto-aggiunta-mctit.yaml
+
+  - changeSet:
+      id: 20261230-08-update-fn-origine-prezzo-ammessa-contratto-aggiunta
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Listini: CONTRATTO_AGGIUNTA entra nell'elenco unico delle origini del prezzo, vendite.fn_origine_prezzo_ammessa. Brief: brief-negozio-area-clienti §9, R-10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_origine_prezzo_ammessa(
+                  p_origine vendite.commesse_attivita.origine_prezzo%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              AS $function$
+                  SELECT p_origine IS NULL
+                      OR p_origine IN ('PROMO', 'CONTRATTO_OVERRIDE', 'CONTRATTO_AGGIUNTA', 'CONTRATTO_LISTINO',
+                                       'CATEGORIA', 'MANUALE', 'LISTINO_BUNDLE', 'COMPONENTI');
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_origine_prezzo_ammessa(vendite.commesse_attivita.origine_prezzo%TYPE) IS
+                  'L''elenco unico delle origini del prezzo: vero se l''origine e'' ammessa o NULL. PROMO, CONTRATTO_OVERRIDE, CONTRATTO_AGGIUNTA, CONTRATTO_LISTINO, CATEGORIA e LISTINO_BUNDLE vengono dal resolver dei prezzi (vendite.fn_resolve_prezzo_listino_v2_esito), che non ne rende altre: CONTRATTO_OVERRIDE e CONTRATTO_AGGIUNTA sono il prezzo di una riga del contratto, la prima su un articolo del suo listino e la seconda su un articolo che il listino non porta. MANUALE e'' un prezzo scritto da una persona o di cui nessuno ha dichiarato la provenienza; COMPONENTI e'' un prezzo che e'' la somma dei componenti della riga, ciascuno con la sua provenienza. La leggono i CHECK di ogni tabella con origine_prezzo, vendite.fn_provenienza_prezzo_coerente e vendite.fn_upsert_commessa_attivita. Se l''origine e'' dovuta lo dice chi la pretende, non questa funzione.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ⚠️ Torna l'elenco di prima. Un CHECK non si rigiudica sulle righe gia' scritte: quelle nate
+              --   con CONTRATTO_AGGIUNTA restano, e non si possono piu' riscrivere finche' non cambiano origine.
+              CREATE OR REPLACE FUNCTION vendite.fn_origine_prezzo_ammessa(
+                  p_origine vendite.commesse_attivita.origine_prezzo%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              IMMUTABLE
+              PARALLEL SAFE
+              AS $function$
+                  SELECT p_origine IS NULL
+                      OR p_origine IN ('PROMO', 'CONTRATTO_OVERRIDE', 'CONTRATTO_LISTINO',
+                                       'CATEGORIA', 'MANUALE', 'LISTINO_BUNDLE', 'COMPONENTI');
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_origine_prezzo_ammessa(vendite.commesse_attivita.origine_prezzo%TYPE) IS
+                  'L''elenco unico delle origini del prezzo: vero se l''origine e'' ammessa o NULL. PROMO, CONTRATTO_OVERRIDE, CONTRATTO_LISTINO, CATEGORIA e LISTINO_BUNDLE vengono dal resolver dei prezzi; MANUALE e'' un prezzo scritto da una persona o di cui nessuno ha dichiarato la provenienza; COMPONENTI e'' un prezzo che e'' la somma dei componenti della riga, ciascuno con la sua provenienza. La leggono i CHECK di ogni tabella con origine_prezzo e vendite.fn_provenienza_prezzo_coerente. Se l''origine e'' dovuta lo dice chi la pretende, non questa funzione.';

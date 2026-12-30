@@ -47,6 +47,11 @@ BEGIN
                                         WHERE oi.ordine_id = o.id
                                           AND t.codice_interno = 'CON'),
                'documento',           'FATTURA',
+               -- La stampa che il cliente puo' scaricare: la stessa lettura di
+               -- shop.fn_ordine_pdf, cosi' il pulsante e il download dicono lo stesso.
+               'pdf_disponibile',     pdf.c_e,
+               'pdf_motivo_key',      CASE WHEN NOT pdf.c_e
+                                           THEN 'shop.documenti.pdf_reason.non_disponibile' END,
                'righe',               coalesce((
                    SELECT jsonb_agg(jsonb_build_object(
                               'riga_nr',         r.riga_nr,
@@ -102,6 +107,8 @@ BEGIN
                    jsonb_build_array()))
       INTO v_out
       FROM vendite.ordini o
+     CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1
+                                          FROM shop.fn_stampa_scaricabile('ORDINE_VENDITA', o.id, 'ORDINE_VENDITA')) AS c_e) pdf
      WHERE o.id = v_t.ordine_id;
 
     RETURN v_out;
@@ -109,7 +116,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_ordine_componi(p_chi text, p_ordine_id bigint)
-IS 'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+IS 'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); pdf_disponibile (vero se c''e'' una stampa che il cliente puo'' scaricare con shop.fn_ordine_pdf: shop.fn_stampa_scaricabile) e pdf_motivo_key (la chiave del motivo quando non c''e'', altrimenti vuota); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
 ```
 
 </div>

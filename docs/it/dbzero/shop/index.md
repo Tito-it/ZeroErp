@@ -11,6 +11,7 @@ search:
 - [carrelli](tabelle/carrelli.md) — `shop.carrelli` è il **carrello** del negozio dell'area clienti: ciò che un cliente sta per comprare, prima che diventi un ordine.
 - [carrelli_righe](tabelle/carrelli_righe.md) — `shop.carrelli_righe` contiene le **righe di un carrello**: una per articolo, con l'unità e la quantità scelte dal cliente, e con la richiesta del prezzo per l'articolo che non ne ha uno.
 - [categorie](tabelle/categorie.md) — `shop.categorie` è l'elenco delle **categorie del negozio**: le voci che il cliente tocca per restringere il catalogo.
+- [consegne_abituali](tabelle/consegne_abituali.md) — `shop.consegne_abituali` tiene **dove un cliente si fa consegnare di solito**, quando lo ha scelto lui dall'area clienti. È un riferimento a un indirizzo che il cliente ha già in anagrafica, al più uno per cliente.
 - [ricevute](tabelle/ricevute.md) — `shop.ricevute` è la testata delle **ricevute**, il documento fiscale del cliente privato che non chiede la fattura. Una riga è una ricevuta già emessa: nasce col suo numero, i suoi totali e l'esito del pagamento, e non ha una bozza né uno stato.
 
 ## ⚙️ Funzioni
@@ -37,6 +38,11 @@ search:
 - [fn_cliente_di_sessione](funzioni/fn_cliente_di_sessione.md)
 - [fn_clienti_negozio](funzioni/fn_clienti_negozio.md)
 - [fn_conferma_mail_riparti](funzioni/fn_conferma_mail_riparti.md)
+- [fn_consegna_abituale](funzioni/fn_consegna_abituale.md)
+- [fn_consegna_abituale_scegli](funzioni/fn_consegna_abituale_scegli.md)
+- [fn_fattura_pdf](funzioni/fn_fattura_pdf.md)
+- [fn_forniture](funzioni/fn_forniture.md)
+- [fn_forniture_del_cliente](funzioni/fn_forniture_del_cliente.md)
 - [fn_guard_azienda_negozio](funzioni/fn_guard_azienda_negozio.md)
 - [fn_guard_processo_invio](funzioni/fn_guard_processo_invio.md)
 - [fn_guard_scrittura_negozio](funzioni/fn_guard_scrittura_negozio.md)
@@ -51,6 +57,7 @@ search:
 - [fn_negozio_aperto](funzioni/fn_negozio_aperto.md)
 - [fn_ordine](funzioni/fn_ordine.md)
 - [fn_ordine_componi](funzioni/fn_ordine_componi.md)
+- [fn_ordine_pdf](funzioni/fn_ordine_pdf.md)
 - [fn_ordini](funzioni/fn_ordini.md)
 - [fn_ordini_del_cliente](funzioni/fn_ordini_del_cliente.md)
 - [fn_prezzo](funzioni/fn_prezzo.md) — `shop.fn_prezzo` è la **porta del prezzo e dell'IVA** del negozio: dice quanto costa una unità di un articolo per un cliente in un giorno, e che cosa il cliente ne può fare.
@@ -58,6 +65,7 @@ search:
 - [fn_richiesta_prezzo_rifiuta](funzioni/fn_richiesta_prezzo_rifiuta.md)
 - [fn_richiesta_prezzo_rispondi](funzioni/fn_richiesta_prezzo_rispondi.md) — `shop.fn_richiesta_prezzo_rispondi` è il verbo con cui un operatore **dà il prezzo** che un cliente ha chiesto dal carrello.
 - [fn_richiesta_prezzo_stato](funzioni/fn_richiesta_prezzo_stato.md) — `shop.fn_richiesta_prezzo_stato` dice all'operatore lo **stato di una riga** di un carrello aperto: lo stesso stato che legge il cliente.
+- [fn_stampa_scaricabile](funzioni/fn_stampa_scaricabile.md)
 - [fn_stato_invio](funzioni/fn_stato_invio.md)
 - [fn_unita_vendita](funzioni/fn_unita_vendita.md)
 - [fn_vendibile_scrivi](funzioni/fn_vendibile_scrivi.md) — `shop.fn_vendibile_scrivi` è il verbo con cui un operatore decide, in un gesto solo, se un articolo **è in vendita** nel negozio, se è un omaggio, e in quali categorie compare.

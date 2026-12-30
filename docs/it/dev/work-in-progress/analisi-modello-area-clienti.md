@@ -7,7 +7,7 @@ frontend: nessun team ha un giro aperto. Il **negozio** non sta più qui: ha la 
 [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md).
 
 ⭐ **2026-12-30** (sessione BE/FE, su decisione di Tid): le fatture nell'area clienti hanno il via e le decisioni sulla pagina
-(§11.1). Riparte anche la **sessione DB**, da R-F2 e R-F3 (riga 5).
+(§11.1). Riparte anche la **sessione DB**, da R-F2, R-F3 e R-F4 (riga 5).
 
 ⭐ **2026-12-29** (sessione DB, su decisione di Tid): `sviluppo-multi-face-da-completare` è archiviato. Le sue voci ancora aperte
 sui clienti passano qui, al §11: le fatture nell'area clienti e i residui degli accessi. Il portale fornitore passa
@@ -34,7 +34,7 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
 | 4 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
-| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegno approvato e D-S3 decisa (Tid, 2026-12-29); non iniziate. Le decisioni sulla pagina, D-F1 … D-F6 (Tid, 2026-12-30) | §11.1 | R-F2 e R-F3 dalla sessione DB, e R-14 del brief del negozio per il PDF; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
+| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegno approvato e D-S3 decisa (Tid, 2026-12-29); non iniziate. Le decisioni sulla pagina, D-F1 … D-F6 (Tid, 2026-12-30) | §11.1 | R-F2, R-F3 e R-F4 dalla sessione DB. Lo scarico del PDF è scritto (R-14 del brief del negozio, §17: `shop.fn_fattura_pdf`, da applicare); la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
 | 6 | team BE/FE, sessione DB | I residui degli accessi | §11.2 | ciascuno il suo momento |
 | 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
@@ -393,6 +393,7 @@ Che cosa c'è già nel DB: fatture, rate (`rls_fatture_scadenze_ba_ownership`) e
 | R-F1 | ⚠️ **Non serve più** (D-F1, 2026-12-30): l'IBAN dell'azienda non si mostra. Torna se un giorno lo si vuole a video, tutto o nelle ultime cifre |
 | R-F2 | Le letture della pagina (D-F2 … D-F4), calcolate dal database: il **totale da pagare** e lo **scaduto** su tutte le fatture del soggetto; l'**elenco** a pagine, col filtro «tutte / da pagare / scadute» e il periodo sulla data della fattura (estremi compresi), e il totale delle righe coerente coi filtri. Per ogni fattura: numero, data, scadenza (la prossima rata non pagata; se tutto è pagato, l'ultima), importo, residuo, modalità di pagamento, e il segno «addebito diretto» |
 | R-F3 | **Le bozze vanno escluse.** Verificato il 2026-12-30: `rls_fatture_ba_ownership` limita il cliente alle fatture dei suoi conti e non guarda lo stato, quindi una bozza passerebbe. Il team DB dice se l'esclusione sta nella policy (vale per ogni lettura, tabelle figlie comprese) o nella lettura, prima che la rotta apra |
+| R-F4 | **La mail della fattura chiesta dal cliente** (D-F5), al solo contatto dell'anagrafica. Passata qui il 2026-12-30 da R-14 del [brief del negozio](brief-negozio-area-clienti.md) (Q-23, §16.2): la sessione del cliente non può creare una bozza di mail, e il processo delle conferme del negozio lavora sullo stato del carrello, che una fattura non ha. Serve dove registrare la richiesta, e chi la lavora: lo decide il team DB insieme a R-F2 |
 
 | # | Domanda | Decisione (Tid, 2026-12-29) |
 | --- | --- | --- |
@@ -411,7 +412,8 @@ Che cosa c'è già nel DB: fatture, rate (`rls_fatture_scadenze_ba_ownership`) e
 
 Lo **scarico del PDF vale anche per l'ordine** (Tid, 2026-12-30): rivede D-N14 ([analisi del
 negozio](analisi-negozio-area-clienti.md) §2). La richiesta al DB è una sola per i due documenti: R-14 del
-[brief del negozio](brief-negozio-area-clienti.md) §9.
+[brief del negozio](brief-negozio-area-clienti.md) §9, scritta lo stesso giorno (§17). Il PDF di una fattura si scarica
+solo dopo l'invio allo SDI (Q-22). La mail su richiesta è R-F4, qui sopra.
 
 ### 11.2 I residui degli accessi
 
