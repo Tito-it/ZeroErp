@@ -696,7 +696,7 @@ Al contrario la whitelist da sola non disturba. Il seed quindi si unisce dopo §
 ### 11.3 Da guardare al collaudo
 
 - [ ] la lista mostra «In carico a» accanto ad «Assegnata a»; assegnando uno step si riempie senza F5
-- [ ] scheda della pratica → «Assegna»: si riempie «Assegnata a», e la pratica senza step aperti entra nell'agenda di chi è scelto
+- [ ] scheda della pratica → «Cambia responsabile»: si riempie «Assegnata a», e la pratica senza step aperti entra nell'agenda di chi è scelto
 - [ ] svuotando reparto e operatore nel dialog, la pratica torna senza responsabile
 
 **Guide verificate** (2026-12-29): `gestione-pratiche` **guida indietro** (non distingueva il responsabile dall'operatore dello step), aggiornata;

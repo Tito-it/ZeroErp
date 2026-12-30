@@ -273,6 +273,15 @@ describe('FiltriLista', () => {
     expect(w.find('.finto-filtro').exists()).toBe(false)
   })
 
+  // La lista divide la pagina con un dettaglio a lato (pratiche, 2026-12-30).
+  it('12-bis) `compatta` stringe i filtri anche su desktop', () => {
+    const w = monta(FiltriLista, {
+      store: storeFinto({ filters: { stato: 'APERTA' }, defaults: { stato: null } }), compatta: true,
+    }, { slots: { sempre: RICERCA, default: FILTRO } })
+    expect(w.find('.app-page-filters--compatta .finta-ricerca').exists()).toBe(true)
+    expect(w.find('.finto-filtro').exists()).toBe(false)
+  })
+
   // ⭐ La casella dice la stessa cosa del catalogo (brief ricerca full §7-bis):
   //    su una lista senza colonne accese la ricerca non troverebbe niente.
   //    ⚠️ Solo `false` la toglie: `null` e' «configurazione non ancora

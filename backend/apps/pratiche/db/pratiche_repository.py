@@ -157,6 +157,7 @@ _RICERCA_FLUSSI = RicercaFull("pratiche.flussi", {
 #        anche il service (`aggiorna_pratica`), che rifiuta con un 400 una
 #        chiave che non sta qui (brief-be-verifica-documentazione-api §B2).
 PRATICA_UPDATE_SET: dict[str, str] = {
+    "priorita_id": "priorita_id = %s",
     "descrizione": "descrizione = %s",
     "data_scadenza": "data_scadenza = %s",
     "soggetto_id": "soggetto_id = %s",
@@ -751,13 +752,50 @@ class PraticheRepository:
         #   RAMO_CHIUSO  → un prerequisito e' stato DECISO (istanza COMPLETATO)
         #                  ma mai con l'esito richiesto: il bivio ha preso
         #                  l'altra strada (allo stato attuale: un retry del
-        #                  predecessore puo' riaprirlo);
+        #                  predecessore puo' riaprirlo); oppure dipende da uno
+        #                  step a sua volta chiuso, che non arrivera' mai (CTE
+        #                  `rami_chiusi`). Uno step chiuso con un'istanza ancora
+        #                  aperta puo' finire, quindi non chiude chi lo segue;
         #   FUTURO       → prerequisiti non ancora decisi (step a valle).
         # Proiezione V10 (fase MOSTRA): per ogni step con documento agganciato
         # al SUO flusso (pratiche_sorgenti.flusso_id), i display fields doc_*
         # proiettano lo stato vivo del documento (vista-racconto: "il flusso
         # si chiude all'emissione, il preventivo continua a vivere").
         sql = f"""
+            WITH RECURSIVE mancanti AS (
+                -- I prerequisiti NON soddisfatti di ogni step (verita'
+                -- esito-aware delegata alla fn DB, niente regole duplicate
+                -- qui). `deciso`: quel prerequisito ha gia' un'istanza
+                -- COMPLETATO, quindi l'esito richiesto non e' uscito.
+                SELECT tf.id AS template_flusso_id, pr.prerequisito_id,
+                       EXISTS (
+                           SELECT 1
+                           FROM pratiche.flussi pf
+                           JOIN config.stati_flussi_pratiche psf ON psf.id = pf.stato_id
+                           WHERE pf.pratica_id = p.id
+                             AND pf.template_flusso_id = pr.prerequisito_id
+                             AND psf.codice_interno = 'COMPLETATO'
+                       ) AS deciso
+                FROM pratiche.pratiche p
+                JOIN pratiche.template_flussi tf
+                  ON tf.definizione_id = p.definizione_id AND tf.attivo
+                CROSS JOIN LATERAL pratiche.fn_check_prerequisiti_flusso(p.id, tf.id) pr
+                WHERE p.id = %s AND NOT pr.soddisfatto
+            ),
+            rami_chiusi AS (
+                SELECT m.template_flusso_id FROM mancanti m WHERE m.deciso
+                UNION
+                SELECT m.template_flusso_id
+                FROM mancanti m
+                JOIN rami_chiusi rc ON rc.template_flusso_id = m.prerequisito_id
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM pratiche.flussi pf
+                    WHERE pf.pratica_id = %s
+                      AND pf.template_flusso_id = m.prerequisito_id
+                      AND pf.stato_id IN (SELECT va.stato_id FROM pratiche.vw_stati_flusso_aperti va)
+                )
+            )
             SELECT
                 tf.id AS template_flusso_id,
                 tf.codice AS template_flusso_codice,
@@ -785,26 +823,7 @@ class PraticheRepository:
                 CASE
                     WHEN COALESCE(cc.completato, false) THEN 'COMPLETATO'
                     WHEN COALESCE(cc.percorribile, false) THEN 'PERCORRIBILE'
-                    -- RAMO_CHIUSO: un prerequisito NON soddisfatto (verita'
-                    -- esito-aware delegata alla fn DB, niente regole
-                    -- duplicate qui) il cui template e' pero' gia' stato
-                    -- DECISO (almeno un'istanza COMPLETATO) → il bivio ha
-                    -- preso l'altra strada. Senza prerequisiti decisi e'
-                    -- solo uno step FUTURO.
-                    WHEN EXISTS (
-                        SELECT 1
-                        FROM pratiche.fn_check_prerequisiti_flusso(p.id, tf.id) pr
-                        WHERE NOT pr.soddisfatto
-                          AND EXISTS (
-                              SELECT 1
-                              FROM pratiche.flussi pf
-                              JOIN config.stati_flussi_pratiche psf
-                                ON psf.id = pf.stato_id
-                              WHERE pf.pratica_id = p.id
-                                AND pf.template_flusso_id = pr.prerequisito_id
-                                AND psf.codice_interno = 'COMPLETATO'
-                          )
-                    ) THEN 'RAMO_CHIUSO'
+                    WHEN tf.id IN (SELECT rc.template_flusso_id FROM rami_chiusi rc) THEN 'RAMO_CHIUSO'
                     ELSE 'FUTURO'
                 END AS ramo,
                 {_DOC_SORGENTE_SELECT}
@@ -839,7 +858,7 @@ class PraticheRepository:
             ORDER BY tf.sequenza, tf.id
         """  # noqa: S608 — _DOC_SORGENTE_SELECT costante e frammento per flusso con colonna letterale, valori come parametri
         with connection.cursor() as cursor:
-            cursor.execute(sql, [pratica_id, pratica_id])
+            cursor.execute(sql, [pratica_id, pratica_id, pratica_id, pratica_id])
             return rows_to_list(cursor)
 
     # Scopo: Inserisce un nuovo flusso. Il trigger DB valida i prerequisiti.

@@ -6,7 +6,7 @@ Restituisce il **percorso suggerito** di una pratica = i `template_flussi` **att
 della **definizione workflow assegnata alla pratica** (`pratiche.definizione_id`, non il
 solo `tipo_prestazione`: con più edizioni dello stesso tipo la join per tipo duplicherebbe
 le righe), in ordine, ciascuno con lo stato di istanziazione. Alimenta
-la roadmap FE (`PraticaPercorso.vue`).
+la scheda «Lavoro» della pratica (`PraticaPercorso.vue`).
 
 ## Contesto
 
@@ -102,7 +102,10 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
   - `PERCORRIBILE` — prerequisiti soddisfatti, eseguibile ora;
   - `FUTURO` — prerequisiti non ancora decisi (step a valle);
   - `RAMO_CHIUSO` — un prerequisito è stato DECISO (istanza COMPLETATO)
-    ma mai con l'esito richiesto: il bivio ha preso l'altra strada. Stato
+    ma mai con l'esito richiesto: il bivio ha preso l'altra strada. Dal 2026-12-30 lo è
+    anche lo step che dipende da uno chiuso (con «Solo servizi», `INVIO_COMMESSA` dopo
+    `CONFERMA_ORDINE`): prima restava `FUTURO` e non arrivava mai. Uno step chiuso con
+    un'istanza ancora aperta non chiude chi lo segue. Stato
     "attuale": un retry del predecessore (se ripetibile) può riaprirlo.
   La verità esito-aware resta nella fn DB `fn_check_prerequisiti_flusso`
   (riusata nella query, nessuna regola duplicata lato BE).

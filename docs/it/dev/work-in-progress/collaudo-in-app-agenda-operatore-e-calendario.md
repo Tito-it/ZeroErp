@@ -61,7 +61,7 @@ A, B e C sono della **stessa azienda X**. A, B e C **non** sono super admin: ved
 ### 0.2 Le pratiche
 
 Come A: *Gestione Pratiche* → «Nuova Pratica», tipo **Pratica preventivi**, senza soggetto, con la descrizione della tabella. Per lo
-step: seleziona la pratica, nel Percorso «Crea ed esegui» sul primo passo, poi «Assegna» nel drawer.
+step: seleziona la pratica; nella scheda «Lavoro» premi «Inizia il passo», poi «Assegna» sul passo.
 Lo step non ha una data sua: prende quella della pratica.
 
 | ✓   | Descrizione | Scadenza  | Step assegnato a                 | Poi                         | Fascia attesa                |
@@ -72,13 +72,13 @@ Lo step non ha una data sua: prende quella della pratica.
 | [X] | **P4**      | oggi + 8  | R, operatore A                   |                             | Entro 10 giorni              |
 | [X] | **P5**      | oggi + 20 | R, operatore A                   |                             | Più avanti                   |
 | [X] | **P6**      | nessuna   | R, operatore A                   |                             | Senza data                   |
-| [ ] | **P7**      | oggi      | R, operatore A                   | scheda pratica → «Sospendi» | Sospese                      |
-| [ ] | **P8**      | oggi + 1  | **nessuno step**                 | scheda → «Assegna», ad A    | Entro 5 giorni               |
+| [X] | **P7**      | oggi      | R, operatore A                   | scheda pratica → «Sospendi» | Sospese                      |
+| [X] | **P8**      | oggi + 1  | **nessuno step**                 | «Cambia responsabile», ad A | Entro 5 giorni               |
 | [ ] | **P9**      | oggi + 2  | R, **senza** operatore           |                             | solo «da prendere»           |
 | [ ] | **P10**     | oggi + 4  | RS, operatore B                  |                             | niente per A; nel reparto sì |
 | [ ] | **P11**     | oggi + 4  | reparto accanto, senza operatore |                             | mai, per A                   |
 
-**P8 si assegna dalla scheda della pratica**, senza creare lo step: «Apri scheda» → «Assegna» → reparto R, operatore A (dal 2026-12-29; prima
+**P8 si assegna dalla scheda della pratica**, senza creare lo step: seleziona la pratica → «Cambia responsabile» → reparto R, operatore A (dal 2026-12-29; prima
 serviva SQL). Se si salta P8, «Entro 5 giorni» vale **uno in meno** in tutto il copione.
 
 ---
@@ -87,8 +87,8 @@ serviva SQL). Se si salta P8, «Entro 5 giorni» vale **uno in meno** in tutto i
 
 Come **A**, uscendo e rientrando col login.
 
-| ✓   |     | Cosa fare | Cosa deve succedere | Se non succede |
-| --- | --- | --- | --- | --- |
+| ✓   |         | Cosa fare                          | Cosa deve succedere                                                                                                             | Se non succede                                                                                                                      |
+| --- | ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | [X] | **1.1** | Entra e guarda la home             | A destra «La tua agenda», già **aperta**                                                                                        | Assente = l'utente non è un operatore interno, o la finestra è sotto i 1280 px (§9)                                                 |
 | [ ] | **1.2** | Leggi i numeri in testa            | Scadute **1** · Oggi **1** · Entro 5 giorni **2** · Entro 10 giorni **1** · Più avanti **1** · Senza data **1** · Sospese **1** | Entro 5 a 1 = manca P8. Oggi a 2 = P7, sospesa, è contata fra le scadenze. Soglie diverse da 5 e 10 = l'azienda ha i suoi parametri |
 | [ ] | **1.3** | Guarda accanto ai numeri           | «1 attività da prendere» (P9)                                                                                                   | 0 = lo step di P9 non ha il reparto R, oppure quel passo ha operatori con una competenza configurata                                |

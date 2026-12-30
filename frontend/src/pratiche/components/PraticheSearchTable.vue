@@ -28,6 +28,10 @@ import { TAB_ENTITIES } from '../../core/constants'
 import FiltroPeriodo from '../../core/components/FiltroPeriodo.vue'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 
+const props = defineProps({
+  // La pratica aperta a lato: la sua riga e' evidenziata, e i filtri si stringono.
+  praticaAperta: { type: Number, default: null },
+})
 const emit = defineEmits(['new', 'row-click'])
 const { t } = useI18n()
 const store = usePraticheStore()
@@ -93,7 +97,7 @@ onMounted(() => { store.fetchList() })
 
     <template v-else>
     <div class="app-page-toolbar">
-      <FiltriLista :store="store" :inert="perimetroBloccato">
+      <FiltriLista :store="store" :inert="perimetroBloccato" :compatta="props.praticaAperta != null">
         <template #sempre>
           <InputText
             v-model="searchText"
@@ -144,6 +148,7 @@ onMounted(() => { store.fetchList() })
     <ListaConfigurabile
       ref="listaRef"
       codice="pratiche.pratiche"
+      :riga-attiva="props.praticaAperta"
       :rows="store.items"
       :total="store.totalRecords"
       :loading="store.loading"

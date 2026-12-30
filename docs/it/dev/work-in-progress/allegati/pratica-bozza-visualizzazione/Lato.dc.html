@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Proposta B, la pratica in un posto solo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#09090B}
+a{color:#34D399}a:hover{color:#6EE7B7}
+button,select{font-family:inherit}button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #34D399;outline-offset:2px}
+.elenco{border-collapse:separate;border-spacing:0;overflow:clip}
+.elenco tbody tr{cursor:pointer}
+.elenco tbody tr:last-child td,.elenco tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #09090B; color: #F4F4F5; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 15px; line-height: 1.45; padding: 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600">Pratiche</h1>
+<span style="font-size: 13px; color: #A1A1AA">Dati di prova</span>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px">
+<div style="flex: 1 1 460px; min-width: 0">
+<div style="overflow-x: auto; border: 1px solid #3F3F46; border-radius: 8px; background: #18181B">
+<table class="elenco" style="width: 100%; min-width: 552px">
+<thead><tr><th scope="col" style="width: 18%; text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #A1A1AA; border-bottom: 1px solid #3F3F46">Codice</th><th scope="col" style="width: 28%; text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #A1A1AA; border-bottom: 1px solid #3F3F46">Cliente</th><th scope="col" style="width: 15%; text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #A1A1AA; border-bottom: 1px solid #3F3F46">Stato</th><th scope="col" style="width: 22%; text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #A1A1AA; border-bottom: 1px solid #3F3F46">In carico a</th><th scope="col" style="width: 17%; text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600; color: #A1A1AA; border-bottom: 1px solid #3F3F46">Scadenza</th></tr></thead>
+<tbody>
+<sc-for list="{{ righe }}" as="r" hint-placeholder-count="5"><tr onClick="{{ r.scegli }}"><th scope="row" style="text-align: left; padding: 4px 12px; font-size: 14px; border-bottom: 1px solid #303036; background: {{ r.bg }}"><button type="button" onClick="{{ r.scegli }}" aria-pressed="{{ r.scelta }}" style="min-height: 44px; padding: 0; white-space: nowrap; border: 0; background: transparent; color: #6EE7B7; font-size: 14px; font-weight: 600">{{ r.codice }}</button></th><td style="padding: 4px 12px; font-size: 14px; border-bottom: 1px solid #303036; background: {{ r.bg }}">{{ r.cliente }}</td><td style="padding: 4px 12px; font-size: 14px; border-bottom: 1px solid #303036; background: {{ r.bg }}"><span style="display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 13px; font-weight: 600; background: #303036; color: {{ r.statoColore }}">{{ r.stato }}</span></td><td style="padding: 4px 12px; font-size: 14px; border-bottom: 1px solid #303036; background: {{ r.bg }}">{{ r.carico }}</td><td style="padding: 4px 12px; font-size: 14px; border-bottom: 1px solid #303036; background: {{ r.bg }}">{{ r.scade }}</td></tr></sc-for>
+</tbody>
+</table>
+</div>
+</div>
+<div style="flex: 1.5 1 560px; min-width: 0">
+<sc-if value="{{ vuoto }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 64px 24px; border: 1px dashed #52525B; border-radius: 8px; text-align: center; color: #A1A1AA">Scegli una pratica dalla lista per vedere a che punto è.</p></sc-if>
+<sc-if value="{{ scelta }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Pratica scelta" style="border: 1px solid #3F3F46; border-radius: 8px; background: #18181B; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px">
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">{{ p.cliente }}</h2>
+<span style="padding: 2px 8px; border-radius: 4px; font-size: 13px; font-weight: 600; background: #303036; color: {{ p.statoColore }}">{{ p.stato }}</span>
+</div>
+<span style="font-size: 14px; color: #A1A1AA">{{ p.tipo }} · {{ p.codice }}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<sc-if value="{{ aperta }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ assegna }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #52525B; border-radius: 6px; background: transparent; color: #F4F4F5; font-size: 14px; font-weight: 500">Cambia responsabile</button><button type="button" onClick="{{ sospendi }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #52525B; border-radius: 6px; background: transparent; color: #F4F4F5; font-size: 14px; font-weight: 500">Sospendi</button></sc-if>
+<button type="button" aria-label="Chiudi la pratica a video" onClick="{{ chiudi }}" style="width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: #D4D4D8; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</div>
+<dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 14px">
+<div><dt style="font-size: 13px; color: #A1A1AA">Responsabile</dt><dd style="margin: 0">{{ p.resp }}</dd></div>
+<div><dt style="font-size: 13px; color: #A1A1AA">Scadenza</dt><dd style="margin: 0">{{ p.scade }}</dd></div>
+<div><dt style="font-size: 13px; color: #A1A1AA">Descrizione</dt><dd style="margin: 0">{{ p.descr }}</dd></div>
+</dl>
+<nav aria-label="Parti della pratica" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #3F3F46"><sc-for list="{{ schede }}" as="k" hint-placeholder-count="4"><button type="button" aria-pressed="{{ k.on }}" onClick="{{ k.vai }}" style="min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid {{ k.linea }}; background: transparent; color: {{ k.colore }}; font-size: 14px; font-weight: 600">{{ k.t }}</button></sc-for></nav>
+<sc-if value="{{ inLavoro }}" hint-placeholder-val="{{ true }}">
+<section style="width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600; color: #D4D4D8">Da fare adesso</h3>
+<sc-if value="{{ haPasso }}" hint-placeholder-val="{{ true }}">
+<div style="border: 1px solid #34D399; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #15231D">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<strong style="font-size: 18px; font-weight: 600">{{ a.t }}</strong>
+<span style="font-size: 14px; color: #D4D4D8">Se ne occupa: {{ a.chi }}</span>
+<span style="font-size: 14px; color: #D4D4D8">{{ a.aiuto }}</span>
+</div>
+<sc-if value="{{ form }}" hint-placeholder-val="{{ false }}"><fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 4px">
+<legend style="padding: 0 0 4px; font-size: 14px; font-weight: 600">{{ domanda }}</legend>
+<sc-for list="{{ risposte }}" as="o" hint-placeholder-count="2"><label style="min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 15px"><input type="radio" name="esito" checked="{{ o.on }}" onChange="{{ o.scegli }}" style="width: 18px; height: 18px; accent-color: #34D399">{{ o.t }}</label></sc-for>
+</fieldset>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" onClick="{{ registra }}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: #34D399; color: #18181B; font-size: 15px; font-weight: 600">Registra</button><button type="button" onClick="{{ annullaForm }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #52525B; border-radius: 6px; background: transparent; color: #F4F4F5; font-size: 14px; font-weight: 500">Annulla</button></div></sc-if>
+<sc-if value="{{ nonForm }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{ apriForm }}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: #34D399; color: #18181B; font-size: 15px; font-weight: 600">{{ a.gesto }}</button>
+<button type="button" onClick="{{ assegnaPasso }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #52525B; border-radius: 6px; background: transparent; color: #F4F4F5; font-size: 14px; font-weight: 500">Assegna il passo</button>
+</div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ sospesa }}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #A16207; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px"><span>La pratica è sospesa: i passi sono fermi finché non la riattivi.</span><button type="button" onClick="{{ riattiva }}" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: #34D399; color: #18181B; font-size: 15px; font-weight: 600">Riattiva la pratica</button></div>
+</sc-if>
+<sc-if value="{{ conclusa }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; border: 1px solid #3F3F46; border-radius: 8px; padding: 16px">La pratica è conclusa: non resta niente da fare.</p>
+</sc-if>
+</section>
+<section style="display: flex; flex-direction: column; gap: 6px"><h3 style="margin: 0; font-size: 15px; font-weight: 600; color: #D4D4D8">Percorso completo</h3><ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+<sc-for list="{{ passi }}" as="s" hint-placeholder-count="6"><li style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #303036"><span aria-hidden="true" style="flex: none; width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box; border: 2px solid {{ s.colore }}; background: {{ s.pieno }}; color: #18181B; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ s.segno }}</span><div style="min-width: 0; display: flex; flex-direction: column; gap: 2px"><strong style="font-size: 15px; font-weight: 600; color: {{ s.testo }}">{{ s.t }}</strong><span style="font-size: 13px; color: #D4D4D8">{{ s.dice }}</span><span style="font-size: 13px; color: #A1A1AA">{{ s.chi }}</span></div></li></sc-for>
+</ol></section>
+</sc-if>
+<sc-if value="{{ inAltro }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 32px 0; color: #A1A1AA">{{ altroTesto }}</p></sc-if>
+<p role="status" style="margin: 0; min-height: 22px; font-size: 14px; color: #6EE7B7">{{ avviso }}</p>
+</section>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1440, "height": 1080}}'>
+const NOMI = ['Richiesta del cliente', 'Preventivazione', 'Approvazione del cliente', 'Smistamento', "Conferma dell'ordine", 'Invio della commessa'];
+const GESTI = [
+  { gesto: "Registra l'esito", aiuto: 'Stato del passo: da eseguire' },
+  { gesto: 'Apri preventivo', aiuto: 'Preventivo: in bozza', doc: true },
+  { gesto: "Registra l'esito", aiuto: 'Preventivo: emesso' },
+  { gesto: 'Smista preventivo', aiuto: 'Preventivo: accettato', doc: true },
+  { gesto: 'Conferma ordine', aiuto: 'Preventivo: accettato', doc: true },
+  { gesto: 'Invia commessa', aiuto: 'Stato del passo: da eseguire', doc: true },
+];
+const ESITI = ['Positivo', 'Negativo'];
+const COL = { Aperta: '#6EE7B7', Sospesa: '#FDE047', Chiusa: '#D4D4D8' };
+const PRATICHE = [
+  { codice: 'PRA-0001', cliente: 'Falegnameria Aurora', tipo: 'Preventivi', stato: 'Aperta', resp: 'Anna Prova', scade: '08/01/2027', descr: 'Arredo sala riunioni', ora: 2, chi: ['Anna Prova', 'Luca Esempio', 'Luca Esempio'], esiti: ['Positivo', 'Positivo'] },
+  { codice: 'PRA-0002', cliente: 'Studio Bianchi', tipo: 'Preventivi', stato: 'Aperta', resp: 'Non assegnata', scade: '12/01/2027', descr: 'Rinnovo postazioni', ora: 1, chi: ['Anna Prova'], esiti: ['Positivo'] },
+  { codice: 'PRA-0003', cliente: 'Officina del Porto', tipo: 'Preventivi', stato: 'Aperta', resp: 'Anna Prova', scade: '04/01/2027', descr: 'Fornitura scaffali', ora: 4, chi: ['Anna Prova', 'Anna Prova', 'Luca Esempio', 'Luca Esempio', 'Marta Campione'], esiti: ['Positivo', 'Positivo', 'Positivo', 'Merce presente'] },
+  { codice: 'PRA-0004', cliente: 'Hotel Miramare', tipo: 'Preventivi', stato: 'Sospesa', resp: 'Luca Esempio', scade: 'Senza data', descr: 'Arredo camere', ora: 1, chi: ['Luca Esempio', 'Luca Esempio'], esiti: ['Positivo'] },
+  { codice: 'PRA-0005', cliente: 'Libreria Centrale', tipo: 'Preventivi', stato: 'Chiusa', resp: 'Anna Prova', scade: '18/12/2026', descr: 'Consulenza allestimento', ora: 6, taglio: 4, chi: ['Anna Prova', 'Anna Prova', 'Luca Esempio', 'Luca Esempio'], esiti: ['Positivo', 'Positivo', 'Positivo', 'Solo servizi'] },
+];
+class Component extends DCLogic {
+  state = { righe: PRATICHE, sel: 0, completo: false, form: false, risposta: 0, avviso: '', scheda: 0 };
+  cambia(campi, avviso) {
+    this.setState((s) => ({ righe: s.righe.map((r, i) => (i === s.sel ? { ...r, ...campi } : r)), avviso, form: false }));
+  }
+  renderVals() {
+    const s = this.state;
+    const p = s.righe[s.sel];
+    const scelta = Boolean(p);
+    const q = p || PRATICHE[0];
+    const taglio = q.taglio ?? 6;
+    const tipoDi = (i) => (i >= taglio ? 'no' : i < q.ora ? 'fatto' : i === q.ora ? 'ora' : 'poi');
+    const g = GESTI[q.ora] || GESTI[0];
+    const aperta = q.stato === 'Aperta';
+    const chiOra = q.chi[q.ora] || 'nessuno, il passo è da assegnare';
+    const ASPETTO = {
+      fatto: { colore: '#34D399', pieno: '#34D399', segno: '✓', testo: '#F4F4F5' },
+      ora: { colore: '#34D399', pieno: 'transparent', segno: '', testo: '#6EE7B7' },
+      poi: { colore: '#71717A', pieno: 'transparent', segno: '', testo: '#D4D4D8' },
+      no: { colore: '#52525B', pieno: '#A1A1AA', segno: '–', testo: '#A1A1AA' },
+    };
+    const passi = NOMI.map((t, i) => {
+      const k = tipoDi(i);
+      const dice = { fatto: q.esiti[i], ora: q.stato === 'Sospesa' ? 'Fermo: pratica sospesa' : 'Da fare adesso', poi: 'Più avanti', no: 'Strada non presa' }[k];
+      return { t, dice, chi: k === 'fatto' || k === 'ora' ? q.chi[i] || 'Da assegnare' : '', ...ASPETTO[k] };
+    });
+    const nomi = (k) => NOMI.filter((_, i) => tipoDi(i) === k).join(', ') || 'Niente';
+    const SCHEDE = ['Lavoro', 'Dati', 'Note', 'Allegati', 'Sospensioni', 'Giornale'];
+    return {
+      p: { ...q, statoColore: COL[q.stato] }, scelta, vuoto: !scelta, aperta,
+      righe: s.righe.map((r, i) => ({ ...r, statoColore: COL[r.stato], scelta: i === s.sel, bg: i === s.sel ? '#1E3A2F' : 'transparent',
+        carico: r.stato === 'Chiusa' ? '' : r.chi[r.ora] || 'Da assegnare',
+        scegli: () => this.setState({ sel: i, form: false, avviso: '', scheda: 0 }) })),
+      avviso: s.avviso,
+      a: { t: NOMI[q.ora] || '', chi: chiOra, gesto: g.gesto, aiuto: g.aiuto },
+      haPasso: aperta, sospesa: q.stato === 'Sospesa', conclusa: q.stato === 'Chiusa',
+      passi, fattiTesto: nomi('fatto'), poiTesto: nomi('poi'),
+      completo: s.completo, breve: !s.completo, vistaEtichetta: s.completo ? 'Mostra in breve' : 'Mostra il percorso completo',
+      cambiaVista: () => this.setState({ completo: !s.completo }),
+      form: scelta && s.form, nonForm: !s.form, domanda: 'Esito del passo',
+      risposte: ESITI.map((t, i) => ({ t, on: s.risposta === i, scegli: () => this.setState({ risposta: i }) })),
+      apriForm: () => (g.doc ? this.setState({ avviso: `Nel programma, «${g.gesto}» apre il documento, come oggi.` }) : this.setState({ form: true, risposta: 0, avviso: '' })),
+      annullaForm: () => this.setState({ form: false }),
+      registra: () => {
+        const ok = s.risposta === 0;
+        const esiti = [...q.esiti, ESITI[s.risposta]];
+        const dopo = q.ora + 1;
+        this.cambia(ok ? { esiti, ora: dopo } : { esiti, ora: 6, taglio: dopo, stato: 'Chiusa' },
+          ok ? `Registrato. Adesso: ${NOMI[dopo]}.` : 'Registrato. I passi successivi non servono più.');
+      },
+      assegna: () => this.setState({ avviso: 'Nel programma si sceglie qui il responsabile di tutta la pratica.' }),
+      assegnaPasso: () => this.setState({ avviso: 'Nel programma si sceglie qui chi fa questo passo. Il responsabile della pratica non cambia.' }),
+      dati: () => this.setState({ avviso: 'Nel programma si apre la scheda della pratica, come oggi.' }),
+      sospendi: () => this.cambia({ stato: 'Sospesa' }, 'Pratica sospesa.'),
+      riattiva: () => this.cambia({ stato: 'Aperta' }, 'Pratica riattivata.'),
+      chiudi: () => this.setState({ sel: -1, form: false, avviso: '' }),
+      schede: SCHEDE.map((t, i) => ({ t, on: s.scheda === i, linea: s.scheda === i ? '#34D399' : 'transparent', colore: s.scheda === i ? '#6EE7B7' : '#D4D4D8', vai: () => this.setState({ scheda: i, form: false }) })),
+      inLavoro: s.scheda === 0, inAltro: s.scheda !== 0, altroTesto: `Qui sta la parte «${SCHEDE[s.scheda]}» che oggi è nella scheda della pratica.`,
+    };
+  }
+}
+</script>
+</body>
+</html>

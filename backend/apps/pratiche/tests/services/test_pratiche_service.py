@@ -350,6 +350,8 @@ class PraticheServiceTests(SimpleTestCase):
         for campo, valore in (
             ("data_scadenza", "banana"), ("soggetto_id", "non-uuid"),
             ("risorsa_umana_id", "x"), ("meta", "x"), ("descrizione", 5),
+            # La priorita' e' obbligatoria: svuotarla e' un 400, non un NOT NULL.
+            ("priorita_id", "x"), ("priorita_id", None),
         ):
             with self.subTest(campo=campo), self.assertRaises(ServiceError) as ctx:
                 pratiche_service.aggiorna_pratica(1, {campo: valore})
@@ -359,6 +361,8 @@ class PraticheServiceTests(SimpleTestCase):
 
         pratiche_service.aggiorna_pratica(1, {"descrizione": "  ", "data_scadenza": None})
         repo.update_pratica.assert_called_once_with(1, {"descrizione": None, "data_scadenza": None})
+        pratiche_service.aggiorna_pratica(1, {"priorita_id": 3})
+        repo.update_pratica.assert_called_with(1, {"priorita_id": 3})
 
     # Scopo: ⛔ un campo ammesso dalla whitelist ma senza lettura sparirebbe
     #        dalla PATCH in silenzio: le due mappe devono coincidere.

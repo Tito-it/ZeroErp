@@ -1,6 +1,6 @@
 # Guida — Gestione Pratiche e Workflow
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -1109,7 +1109,7 @@ Finché nessuno ha cominciato a lavorarla, chi ha chiesto la può ritirare. Salv
   altro. Agli altri la coda di lavoro non lo propone.
 
 **Il responsabile e chi ha lo step.** Sono due assegnazioni distinte, e nessuna delle due imposta l'altra. Il **responsabile** risponde
-della pratica intera: si sceglie con «Assegna» nella scheda della pratica. L'**operatore dello step** fa quel passo: si sceglie con
+della pratica intera: si sceglie con «Cambia responsabile» nella scheda della pratica. L'**operatore dello step** fa quel passo: si sceglie con
 «Assegna» sullo step, o prendendolo in carico. La lista delle pratiche le tiene separate: «Assegnata a» è il responsabile, «In carico a»
 sono gli operatori degli step aperti.
 
