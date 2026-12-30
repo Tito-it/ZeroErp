@@ -77,6 +77,8 @@ vi.mock('../api/catalogo', () => ({
   riattivaArticolo: vi.fn(),
   lookupArticoloUom: vi.fn().mockResolvedValue({ data: { data: { results: [] } } }),
   listArticoloComponenti: vi.fn().mockResolvedValue({ data: { data: { results: [] } } }),
+  listArticoloImmagini: vi.fn().mockResolvedValue({ data: { data: { count: 2, results: [] } } }),
+  listArticoloTesti: vi.fn().mockResolvedValue({ data: { data: { count: 0, results: [] } } }),
   makeArticoloNotesApi: () => ({ list: vi.fn().mockResolvedValue({ data: { data: { results: [] } } }) }),
   getArticoloFormDefaults: vi.fn().mockResolvedValue({ data: { data: {} } }),
 }))
@@ -156,6 +158,7 @@ async function apri(dettaglio, { mode = 'edit' } = {}) {
         ArticoloUomDrawer: Vuoto,
         ArticoloBomDrawer: Vuoto,
         ArticoloNoteDrawer: Vuoto,
+        ArticoloContenutiDrawer: Vuoto,
         PuntoEstensione: Vuoto,
       },
     },

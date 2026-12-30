@@ -510,7 +510,8 @@
       "contratti": "Contratti",
       "promo-articoli": "Promo articoli",
       "approvazioni-prezzo": "Approvazioni prezzo",
-      "tool-fatturazione": "Tool fatturazione"
+      "tool-fatturazione": "Tool fatturazione",
+      "negozio-richieste-prezzo": "Richieste di prezzo"
     },
     "pratiche": {
       "home": "Home Pratiche",
@@ -909,7 +910,137 @@
       "navigazione": "Navigazione dell'area clienti",
       "ordini_per": "Stai ordinando per",
       "accesso_per": "Accesso per",
-      "cambia_soggetto": "{nome}: cambia soggetto"
+      "cambia_soggetto": "{nome}: cambia soggetto",
+      "ordini_per_soggetto": "Stai ordinando per {nome}",
+      "cambia_fornitura": "{nome}: cambia fornitura",
+      "indietro": "Torna indietro"
+    },
+    "negozio": {
+      "errore_titolo": "Qualcosa non ha funzionato",
+      "riprova": "Riprova",
+      "torna_al_catalogo": "Torna al catalogo",
+      "fornitura": {
+        "titolo": "Per quale fornitura?",
+        "testo": "Catalogo, prezzi e carrello sono quelli della fornitura che scegli. Puoi cambiarla in ogni momento dalla barra in alto.",
+        "nel_carrello": "{n} articolo nel carrello | {n} articoli nel carrello"
+      },
+      "senza_negozio": {
+        "titolo": "Qui non c'è ancora un negozio",
+        "testo": "Nessuna delle forniture di {nome} può comprare online. Gli ordini già fatti restano a tua disposizione."
+      },
+      "catalogo": {
+        "prezzi_senza_iva": "I prezzi sono quelli del tuo listino, IVA esclusa.",
+        "prezzi_con_iva": "Prezzi IVA inclusa.",
+        "cerca": "Cerca nel catalogo",
+        "cerca_segnaposto": "Cerca per nome o codice",
+        "categorie": "Categorie",
+        "tutti": "Tutti",
+        "nessuno": "Nessun articolo trovato",
+        "nessuno_per": "Non c'è niente per «{ricerca}». Prova con meno parole o col codice.",
+        "nessuno_in_categoria": "Non c'è niente per «{ricerca}» in {categoria}. Prova con meno parole o col codice.",
+        "vuoto": "Per ora qui non c'è niente in vendita.",
+        "tutte_le_categorie": "Cerca in tutte le categorie",
+        "azzera": "Azzera la ricerca",
+        "mostra_altri": "Mostra altri ({n} di {totale})",
+        "nel_carrello": "Nel carrello: {quantita}",
+        "aggiungi": "Aggiungi al carrello: {nome}"
+      },
+      "prezzo": {
+        "omaggio": "Omaggio",
+        "con_iva": "IVA inclusa",
+        "senza_iva": "IVA esclusa",
+        "chiedi": "Chiedi il prezzo",
+        "chiedi_di_nuovo": "Chiedi di nuovo il prezzo",
+        "prima_era": "Prima era {prezzo} / {um}.",
+        "senza_prezzo": "Prezzo non a listino",
+        "zero_non_omaggio": "Per ora non si può ordinare",
+        "iva_assente": "Per ora non si può ordinare"
+      },
+      "quantita": {
+        "gruppo": "Quantità di {nome}",
+        "campo": "Quantità",
+        "meno": "Diminuisci la quantità",
+        "piu": "Aumenta la quantità"
+      },
+      "scheda": {
+        "il_tuo_prezzo": "Il tuo prezzo",
+        "unita": "Come lo compri",
+        "unita_con_fattore": "{unita} da {fattore} {base}",
+        "descrizione": "Descrizione",
+        "componenti": "Che cosa contiene",
+        "aggiungi": "Aggiungi al carrello",
+        "aggiorna": "Aggiorna il carrello",
+        "messo": "Carrello aggiornato",
+        "vai_al_carrello": "Vai al carrello",
+        "ferma_titolo": "Hai chiesto il prezzo di questo articolo",
+        "ferma": "Il prezzo vale per la quantità chiesta. Per cambiarla, toglilo dal carrello e rimettilo."
+      },
+      "stato_riga": {
+        "RISPOSTA": "Prezzo per te, valido fino al {scadenza}.",
+        "SENZA_PREZZO": "Il prezzo non è a listino.",
+        "IN_ATTESA": "Prezzo chiesto il {chiesto}. Lo trovi qui appena rispondiamo.",
+        "SCADUTA": "Il prezzo è scaduto il {scadenza}.",
+        "RIFIUTATA": "Per questo articolo non possiamo darti un prezzo. Rimuovilo per confermare gli altri.",
+        "NON_VENDIBILE": "Non è più in vendita. Rimuovilo per confermare gli altri.",
+        "NON_ORDINABILE": "Per ora non si può ordinare. Rimuovilo per confermare gli altri."
+      },
+      "motivo": {
+        "carrello_vuoto": "Il carrello è vuoto.",
+        "riga_non_vendibile": "Un articolo non è più in vendita. | {n} articoli non sono più in vendita.",
+        "riga_rifiutata": "Per un articolo non abbiamo un prezzo da darti. | Per {n} articoli non abbiamo un prezzo da darti.",
+        "riga_in_attesa": "Un articolo aspetta il prezzo. | {n} articoli aspettano il prezzo.",
+        "riga_scaduta": "Un prezzo è scaduto. | {n} prezzi sono scaduti.",
+        "riga_senza_prezzo": "Un articolo non ha un prezzo: chiedilo. | {n} articoli non hanno un prezzo: chiedilo.",
+        "riga_non_ordinabile": "Un articolo per ora non si può ordinare. | {n} articoli per ora non si possono ordinare.",
+        "consegna_mancante": "Scegli l'indirizzo di consegna."
+      },
+      "carrello": {
+        "vuoto_titolo": "Il carrello è vuoto",
+        "vuoto_testo": "Aggiungi gli articoli dal catalogo. Il carrello è della fornitura: chi entra per la stessa vede lo stesso.",
+        "vai_al_catalogo": "Vai al catalogo",
+        "articoli": "{n} articolo | {n} articoli",
+        "non_confermabile": "Non puoi ancora confermare",
+        "non_partito": "L'ordine non è partito",
+        "rimuovi": "Rimuovi",
+        "altri_articoli": "Aggiungi altri articoli",
+        "conferma": "Conferma ordine",
+        "nota_conferma": "Confermando, l'ordine parte subito: non serve l'approvazione di un operatore. Riceverai la conferma d'ordine in PDF."
+      },
+      "consegna": {
+        "titolo": "Consegna a",
+        "cambia": "Cambia",
+        "da_scegliere": "Scegli dove consegnare",
+        "nessuno": "Non abbiamo un tuo indirizzo di consegna. Contattaci per aggiungerlo."
+      },
+      "totali": {
+        "imponibile": "Imponibile",
+        "iva": "IVA {aliquota}%",
+        "di_cui_iva": "Di cui IVA {aliquota}%",
+        "totale": "Totale",
+        "totale_con_iva": "Totale con IVA",
+        "solo_con_prezzo": "Comprende solo gli articoli con un prezzo valido."
+      },
+      "documento": {
+        "FATTURA": "Fattura"
+      },
+      "confermato": {
+        "titolo": "Ordine confermato",
+        "numero": "Numero {numero}",
+        "articoli": "Articoli",
+        "mail": "Ti mandiamo la conferma d'ordine in PDF per mail. L'ordine resta sempre fra «I miei ordini».",
+        "vedi": "Vedi l'ordine"
+      },
+      "ordini": {
+        "titolo": "I miei ordini",
+        "testo": "Di tutte le tue forniture, dal più recente.",
+        "vuoto_titolo": "Non hai ancora ordini",
+        "vuoto_testo": "Qui trovi gli ordini di tutte le tue forniture.",
+        "fornitura": "Fornitura",
+        "documento": "Documento",
+        "note": "Note",
+        "righe_senza_iva": "I prezzi degli articoli sono IVA esclusa.",
+        "mostra_altri": "Mostra altri ({n} di {totale})"
+      }
     },
     "accesso_portale_title": "Accesso portale",
     "accesso_portale_help": "Invia al cliente/fornitore un link di attivazione account portale via email. Il destinatario sceglierà autonomamente la password al primo accesso.",
@@ -970,7 +1101,83 @@
     "activate_btn": "Attiva account shop",
     "activation_cross_welcome": "Stai per attivare l'accesso allo shop con le tue credenziali esistenti. Non è richiesta una nuova password.",
     "activate_cross_btn": "Attiva accesso shop",
-    "activation_cross_success": "Accesso shop attivato: accedi allo shop con la tua email e la password che hai già."
+    "activation_cross_success": "Accesso shop attivato: accedi allo shop con la tua email e la password che hai già.",
+    "ordini": {
+      "azione_reason": {
+        "conferma_non_fallita": "La conferma per mail di questo ordine non è fallita: è già partita, è in corso, oppure l'ordine non è nato dal negozio.",
+        "ordine_non_trovato": "L'ordine non c'è più, o è di un'azienda che non gestisci."
+      }
+    },
+    "richieste_prezzo": {
+      "azione_reason": {
+        "avviso_non_fallito": "L'avviso per mail non è fallito: è già partito, è in corso, oppure la richiesta non ha ancora una risposta.",
+        "non_in_attesa": "La richiesta non è più in attesa: ha già una risposta, oppure la riga ha preso un prezzo dal listino.",
+        "riga_non_trovata": "La richiesta non c'è più: il cliente ha tolto la riga o ha confermato il carrello."
+      },
+      "col_cliente": "Cliente",
+      "col_articolo_codice": "Codice",
+      "col_articolo_descrizione": "Articolo",
+      "col_quantita": "Quantità",
+      "col_uom": "Unità",
+      "col_chiesto_il": "Chiesto il",
+      "col_stato": "Stato",
+      "col_risposta_prezzo": "Prezzo dato",
+      "col_risposta_valida_fino": "Valido fino al",
+      "col_risposta_il": "Risposta il",
+      "col_rifiuto_motivo": "Motivo del rifiuto",
+      "col_risposta_da": "Risposta di",
+      "col_avviso_stato": "Avviso al cliente",
+      "col_avviso_ultimo_errore": "Errore dell'avviso",
+      "col_emittente_fiscale": "Azienda",
+      "cerca": "Cliente, codice o articolo…",
+      "rispondi": "Dai il prezzo",
+      "rifiuta": "Rifiuta la richiesta",
+      "riparti_avviso": "Fai ripartire l'avviso",
+      "rispondi_spiegazione": "{cliente} chiede il prezzo di {quantita} di {articolo}. Il prezzo vale solo per questa richiesta e non entra nel listino.",
+      "rifiuta_spiegazione": "{cliente} legge il motivo nel suo carrello e nella mail.",
+      "campo_prezzo": "Prezzo per {um}, IVA esclusa",
+      "valido_fino_aiuto": "Ultimo giorno in cui il cliente può ordinare a questo prezzo.",
+      "risposta_data": "Prezzo dato: il cliente lo trova nel carrello e riceve una mail.",
+      "rifiutata": "Richiesta rifiutata: il cliente riceve una mail col motivo.",
+      "avviso_ripartito": "L'avviso riparte al prossimo giro delle mail.",
+      "stato": {
+        "IN_ATTESA": "In attesa",
+        "RISPOSTA": "Prezzo dato",
+        "SCADUTA": "Prezzo scaduto",
+        "RIFIUTATA": "Rifiutata",
+        "PRONTA": "Superata dal listino",
+        "NON_ORDINABILE": "Non ordinabile",
+        "NON_VENDIBILE": "Non più in vendita"
+      }
+    },
+    "articoli_vendibili": {
+      "col_articolo_codice": "Codice",
+      "col_articolo_descrizione": "Articolo",
+      "col_vendibile": "In vendita",
+      "col_omaggio": "Omaggio",
+      "col_categorie": "Categorie",
+      "col_immagini": "Immagini",
+      "col_generale": "Per tutte le aziende",
+      "col_emittente_fiscale": "Azienda",
+      "col_articolo_attivo": "Articolo attivo",
+      "col_aggiornato_il": "Aggiornato il"
+    },
+    "categorie": {
+      "col_codice": "Codice",
+      "col_descrizione": "Descrizione",
+      "col_ordine": "Ordine",
+      "col_attivo": "Attiva",
+      "col_articoli": "Articoli",
+      "col_generale": "Per tutte le aziende",
+      "col_emittente_fiscale": "Azienda",
+      "col_aggiornato_il": "Aggiornata il"
+    },
+    "stato_invio": {
+      "DA_FARE": "Da mandare",
+      "IN_INVIO": "In invio",
+      "SPEDITA": "Spedita",
+      "FALLITA": "Fallita"
+    }
   },
   "auth": {
     "username": "Username",
@@ -1881,6 +2088,8 @@
       "ut_col_stato": "Stato",
       "ut_col_aperta_iscrizione": "Aperta all'iscrizione",
       "ut_col_aperta_iscrizione_hint": "Chi si iscrive da sé dalla porta dell'azienda può scegliere questa utility. Un'utility che chiede il PDP non si può aprire.",
+      "ut_col_aperta_negozio": "Negozio",
+      "ut_col_aperta_negozio_hint": "I clienti con il conto su questa utility vedono il catalogo e ordinano dall'area clienti. A negozio spento rileggono solo gli ordini già fatti.",
       "ut_stato_gestita": "Gestita",
       "ut_stato_non_gestita": "Non gestita",
       "ut_col_descrizione": "Utility",
@@ -2464,6 +2673,37 @@
       "esito_blocca": "impedisce la chiusura",
       "nessun_prezzo": "Nel frattempo i prezzi bundle di questo componente non ci sono più: il legame si chiude senza toccare listini.",
       "spiegazione": "Un prezzo bundle vale solo finché il componente è nel kit: confermando, i prezzi elencati finiscono insieme al legame, e da quella data il prezzo del kit in quei listini non comprende più il componente."
+    },
+    "contenuti": {
+      "gestisci": "Gestisci immagini e testi",
+      "titolo": "Immagini e testi",
+      "spiegazione": "Il cliente li vede nella scheda dell'articolo, nel negozio dell'area clienti. Valgono per tutte le aziende.",
+      "immagini": "Immagini",
+      "testi": "Testi",
+      "nessuna_immagine": "Nessuna immagine",
+      "nessun_testo": "Nessun testo",
+      "carica": "Carica immagine",
+      "caricata": "Immagine caricata",
+      "principale": "Principale",
+      "rendi_principale": "Rendi principale",
+      "sposta_prima": "Sposta prima",
+      "sposta_dopo": "Sposta dopo",
+      "ordine_salvato": "Ordine salvato",
+      "togli": "Togli immagine",
+      "togli_conferma": "Togliere l'immagine {nome}? Il file viene cancellato.",
+      "tolta": "Immagine tolta",
+      "alt": "Immagine {n} dell'articolo",
+      "non_leggibile": "Immagine non disponibile",
+      "aggiungi_testo": "Aggiungi testo",
+      "testo": "Testo",
+      "visibile": "Visibile al cliente",
+      "non_visibile": "Non visibile",
+      "testo_salvato": "Testo salvato",
+      "elimina_testo": "Elimina testo",
+      "elimina_testo_conferma": "Eliminare questo testo?",
+      "testo_eliminato": "Testo eliminato",
+      "riepilogo_immagini": "Nessuna immagine | 1 immagine | {count} immagini",
+      "riepilogo_testi": "nessun testo | 1 testo | {count} testi"
     }
   },
   "billing_account": {
@@ -3422,7 +3662,12 @@
         "solo_oneri": "La bolla ha solo oneri e nessuna merce: non si emette. Aggiungi la merce, oppure togli gli oneri e addebitali in commessa.",
         "onere_non_fatturabile": "Una riga è un onere che non verrebbe mai fatturato: la causale della bolla non è fatturabile, oppure l'ordine si fattura alla conferma e allora l'onere va messo sull'ordine.",
         "trasporto_non_dovuto": "La bolla addebita il trasporto al cliente, ma è in porto assegnato o con addebito a terzi: il cliente non ce lo deve. Togli la riga del trasporto, o cambia l'addebito del trasporto.",
-        "registro_chiuso": "Un articolo è già stato contato da un inventario alla data della bolla o dopo."
+        "registro_chiuso": "Un articolo è già stato contato da un inventario alla data della bolla o dopo.",
+        "ddt_non_trovato": "La bolla non c'è più, o è di un'azienda che non gestisci.",
+        "soggetto_da_verificare": "Il cliente si è iscritto da sé e i suoi dati non sono ancora verificati: la merce parte dopo la verifica, dalla sua scheda.",
+        "vendita_da_confermare": "Il cliente è sospeso: prima di emettere la bolla va confermata la vendita, sull'ordine o sulla bolla se non nasce da un ordine.",
+        "vendita_gia_confermata": "La vendita è già stata confermata.",
+        "vendita_si_conferma_sull_ordine": "La bolla nasce da un ordine: la vendita si conferma sull'ordine."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "La quantità evasa si corregge solo finché la bolla è in bozza.",
@@ -4335,7 +4580,9 @@
         "ddt_collegati": "L'ordine ha già DDT collegati: la merce è uscita e per farla rientrare si registra un reso.",
         "gia_in_commessa": "L'ordine è già stato inviato a fatturazione: annulla prima le attività in commessa.",
         "iva_mancante": "Una o più righe hanno un prezzo ma nessuna aliquota IVA. L'aliquota non si sceglie sul documento: si imposta sull'articolo, e la riga la riprende. In alternativa togli il prezzo, se la merce non si valorizza.",
-        "solo_oneri": "L'ordine ha solo oneri e nessuna merce: non si può confermare. Aggiungi la merce a cui l'onere si riferisce, o addebitalo in commessa."
+        "solo_oneri": "L'ordine ha solo oneri e nessuna merce: non si può confermare. Aggiungi la merce a cui l'onere si riferisce, o addebitalo in commessa.",
+        "ordine_non_trovato": "L'ordine non c'è più, o è di un'azienda che non gestisci.",
+        "vendita_gia_confermata": "La vendita è già stata confermata."
       },
       "stato_info": {
         "evaso": "L'ordine è evaso: lo stato si ricalcola dai DDT, non si imposta a mano.",
@@ -4413,7 +4660,12 @@
       "col_agente": "Agente",
       "col_data_insert": "Creazione",
       "col_data_consegna_richiesta_cliente_min": "Consegna richiesta",
-      "col_stato": "Stato"
+      "col_stato": "Stato",
+      "canale": {
+        "ADMIN": "Operatore",
+        "PORTALE": "Portale",
+        "SHOP": "Negozio"
+      }
     },
     "preventivi": {
       "note_titolo": "Note preventivo",
@@ -5152,6 +5404,18 @@
       "field_periodicita": "Periodicità",
       "select_periodicita": "Scegliere la periodicità",
       "generazione_come_testata": "Come la testata"
+    },
+    "vendita": {
+      "conferma": "Conferma la vendita",
+      "confermata": "Vendita confermata",
+      "confermata_da": "Confermata da {chi} il {quando}",
+      "conferma_messaggio_ordine": "Il cliente è sospeso. Confermando la vendita, le bolle di questo ordine si possono emettere. Procedere?",
+      "conferma_messaggio_ddt": "Il cliente è sospeso. Confermando la vendita, questa bolla si può emettere. Procedere?",
+      "sospeso": "Cliente sospeso",
+      "sospeso_spiegazione": "Le bolle si emettono solo dopo aver confermato la vendita.",
+      "riparti_mail": "Fai ripartire la conferma per mail",
+      "mail_ripartita": "La conferma per mail riparte al prossimo giro d'invio",
+      "mail": "Mail al cliente: {stato}"
     }
   },
   "pagamenti": {
@@ -6182,6 +6446,25 @@
     "pratica": "Pratica",
     "pratica_creata": "Pratica creata",
     "pratica_salvata": "Pratica salvata",
+    "pratica_interna": "Pratica interna",
+    "responsabile": "Responsabile",
+    "senza_scadenza": "Senza data",
+    "azione_responsabile": "Cambia responsabile",
+    "annulla_modifiche": "Annulla le modifiche",
+    "chiudi_pratica": "Chiudi la pratica",
+    "tab_lavoro": "Lavoro",
+    "lavoro_conclusa": "La pratica è conclusa: non resta niente da fare.",
+    "lavoro_sospesa": "La pratica è sospesa: i passi sono fermi finché non la riattivi.",
+    "lavoro_niente": "Nessun passo da fare adesso.",
+    "passo_chi": "Se ne occupa: {chi}",
+    "flusso_registra_esito": "Registra l'esito",
+    "percorso_da_fare": "Da fare adesso",
+    "percorso_completo": "Percorso completo",
+    "percorso_da_iniziare": "Da iniziare",
+    "percorso_piu_avanti": "Più avanti",
+    "percorso_non_eseguito": "Non eseguito",
+    "percorso_dettagli": "Dettagli",
+    "modalita_tecnica_esci": "Esci dalla modalità tecnica",
     "col_codice": "Codice",
     "col_descrizione": "Descrizione",
     "col_tipo_prestazione": "Tipo",
@@ -6236,21 +6519,13 @@
     "flusso_invio_commessa": "Invia ordine a commessa",
     "attivita_documento_mancante": "Documento della pratica non trovato: completa prima lo step precedente.",
     "preventivo_collegato": "Preventivo collegato alla pratica",
-    "percorso_titolo": "Percorso",
-    "percorso_adesso": "Adesso",
-    "percorso_poi": "Poi",
-    "percorso_comprimi": "Comprimi percorso",
-    "percorso_espandi": "Espandi percorso",
     "percorso_vuoto": "Nessuna attività nel percorso",
     "percorso_da_creare": "Da creare",
-    "percorso_apri": "Apri",
-    "percorso_crea": "Crea ed esegui",
-    "percorso_non_disponibile": "Non disponibile",
+    "percorso_crea": "Inizia il passo",
     "percorso_handler": "Passo automatico",
     "percorso_ripeti": "Ripeti",
     "percorso_ripeti_hint": "Crea una nuova istanza di questo flusso (l'ultima non si e' chiusa positivamente)",
-    "percorso_ramo_chiuso": "Ramo chiuso",
-    "percorso_ramo_chiuso_hint": "Il bivio ha preso l'altra strada: questo step non e' percorribile con gli esiti attuali",
+    "percorso_ramo_chiuso": "Strada non presa",
     "filtro_solo_interne": "Solo interne",
     "flussi_vuoti": "Nessun flusso presente",
     "flussi_titolo": "Flussi della pratica",
@@ -6332,8 +6607,6 @@
     "flusso_esito_dominio_senza_azione": "L'esito di questo step è calcolato dal processo di dominio: si completa dall'azione dedicata, non da qui.",
     "flusso_esiti_non_disponibili": "Elenco esiti non disponibile: chiudere e riaprire per riprovare",
     "competenze_flussi": "Competenze flussi",
-    "visualizzazione_pratica": "Visualizzazione pratica codice: {codice}",
-    "apri_scheda": "Apri scheda pratica",
     "modalita_tecnica": "Modalità tecnica",
     "mie_attivita_espandi": "Espandi",
     "mie_attivita_comprimi": "Comprimi"
@@ -6387,7 +6660,9 @@
       "ristampa_fedele_contenuto": "Ristampa fedele nel contenuto: il file differisce dall'originale nei soli byte (motore di stampa diverso).",
       "ristampa_fedele_error": "Ristampa fedele non riuscita.",
       "tab_stampe": "Stampe",
-      "tab_email": "Email"
+      "tab_email": "Email",
+      "genera": "Genera il PDF",
+      "generato_ok": "PDF generato"
     },
     "emissione": {
       "titolo": "Emissione documento",
@@ -7614,6 +7889,9 @@
       "ritira": "Ritira la richiesta",
       "ritira_conferma": "La richiesta viene annullata. Potrai mandarne un'altra.",
       "ritirata": "Richiesta ritirata."
+    },
+    "dialog_alla_prima_apertura": {
+      "caricamento_fallito": "Non è stato possibile aprire la finestra. Ricarica la pagina e riprova."
     },
     "documento_drawer": {
       "caricamento_fallito": "Non è stato possibile aprire il documento. Ricarica la pagina e riprova."

@@ -30,6 +30,10 @@
      su un flusso vero, percorso e coda proiettano il documento ancorato a
      quel flusso (vista DB), e i passi senza flusso restano senza. Lo stesso
      flusso dice chi l'ha in carico, nel percorso e nella lista pratiche.
+5. test_un_ramo_chiuso_chiude_anche_i_passi_che_ne_dipendono
+     smistato in soli servizi: conferma ordine E invio commessa sono
+     RAMO_CHIUSO; con la merce sono percorribile e futuro.
+6. test_la_priorita_si_aggiorna
 """
 
 from __future__ import annotations
@@ -261,3 +265,53 @@ class LinkPraticaSorgenteDbTests(TestCase):
         self.assertEqual(
             coda[0]["doc_sorgente_descrizione"], col_flusso[0]["doc_sorgente_descrizione"],
         )
+
+    # Scopo: porta a COMPLETATO, con l'esito dato, un passo del percorso.
+    def _completa(self, codice: str, esito: str) -> int:
+        passo = self._ramo_e_id(codice)
+        flusso_id = self.repo.create_flusso({
+            "pratica_id": self.pratica_id,
+            "template_flusso_id": passo["template_flusso_id"],
+            "stato_id": self.repo.resolve_stato_flusso("DA_ESEGUIRE"),
+            "sequenza": passo["sequenza"],
+        })
+        with connection.cursor() as cur:
+            for stato, valore in (("IN_CORSO", None), ("COMPLETATO", esito)):
+                cur.execute(
+                    "UPDATE pratiche.flussi SET stato_id = %s, esito = %s WHERE id = %s",
+                    [self.repo.resolve_stato_flusso(stato), valore, flusso_id],
+                )
+        return flusso_id
+
+    def _ramo_e_id(self, codice: str) -> dict[str, Any]:
+        return next(
+            p for p in self.repo.get_percorso_pratica(self.pratica_id)
+            if p["template_flusso_codice"] == codice
+        )
+
+    # 5. Il ramo chiuso si propaga. Fino al 2026-12-30 si guardava il solo
+    #    prerequisito diretto: dopo «Solo servizi» l'invio della commessa
+    #    restava FUTURO, cioe' annunciato e mai raggiungibile.
+    def test_un_ramo_chiuso_chiude_anche_i_passi_che_ne_dipendono(self) -> None:
+        for codice in ("RICHIESTA_CLIENTE", "PREVENTIVAZIONE", "APPROVAZIONE_CLIENTE"):
+            self._completa(codice, "POSITIVO")
+        self.assertEqual(self._ramo_e_id("CONFERMA_ORDINE")["ramo"], "FUTURO")
+        for esito, conferma, invio in (
+            ("MERCE_PRESENTE", "PERCORRIBILE", "FUTURO"),
+            ("SOLO_SERVIZI", "RAMO_CHIUSO", "RAMO_CHIUSO"),
+        ):
+            with self.subTest(esito=esito):
+                punto = transaction.savepoint()
+                self._completa("SMISTAMENTO", esito)
+                self.assertEqual(self._ramo_e_id("CONFERMA_ORDINE")["ramo"], conferma)
+                self.assertEqual(self._ramo_e_id("INVIO_COMMESSA")["ramo"], invio)
+                transaction.savepoint_rollback(punto)
+
+    # 6. La priorita' si scrive davvero (fino al 2026-12-30 non era fra i
+    #    campi aggiornabili, e la scheda la perdeva dicendo «salvata»).
+    def test_la_priorita_si_aggiorna(self) -> None:
+        nuova = self.repo.resolve_priorita_pratica("ALTA")
+        self.repo.update_pratica(self.pratica_id, {"priorita_id": nuova})
+        with connection.cursor() as cur:
+            cur.execute("SELECT priorita_id FROM pratiche.pratiche WHERE id = %s", [self.pratica_id])
+            self.assertEqual(cur.fetchone()[0], nuova)

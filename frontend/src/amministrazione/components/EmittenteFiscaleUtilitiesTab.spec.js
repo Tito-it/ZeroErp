@@ -28,6 +28,7 @@
 //   6) l'iscrizione: «No» in lettura; in modifica l'interruttore la apre e la
 //      PATCH porta `aperta_iscrizione: true` (brief-db-accessi-area-clienti
 //      §5.15.16 punto 9, 2026-12-08)
+//   7) il negozio: il suo interruttore cambia solo `aperta_negozio`
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -36,7 +37,7 @@ import { flushPromises } from '@vue/test-utils'
 
 const NON_GESTITA = {
   utility_id: 4, utility_codice: 'EE', utility_descrizione: 'Energia',
-  record_id: null, gestita: false, personalizzata: false, aperta_iscrizione: false,
+  record_id: null, gestita: false, personalizzata: false, aperta_iscrizione: false, aperta_negozio: false,
   arrotondamento_importi_dec: null, metodo_arrotondamento_importi: null,
   minimo_soglia_min: null, minimo_soglia_max: null,
   effettivo_arrotondamento_importi_dec: 2, effettivo_metodo_arrotondamento_importi: 'HALF_UP',
@@ -153,7 +154,7 @@ describe('EmittenteFiscaleUtilitiesTab', () => {
   })
 
   it('5) «Togli i parametri» li porta a null; «Disattiva» e\' la DELETE', async () => {
-    const w = await apri({ ...GESTITA, aperta_iscrizione: true })
+    const w = await apri({ ...GESTITA, aperta_iscrizione: true, aperta_negozio: true })
     await azione(w, 'reset').command()
     await flushPromises()
     // ⛔ L'uguaglianza ESATTA e' il presidio: il segno dell'iscrizione non e'
@@ -179,5 +180,17 @@ describe('EmittenteFiscaleUtilitiesTab', () => {
     await salva(w).trigger('click')
     await flushPromises()
     expect(patchUtilityRecord.mock.calls[0][2]).toMatchObject({ aperta_iscrizione: true })
+  })
+
+  it('7) il negozio: il suo interruttore cambia solo quel segno', async () => {
+    const w = await apri({ ...GESTITA, aperta_iscrizione: true })
+    azione(w, 'modifica').command()
+    await flushPromises()
+    const [iscrizione, negozio] = w.findAllComponents(ToggleSwitch)
+    expect([iscrizione.props('modelValue'), negozio.props('modelValue')]).toEqual([true, false])
+    await negozio.find('input').trigger('change')
+    await salva(w).trigger('click')
+    await flushPromises()
+    expect(patchUtilityRecord.mock.calls[0][2]).toMatchObject({ aperta_iscrizione: true, aperta_negozio: true })
   })
 })

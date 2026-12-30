@@ -12,6 +12,7 @@ import {
   accessValido,
   annunciaAlleAltreSchede,
   azzeraAccess,
+  dimenticaSessione,
   impostaAccess,
   suEventoAltraScheda
 } from '../core/sessione'
@@ -357,6 +358,7 @@ export const useAuthStore = defineStore('auth', () => {
         err.response?.status === 401 || extractApiErrorCode(err) === 'E_LOGOUT_NO_TOKEN'
       if (!giaChiusa) return false
     }
+    dimenticaSessione()
     // Il cookie è condiviso: anche le altre schede sono uscite.
     annunciaAlleAltreSchede({ tipo: EVENTO_SESSIONE.LOGOUT })
     clearTokens()

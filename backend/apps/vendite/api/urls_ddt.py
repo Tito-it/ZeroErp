@@ -25,6 +25,7 @@ from apps.vendite.api.note_views import ApiDdtNoteDetail, ApiDdtNoteList
 from apps.vendite.api.situazione_merce_views import ApiDdtSituazioneMerce
 from apps.vendite.api.views_ddt import (
     ApiDdtCambiaStato,
+    ApiDdtConfermaVendita,
     ApiDdtDetail,
     ApiDdtExportView,
     ApiDdtIndirizzi,
@@ -82,6 +83,9 @@ urlpatterns = [
          name="vendite-ddt-cambia-stato"),
     path("<int:ddt_id>/push/", ApiDdtPush.as_view(),
          name="vendite-ddt-push"),
+    # La vendita a un cliente sospeso: non e' la conferma del documento.
+    path("<int:ddt_id>/conferma-vendita/", ApiDdtConfermaVendita.as_view(),
+         name="vendite-ddt-conferma-vendita"),
     # I legami della bolla, per la conferma dell'annullo (legami_views).
     path("<int:ddt_id>/legami/", ApiDdtLegami.as_view(),
          name="vendite-ddt-legami"),

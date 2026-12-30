@@ -483,6 +483,8 @@ _LISTE: tuple[tuple[str, object], ...] = (
     # La coda delle domande d'iscrizione (R-B6-1, 2026-12-08).
     ("anagrafiche.iscrizioni",
      _da_costante("apps.anagrafiche.db.iscrizioni_operatore_repository", "_ISCRIZIONI_ORDER_COLS")),
+    # Le richieste di prezzo del negozio (2026-12-30, brief-negozio-area-clienti §14.5).
+    ("shop.richieste_prezzo", _da_costante("apps.vendite.db.negozio_richieste_prezzo_repository", "RICHIESTE_PREZZO_ORDER_COLS")),
     ("vendite.contratti", _da_costante("apps.vendite.db.contratti_repository", "_ORDER_COLS_CONTRATTI")),
     ("vendite.ddt", _da_costante("apps.vendite.db.ddt_repository", "_ORDER_COLS_DDT")),
     ("vendite.offerte", _da_costante("apps.vendite.db.offerte_repository", "_ORDER_COLS_OFFERTE")),

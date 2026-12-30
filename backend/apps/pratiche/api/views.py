@@ -219,6 +219,7 @@ class ApiPraticaDetail(DomainAPIView):
         request=inline_serializer(
             name="PraticaUpdateRequest",
             fields={
+                "priorita_id": serializers.IntegerField(required=False),
                 "descrizione": serializers.CharField(required=False, allow_null=True),
                 "data_scadenza": serializers.DateField(required=False, allow_null=True),
                 "soggetto_id": serializers.UUIDField(required=False, allow_null=True),

@@ -467,6 +467,9 @@ abbassata nello stesso giro. Prima ancora del guard, l'import lo ferma il lint
 > sola: *una lista nuova fuori standard li fa risalire*.
 > Decisioni e cronaca: [brief-fe-filtri-lista-su-schermo-compatto.md](../work-done/2026/brief-fe-filtri-lista-su-schermo-compatto.md).
 
+> ⭐ `compatta` (2026-12-30): la resa compatta anche su desktop, per una lista che divide la pagina con un dettaglio a
+> lato. Può solo stringere: sotto la soglia la modalità compatta resta decisa da `ui.isCompatto`.
+
 **La regola**: un filtro è **stato della lista**, non decorazione della view.
 Ne discende che *dove* i filtri si rendono — e il segno che sono attivi —
 appartengono al building block della lista, come il paginator, il ritiro delle

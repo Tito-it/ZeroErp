@@ -70,7 +70,7 @@ vi.mock('../core/sessione', async importOriginal => ({
 const { useAuthStore } = await import('./auth')
 const { registerUserScopedResetter } = await import('../core/pinia-plugins/auto-reset')
 const { registraRouter } = await import('../core/routerApp')
-const { EVENTO_SESSIONE, MOTIVO_USCITA, getAccessToken, azzeraAccess } = await import('../core/sessione')
+const { EVENTO_SESSIONE, MOTIVO_USCITA, getAccessToken, azzeraAccess, sessioneMaiChiusa } = await import('../core/sessione')
 
 // Un access dall'aspetto di un JWT, non scaduto (exp fra un'ora).
 function accessFinto() {
@@ -378,7 +378,10 @@ describe('logout (S-7, brief-be-fe-db-verifica-sicurezza-2026-12)', () => {
     const reset = vi.fn()
     registerUserScopedResetter(reset)
     rispondi()
+    expect(sessioneMaiChiusa()).toBe(true)
     expect(await auth.logout()).toBe(true)
+    // Dopo un'uscita voluta il login non dice «sessione scaduta».
+    expect(sessioneMaiChiusa()).toBe(false)
     expect(reset).toHaveBeenCalledOnce()
   })
 
@@ -393,6 +396,7 @@ describe('logout (S-7, brief-be-fe-db-verifica-sicurezza-2026-12)', () => {
     expect(await auth.logout()).toBe(false)
     expect(reset).not.toHaveBeenCalled()
     expect(getAccessToken()).not.toBeNull()
+    expect(sessioneMaiChiusa()).toBe(true)
   })
 })
 

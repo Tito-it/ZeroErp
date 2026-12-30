@@ -315,6 +315,35 @@ export const AZIONE_RIGA_ISCRIZIONE = Object.freeze({
   RIFIUTA: 'RIFIUTA_ISCRIZIONE',
 })
 
+// Lo stato di una riga del carrello del negozio di cui il cliente ha chiesto il
+// prezzo (`shop.fn_richiesta_prezzo_stato`), lo stesso che legge il cliente:
+// PRONTA = nel frattempo il listino ha un prezzo, e la richiesta e' superata.
+export const STATO_RICHIESTA_PREZZO = Object.freeze({
+  IN_ATTESA: 'IN_ATTESA',
+  RISPOSTA: 'RISPOSTA',
+  SCADUTA: 'SCADUTA',
+  RIFIUTATA: 'RIFIUTATA',
+  PRONTA: 'PRONTA',
+  NON_ORDINABILE: 'NON_ORDINABILE',
+  NON_VENDIBILE: 'NON_VENDIBILE',
+})
+
+// A che punto e' una mail del negozio al cliente (`shop.fn_stato_invio`).
+export const STATO_INVIO_NEGOZIO = Object.freeze({
+  DA_FARE: 'DA_FARE',
+  IN_INVIO: 'IN_INVIO',
+  SPEDITA: 'SPEDITA',
+  FALLITA: 'FALLITA',
+})
+
+// Le tre azioni di riga di una richiesta di prezzo (registro
+// `config.azioni_riga`, superficie `shop.vw_richieste_prezzo_azioni`).
+export const AZIONE_RIGA_RICHIESTA_PREZZO = Object.freeze({
+  RISPONDI: 'RISPONDI_RICHIESTA_PREZZO',
+  RIFIUTA: 'RIFIUTA_RICHIESTA_PREZZO',
+  RIPARTI_AVVISO: 'RIPARTI_AVVISO_PREZZO',
+})
+
 // Da dove viene l'obbligo del secondo fattore (`motivo` dello stato), come lo
 // dice `script.fn_totp_obbligatorio`. SOGGETTO: la persona entra per un soggetto
 // che non e' un privato (D-M5, brief-db-secondo-fattore-vesti-aziendali).
@@ -511,6 +540,11 @@ export const STATO_PREVENTIVO = {
   ANNULLATO: 'ANNULLATO',
 }
 
+// Le immagini che si caricano (soggetto, articolo), solo per il selettore di
+// file: aiutano a scegliere (e un iPhone converte da se' le sue foto HEIC). Chi
+// accetta o rifiuta e' il backend, dai byte, coi formati del DB.
+export const FORMATI_FILE_IMMAGINE = 'image/png,image/jpeg,image/webp'
+
 // Icone gestione riga — centralizzate per coerenza cross-dominio.
 // Uso: <Button :icon="MANAGE_ICONS.CONTATTI" class="app-manage-btn" />
 export const MANAGE_ICONS = {
@@ -573,6 +607,9 @@ export const MANAGE_ICONS = {
   // Trasversali
   EDIT: 'pi pi-pencil',
   ADD: 'pi pi-plus',
+  // Uno in meno: l'altra meta' di `ADD` in un selettore di quantita'. ⛔ Non
+  // `STATUS_ICONS.NON_APPLICABILE`, che e' il trattino del «n/a».
+  RIDUCI: 'pi pi-minus',
   CONFIRM: 'pi pi-check',
   CANCEL: 'pi pi-times',
   // BACK: usato dal pulsante "Annulla" di FormFooter — la chiusura di un
@@ -974,6 +1011,9 @@ export const MANAGE_ICONS = {
   // Anteprima del risultato (email, variazione) prima di farlo. ⛔ Non
   // `INSPECT` (`pi-eye`), che guarda cio' che c'e' gia'.
   ANTEPRIMA: 'pi pi-image',
+  // Le immagini e i testi di un articolo, cio' che il negozio mostra. ⛔ Non
+  // `ANTEPRIMA`, che fa vedere un file senza scaricarlo.
+  IMMAGINI_E_TESTI: 'pi pi-images',
   // «Vedi novita'» del preset di lista. ⛔ Non `INSPECT`.
   NOVITA: 'pi pi-bell',
   //

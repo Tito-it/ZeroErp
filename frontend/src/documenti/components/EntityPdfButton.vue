@@ -54,6 +54,9 @@ const props = defineProps({
   // L'emittente del documento (PK, `detail.emittente_fiscale_id`): girato
   // alla lista dei documenti generati per il cancello di perimetro.
   emittenteFiscaleId: { type: [Number, null], default: null },
+  // «Genera il PDF» a elenco vuoto (`DocumentiGeneratiSorgenteList`): lo
+  // accende chi puo' avere un documento emesso senza la sua stampa.
+  generaSeVuota: { type: Boolean, default: false },
   // Titolo del dialog "Scarica PDF" — gia' t-formattato dal caller
   // (i diversi domini usano parametri differenti: {numero} vs {codice}).
   // Vuoto/null = default del dialog.
@@ -132,6 +135,7 @@ function onScaricaClick() {
       :sorgente-id="entityId"
       :emittente-fiscale-id="emittenteFiscaleId"
       :allow-allegati="allowAllegati"
+      :genera-se-vuota="generaSeVuota"
       :title="dialogTitle"
     />
   </div>

@@ -76,6 +76,9 @@ export const NAV_ICONS = Object.freeze({
   RESI: 'app-nav-icon app-nav-icon-resi',
   FATTURE: 'app-nav-icon app-nav-icon-fatture',
   LISTINI: 'app-nav-icon app-nav-icon-listini',
+  // Le richieste di prezzo dei clienti dal negozio: qualcuno chiede quanto
+  // costa. ⛔ Non `APPROVAZIONI_PREZZO`, che e' fra operatori.
+  RICHIESTE_PREZZO: 'pi pi-comment',
   APPROVAZIONI_PREZZO: 'app-nav-icon app-nav-icon-approvazioni-prezzo',
   SITUAZIONE_APERTA: 'pi pi-chart-pie',
   DASHBOARD_COMPETENZA: 'pi pi-chart-bar',
@@ -417,6 +420,8 @@ export const DOMAIN_MENUS = {
     { key: 'listini', icon: NAV_ICONS.LISTINI, to: '/vendite/listini' },
     { key: 'promo-articoli', icon: NAV_ICONS.PROMO_ARTICOLI, to: '/vendite/promo-articoli' },
     { key: 'approvazioni-prezzo', icon: NAV_ICONS.APPROVAZIONI_PREZZO, to: '/vendite/approvazioni-prezzo' },
+    // Il negozio dell'area clienti, lato operatore. Il permesso e' quello delle vendite.
+    { key: 'negozio-richieste-prezzo', icon: NAV_ICONS.RICHIESTE_PREZZO, to: '/vendite/negozio/richieste-prezzo' },
     // ⭐ IN FONDO di proposito (scelta di Tid): i tool non sono un percorso
     // quotidiano — sono dove si va quando il giro automatico ha lasciato
     // qualcosa indietro. Gli elenchi che chiedono una persona vivono qui.

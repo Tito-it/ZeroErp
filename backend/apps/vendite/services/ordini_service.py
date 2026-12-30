@@ -230,6 +230,7 @@ def list_ordini_rows(
     order_by: str = "data",
     order_dir: str = "desc",
     max_limit: int = MAX_LIMIT,
+    con_azioni: bool = False,
 ) -> tuple[list[Any], int]:
     # ⛔ Il filtro di stato esiste nel vocabolario, o e' un 400 sul campo: un
     #    valore sbagliato finiva nel WHERE e la lista rispondeva vuota con un
@@ -252,6 +253,7 @@ def list_ordini_rows(
         order_by=order_by,
         order_dir=order_dir,
         max_limit=max_limit,
+        con_azioni=con_azioni,
     )
 
 
@@ -283,6 +285,7 @@ def resolve_filtri_export_label(
 def get_ordine(ordine_id: int) -> dict[str, Any]:
     repo = OrdiniRepository()
     testata = _get_testata_or_raise(repo, ordine_id, op="get_ordine")
+    repo.unisci_azioni(testata)
     righe_count = repo.count_righe(ordine_id)
     # Capability data-driven da script.fn_available_actions_ordine (matrice
     # config.transizioni_stati_ordini): available_actions (conferma/annulla/
@@ -698,6 +701,23 @@ def cambia_stato(
     with _db_errors("cambia_stato"):
         repo.cambia_stato(ordine_id, target)
     return {"ordine_id": ordine_id, "stato_precedente": stato_prec, "stato": target}
+
+
+# Scopo: Conferma la vendita di un ordine a un cliente sospeso: da li' le sue
+#        bolle si emettono. Non cambia lo stato dell'ordine. Permesso
+#        (`emetti_ordine`), perimetro e «gia' confermata» li dice il verbo.
+def conferma_vendita(ordine_id: int) -> dict[str, Any]:
+    with _db_errors("conferma_vendita"):
+        OrdiniRepository().conferma_vendita(ordine_id)
+    return {"ordine_id": ordine_id}
+
+
+# Scopo: Fa ripartire la conferma per mail di un ordine del negozio, rimasta
+#        fallita. La rimanda il processo `invia_conferme_negozio`.
+def riparti_conferma_mail(ordine_id: int) -> dict[str, Any]:
+    with _db_errors("riparti_conferma_mail"):
+        OrdiniRepository().riparti_conferma_mail(ordine_id)
+    return {"ordine_id": ordine_id}
 
 
 # Scopo: I legami dell'ordine per la finestra di conferma dell'annullo (BB

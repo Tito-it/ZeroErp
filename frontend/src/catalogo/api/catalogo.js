@@ -60,6 +60,53 @@ export function getArticoloFormDefaults() {
   return api.get(`${BASE}/articoli/form-defaults/`)
 }
 
+// --- Immagini e testi dell'articolo ---
+//
+// Cio' che il negozio dell'area clienti mostra nella scheda. Ogni scrittura
+// risponde con l'elenco riletto `{count, results}`.
+
+export function listArticoloImmagini(articoloId) {
+  return api.get(`${BASE}/articoli/${articoloId}/immagini/`)
+}
+
+// GET la miniatura PNG, come Blob.
+export function leggiArticoloImmagine(articoloId, immagineId) {
+  return api.get(`${BASE}/articoli/${articoloId}/immagini/${immagineId}/miniatura/`, { responseType: 'blob' })
+}
+
+export function caricaArticoloImmagine(articoloId, file) {
+  const form = new FormData()
+  form.append('file', file)
+  return api.post(`${BASE}/articoli/${articoloId}/immagini/`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
+
+// `immagine_ids`: TUTTE le immagini, nell'ordine voluto.
+export function ordinaArticoloImmagini(articoloId, payload) {
+  return api.put(`${BASE}/articoli/${articoloId}/immagini/ordine/`, payload)
+}
+
+export function togliArticoloImmagine(articoloId, immagineId) {
+  return api.delete(`${BASE}/articoli/${articoloId}/immagini/${immagineId}/`)
+}
+
+export function listArticoloTesti(articoloId) {
+  return api.get(`${BASE}/articoli/${articoloId}/testi/`)
+}
+
+export function createArticoloTesto(articoloId, payload) {
+  return api.post(`${BASE}/articoli/${articoloId}/testi/`, payload)
+}
+
+export function updateArticoloTesto(articoloId, testoId, payload) {
+  return api.patch(`${BASE}/articoli/${articoloId}/testi/${testoId}/`, payload)
+}
+
+export function deleteArticoloTesto(articoloId, testoId) {
+  return api.delete(`${BASE}/articoli/${articoloId}/testi/${testoId}/`)
+}
+
 // --- UoM operative articolo ---
 
 // La pagina della lista `catalogo.articolo_uom` (dal 2026-10-31): `search`,

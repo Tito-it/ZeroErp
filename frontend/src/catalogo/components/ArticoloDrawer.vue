@@ -16,7 +16,7 @@ import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useContatoreNote } from '../../core/composables/useContatoreNote'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useInjectReadonly } from '../../core/composables/useReadonlyMode'
-import { lookupArticoloUom, listArticoloComponenti, makeArticoloNotesApi, getArticoloFormDefaults } from '../api/catalogo'
+import { lookupArticoloUom, listArticoloComponenti, makeArticoloNotesApi, getArticoloFormDefaults, listArticoloImmagini, listArticoloTesti } from '../api/catalogo'
 import { DATE_FORMAT, DRAWER_WIDTH, MANAGE_ICONS } from '../../core/constants'
 import { oggiAziendaleString, parseIsoDate, toDateString } from '../../core/utils/date'
 import { voceDalDettaglio } from '../../core/utils/voceDalDettaglio'
@@ -31,6 +31,7 @@ import ContoContabileSelect from '../../core/components/ContoContabileSelect.vue
 import ArticoloUomDrawer from './ArticoloUomDrawer.vue'
 import ArticoloBomDrawer from './ArticoloBomDrawer.vue'
 import ArticoloNoteDrawer from './ArticoloNoteDrawer.vue'
+import ArticoloContenutiDrawer from './ArticoloContenutiDrawer.vue'
 import PuntoEstensione from '../../core/components/PuntoEstensione.vue'
 import { PUNTI_ESTENSIONE, precaricaPunto } from '../../core/estensioni'
 import InputText from 'primevue/inputtext'
@@ -173,6 +174,9 @@ const noteRiepilogo = ref([])
 // (BB `useContatoreNote`). Qui il dettaglio non porta i contatori: il numero
 // e' il totale della lista del riepilogo, che si rilegge dopo ogni salvataggio.
 const contatoreNote = useContatoreNote()
+const contenutiDrawerVisible = ref(false)
+// Quante immagini e quanti testi; null = non letti.
+const contenutiRiepilogo = ref(null)
 
 function defaultForm() {
   return {
@@ -211,6 +215,7 @@ function resetForm() {
   bomRiepilogo.value = []
   noteRiepilogo.value = []
   contatoreNote.azzera()
+  contenutiRiepilogo.value = null
 }
 
 // Scopo: Carica riepilogo UoM operative. ⚠️ Dal lookup, che le da' TUTTE:
@@ -259,6 +264,17 @@ async function loadNoteRiepilogo() {
   }
 }
 
+// Scopo: quante immagini e quanti testi ha l'articolo.
+async function loadContenutiRiepilogo() {
+  if (!props.articoloId) return
+  try {
+    const [immagini, testi] = await Promise.all([
+      listArticoloImmagini(props.articoloId), listArticoloTesti(props.articoloId),
+    ])
+    contenutiRiepilogo.value = { immagini: immagini.data.data.count, testi: testi.data.data.count }
+  } catch { contenutiRiepilogo.value = null }
+}
+
 async function loadDetail() {
   if (!props.articoloId) return
   const data = await store.fetchDetail(props.articoloId)
@@ -290,7 +306,7 @@ async function loadDetail() {
   fissa()
   correzioneStruttura.value = false
   // Carica riepilogo in parallelo
-  await Promise.all([loadUomRiepilogo(), loadBomRiepilogo(), loadNoteRiepilogo()])
+  await Promise.all([loadUomRiepilogo(), loadBomRiepilogo(), loadNoteRiepilogo(), loadContenutiRiepilogo()])
 }
 
 // Fase 8 (A5): defaults form articolo via endpoint dedicato
@@ -772,6 +788,21 @@ const drawerActions = computed(() => {
       :articolo="form"
     />
 
+    <!-- Sezione: immagini e testi per il negozio dell'area clienti -->
+    <template v-if="isEdit && detail">
+      <div class="app-drawer-section"><h4>{{ t('catalogo.contenuti.titolo') }}</h4></div>
+      <div class="app-riepilogo-section">
+        <div v-if="contenutiRiepilogo" class="app-riepilogo-empty">
+          {{ t('catalogo.contenuti.riepilogo_immagini', contenutiRiepilogo.immagini) }},
+          {{ t('catalogo.contenuti.riepilogo_testi', contenutiRiepilogo.testi) }}
+        </div>
+        <Button v-if="!isReadonly"
+          :label="t('catalogo.contenuti.gestisci')" :icon="MANAGE_ICONS.IMMAGINI_E_TESTI"
+          text size="small" class="app-action-btn app-escape mt-025"
+          @click="contenutiDrawerVisible = true" />
+      </div>
+    </template>
+
     <!-- Sezione: Note riepilogo (edit mode) -->
     <template v-if="isEdit && detail">
       <div class="app-drawer-section"><h4>{{ t('catalogo.tab_note') }}</h4></div>
@@ -815,6 +846,13 @@ const drawerActions = computed(() => {
     @update:visible="v => noteDrawerVisible = v"
     :articolo-id="props.articoloId"
     @saved="loadNoteRiepilogo"
+  />
+  <!-- Sub-drawer immagini e testi -->
+  <ArticoloContenutiDrawer
+    :visible="contenutiDrawerVisible"
+    @update:visible="v => contenutiDrawerVisible = v"
+    :articolo-id="props.articoloId"
+    @saved="loadContenutiRiepilogo"
   />
 </template>
 

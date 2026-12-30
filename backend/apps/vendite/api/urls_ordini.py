@@ -25,6 +25,8 @@ from apps.vendite.api.ordini_documenti_views import (
 from apps.vendite.api.views_form_defaults import ApiOrdineFormDefaults
 from apps.vendite.api.views_ordini import (
     ApiOrdineCambiaStato,
+    ApiOrdineConfermaVendita,
+    ApiOrdineRipartiConfermaMail,
     ApiOrdineDetail,
     ApiOrdineGeneraDdt,
     ApiOrdinePerPratica,
@@ -95,6 +97,11 @@ urlpatterns = [
          name="vendite-ordine-cambia-stato"),
     path("<int:ordine_id>/push/", ApiOrdinePush.as_view(),
          name="vendite-ordine-push"),
+    # La vendita a un cliente sospeso: non e' la conferma del documento.
+    path("<int:ordine_id>/conferma-vendita/", ApiOrdineConfermaVendita.as_view(),
+         name="vendite-ordine-conferma-vendita"),
+    path("<int:ordine_id>/riparti-conferma-mail/", ApiOrdineRipartiConfermaMail.as_view(),
+         name="vendite-ordine-riparti-conferma-mail"),
 
     # Evasione: genera un DDT (DRAFT) dall'ordine (dominio sorgente, come
     # genera-ordine sta nei preventivi). Logica in ddt_service.

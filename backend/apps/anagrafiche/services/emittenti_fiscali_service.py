@@ -463,7 +463,7 @@ def _parametri_utility(payload: dict[str, Any]) -> dict[str, Any]:
             letti[campo] = _V.optional_string(uno, campo)
         else:
             letti[campo] = _V.optional_decimal(uno, campo)
-    # Il segno dell'iscrizione: presente = un booleano, mai null (la colonna e'
+    # I segni (iscrizione, negozio): presente = un booleano, mai null (la colonna e'
     # NOT NULL e non ha un «vale il sistema»); assente = non si scrive.
     for campo in UTILITIES_SEGNI & payload.keys():
         letti[campo] = _V.require_bool(payload, campo)

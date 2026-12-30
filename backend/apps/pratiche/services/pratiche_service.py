@@ -443,6 +443,8 @@ _V_PRATICA = PayloadValidator(validation_code="E_PRATICA_VALIDATION")
 #    illeggibili erano un 500 del cast, `""` non diventava NULL e
 #    `meta: "x"` scriveva una stringa jsonb. Il campo assente resta assente.
 _LETTURE_PATCH_PRATICA: dict[str, Callable[[dict[str, Any], str], Any]] = {
+    # Obbligatoria sulla pratica: chi la manda la manda piena.
+    "priorita_id": _V_PRATICA.require_positive_int,
     "descrizione": _V_PRATICA.optional_string,
     "data_scadenza": _V_PRATICA.optional_date,
     "soggetto_id": _V_PRATICA.optional_uuid,

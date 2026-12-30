@@ -37,6 +37,8 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 8) EmittenteUtilityGestitaDbTests.test_aperta_iscrizione_null_rifiutata — `null` sul segno e'
    un 400 che lo nomina, prima del DB (la colonna e' NOT NULL, non ha un «vale il sistema»)
 (brief-db-accessi-area-clienti §5.15.16 punto 9, 2026-12-08)
+9) EmittenteUtilityGestitaDbTests.test_il_negozio_dell_utility — il negozio si apre e si chiude
+   su ogni utility, anche col PDP, senza toccare l'iscrizione ne' i parametri; `null` e' un 400
 """
 from __future__ import annotations
 
@@ -248,3 +250,18 @@ class EmittenteUtilityGestitaDbTests(unittest.TestCase):
                 self.emittente_id, riga["record_id"], {"aperta_iscrizione": None})
         self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
         self.assertIn("aperta_iscrizione", ctx.exception.message)
+
+    def test_il_negozio_dell_utility(self) -> None:
+        self._apri_admin()
+        for riga in self._righe().values():
+            with self.subTest(utility=riga["utility_codice"]):
+                self.assertFalse(riga["aperta_negozio"], "un'azienda nuova non ha il negozio")
+                self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": True})
+                aperta = self._righe()[riga["utility_id"]]
+                self.assertEqual({**riga, "aperta_negozio": True}, aperta)
+                self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": False})
+                self.assertFalse(self._righe()[riga["utility_id"]]["aperta_negozio"])
+        with self.assertRaises(ServiceError) as ctx:
+            self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": None})
+        self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
+        self.assertIn("aperta_negozio", ctx.exception.message)

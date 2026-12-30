@@ -107,6 +107,9 @@ class EmailOutboxService:
         pratica_id: int | None = None,
         auth_user_id: int | None = None,
         destinatari_cc: list[str] | None = None,
+        # La controparte a cui la mail e' diretta: la riconosce lo storico
+        # delle mail della sua scheda.
+        soggetto_ruolo_id: int | None = None,
     ) -> dict[str, Any]:
         # Risolvi template + account + renderizza (metodo condiviso con EmailDispatchService)
         template, account, oggetto, corpo_html, corpo_testo = self._dispatch.resolve_and_render(
@@ -130,6 +133,7 @@ class EmailOutboxService:
             "unita_organizzativa_id": unita_organizzativa_id,
             "pratica_id": pratica_id,
             "auth_user_id": auth_user_id,
+            "soggetto_ruolo_id": soggetto_ruolo_id,
             "contesto_json": variabili,
         })
         return self.get_bozza(outbox_id)

@@ -13,6 +13,8 @@
 //   2) da una pagina interna → anche la destinazione in `redirect`
 //   3) sessione morta al ricaricamento → login, e le schede salvate di chi
 //      c'era prima non le ripristina chi entra dopo (B-24)
+//   3-bis) chi non ha mai avuto una sessione, o e' uscito col logout → login
+//      senza motivo, con la destinazione
 //   4) area clienti: ogni veste arriva alla sua casa, una pagina che non e'
 //      della sua veste ci riporta, e un indirizzo sbagliato resta nell'area;
 //      le pagine d'errore dell'operatore restano a lui e a chi non ha un'area
@@ -36,7 +38,7 @@ vi.mock('../core/api', async () => {
 })
 
 const { creaRouter } = await import('./index')
-const { azzeraAccess, MOTIVO_USCITA } = await import('../core/sessione')
+const { azzeraAccess, dimenticaSessione, impostaAccess, MOTIVO_USCITA } = await import('../core/sessione')
 
 const { rinnovaAccess } = await import('../core/api')
 const { autoResetPlugin } = await import('../core/pinia-plugins/auto-reset')
@@ -77,6 +79,8 @@ describe('guard: sessione morta', () => {
     pinia.use(autoResetPlugin)
     createApp({}).use(pinia)
     setActivePinia(pinia)
+    // Una sessione c'era, e nessuno l'ha chiusa.
+    impostaAccess('x', { annuncia: false })
     azzeraAccess()
     rinnovaAccess.mockRejectedValueOnce(new Error('401')).mockRejectedValueOnce(new Error('401'))
     // Come dopo un ricaricamento: lo store non e' ancora nato, la fila c'e'.
@@ -90,6 +94,22 @@ describe('guard: sessione morta', () => {
     })
     expect(session.get(STORAGE_KEYS.OPEN_TABS)).toBeNull()
     expect(useTabsStore().tabs).toEqual([])
+  })
+
+  it.each([
+    ['mai entrato', () => localStorage.clear()],
+    ['uscito col logout', () => { impostaAccess('x', { annuncia: false }); dimenticaSessione() }],
+  ])('3-bis) %s → login senza motivo', async (_, prima) => {
+    setActivePinia(createPinia())
+    prima()
+    azzeraAccess()
+    rinnovaAccess.mockReset().mockRejectedValue(new Error('401'))
+    const router = creaRouter('/')
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query).toEqual({})
+    await router.push('/change-password')
+    expect(router.currentRoute.value.query).toEqual({ redirect: '/change-password' })
   })
 })
 
