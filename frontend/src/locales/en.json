@@ -7890,6 +7890,9 @@
       "ritira_conferma": "The request will be cancelled. You can send another one.",
       "ritirata": "Request withdrawn."
     },
+    "dialog_alla_prima_apertura": {
+      "caricamento_fallito": "The window could not be opened. Reload the page and try again."
+    },
     "documento_drawer": {
       "caricamento_fallito": "The document could not be opened. Reload the page and try again."
     },

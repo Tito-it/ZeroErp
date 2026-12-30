@@ -14,7 +14,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { monta } from '../../../test/montaggio'
-import { richiestaOggetto, richiestaVisibile } from '../richiestaAmministratore'
+import { richiestaOggetto } from '../richiestaAmministratore'
 import MotivoDialog from './MotivoDialog.vue'
 
 const api = vi.hoisted(() => ({ inviaRichiesta: vi.fn(), chiudiRichiesta: vi.fn() }))
@@ -30,25 +30,24 @@ const OGGETTO = {
 beforeEach(() => {
   Object.values(api).forEach(f => f.mockReset())
   richiestaOggetto.value = OGGETTO
-  richiestaVisibile.value = true
 })
 
 describe('RichiestaAmministratoreDialog', () => {
   it('1) manda oggetto e nota, e si chiude', async () => {
     api.inviaRichiesta.mockResolvedValue({ data: { data: { pratica_id: 7, gia_aperta: false } } })
-    const w = monta(Richiesta)
+    const w = monta(Richiesta, { visible: true })
     w.findComponent(MotivoDialog).vm.$emit('conferma', 'Mi serve')
     await flushPromises()
     expect(api.inviaRichiesta).toHaveBeenCalledWith({ ...OGGETTO, nota: 'Mi serve', data_scadenza: null })
-    expect(richiestaVisibile.value).toBe(false)
+    expect(w.emitted('update:visible')).toEqual([[false]])
   })
 
   it('2) su un rifiuto resta aperto', async () => {
     api.inviaRichiesta.mockRejectedValue(new Error('no'))
-    const w = monta(Richiesta)
+    const w = monta(Richiesta, { visible: true })
     w.findComponent(MotivoDialog).vm.$emit('conferma', null)
     await flushPromises()
-    expect(richiestaVisibile.value).toBe(true)
+    expect(w.emitted('update:visible')).toBeUndefined()
   })
 })
 

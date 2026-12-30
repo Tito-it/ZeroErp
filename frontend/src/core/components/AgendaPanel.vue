@@ -21,7 +21,7 @@ import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import AgendaElenco from './AgendaElenco.vue'
 import AgendaSettimana from './AgendaSettimana.vue'
-import EventoAgendaDialog from './EventoAgendaDialog.vue'
+import DialogAllaPrimaApertura from './DialogAllaPrimaApertura.vue'
 import RispostaAmministratoreDialog from './RispostaAmministratoreDialog.vue'
 import { useEventoAgenda } from '../composables/useEventoAgenda'
 import { useRispostaRichiesta } from '../composables/useRispostaRichiesta'
@@ -89,6 +89,9 @@ const settimanaTagliata = computed(() => store.settimana.count - store.settimana
 
 const { rispondi, dialogRisposta } = useRispostaRichiesta()
 const { nuovo, modifica, dialogEvento } = useEventoAgenda()
+// Il pannello sta nel layout: importato in modo statico, il dialog porterebbe nel
+// bundle d'avvio il calendario e l'autocomplete di PrimeVue.
+const caricaDialogEvento = () => import('./EventoAgendaDialog.vue')
 
 function apriCalendario() {
   store.vaiNelCalendario({ giorno: store.giorno })
@@ -205,7 +208,7 @@ function apriCalendario() {
     </template>
 
     <RispostaAmministratoreDialog v-bind="dialogRisposta" />
-    <EventoAgendaDialog v-bind="dialogEvento" />
+    <DialogAllaPrimaApertura v-bind="dialogEvento" :carica="caricaDialogEvento" />
   </div>
 </template>
 

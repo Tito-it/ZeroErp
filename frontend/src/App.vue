@@ -12,7 +12,7 @@ import Toast from 'primevue/toast'
 import Button from 'primevue/button'
 import ConfirmDialog from 'primevue/confirmdialog'
 import DocumentoDrawerHost from './core/components/DocumentoDrawerHost.vue'
-import RichiestaAmministratoreDialog from './core/components/RichiestaAmministratoreDialog.vue'
+import DialogAllaPrimaApertura from './core/components/DialogAllaPrimaApertura.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DIALOG_CHROME } from './core/constants'
@@ -48,6 +48,10 @@ import {
   bersaglioDrawerId,
   onBersaglioDrawerVisible,
 } from './core/bersaglioGesto'
+import { richiestaVisibile } from './core/richiestaAmministratore'
+
+// Fuori dal bundle d'avvio: porta con se' il calendario di PrimeVue.
+const caricaRichiesta = () => import('./core/components/RichiestaAmministratoreDialog.vue')
 
 // Scopo: esegue il gesto e chiude il toast. ⚠️ In quest'ordine e in una
 //        funzione, non due istruzioni inline nel template: se `esegui` sollevasse
@@ -102,7 +106,7 @@ function eseguiAzione(azione, chiudi) {
   </Toast>
 
   <!-- «Chiedi all'amministratore»: lo apre il toast qui sopra. -->
-  <RichiestaAmministratoreDialog />
+  <DialogAllaPrimaApertura v-model:visible="richiestaVisibile" :carica="caricaRichiesta" />
 
   <!-- La ConfirmDialog globale (unica: `useConfirmAction` e' l'unico che la
        apre). ⚠️ `closable` sta QUI e non nel composable: PrimeVue 4 non la
