@@ -1347,3 +1347,4 @@ id,lista_id,codice,etichetta,etichetta_estesa,campo_sorgente,tipo_colonna,tipo_d
 1351,132,emittente_fiscale,Azienda,L'azienda della categoria; vuota sulla categoria comune a tutte,emittente_ragione_sociale,informazione,string,NULL,180,70,left,NULL,NULL,t,t,t,f,f,t,2026-12-29 00:00:00,SEED,shop.categorie.col_emittente_fiscale,45,VISTA,f
 1352,132,aggiornato_il,Aggiornato il,Ultima modifica della categoria,data_update,informazione,datetime,datetime_short,150,80,center,NULL,NULL,f,t,t,f,f,t,2026-12-29 00:00:00,SEED,shop.categorie.col_aggiornato_il,20,VISTA,f
 1353,132,azioni,Azioni,NULL,NULL,azione,string,NULL,70,999,center,NULL,99,f,f,f,f,f,t,2026-12-29 00:00:00,SEED,common.col_azioni,50,VISTA,f
+1354,17,in_carico,In carico a,Operatori degli step aperti della pratica,in_carico_display,informazione,string,NULL,180,55,left,Assegnazione,4,f,t,t,f,f,t,2026-12-30 00:00:00,SEED,pratiche.col_in_carico,75,VISTA,f

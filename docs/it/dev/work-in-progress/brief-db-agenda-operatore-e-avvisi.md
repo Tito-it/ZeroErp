@@ -5,13 +5,13 @@
 > **Tipo:** brief di cantiere. Il modello sta nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1 e §10.6: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-29
+> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-30
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ⏭️ Chi riparte — aggiornato al 2026-12-30
 
-**Riparte: il team DB**, con la colonna «In carico a» della lista pratiche (§11.2): due righe di seed. In parallelo **Tid**, col
+**Riparte: Tid**, con l'apply delle due righe di seed della colonna «In carico a» (§11.4), poi col
 [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda, calendario ed eventi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
@@ -33,11 +33,12 @@
 | 8 | ✅ | leggere, creare e modificare un evento, dal pannello e dal calendario: BE/FE (2026-12-29) | §10.7 | — |
 | 9 | ✅ | `/verifica` degli eventi in una sessione nuova (2026-12-29): un difetto corretto | §10.8 | — |
 | 10 | ✅ | dal collaudo: chi ha in carico il passo, il responsabile dalla scheda, il dato «In carico a»: BE/FE (2026-12-29) | §11.1 | — |
-| 11 | DB | la colonna «In carico a» a catalogo e nel preset | §11.2 | il merge di 10 |
-| 12 | Tid | guardare la colonna nella lista pratiche | §11.3 | 11, applicato |
+| 11 | ✅ | la colonna «In carico a» a catalogo e nel preset: scritta e provata (DB, 2026-12-30) | §11.4 | — |
+| 11-bis | Tid | l'apply dei due CSV | §11.4 | 11 |
+| 12 | Tid | guardare la colonna nella lista pratiche | §11.3 | 11-bis |
 
 **Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
-**Da committare:** niente. Gli eventi (§10.7) sono nello stesso commit dell'immagine del soggetto (2026-12-29).
+**Da committare:** i due CSV di §11.4, con questo brief e `PROJECT_CONTEXT.md`.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -701,3 +702,21 @@ Al contrario la whitelist da sola non disturba. Il seed quindi si unisce dopo §
 
 **Guide verificate** (2026-12-29): `gestione-pratiche` **guida indietro** (non distingueva il responsabile dall'operatore dello step), aggiornata;
 `configurazione-liste` §10.1 **coerente**.
+
+### 11.4 Che cosa è scritto lato DB (2026-12-30)
+
+Solo i due CSV, nessun changeSet nuovo: li ricaricano i loader `runOnChange` che ci sono già.
+
+- `lista_colonna.csv`: la riga **1354**, coi valori di §11.2. L'id è libero sullo scratch e su dbdev.
+- `lista_preset_colonna.csv`: `17,1354,55,t,f`.
+
+**Le prove** (scratch, transazione annullata, i due CSV interi riscritti con un upsert): la colonna è nel preset 17, visibile, fra «Assegnata a»
+e «Scadenza»; dodici pgTAP delle liste danno lo stesso esito senza e con le righe. Tre avevano già dei rossi, uguali nelle due corse, che
+non sono stati indagati: `test-ui-catalogo-liste-v1` (8), `test-lista-colonna-vuoto-ordinato-come-massimo-v1` (1),
+`test-lista-competenza-gruppi-colonna-emittente-v1` (1).
+
+**Non provato:** il caricatore vero dei CSV, e i due test Django di §11.2, perché sul server DB non c'è l'ambiente del backend. Il primo
+(`test_liste_configurabili_seed`) non usa il database e gira in CI; il secondo si lancia dal server backend dopo l'apply. Che
+`in_carico_display` stia in `PRATICHE_ORDER_COLS` è stato letto sul codice.
+
+**Guide verificate** (2026-12-30): `configurazione-liste` **coerente**; `gestione-pratiche` **coerente** (nomina già «In carico a»).
