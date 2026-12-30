@@ -84,8 +84,15 @@ const attiva = (voce) => voce.key === route.meta.menuKey
 }
 
 .area-nav--basso .area-nav__voce--attiva {
-  background: var(--app-clienti-voce-attiva-bg);
   font-weight: 700;
+}
+
+/* La voce attiva e' una lente dentro la barra, nelle due forme. */
+.area-nav .area-nav__voce--attiva,
+.area-nav .area-nav__voce--attiva:hover {
+  color: var(--app-clienti-lente-text);
+  background: var(--app-clienti-lente-bg);
+  box-shadow: var(--app-clienti-lente-ombra);
 }
 
 .area-nav__numero {
@@ -131,10 +138,7 @@ const attiva = (voce) => voce.key === route.meta.menuKey
   background: var(--app-clienti-voce-attiva-bg);
 }
 
-.area-nav--alto .area-nav__voce--attiva,
-.area-nav--alto .area-nav__voce--attiva:hover {
-  background: var(--app-clienti-ink);
-  color: var(--app-clienti-ink-contrast);
+.area-nav--alto .area-nav__voce--attiva {
   font-weight: 600;
 }
 </style>

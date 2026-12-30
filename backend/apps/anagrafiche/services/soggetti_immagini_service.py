@@ -71,6 +71,16 @@ class SoggettiImmaginiService:
             )
         return soggetto_id
 
+    # Scopo: l'azienda da cui si entra nell'area clienti, dalla veste della
+    #        sessione: `{soggetto_id, nome, immagine_sha256}`, o 404.
+    def azienda_della_sessione(self) -> dict[str, Any]:
+        azienda = self._repo.get_azienda_della_sessione()
+        if azienda is None:
+            ErrorManager.raise_error(
+                code=E_NOT_FOUND, message="La sessione non ha un'azienda collegata.",
+            )
+        return azienda
+
     # Scopo: il soggetto di un'azienda nel perimetro di diritto dell'utente.
     #        Fuori perimetro e inesistente danno lo stesso 404.
     def soggetto_dell_azienda(self, auth_user_id: int, emittente_fiscale_id: int) -> str:

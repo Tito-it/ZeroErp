@@ -12,7 +12,7 @@
 //   3) bolla nata da un ordine: spenta col motivo del DB; confermato l'ordine, sparisce
 //   4) conferma: chiede, chiama il verbo, rilegge anche se rifiutata
 //   5) la mail: solo se fallita; riparte e rilegge
-//   6) i segni: sospeso, confermata, mail, niente
+//   6) i segni: sospeso, confermata, mail, canale del negozio, niente
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -110,5 +110,8 @@ describe('le azioni della vendita', () => {
     expect(testo({ ...sospeso, vendita_confermata_at: '2026-12-30T10:00:00Z' })).toBe('vendite.vendita.confermata')
     expect(testo({ id: 1, conferma_mail_stato: 'FALLITA' })).toBe('vendite.vendita.mail')
     expect(testo({ id: 1, cliente_sospeso: false, conferma_mail_stato: null })).toBe('')
+    // Il canale si dice solo se l'ordine non viene da un operatore.
+    expect(testo({ id: 1, canale_origine: 'SHOP' })).toBe('SHOP')
+    expect(testo({ id: 1, canale_origine: 'ADMIN' })).toBe('')
   })
 })

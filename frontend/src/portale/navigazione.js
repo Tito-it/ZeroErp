@@ -17,10 +17,14 @@ const VOCI = Object.freeze([
   { key: 'profile', icon: NAV_ICONS.PROFILO, rotta: 'portale-profile' },
 ])
 
+// Scopo: se questa veste puo' aprire la pagina, dal `meta` della rotta: senza
+//        `vesti` la pagina e' di ogni veste dell'area. ⭐ La regola sta qui sola:
+//        la leggono il guard del router, le voci e `TornaIndietro`.
+export function vestePuoAprire(meta, ruoloApplicativo) {
+  return !meta.vesti || meta.vesti.includes(ruoloApplicativo)
+}
+
 // Scopo: le voci che questa veste puo' aprire.
 export function vociDellArea(router, ruoloApplicativo) {
-  return VOCI.filter(({ rotta }) => {
-    const { vesti } = router.resolve({ name: rotta }).meta
-    return !vesti || vesti.includes(ruoloApplicativo)
-  })
+  return VOCI.filter(({ rotta }) => vestePuoAprire(router.resolve({ name: rotta }).meta, ruoloApplicativo))
 }

@@ -17,6 +17,7 @@ import { formatCurrency } from '../../../core/utils/format'
 import { listOrdini } from '../api'
 import { nomeFornitura } from '../formato'
 import StatoVuoto from '../components/StatoVuoto.vue'
+import TornaIndietro from '../components/TornaIndietro.vue'
 
 const ORDINI_PER_VOLTA = 20
 
@@ -49,6 +50,7 @@ onMounted(carica)
     :testo="t('portale.negozio.ordini.vuoto_testo')"
   />
   <section v-else class="negozio-pagina negozio-pagina--stretta">
+    <TornaIndietro />
     <header class="negozio-testata">
       <h1>{{ t('portale.negozio.ordini.titolo') }}</h1>
       <p>{{ t('portale.negozio.ordini.testo') }}</p>

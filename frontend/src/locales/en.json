@@ -908,12 +908,11 @@
   "portale": {
     "area": {
       "navigazione": "Customer area navigation",
-      "ordini_per": "Ordering for",
-      "accesso_per": "Signed in for",
+      "benvenuto": "Welcome",
       "cambia_soggetto": "{nome}: change subject",
-      "ordini_per_soggetto": "Ordering for {nome}",
+      "benvenuto_nome": "Welcome, {nome}",
       "cambia_fornitura": "{nome}: change supply",
-      "indietro": "Go back"
+      "torna_a": "Back to: {pagina}"
     },
     "negozio": {
       "errore_titolo": "Something went wrong",
@@ -1080,15 +1079,9 @@
     "activation_cross_success": "Portal access activated: log in with your email and the password you already have.",
     "profile": {
       "title": "Your profile",
-      "anagrafica_title": "Profile data",
+      "dati_title": "Your details",
       "nome": "Name",
-      "username": "Username",
-      "email": "Email",
-      "ruolo": "Role",
-      "accessi_title": "Access",
-      "accesso_portale": "Portal access",
-      "stato_attivo": "Active",
-      "stato_non_attivo": "Inactive"
+      "email": "Sign-in email"
     },
     "referenti_nessuno": "No contact person invited.",
     "btn_invita_referente": "Invite a contact person to the portal"
@@ -4650,6 +4643,7 @@
       "col_totale_iva": "VAT",
       "col_fatturazione_trigger": "Billing trig.",
       "col_canale_origine": "Channel",
+      "canale_spiegazione": "The customer placed this order from their own area, not an operator.",
       "col_modalita_pagamento": "Payment method",
       "col_termine_pagamento": "Payment term",
       "col_valuta": "Currency",
@@ -4764,6 +4758,7 @@
       "badge_origine_promo": "Promo",
       "badge_origine_contratto": "Contract",
       "badge_origine_contratto_override": "Contract override",
+      "badge_origine_contratto_aggiunta": "Contract addition",
       "badge_origine_categoria": "Price list",
       "badge_origine_listino_bundle": "Composite list",
       "contesto_pricing_contratto": "Contract {contratto} · Price list {listino}",

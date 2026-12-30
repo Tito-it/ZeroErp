@@ -119,7 +119,7 @@ describe('negozio: i componenti', () => {
       confermabile, motivi: confermabile ? [] : [{ codice: 'E', motivo_key: 'riga_in_attesa', righe: 1 }],
     } })
     store.conferma = vi.fn().mockResolvedValue({ ordine_id: 1 })
-    const w = monta(CarrelloContenuto, {}, { global: { stubs: { RouterLink: true, CarrelloConsegna: true } } })
+    const w = monta(CarrelloContenuto, {}, { global: { stubs: { RouterLink: true, TornaIndietro: true, CarrelloConsegna: true } } })
     const bottone = w.find('.negozio-btn--grande')
     expect(bottone.attributes('disabled') !== undefined).toBe(spento)
     expect(store.barreAzione).toBe(1)

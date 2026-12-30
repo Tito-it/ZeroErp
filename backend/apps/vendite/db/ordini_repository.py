@@ -197,6 +197,7 @@ class OrdiniRepository(
         stato_codice: str | None = None,
         billing_account_id: int | None = None,
         utility_id: int | None = None,
+        canale_origine: str | None = None,
         data_da: date | None = None,
         data_al: date | None = None,
         search: str | None = None,
@@ -240,6 +241,9 @@ class OrdiniRepository(
         if utility_id is not None:
             conditions.append("v.utility_id = %s")
             params.append(utility_id)
+        if canale_origine is not None:
+            conditions.append("v.canale_origine = %s::config.canale_origine")
+            params.append(canale_origine)
         if data_da is not None:
             conditions.append("v.data >= %s")
             params.append(data_da)

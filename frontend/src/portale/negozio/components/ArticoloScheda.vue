@@ -21,6 +21,7 @@ import ImmagineArticolo from './ImmagineArticolo.vue'
 import PrezzoVoce from './PrezzoVoce.vue'
 import SelettoreQuantita from './SelettoreQuantita.vue'
 import StatoVuoto from './StatoVuoto.vue'
+import TornaIndietro from './TornaIndietro.vue'
 
 const props = defineProps({
   articoloId: { type: String, required: true },
@@ -93,6 +94,7 @@ onMounted(carica)
     <RouterLink :to="{ name: 'portale-home' }" class="negozio-btn">{{ t('portale.negozio.torna_al_catalogo') }}</RouterLink>
   </StatoVuoto>
   <article v-else class="negozio-pagina scheda-articolo">
+    <TornaIndietro class="scheda-articolo__indietro" />
     <ImmagineArticolo class="scheda-articolo__immagine" />
     <div class="negozio-pagina">
       <header class="negozio-testata">
@@ -229,6 +231,11 @@ onMounted(carica)
     grid-template-columns: 1fr 1fr;
     align-items: start;
     gap: 1.5rem;
+  }
+
+  .scheda-articolo__indietro {
+    grid-column: 1 / -1;
+    margin-bottom: -0.75rem;
   }
 }
 </style>
