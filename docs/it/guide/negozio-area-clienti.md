@@ -12,6 +12,7 @@
 > * [shop.articoli_vendibili_categorie](/dbzero/shop/tabelle/articoli_vendibili_categorie) — le categorie di una riga in vendita
 > * [shop.carrelli](/dbzero/shop/tabelle/carrelli) — il carrello di un cliente, e la conferma per mail del suo ordine
 > * [shop.carrelli_righe](/dbzero/shop/tabelle/carrelli_righe) — le righe, con la richiesta di prezzo e la sua risposta
+> * [shop.consegne_abituali](/dbzero/shop/tabelle/consegne_abituali) — la consegna abituale che il cliente ha scelto per una fornitura
 > * [catalogo.articoli_immagini](/dbzero/catalogo/tabelle/articoli_immagini) — le immagini di un articolo
 > * [config.articoli_immagini_formati](/dbzero/config/tabelle/articoli_immagini_formati) — i formati di immagine ammessi
 > * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — `aperta_negozio`, l'interruttore del negozio
@@ -27,7 +28,9 @@
 > * [shop.fn_carrello_metti](/dbzero/shop/funzioni/fn_carrello_metti), [shop.fn_carrello_consegna](/dbzero/shop/funzioni/fn_carrello_consegna), [shop.fn_carrello_chiedi_prezzo](/dbzero/shop/funzioni/fn_carrello_chiedi_prezzo), [shop.fn_carrello_conferma](/dbzero/shop/funzioni/fn_carrello_conferma) — i verbi del cliente
 > * [shop.fn_check_carrello_confermabile](/dbzero/shop/funzioni/fn_check_carrello_confermabile) — i motivi che fermano la conferma
 > * [shop.fn_indirizzi_consegna](/dbzero/shop/funzioni/fn_indirizzi_consegna) — gli indirizzi fra cui il cliente sceglie
+> * [shop.fn_forniture](/dbzero/shop/funzioni/fn_forniture), [shop.fn_consegna_abituale_scegli](/dbzero/shop/funzioni/fn_consegna_abituale_scegli) — le forniture del cliente, con la consegna abituale e la fatturazione
 > * [shop.fn_ordini](/dbzero/shop/funzioni/fn_ordini), [shop.fn_ordine](/dbzero/shop/funzioni/fn_ordine) — «I miei ordini»
+> * [shop.fn_ordine_pdf](/dbzero/shop/funzioni/fn_ordine_pdf), [shop.fn_fattura_pdf](/dbzero/shop/funzioni/fn_fattura_pdf) — il PDF di un ordine e di una fattura, per il cliente
 > * [shop.fn_vendibile_scrivi](/dbzero/shop/funzioni/fn_vendibile_scrivi), [shop.fn_categoria_scrivi](/dbzero/shop/funzioni/fn_categoria_scrivi) — la vetrina, scritta dall'operatore
 > * [shop.fn_richiesta_prezzo_rispondi](/dbzero/shop/funzioni/fn_richiesta_prezzo_rispondi), [shop.fn_richiesta_prezzo_rifiuta](/dbzero/shop/funzioni/fn_richiesta_prezzo_rifiuta), [shop.fn_richiesta_prezzo_stato](/dbzero/shop/funzioni/fn_richiesta_prezzo_stato) — le richieste di prezzo
 > * [shop.fn_invio_lavoro](/dbzero/shop/funzioni/fn_invio_lavoro), [shop.fn_invio_bozza](/dbzero/shop/funzioni/fn_invio_bozza), [shop.fn_invio_partito](/dbzero/shop/funzioni/fn_invio_partito), [shop.fn_invio_fallito](/dbzero/shop/funzioni/fn_invio_fallito) — il processo delle mail
@@ -81,8 +84,9 @@ il negozio è aperto oppure no. È aperto quando valgono **tutte e tre** le cond
 3. l'azienda è attiva, cioè non spenta né ritirata.
 
 La regola sta in una funzione sola, che catalogo, carrello e verbi chiedono tutti: a negozio chiuso rispondono
-`E_SHOP_NEGOZIO_CHIUSO`. Fanno eccezione le due letture di «I miei ordini», che il cliente continua a vedere anche
-dopo la fine della fornitura.
+`E_SHOP_NEGOZIO_CHIUSO`. Fanno eccezione le letture di ciò che il cliente ha già: «I miei ordini», il PDF di un ordine
+e di una fattura, e l'elenco delle sue forniture (§5.3). Le legge anche a negozio chiuso, e gli ordini anche dopo la
+fine della fornitura.
 
 Un cliente che non esiste e il cliente di un'altra persona rispondono allo stesso modo, `E_CLIENTE_NON_TROVATO`: il
 negozio non dice a nessuno se un cliente c'è.
@@ -191,10 +195,37 @@ cliente aveva chiesto, la riga torna pronta **col prezzo del listino**, qualunqu
 ### 5.2 La consegna
 
 Il cliente sceglie l'indirizzo fra quelli che ha già in anagrafica: gli indirizzi del suo ruolo cliente e, se non ne
-ha, quelli del soggetto. Non ne scrive di nuovi dal negozio. Se l'indirizzo scelto viene poi cancellato, il carrello
-torna senza consegna e la conferma si ferma.
+ha, quelli del soggetto. Fra i candidati c'è sempre anche l'indirizzo che un ordine scritto da un operatore prenderebbe
+come consegna, anche quando è del soggetto e il ruolo ha indirizzi suoi. Il cliente non ne scrive di nuovi dal
+negozio.
 
-### 5.3 Chiedere il prezzo
+Il carrello **nasce con la consegna abituale** del cliente (§5.3) già scelta: chi ordina sempre nello stesso posto
+conferma senza scegliere niente, e chi vuole un altro indirizzo per quell'ordine lo cambia nel carrello. Se
+l'anagrafica non ha un indirizzo di consegna il carrello nasce senza, e la conferma lo chiede. Se l'indirizzo scelto
+viene poi cancellato, il carrello torna senza consegna e la conferma si ferma.
+
+### 5.3 Le forniture e la consegna abituale
+
+Nel suo profilo il cliente legge **le sue forniture**: per ognuna l'utility, l'indirizzo della fornitura, la consegna
+abituale e l'indirizzo di fatturazione. Le legge tutte, anche quelle per cui il negozio è chiuso.
+
+La **consegna abituale** è dove il cliente si fa consegnare di solito:
+
+| | |
+| --- | --- |
+| se il cliente l'ha scelta | l'indirizzo scelto, finché resta fra i candidati |
+| altrimenti | l'indirizzo che l'anagrafica risolve per la consegna di un ordine: l'indirizzo di consegna e, se manca, quello di fatturazione |
+
+Il cliente la cambia scegliendo fra i candidati della §5.2. La scelta è un **riferimento** all'indirizzo, tenuto in
+`shop.consegne_abituali`: non scrive e non sposta nessun indirizzo dell'anagrafica. Per questo vale per i soli ordini
+del negozio: un ordine scritto da un operatore continua a prendere la consegna dall'anagrafica. Vale dal carrello
+successivo: quello già aperto tiene la sua consegna. Se l'indirizzo scelto viene cancellato, la scelta cade con lui e
+torna a valere l'anagrafica.
+
+A negozio chiuso la consegna abituale si legge e non si cambia: non avrebbe un ordine su cui valere. La
+**fatturazione** il cliente la legge soltanto: la cambia un operatore, dall'anagrafica.
+
+### 5.4 Chiedere il prezzo
 
 Su una riga senza prezzo, o con la risposta scaduta, il cliente può **chiedere il prezzo**. Da quel momento quantità e
 unità della riga sono ferme: la risposta dell'operatore vale per quella quantità e quella unità. Chi vuole cambiarle
@@ -222,9 +253,10 @@ Confermare due volte lo stesso carrello non fa due ordini: la seconda rende lo s
 ### 6.1 Che ordine nasce
 
 * Un ordine di vendita **confermato**, col canale di origine `SHOP` e il carrello come sorgente.
-* Le righe portano il prezzo del risolutore con la sua origine, oppure la risposta dell'operatore con origine
-  `MANUALE`. Un kit entra coi suoi componenti, come per l'operatore.
-* La consegna è l'indirizzo scelto; la fatturazione è risolta come per ogni ordine.
+* Le righe portano il prezzo del risolutore con la sua origine, qualunque sia (anche il prezzo di una riga del
+  contratto del cliente), oppure la risposta dell'operatore con origine `MANUALE`. Un kit entra coi suoi componenti, come per l'operatore.
+* La consegna è l'indirizzo del carrello: quello abituale, o quello che il cliente ha scelto per quell'ordine. La
+  fatturazione è risolta come per ogni ordine.
 * Termine e modalità di pagamento **non** si scrivono: il cliente non ha detto niente, e la fattura li prende dal
   cliente.
 
@@ -246,6 +278,20 @@ La **stampa**. L'ordine dell'operatore la produce quando viene emesso; quello de
 e lo riceve dal processo delle mail (§8). Se quel processo fallisce, l'ordine resta valido e senza stampa finché un
 operatore non lo fa ripartire, oppure non la produce da sé con «Genera il PDF», in «Documenti PDF» dell'ordine: la mail,
 quando riparte, usa quella.
+
+### 6.4 «I miei ordini» e il PDF
+
+Il cliente rilegge i suoi ordini in un elenco a pagine, dal più recente, che può restringere a un **periodo** sulla
+data dell'ordine (estremi compresi): il conto degli ordini è quello del periodo. Ci sono anche gli ordini scritti da
+un operatore, mai le bozze.
+
+Dal dettaglio di un ordine **scarica il PDF**, quando c'è: il dettaglio dice se c'è, e se manca il pulsante resta
+spento col suo motivo. La lettura non produce la stampa: l'ordine del negozio la riceve dal processo delle mail (§8).
+Esce l'ultima stampa valida **dell'ordine**: se lo stesso documento avesse stampe di un altro tipo (un allegato, un
+foglio a uso interno), quelle al cliente non escono, nemmeno se sono più recenti.
+Lo stesso vale per il PDF di una **fattura**, con una regola in più: esce solo dopo l'invio della fattura allo SDI,
+come la sua mail ([Documenti e stampe](documenti-e-stampe.md)). Un documento di un altro, una bozza e un documento che
+non esiste rispondono allo stesso modo: non trovato.
 
 ---
 
@@ -331,6 +377,7 @@ L'azione `rispondi_prezzo_negozio` sta nella stessa area ed è distinta dal prez
 | Gesto | Chi |
 | --- | --- |
 | leggere catalogo e carrello, mettere, chiedere il prezzo, confermare | la veste cliente, per i clienti dei suoi conti |
+| leggere le forniture, scegliere la consegna abituale, scaricare il PDF di un ordine o di una fattura | la veste cliente, per i clienti dei suoi conti |
 | mettere in vendita un articolo, scrivere una categoria | l'operatore col livello di scrittura sul negozio, per le sue aziende |
 | la riga e la categoria comuni a tutte le aziende | il super admin |
 | scrivere immagini e testi di un articolo | l'operatore col livello di scrittura sull'articolo |
@@ -353,4 +400,5 @@ vedere. L'operatore le legge, per le sue aziende, e le scrive solo coi verbi.
 * **Non ordina per prezzo** il catalogo: l'ordine è per descrizione.
 * **Non gestisce i resi**, e i testi che il database rende sono in una lingua sola.
 * **Il cliente non sceglie i componenti di un kit**, né il termine di pagamento.
-* **Non scrive indirizzi**: la consegna è fra quelli che l'anagrafica ha già.
+* **Non scrive indirizzi**: la consegna, anche quella abituale, è fra quelli che l'anagrafica ha già.
+* **Non manda la fattura per mail su richiesta del cliente**: il PDF si scarica.

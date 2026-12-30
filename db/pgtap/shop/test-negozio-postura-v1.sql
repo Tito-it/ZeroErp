@@ -4,9 +4,9 @@
 --
 -- Test: la postura del negozio dell'area clienti. L'applicazione legge le
 --   tabelle del negozio e non le scrive; le funzioni interne non le esegue.
--- Oggetti: le sette tabelle di v_tabelle_sola_lettura_app e le venti funzioni
---   di v_fn_riservate che sono del negozio (90_end/20261229-36).
--- Brief: brief-negozio-area-clienti §3.3, §3.8 (caso 17).
+-- Oggetti: le otto tabelle di v_tabelle_sola_lettura_app e le ventitre funzioni
+--   di v_fn_riservate che sono del negozio (90_end/20261229-36, 20261230-13).
+-- Brief: brief-negozio-area-clienti §3.3, §3.8 (caso 17); §9 (R-11, R-13, R-14).
 --
 -- ⭐ E' il pgTAP di postura delle tre sedi di linee-guida-sql §11.8 (il forward,
 --   il loop 20260205-41, il provisioning): i due elenchi sono gli stessi.
@@ -23,18 +23,20 @@
 --   nominato, non quello connesso: il test dice lo stesso come app e come
 --   proprietario.
 --
--- Elenco test (plan 36):
+-- Elenco test (plan 40):
 --   1-7)   la tabella: l'app la legge, non la inserisce, non la aggiorna, non
 --          la cancella
 --   8-27)  la funzione interna non e' eseguibile da zeroerp_app ne' da PUBLIC
 --   28-35) controprova: la funzione e' dell'app, non di PUBLIC
 --   36)    i verbi e le letture del cliente sono dell'app, non di PUBLIC
+--   37)    shop.consegne_abituali: l'app la legge e non la scrive
+--   38-40) le tre funzioni interne della consegna abituale e del PDF
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(36);
+SELECT plan(40);
 
 -- 'lettura|inserimento|aggiornamento|cancellazione' di una tabella, per l'app.
 CREATE OR REPLACE FUNCTION pg_temp.scrivibile(p regclass) RETURNS text
@@ -130,10 +132,21 @@ SELECT is(
        FROM unnest(ARRAY['shop.fn_clienti_negozio()', 'shop.fn_catalogo(bigint, text, bigint, integer, integer)',
                          'shop.fn_carrello(bigint)', 'shop.fn_carrello_metti(bigint, uuid, bigint, numeric)',
                          'shop.fn_carrello_conferma(bigint, bigint, integer, numeric)',
-                         'shop.fn_ordini(integer, integer)', 'shop.fn_ordine(bigint)',
-                         'shop.fn_immagine(bigint, bigint)']) f),
-    't|f t|f t|f t|f t|f t|f t|f t|f',
+                         'shop.fn_ordini(integer, integer, date, date)', 'shop.fn_ordine(bigint)',
+                         'shop.fn_immagine(bigint, bigint)', 'shop.fn_forniture()',
+                         'shop.fn_consegna_abituale_scegli(bigint, text, bigint)',
+                         'shop.fn_ordine_pdf(bigint)', 'shop.fn_fattura_pdf(bigint)']) f),
+    't|f t|f t|f t|f t|f t|f t|f t|f t|f t|f t|f t|f',
     '36) i verbi e le letture del cliente sono dell''app, non di PUBLIC');
+
+SELECT is(pg_temp.scrivibile('shop.consegne_abituali'), 't|f|f|f',
+          '37) shop.consegne_abituali: l''app la legge e non la scrive');
+SELECT is(pg_temp.eseguibile('shop.fn_consegna_abituale(bigint)'),
+          'f|f', '38) fn_consegna_abituale: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_forniture_del_cliente(text, bigint)'),
+          'f|f', '39) fn_forniture_del_cliente: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_stampa_scaricabile(character varying, bigint, character varying)'),
+          'f|f', '40) fn_stampa_scaricabile: ne'' dell''app ne'' di PUBLIC');
 
 SELECT * FROM finish();
 ROLLBACK;

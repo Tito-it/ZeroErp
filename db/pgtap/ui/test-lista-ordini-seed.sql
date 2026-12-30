@@ -18,7 +18,7 @@
 --   7.  Tutti i campo_sorgente del catalogo esistono nella vista o nella sintesi della lineage (anti-typo, gemello B2)
 --   8.  Preset ordini_default presente e acceso
 --   9.  Preset: pagina_dimensione NULL (lo standard), ambito=sistema
---   10. Esattamente 10 colonne visibili nel preset ordini_default
+--   10. Esattamente 14 colonne visibili nel preset ordini_default, col canale subito dopo lo stato
 --   11. Colonna numero ha fissata=true nel preset (identificatore)
 --   12. priorita di dominio applicata (numero=100, ragione_sociale=95, stato=90)
 --   13. Anti-regressione sensibile: nessuna colonna ordini sensibile=true
@@ -183,20 +183,26 @@ SELECT ok(
 --     ogni utente vede alla prima apertura, cioe' una SCELTA. Se cresce
 --     da solo, e' un cambio di schermata che nessuno ha deciso — ed e'
 --     esattamente cio' che vogliamo vedere rosso.
---     ⚠️ Aggiornato da 10 a 13 (le stesse tre colonne del 5). Chi cambia
+--     ⚠️ Aggiornato da 10 a 13 (le stesse tre colonne del 5), poi a 14: il
+--     canale di origine, visibile subito dopo lo stato, per riconoscere a
+--     colpo d'occhio gli ordini nati dal negozio dell'area clienti. Chi cambia
 --     la vista di default aggiorna QUESTO numero, di proposito.
 SELECT is(
     (
-        SELECT COUNT(*)::INTEGER
+        SELECT format('%s|%s', COUNT(*) FILTER (WHERE lpc.visibile),
+                      -- la colonna visibile che segue lo stato, nell'ordine del preset
+                      (array_agg(lc.codice ORDER BY lpc.ordine) FILTER (WHERE lpc.visibile))[
+                          array_position(array_agg(lc.codice ORDER BY lpc.ordine) FILTER (WHERE lpc.visibile),
+                                         'stato'::varchar) + 1])
           FROM ui.lista_preset_colonna lpc
+          JOIN ui.lista_colonna lc     ON lc.id = lpc.colonna_id
           JOIN ui.lista_preset lp      ON lp.id = lpc.preset_id
           JOIN ui.lista_definizione ld ON ld.id = lp.lista_id
          WHERE ld.codice = 'vendite.ordini'
            AND lp.codice = 'ordini_default'
-           AND lpc.visibile = TRUE
     ),
-    13,
-    '10. Preset ordini_default: esattamente 13 colonne visibili'
+    '14|canale_origine',
+    '10. Preset ordini_default: esattamente 14 colonne visibili, e il canale segue lo stato'
 );
 
 -- 11. numero fissata=true

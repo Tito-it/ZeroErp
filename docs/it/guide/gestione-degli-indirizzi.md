@@ -1,6 +1,6 @@
 # Guida — Gestione degli Indirizzi
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -22,6 +22,7 @@
 > * [script.fn_trova_indirizzo](/dbzero/script/funzioni/fn_trova_indirizzo) — la regola che sceglie l'indirizzo: prima il tipo, poi il livello
 > * [script.fn_resolve_indirizzo_slot](/dbzero/script/funzioni/fn_resolve_indirizzo_slot) — l'indirizzo di uno slot di un documento, col suo ripiego
 > * [shop.fn_indirizzi_consegna](/dbzero/shop/funzioni/fn_indirizzi_consegna) / [shop.fn_carrello_consegna](/dbzero/shop/funzioni/fn_carrello_consegna) — gli indirizzi fra cui un cliente sceglie la consegna di un ordine del negozio, e la scelta
+> * [shop.consegne_abituali](/dbzero/shop/tabelle/consegne_abituali) · [shop.fn_forniture](/dbzero/shop/funzioni/fn_forniture) / [shop.fn_consegna_abituale_scegli](/dbzero/shop/funzioni/fn_consegna_abituale_scegli) — la consegna abituale che un cliente sceglie per una fornitura, nel negozio
 > * [anagrafiche.trgfn_indirizzi_dettaglio_normalize](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_dettaglio_normalize) — i campi normalizzati del civico
 > * [anagrafiche.fn_build_indirizzo_normalizzato](/dbzero/anagrafiche/funzioni/fn_build_indirizzo_normalizzato) — la regola di normalizzazione del civico, in un posto solo
 > * [anagrafiche.trgfn_indirizzi_base_normalize](/dbzero/anagrafiche/funzioni/trgfn_indirizzi_base_normalize) — normalizzazione e default sui due layer
@@ -236,7 +237,11 @@ il controllo della scelta stanno nel database:
 
 * **Fra quali indirizzi sceglie.** Quelli del suo ruolo cliente: del ruolo, o della sua
   fornitura. Se il ruolo non ne ha nessuno, quelli del suo soggetto: è il caso di chi si
-  è iscritto da sé (§Gli indirizzi di chi si iscrive da sé). L'elenco lo dà
+  è iscritto da sé (§Gli indirizzi di chi si iscrive da sé). In ogni caso c'è l'indirizzo
+  che la regola di risoluzione darebbe come consegna a un ordine scritto a mano (la
+  consegna e, se manca, la fatturazione), anche quando sta sul soggetto e il ruolo ha
+  indirizzi suoi: chi ha la fatturazione sul ruolo e la consegna sul soggetto trova
+  tutte e due. L'elenco lo dà
   [`shop.fn_indirizzi_consegna`](/dbzero/shop/funzioni/fn_indirizzi_consegna), e ogni
   voce dice da quale delle due parti viene (`RUOLO` o `SOGGETTO`): l'indirizzo si
   nomina con la coppia provenienza e identificativo, perché sono due tabelle.
@@ -245,6 +250,14 @@ il controllo della scelta stanno nel database:
   un indirizzo di quell'elenco: uno di un altro cliente, o che non c'è, è rifiutato
   (`E_SHOP_INDIRIZZO_NON_AMMESSO`). La conferma **rilegge** l'indirizzo scelto: senza una
   consegna il carrello non si conferma (`E_SHOP_CONSEGNA_MANCANTE`).
+* **Da quale indirizzo parte.** Il carrello nasce con la **consegna abituale** del
+  cliente già scelta. È l'indirizzo che il cliente ha indicato per quella fornitura
+  ([`shop.fn_consegna_abituale_scegli`](/dbzero/shop/funzioni/fn_consegna_abituale_scegli)),
+  se è ancora nell'elenco; altrimenti quello che la regola di risoluzione dà per la
+  consegna. La scelta del cliente è un **riferimento** a un indirizzo che c'è
+  ([`shop.consegne_abituali`](/dbzero/shop/tabelle/consegne_abituali)): non crea, non
+  sposta e non cambia di tipo nessun indirizzo, e gli ordini scritti da un operatore non
+  la leggono. Se l'indirizzo scelto si cancella, il riferimento va con lui.
 * **Che cosa finisce sull'ordine.** La fotografia dell'indirizzo scelto, come indirizzo
   di consegna; l'indirizzo di fatturazione risolto dall'anagrafica con la regola di ogni
   ordine. Da lì la bolla copia dall'ordine, come sempre.

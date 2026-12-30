@@ -915,6 +915,17 @@ FROM (VALUES ('shop.categorie'), ('shop.articoli_vendibili'), ('shop.articoli_ve
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LA CONSEGNA ABITUALE DEL NEGOZIO (dal 2026-12-30): brief
+--   brief-negozio-area-clienti, §9 (R-11). La scrive il verbo del cliente
+--   shop.fn_consegna_abituale_scegli, da proprietario. Stesso elenco di
+--   `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261230-13; `db/pgtap/shop/test-negozio-postura-v1.sql` lo dice se
+--   non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('shop.consegne_abituali')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -1097,7 +1108,12 @@ WHERE (n.nspname, p.proname) IN (
         ('shop', 'fn_richiesta_prezzo_blocca'),
         ('script', 'fn_veste_cliente_su_emittente'),
         ('shop', 'fn_guard_processo_invio'),
-        ('shop', 'fn_invio_blocca'))
+        ('shop', 'fn_invio_blocca'),
+        -- ⭐ Dal 2026-12-30 la consegna abituale e il PDF del negozio. Forward
+        --   90_end/20261230-13; presidio shop/test-negozio-postura-v1.
+        ('shop', 'fn_consegna_abituale'),
+        ('shop', 'fn_forniture_del_cliente'),
+        ('shop', 'fn_stampa_scaricabile'))
   AND p.prokind = 'f'
 \gexec
 

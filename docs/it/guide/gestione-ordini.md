@@ -178,7 +178,8 @@ Che cosa lo distingue dagli altri:
 - la provenienza della testata è il **carrello** (sorgente `CARRELLO_NEGOZIO`); le
   righe non hanno una provenienza, perché sono scelte nuove del cliente;
 - il canale di origine è `SHOP`: nella testata dell'ordine l'operatore legge il segno
-  «Negozio», e nella lista lo isola col filtro per canale (§11);
+  «Negozio», e nella lista lo riconosce dalla colonna «Canale» e lo isola col filtro per
+  canale (§11);
 - chi lo ha scritto e confermato **non è un operatore**: chi legge l'autore di un
   ordine, o chi ha fatto il passaggio a confermato, non può darlo per scontato;
 - l'azienda, il conto, l'utility sono quelli del cliente; la consegna è l'indirizzo che
@@ -788,8 +789,9 @@ commessa.
 ## 11. Lista ordini
 
 La lista ordini è una **lista configurabile** (l'utente può scegliere colonne e
-ordinamento). Mostra di norma numero, data, cliente, utility, totale, stato e
-trigger di fatturazione; sono disponibili in opzione colonne aggiuntive (importi di
+ordinamento). Mostra di norma numero, data, cliente, utility, totale, trigger di
+fatturazione, stato e, subito dopo lo stato, il canale di origine: si vede a colpo
+d'occhio quali ordini ha scritto il cliente dal negozio; sono disponibili in opzione colonne aggiuntive (importi di
 dettaglio, pagamento, emittente, origine documentale, agente, ecc.) e la **data di
 consegna richiesta** dell'ordine — il minimo sulle righe attive, calcolato dalla
 vista `vw_ordini_lista` (`data_consegna_richiesta_cliente_min`): si accende da

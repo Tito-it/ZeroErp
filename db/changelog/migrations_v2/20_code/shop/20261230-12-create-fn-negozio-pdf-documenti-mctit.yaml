@@ -1,0 +1,441 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# AREA CLIENTI: IL PDF DI UN ORDINE E DI UNA FATTURA
+#   Brief: brief-negozio-area-clienti §9 (R-14), §16.2 (Q-22, Q-23).
+#
+#   shop.fn_stampa_scaricabile   il file che puo' uscire, per un documento
+#   shop.fn_ordine_componi       in piu': pdf_disponibile, pdf_motivo_key
+#   shop.fn_ordine_pdf           la lettura per l'ordine
+#   shop.fn_fattura_pdf          la lettura per la fattura
+#
+# Le stampe le legge la sola veste OPERATORE: il cliente riceve la chiave del
+# file da queste due letture, che decidono se il documento e' suo.
+#
+# ── QUALE STAMPA ESCE ────────────────────────────────────────────
+#   La regola e' quella della mail, e non si ricopia:
+#   script.fn_motivo_stampa_non_spedibile. Una stampa superata non esce, e
+#   quella di una fattura esce solo dopo l'invio allo SDI, perche' fino ad
+#   allora il suo numero si puo' liberare (Q-22). Per questo una bozza di
+#   fattura non ha mai un PDF da scaricare.
+#   Il COMMENT di quella regola qui si allarga: ora la leggono la mail e lo
+#   scarico del cliente.
+#
+# ── DI QUALE TIPO ────────────────────────────────────────────────
+#   La stessa sorgente puo' avere stampe di piu' tipi (una fattura e un suo
+#   allegato). Il tipo lo nomina chi chiama: un tipo che nessuna lettura del
+#   negozio nomina non esce al cliente.
+#
+# ── NON PRODUCE LA STAMPA ────────────────────────────────────────
+#   Se il PDF non c'e' ancora la lettura lo dice (E_SHOP_PDF_NON_DISPONIBILE),
+#   e il dettaglio dell'ordine lo dice prima, con la stessa lettura.
+#
+# La mail della fattura chiesta dal cliente non e' qui (Q-23).
+# La postura di shop.fn_stampa_scaricabile e' in 90_end/20261230-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-12-create-fn-negozio-pdf-documenti-mctit.yaml
+
+  - changeSet:
+      id: 20261230-12-create-fn-negozio-pdf-documenti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Area clienti: il PDF di un ordine e di una fattura per il cliente, e il dettaglio dell'ordine che dice se c'e'. Brief: brief-negozio-area-clienti §9, R-14.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. La stampa di un documento che il cliente puo' scaricare
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_stampa_scaricabile(
+                  p_sorgente    config.sorgenti.codice_interno%TYPE,
+                  p_sorgente_id documenti.documenti_generati.sorgente_id%TYPE,
+                  p_tipo_output documenti.tipi_documento_output.codice_interno%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: il file principale dell'ultima stampa di un documento, del tipo
+                  --   chiesto, che puo' uscire dall'azienda. Una riga, o nessuna. Non
+                  --   guarda chi chiede.
+                  SELECT f.storage_key, f.file_name, f.mime_type, f.sha256
+                    FROM config.sorgenti s
+                    JOIN documenti.documenti_generati d
+                      ON d.sorgente_tipo_id = s.id
+                     AND d.sorgente_id = p_sorgente_id
+                    -- Il tipo lo nomina chi chiama: una stampa di un altro tipo della
+                    -- stessa sorgente non esce al suo posto.
+                    JOIN documenti.tipi_documento_output t
+                      ON t.id = d.tipo_documento_output_id
+                     AND t.codice_interno = p_tipo_output
+                    JOIN documenti.documenti_generati_file f
+                      ON f.documento_generato_id = d.id
+                     AND f.is_principale
+                   WHERE s.codice_interno = p_sorgente
+                     -- Superata, o di una fattura che lo SDI non ha ancora ricevuto: la
+                     -- regola e' quella della mail, e sta nel suo building block.
+                     AND script.fn_motivo_stampa_non_spedibile(d.id) IS NULL
+                   ORDER BY d.progressivo_sorgente DESC, d.id DESC
+                   LIMIT 1
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_stampa_scaricabile(config.sorgenti.codice_interno%TYPE, documenti.documenti_generati.sorgente_id%TYPE, documenti.tipi_documento_output.codice_interno%TYPE) IS
+                  'Il file che un cliente puo'' scaricare per un suo documento: il PDF principale dell''ultima stampa (documenti.documenti_generati, per progressivo) del documento p_sorgente_id della sorgente p_sorgente (codice_interno di config.sorgenti), fra le sole stampe del tipo p_tipo_output (codice_interno di documenti.tipi_documento_output) che possono uscire dall''azienda. Il tipo lo nomina chi chiama: la stessa sorgente puo'' avere stampe di piu'' tipi, e una di un altro tipo non esce al posto di quella chiesta, nemmeno se e'' piu'' recente. Una stampa esce con la regola della mail, script.fn_motivo_stampa_non_spedibile: non e'' superata, e se e'' di una fattura la fattura e'' gia'' inviata allo SDI. Rende storage_key, file_name, mime_type e sha256; nessuna riga se il documento non ha ancora una stampa cosi'', o se sorgente o tipo non sono a catalogo. Non produce la stampa e non guarda chi chiede: il perimetro lo decide chi la chiama, shop.fn_ordine_pdf e shop.fn_fattura_pdf; la legge anche shop.fn_ordine_componi, per dire se il PDF c''e''. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, e li'' legge le stampe da proprietario.';
+
+              -- ------------------------------------------------------------
+              -- 2. Il dettaglio dell'ordine dice se il PDF c'e'
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION shop.fn_ordine_componi(
+                  p_chi       text,
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_t   record;
+                  v_out jsonb;
+              BEGIN
+                  -- Scopo: un ordine che la veste legge, nella forma che esce dal
+                  --   dettaglio e dalla conferma del carrello.
+                  SELECT * INTO v_t FROM shop.fn_ordini_del_cliente(p_chi, p_ordine_id);
+                  IF NOT FOUND OR p_ordine_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_ORD_NOT_FOUND',
+                          jsonb_build_object('campo', 'ordine_id', 'ordine_id', p_ordine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT jsonb_build_object(
+                             'ordine_id',           v_t.ordine_id,
+                             'numero',              v_t.numero,
+                             'data',                v_t.data,
+                             'stato',               v_t.stato,
+                             'stato_descrizione',   v_t.stato_descrizione,
+                             'cliente_id',          v_t.cliente_id,
+                             'utility_descrizione', v_t.utility_descrizione,
+                             'fornitura_indirizzo', v_t.fornitura_indirizzo,
+                             'consegna',            (SELECT oi.snapshot ->> 'display'
+                                                       FROM vendite.ordini_indirizzi oi
+                                                       JOIN config.tipi_indirizzi t ON t.id = oi.tipo_indirizzo_id
+                                                      WHERE oi.ordine_id = o.id
+                                                        AND t.codice_interno = 'CON'),
+                             'documento',           'FATTURA',
+                             -- La stampa che il cliente puo' scaricare: la stessa lettura di
+                             -- shop.fn_ordine_pdf, cosi' il pulsante e il download dicono lo stesso.
+                             'pdf_disponibile',     pdf.c_e,
+                             'pdf_motivo_key',      CASE WHEN NOT pdf.c_e
+                                                         THEN 'shop.documenti.pdf_reason.non_disponibile' END,
+                             'righe',               coalesce((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'riga_nr',         r.riga_nr,
+                                            'articolo_id',     r.articolo_id,
+                                            'codice',          a.codice,
+                                            'descrizione',     r.descrizione,
+                                            'quantita',        coalesce(r.qta_operativa, r.quantita),
+                                            'uom_codice',      um.codice,
+                                            -- Il prezzo di una unita' della riga: la riga lo porta
+                                            -- per l'unita' base.
+                                            'prezzo_unitario', round(r.prezzo_unitario * r.factor_to_base, 6),
+                                            'aliquota',        b.aliquota_effettiva,
+                                            'importo',         round(b.imponibile_riga_full, 2),
+                                            'omaggio',         (r.prezzo_unitario = 0),
+                                            'componenti',      coalesce((
+                                                SELECT jsonb_agg(jsonb_build_object(
+                                                           'codice',      ca.codice,
+                                                           'descrizione', ca.descrizione,
+                                                           'quantita',    k.quantita,
+                                                           'uom_codice',  cu.codice)
+                                                       ORDER BY k.ordine, k.id)
+                                                  FROM vendite.ordini_righe_componenti k
+                                                  JOIN catalogo.articoli ca     ON ca.id = k.componente_id
+                                                  JOIN catalogo.unita_misura cu ON cu.id = coalesce(k.uom_operativa_id, ca.uom_id)
+                                                 WHERE k.riga_ordine_id = r.id
+                                                   AND k.attivo),
+                                                jsonb_build_array()))
+                                        ORDER BY r.riga_nr, r.id)
+                                   FROM vendite.ordini_righe r
+                                   JOIN vendite.vw_ordini_righe_iva_base b ON b.riga_id = r.id
+                                   JOIN catalogo.articoli a      ON a.id  = r.articolo_id
+                                   JOIN catalogo.unita_misura um ON um.id = coalesce(r.uom_operativa_id, a.uom_id)
+                                  WHERE r.ordine_id = o.id),
+                                 jsonb_build_array()),
+                             'riepilogo_iva',       coalesce((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'aliquota',   q.iva_aliquota,
+                                            'imponibile', q.imponibile,
+                                            'imposta',    q.imposta)
+                                        ORDER BY q.iva_aliquota, q.iva_id)
+                                   FROM vendite.vw_ordini_riepilogo_iva_dettaglio q
+                                  WHERE q.ordine_id = o.id),
+                                 jsonb_build_array()),
+                             'imponibile_tot',      round(o.imponibile_tot, 2),
+                             'iva_tot',             round(o.iva_tot, 2),
+                             'totale_con_iva',      round(o.totale_doc, 2),
+                             'note',                coalesce((
+                                 SELECT jsonb_agg(coalesce(n.testo, n.testo_md) ORDER BY n.posizione, n.seq, n.id)
+                                   FROM vendite.note_ordini n
+                                  WHERE n.target_id = o.id
+                                    AND n.anchor_tipo = 'DOCUMENTO'
+                                    AND n.in_stampa),
+                                 jsonb_build_array()))
+                    INTO v_out
+                    FROM vendite.ordini o
+                   CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1
+                                                        FROM shop.fn_stampa_scaricabile('ORDINE_VENDITA', o.id, 'ORDINE_VENDITA')) AS c_e) pdf
+                   WHERE o.id = v_t.ordine_id;
+
+                  RETURN v_out;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordine_componi(text, vendite.ordini.id%TYPE) IS
+                  'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); pdf_disponibile (vero se c''e'' una stampa che il cliente puo'' scaricare con shop.fn_ordine_pdf: shop.fn_stampa_scaricabile) e pdf_motivo_key (la chiave del motivo quando non c''e'', altrimenti vuota); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              -- 3. Il PDF di un ordine e di una fattura, per il cliente
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_ordine_pdf(
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE)
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_ordine_pdf';
+              BEGIN
+                  -- Scopo: dove sta il PDF di un ordine che la veste legge.
+                  PERFORM 1 FROM shop.fn_ordini_del_cliente(c_chi, p_ordine_id);
+                  IF NOT FOUND OR p_ordine_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_ORD_NOT_FOUND',
+                          jsonb_build_object('campo', 'ordine_id', 'ordine_id', p_ordine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT s.storage_key, s.file_name, s.mime_type, s.sha256
+                    FROM shop.fn_stampa_scaricabile('ORDINE_VENDITA', p_ordine_id, 'ORDINE_VENDITA') s;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PDF_NON_DISPONIBILE',
+                          jsonb_build_object('documento', 'ORDINE_VENDITA', 'ordine_id', p_ordine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordine_pdf(vendite.ordini.id%TYPE) IS
+                  'Lettura dell''area clienti: dove sta il PDF di un ordine (storage_key), col nome del file (file_name), il tipo (mime_type) e l''impronta (sha256), per servirlo al cliente. Una riga, o un errore. L''ordine e'' uno di quelli che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente): di un altro, in bozza o inesistente, E_ORD_NOT_FOUND, uguale nei tre casi. Il file e'' quello di shop.fn_stampa_scaricabile, per il tipo ORDINE_VENDITA; se l''ordine non ha ancora una stampa, E_SHOP_PDF_NON_DISPONIBILE: l''ordine nato dal negozio la riceve dal processo delle mail. Non produce la stampa. Non chiede il negozio aperto. SECURITY DEFINER: il cliente non legge le stampe.';
+
+              CREATE FUNCTION shop.fn_fattura_pdf(
+                  p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE)
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_fattura_pdf';
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(c_chi);
+                  v_trovata   boolean := false;  -- un esito, non una colonna
+              BEGIN
+                  -- Scopo: dove sta il PDF di una fattura della veste CLIENTE della
+                  --   sessione: di un conto del suo perimetro, e mai una bozza.
+                  IF v_identita IS NOT NULL
+                     AND script.fn_ruolo_applicativo_di_sessione(c_chi) = 'CLIENTE'::config.ruolo_applicativo THEN
+                      SELECT EXISTS (
+                                 SELECT 1
+                                   FROM vendite.fatture f
+                                  WHERE f.id = p_fattura_id
+                                    AND script.fn_scope_ba_perimetro(
+                                            script.fn_get_identita_ba_perimetro(v_identita), f.billing_account_id)
+                                    AND f.stato_doc_fiscale_id
+                                        <> script.fn_stato_iniziale_id('config.stati_doc_fiscale'::regclass))
+                        INTO v_trovata;
+                  END IF;
+
+                  -- La fattura che non esiste, quella di un altro e la bozza rispondono uguale.
+                  IF NOT v_trovata THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('campo', 'fattura_id', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          coalesce(p_fattura_id::text, 'NULL'));
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT s.storage_key, s.file_name, s.mime_type, s.sha256
+                    FROM shop.fn_stampa_scaricabile('FATTURA', p_fattura_id, 'FATTURA_VENDITA') s;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PDF_NON_DISPONIBILE',
+                          jsonb_build_object('documento', 'FATTURA', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura_pdf(vendite.fatture.id%TYPE) IS
+                  'Lettura dell''area clienti: dove sta il PDF di una fattura (storage_key), col nome del file (file_name), il tipo (mime_type) e l''impronta (sha256), per servirlo al cliente. Una riga, o un errore. La fattura e'' di un conto del perimetro della veste CLIENTE della sessione (script.fn_get_identita_ba_perimetro) e non e'' nello stato iniziale: di un altro, in bozza, inesistente o senza una veste CLIENTE, E_FATTURA_NON_TROVATA, uguale in tutti i casi. Il file e'' quello di shop.fn_stampa_scaricabile, per il tipo FATTURA_VENDITA: una fattura non ancora inviata allo SDI, o senza una stampa valida, risponde E_SHOP_PDF_NON_DISPONIBILE. Non produce la stampa. Non chiede il negozio aperto: le fatture le legge anche il cliente senza negozio. SECURITY DEFINER: il cliente non legge le stampe.';
+
+              -- ------------------------------------------------------------
+              -- 4. La regola della stampa che esce ha un lettore in piu'
+              -- ------------------------------------------------------------
+              COMMENT ON FUNCTION script.fn_motivo_stampa_non_spedibile(documenti.documenti_generati.id%TYPE) IS
+                  'Il motivo per cui un documento generato non esce dall''azienda, per cio'' che la stampa e'': NULL se puo'' uscire, altrimenti un oggetto {codice, reason, reason_key, dettaglio, valori}. La leggono la mail e lo scarico del cliente dall''area clienti. Primo: SUPERATO (E_EMAIL_DOCUMENTO_SUPERATO), la stampa porta un dato che il documento non ha piu'' (documenti.fn_documento_generato_superato); non uscira'' mai, e il documento si stampa di nuovo. Secondo: FATTURA_NON_INVIATA_SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI), la stampa e'' di una fattura (sorgente FATTURA) che non e'' ancora inviata allo SDI (vendite.fn_fattura_inviata_sdi): finche'' il suo numero si puo'' liberare, il PDF non esce dall''azienda. Il valore della frase e'' il titolo del documento. Codici e frasi sono quelli della mail; lo scarico guarda solo se il motivo c''e''. I motivi di chi guarda e della mail (azienda, controparte, file mancante) restano delle check che la chiamano: script.fn_check_invia_email_documento, per il gesto sulla riga della stampa, e config.fn_check_email_allegato_documento, per l''allegato di una bozza e per la conferma. Lo scarico la chiama da shop.fn_stampa_scaricabile, e di chi e'' il documento lo decidono shop.fn_ordine_pdf e shop.fn_fattura_pdf. Documento che non esiste o che chi chiama non vede: NULL. Documento nullo: E_SCRIPT_CHIAMATA_NON_VALIDA. Funzione pura, STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama, e da una funzione SECURITY DEFINER legge da proprietario.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_stampa_scaricabile(character varying, bigint, character varying),
+                  shop.fn_ordine_pdf(bigint),
+                  shop.fn_fattura_pdf(bigint)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              COMMENT ON FUNCTION script.fn_motivo_stampa_non_spedibile(documenti.documenti_generati.id%TYPE) IS
+                  'Il motivo per cui un documento generato non si spedisce per email, per cio'' che la stampa e'': NULL se si puo'' spedire, altrimenti un oggetto {codice, reason, reason_key, dettaglio, valori}. Primo: SUPERATO (E_EMAIL_DOCUMENTO_SUPERATO), la stampa porta un dato che il documento non ha piu'' (documenti.fn_documento_generato_superato); non si spedira'' mai, e il documento si stampa di nuovo. Secondo: FATTURA_NON_INVIATA_SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI), la stampa e'' di una fattura (sorgente FATTURA) che non e'' ancora inviata allo SDI (vendite.fn_fattura_inviata_sdi): finche'' il suo numero si puo'' liberare, il PDF non esce dall''azienda. Il valore della frase e'' il titolo del documento. I motivi di chi guarda e della mail (azienda, controparte, file mancante) restano delle check che la chiamano: script.fn_check_invia_email_documento, per il gesto sulla riga della stampa, e config.fn_check_email_allegato_documento, per l''allegato di una bozza e per la conferma. Documento che non esiste o che chi chiama non vede: NULL. Documento nullo: E_SCRIPT_CHIAMATA_NON_VALIDA. Funzione pura, STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama, e da una check SECURITY DEFINER legge da proprietario.';
+
+              DROP FUNCTION IF EXISTS shop.fn_fattura_pdf(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_ordine_pdf(bigint);
+
+              CREATE OR REPLACE FUNCTION shop.fn_ordine_componi(
+                  p_chi       text,
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_t   record;
+                  v_out jsonb;
+              BEGIN
+                  -- Scopo: un ordine che la veste legge, nella forma che esce dal
+                  --   dettaglio e dalla conferma del carrello.
+                  SELECT * INTO v_t FROM shop.fn_ordini_del_cliente(p_chi, p_ordine_id);
+                  IF NOT FOUND OR p_ordine_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_ORD_NOT_FOUND',
+                          jsonb_build_object('campo', 'ordine_id', 'ordine_id', p_ordine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT jsonb_build_object(
+                             'ordine_id',           v_t.ordine_id,
+                             'numero',              v_t.numero,
+                             'data',                v_t.data,
+                             'stato',               v_t.stato,
+                             'stato_descrizione',   v_t.stato_descrizione,
+                             'cliente_id',          v_t.cliente_id,
+                             'utility_descrizione', v_t.utility_descrizione,
+                             'fornitura_indirizzo', v_t.fornitura_indirizzo,
+                             'consegna',            (SELECT oi.snapshot ->> 'display'
+                                                       FROM vendite.ordini_indirizzi oi
+                                                       JOIN config.tipi_indirizzi t ON t.id = oi.tipo_indirizzo_id
+                                                      WHERE oi.ordine_id = o.id
+                                                        AND t.codice_interno = 'CON'),
+                             'documento',           'FATTURA',
+                             'righe',               coalesce((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'riga_nr',         r.riga_nr,
+                                            'articolo_id',     r.articolo_id,
+                                            'codice',          a.codice,
+                                            'descrizione',     r.descrizione,
+                                            'quantita',        coalesce(r.qta_operativa, r.quantita),
+                                            'uom_codice',      um.codice,
+                                            -- Il prezzo di una unita' della riga: la riga lo porta
+                                            -- per l'unita' base.
+                                            'prezzo_unitario', round(r.prezzo_unitario * r.factor_to_base, 6),
+                                            'aliquota',        b.aliquota_effettiva,
+                                            'importo',         round(b.imponibile_riga_full, 2),
+                                            'omaggio',         (r.prezzo_unitario = 0),
+                                            'componenti',      coalesce((
+                                                SELECT jsonb_agg(jsonb_build_object(
+                                                           'codice',      ca.codice,
+                                                           'descrizione', ca.descrizione,
+                                                           'quantita',    k.quantita,
+                                                           'uom_codice',  cu.codice)
+                                                       ORDER BY k.ordine, k.id)
+                                                  FROM vendite.ordini_righe_componenti k
+                                                  JOIN catalogo.articoli ca     ON ca.id = k.componente_id
+                                                  JOIN catalogo.unita_misura cu ON cu.id = coalesce(k.uom_operativa_id, ca.uom_id)
+                                                 WHERE k.riga_ordine_id = r.id
+                                                   AND k.attivo),
+                                                jsonb_build_array()))
+                                        ORDER BY r.riga_nr, r.id)
+                                   FROM vendite.ordini_righe r
+                                   JOIN vendite.vw_ordini_righe_iva_base b ON b.riga_id = r.id
+                                   JOIN catalogo.articoli a      ON a.id  = r.articolo_id
+                                   JOIN catalogo.unita_misura um ON um.id = coalesce(r.uom_operativa_id, a.uom_id)
+                                  WHERE r.ordine_id = o.id),
+                                 jsonb_build_array()),
+                             'riepilogo_iva',       coalesce((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'aliquota',   q.iva_aliquota,
+                                            'imponibile', q.imponibile,
+                                            'imposta',    q.imposta)
+                                        ORDER BY q.iva_aliquota, q.iva_id)
+                                   FROM vendite.vw_ordini_riepilogo_iva_dettaglio q
+                                  WHERE q.ordine_id = o.id),
+                                 jsonb_build_array()),
+                             'imponibile_tot',      round(o.imponibile_tot, 2),
+                             'iva_tot',             round(o.iva_tot, 2),
+                             'totale_con_iva',      round(o.totale_doc, 2),
+                             'note',                coalesce((
+                                 SELECT jsonb_agg(coalesce(n.testo, n.testo_md) ORDER BY n.posizione, n.seq, n.id)
+                                   FROM vendite.note_ordini n
+                                  WHERE n.target_id = o.id
+                                    AND n.anchor_tipo = 'DOCUMENTO'
+                                    AND n.in_stampa),
+                                 jsonb_build_array()))
+                    INTO v_out
+                    FROM vendite.ordini o
+                   WHERE o.id = v_t.ordine_id;
+
+                  RETURN v_out;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordine_componi(text, vendite.ordini.id%TYPE) IS
+                  'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              DROP FUNCTION IF EXISTS shop.fn_stampa_scaricabile(character varying, bigint, character varying);

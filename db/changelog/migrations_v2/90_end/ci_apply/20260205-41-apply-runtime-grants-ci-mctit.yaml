@@ -488,6 +488,15 @@
 #   le `fn_check_*` degli operatori e `shop.fn_stato_invio`, lette dalle viste
 #   security_invoker delle azioni. Stesso forward, stesso blocco, stesso pgTAP.
 #
+# ── ⭐ LA CONSEGNA ABITUALE E IL PDF DEL NEGOZIO (dal 2026-12-30) ────────────
+#   Brief: brief-negozio-area-clienti, §9 (R-11, R-14)
+#   `shop.consegne_abituali` entra in `v_tabelle_sola_lettura_app`: la scrive il
+#   verbo del cliente `shop.fn_consegna_abituale_scegli`, da proprietario.
+#   In `v_fn_riservate` tre funzioni interne in piu': `shop.fn_consegna_abituale`,
+#   `shop.fn_forniture_del_cliente` e `shop.fn_stampa_scaricabile`. Forward su dev
+#   il changeSet `90_end/20261230-13`; terza sede il blocco del provisioning;
+#   pgTAP `db/pgtap/shop/test-negozio-postura-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` nove funzioni che l'app raggiunge solo dai
@@ -722,7 +731,13 @@ databaseChangeLog:
                   'shop.fn_richiesta_prezzo_blocca',
                   'script.fn_veste_cliente_su_emittente',
                   'shop.fn_guard_processo_invio',
-                  'shop.fn_invio_blocca'
+                  'shop.fn_invio_blocca',
+                  -- ⭐ Dal 2026-12-30 la consegna abituale e il PDF del negozio: rispondono
+                  --   per un cliente o per un documento passati a mano.
+                  --   Brief: brief-negozio-area-clienti §9 (90_end/20261230-13).
+                  'shop.fn_consegna_abituale',
+                  'shop.fn_forniture_del_cliente',
+                  'shop.fn_stampa_scaricabile'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
@@ -967,7 +982,11 @@ databaseChangeLog:
                   'shop.carrelli',
                   'shop.carrelli_righe',
                   'catalogo.articoli_immagini',
-                  'config.articoli_immagini_formati'
+                  'config.articoli_immagini_formati',
+                  -- ⭐ Dal 2026-12-30 la CONSEGNA ABITUALE del negozio: la scrive il verbo del
+                  --   cliente shop.fn_consegna_abituale_scegli (brief-negozio-area-clienti §9).
+                  --   Forward 90_end/20261230-13.
+                  'shop.consegne_abituali'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

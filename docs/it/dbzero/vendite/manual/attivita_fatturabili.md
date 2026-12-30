@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.attivita_fatturabili`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -196,7 +196,7 @@ Le 8 colonne snapshot pricing presenti su [`vendite.commesse_attivita`](/dbzero/
 | Colonna                          | Tipo          | Note                                                                                    |
 | -------------------------------- | ------------- | --------------------------------------------------------------------------------------- |
 | `prezzo_base_snapshot`           | numeric(22,10)| Prezzo base listino prima della variazione                                              |
-| `origine_prezzo`                 | varchar(32)   | `PROMO` \| `CONTRATTO_OVERRIDE` \| `CONTRATTO_LISTINO` \| `CATEGORIA` \| `MANUALE`      |
+| `origine_prezzo`                 | varchar(32)   | una delle origini dell'elenco unico `vendite.fn_origine_prezzo_ammessa` (quelle del resolver, più `MANUALE` e `COMPONENTI`) |
 | `tipo_variazione_applicata`      | varchar(16)   | `PERCENTUALE` \| `VALORE_FISSO` \| `PREZZO_FISSO` \| `NESSUNA`                          |
 | `valore_variazione_applicata`    | numeric(10,4) | Valore della variazione effettivamente applicata                                        |
 | `promo_id`                       | bigint        | FK a `vendite.promo_articoli`                                                           |

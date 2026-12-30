@@ -1,12 +1,13 @@
 ## 📘 Documentazione Concettuale – Tabella `shop.carrelli`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
 > Approfondimento tabelle:
 >
 > * [shop.carrelli_righe](/dbzero/shop/tabelle/carrelli_righe) — le righe, con la richiesta del prezzo
+> * [shop.consegne_abituali](/dbzero/shop/tabelle/consegne_abituali) — la consegna abituale del cliente, con cui il carrello nasce
 > * [anagrafiche.clienti](/dbzero/anagrafiche/tabelle/clienti) — il cliente che compra: da lui vengono conto, utility e azienda
 > * [vendite.ordini](/dbzero/vendite/tabelle/ordini) — l'ordine che nasce dalla conferma
 > * [config.email_outbox](/dbzero/config/tabelle/email_outbox) — il registro delle mail, dove sta l'esito della posta
@@ -67,6 +68,11 @@ quando il totale è rimasto uguale.
 Gli indirizzi di un cliente stanno in due tabelle: quelli del suo ruolo di cliente e quelli del soggetto. Chi si è
 iscritto da sé ha solo i secondi. Il carrello ha una colonna per ciascuna tabella, e al più una è valorizzata.
 
+Il carrello **nasce con la consegna abituale** del cliente: quella che ha scelto per la fornitura, o quella che
+l'anagrafica risolve (`shop.fn_consegna_abituale`). Da lì il cliente la cambia per quell'ordine con
+`shop.fn_carrello_consegna`. Se l'anagrafica non ha un indirizzo di consegna, il carrello nasce senza. Cambiare la
+consegna abituale non tocca un carrello già aperto.
+
 ⚠️ Se l'indirizzo scelto viene cancellato, la scelta cade da sola e la versione sale: il carrello torna senza consegna,
 e la conferma si ferma col suo motivo finché il cliente non ne sceglie un altro.
 
@@ -109,6 +115,7 @@ Lo scrivono solo i verbi del negozio. L'applicazione ha la tabella in sola lettu
 
 * `db/pgtap/shop/test-negozio-carrello-e-conferma-v1.sql` (1-5, 18-19, 22, 29-31, 35-36) — il carrello comune a più persone e la versione, la consegna che cade
   con l'indirizzo, la seconda conferma che rende lo stesso ordine, chi legge la tabella.
+* `db/pgtap/shop/test-negozio-consegna-abituale-v1.sql` (5, 8, 16) — il carrello che nasce con la consegna abituale, e quello aperto che tiene la sua.
 * `db/pgtap/shop/test-negozio-letture-e-prezzo-v1.sql` (7-8) — ogni cliente ha il suo carrello.
 * `db/pgtap/shop/test-negozio-invio-mail-v1.sql` (22-30) — lo stato della conferma per mail, dal processo alla ripartenza.
 * `db/pgtap/shop/test-negozio-postura-v1.sql` — la tabella è in sola lettura per l'applicazione.
@@ -118,6 +125,7 @@ Lo scrivono solo i verbi del negozio. L'applicazione ha la tabella in sola lettu
 ### Note di migrazione
 
 * 2026-12-29 — nasce col negozio dell'area clienti.
+* 2026-12-30 — il carrello nasce con la consegna abituale del cliente.
 
 ---
 

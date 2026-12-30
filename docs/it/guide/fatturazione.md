@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -312,7 +312,7 @@ Snapshot resolver (calcolato al push):
 
 * `prezzo_snapshot` — prezzo corrente della riga
 * `prezzo_base_snapshot` — prezzo base di listino prima della variazione
-* `origine_prezzo` — `PROMO`, `CONTRATTO_OVERRIDE`, `CONTRATTO_LISTINO`, `CATEGORIA`, `MANUALE`
+* `origine_prezzo` — una delle origini dell'elenco unico (`vendite.fn_origine_prezzo_ammessa`): quelle del resolver (`PROMO`, `CONTRATTO_OVERRIDE`, `CONTRATTO_AGGIUNTA`, `CONTRATTO_LISTINO`, `LISTINO_BUNDLE`, `CATEGORIA`), `MANUALE` e `COMPONENTI`
 * `tipo_variazione_applicata` + `valore_variazione_applicata`
 * `listino_versione_id`, `listino_riga_id` — FK alla riga di listino usata
 * `promo_id`, `contratto_id`, `categoria_cliente_id_snapshot`, `classe_utenza_id_snapshot` — FK congelate al momento del calcolo

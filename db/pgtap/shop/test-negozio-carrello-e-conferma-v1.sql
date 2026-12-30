@@ -7,7 +7,8 @@
 -- Oggetti: shop.fn_carrello, fn_carrello_metti, fn_carrello_consegna,
 --   fn_indirizzi_consegna, fn_carrello_conferma, fn_ordini, fn_ordine;
 --   shop.fn_check_carrello_confermabile (dentro la conferma).
--- ChangeSet: 20_code/shop/20261229-24, -26, -28; 20_code/script/20261229-25.
+-- ChangeSet: 20_code/shop/20261229-24, -26, -28; 20_code/script/20261229-25;
+--   20_code/vendite/20261230-08 e 20_code/shop/20261230-10 (casi 2, 37-39).
 -- Brief: brief-negozio-area-clienti §3.8, casi 6, 7, 8, 9, 13, 14, 17, 18, 24; il
 --   contratto e' al §4.5. La risposta scaduta del caso 7 sta in
 --   test-negozio-risposta-scaduta-v1, che gira da proprietario.
@@ -19,7 +20,8 @@
 -- 30); qui si aggiungono un listino dell'utility che porta F e che nessuna
 -- categoria usa (F si vede, senza prezzo), e due ordini scritti dall'operatore:
 -- una bozza, e un ordine confermato col kit K. Un secondo negozio, senza ordini,
--- serve al caso dell'indirizzo.
+-- serve al caso dell'indirizzo; un terzo al prezzo di una riga AGGIUNTA del
+-- contratto e alla consegna abituale sul soggetto (brief §9, R-10 e R-11).
 -- ⭐ Gli ordini si leggono dal contesto dell'operatore: il cliente li legge solo
 --   dalle sue due funzioni.
 -- ⭐ Il caso 35 lo decide la row level security: da proprietario, che la
@@ -29,11 +31,12 @@
 --   dell'installazione: il caso dell'indirizzo cancellato lo fissa nella sua
 --   transazione (nessun indirizzo obbligatorio), come fa chi prova un ruolo.
 --
--- Elenco test (plan 36):
+-- Elenco test (plan 39):
 --   La conferma si ferma
 --    1) senza un carrello: E_SHOP_CARRELLO_NON_TROVATO
---    2) senza l'indirizzo di consegna: E_SHOP_CONSEGNA_MANCANTE, e il carrello
---       lo dice prima (non confermabile, con lo stesso codice fra i motivi)
+--    2) il carrello nasce con la consegna abituale del cliente: non c'e' un
+--       indirizzo da scegliere prima di confermare (la consegna che manca e'
+--       il caso 29)
 --    3) l'indirizzo che non e' fra i suoi: E_SHOP_INDIRIZZO_NON_AMMESSO
 --    4) con l'indirizzo il carrello e' confermabile, e il totale e' quello
 --       delle righe con la loro IVA
@@ -80,20 +83,25 @@
 --   35) il cliente non legge da se' ne' i carrelli, ne' le righe, ne' gli
 --       articoli in vendita: li riceve solo dalle sue funzioni
 --   36) controprova: l'operatore dell'azienda li legge
+--   Il prezzo di una riga AGGIUNTA del contratto, e la consegna sul soggetto
+--   37) il carrello ha la riga pronta e la consegna del soggetto, e si conferma
+--   38) la riga dell'ordine porta il prezzo del contratto e l'origine CONTRATTO_AGGIUNTA
+--   39) la consegna dell'ordine e' l'indirizzo del soggetto, la fatturazione quella del ruolo
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(36);
+SELECT plan(39);
 
 -- ============================================================
 -- Fixture
 -- ⛔ Cio' che un builder scrive si legge in un'istruzione SEPARATA.
 -- ============================================================
 CREATE TEMP TABLE t_indirizzo AS SELECT * FROM dbops.fn_pgtap_crea_mondo_negozio('negozio indirizzo');
+CREATE TEMP TABLE t_aggiunta AS SELECT * FROM dbops.fn_pgtap_crea_mondo_negozio('negozio aggiunta');
 CREATE TEMP TABLE t_mondo AS SELECT * FROM dbops.fn_pgtap_crea_mondo_negozio('negozio conferma');
-GRANT SELECT ON t_mondo, t_indirizzo TO PUBLIC;
+GRANT SELECT ON t_mondo, t_indirizzo, t_aggiunta TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION pg_temp.operatore() RETURNS void LANGUAGE plpgsql AS $$
 BEGIN PERFORM script.fn_pgtap_set_contesto_operatore((SELECT operatore_auth_user_id FROM t_mondo)); END $$;
@@ -209,10 +217,10 @@ DO $fx$ BEGIN
 END $fx$;
 
 SELECT is(
-    (SELECT format('%s|%s|%s', pg_temp.conferma(k), k->>'confermabile', k->'motivi'->0->>'codice')
+    (SELECT format('%s|%s|%s', k->'consegna'->>'origine', k->>'confermabile', jsonb_array_length(k->'motivi'))
        FROM (SELECT pg_temp.carrello() AS k) x),
-    'E_SHOP_CONSEGNA_MANCANTE|false|E_SHOP_CONSEGNA_MANCANTE',
-    '2) senza l''indirizzo di consegna: E_SHOP_CONSEGNA_MANCANTE, e il carrello lo dice prima');
+    'RUOLO|true|0',
+    '2) il carrello nasce con la consegna abituale del cliente: e'' confermabile senza scegliere un indirizzo');
 
 SELECT is(pg_temp.codice(format($$SELECT shop.fn_carrello_consegna(%s, 'RUOLO', -1)$$, (SELECT cliente_id FROM t_mondo))),
           'E_SHOP_INDIRIZZO_NON_AMMESSO', '3) l''indirizzo che non e'' fra i suoi: E_SHOP_INDIRIZZO_NON_AMMESSO');
@@ -543,6 +551,83 @@ SELECT is(pg_temp.righe_del_negozio(), 'f|f|f',
 
 SELECT pg_temp.operatore();
 SELECT is(pg_temp.righe_del_negozio(), 't|t|t', '36) controprova: l''operatore dell''azienda li legge');
+
+-- ============================================================
+-- Il prezzo di una riga AGGIUNTA del contratto, e la consegna sul soggetto
+-- Un terzo negozio. F sta in un listino che la categoria del cliente non usa;
+-- il contratto del cliente, sul listino del negozio, lo porta con una riga
+-- AGGIUNTA a 7: il resolver dei prezzi ne rende l'origine CONTRATTO_AGGIUNTA.
+-- Il cliente ha la fatturazione sul ruolo e riceve una consegna sul soggetto:
+-- il carrello nasce con quella.
+-- ============================================================
+SELECT script.fn_pgtap_set_contesto_operatore((SELECT operatore_auth_user_id FROM t_aggiunta));
+CREATE TEMP TABLE t_listino_c AS
+SELECT l.* FROM t_aggiunta m, dbops.fn_pgtap_crea_listino(m.utility_id, 'negozio-c', script.fn_data_operativa(), NULL, true) l;
+DO $fx$
+BEGIN
+    PERFORM dbops.fn_pgtap_listino_aggiungi_articoli(
+                (SELECT listino_versione_id FROM t_listino_c), ARRAY[(SELECT articolo_f_id FROM t_aggiunta)], 50);
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.listini_versioni'::regclass,
+                                         (SELECT listino_versione_id FROM t_listino_c), 'ATTIVA');
+END
+$fx$;
+CREATE TEMP TABLE t_contratto AS
+SELECT c.contratto_id
+  FROM t_aggiunta m,
+       dbops.fn_pgtap_crea_contratto('negozio aggiunta', 'DRAFT',
+                                     p_billing_account_id => m.billing_account_id, p_listino_id => m.listino_id) c;
+INSERT INTO vendite.contratti_righe (contratto_id, articolo_id, tipo_eccezione, prezzo_unitario)
+SELECT c.contratto_id, m.articolo_f_id, 'AGGIUNTA', 7 FROM t_contratto c, t_aggiunta m;
+DO $fx$ BEGIN
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.contratti'::regclass, (SELECT contratto_id FROM t_contratto), 'ATTIVO');
+END $fx$;
+-- La consegna sul soggetto: una copia del suo indirizzo, col tipo di consegna.
+INSERT INTO anagrafiche.indirizzi_soggetti (soggetto_id, tipo_indirizzo_id, indirizzo_libero,
+                                            stato_id, comune_id, codice_postale_id, locality, postal_code)
+SELECT i.soggetto_id, (SELECT t.id FROM config.tipi_indirizzi t WHERE t.codice_interno = 'CON'),
+       'Via pgTAP consegna soggetto 5', i.stato_id, i.comune_id, i.codice_postale_id, i.locality, i.postal_code
+  FROM anagrafiche.indirizzi_soggetti i
+ WHERE i.soggetto_id = (SELECT cliente_soggetto_id FROM t_aggiunta)
+ ORDER BY i.id
+ LIMIT 1;
+
+SELECT pg_temp.cliente_di((SELECT cliente_auth_user_id FROM t_aggiunta), (SELECT cliente_identita_id FROM t_aggiunta));
+CREATE TEMP TABLE t_carrello_aggiunta AS
+SELECT shop.fn_carrello_metti(m.cliente_id, m.articolo_f_id, NULL, 2) AS k FROM t_aggiunta m;
+GRANT SELECT ON t_carrello_aggiunta TO PUBLIC;
+
+SELECT is(
+    (SELECT format('%s|%s|%s|%s', k->'righe'->0->>'stato', (k->'righe'->0->>'importo')::numeric,
+                   k->'consegna'->>'origine',
+                   pg_temp.codice(format('SELECT shop.fn_carrello_conferma(%s, %s, %s, %s)', m.cliente_id,
+                                         k->>'carrello_id', k->>'versione', k->>'totale_con_iva')))
+       FROM t_aggiunta m, t_carrello_aggiunta),
+    'PRONTA|14.00|SOGGETTO|ok',
+    '37) col prezzo di una riga AGGIUNTA del contratto e la consegna sul soggetto, il carrello si conferma');
+
+SELECT script.fn_pgtap_set_contesto_operatore((SELECT operatore_auth_user_id FROM t_aggiunta));
+SELECT is(
+    (SELECT string_agg(format('%s|%s|%s', round(r.prezzo_unitario, 2), r.origine_prezzo, r.listino_versione_id IS NULL), ',')
+       FROM vendite.ordini o
+       JOIN vendite.ordini_righe r ON r.ordine_id = o.id
+      WHERE o.billing_account_id = (SELECT billing_account_id FROM t_aggiunta)
+        AND o.canale_origine = 'SHOP'),
+    '7.00|CONTRATTO_AGGIUNTA|t',
+    '38) la riga dell''ordine porta il prezzo del contratto e l''origine CONTRATTO_AGGIUNTA, senza listino');
+
+SELECT is(
+    (SELECT string_agg(format('%s:%s:%s', ti.codice_interno,
+                              CASE ti.codice_interno
+                                  WHEN 'CON' THEN (oi.snapshot->>'display' = (SELECT k->'consegna'->>'indirizzo' FROM t_carrello_aggiunta))::text
+                                  ELSE '-' END,
+                              oi.origine_indirizzo_id IS NULL), ',' ORDER BY ti.codice_interno)
+       FROM vendite.ordini o
+       JOIN vendite.ordini_indirizzi oi ON oi.ordine_id = o.id
+       JOIN config.tipi_indirizzi ti ON ti.id = oi.tipo_indirizzo_id
+      WHERE o.billing_account_id = (SELECT billing_account_id FROM t_aggiunta)
+        AND o.canale_origine = 'SHOP'),
+    'CON:true:t,FATT:-:f',
+    '39) la consegna dell''ordine e'' l''indirizzo del soggetto, la fatturazione quella del ruolo');
 
 SELECT * FROM finish();
 ROLLBACK;
