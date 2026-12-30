@@ -3660,7 +3660,8 @@
         "soggetto_da_verificare": "The customer signed up on their own and their data is not verified yet: goods leave after verification, from their record.",
         "vendita_da_confermare": "The customer is suspended: the sale must be confirmed before issuing the delivery note, on the order, or on the delivery note if it has no order.",
         "vendita_gia_confermata": "The sale has already been confirmed.",
-        "vendita_si_conferma_sull_ordine": "The delivery note comes from an order: the sale is confirmed on the order."
+        "vendita_si_conferma_sull_ordine": "The delivery note comes from an order: the sale is confirmed on the order.",
+        "ddt_non_in_bozza": "The delivery note is no longer a draft: there is no sale to confirm."
       },
       "correggi_qta_evasa_reason": {
         "ddt_non_in_bozza": "The shipped quantity can only be corrected while the delivery note is a draft.",
@@ -4575,7 +4576,8 @@
         "iva_mancante": "One or more rows have a price but no VAT rate. The rate is not chosen on the document: set it on the item, and the row picks it up. Otherwise remove the price, if the goods are not valued.",
         "solo_oneri": "The order has only charges and no goods: it cannot be confirmed. Add the goods the charge refers to, or bill it on the job order.",
         "ordine_non_trovato": "The order is no longer there, or it belongs to a company you do not manage.",
-        "vendita_gia_confermata": "The sale has already been confirmed."
+        "vendita_gia_confermata": "The sale has already been confirmed.",
+        "ordine_annullato": "The order is cancelled: there is no sale to confirm."
       },
       "stato_info": {
         "evaso": "The order is fulfilled: its status is recalculated from the DDTs, it is not set by hand.",
