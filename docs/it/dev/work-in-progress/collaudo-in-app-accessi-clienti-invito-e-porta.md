@@ -1,6 +1,6 @@
 # Collaudo in-app · Accessi dei clienti: la porta dell'azienda, l'invito, l'ingresso «per chi»
 
-> **Ultimo aggiornamento**: 18 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 
 > **Cos'è.** Il copione della validazione a video dell'accesso dei clienti: si tiene aperto accanto
 > all'applicazione e si spunta, dall'alto in basso. Non è il piano: il *perché* sta in
@@ -27,7 +27,9 @@
 > sbagliata non apra la veste. Un link costruito sulla base sbagliata non dà errori: porta il cliente su una
 > pagina che non lo fa entrare.
 >
-> **Stato**: ✏️ scritto il 2026-12-06 rileggendo il codice; **da eseguire**.
+> **Stato**: ✏️ scritto il 2026-12-06 rileggendo il codice; **eseguito in parte** (riscontro del 2026-12-31, §7):
+> fatti i passi 1.1, 1.3 e 1.4 e l'ingresso del 4.1, sulla porta `…/negozio-test` aperta il 2026-12-30 per il
+> negozio dell'area clienti. **Tutto il resto è da eseguire**: i passi fatti portano un ✅ accanto al numero.
 > **Ambiente**: sviluppo (`dbdev`).
 > **Dove**: Amm. Software → *Emittenti fiscali* (kebab → «Porte del portale»; la matrice delle utility);
 > Anagrafiche → *Clienti* → drawer → pulsante **Web** («Accessi web»); Anagrafiche → *Iscrizioni*;
@@ -56,18 +58,23 @@
 | **Mail** | In sviluppo la mail non parte: è stampata, e il *Giornale email* la segna `SIMULATA`. Il **link** si copia da lì. ⚠️ Vale solo con `DEBUG` acceso: il 2026-12-11 `backend-dev` ha `DEBUG` spento e un account SMTP vero, e la mail **parte** (`SENT`). Usare indirizzi `@example.invalid` | Ogni invito del copione si apre da lì |
 | **Persone** | Un cliente **A** con un'email mai vista in anagrafica; un cliente **B** di cui la persona di prova è già referente o operatore (un'email con una credenziale e una password) | §2 e §3 |
 | **Aziende** | L'azienda di prova **X**, e una seconda azienda **Y** del perimetro dell'operatore | §4.3 |
-| **Porte** | Il §1 le costruisce. L'indirizzo è quello con cui apri il frontend in sviluppo (host e porta TCP) più un percorso, per esempio `…/ProvaX` | Senza porta principale l'invito di un cliente non parte (§1.5) |
+| **Porte** | Il §1 le costruisce. L'indirizzo è quello con cui apri il frontend in sviluppo (host e porta TCP) più un percorso, per esempio `…/ProvaX`. Dal 2026-12-30 su `dbdev` c'è già una porta accesa e principale, la 3430 `…/negozio-test`: chi prende la sua azienda come **X** legge `/negozio-test` dove il copione scrive `/ProvaX`, e salta 1.3 e 1.4 | Senza porta principale l'invito di un cliente non parte (§1.2) |
 
 ---
 
 ## 1. Le porte dell'azienda (super admin)
 
+> **Riscontro del 2026-12-31.** I passi col ✅ sono fatti sulla porta 3430 `…/negozio-test`, aperta e resa
+> principale il 2026-12-30. ⚠️ 1.2 su quell'azienda non si può più provare (la porta principale c'è): si prova su
+> un'azienda che non ne ha ancora una. 1.5, 1.6 e 1.7 non sono fatti: una porta non si cancella, e in tabella ci
+> sono solo la 3430 e la 1627 (`…/ProvaX` su `DEVA`, spenta dal 2026-12-11).
+
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **1.1** | *Emittenti fiscali* → kebab di **X** → «Porte del portale» | Si apre il drawer «Porte del portale», con l'aiuto e «Nuova porta» | — |
+| **1.1** ✅ | *Emittenti fiscali* → kebab di **X** → «Porte del portale» | Si apre il drawer «Porte del portale», con l'aiuto e «Nuova porta» | — |
 | **1.2** | Prima di creare la porta: dal browser dell'operatore, **invita** il cliente A (§2.1) | Rifiutato: `E_AZIENDA_SENZA_PORTA`, col suo messaggio (non «mail non partita») | Messaggio di mail fallita = il codice è stato inghiottito dal `try` della spedizione |
-| **1.3** | «Nuova porta»: `…/ProvaX` → salva | «Porta aperta»; in lista, accesa | — |
-| **1.4** | Kebab della porta → «Rendi principale» → conferma | «Porta principale cambiata»; la colonna principale la segna | — |
+| **1.3** ✅ | «Nuova porta»: `…/ProvaX` → salva | «Porta aperta»; in lista, accesa | — |
+| **1.4** ✅ | Kebab della porta → «Rendi principale» → conferma | «Porta principale cambiata»; la colonna principale la segna | — |
 | **1.5** | Un indirizzo lungo (più di 255 caratteri, sotto i 300) | Accettato | Rifiutato prima del DB = il limite è tornato quello della chiave (255) |
 | **1.6** | Una seconda porta, **spenta**; prova a renderla principale | Rifiutato sul campo `principale` (`E_ANAG_VALIDAZIONE`) | — |
 | **1.7** | Apri una porta anche per **Y** (`…/ProvaY`), principale | Accesa e principale | Serve al §4.3 |
@@ -100,7 +107,10 @@
 
 ## 4. L'ingresso dalla porta
 
-Dal 2026-12-11 il cliente entra a video (R-PROFILO-1): il §4.1 lo prova dal form. I passi da 4.2 in poi chiamano
+Dal 2026-12-11 il cliente entra a video (R-PROFILO-1): il §4.1 lo prova dal form. ⚠️ Il ✅ del 4.1 vale per
+l'ingresso (si entra dalla porta `…/negozio-test` e si lavora nel negozio, 2026-12-30/31) con clienti che la veste
+l'avevano già: l'ingresso di un cliente **appena invitato** (A) resta da fare, col §2. Ciò che si vede dopo
+l'ingresso è riscritto il 2026-12-31 sul layout dell'area clienti (2026-12-29). I passi da 4.2 in poi chiamano
 l'API dalla **console del browser in incognito**, aperto sulla pagina della porta (`…/ProvaX/login`), così la chiamata passa dallo stesso proxy
 dell'app.
 
@@ -127,7 +137,7 @@ const me = async (access) => {
 
 | | Cosa fare | Cosa deve succedere | Se non succede |
 | --- | --- | --- | --- |
-| **4.1** | Incognito, `…/ProvaX/login`: entra con email e password del cliente A dal **form** | Il primo campo è **Email** e non c'è il link «Accesso operatori». Si entra, sotto `/ProvaX/portale`: in testata le iniziali del cliente, e nella scheda che si apre da lì il suo nome e «Cliente». Non c'è la lente della ricerca, e Ctrl+K non apre niente. Menu e linguetta dicono «Portale» e «Home» | Nome di un'altra persona, o dell'operatore = il profilo non è quello della veste. Campo «Username», o «L'utente non ha accesso a questo canale» = il form chiama la porta dell'amministrazione: `GET /core/porta/` non dice `porta: true` |
+| **4.1** ✅ | Incognito, `…/ProvaX/login`: entra con email e password del cliente A dal **form** | Il primo campo è **Email** e non c'è il link «Accesso operatori». Si entra, sotto `/ProvaX/portale`, nell'**area clienti**: la pagina è il catalogo del negozio, senza il menu laterale e senza le schede dell'operatore. In alto l'azienda della porta, le voci «Catalogo», «Ordini», «Carrello» e «Profilo» (sul telefono in basso), «Benvenuto» col nome del cliente e le sue iniziali o la sua immagine; nella scheda che si apre da lì il suo nome e «Cliente». Non c'è la lente della ricerca, e Ctrl+K non apre niente | Il menu laterale o le schede dell'operatore = la rotta non usa il layout dell'area clienti. Nome di un'altra persona, o dell'operatore = il profilo non è quello della veste. Campo «Username», o «L'utente non ha accesso a questo canale» = il form chiama la porta dell'amministrazione: `GET /core/porta/` non dice `porta: true` |
 | **4.1-bis** | Dalla stessa pagina: «Password dimenticata?» | Chiede l'**email** | «Nome utente o email» = la pagina non sa di essere di una porta |
 | **4.1-ter** | Pagina dell'operatore, senza porta: `/login` | Chiede **Username**, e l'operatore entra come sempre | — |
 | **4.1-quater** | Solo se X ha una porta **senza percorso**: apri `/login` su quell'host | Chiede l'**Email**; «Accesso operatori» passa a **Username**, e da lì l'operatore entra | Nessun link = l'operatore resta fuori da quell'host |
@@ -208,7 +218,7 @@ prova del 2026-12-11 (`SGT-0462693`) resta in anagrafica: non si riusa la sua em
 | **5b.5** | Privato, dati giusti, email nuova → «Invia la domanda» | La frase di sempre (non dice se l'email o il soggetto esistono già). Nel *Giornale email*: la mail col nome di **X** (non del prodotto), un link che comincia con l'indirizzo della porta seguito da `/iscrizione/<token>`, e la scadenza | Link su `FRONTEND_URL` = la domanda non legge la porta. Nome del prodotto = `azienda` non letta (Q-A-EMAIL-1) |
 | **5b.6** | Apri il link | Pagina sotto `/ProvaX/`: «Ci sei quasi: scegli la password con cui accederai.» | Chiede la password per un'email che ha già un accesso = la pagina non chiede al DB se serve (5b.11) |
 | **5b.7** | Una password **debole** → «Completa l'iscrizione» | Rifiutata sul campo (`E_ISCRIZIONE_PASSWORD_NON_VALIDA`); il link **resta buono**: si riprova dalla stessa pagina | «Link non valido» al secondo tentativo = il token si consuma anche quando la conferma si ferma |
-| **5b.8** | Password buona → «Completa l'iscrizione» | Si va al **login** della porta; da lì si entra come al §4.1 (iniziali, nome del cliente, «Portale») | Entra con un nome che non è il suo = il profilo non è quello della veste |
+| **5b.8** | Password buona → «Completa l'iscrizione» | Si va al **login** della porta; da lì si entra come al §4.1 (l'area clienti, col nome del cliente e le sue iniziali) | Entra con un nome che non è il suo = il profilo non è quello della veste |
 | **5b.9** | Riapri lo stesso link | «Il link non è valido o è scaduto. Puoi fare di nuovo la domanda d'iscrizione.» | Il link conferma di nuovo = il token non è monouso |
 | **5b.10** | Operatore: *Clienti* → il cliente nuovo | C'è, cliente di X, col soggetto **da verificare** | — |
 | **5b.11** | Una domanda con l'email della persona del §3 (ha già una credenziale), come privato → apri il link | «Ci sei quasi: accederai con la password che usi già.», **nessuna** password da scegliere | Chiede una password = la conferma creerebbe una seconda credenziale |
@@ -225,6 +235,12 @@ Dopo 5b.16 (utility chiuse): ricarica `…/ProvaX/login`, il link «Iscriviti» 
 
 ## 6. 🔴 I punti già noti, da confermare a video
 
+- **Che cosa non ha traccia sul DB di sviluppo al 2026-12-31** (fatto datato, letto da super admin):
+  nessuna mail d'invito nel *Giornale email* dal 2026-12-06 e nessuna veste `CLIENTE` nata da un invito (§2, §3,
+  §5); nessuna domanda d'iscrizione dopo quella dell'11 dicembre sulla porta 1627, che da allora non è più stata
+  riaccesa (§4-bis e §5-bis sulle pagine). I passi dalla console (§4.2 … 4.10) non lasciano traccia: nessuno li
+  ha registrati come fatti.
+
 - ✅ **Il cliente entra (2026-12-11).** Fino a quel giorno `/api/v1/core/me/` rispondeva 400, perché il profilo
   voleva la veste di operatore (R-PROFILO-1 in
   [brief-db-accessi-area-clienti](../work-done/2026/brief-db-accessi-area-clienti.md) §5.15.16, A).
@@ -240,6 +256,7 @@ Dopo 5b.16 (utility chiuse): ricarica `…/ProvaX/login`, il link «Iscriviti» 
 
 | Data | Che cosa |
 | --- | --- |
+| 2026-12-31 | Riscontro di ciò che è già fatto, dopo l'apertura della porta `…/negozio-test` per il negozio (2026-12-30): ✅ su 1.1, 1.3, 1.4 e sull'ingresso del 4.1; stato «eseguito in parte»; §4.1 riscritto sul layout dell'area clienti (catalogo, voci in alto, niente «Portale» e «Home»), e 5b.8 con lui; «Prima di cominciare» con la porta 3430; nel §6 ciò che sul DB non ha traccia. §4.10 riletto sul codice: resta valido |
 | 2026-12-18 | §4-bis: il secondo fattore di chi entra per un'azienda (D-M5), dalla chiusura di `brief-db-secondo-fattore-vesti-aziendali` (passo 7, il collaudo a video) |
 | 2026-12-12 | §5-bis: il link «Iscriviti» dal login della porta (5b.0); l'iscrizione da sé, dalla chiusura di `brief-db-accessi-area-clienti` (l'occhio sulle pagine, mai fatto); «Dove» con *Iscrizioni* e la pagina della porta |
 | 2026-12-12 | §4.3-bis: il cliente non apre le rotte senza area (Q-PROFILO-1); §6 riallineato |
