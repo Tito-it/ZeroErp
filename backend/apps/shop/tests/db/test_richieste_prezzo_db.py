@@ -34,9 +34,10 @@ from rest_framework.test import APIClient
 from apps.core.api.multi_veste_token_serializer import emetti_refresh_veste
 from apps.core.db._helpers import row_to_dict
 from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
-from apps.vendite.db.negozio_richieste_prezzo_repository import RICHIESTE_PREZZO_ORDER_COLS
+from apps.shop.db.richieste_prezzo_repository import RICHIESTE_PREZZO_ORDER_COLS
+from apps.shop.services.richieste_prezzo_service import AZIONE_RISPONDI_PREZZO
 
-_URL = "/api/v1/vendite/negozio/richieste-prezzo/"
+_URL = "/api/v1/negozio/richieste-prezzo/"
 
 
 class NegozioRichiestePrezzoDbTests(unittest.TestCase):
@@ -83,7 +84,7 @@ class NegozioRichiestePrezzoDbTests(unittest.TestCase):
         return righe
 
     def _concedi(self) -> None:
-        self._uno("SELECT dbops.fn_pgtap_concedi_azione(%s, 'prezzo_override_manuale')", self.operatore)
+        self._uno("SELECT dbops.fn_pgtap_concedi_azione(%s, %s)", self.operatore, AZIONE_RISPONDI_PREZZO)
 
     # Scopo: una chiamata dell'operatore, in un savepoint se deve essere rifiutata.
     def _http(self, metodo: str, url: str, corpo: Any = None, *, rifiutata: bool = False):

@@ -54,7 +54,7 @@ function resolvePathNamespace(path) {
 
 // Genera rotte placeholder per domini senza pagine dedicate
 function domainPlaceholderRoutes() {
-  const domainsWithRoutes = new Set(['amm-software', 'anagrafiche', 'catalogo', 'config', 'magazzino', 'pagamenti', 'pratiche', 'strumenti', 'vendite'])
+  const domainsWithRoutes = new Set(['amm-software', 'anagrafiche', 'catalogo', 'config', 'magazzino', 'negozio', 'pagamenti', 'pratiche', 'strumenti', 'vendite'])
   return DOMAINS
     .filter(d => !domainsWithRoutes.has(d.key))
     .map(d => ({
@@ -730,11 +730,26 @@ const routes = [
         component: () => import('../vendite/views/ApprovazioniPrezzoListView.vue'),
         meta: { domain: 'vendite', menuKey: 'approvazioni-prezzo', piuSchede: true }
       },
+
+      // --- Negozio (il negozio dell'area clienti, lato operatore: area `shop`) ---
+      // ⛔ Non sotto `/shop`: quel prefisso e' il namespace della porta shop.
       {
-        path: 'vendite/negozio/richieste-prezzo',
-        name: 'vendite-negozio-richieste-prezzo',
-        component: () => import('../vendite/views/NegozioRichiestePrezzoView.vue'),
-        meta: { domain: 'vendite', menuKey: 'negozio-richieste-prezzo', piuSchede: true }
+        path: 'negozio/richieste-prezzo',
+        name: 'negozio-richieste-prezzo',
+        component: () => import('../negozio/views/RichiestePrezzoView.vue'),
+        meta: { domain: 'negozio', menuKey: 'richieste-prezzo', piuSchede: true }
+      },
+      {
+        path: 'negozio/vetrina',
+        name: 'negozio-vetrina',
+        component: () => import('../negozio/views/VetrinaView.vue'),
+        meta: { domain: 'negozio', menuKey: 'vetrina', piuSchede: true }
+      },
+      {
+        path: 'negozio/categorie',
+        name: 'negozio-categorie',
+        component: () => import('../negozio/views/CategorieView.vue'),
+        meta: { domain: 'negozio', menuKey: 'categorie', piuSchede: true }
       },
 
       // --- Pratiche ---

@@ -351,7 +351,8 @@ scrive chi e quando. Permesso: l'azione `emetti_ordine`. Risposta `{ordine_id}`.
 ### Fai ripartire la conferma per mail `POST /api/v1/vendite/ordini/<id>/riparti-conferma-mail/`
 
 Per un ordine nato dal negozio dell'area clienti, con la mail al cliente rimasta `FALLITA`: torna da mandare, e la prende il
-processo `invia_conferme_negozio`. Nessun corpo. Permesso: livello `TUTTO` sull'ordine e sulle vendite (la seconda metà cambierà con l'area «Negozio»).
+processo `invia_conferme_negozio`. Nessun corpo. Permesso: livello `TUTTO` sull'area «Negozio» (`shop`), lo stesso che chiede il verbo: è un gesto di chi
+cura il negozio, e il livello sull'ordine non conta.
 Risposta `{ordine_id}`. Rifiuti: 409 `E_SHOP_CONFERMA_NON_FALLITA` (anche se l'ordine non viene dal negozio), 404
 `E_ORD_NOT_FOUND`. Verbo `shop.fn_conferma_mail_riparti`.
 

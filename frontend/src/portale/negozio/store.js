@@ -25,6 +25,7 @@ import {
   mettiNelCarrello,
   scegliConsegna as apiScegliConsegna,
 } from './api'
+import { quantitaPulita } from './formato'
 
 // I rifiuti della conferma che dicono «cio' che vedevi non vale piu'».
 const CODICI_DA_RILEGGERE = new Set(['E_SHOP_CARRELLO_CAMBIATO', 'E_SHOP_TOTALE_CAMBIATO'])
@@ -138,15 +139,15 @@ export const useNegozioStore = defineStore('negozio', () => {
     return scrivi((id) => mettiNelCarrello(id, articoloId, { quantita, uom_id: uomId }))
   }
 
-  // Scopo: uno in piu' dal catalogo. ⚠️ Se l'articolo e' gia' nel carrello
-  //        resta nella SUA unita': con quella del catalogo due scatole
-  //        diventerebbero tre pezzi.
+  // Scopo: un passo in piu' dal catalogo: il passo dell'unita', o uno.
+  //        ⚠️ Se l'articolo e' gia' nel carrello resta nella SUA unita', col suo
+  //        passo: con quella del catalogo due scatole diventerebbero tre pezzi.
   function aggiungiUno(articolo) {
     return scrivi((id) => {
       const riga = rigaDi(articolo.articolo_id)
       return mettiNelCarrello(id, articolo.articolo_id, riga
-        ? { quantita: Number(riga.quantita) + 1, uom_id: riga.uom_id }
-        : { quantita: 1, uom_id: articolo.uom_id })
+        ? { quantita: quantitaPulita(Number(riga.quantita) + (Number(riga.passo) || 1)), uom_id: riga.uom_id }
+        : { quantita: Number(articolo.passo) || 1, uom_id: articolo.uom_id })
     })
   }
 

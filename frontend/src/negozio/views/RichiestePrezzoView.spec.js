@@ -28,7 +28,7 @@ const api = vi.hoisted(() => ({
   rifiutaRichiestaPrezzo: vi.fn(), ripartiAvvisoPrezzo: vi.fn(),
 }))
 const reload = vi.fn()
-vi.mock('../api/negozio', () => api)
+vi.mock('../api', () => api)
 vi.mock('../../core/apiCore', async (originale) => ({
   ...(await originale()),
   lookupAzioniRiga: vi.fn().mockResolvedValue({ data: { data: { results: [
@@ -56,8 +56,8 @@ const { monta } = await import('../../../test/montaggio')
 const { utenteConPermessi } = await import('../../../test/permessi')
 const { useAuthStore } = await import('../../stores/auth')
 const { nellaScheda } = await import('../../core/stores/storeDellaScheda')
-const { useNegozioRichiestePrezzoStore } = await import('../stores/negozioRichiestePrezzo')
-const { default: Vista } = await import('./NegozioRichiestePrezzoView.vue')
+const { useNegozioRichiestePrezzoStore } = await import('../stores/richiestePrezzo')
+const { default: Vista } = await import('./RichiestePrezzoView.vue')
 
 const Lista = defineComponent({
   props: { rows: { type: Array, default: () => [] } },
@@ -75,7 +75,7 @@ const riga = (riga_id, extra = {}) => ({
 const MOTIVO = 'shop.richieste_prezzo.azione_reason.non_in_attesa'
 
 async function apri({ azione = true } = {}) {
-  utenteConPermessi({ aree: { vendite: 'TUTTO' } })
+  utenteConPermessi({ aree: { shop: 'TUTTO' } })
   vi.spyOn(useAuthStore(), 'isActionAllowed').mockReturnValue(azione)
   const w = monta(Vista, {}, {
     messages: { shop: { richieste_prezzo: { azione_reason: { non_in_attesa: 'Non è più in attesa' } } } },

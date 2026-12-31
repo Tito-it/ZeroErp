@@ -13,6 +13,9 @@
 // Note: ⭐ Il motivo del pulsante spento viene dal registro del DB
 //       (`useAzioneRiga`). Qui si decide solo se il gesto ha senso mostrarlo:
 //       cliente sospeso e vendita da confermare; mail fallita.
+//       ⭐ Far ripartire la mail e' un gesto del NEGOZIO, non dell'ordine: lo
+//       vede chi scrive sull'area del negozio, come chiedono la rotta e il
+//       verbo del DB. Il livello sull'ordine qui non conta.
 //       ⚠️ `dopo` gira anche a gesto rifiutato: di solito un collega l'ha gia'
 //       fatto, e la riga a video e' vecchia.
 // ------------------------------------------------------------
@@ -21,7 +24,8 @@ import { useActionPermission } from '../../core/composables/useActionPermission'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useAzioneRiga } from '../../core/composables/useAzioneRiga'
 import { useConfirmAction } from '../../core/composables/useConfirmAction'
-import { MANAGE_ICONS, STATO_INVIO_NEGOZIO } from '../../core/constants'
+import { LIVELLO_ACCESSO, MANAGE_ICONS, READONLY_DOMAINS, STATO_INVIO_NEGOZIO } from '../../core/constants'
+import { useAuthStore } from '../../stores/auth'
 import { AZIONE_CONFERMA_VENDITA, AZIONE_RIGA_VENDITA } from '../constants'
 
 // Scopo: la vendita e' confermata? La bolla lo dice da se' (anche per i suoi
@@ -68,8 +72,10 @@ export function useConfermaVendita({ codice, messaggioKey, conferma, dopo, reado
   }
 }
 
-export function useRipartiConfermaMail({ riparti, dopo, readonly }) {
+export function useRipartiConfermaMail({ riparti, dopo }) {
   const { t } = useI18n()
+  const auth = useAuthStore()
+  const scriveIlNegozio = () => auth.getLivelloArea(READONLY_DOMAINS.NEGOZIO) === LIVELLO_ACCESSO.TUTTO
   const { execute, loading } = useApiHandler()
   const registro = useAzioneRiga(AZIONE_RIGA_VENDITA.RIPARTI_MAIL)
 
@@ -80,7 +86,7 @@ export function useRipartiConfermaMail({ riparti, dopo, readonly }) {
       label: t('vendite.vendita.riparti_mail'),
       icon: MANAGE_ICONS.RIPROVA,
       // Solo sulla mail fallita: sulle altre righe non e' un gesto da spiegare.
-      visible: !readonly() && ordine?.conferma_mail_stato === STATO_INVIO_NEGOZIO.FALLITA,
+      visible: scriveIlNegozio() && ordine?.conferma_mail_stato === STATO_INVIO_NEGOZIO.FALLITA,
       disabled: loading.value || registro.bloccata(ordine),
       tooltip: registro.motivo(ordine),
       command: async () => {

@@ -115,7 +115,7 @@ const confermaVendita = useConfermaVendita({
   conferma: store.confermaVendita, dopo: () => store.fetchList(), readonly: () => isReadonly.value,
 })
 const ripartiMail = useRipartiConfermaMail({
-  riparti: store.ripartiConfermaMail, dopo: () => store.fetchList(), readonly: () => isReadonly.value,
+  riparti: store.ripartiConfermaMail, dopo: () => store.fetchList(),
 })
 
 // Scopo: costruisce le azioni contestuali di riga. Modifica = click riga.

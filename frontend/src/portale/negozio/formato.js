@@ -5,7 +5,7 @@
 // Scopo: come il negozio scrive prezzi e forniture. ⛔ Nessun calcolo: prezzi,
 //        IVA e totali arrivano dal backend, qui si sceglie quale mostrare.
 // ------------------------------------------------------------
-import { formatCurrency, formatQuantita } from '../../core/utils/format'
+import { formatCurrency, formatQuantita, QTA_MAX_DECIMALI } from '../../core/utils/format'
 
 // Un prezzo unitario puo' avere piu' di due decimali (una vite da € 0,0125):
 // arrotondato a due direbbe un prezzo che non e' quello dell'ordine.
@@ -29,6 +29,13 @@ const CON_MIGLIAIA = new RegExp(`^[1-9]\\d{0,2}(\\${MIGLIAIA}\\d{3})+(\\${DECIMA
 // Scopo: la quantita' scritta a mano, o NaN. Virgola e punto valgono tutti e due
 //        da decimale, tranne il separatore delle migliaia messo al suo posto:
 //        «1.500» e' millecinquecento, «0.125» un ottavo.
+// Scopo: una quantita' dopo un conto, coi decimali che una quantita' puo' avere.
+// ⚠️ 0,1 + 0,2 non fa 0,3: senza arrotondare arriverebbe al backend una
+//    quantita' con troppi decimali.
+export function quantitaPulita(n) {
+  return Number(Number(n).toFixed(QTA_MAX_DECIMALI))
+}
+
 export function leggiQuantita(testo) {
   const grezzo = testo.trim()
   if (!grezzo) return NaN

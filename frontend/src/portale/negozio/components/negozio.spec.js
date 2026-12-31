@@ -104,6 +104,16 @@ describe('negozio: i componenti', () => {
     expect(campo.element.value).toBe('0,1')
   })
 
+  it('2-bis) l\'importo della riga: con l\'IVA al privato; il passo va al selettore', () => {
+    const dati = riga('PRONTA', { importo_con_iva: 21.72, passo: '0.5' })
+    negozio()
+    const azienda = monta(CarrelloRiga, { riga: dati })
+    expect(azienda.find('.carrello-riga__testa').text()).toMatch(/17,80\s€$/)
+    expect(azienda.findComponent(SelettoreQuantita).props()).toMatchObject({ passo: '0.5', minimo: 0.5 })
+    negozio({ privato: true })
+    expect(monta(CarrelloRiga, { riga: dati }).find('.carrello-riga__testa').text()).toMatch(/21,72\s€$/)
+  })
+
   it('3-bis) la riga del carrello accetta meno di uno', async () => {
     const store = negozio()
     store.metti = vi.fn()
@@ -119,7 +129,7 @@ describe('negozio: i componenti', () => {
       confermabile, motivi: confermabile ? [] : [{ codice: 'E', motivo_key: 'riga_in_attesa', righe: 1 }],
     } })
     store.conferma = vi.fn().mockResolvedValue({ ordine_id: 1 })
-    const w = monta(CarrelloContenuto, {}, { global: { stubs: { RouterLink: true, TornaIndietro: true, CarrelloConsegna: true } } })
+    const w = monta(CarrelloContenuto, {}, { global: { stubs: { RouterLink: true, TornaIndietro: true, SceltaConsegna: true } } })
     const bottone = w.find('.negozio-btn--grande')
     expect(bottone.attributes('disabled') !== undefined).toBe(spento)
     expect(store.barreAzione).toBe(1)

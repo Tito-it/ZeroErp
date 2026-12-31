@@ -11,9 +11,9 @@
 import { createListaStore } from '../../core/stores/createListaStore'
 import { storeDellaScheda } from '../../core/stores/storeDellaScheda'
 import { STATO_RICHIESTA_PREZZO } from '../../core/constants'
-import { listRichiestePrezzo } from '../api/negozio'
+import { listRichiestePrezzo } from '../api'
 
-export const useNegozioRichiestePrezzoStore = storeDellaScheda('vendite-negozio-richieste-prezzo', (id) => createListaStore(
+export const useNegozioRichiestePrezzoStore = storeDellaScheda('negozio-richieste-prezzo', (id) => createListaStore(
   id,
   {
     fetchPage: listRichiestePrezzo,

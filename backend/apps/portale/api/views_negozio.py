@@ -11,13 +11,16 @@
 #       i clienti della veste.
 #       ⭐ Mettere un articolo e scegliere la consegna sono PUT: scrivono lo
 #       stato finale («tre pezzi»), e ripeterle non cambia niente.
+#       ⛔ Le rotte dei file (immagini, PDF) non producono niente: leggono dallo
+#       storage il file che il DB ha concesso a questa veste.
 # ------------------------------------------------------------
 
 from __future__ import annotations
 
 from uuid import UUID
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
+from django.utils.http import content_disposition_header
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.request import Request
@@ -29,8 +32,10 @@ from apps.core.api.payload_validators import (
     corpo_oggetto,
     pagina_da_query,
     qp_int_optional,
+    qp_iso_date_optional,
     qp_str,
 )
+from apps.core.api.risposta_miniatura import etag_noti, risposta_miniatura
 from apps.core.api.schema_da_contratto import Tipi, decimale, intero, schema_da_contratto, testo
 from apps.core.api.success_responses import success_response
 from apps.portale.services.negozio_service import (
@@ -190,12 +195,30 @@ class NegozioCarrelloConfermaView(PortaleAPIView):
 
 
 class NegozioOrdiniView(PortaleAPIView):
-    """GET di «I miei ordini», una pagina alla volta."""
+    """GET di «I miei ordini», una pagina alla volta, anche per periodo."""
 
-    @extend_schema(parameters=parametri_finestra(), responses=_elenco("NegozioOrdiniResponse"))
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="data_da", type=str, required=False,
+                description="Data dell'ordine, dal (compreso). Formato ISO `YYYY-MM-DD`.",
+            ),
+            OpenApiParameter(
+                name="data_a", type=str, required=False,
+                description="Data dell'ordine, al (compreso). Formato ISO `YYYY-MM-DD`.",
+            ),
+            *parametri_finestra(),
+        ],
+        responses=_elenco("NegozioOrdiniResponse"),
+    )
     def get(self, request: Request) -> JsonResponse:
-        limit, offset = pagina_da_query(request.query_params)
-        return success_response(NegozioService().list_ordini(limit=limit, offset=offset))
+        qp = request.query_params
+        limit, offset = pagina_da_query(qp)
+        return success_response(NegozioService().list_ordini(
+            limit=limit, offset=offset,
+            dal=qp_iso_date_optional(qp.get("data_da"), "data_da"),
+            al=qp_iso_date_optional(qp.get("data_a"), "data_a"),
+        ))
 
 
 class NegozioOrdineView(PortaleAPIView):
@@ -204,3 +227,76 @@ class NegozioOrdineView(PortaleAPIView):
     @extend_schema(responses=_oggetto("NegozioOrdineResponse"))
     def get(self, request: Request, ordine_id: int) -> JsonResponse:
         return success_response(NegozioService().get_ordine(ordine_id))
+
+
+# Scopo: la risposta di un file da scaricare, col nome che il DB gli ha dato.
+def _scarico(file: dict) -> HttpResponse:
+    risposta = HttpResponse(file["file_bytes"], content_type=file["mime_type"])
+    risposta["Content-Disposition"] = content_disposition_header(
+        as_attachment=True, filename=file["file_name"],
+    )
+    risposta["Content-Length"] = str(len(file["file_bytes"]))
+    # Il file e' del cliente: nessuna cache condivisa lo tiene.
+    risposta["Cache-Control"] = "private, no-store"
+    return risposta
+
+
+class NegozioOrdinePdfView(PortaleAPIView):
+    """GET del PDF di un ordine del cliente, quando c'e'."""
+
+    @extend_schema(responses={200: bytes})
+    def get(self, request: Request, ordine_id: int) -> HttpResponse:
+        return _scarico(NegozioService().ordine_pdf(ordine_id))
+
+
+class FatturaPdfView(PortaleAPIView):
+    """GET del PDF di una fattura del cliente, dopo l'invio allo SDI."""
+
+    @extend_schema(responses={200: bytes})
+    def get(self, request: Request, fattura_id: int) -> HttpResponse:
+        return _scarico(NegozioService().fattura_pdf(fattura_id))
+
+
+class NegozioImmagineView(PortaleAPIView):
+    """GET dell'immagine di un articolo che il cliente vede: il file conservato."""
+
+    @extend_schema(responses={200: bytes, 304: None})
+    def get(self, request: Request, cliente_id: int, immagine_id: int) -> HttpResponse:
+        return risposta_miniatura(NegozioService().immagine(
+            cliente_id, immagine_id, intera=True, etag_noti=etag_noti(request),
+        ))
+
+
+class NegozioImmagineMiniaturaView(PortaleAPIView):
+    """GET della miniatura PNG di un'immagine, per la griglia e il carrello."""
+
+    @extend_schema(responses={200: bytes, 304: None})
+    def get(self, request: Request, cliente_id: int, immagine_id: int) -> HttpResponse:
+        return risposta_miniatura(NegozioService().immagine(
+            cliente_id, immagine_id, etag_noti=etag_noti(request),
+        ))
+
+
+class NegozioFornitureView(PortaleAPIView):
+    """GET delle forniture della persona, anche a negozio chiuso: per ognuna
+    la consegna abituale e la fatturazione."""
+
+    @extend_schema(responses=_elenco("NegozioFornitureResponse"))
+    def get(self, request: Request) -> JsonResponse:
+        return success_response(NegozioService().list_forniture())
+
+
+class NegozioConsegnaAbitualeView(PortaleAPIView):
+    """PUT della consegna abituale di una fornitura; rende la fornitura riletta."""
+
+    @extend_schema(
+        request=schema_da_contratto(
+            "NegozioConsegnaAbitualeRequest", CHIAVI_CONSEGNA, tipi=_TIPI,
+            obbligatorie=CHIAVI_CONSEGNA,
+        ),
+        responses=_oggetto("NegozioConsegnaAbitualeResponse"),
+    )
+    def put(self, request: Request, cliente_id: int) -> JsonResponse:
+        return success_response(
+            NegozioService().scegli_consegna_abituale(cliente_id, corpo_oggetto(request))
+        )

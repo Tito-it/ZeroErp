@@ -3,11 +3,12 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Le richieste di prezzo del negozio dell'area clienti, per l'operatore:
-#        `/api/v1/vendite/negozio/richieste-prezzo/`.
-# Note: ⭐ Sta sotto l'area vendite perche' il permesso sul negozio e' quello delle
-#       vendite (P-23 di brief-negozio-area-clienti). Decidere, e far ripartire
-#       l'avviso, chiede l'azione `prezzo_override_manuale`, la stessa che
-#       pretendono i verbi.
+#        `/api/v1/negozio/richieste-prezzo/`.
+# Note: ⭐ L'area e' quella del negozio (`shop`), distinta dalle vendite: chi
+#       cura il negozio non per questo emette ordini. Decidere, e far ripartire
+#       l'avviso, chiede l'azione `rispondi_prezzo_negozio`, la stessa che
+#       pretendono i verbi. ⛔ Non `prezzo_override_manuale`, che e' il prezzo
+#       manuale sui documenti di vendita e ha il tetto sull'area vendite.
 # ------------------------------------------------------------
 from __future__ import annotations
 
@@ -26,9 +27,10 @@ from apps.core.api.openapi_params import (
 from apps.core.api.payload_validators import parse_list_params, qp_str_upper
 from apps.core.api.schema_da_contratto import Tipi, data, decimale, schema_da_contratto, testo
 from apps.core.api.success_responses import success_response
-from apps.vendite.db.negozio_richieste_prezzo_repository import RICHIESTE_PREZZO_ORDER_COLS
-from apps.vendite.services._approvazioni_prezzo_constants import AZIONE_OVERRIDE_PREZZO
-from apps.vendite.services.negozio_richieste_prezzo_service import (
+from apps.shop.api._comuni import AREA
+from apps.shop.db.richieste_prezzo_repository import RICHIESTE_PREZZO_ORDER_COLS
+from apps.shop.services.richieste_prezzo_service import (
+    AZIONE_RISPONDI_PREZZO,
     CHIAVI_RIFIUTO,
     CHIAVI_RISPOSTA,
     STATI_RICHIESTA,
@@ -45,7 +47,7 @@ def _risposta(nome: str) -> dict:
 class ApiNegozioRichiestePrezzoList(DomainAPIView):
     """GET: la coda delle richieste di prezzo."""
 
-    area_funzionale = "vendite"
+    area_funzionale = AREA
     lista_codice = "shop.richieste_prezzo"
 
     @extend_schema(
@@ -72,8 +74,8 @@ class ApiNegozioRichiestePrezzoList(DomainAPIView):
 class ApiNegozioRichiestaPrezzoRispondi(DomainAPIView):
     """POST: da' il prezzo chiesto dal cliente."""
 
-    area_funzionale = "vendite"
-    post_permission = AZIONE_OVERRIDE_PREZZO
+    area_funzionale = AREA
+    post_permission = AZIONE_RISPONDI_PREZZO
 
     @extend_schema(
         request=schema_da_contratto(
@@ -90,8 +92,8 @@ class ApiNegozioRichiestaPrezzoRispondi(DomainAPIView):
 class ApiNegozioRichiestaPrezzoRifiuta(DomainAPIView):
     """POST: rifiuta la richiesta, col motivo."""
 
-    area_funzionale = "vendite"
-    post_permission = AZIONE_OVERRIDE_PREZZO
+    area_funzionale = AREA
+    post_permission = AZIONE_RISPONDI_PREZZO
 
     @extend_schema(
         request=schema_da_contratto(
@@ -108,8 +110,8 @@ class ApiNegozioRichiestaPrezzoRifiuta(DomainAPIView):
 class ApiNegozioRichiestaPrezzoRipartiAvviso(DomainAPIView):
     """POST: fa ripartire l'avviso per mail rimasto fallito."""
 
-    area_funzionale = "vendite"
-    post_permission = AZIONE_OVERRIDE_PREZZO
+    area_funzionale = AREA
+    post_permission = AZIONE_RISPONDI_PREZZO
 
     @extend_schema(request=None, responses=_risposta("NegozioRichiestaPrezzoRipartiAvvisoResp"))
     def post(self, request: Request, riga_id: int) -> JsonResponse:

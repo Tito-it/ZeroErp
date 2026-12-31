@@ -16,6 +16,12 @@ from apps.portale.api.views import (
 )
 from apps.portale.api.views_azienda import AziendaDellAreaLogoView, AziendaDellAreaView
 from apps.portale.api.views_negozio import (
+    FatturaPdfView,
+    NegozioConsegnaAbitualeView,
+    NegozioFornitureView,
+    NegozioImmagineMiniaturaView,
+    NegozioImmagineView,
+    NegozioOrdinePdfView,
     NegozioArticoloView,
     NegozioCarrelloArticoloView,
     NegozioCarrelloChiediPrezzoView,
@@ -82,6 +88,26 @@ urlpatterns = [
         NegozioCarrelloConfermaView.as_view(),
         name="portale-negozio-carrello-conferma",
     ),
+    path(
+        f"{_CLIENTE}/immagini/<int:immagine_id>/",
+        NegozioImmagineView.as_view(),
+        name="portale-negozio-immagine",
+    ),
+    path(
+        f"{_CLIENTE}/immagini/<int:immagine_id>/miniatura/",
+        NegozioImmagineMiniaturaView.as_view(),
+        name="portale-negozio-immagine-miniatura",
+    ),
+    path(
+        f"{_CLIENTE}/consegna-abituale/",
+        NegozioConsegnaAbitualeView.as_view(),
+        name="portale-negozio-consegna-abituale",
+    ),
+    path("negozio/forniture/", NegozioFornitureView.as_view(), name="portale-negozio-forniture-list"),
     path("negozio/ordini/", NegozioOrdiniView.as_view(), name="portale-negozio-ordini-list"),
     path("negozio/ordini/<int:ordine_id>/", NegozioOrdineView.as_view(), name="portale-negozio-ordini-detail"),
+    path("negozio/ordini/<int:ordine_id>/pdf/", NegozioOrdinePdfView.as_view(), name="portale-negozio-ordini-pdf"),
+    # La fattura non e' del negozio: il suo PDF sta accanto alle altre letture
+    # dell'area clienti, e le sue liste arrivano col lavoro delle fatture.
+    path("fatture/<int:fattura_id>/pdf/", FatturaPdfView.as_view(), name="portale-fatture-pdf"),
 ]

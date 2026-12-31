@@ -18,6 +18,8 @@
 //   3-quater) in alto l'azienda da cui si entra: il logo, il nome senza logo, il
 //      marchio del programma se non si legge
 //   3-quinquies) il marchio in alto porta al catalogo, ma non il fornitore
+//   3-sexies) telefono: l'azienda sta in una riga sua, fuori dalla barra del
+//      benvenuto; schermo largo: dentro la barra. Mai due
 //   4) la classe dell'area sta su <html> finche' il layout e' montato
 // ------------------------------------------------------------
 
@@ -140,7 +142,9 @@ describe('area clienti: il layout', () => {
     getAziendaDellArea.mockResolvedValue({ nome: 'Gestore Spa', immagine_sha256: 'g1' })
     const conLogo = await montaArea('CLIENTE', 390)
     expect(leggiImmagine).toHaveBeenCalledWith('azienda_dell_area', null)
-    expect(conLogo.find('.area-azienda img').attributes()).toMatchObject({ src: 'blob:gestore', alt: 'Gestore Spa' })
+    // Nella sua riga c'e' posto: il logo col nome accanto.
+    expect(conLogo.find('.area-azienda img').attributes('src')).toBe('blob:gestore')
+    expect(conLogo.find('.area-azienda').text()).toBe('Gestore Spa')
 
     getAziendaDellArea.mockRejectedValue(new Error('rete'))
     const rotta = await montaArea('CLIENTE', 390)
@@ -154,6 +158,16 @@ describe('area clienti: il layout', () => {
     const fornitore = await montaArea('FORNITORE_PORTALE', 390)
     expect(marchio(fornitore)).toHaveLength(0)
     expect(fornitore.find('div.area-azienda').text()).toBe('Gestore Spa')
+  })
+
+  it.each([[390, true], [1023, true], [1024, false]])('3-sexies) a %i px l\'azienda sta fuori dalla barra: %s', async (px, fuori) => {
+    const w = await montaArea('CLIENTE', px)
+    expect(w.findAll('.area-azienda')).toHaveLength(1)
+    expect(w.find('.area-testata .area-azienda').exists()).toBe(fuori)
+    expect(w.find('.area-barra .area-azienda').exists()).toBe(!fuori)
+    // Il benvenuto resta nella barra, col cerchio dell'utente.
+    expect(w.find('.area-barra .area-soggetto').exists()).toBe(true)
+    expect(w.find('.area-barra .area-utente').exists()).toBe(true)
   })
 
   it('4) la classe dell\'area sta su <html> finche\' il layout e\' montato', async () => {

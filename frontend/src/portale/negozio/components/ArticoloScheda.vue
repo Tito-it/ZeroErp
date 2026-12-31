@@ -33,6 +33,8 @@ const negozio = useNegozioStore()
 const { execute, loading, messaggioErrore } = useApiHandler()
 
 const articolo = ref(null)
+// L'immagine a video: parte dalla principale, e si cambia toccando le altre.
+const immagineId = ref(null)
 const uomId = ref(null)
 const quantita = ref(1)
 
@@ -64,6 +66,7 @@ async function carica() {
   }, { silent: true })
   if (dati === null) return
   articolo.value = dati
+  immagineId.value = (dati.immagini.find((i) => i.principale) ?? dati.immagini[0])?.immagine_id ?? null
   const nellaRiga = dati.unita.find((u) => u.uom_id === riga.value?.uom_id)
   scegliUnita((nellaRiga ?? base.value ?? dati.unita[0])?.uom_id ?? null)
 }
@@ -95,7 +98,23 @@ onMounted(carica)
   </StatoVuoto>
   <article v-else class="negozio-pagina scheda-articolo">
     <TornaIndietro class="scheda-articolo__indietro" />
-    <ImmagineArticolo class="scheda-articolo__immagine" />
+    <div class="scheda-articolo__figure">
+      <ImmagineArticolo
+        class="scheda-articolo__immagine" :immagine-id="immagineId" intera :alt="articolo.descrizione"
+      />
+      <ul v-if="articolo.immagini.length > 1" class="scheda-articolo__miniature">
+        <li v-for="(i, n) in articolo.immagini" :key="i.immagine_id">
+          <button
+            type="button"
+            :aria-pressed="i.immagine_id === immagineId"
+            :aria-label="t('portale.negozio.scheda.immagine_n', { n: n + 1, totale: articolo.immagini.length })"
+            @click="immagineId = i.immagine_id"
+          >
+            <ImmagineArticolo :immagine-id="i.immagine_id" />
+          </button>
+        </li>
+      </ul>
+    </div>
     <div class="negozio-pagina">
       <header class="negozio-testata">
         <span class="negozio-nota">
@@ -179,9 +198,45 @@ onMounted(carica)
 </template>
 
 <style scoped>
+.scheda-articolo__figure {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 .scheda-articolo__immagine {
   aspect-ratio: 4 / 3;
   font-size: 3rem;
+}
+
+.scheda-articolo__miniature {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.scheda-articolo__miniature button {
+  width: var(--app-clienti-tocco);
+  height: var(--app-clienti-tocco);
+  padding: 0;
+  display: grid;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: var(--app-clienti-radius-sm);
+  cursor: pointer;
+}
+
+.scheda-articolo__miniature button[aria-pressed='true'] {
+  border-color: var(--app-clienti-accent);
+}
+
+.scheda-articolo__miniature .immagine-articolo {
+  width: 100%;
+  height: 100%;
 }
 
 .scheda-articolo__prezzo {

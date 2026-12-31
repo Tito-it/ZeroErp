@@ -239,7 +239,7 @@ class NegozioInvioDbTests(unittest.TestCase):
     def test_l_avviso_della_risposta_e_del_rifiuto(self) -> None:
         self._posta_del_cliente()
         self._uno(
-            "SELECT dbops.fn_pgtap_concedi_azione(%s, 'prezzo_override_manuale')", self.mondo["operatore_auth_user_id"],
+            "SELECT dbops.fn_pgtap_concedi_azione(%s, 'rispondi_prezzo_negozio')", self.mondo["operatore_auth_user_id"],
         )
         # Senza il listino della categoria gli articoli si vedono e non hanno un prezzo.
         self._uno(

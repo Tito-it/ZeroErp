@@ -100,12 +100,6 @@ from apps.vendite.api.views_lookups import (
     ApiTipiVariazionePromoLookup,
 )
 from apps.vendite.api.views_iva import IvaResolveView
-from apps.vendite.api.views_negozio_richieste_prezzo import (
-    ApiNegozioRichiestaPrezzoRifiuta,
-    ApiNegozioRichiestaPrezzoRipartiAvviso,
-    ApiNegozioRichiestaPrezzoRispondi,
-    ApiNegozioRichiestePrezzoList,
-)
 from apps.vendite.api.views_pricing import (
     PricingDiagnoseView,
     PricingLimitiUtenteView,
@@ -187,27 +181,6 @@ urlpatterns = [
         "approvazioni-prezzo/",
         ApprovazioniPrezzoCodaView.as_view(),
         name="vendite-approvazioni-prezzo-coda",
-    ),
-    # Le richieste di prezzo del negozio dell'area clienti (lato operatore).
-    path(
-        "negozio/richieste-prezzo/",
-        ApiNegozioRichiestePrezzoList.as_view(),
-        name="vendite-negozio-richieste-prezzo-list",
-    ),
-    path(
-        "negozio/richieste-prezzo/<int:riga_id>/rispondi/",
-        ApiNegozioRichiestaPrezzoRispondi.as_view(),
-        name="vendite-negozio-richieste-prezzo-rispondi",
-    ),
-    path(
-        "negozio/richieste-prezzo/<int:riga_id>/rifiuta/",
-        ApiNegozioRichiestaPrezzoRifiuta.as_view(),
-        name="vendite-negozio-richieste-prezzo-rifiuta",
-    ),
-    path(
-        "negozio/richieste-prezzo/<int:riga_id>/riparti-avviso/",
-        ApiNegozioRichiestaPrezzoRipartiAvviso.as_view(),
-        name="vendite-negozio-richieste-prezzo-riparti-avviso",
     ),
     # Promo articoli (STADIO 0 resolver v5). Matrice CRUD admin.
     # Non esposta via /core/lookup/codici/: ha codice ma non e'

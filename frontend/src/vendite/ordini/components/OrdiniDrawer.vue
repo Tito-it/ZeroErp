@@ -668,7 +668,7 @@ const confermaVendita = useConfermaVendita({
   conferma: store.confermaVendita, dopo: dopoVendita, readonly: () => isReadonlyPuro.value,
 })
 const ripartiMail = useRipartiConfermaMail({
-  riparti: store.ripartiConfermaMail, dopo: dopoVendita, readonly: () => isReadonlyPuro.value,
+  riparti: store.ripartiConfermaMail, dopo: dopoVendita,
 })
 
 const drawerActions = computed(() => {

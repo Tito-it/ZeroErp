@@ -1209,6 +1209,10 @@ export const READONLY_DOMAINS = {
   // (inventari, rettifiche) e la consultazione (disponibilita', movimenti).
   // Permesso di AREA: il dominio non ha un livello oggetto a catalogo.
   MAGAZZINO: 'magazzino',
+  // L'area «Negozio»: la vetrina e le richieste di prezzo del negozio
+  // dell'area clienti. Distinta dalle vendite (Tid, 2026-12-30). Permesso di
+  // AREA: non ha un livello oggetto a catalogo.
+  NEGOZIO: 'shop',
   // Area dedicata del dominio Strumenti (code di lavoro; l'area `core` resta
   // all'infra tracciamento, non si apre agli operatori per le code).
   STRUMENTI: 'strumenti',

@@ -98,6 +98,15 @@ describe('negozio: lo store', () => {
     ])
   })
 
+  it('3-ter) il «+» si muove del passo dell\'unita\': quello della riga, o quello del catalogo', async () => {
+    const store = await pronto(carrello([riga({ quantita: 0.2, passo: '0.1' })]))
+    api.mettiNelCarrello.mockResolvedValue(risposta(carrello([riga()])))
+    await store.aggiungiUno({ articolo_id: 'a', uom_id: 10, passo: '5' })
+    await store.aggiungiUno({ articolo_id: 'nuovo', uom_id: 10, passo: '5' })
+    await store.aggiungiUno({ articolo_id: 'altro', uom_id: 10, passo: null })
+    expect(api.mettiNelCarrello.mock.calls.map((c) => c[2].quantita)).toEqual([0.3, 5, 1])
+  })
+
   it('3-bis) un carrello che non si e\' letto si legge prima di scrivere', async () => {
     api.listClientiNegozio.mockResolvedValue(forniture(7))
     api.getCarrello.mockRejectedValue(errore('E_X'))

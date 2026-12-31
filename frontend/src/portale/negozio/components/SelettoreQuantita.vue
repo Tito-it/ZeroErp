@@ -10,8 +10,8 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MANAGE_ICONS } from '../../../core/constants'
-import { formatQuantita, QTA_MAX_DECIMALI } from '../../../core/utils/format'
-import { leggiQuantita } from '../formato'
+import { formatQuantita } from '../../../core/utils/format'
+import { leggiQuantita, quantitaPulita } from '../formato'
 
 const props = defineProps({
   modelValue: { type: [Number, String], required: true },
@@ -30,12 +30,8 @@ const testo = ref('')
 const allinea = () => { testo.value = formatQuantita(valore.value) }
 watch(() => props.modelValue, allinea, { immediate: true })
 
-// ⚠️ 0,1 + 0,2 non fa 0,3: senza arrotondare arriverebbe al backend una
-//    quantita' con troppi decimali.
-const pulita = (n) => Number(n.toFixed(QTA_MAX_DECIMALI))
-
 function muovi(verso) {
-  const nuova = pulita(valore.value + verso * passoUtile.value)
+  const nuova = quantitaPulita(valore.value + verso * passoUtile.value)
   if (nuova >= props.minimo) emit('update:modelValue', nuova)
 }
 
@@ -45,7 +41,7 @@ function muovi(verso) {
 function scritto() {
   const nuova = leggiQuantita(testo.value)
   if (Number.isFinite(nuova) && (nuova > 0 || nuova >= props.minimo) && nuova !== valore.value) {
-    emit('update:modelValue', pulita(nuova))
+    emit('update:modelValue', quantitaPulita(nuova))
   }
   allinea()
 }

@@ -21,6 +21,7 @@
   font-size: 1.625rem;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .negozio-testata p {
@@ -41,10 +42,13 @@
   padding: 0;
 }
 
+/* ⛔ `anywhere`: una nota porta spesso il codice dell'articolo, che puo' essere
+   lungo e senza spazi. Va a capo dove serve, invece di uscire dal riquadro. */
 .negozio-nota {
   margin: 0;
   font-size: 0.8125rem;
   color: var(--app-clienti-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .negozio-btn {
