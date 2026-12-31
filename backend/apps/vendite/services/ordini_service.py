@@ -35,6 +35,7 @@ from apps.core.services.documento_modello import (
     stato_di_emissione,
 )
 from apps.core.services.error_manager import ErrorManager
+from apps.core.services.list_helpers import validate_enum_param
 from apps.pratiche.types import RUOLO_LINK_COLLEGATO
 from apps.vendite.services._cliente_dal_ba import FK_CLIENTE_DIVERSO_DA_BA
 from apps.vendite.services._riga_descrizione import descrizione_riga_nuova, normalizza_descrizione_riga
@@ -214,6 +215,11 @@ _V = PayloadValidator(validation_code="E_ORD_VALIDAZIONE")
 #  LETTURE — Lista (envelope + rows per export)
 # ══════════════════════════════════════════════════════════
 
+# Da dove arriva un ordine: i valori dell'ENUM `config.canale_origine` (li
+# confronta col DB `test_ordini_canale_db`).
+CANALI_ORIGINE = ("ADMIN", "PORTALE", "SHOP")
+
+
 # Scopo: Letture grezze (righe + totale) della lista ordini. Condivisa tra
 #        lista paginata (envelope) ed export (DEF-1) — regola del 2.
 def list_ordini_rows(
@@ -221,6 +227,7 @@ def list_ordini_rows(
     stato_codice: str | None = None,
     billing_account_id: int | None = None,
     utility_id: int | None = None,
+    canale_origine: str | None = None,
     data_da: date | None = None,
     data_al: date | None = None,
     search: str | None = None,
@@ -230,6 +237,7 @@ def list_ordini_rows(
     order_by: str = "data",
     order_dir: str = "desc",
     max_limit: int = MAX_LIMIT,
+    con_azioni: bool = False,
 ) -> tuple[list[Any], int]:
     # ⛔ Il filtro di stato esiste nel vocabolario, o e' un 400 sul campo: un
     #    valore sbagliato finiva nel WHERE e la lista rispondeva vuota con un
@@ -238,11 +246,16 @@ def list_ordini_rows(
         "config.stati_doc_ordini", "codice_interno", stato_codice,
         codice_errore="E_ORD_VALIDAZIONE", parametro="stato_codice_interno",
     )
+    validate_enum_param(
+        canale_origine, allowed=CANALI_ORIGINE, param_name="canale_origine",
+        error_code="E_ORD_VALIDAZIONE", function_name="vendite.ordini_service.list_ordini_rows",
+    )
     repo = OrdiniRepository()
     return repo.list_ordini(
         stato_codice=stato_codice,
         billing_account_id=billing_account_id,
         utility_id=utility_id,
+        canale_origine=canale_origine,
         data_da=data_da,
         data_al=data_al,
         search=search,
@@ -252,6 +265,7 @@ def list_ordini_rows(
         order_by=order_by,
         order_dir=order_dir,
         max_limit=max_limit,
+        con_azioni=con_azioni,
     )
 
 
@@ -262,6 +276,7 @@ def resolve_filtri_export_label(
     stato_codice: str | None = None,
     billing_account_id: int | None = None,
     utility_id: int | None = None,
+    canale_origine: str | None = None,
     data_da: date | None = None,
     data_al: date | None = None,
 ) -> dict[str, Any]:
@@ -272,6 +287,8 @@ def resolve_filtri_export_label(
         out["Cliente BA (id)"] = billing_account_id
     if utility_id is not None:
         out["Utility (id)"] = utility_id
+    if canale_origine:
+        out["Canale"] = canale_origine
     if data_da is not None:
         out["Dal"] = str(data_da)
     if data_al is not None:
@@ -283,6 +300,7 @@ def resolve_filtri_export_label(
 def get_ordine(ordine_id: int) -> dict[str, Any]:
     repo = OrdiniRepository()
     testata = _get_testata_or_raise(repo, ordine_id, op="get_ordine")
+    repo.unisci_azioni(testata)
     righe_count = repo.count_righe(ordine_id)
     # Capability data-driven da script.fn_available_actions_ordine (matrice
     # config.transizioni_stati_ordini): available_actions (conferma/annulla/
@@ -698,6 +716,23 @@ def cambia_stato(
     with _db_errors("cambia_stato"):
         repo.cambia_stato(ordine_id, target)
     return {"ordine_id": ordine_id, "stato_precedente": stato_prec, "stato": target}
+
+
+# Scopo: Conferma la vendita di un ordine a un cliente sospeso: da li' le sue
+#        bolle si emettono. Non cambia lo stato dell'ordine. Permesso
+#        (`emetti_ordine`), perimetro e «gia' confermata» li dice il verbo.
+def conferma_vendita(ordine_id: int) -> dict[str, Any]:
+    with _db_errors("conferma_vendita"):
+        OrdiniRepository().conferma_vendita(ordine_id)
+    return {"ordine_id": ordine_id}
+
+
+# Scopo: Fa ripartire la conferma per mail di un ordine del negozio, rimasta
+#        fallita. La rimanda il processo `invia_conferme_negozio`.
+def riparti_conferma_mail(ordine_id: int) -> dict[str, Any]:
+    with _db_errors("riparti_conferma_mail"):
+        OrdiniRepository().riparti_conferma_mail(ordine_id)
+    return {"ordine_id": ordine_id}
 
 
 # Scopo: I legami dell'ordine per la finestra di conferma dell'annullo (BB

@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 29 dicembre 2026
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -45,12 +45,14 @@
 > * [dbops.fn_lucchetto_colonne](/dbzero/dbops/funzioni/fn_lucchetto_colonne) — il lucchetto di colonna di un documento: il registro e le regole condizionali che valgono per lui
 > * [script.fn_get_testata_id_di_riga](/dbzero/script/funzioni/fn_get_testata_id_di_riga) — di quale testata è una riga, senza passare dalla RLS
 > * [script.fn_get_stato_testata_documento](/dbzero/script/funzioni/fn_get_stato_testata_documento) — lo stato e l'etichetta di una testata, e se c'è ancora
+> * [shop.fn_carrello_conferma](/dbzero/shop/funzioni/fn_carrello_conferma) — la seconda strada dell'ordine: il cliente conferma il carrello del negozio
 >
 > **Vedi anche** — guide correlate:
 >
 > * [Architettura Permessi e Autorizzazioni](/guide/architettura-permessi-e-autorizzazioni) — §7.4, «una scrittura = un verbo»: il modello generale di cui questo è il caso dei documenti
 > * [Numerazione dei documenti e codici](/guide/numerazione-documenti-e-codici) — come nasce il numero all'emissione
 > * [Documenti e Stampe](/guide/documenti-e-stampe) — come nasce il PDF all'emissione
+> * [Il negozio dell'area clienti](negozio-area-clienti.md) — l'ordine che nasce confermato dal carrello di un cliente
 > * [Le righe del documento](/guide/righe-del-documento) — il posto delle righe lo decide il database (coda, spostamento, rinumerazione), e le note da stampare fuori dalla bozza
 > * Le guide dei singoli documenti: [preventivi](/guide/gestione-preventivi) · [offerte](/guide/gestione-offerte-commerciali) · [contratti](/guide/gestione-contratti) · [ordini](/guide/gestione-ordini) · [DDT e resi](/guide/gestione-ddt) · [commesse](/guide/gestione-commesse) · [fatturazione](/guide/fatturazione) · [listini](/guide/gestione-listini)
 
@@ -82,7 +84,7 @@ Il modello vale **anche per gli acquisti** (ordine e DDT d'acquisto): §9.
 | 2 | **Stati e passaggi stanno in tabella** | Il vocabolario degli stati e la matrice dei passaggi ammessi sono dati, non codice (§4) |
 | 3 | **Ogni cambio di stato passa da un verbo** | Una funzione del database per cambiare lo stato, che controlla anche il permesso (§5) |
 | 4 | **Il permesso sta sul passaggio** | La riga della matrice dice quale azione chiede quel passaggio; un'azione per documento, sui passaggi pesanti (§6) |
-| 5 | **Si emette solo da «Emetti»** | Numero e PDF nascono insieme, nella stessa operazione (§7) |
+| 5 | **Si emette solo da «Emetti»** | Numero e PDF nascono insieme, nella stessa operazione (§7). Una sola eccezione: l'ordine del negozio dell'area clienti (§7) |
 | 6 | **Un annullo che riapre altro si conferma** | Chi annulla vede che cosa si riapre e conferma (§8) |
 | 7 | **Fuori dalla bozza il documento è fermo** | Righe e colonne della testata si cambiano solo in bozza, salvo quelle che il documento apre in uno stato (§7) |
 
@@ -214,6 +216,21 @@ tutti i documenti (`E_DOC_GIA_NELLO_STATO`). Il guard di transizione invece guar
 stato, e lascia passare un `UPDATE` che riscrive lo stesso stato: la regola è del verbo, non di ogni
 scrittura della testata.
 
+**Un verbo che non è dell'operatore: il carrello del negozio.** L'ordine ha una seconda strada per
+arrivare a «confermato»: il cliente che conferma il suo carrello nell'area clienti
+([`shop.fn_carrello_conferma`](/dbzero/shop/funzioni/fn_carrello_conferma)). Le regole di questa
+guida valgono anche lì, con una differenza sola:
+
+* l'ordine **nasce in bozza** e arriva a «confermato» nella stessa transazione (§3);
+* lo stato lo scrive la **seconda metà** del verbo comune, quindi passa dalla porta e da tutti i
+  controlli della conferma dell'ordine: quello che un operatore non potrebbe confermare non lo
+  conferma nemmeno un cliente;
+* la **prima metà non viene chiamata**: il permesso non è un'azione concessa a un profilo, è il
+  fatto che il carrello è di un cliente di chi ha fatto l'accesso (§6).
+
+Il passaggio resta manuale nella matrice: è una scelta di una persona, solo che la persona è il
+cliente. Il resto è nella guida [Il negozio dell'area clienti](negozio-area-clienti.md).
+
 ---
 
 ## 6. Chi può: il permesso sul passaggio
@@ -255,6 +272,13 @@ disfarlo. Gli altri passaggi (spedito, accettato, rifiutato…) chiedono solo il
 documento. Nessun documento fa eccezione. Separare un giorno l'annullo dall'emissione è un cambio di
 riga nella matrice, non un lavoro sul codice.
 
+**Chi non è un operatore.** Un'azione di processo si concede a un profilo, e un cliente dell'area
+clienti non ha profili. Per questo la conferma dell'ordine dal carrello del negozio (§5) non chiede
+`emetti_ordine`: il verbo del carrello controlla che il cliente del carrello sia di chi ha fatto
+l'accesso e che il negozio sia aperto per lui. È l'unico passaggio di un documento di vendita che
+una persona fa senza un'azione, ed è scritto nel verbo del carrello, non nella matrice: la riga del
+passaggio continua a chiedere `emetti_ordine` a ogni operatore.
+
 **Le azioni per riga** (togliere un documento dal giro di un lotto, attivare o chiudere una versione
 di listino, copiare un indirizzo) seguono la stessa regola in un'altra forma: un controllo del database dice perché il pulsante è
 spento, la funzione che esegue l'azione rifiuta con lo stesso motivo, e una vista porta il motivo su ogni
@@ -282,6 +306,15 @@ emesso.
   codice. «Emetti» ne legge il codice con
   [`script.fn_doc_stato_codice`](/dbzero/script/funzioni/fn_doc_stato_codice) a ogni richiesta, e lo
   passa al verbo; lo stesso codice gli dà l'azione da chiedere.
+
+**L'eccezione: l'ordine del negozio dell'area clienti.** L'ordine che un cliente conferma dal
+carrello (§5) arriva a «confermato» **senza PDF**: il cliente deve avere la risposta subito, e una
+stampa che non riesce non deve far perdere l'ordine. La stampa la produce dopo un processo
+automatico dell'azienda (`invia_conferme_negozio`), che poi prepara la mail di conferma al cliente.
+Finché il processo non è passato, e per sempre se la conferma per mail resta «fallita», l'ordine è
+confermato e non ha la sua stampa: chi legge il PDF di un ordine confermato deve prevedere che
+manchi. Lo stato della conferma per mail e il modo di farla ripartire sono nella
+[guida degli ordini](/guide/gestione-ordini), §9.
 
 I documenti che non si stampano hanno il loro passaggio al posto dell'emissione: la commessa nasce
 dalla push dei documenti a monte, la fattura segue gli step della pipeline di fatturazione.
@@ -432,7 +465,7 @@ riga del passaggio. Restano da portare i documenti d'acquisto.
 | Preventivo | ✅ | ✅ | ✅ `fn_cambia_stato_preventivo` sul verbo comune, con la porta; ACCETTATO ↔ EVASO dalla proiezione dello smistamento; EMESSO → SCADUTO dal job delle scadenze (`fn_chiudi_preventivi_scaduti`) | ✅ `emetti_preventivo` su emissione e annullo dell'emesso e dell'accettato | ✅ solo da «Emetti»; le righe sul passaggio, nel guard | ✅ `fn_annulla_preventivo` → verbo di stato |
 | Offerta | ✅ | ✅ (tabella `config.stati_doc_offerte_transizioni`: il nome fuori serie è una divergenza dichiarata, nessuna regola dipende dal nome) | ✅ `fn_cambia_stato_offerta` sul verbo comune, con la porta, e con la motivazione obbligatoria dove la riga del passaggio la chiede (rifiuto, annulli), e ammessa solo lì; il superamento e il ritorno della revisione precedente dalla proiezione delle revisioni vive | ✅ `emetti_offerta` sull'emissione e sull'annullo dell'accettata | ✅ solo da «Emetti». ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_offerta` → verbo di stato; prima ciò che vieta (un contratto o un ordine vivo, `fn_check_offerta_annullabile`), poi la conferma: la revisione precedente che torna emessa è un legame |
 | Contratto | ✅ | ✅ | ✅ `fn_cambia_stato_contratto` sul verbo comune, con la porta; la cessazione con la sua data da `fn_cessa_contratto` (oggi: cessa; futura: programmata), quella per scadenza da `fn_cessa_contratti_scaduti` | ✅ `emetti_contratto` sull'attivazione e sulla cessazione | ✅ solo da «Emetti». ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_contratto` → verbo di stato |
-| Ordine | ✅ | ✅ | ✅ `fn_cambia_stato_ordine` sul verbo comune, con la porta; l'evasione (confermato ↔ parzialmente evaso ↔ evaso) dalla proiezione delle bolle | ✅ `emetti_ordine` sulla conferma e sull'annullo del confermato | ✅ solo da «Emetti». ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte | ✅ `fn_annulla_ordine` → verbo di stato |
+| Ordine | ✅ | ✅ | ✅ `fn_cambia_stato_ordine` sul verbo comune, con la porta; l'evasione (confermato ↔ parzialmente evaso ↔ evaso) dalla proiezione delle bolle | ✅ `emetti_ordine` sulla conferma e sull'annullo del confermato | ✅ da «Emetti» per l'operatore. ⚠️ Il numero si assegna alla nascita, non all'emissione: divergenza dichiarata, tema a parte. ⚠️ L'ordine del negozio dell'area clienti arriva a confermato dal verbo del carrello, e il PDF nasce dopo (§7) | ✅ `fn_annulla_ordine` → verbo di stato |
 | DDT | ✅ | ✅ | ✅ `fn_cambia_stato_ddt` sul verbo comune, con la porta | ✅ `emetti_ddt` sulla riga di emissione e annullo dell'emesso; `registra_magazzino` nel verbo, per l'operazione di magazzino | ✅ solo da «Emetti»: il cambio stato generico rifiuta emesso | ✅ `fn_annulla_ddt` → verbo di stato |
 | Reso | ✅ | ✅ | ✅ `fn_conferma_reso`, `fn_annulla_reso` sul verbo comune, con la porta | ✅ `conferma_reso` sulla riga di conferma e annullo del confermato | — la conferma fa da emissione | ✅ `fn_annulla_reso` → verbo comune; prima ciò che vieta (una ri-spedizione, un accredito, la merce rientrata già ripartita, `fn_check_reso_annullabile`), la stessa check che spegne il pulsante |
 | Commessa | ✅ | ✅ (tabella in `vendite`, non in `config`) | ✅ `fn_cambia_stato_commessa` sul verbo comune, con la porta; il passaggio a pronta della push dalla proiezione `fn_commessa_proietta_stato_emittibile` | ✅ `cambia_stato_commessa` su «rendi pronta», «riapri», «chiudi» e sull'annullo di una commessa non in bozza | — nasce dalla push | ✅ `fn_annulla_commessa` → verbo di stato |

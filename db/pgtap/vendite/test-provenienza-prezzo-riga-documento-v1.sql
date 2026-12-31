@@ -8,7 +8,8 @@
 --   di listino, il kit a COMPONENTI.
 -- Riferimento: brief-db-provenienza-prezzo-segue-il-prezzo §8 (giro 1),
 --   decisione B di Tid (2026-10-09), D-1 … D-3 (2026-11-13);
---   changeSet 20261113-01 … -12.
+--   changeSet 20261113-01 … -12. CONTRATTO_AGGIUNTA nell'elenco:
+--   brief-negozio-area-clienti §9 (R-10), changeSet 20261230-08.
 --
 -- Semantica attesa (il contratto, non l'implementazione):
 --   - le origini ammesse sono un elenco solo (vendite.fn_origine_prezzo_ammessa),
@@ -25,8 +26,8 @@
 --     operativa della riga, dell'azienda del documento, mai di una bozza;
 --   - il prezzo del kit scritto dalla somma dei componenti e' COMPONENTI.
 --
--- Elenco test (plan 17):
---   1) l'elenco delle origini: sette valori e NULL, nient'altro
+-- Elenco test (plan 19):
+--   1) l'elenco delle origini: otto valori e NULL, nient'altro
 --   2) la coerenza, sui casi del modello (funzione pura)
 --   3) le colonne nuove sulle dieci tabelle
 --   4) i dieci CHECK di coerenza
@@ -42,7 +43,10 @@
 --  14) versione di un listino di un'altra azienda -> E_ATTIVITA_LISTINO_EMITTENTE_DIVERSO
 --  15) riga di listino di una versione in BOZZA -> E_ATTIVITA_LISTINO_VERSIONE_BOZZA
 --  16) il prezzo del kit dalla somma dei componenti e' COMPONENTI, senza listino
---  17) la commessa ammette LISTINO_BUNDLE e COMPONENTI (CHECK sull'elenco unico)
+--  17) la commessa ammette LISTINO_BUNDLE, COMPONENTI e CONTRATTO_AGGIUNTA (CHECK
+--      sull'elenco unico)
+--  18) ogni origine che il resolver dei prezzi rende e' nell'elenco
+--  19) una riga d'ordine col prezzo di una riga AGGIUNTA del contratto passa
 --
 -- ⚠️ I rifiuti si asseriscono sul CODICE (dbops.fn_pgtap_codice_errore: il
 --   CONSTRAINT_NAME dell'eccezione, o il nome del CHECK), non su un errore
@@ -56,7 +60,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(17);
+SELECT plan(19);
 
 -- ============================================================
 -- Fixture
@@ -139,13 +143,13 @@ $f$;
 -- 1-2) Le due regole, come funzioni pure
 -- ============================================================
 SELECT is(
-    ARRAY(SELECT v FROM unnest(ARRAY['PROMO', 'CONTRATTO_OVERRIDE', 'CONTRATTO_LISTINO', 'CATEGORIA',
-                                     'MANUALE', 'LISTINO_BUNDLE', 'COMPONENTI', 'LISTINO', 'manuale',
-                                     NULL]) v
+    ARRAY(SELECT v FROM unnest(ARRAY['PROMO', 'CONTRATTO_OVERRIDE', 'CONTRATTO_AGGIUNTA', 'CONTRATTO_LISTINO',
+                                     'CATEGORIA', 'MANUALE', 'LISTINO_BUNDLE', 'COMPONENTI', 'LISTINO',
+                                     'CONTRATTO', 'manuale', NULL]) v
            WHERE vendite.fn_origine_prezzo_ammessa(v)),
-    ARRAY['PROMO', 'CONTRATTO_OVERRIDE', 'CONTRATTO_LISTINO', 'CATEGORIA',
+    ARRAY['PROMO', 'CONTRATTO_OVERRIDE', 'CONTRATTO_AGGIUNTA', 'CONTRATTO_LISTINO', 'CATEGORIA',
           'MANUALE', 'LISTINO_BUNDLE', 'COMPONENTI', NULL]::text[],
-    '1) le origini ammesse sono sette, piu'' NULL: LISTINO e manuale no'
+    '1) le origini ammesse sono otto, piu'' NULL: LISTINO, CONTRATTO e manuale no'
 );
 
 SELECT is(
@@ -360,12 +364,46 @@ SELECT is(
 SELECT ok(
     (SELECT bool_and(vendite.fn_origine_prezzo_ammessa(v))
             AND pg_get_constraintdef(k.oid) LIKE '%fn_origine_prezzo_ammessa(origine_prezzo)%'
-       FROM unnest(ARRAY['LISTINO_BUNDLE', 'COMPONENTI']::varchar[]) v,
+       FROM unnest(ARRAY['LISTINO_BUNDLE', 'COMPONENTI', 'CONTRATTO_AGGIUNTA']::varchar[]) v,
             pg_constraint k
       WHERE k.conname = 'chk_commesse_attivita_origine_prezzo'
         AND k.conrelid = 'vendite.commesse_attivita'::regclass
       GROUP BY k.oid),
-    '17) la riga di commessa ammette LISTINO_BUNDLE e COMPONENTI: il suo CHECK legge l''elenco unico'
+    '17) la riga di commessa ammette LISTINO_BUNDLE, COMPONENTI e CONTRATTO_AGGIUNTA: il suo CHECK legge l''elenco unico'
+);
+
+-- ============================================================
+-- 18) Il resolver non rende un'origine che l'elenco rifiuta
+-- ============================================================
+-- Le origini si leggono dal corpo del resolver: i letterali che assegna a
+-- v_origine, da solo o in un CASE. Una origine nuova scritta li' e non
+-- nell'elenco fermerebbe ogni riga che la copia, con una violazione di CHECK.
+SELECT is(
+    (SELECT format('%s|%s', count(*) >= 6, coalesce(string_agg(o.origine, ',' ORDER BY o.origine)
+                                                    FILTER (WHERE NOT vendite.fn_origine_prezzo_ammessa(o.origine::varchar)), '-'))
+       FROM (SELECT DISTINCT m[1] AS origine
+               FROM pg_proc p,
+                    regexp_matches(p.prosrc, $re$(?:v_origine\s*:=\s*|THEN\s+)'([A-Z_]+)'$re$, 'g') m
+              WHERE p.oid = 'vendite.fn_resolve_prezzo_listino_v2_esito(uuid,bigint,date,bigint,integer,bigint,integer,uuid,bigint,bigint)'::regprocedure) o),
+    't|-',
+    '18) ogni origine che il resolver dei prezzi assegna e'' nell''elenco unico'
+);
+
+-- ============================================================
+-- 19) La riga d'ordine col prezzo di una riga AGGIUNTA del contratto
+-- ============================================================
+-- E' la riga che scrive chi copia l'origine dal resolver: un prezzo, l'origine
+-- CONTRATTO_AGGIUNTA, nessun listino (l'articolo non e' nel listino del contratto).
+UPDATE vendite.ordini_righe
+   SET prezzo_unitario = 33, origine_prezzo = 'CONTRATTO_AGGIUNTA',
+       listino_versione_id = NULL, listino_riga_id = NULL, prezzo_resolver_context = NULL
+ WHERE id = (SELECT ordine_riga_id FROM t_o);
+
+SELECT is(
+    (SELECT origine || '|' || coalesce(versione::text, '-') || '|' || coalesce(riga::text, '-') || '|' || prezzo::text
+       FROM pg_temp.riga()),
+    'CONTRATTO_AGGIUNTA|-|-|33.000000',
+    '19) una riga d''ordine col prezzo di una riga AGGIUNTA del contratto passa, e tiene la sua origine'
 );
 
 SELECT * FROM finish();

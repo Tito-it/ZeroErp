@@ -185,13 +185,21 @@ jobs:
         #    su PyPI e tornare alla 12.x riaprirebbe le 39 vulnerabilita' chiuse
         #    con la 13 (vedi `backend/requirements.in`). Si TOGLIE insieme al
         #    rialzo del pin, appena esce la 13.0.x che la chiude (Dependabot
-        #    avvisa). Una sola CVE, per id: ogni altra vulnerabilita' ferma la PR.
+        #    avvisa). Solo per id: ogni altra vulnerabilita' ferma la PR.
+        # ⏳ ESCLUSIONE TEMPORANEA (2026-12-30, ok Tid): GHSA-g75f-g53v-794x su
+        #    `bleach` 6.4.0, l'ultima su PyPI: nessuna versione la chiude. E' un
+        #    consumo di CPU che scatta solo con `linkify(parse_email=True)`; noi
+        #    usiamo solo `bleach.clean()` (`html_sanitizer_service.py`).
+        #    ⛔ Finche' l'esclusione resta, `linkify(parse_email=True)` non si usa.
+        #    Si TOGLIE col rialzo del pin, appena esce una versione corretta, o
+        #    con il passaggio a un altro sanitizzatore (`bleach` e' deprecato).
         run: |
           rc=0
           for req in backend/requirements.txt requirements.txt; do
             echo "== pip-audit $req"
             pip-audit --no-deps --disable-pip -r "$req" \
-              --ignore-vuln CVE-2026-137940 || rc=1
+              --ignore-vuln CVE-2026-137940 \
+              --ignore-vuln GHSA-g75f-g53v-794x || rc=1
           done
           exit $rc
 

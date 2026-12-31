@@ -28,6 +28,10 @@ import { TAB_ENTITIES } from '../../core/constants'
 import FiltroPeriodo from '../../core/components/FiltroPeriodo.vue'
 import FiltriLista from '../../core/components/FiltriLista.vue'
 
+const props = defineProps({
+  // La pratica aperta a lato: la sua riga e' evidenziata, e i filtri si stringono.
+  praticaAperta: { type: Number, default: null },
+})
 const emit = defineEmits(['new', 'row-click'])
 const { t } = useI18n()
 const store = usePraticheStore()
@@ -93,7 +97,7 @@ onMounted(() => { store.fetchList() })
 
     <template v-else>
     <div class="app-page-toolbar">
-      <FiltriLista :store="store" :inert="perimetroBloccato">
+      <FiltriLista :store="store" :inert="perimetroBloccato" :compatta="props.praticaAperta != null">
         <template #sempre>
           <InputText
             v-model="searchText"
@@ -144,6 +148,7 @@ onMounted(() => { store.fetchList() })
     <ListaConfigurabile
       ref="listaRef"
       codice="pratiche.pratiche"
+      :riga-attiva="props.praticaAperta"
       :rows="store.items"
       :total="store.totalRecords"
       :loading="store.loading"
@@ -161,6 +166,12 @@ onMounted(() => { store.fetchList() })
       <template #cell-priorita="{ data }">
         <Tag v-if="data.priorita_descrizione" :value="data.priorita_descrizione"
           :severity="prioritaPraticaSeverity(data.priorita_codice_interno)" />
+      </template>
+      <!-- Chi ha gli step aperti; «Non assegnata» se almeno uno non e' di
+           nessuno. Vuota = nessuno step aperto. -->
+      <template #cell-in_carico="{ data }">
+        {{ [data.in_carico_display, data.passi_da_assegnare > 0 ? t('core.agenda.non_assegnata') : null]
+          .filter(Boolean).join(', ') }}
       </template>
       <template #cell-stato="{ data }">
         <Tag :value="data.stato_descrizione" :severity="statoPraticaSeverity(data.stato_codice_interno)" />

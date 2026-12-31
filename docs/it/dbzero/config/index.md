@@ -10,6 +10,7 @@ search:
 - [area_model_overrides](tabelle/area_model_overrides.md)
 - [area_model_relations](tabelle/area_model_relations.md) — Dice quali oggetti del catalogo dei permessi sono **pezzi di altri**: gli indirizzi di un cliente, i contatti di un soggetto. Serve a chi assegna i permessi, che nella matrice trova il figlio accanto ai suoi padri.
 - [aree_funzionali](tabelle/aree_funzionali.md) — * Definire il **perimetro funzionale** su cui si applicano i livelli di accesso (TUTTO / LETTURA / BLOCCATO). * Fornire il **mapping area → schema DB** per la risoluzione automatica dei permessi in Django. * Gestire l'**ordine di visualizzazione** nell'interfaccia di configurazione profili reparto.
+- [articoli_immagini_formati](tabelle/articoli_immagini_formati.md) — `config.articoli_immagini_formati` elenca i **formati di file ammessi** per le immagini di un articolo: una riga per formato.
 - [aspetti_beni](tabelle/aspetti_beni.md) — (rev 2026-08-21)
 - [assets_ownership](tabelle/assets_ownership.md) — * Definire un **catalogo univoco e governato** delle modalità di proprietà degli asset. * Assicurare coerenza tra domini diversi (magazzino, installazioni, contratti, fatturazione, manutenzione). * Abilitare logiche avanzate, tra cui:
 - [auth_totp_device](tabelle/auth_totp_device.md) — (riscritta il 29-09-2026)
@@ -172,6 +173,7 @@ search:
 - [fn_email_chiudi_esito](funzioni/fn_email_chiudi_esito.md) — Registra l'esito di un tentativo d'invio di una mail d'azienda, e ne porta le conseguenze dove servono: sul registro, sulla bozza e sulla storia dei documenti stampati che la mail allegava.
 - [fn_email_destinatari_proposti](funzioni/fn_email_destinatari_proposti.md) — Elenca a chi si propone di scrivere la mail di un documento stampato: i contatti con un indirizzo di posta delle parti del documento, col predefinito segnato.
 - [fn_email_esito_propaga](funzioni/fn_email_esito_propaga.md) — Porta l'esito finale di una riga del registro delle mail dove deve arrivare: sulla bozza che lo aspettava e sulla storia dei documenti stampati che la mail allegava.
+- [fn_email_guard_autore](funzioni/fn_email_guard_autore.md)
 - [fn_email_log_aperto_agli_allegati](funzioni/fn_email_log_aperto_agli_allegati.md) — La lettura del guard degli allegati: a questa riga del registro delle mail si può legare un allegato, adesso?
 - [fn_email_log_scrivi_esito](funzioni/fn_email_log_scrivi_esito.md) — Scrive l'esito di un tentativo d'invio sulla riga del registro delle mail: lo stato, l'errore, la data d'invio e l'account quando arrivano, un tentativo in più. È il pezzo comune delle due porte dell'esito.
 - [fn_get_aliquota_iva](funzioni/fn_get_aliquota_iva.md) — (latest review 10-02-2026)   La funzione **`config.fn_get_aliquota_iva()`** restituisce l’aliquota IVA applicando l’eventuale override definito in `config.iva_stati` per lo Stato specificato.

@@ -219,6 +219,7 @@ class ApiPraticaDetail(DomainAPIView):
         request=inline_serializer(
             name="PraticaUpdateRequest",
             fields={
+                "priorita_id": serializers.IntegerField(required=False),
                 "descrizione": serializers.CharField(required=False, allow_null=True),
                 "data_scadenza": serializers.DateField(required=False, allow_null=True),
                 "soggetto_id": serializers.UUIDField(required=False, allow_null=True),
@@ -294,12 +295,15 @@ class ApiPraticaAssegnazione(DomainAPIView):
         )},
     )
     # Scopo: Gestisce la richiesta HTTP POST per assegnare una pratica.
+    # Chiave assente = non toccare; valore None = de-assegna (azzera).
     def post(self, request: Request, pratica_id: int) -> JsonResponse:
         def _handler(payload: dict[str, Any]) -> dict[str, Any]:
             pratiche_service.assegna_pratica(
                 pratica_id,
                 risorsa_umana_id=optional_int(payload, "risorsa_umana_id"),
                 unita_organizzativa_id=optional_int(payload, "unita_organizzativa_id"),
+                set_risorsa="risorsa_umana_id" in payload,
+                set_unita="unita_organizzativa_id" in payload,
             )
             return {"status": "ok"}
 

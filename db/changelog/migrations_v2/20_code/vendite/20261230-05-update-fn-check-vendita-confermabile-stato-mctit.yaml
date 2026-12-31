@@ -1,0 +1,290 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# «CONFERMA LA VENDITA» SI SPEGNE DOVE NON SBLOCCA NIENTE
+#   Brief: brief-negozio-area-clienti §9 (R-8; Tid, 2026-12-30, su P-36).
+#
+#   vendite.fn_check_ordine_vendita_confermabile   l'ordine annullato
+#   vendite.fn_check_ddt_vendita_confermabile      la bolla non piu' in bozza
+#
+# I due verbi e le due viste di azione leggono queste funzioni: il pulsante e il
+# rifiuto dicono lo stesso motivo. Lo stato si legge dal vocabolario
+# (is_abortito, iniziale). I motivi nuovi sono gli ultimi: una vendita gia'
+# confermata continua a dirlo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-05-update-fn-check-vendita-confermabile-stato-mctit.yaml
+
+  - changeSet:
+      id: 20261230-05-update-fn-check-vendita-confermabile-stato
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Conferma la vendita: non su un ordine annullato, ne' su una bolla non piu' in bozza. Brief: brief-negozio-area-clienti §9, R-8.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_check_ordine_vendita_confermabile(
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'vendite.fn_check_ordine_vendita_confermabile';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE := script.fn_utente_di_sessione(c_chi);
+                  v_at     vendite.ordini.vendita_confermata_at%TYPE;
+                  v_annullato config.stati_doc_ordini.is_abortito%TYPE;
+              BEGIN
+                  -- Scopo: l'operatore di sessione puo' confermare la vendita di questo
+                  --   ordine? jsonb_build_array() se si', altrimenti il motivo.
+                  SELECT o.vendita_confermata_at, s.is_abortito
+                    INTO v_at, v_annullato
+                    FROM vendite.ordini o
+                    JOIN config.stati_doc_ordini s ON s.id = o.stato_doc_ordine_id
+                   WHERE o.id = p_ordine_id
+                     AND script.fn_check_user_emittente_scope(v_utente, o.emittente_fiscale_id);
+
+                  -- L'ordine che non c'e' e quello di un'altra azienda rispondono uguale.
+                  IF NOT FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORD_NOT_FOUND',
+                          'reason',     'ORDINE_NON_TROVATO',
+                          'reason_key', 'vendite.ordini.azione_reason.ordine_non_trovato',
+                          'dettaglio',  jsonb_build_object('campo', 'ordine_id', 'ordine_id', p_ordine_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  IF v_at IS NOT NULL THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORDINE_VENDITA_GIA_CONFERMATA',
+                          'reason',     'VENDITA_GIA_CONFERMATA',
+                          'reason_key', 'vendite.ordini.azione_reason.vendita_gia_confermata',
+                          'dettaglio',  jsonb_build_object('ordine_id', p_ordine_id, 'vendita_confermata_at', v_at),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  -- Un ordine annullato non ha piu' bolle da sbloccare.
+                  IF v_annullato THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORDINE_VENDITA_ORDINE_ANNULLATO',
+                          'reason',     'ORDINE_ANNULLATO',
+                          'reason_key', 'vendite.ordini.azione_reason.ordine_annullato',
+                          'dettaglio',  jsonb_build_object('ordine_id', p_ordine_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_check_ordine_vendita_confermabile(vendite.ordini.id%TYPE) IS
+                  'L''operatore di sessione puo'' confermare la vendita di questo ordine? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga (codice, reason, reason_key, dettaglio, valori). ORDINE_NON_TROVATO (E_ORD_NOT_FOUND): l''ordine non c''e'' o e'' di un''azienda fuori dal suo perimetro. VENDITA_GIA_CONFERMATA (E_ORDINE_VENDITA_GIA_CONFERMATA): il segno c''e'' gia''. ORDINE_ANNULLATO (E_ORDINE_VENDITA_ORDINE_ANNULLATO): lo stato e'' di quelli che abortiscono il documento (config.stati_doc_ordini.is_abortito), e la conferma non sbloccherebbe niente. La chiamano il verbo vendite.fn_ordine_conferma_vendita, che ne solleva il primo motivo, e la vista vendite.vw_ordini_vendita_azioni. Il permesso (emetti_ordine) non e'' un motivo: chi non lo ha non vede il gesto. INVOKER.';
+
+              CREATE OR REPLACE FUNCTION vendite.fn_check_ddt_vendita_confermabile(
+                  p_ddt_id vendite.ddt.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'vendite.fn_check_ddt_vendita_confermabile';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE := script.fn_utente_di_sessione(c_chi);
+                  v_at     vendite.ddt.vendita_confermata_at%TYPE;
+                  v_bozza  config.stati_doc_ddt.iniziale%TYPE;
+              BEGIN
+                  -- Scopo: l'operatore di sessione puo' confermare la vendita di questa
+                  --   bolla? jsonb_build_array() se si', altrimenti il motivo.
+                  SELECT d.vendita_confermata_at, s.iniziale
+                    INTO v_at, v_bozza
+                    FROM vendite.ddt d
+                    JOIN config.stati_doc_ddt s ON s.id = d.stato_doc_ddt_id
+                   WHERE d.id = p_ddt_id
+                     AND script.fn_check_user_emittente_scope(v_utente, d.emittente_fiscale_id);
+
+                  -- La bolla che non c'e' e quella di un'altra azienda rispondono uguale.
+                  IF NOT FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DDT_NOT_FOUND',
+                          'reason',     'DDT_NON_TROVATO',
+                          'reason_key', 'vendite.ddt.azione_reason.ddt_non_trovato',
+                          'dettaglio',  jsonb_build_object('campo', 'ddt_id', 'ddt_id', p_ddt_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  PERFORM 1
+                     FROM vendite.ddt_righe dr
+                     JOIN vendite.ordini_righe_fulfillment f ON f.ddt_riga_id = dr.id
+                    WHERE dr.ddt_id = p_ddt_id;
+
+                  IF FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE',
+                          'reason',     'SI_CONFERMA_SULL_ORDINE',
+                          'reason_key', 'vendite.ddt.azione_reason.vendita_si_conferma_sull_ordine',
+                          'dettaglio',  jsonb_build_object('ddt_id', p_ddt_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  IF v_at IS NOT NULL THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORDINE_VENDITA_GIA_CONFERMATA',
+                          'reason',     'VENDITA_GIA_CONFERMATA',
+                          'reason_key', 'vendite.ddt.azione_reason.vendita_gia_confermata',
+                          'dettaglio',  jsonb_build_object('ddt_id', p_ddt_id, 'vendita_confermata_at', v_at),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  -- Il freno agisce all'emissione: dopo la bozza non c'e' niente da sbloccare.
+                  IF NOT v_bozza THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DDT_VENDITA_NON_IN_BOZZA',
+                          'reason',     'DDT_NON_IN_BOZZA',
+                          'reason_key', 'vendite.ddt.azione_reason.ddt_non_in_bozza',
+                          'dettaglio',  jsonb_build_object('ddt_id', p_ddt_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_check_ddt_vendita_confermabile(vendite.ddt.id%TYPE) IS
+                  'L''operatore di sessione puo'' confermare la vendita di questa bolla? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga. DDT_NON_TROVATO (E_DDT_NOT_FOUND): la bolla non c''e'' o e'' di un''azienda fuori dal suo perimetro. SI_CONFERMA_SULL_ORDINE (E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE): le righe della bolla evadono righe d''ordine, e il segno che vale e'' quello dell''ordine. VENDITA_GIA_CONFERMATA (E_ORDINE_VENDITA_GIA_CONFERMATA): il segno c''e'' gia''. DDT_NON_IN_BOZZA (E_DDT_VENDITA_NON_IN_BOZZA): la bolla ha lasciato lo stato iniziale (config.stati_doc_ddt.iniziale), emessa o annullata; il freno agisce all''emissione, e la conferma non sbloccherebbe niente. La chiamano il verbo vendite.fn_ddt_conferma_vendita, che ne solleva il primo motivo, e la vista vendite.vw_ddt_vendita_azioni. Il permesso (emetti_ordine) non e'' un motivo. INVOKER.';
+
+              COMMENT ON FUNCTION vendite.fn_ordine_conferma_vendita(vendite.ordini.id%TYPE) IS
+                  'Verbo dell''operatore: conferma la vendita di un ordine, e scrive sull''ordine quando e chi (vendita_confermata_at, vendita_confermata_da_auth_user_id). Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata le bolle dell''ordine non si emettono (script.fn_check_ddt_emittibile, E_DDT_VENDITA_DA_CONFERMARE). Vale in ogni stato dell''ordine tranne l''annullato, e non ne cambia lo stato. Rende l''id. Permesso: l''azione emetti_ordine (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori: E_ORD_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_ORDINE_VENDITA_GIA_CONFERMATA; E_ORDINE_VENDITA_ORDINE_ANNULLATO. SECURITY DEFINER.';
+
+              COMMENT ON FUNCTION vendite.fn_ddt_conferma_vendita(vendite.ddt.id%TYPE) IS
+                  'Verbo dell''operatore, gemello di vendite.fn_ordine_conferma_vendita per la bolla senza ordine: conferma la vendita, e scrive sulla bolla quando e chi. Vale sulla sola bozza. Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata la bolla non si emette (E_DDT_VENDITA_DA_CONFERMARE). Rende l''id. Permesso: l''azione emetti_ordine (E_PERMESSO_NEGATO). Errori: E_DDT_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE (le righe della bolla evadono righe d''ordine: il segno che vale e'' quello dell''ordine); E_ORDINE_VENDITA_GIA_CONFERMATA; E_DDT_VENDITA_NON_IN_BOZZA. SECURITY DEFINER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_check_ordine_vendita_confermabile(
+                  p_ordine_id vendite.ordini.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'vendite.fn_check_ordine_vendita_confermabile';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE := script.fn_utente_di_sessione(c_chi);
+                  v_at     vendite.ordini.vendita_confermata_at%TYPE;
+              BEGIN
+                  -- Scopo: l'operatore di sessione puo' confermare la vendita di questo
+                  --   ordine? jsonb_build_array() se si', altrimenti il motivo.
+                  SELECT o.vendita_confermata_at INTO v_at
+                    FROM vendite.ordini o
+                   WHERE o.id = p_ordine_id
+                     AND script.fn_check_user_emittente_scope(v_utente, o.emittente_fiscale_id);
+
+                  -- L'ordine che non c'e' e quello di un'altra azienda rispondono uguale.
+                  IF NOT FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORD_NOT_FOUND',
+                          'reason',     'ORDINE_NON_TROVATO',
+                          'reason_key', 'vendite.ordini.azione_reason.ordine_non_trovato',
+                          'dettaglio',  jsonb_build_object('campo', 'ordine_id', 'ordine_id', p_ordine_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  IF v_at IS NOT NULL THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORDINE_VENDITA_GIA_CONFERMATA',
+                          'reason',     'VENDITA_GIA_CONFERMATA',
+                          'reason_key', 'vendite.ordini.azione_reason.vendita_gia_confermata',
+                          'dettaglio',  jsonb_build_object('ordine_id', p_ordine_id, 'vendita_confermata_at', v_at),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_check_ordine_vendita_confermabile(vendite.ordini.id%TYPE) IS
+                  'L''operatore di sessione puo'' confermare la vendita di questo ordine? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga (codice, reason, reason_key, dettaglio, valori). ORDINE_NON_TROVATO (E_ORD_NOT_FOUND): l''ordine non c''e'' o e'' di un''azienda fuori dal suo perimetro. VENDITA_GIA_CONFERMATA (E_ORDINE_VENDITA_GIA_CONFERMATA): il segno c''e'' gia''. La chiamano il verbo vendite.fn_ordine_conferma_vendita, che ne solleva il primo motivo, e la vista vendite.vw_ordini_vendita_azioni. Il permesso (emetti_ordine) non e'' un motivo: chi non lo ha non vede il gesto. INVOKER.';
+
+              CREATE OR REPLACE FUNCTION vendite.fn_check_ddt_vendita_confermabile(
+                  p_ddt_id vendite.ddt.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'vendite.fn_check_ddt_vendita_confermabile';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE := script.fn_utente_di_sessione(c_chi);
+                  v_at     vendite.ddt.vendita_confermata_at%TYPE;
+              BEGIN
+                  -- Scopo: l'operatore di sessione puo' confermare la vendita di questa
+                  --   bolla? jsonb_build_array() se si', altrimenti il motivo.
+                  SELECT d.vendita_confermata_at INTO v_at
+                    FROM vendite.ddt d
+                   WHERE d.id = p_ddt_id
+                     AND script.fn_check_user_emittente_scope(v_utente, d.emittente_fiscale_id);
+
+                  -- La bolla che non c'e' e quella di un'altra azienda rispondono uguale.
+                  IF NOT FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DDT_NOT_FOUND',
+                          'reason',     'DDT_NON_TROVATO',
+                          'reason_key', 'vendite.ddt.azione_reason.ddt_non_trovato',
+                          'dettaglio',  jsonb_build_object('campo', 'ddt_id', 'ddt_id', p_ddt_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  PERFORM 1
+                     FROM vendite.ddt_righe dr
+                     JOIN vendite.ordini_righe_fulfillment f ON f.ddt_riga_id = dr.id
+                    WHERE dr.ddt_id = p_ddt_id;
+
+                  IF FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE',
+                          'reason',     'SI_CONFERMA_SULL_ORDINE',
+                          'reason_key', 'vendite.ddt.azione_reason.vendita_si_conferma_sull_ordine',
+                          'dettaglio',  jsonb_build_object('ddt_id', p_ddt_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  IF v_at IS NOT NULL THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_ORDINE_VENDITA_GIA_CONFERMATA',
+                          'reason',     'VENDITA_GIA_CONFERMATA',
+                          'reason_key', 'vendite.ddt.azione_reason.vendita_gia_confermata',
+                          'dettaglio',  jsonb_build_object('ddt_id', p_ddt_id, 'vendita_confermata_at', v_at),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_check_ddt_vendita_confermabile(vendite.ddt.id%TYPE) IS
+                  'L''operatore di sessione puo'' confermare la vendita di questa bolla? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga. DDT_NON_TROVATO (E_DDT_NOT_FOUND): la bolla non c''e'' o e'' di un''azienda fuori dal suo perimetro. SI_CONFERMA_SULL_ORDINE (E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE): le righe della bolla evadono righe d''ordine, e il segno che vale e'' quello dell''ordine. VENDITA_GIA_CONFERMATA (E_ORDINE_VENDITA_GIA_CONFERMATA): il segno c''e'' gia''. La chiamano il verbo vendite.fn_ddt_conferma_vendita, che ne solleva il primo motivo, e la vista vendite.vw_ddt_vendita_azioni. Il permesso (emetti_ordine) non e'' un motivo. INVOKER.';
+
+              COMMENT ON FUNCTION vendite.fn_ordine_conferma_vendita(vendite.ordini.id%TYPE) IS
+                  'Verbo dell''operatore: conferma la vendita di un ordine, e scrive sull''ordine quando e chi (vendita_confermata_at, vendita_confermata_da_auth_user_id). Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata le bolle dell''ordine non si emettono (script.fn_check_ddt_emittibile, E_DDT_VENDITA_DA_CONFERMARE). Vale in qualunque stato dell''ordine, e non ne cambia lo stato. Rende l''id. Permesso: l''azione emetti_ordine (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori: E_ORD_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_ORDINE_VENDITA_GIA_CONFERMATA. SECURITY DEFINER.';
+
+              COMMENT ON FUNCTION vendite.fn_ddt_conferma_vendita(vendite.ddt.id%TYPE) IS
+                  'Verbo dell''operatore, gemello di vendite.fn_ordine_conferma_vendita per la bolla senza ordine: conferma la vendita, e scrive sulla bolla quando e chi. Serve quando il cliente e'' sospeso: finche'' la vendita non e'' confermata la bolla non si emette (E_DDT_VENDITA_DA_CONFERMARE). Rende l''id. Permesso: l''azione emetti_ordine (E_PERMESSO_NEGATO). Errori: E_DDT_NOT_FOUND (non c''e'', o e'' di un''azienda fuori dal perimetro dell''operatore); E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE (le righe della bolla evadono righe d''ordine: il segno che vale e'' quello dell''ordine); E_ORDINE_VENDITA_GIA_CONFERMATA. SECURITY DEFINER.';

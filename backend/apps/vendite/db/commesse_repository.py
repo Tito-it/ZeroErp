@@ -351,7 +351,8 @@ class CommessaAttivitaInput:
     # La popolazione effettiva e' a carico di F2-BE-12 (wiring pricing_service
     # nei source handlers); per ora i caller passano None.
     prezzo_base_snapshot: Decimal | None = None
-    origine_prezzo: str | None = None  # PROMO|CONTRATTO_OVERRIDE|CONTRATTO_LISTINO|CATEGORIA|MANUALE
+    # Una delle origini di `vendite.fn_origine_prezzo_ammessa`, l'elenco unico.
+    origine_prezzo: str | None = None
     tipo_variazione_applicata: str | None = None  # PERCENTUALE|VALORE_FISSO|PREZZO_FISSO|NESSUNA
     valore_variazione_applicata: Decimal | None = None
     promo_id: int | None = None

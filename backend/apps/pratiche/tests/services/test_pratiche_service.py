@@ -29,6 +29,7 @@ Indice test eseguiti:
 13) PraticheServiceTests.test_cambia_stato_pratica_errore_stato_vuoto
 14) PraticheServiceTests.test_assegna_pratica_ok
 15) PraticheServiceTests.test_assegna_pratica_nessun_dato
+15-bis) PraticheServiceTests.test_assegna_pratica_de_assegna
 16) PraticheServiceTests.test_cerca_pratiche_ok
 17) PraticheServiceTests.test_cerca_pratiche_con_search
 18) PraticheServiceTests.test_get_giornale_ok
@@ -349,6 +350,8 @@ class PraticheServiceTests(SimpleTestCase):
         for campo, valore in (
             ("data_scadenza", "banana"), ("soggetto_id", "non-uuid"),
             ("risorsa_umana_id", "x"), ("meta", "x"), ("descrizione", 5),
+            # La priorita' e' obbligatoria: svuotarla e' un 400, non un NOT NULL.
+            ("priorita_id", "x"), ("priorita_id", None),
         ):
             with self.subTest(campo=campo), self.assertRaises(ServiceError) as ctx:
                 pratiche_service.aggiorna_pratica(1, {campo: valore})
@@ -358,6 +361,8 @@ class PraticheServiceTests(SimpleTestCase):
 
         pratiche_service.aggiorna_pratica(1, {"descrizione": "  ", "data_scadenza": None})
         repo.update_pratica.assert_called_once_with(1, {"descrizione": None, "data_scadenza": None})
+        pratiche_service.aggiorna_pratica(1, {"priorita_id": 3})
+        repo.update_pratica.assert_called_with(1, {"priorita_id": 3})
 
     # Scopo: ⛔ un campo ammesso dalla whitelist ma senza lettura sparirebbe
     #        dalla PATCH in silenzio: le due mappe devono coincidere.
@@ -458,12 +463,24 @@ class PraticheServiceTests(SimpleTestCase):
     def test_assegna_pratica_ok(self, MockRepo):
         repo = MockRepo.return_value
 
-        pratiche_service.assegna_pratica(1, risorsa_umana_id=10, unita_organizzativa_id=20)
+        pratiche_service.assegna_pratica(
+            1, risorsa_umana_id=10, unita_organizzativa_id=20,
+            set_risorsa=True, set_unita=True,
+        )
 
         repo.update_pratica.assert_called_once()
         call_data = repo.update_pratica.call_args[0][1]
         self.assertEqual(call_data["risorsa_umana_id"], 10)
         self.assertEqual(call_data["unita_organizzativa_id"], 20)
+
+    # Scopo: il None esplicito de-assegna; la chiave assente non si tocca.
+    @patch(f"{_SVC}.PraticheRepository", autospec=True)
+    def test_assegna_pratica_de_assegna(self, MockRepo):
+        repo = MockRepo.return_value
+
+        pratiche_service.assegna_pratica(1, risorsa_umana_id=None, set_risorsa=True)
+
+        repo.update_pratica.assert_called_once_with(1, {"risorsa_umana_id": None})
 
     # Scopo: Verifica che senza dati di assegnazione non viene chiamato update.
     @patch(f"{_SVC}.PraticheRepository", autospec=True)

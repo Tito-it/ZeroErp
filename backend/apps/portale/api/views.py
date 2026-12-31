@@ -3,11 +3,10 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: Endpoint namespace `/api/v1/portale/*` — flussi auth portale
-#        (attivazione invito) + futuri endpoint MVP (me, billing-account,
-#        fatture, scadenze, ordini-ricevuti, pagamenti). Gli endpoint
+#        (attivazione invito). Il negozio sta in views_negozio.py. Gli endpoint
 #        pubblici (attivazione-validate + attivazione) non richiedono JWT:
 #        sono il building block `attivazione_veste_views` sulla porta
-#        PORTALE. Le rotte autenticate, quando ci saranno, stanno su PortaleAPIView.
+#        PORTALE. Le rotte autenticate stanno su PortaleAPIView.
 # ------------------------------------------------------------
 
 from __future__ import annotations

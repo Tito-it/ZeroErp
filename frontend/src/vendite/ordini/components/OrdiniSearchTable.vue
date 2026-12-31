@@ -8,10 +8,11 @@
 // riga. Righe dalla vista canonica `vw_ordini_lista`:
 // cliente=`ragione_sociale_completa`, id.fiscale=`id_fiscale_univoco_cf_piva`,
 // ba_codice, fatturazione_trigger, agente_denominazione, documento_origine_*.
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 
 import AccessoBloccatoPanel from '../../../core/components/AccessoBloccatoPanel.vue'
 import LookupSelect from '../../../core/components/LookupSelect.vue'
@@ -30,20 +31,24 @@ import ExportDialog from '../../../core/components/ExportDialog.vue'
 import VenditeNoteDrawer from '../../_shared/note/VenditeNoteDrawer.vue'
 import PdfDocumentiSorgenteDialog from '../../../documenti/components/PdfDocumentiSorgenteDialog.vue'
 import { SORGENTE_CODES } from '../../../documenti/constants'
-import { useInjectBlocked } from '../../../core/composables/useReadonlyMode'
+import { useInjectBlocked, useInjectReadonly } from '../../../core/composables/useReadonlyMode'
+import { useConfermaVendita, useRipartiConfermaMail } from '../../composables/useVenditaAzioni'
+import { AZIONE_RIGA_VENDITA, CANALI_ORIGINE } from '../../constants'
 import { useListaConfigurabilePage } from '../../../core/composables/useListaConfigurabilePage'
 import { useStoreFilterBindings } from '../../../core/composables/useStoreFilterBindings'
 import { useTabFreshness } from '../../../core/composables/useTabFreshness'
 import { MANAGE_ICONS, TAB_ENTITIES, TIPO_RUOLO } from '../../../core/constants'
 import { statoOrdineSeverity } from '../../../core/utils/severity'
+import { labelOrCode } from '../../../core/utils/i18nLabel'
 import { exportOrdini } from '../api/ordiniApi'
 import { useOrdiniStore } from '../stores/ordini'
 import { azionePdfLista, pdfArchiviato } from '../../../documenti/utils/azionePdfLista'
 
 const emit = defineEmits(['new', 'row-click'])
-const { t } = useI18n()
+const { t, te } = useI18n()
 const store = useOrdiniStore()
 const isBlocked = useInjectBlocked()
+const isReadonly = useInjectReadonly()
 
 const {
   searchText, onPage, onSort, applyFilters, paginatorProps, tablePage,
@@ -60,6 +65,8 @@ const {
 const { bindSelect, bindPeriodo } = useStoreFilterBindings(store, applyFilters)
 const { value: statoFilter, onChange: onStatoChange } = bindSelect('stato_codice_interno')
 const { value: utilityFilter, onChange: onUtilityChange } = bindSelect('utility_id')
+const { value: canaleFilter, onChange: onCanaleChange } = bindSelect('canale_origine')
+const canaleOptions = computed(() => CANALI_ORIGINE.map((value) => ({ value, label: t(`vendite.ordini.canale.${value}`) })))
 // Il periodo e' UN filtro con due estremi: un binding, un componente.
 const periodo = bindPeriodo()
 
@@ -101,6 +108,16 @@ function onNoteClick(row) {
   noteDrawerVisible.value = true
 }
 
+// Le azioni della vendita fuori dagli stati: cliente sospeso, mail del negozio (BB).
+const confermaVendita = useConfermaVendita({
+  codice: AZIONE_RIGA_VENDITA.CONFERMA_ORDINE,
+  messaggioKey: 'vendite.vendita.conferma_messaggio_ordine',
+  conferma: store.confermaVendita, dopo: () => store.fetchList(), readonly: () => isReadonly.value,
+})
+const ripartiMail = useRipartiConfermaMail({
+  riparti: store.ripartiConfermaMail, dopo: () => store.fetchList(),
+})
+
 // Scopo: costruisce le azioni contestuali di riga. Modifica = click riga.
 // Conferma/push vivono nel drawer (dove sono caricate le capability), non in
 // lista: la lista resta consultazione + gestione documenti generati + note.
@@ -114,6 +131,8 @@ function buildRowActions(data) {
       icon: MANAGE_ICONS.NOTE,
       command: () => onNoteClick(data),
     },
+    confermaVendita.azione(data),
+    ripartiMail.azione(data),
   ]
 }
 
@@ -157,6 +176,16 @@ onMounted(() => store.fetchList())
             apply-default
             @change="onUtilityChange"
           />
+          <Select
+            v-model="canaleFilter"
+            class="app-filter-w-sm"
+            :options="canaleOptions"
+            option-label="label"
+            option-value="value"
+            :placeholder="t('vendite.ordini.col_canale_origine')"
+            show-clear
+            @change="onCanaleChange"
+          />
           <FiltroPeriodo :periodo="periodo" />
         </FiltriLista>
         <PageActionsBar :actions="pageActions">
@@ -185,6 +214,12 @@ onMounted(() => store.fetchList())
         <!-- Stato: Tag severity (niente badge "scaduta": concetto offerta-specifico). -->
         <template #cell-stato="{ data }">
           <Tag :value="data.stato_descrizione" :severity="statoOrdineSeverity(data.stato_codice_interno)" />
+        </template>
+
+        <!-- Da dove nasce l'ordine: un ordine del negozio l'ha scritto il
+             cliente, non un operatore. Il codice e' dell'ENUM del DB. -->
+        <template #cell-canale_origine="{ data }">
+          {{ labelOrCode(t, te, `vendite.ordini.canale.${data.canale_origine}`, data.canale_origine) }}
         </template>
 
         <!-- Colonne lineage (Fase B): pratica cliccabile, fase, chip transito. -->
@@ -227,6 +262,7 @@ onMounted(() => store.fetchList())
       v-model:visible="pdfDialogVisible"
       :sorgente-code="SORGENTE_CODES.ORDINE_VENDITA"
       :sorgente-id="pdfDialogOrdine?.id ?? null"
+      :genera-se-vuota="!isReadonly"
       :emittente-fiscale-id="pdfDialogOrdine?.emittente_fiscale_id ?? null"
       :title="pdfDialogOrdine
         ? t('vendite.ordini.pdf.dialog_title', { numero: pdfDialogOrdine.numero })

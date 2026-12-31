@@ -467,7 +467,7 @@ const dettaglioVoce = (voce) => [
 
 /* Un evento non ha un'urgenza: un colore suo, lo stesso del punto della settimana. */
 .calendario-voce.evento {
-  --filo: var(--app-severity-success);
+  --filo: var(--app-evento-color);
 }
 
 .calendario-voce:hover {

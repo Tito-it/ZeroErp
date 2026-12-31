@@ -8,6 +8,7 @@ search:
 ## 📚 Tabelle (manuale)
 - [articoli](manual/articoli.md) — Anagrafica unica di articoli, servizi e oneri, comune a tutte le aziende. Ogni riga di documento, listino, commessa e movimento di magazzino punta a un articolo di questa tabella.
 - [articoli_componenti](manual/articoli_componenti.md) — La distinta base di vendita: ogni riga lega un articolo composito (il kit, `prodotto_id`) a un suo componente (`componente_id`), con un coefficiente di quantità e un periodo di validità da `valido_dal` a `valido_al`.
+- [articoli_immagini](manual/articoli_immagini.md) — `catalogo.articoli_immagini` contiene le **immagini di un articolo**: quante servono, in ordine, con una principale.
 - [articoli_uom_operativa](manual/articoli_uom_operativa.md) — Per ogni articolo elenca le unità di misura in cui lo si può vendere, comprare o movimentare, e per ognuna il fattore verso l'unità base dell'articolo. Così si lavora con le confezioni (la scatola da 50 pezzi, il cartone da 6 bottiglie) e le quantità restano confrontabili nell'unità base.
 - [note](manual/note.md) — La tabella madre delle note del catalogo, divisa in partizioni per `target_tipo`: non annota un bersaglio proprio, le note stanno nelle partizioni `note_articoli` e `note_articoli_componenti`, una per ciascuna tabella annotata.
 - [note_articoli](manual/note_articoli.md) — La partizione delle note di catalogo che annotano un articolo ([catalogo.articoli](/dbzero/catalogo/tabelle/articoli)).

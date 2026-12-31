@@ -6,7 +6,7 @@ Restituisce il **percorso suggerito** di una pratica = i `template_flussi` **att
 della **definizione workflow assegnata alla pratica** (`pratiche.definizione_id`, non il
 solo `tipo_prestazione`: con più edizioni dello stesso tipo la join per tipo duplicherebbe
 le righe), in ordine, ciascuno con lo stato di istanziazione. Alimenta
-la roadmap FE (`PraticaPercorso.vue`).
+la scheda «Lavoro» della pratica (`PraticaPercorso.vue`).
 
 ## Contesto
 
@@ -45,6 +45,8 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
         "stato_descrizione": "Completato",
         "esito": "POSITIVO",
         "esito_descrizione": "Positivo",
+        "risorsa_umana_display": "Rossi Mario",
+        "unita_organizzativa_descrizione": "Ufficio commerciale",
         "ripetibile_adesso": false,
         "completato": true,
         "percorribile": true,
@@ -74,6 +76,9 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
 - `stato_descrizione` / `esito_descrizione` — le descrizioni umane dello stato e
   dell'esito dell'ultima istanza (`config.stati_flussi_pratiche`,
   `config.esiti_flussi_pratiche`); `null` senza istanza.
+- `risorsa_umana_display` / `unita_organizzativa_descrizione` — l'operatore e il
+  reparto a cui è assegnata l'ultima istanza dello step; `null` se non assegnata o
+  senza istanza. Sono quelli **dello step**: il reparto della pratica non si eredita qui.
 - `template_azione_ui_key` — la chiave dell'azione UI del template (`pratiche.azioni_ui`);
   `template_attende_sorgente_tipo_id` — il tipo di documento sorgente che lo step attende
   (step guidato dalla proiezione); entrambi `null` se assenti.
@@ -97,7 +102,10 @@ Delega a `pratiche_service.get_percorso` → `PraticheRepository.get_percorso_pr
   - `PERCORRIBILE` — prerequisiti soddisfatti, eseguibile ora;
   - `FUTURO` — prerequisiti non ancora decisi (step a valle);
   - `RAMO_CHIUSO` — un prerequisito è stato DECISO (istanza COMPLETATO)
-    ma mai con l'esito richiesto: il bivio ha preso l'altra strada. Stato
+    ma mai con l'esito richiesto: il bivio ha preso l'altra strada. Dal 2026-12-30 lo è
+    anche lo step che dipende da uno chiuso (con «Solo servizi», `INVIO_COMMESSA` dopo
+    `CONFERMA_ORDINE`): prima restava `FUTURO` e non arrivava mai. Uno step chiuso con
+    un'istanza ancora aperta non chiude chi lo segue. Stato
     "attuale": un retry del predecessore (se ripetibile) può riaprirlo.
   La verità esito-aware resta nella fn DB `fn_check_prerequisiti_flusso`
   (riusata nella query, nessuna regola duplicata lato BE).
@@ -146,6 +154,7 @@ documento (es. scadenza flippata dal job notturno, non ricalcolata qui).
 - `pratiche.template_flussi` (i template attivi della definizione pinnata sulla pratica)
 - `pratiche.azioni_ui`, `config.esiti_flussi_pratiche` (display)
 - `pratiche.flussi` (istanze) + `config.stati_flussi_pratiche`
+- `anagrafiche.risorse_umane`, `anagrafiche.soggetti_ruoli`, `anagrafiche.soggetti`, `config.unita_organizzative` (assegnazione, display)
 - `pratiche.fn_check_ripetibilita_flusso` (D3 — `ripetibile_adesso`)
 - `pratiche.fn_check_chiusura_pratica` (D4 — `completato`/`percorribile`/`bloccante`)
 - `pratiche.fn_check_prerequisiti_flusso` (distinzione `RAMO_CHIUSO`/`FUTURO`)

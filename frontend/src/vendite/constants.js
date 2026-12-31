@@ -159,6 +159,17 @@ export const AZIONE_RIGA_SPOSTA = Object.freeze({
   RESO: Object.freeze({ su: 'SALI_RIGA_RESO', giu: 'SCENDI_RIGA_RESO' }),
 })
 
+// «Conferma la vendita» a un cliente sospeso, su ordine e bolla, e «fai
+// ripartire la conferma per mail» di un ordine del negozio (registro
+// `config.azioni_riga`, 32 … 34). Le usa `useVenditaAzioni`.
+export const AZIONE_RIGA_VENDITA = Object.freeze({
+  CONFERMA_ORDINE: 'CONFERMA_VENDITA_ORDINE',
+  CONFERMA_DDT: 'CONFERMA_VENDITA_DDT',
+  RIPARTI_MAIL: 'RIPARTI_CONFERMA_MAIL_ORDINE',
+})
+// Chi conferma la vendita: la stessa azione, su ordine e bolla.
+export const AZIONE_CONFERMA_VENDITA = 'emetti_ordine'
+
 // Codici azione di processo (`config.azioni_processo.permission_codename`).
 // Usati con `auth.isActionAllowed(...)` per gating UI lato FE.
 export const PRICING_ACTIONS = Object.freeze({
@@ -370,3 +381,8 @@ export const CAMPI_FORM_TESTATA_CONTRATTO = Object.freeze([
 // L'azione di processo che apre e chiude la correzione di una fattura numerata
 // (`config.azioni_processo`); la stessa che il BE dichiara in `post_permission`.
 export const AZIONE_CORREGGI_FATTURA = 'correggi_fattura_numerata'
+
+// Da dove arriva un ordine (ENUM `config.canale_origine`), nell'ordine del filtro.
+// Il canale dell'operatore e' la norma: a video non si segnala.
+export const CANALE_OPERATORE = 'ADMIN'
+export const CANALI_ORIGINE = Object.freeze([CANALE_OPERATORE, 'SHOP', 'PORTALE'])

@@ -29,6 +29,14 @@ from apps.catalogo.api.views import (
     ApiUnitaMisuraDisattiva,
     ApiUnitaMisuraList,
 )
+from apps.catalogo.api.views_articoli_contenuti import (
+    ApiArticoloImmagine,
+    ApiArticoloImmagineMiniatura,
+    ApiArticoloImmagini,
+    ApiArticoloImmaginiOrdine,
+    ApiArticoloTesti,
+    ApiArticoloTesto,
+)
 
 urlpatterns = [
     # Articoli
@@ -49,6 +57,13 @@ urlpatterns = [
     path("articoli/<uuid:articolo_id>/componenti/", ApiArticoloComponentiList.as_view(), name="catalogo-articolo-componenti-list"),
     path("articoli/<uuid:articolo_id>/note/<int:note_id>/", ApiArticoloNoteDetail.as_view(), name="catalogo-articolo-note-detail"),
     path("articoli/<uuid:articolo_id>/note/", ApiArticoloNoteList.as_view(), name="catalogo-articolo-note-list"),
+    # Immagini e testi: cio' che il negozio mostra nella scheda.
+    path("articoli/<uuid:articolo_id>/immagini/ordine/", ApiArticoloImmaginiOrdine.as_view(), name="catalogo-articolo-immagini-ordine"),
+    path("articoli/<uuid:articolo_id>/immagini/<int:immagine_id>/miniatura/", ApiArticoloImmagineMiniatura.as_view(), name="catalogo-articolo-immagine-miniatura"),
+    path("articoli/<uuid:articolo_id>/immagini/<int:immagine_id>/", ApiArticoloImmagine.as_view(), name="catalogo-articolo-immagine"),
+    path("articoli/<uuid:articolo_id>/immagini/", ApiArticoloImmagini.as_view(), name="catalogo-articolo-immagini"),
+    path("articoli/<uuid:articolo_id>/testi/<int:testo_id>/", ApiArticoloTesto.as_view(), name="catalogo-articolo-testo"),
+    path("articoli/<uuid:articolo_id>/testi/", ApiArticoloTesti.as_view(), name="catalogo-articolo-testi"),
     path("articoli/<uuid:articolo_id>/disattiva/", ApiArticoloDisattiva.as_view(), name="catalogo-articolo-disattiva"),
     path("articoli/<uuid:articolo_id>/riattiva/", ApiArticoloRiattiva.as_view(), name="catalogo-articolo-riattiva"),
     path("articoli/<uuid:articolo_id>/", ApiArticoloDetail.as_view(), name="catalogo-articolo-detail"),

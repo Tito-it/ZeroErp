@@ -1,0 +1,454 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: LA CONSEGNA ABITUALE E LE FORNITURE DEL CLIENTE
+#   Brief: brief-negozio-area-clienti §9 (R-11), §16.
+#
+#   shop.fn_indirizzi_consegna_candidati   in piu': l'indirizzo che l'anagrafica risolve
+#   shop.fn_consegna_abituale              dove un cliente si fa consegnare di solito
+#   shop.fn_carrello_aperto_blocca         il carrello nasce con la consegna abituale
+#   shop.fn_forniture_del_cliente          le forniture che una veste CLIENTE legge
+#   shop.fn_forniture                      la lettura del profilo
+#   shop.fn_consegna_abituale_scegli       il verbo
+#
+# ── I CANDIDATI ──────────────────────────────────────────────────
+#   L'elenco dava gli indirizzi del soggetto solo a chi non ne ha sul ruolo.
+#   La consegna che l'anagrafica risolve, pero', si cerca anche sul soggetto:
+#   chi ha la fatturazione sul ruolo e la consegna sul soggetto avrebbe una
+#   consegna abituale che la conferma rifiuta. L'indirizzo risolto entra
+#   sempre nell'elenco, e la colonna nuova «risolta» dice qual e'.
+#   La regola dello slot non si ricopia: si chiede a
+#   script.fn_resolve_indirizzo_slot, che per un indirizzo del soggetto non
+#   rende l'id della riga. La riga si riconosce dalla fotografia.
+#   RETURNS TABLE guadagna una colonna: DROP e CREATE. I lettori sono tutti
+#   funzioni di questo schema, e nominano le colonne.
+#
+# ── IL CARRELLO ──────────────────────────────────────────────────
+#   Nasce con la consegna abituale; quello gia' aperto non si tocca. Prima
+#   si cerca il carrello, e solo se manca si calcola la consegna.
+#
+# ── A NEGOZIO CHIUSO ─────────────────────────────────────────────
+#   La lettura rende ogni fornitura del perimetro; il verbo chiede il negozio
+#   aperto (Q-21): la consegna abituale vale per i soli ordini del negozio.
+#
+# La postura delle funzioni interne e' in 90_end/20261230-13.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-10-create-fn-negozio-consegna-abituale-mctit.yaml
+
+  - changeSet:
+      id: 20261230-10-create-fn-negozio-consegna-abituale
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: la consegna abituale di una fornitura (lettura, verbo, carrello che nasce gia' con la consegna) e le forniture del cliente. Brief: brief-negozio-area-clienti §9, R-11.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. I candidati: in piu', l'indirizzo che l'anagrafica risolve, e chi e'.
+              --    RETURNS TABLE guadagna una colonna: DROP e CREATE.
+              -- ------------------------------------------------------------
+              DROP FUNCTION IF EXISTS shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint);
+
+              CREATE FUNCTION shop.fn_indirizzi_consegna_candidati(
+                  p_soggetto_ruolo_id  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  p_soggetto_id        anagrafiche.soggetti.id%TYPE,
+                  p_istanza_utility_id anagrafiche.clienti.istanza_utility_id%TYPE)
+               RETURNS TABLE(
+                  origine            text,
+                  indirizzo_id       bigint,  -- id di due tabelle, secondo origine: anagrafiche.indirizzi (RUOLO), anagrafiche.indirizzi_soggetti (SOGGETTO)
+                  tipo_indirizzo_id  config.tipi_indirizzi.id%TYPE,
+                  indirizzo          text,
+                  snapshot           jsonb,
+                  risolta            boolean)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: gli indirizzi d'anagrafica fra cui un cliente sceglie la
+                  --   consegna. Quelli del suo ruolo (del ruolo, o della sua fornitura);
+                  --   se il ruolo non ne ha, quelli del soggetto. In ogni caso c'e'
+                  --   l'indirizzo che un ordine scritto a mano prenderebbe come consegna.
+                  WITH risolta AS MATERIALIZED (
+                      -- Lo slot di consegna dell'ordine, col suo ripiego: la regola sta
+                      -- in script.fn_resolve_indirizzo_slot, qui non si ricopia.
+                      SELECT s.snapshot, s.origine_indirizzo_id
+                        FROM config.tipi_indirizzi t
+                       CROSS JOIN LATERAL script.fn_resolve_indirizzo_slot(
+                                      'ORDINE_VENDITA', t.id, p_soggetto_ruolo_id, p_istanza_utility_id) s
+                       WHERE t.codice_interno = 'CON'
+                  ), del_ruolo AS (
+                      SELECT 'RUOLO'::text AS origine, i.id AS indirizzo_id, i.tipo_indirizzo_id, s.snapshot,
+                             EXISTS (SELECT 1 FROM risolta r WHERE r.origine_indirizzo_id = i.id) AS risolta
+                        FROM anagrafiche.indirizzi i
+                       CROSS JOIN LATERAL script.fn_snapshot_indirizzo(i.id) s
+                       WHERE i.soggetto_ruolo_id = p_soggetto_ruolo_id
+                         AND (i.istanza_utility_id IS NULL
+                              OR i.istanza_utility_id = p_istanza_utility_id)
+                  ), del_soggetto AS (
+                      -- Lo slot risolto sul soggetto non porta l'id della riga: la si
+                      -- riconosce dalla fotografia, che le due letture compongono con la
+                      -- stessa funzione sulla stessa riga.
+                      SELECT 'SOGGETTO'::text AS origine, i.id AS indirizzo_id, i.tipo_indirizzo_id, s.snapshot,
+                             EXISTS (SELECT 1 FROM risolta r
+                                      WHERE r.origine_indirizzo_id IS NULL
+                                        AND r.snapshot = s.snapshot) AS risolta
+                        FROM anagrafiche.indirizzi_soggetti i
+                       CROSS JOIN LATERAL script.fn_snapshot_indirizzo_soggetto(i.soggetto_id, i.tipo_indirizzo_id) s
+                       WHERE i.soggetto_id = p_soggetto_id
+                  )
+                  SELECT x.origine, x.indirizzo_id, x.tipo_indirizzo_id, x.snapshot ->> 'display', x.snapshot, x.risolta
+                    FROM (SELECT r.* FROM del_ruolo r
+                          UNION ALL
+                          SELECT d.* FROM del_soggetto d
+                           WHERE d.risolta
+                              OR NOT EXISTS (SELECT 1 FROM del_ruolo)) x
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_indirizzi_consegna_candidati(anagrafiche.clienti.soggetto_ruolo_id%TYPE, anagrafiche.soggetti.id%TYPE, anagrafiche.clienti.istanza_utility_id%TYPE) IS
+                  'Gli indirizzi d''anagrafica fra cui un cliente sceglie la consegna nel negozio: quelli del suo ruolo cliente (anagrafiche.indirizzi: del ruolo, o della sua fornitura), con origine RUOLO; se il ruolo non ne ha nessuno, quelli del suo soggetto (anagrafiche.indirizzi_soggetti), con origine SOGGETTO: e'' il caso di chi si e'' iscritto da se''. C''e'' sempre anche l''indirizzo che un ordine scritto a mano prenderebbe come consegna (script.fn_resolve_indirizzo_slot, ORDINE_VENDITA e CON, col suo ripiego), anche quando e'' del soggetto e il ruolo ha indirizzi suoi: risolta lo segna, ed e'' vero su una riga al piu'' per origine RUOLO; sul soggetto la riga si riconosce dalla fotografia, e due indirizzi del soggetto identici sono segnati tutti e due. La chiave e'' la coppia origine e indirizzo_id, perche'' sono id di due tabelle. Con lo snapshot canonico (script.fn_snapshot_indirizzo, script.fn_snapshot_indirizzo_soggetto) e il suo testo. Sede unica dell''elenco: la leggono shop.fn_indirizzi_consegna, shop.fn_carrello_consegna e shop.fn_consegna_abituale_scegli (E_SHOP_INDIRIZZO_NON_AMMESSO), shop.fn_consegna_abituale, il carrello e la conferma, che rilegge l''indirizzo scelto. Uno slot di consegna non configurato per l''ordine: E_CONFIG_MANCANTE. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              -- 2. La consegna abituale di un cliente
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_consegna_abituale(
+                  p_cliente_id anagrafiche.clienti.id%TYPE)
+               RETURNS TABLE(
+                  origine       text,
+                  indirizzo_id  bigint,  -- id di due tabelle, secondo origine: come shop.fn_indirizzi_consegna_candidati
+                  indirizzo     text,
+                  scelta        boolean)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: dove un cliente si fa consegnare di solito. L'indirizzo che ha
+                  --   scelto, se e' ancora fra quelli ammessi; altrimenti quello che
+                  --   l'anagrafica risolve. Una riga, o nessuna.
+                  SELECT c.origine, c.indirizzo_id, c.indirizzo, a.id IS NOT NULL
+                    FROM shop.fn_cliente_contesto(p_cliente_id) x
+                   CROSS JOIN LATERAL shop.fn_indirizzi_consegna_candidati(
+                                  x.soggetto_ruolo_id, x.soggetto_id, x.istanza_utility_id) c
+                    LEFT JOIN shop.consegne_abituali a
+                      ON a.cliente_id = x.cliente_id
+                     AND (   (c.origine = 'RUOLO'    AND a.indirizzo_id          = c.indirizzo_id)
+                          OR (c.origine = 'SOGGETTO' AND a.indirizzo_soggetto_id = c.indirizzo_id))
+                   WHERE a.id IS NOT NULL
+                      OR c.risolta
+                   ORDER BY (a.id IS NOT NULL) DESC, c.origine, c.indirizzo_id
+                   LIMIT 1
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_consegna_abituale(anagrafiche.clienti.id%TYPE) IS
+                  'La consegna abituale di un cliente nel negozio dell''area clienti: una riga, o nessuna se l''anagrafica non ha un indirizzo di consegna. E'' l''indirizzo che il cliente ha scelto (shop.consegne_abituali), e allora scelta e'' vero, purche'' sia ancora fra quelli ammessi (shop.fn_indirizzi_consegna_candidati); altrimenti quello che un ordine scritto a mano risolverebbe dall''anagrafica, e scelta e'' falso. Rende la coppia origine (RUOLO o SOGGETTO) e indirizzo_id, e il testo gia'' composto. La leggono shop.fn_carrello_aperto_blocca, per il carrello che nasce, e shop.fn_forniture_del_cliente. Non guarda chi chiede. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              -- 3. Il carrello nasce con la consegna abituale
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION shop.fn_carrello_aperto_blocca(
+                  p_cliente_id anagrafiche.clienti.id%TYPE,
+                  p_crea       boolean)
+               RETURNS shop.carrelli.id%TYPE
+               LANGUAGE plpgsql
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_id shop.carrelli.id%TYPE;
+              BEGIN
+                  -- Scopo: il carrello aperto del cliente, bloccato fino alla fine
+                  --   della transazione. Se non c'e' e p_crea, nasce, con la consegna
+                  --   abituale gia' scelta.
+                  SELECT k.id INTO v_id
+                    FROM shop.carrelli k
+                   WHERE k.cliente_id = p_cliente_id
+                     AND k.stato = 'APERTO'
+                     FOR UPDATE;
+
+                  IF v_id IS NOT NULL OR NOT coalesce(p_crea, false) THEN
+                      RETURN v_id;
+                  END IF;
+
+                  -- Due nascite insieme: l'indice unico ne lascia una, e la lettura
+                  -- qui sotto aspetta l'altra.
+                  WITH abituale AS MATERIALIZED (
+                      SELECT a.origine, a.indirizzo_id FROM shop.fn_consegna_abituale(p_cliente_id) a
+                  )
+                  INSERT INTO shop.carrelli (cliente_id, consegna_indirizzo_id, consegna_indirizzo_soggetto_id)
+                  SELECT p_cliente_id,
+                         (SELECT a.indirizzo_id FROM abituale a WHERE a.origine = 'RUOLO'),
+                         (SELECT a.indirizzo_id FROM abituale a WHERE a.origine = 'SOGGETTO')
+                  ON CONFLICT (cliente_id) WHERE stato = 'APERTO' DO NOTHING;
+
+                  SELECT k.id INTO v_id
+                    FROM shop.carrelli k
+                   WHERE k.cliente_id = p_cliente_id
+                     AND k.stato = 'APERTO'
+                     FOR UPDATE;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_aperto_blocca(anagrafiche.clienti.id%TYPE, boolean) IS
+                  'Il carrello aperto di un cliente, bloccato (FOR UPDATE) fino alla fine della transazione: e'' il primo passo di ogni verbo del carrello, cosi'' due gesti insieme sullo stesso carrello vanno in fila. Con p_crea il carrello che non c''e'' nasce, con la consegna abituale del cliente gia'' scelta (shop.fn_consegna_abituale; senza consegna se l''anagrafica non ne ha una): da li'' il cliente la cambia per quell''ordine con shop.fn_carrello_consegna. Un carrello che c''e'' gia'' non si tocca. Due nascite insieme ne lasciano uno solo (indice unico sul carrello aperto del cliente). Rende l''id, o NULL se non c''e'' e non si crea. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              -- 4. Le forniture della veste, con consegna abituale e fatturazione
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_forniture_del_cliente(
+                  p_chi        text,
+                  p_cliente_id anagrafiche.clienti.id%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  cliente_id              anagrafiche.clienti.id%TYPE,
+                  utility_id              anagrafiche.clienti.utility_id%TYPE,
+                  utility_descrizione     config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo     text,
+                  consegna_origine        text,
+                  consegna_indirizzo_id   bigint,  -- id di due tabelle, secondo consegna_origine
+                  consegna_indirizzo      text,
+                  consegna_scelta         boolean,
+                  consegna_modificabile   boolean,
+                  fatturazione_indirizzo  text)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(p_chi);
+                  v_perimetro bigint[];  -- gli id dei conti della veste: un elenco, non una colonna
+              BEGIN
+                  -- Scopo: le forniture che la veste CLIENTE della sessione legge (tutte,
+                  --   o la sola p_cliente_id), con la consegna abituale e la fatturazione.
+                  --   Senza una veste CLIENTE: zero righe.
+                  IF v_identita IS NULL
+                     OR script.fn_ruolo_applicativo_di_sessione(p_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
+                      RETURN;
+                  END IF;
+                  v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
+
+                  RETURN QUERY
+                  SELECT c.id, c.utility_id, u.descrizione,
+                         (SELECT r.snapshot ->> 'display'
+                            FROM script.fn_resolve_indirizzo_documento(
+                                     c.soggetto_ruolo_id, c.istanza_utility_id, 'FORNITURA') r),
+                         a.origine, a.indirizzo_id, a.indirizzo, coalesce(a.scelta, false),
+                         shop.fn_negozio_aperto(c.id),
+                         (SELECT s.snapshot ->> 'display'
+                            FROM config.tipi_indirizzi t
+                           CROSS JOIN LATERAL script.fn_resolve_indirizzo_slot(
+                                          'ORDINE_VENDITA', t.id, c.soggetto_ruolo_id, c.istanza_utility_id) s
+                           WHERE t.codice_interno = 'FATT')
+                    FROM anagrafiche.clienti c
+                    JOIN config.utilities u ON u.id = c.utility_id
+                    LEFT JOIN LATERAL shop.fn_consegna_abituale(c.id) a ON true
+                   WHERE script.fn_scope_ba_perimetro(v_perimetro, c.billing_account_id)
+                     AND (p_cliente_id IS NULL OR c.id = p_cliente_id)
+                   ORDER BY u.descrizione, c.id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_forniture_del_cliente(text, anagrafiche.clienti.id%TYPE) IS
+                  'Le forniture che la veste CLIENTE della sessione legge (tutte, o la sola p_cliente_id): i clienti dei conti del suo perimetro (script.fn_get_identita_ba_perimetro), anche quelli per cui il negozio e'' chiuso. Per ognuna: l''utility con la sua descrizione, l''indirizzo della fornitura, la consegna abituale (shop.fn_consegna_abituale: consegna_origine e consegna_indirizzo_id sono la chiave, consegna_indirizzo il testo, consegna_scelta dice se l''ha scelta il cliente o viene dall''anagrafica; vuota se l''anagrafica non ne ha una), consegna_modificabile (vero se il negozio e'' aperto per quel cliente, shop.fn_negozio_aperto: la consegna abituale vale per i soli ordini del negozio) e l''indirizzo di fatturazione, risolto come su un ordine (script.fn_resolve_indirizzo_slot, ORDINE_VENDITA e FATT). I testi sono gia'' composti. Ordine: utility, cliente. Senza una veste CLIENTE: zero righe. Sede unica per shop.fn_forniture e shop.fn_consegna_abituale_scegli. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              CREATE FUNCTION shop.fn_forniture()
+               RETURNS TABLE(
+                  cliente_id              anagrafiche.clienti.id%TYPE,
+                  utility_id              anagrafiche.clienti.utility_id%TYPE,
+                  utility_descrizione     config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo     text,
+                  consegna_origine        text,
+                  consegna_indirizzo_id   bigint,  -- id di due tabelle, secondo consegna_origine
+                  consegna_indirizzo      text,
+                  consegna_scelta         boolean,
+                  consegna_modificabile   boolean,
+                  fatturazione_indirizzo  text)
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  SELECT f.cliente_id, f.utility_id, f.utility_descrizione, f.fornitura_indirizzo,
+                         f.consegna_origine, f.consegna_indirizzo_id, f.consegna_indirizzo,
+                         f.consegna_scelta, f.consegna_modificabile, f.fatturazione_indirizzo
+                    FROM shop.fn_forniture_del_cliente('shop.fn_forniture') f
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_forniture() IS
+                  'Lettura dell''area clienti, «Le tue forniture»: le forniture della veste CLIENTE della sessione, nella forma di shop.fn_forniture_del_cliente: cliente_id, utility_id, utility_descrizione, fornitura_indirizzo, la consegna abituale (consegna_origine, consegna_indirizzo_id, consegna_indirizzo, consegna_scelta, consegna_modificabile) e fatturazione_indirizzo, che il cliente legge e non cambia. Non chiede il negozio aperto. Zero righe senza una veste CLIENTE. SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              -- 5. Il cliente sceglie la consegna abituale
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_consegna_abituale_scegli(
+                  p_cliente_id   anagrafiche.clienti.id%TYPE,
+                  p_origine      text,
+                  p_indirizzo_id bigint)  -- id di due tabelle, secondo p_origine
+               RETURNS TABLE(
+                  cliente_id              anagrafiche.clienti.id%TYPE,
+                  utility_id              anagrafiche.clienti.utility_id%TYPE,
+                  utility_descrizione     config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo     text,
+                  consegna_origine        text,
+                  consegna_indirizzo_id   bigint,  -- id di due tabelle, secondo consegna_origine
+                  consegna_indirizzo      text,
+                  consegna_scelta         boolean,
+                  consegna_modificabile   boolean,
+                  fatturazione_indirizzo  text)
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_consegna_abituale_scegli';
+                  v_cli record;
+              BEGIN
+                  -- Scopo: il cliente sceglie dove farsi consegnare di solito, fra gli
+                  --   indirizzi ammessi per lui.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, c_chi);
+
+                  IF NOT EXISTS (SELECT 1
+                                   FROM shop.fn_indirizzi_consegna_candidati(
+                                            v_cli.soggetto_ruolo_id, v_cli.soggetto_id,
+                                            v_cli.istanza_utility_id) c
+                                  WHERE c.origine = p_origine
+                                    AND c.indirizzo_id = p_indirizzo_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INDIRIZZO_NON_AMMESSO',
+                          jsonb_build_object('campo', 'indirizzo_id',
+                                             'cliente_id', p_cliente_id,
+                                             'origine', p_origine,
+                                             'indirizzo_id', p_indirizzo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  INSERT INTO shop.consegne_abituali (cliente_id, indirizzo_id, indirizzo_soggetto_id)
+                  VALUES (v_cli.cliente_id,
+                          CASE WHEN p_origine = 'RUOLO'    THEN p_indirizzo_id END,
+                          CASE WHEN p_origine = 'SOGGETTO' THEN p_indirizzo_id END)
+                  ON CONFLICT ON CONSTRAINT uq_consegne_abituali_cliente DO UPDATE
+                     SET indirizzo_id          = EXCLUDED.indirizzo_id,
+                         indirizzo_soggetto_id = EXCLUDED.indirizzo_soggetto_id;
+
+                  RETURN QUERY
+                  SELECT f.cliente_id, f.utility_id, f.utility_descrizione, f.fornitura_indirizzo,
+                         f.consegna_origine, f.consegna_indirizzo_id, f.consegna_indirizzo,
+                         f.consegna_scelta, f.consegna_modificabile, f.fatturazione_indirizzo
+                    FROM shop.fn_forniture_del_cliente(c_chi, v_cli.cliente_id) f;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_consegna_abituale_scegli(anagrafiche.clienti.id%TYPE, text, bigint) IS
+                  'Verbo dell''area clienti: il cliente sceglie la consegna abituale di una sua fornitura. La chiave e'' la coppia p_origine (RUOLO o SOGGETTO) e p_indirizzo_id, come la rende shop.fn_indirizzi_consegna. Scrive un riferimento all''indirizzo (shop.consegne_abituali), non un indirizzo: l''anagrafica non cambia, e gli ordini scritti da un operatore continuano a risolvere la consegna da li''. Vale dal prossimo carrello: quello gia'' aperto tiene la sua consegna. Rende la fornitura riletta, nella forma di shop.fn_forniture. Errori: E_CLIENTE_NON_TROVATO; E_SHOP_NEGOZIO_CHIUSO (la consegna abituale vale per i soli ordini del negozio, e a negozio chiuso non si cambia); E_SHOP_INDIRIZZO_NON_AMMESSO (non e'' fra gli indirizzi di shop.fn_indirizzi_consegna_candidati: di un altro, inesistente, o chiave vuota). SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint),
+                  shop.fn_consegna_abituale(bigint),
+                  shop.fn_forniture_del_cliente(text, bigint),
+                  shop.fn_forniture(),
+                  shop.fn_consegna_abituale_scegli(bigint, text, bigint)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_consegna_abituale_scegli(bigint, text, bigint);
+              DROP FUNCTION IF EXISTS shop.fn_forniture();
+              DROP FUNCTION IF EXISTS shop.fn_forniture_del_cliente(text, bigint);
+
+              CREATE OR REPLACE FUNCTION shop.fn_carrello_aperto_blocca(
+                  p_cliente_id anagrafiche.clienti.id%TYPE,
+                  p_crea       boolean)
+               RETURNS shop.carrelli.id%TYPE
+               LANGUAGE plpgsql
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_id shop.carrelli.id%TYPE;
+              BEGIN
+                  -- Scopo: il carrello aperto del cliente, bloccato fino alla fine
+                  --   della transazione. Se non c'e' e p_crea, nasce.
+                  IF p_crea THEN
+                      INSERT INTO shop.carrelli (cliente_id)
+                      VALUES (p_cliente_id)
+                      ON CONFLICT (cliente_id) WHERE stato = 'APERTO' DO NOTHING;
+                  END IF;
+
+                  SELECT k.id INTO v_id
+                    FROM shop.carrelli k
+                   WHERE k.cliente_id = p_cliente_id
+                     AND k.stato = 'APERTO'
+                     FOR UPDATE;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_aperto_blocca(anagrafiche.clienti.id%TYPE, boolean) IS
+                  'Il carrello aperto di un cliente, bloccato (FOR UPDATE) fino alla fine della transazione: e'' il primo passo di ogni verbo del carrello, cosi'' due gesti insieme sullo stesso carrello vanno in fila. Con p_crea il carrello che non c''e'' nasce; due nascite insieme ne lasciano uno solo (indice unico sul carrello aperto del cliente). Rende l''id, o NULL se non c''e'' e non si crea. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              DROP FUNCTION IF EXISTS shop.fn_consegna_abituale(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint);
+
+              CREATE FUNCTION shop.fn_indirizzi_consegna_candidati(
+                  p_soggetto_ruolo_id  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  p_soggetto_id        anagrafiche.soggetti.id%TYPE,
+                  p_istanza_utility_id anagrafiche.clienti.istanza_utility_id%TYPE)
+               RETURNS TABLE(
+                  origine            text,
+                  indirizzo_id       bigint,  -- id di due tabelle, secondo origine: anagrafiche.indirizzi (RUOLO), anagrafiche.indirizzi_soggetti (SOGGETTO)
+                  tipo_indirizzo_id  config.tipi_indirizzi.id%TYPE,
+                  indirizzo          text,
+                  snapshot           jsonb)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: gli indirizzi d'anagrafica fra cui un cliente sceglie la
+                  --   consegna. Quelli del suo ruolo (del ruolo, o della sua fornitura);
+                  --   se il ruolo non ne ha, quelli del soggetto.
+                  WITH del_ruolo AS (
+                      SELECT 'RUOLO'::text AS origine, i.id AS indirizzo_id, i.tipo_indirizzo_id, s.snapshot
+                        FROM anagrafiche.indirizzi i
+                       CROSS JOIN LATERAL script.fn_snapshot_indirizzo(i.id) s
+                       WHERE i.soggetto_ruolo_id = p_soggetto_ruolo_id
+                         AND (i.istanza_utility_id IS NULL
+                              OR i.istanza_utility_id = p_istanza_utility_id)
+                  ), del_soggetto AS (
+                      SELECT 'SOGGETTO'::text AS origine, i.id AS indirizzo_id, i.tipo_indirizzo_id, s.snapshot
+                        FROM anagrafiche.indirizzi_soggetti i
+                       CROSS JOIN LATERAL script.fn_snapshot_indirizzo_soggetto(i.soggetto_id, i.tipo_indirizzo_id) s
+                       WHERE i.soggetto_id = p_soggetto_id
+                         AND NOT EXISTS (SELECT 1 FROM del_ruolo)
+                  )
+                  SELECT x.origine, x.indirizzo_id, x.tipo_indirizzo_id, x.snapshot ->> 'display', x.snapshot
+                    FROM (SELECT * FROM del_ruolo UNION ALL SELECT * FROM del_soggetto) x
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_indirizzi_consegna_candidati(anagrafiche.clienti.soggetto_ruolo_id%TYPE, anagrafiche.soggetti.id%TYPE, anagrafiche.clienti.istanza_utility_id%TYPE) IS
+                  'Gli indirizzi d''anagrafica fra cui un cliente sceglie la consegna di un ordine del negozio: quelli del suo ruolo cliente (anagrafiche.indirizzi: del ruolo, o della sua fornitura), con origine RUOLO; se il ruolo non ne ha nessuno, quelli del suo soggetto (anagrafiche.indirizzi_soggetti), con origine SOGGETTO: e'' il caso di chi si e'' iscritto da se''. La chiave e'' la coppia origine e indirizzo_id, perche'' sono id di due tabelle. Con lo snapshot canonico (script.fn_snapshot_indirizzo, script.fn_snapshot_indirizzo_soggetto) e il suo testo. Sede unica dell''elenco: la leggono shop.fn_indirizzi_consegna, shop.fn_carrello_consegna (E_SHOP_INDIRIZZO_NON_AMMESSO) e la conferma, che rilegge l''indirizzo scelto. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint) FROM PUBLIC;
+
+              -- Torna riservata com'era: i privilegi di default dello schema la ridanno all'applicazione.
+              DO $riserva$
+              BEGIN
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint) FROM zeroerp_app;
+                  END IF;
+              END
+              $riserva$;

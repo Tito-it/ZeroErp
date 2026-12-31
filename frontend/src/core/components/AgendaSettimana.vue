@@ -134,7 +134,8 @@ const mese = computed(() => displayGiornoEsteso(store.giorni[3], lingua.value, {
   color: var(--app-text-color);
 }
 
-/* Il punto non occupa spazio: con o senza eventi i giorni restano allineati. */
+/* Il punto non occupa spazio: con o senza eventi i giorni restano allineati.
+   Sta fuori dal cerchio del giorno di oggi, staccato: per questo e' negativo. */
 .agenda-settimana-giorno strong.con-evento {
   position: relative;
 }
@@ -142,12 +143,12 @@ const mese = computed(() => displayGiornoEsteso(store.giorni[3], lingua.value, {
 .agenda-settimana-giorno strong.con-evento::after {
   content: '';
   position: absolute;
-  top: 0;
-  right: 0;
+  top: -0.2rem;
+  right: -0.2rem;
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 50%;
-  background: var(--app-severity-success);
+  background: var(--app-evento-color);
 }
 
 .agenda-settimana-giorno.oggi strong {

@@ -32,7 +32,7 @@ import { useAzioniEstese } from '../../core/composables/useAzioniEstese'
 import { PUNTI_ESTENSIONE } from '../../core/estensioni'
 import { useStoreFilterBindings } from '../../core/composables/useStoreFilterBindings'
 
-const emit = defineEmits(['new', 'row-click', 'manage-uom', 'manage-bom', 'manage-note'])
+const emit = defineEmits(['new', 'row-click', 'manage-uom', 'manage-bom', 'manage-note', 'manage-contenuti'])
 
 // Le azioni di riga che altri domini contribuiscono all'articolo (oggi: i lotti
 // di magazzino), col drawer che aprono (core/estensioni.js).
@@ -115,6 +115,12 @@ function buildRowActions(data) {
       label: t('catalogo.gestisci_note'),
       icon: MANAGE_ICONS.NOTE,
       command: () => emit('manage-note', data),
+    },
+    {
+      key: 'manage-contenuti',
+      label: t('catalogo.contenuti.gestisci'),
+      icon: MANAGE_ICONS.IMMAGINI_E_TESTI,
+      command: () => emit('manage-contenuti', data),
     },
     ...azioniEstese(data),
   ]

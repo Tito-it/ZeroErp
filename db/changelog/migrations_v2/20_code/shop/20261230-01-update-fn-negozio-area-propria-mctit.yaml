@@ -1,0 +1,370 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL NEGOZIO RISPONDE ALLA SUA AREA, NON A QUELLA DELLE VENDITE
+#   Brief: brief-negozio-area-clienti §9 (R-7), §14.6.
+#
+#   shop.fn_guard_scrittura_negozio    il livello TUTTO si chiede sull'area shop
+#   shop.fn_richiesta_prezzo_rispondi, fn_richiesta_prezzo_rifiuta,
+#   shop.fn_avviso_prezzo_riparti      l'azione rispondi_prezzo_negozio, dell'area shop
+#
+# Chi cura il negozio e chi emette ordini sono persone diverse. L'azione delle
+# vendite (prezzo_override_manuale) ha il tetto sull'area vendite: chi ha il
+# solo negozio vedrebbe le richieste senza poter rispondere.
+# L'area e l'azione nascono dai CSV (80_data/sql/config: aree_funzionali,
+# azioni_processo). Chi aveva i permessi li tiene: 80_data/20261230-07.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-01-update-fn-negozio-area-propria-mctit.yaml
+
+  - changeSet:
+      id: 20261230-01-update-fn-negozio-area-propria
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: la scrittura e le richieste di prezzo chiedono l'area shop e la sua azione. Brief: brief-negozio-area-clienti §9, R-7.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION shop.fn_guard_scrittura_negozio(
+                  p_chi text)
+               RETURNS integer
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente integer := script.fn_utente_di_sessione(p_chi);
+              BEGIN
+                  -- Scopo: chi scrive la vetrina del negozio ha il livello di
+                  --   scrittura sull'area del negozio. Rende l'utente.
+                  PERFORM script.fn_guard_livello_area(v_utente, 'shop', 'TUTTO'::config.livello_accesso);
+                  RETURN v_utente;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_guard_scrittura_negozio(text) IS
+                  'Guard di prima riga dei verbi con cui un operatore scrive il negozio (articoli in vendita, categorie, ripartenza della conferma per mail): il livello di scrittura (TUTTO) sull''area funzionale del negozio (shop), con script.fn_guard_livello_area; altrimenti E_PERMESSO_NEGATO. Rende l''utente della sessione. Sede unica dell''area a cui il negozio risponde. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_richiesta_prezzo_rispondi(
+                  p_riga_id     shop.carrelli_righe.id%TYPE,
+                  p_prezzo      shop.carrelli_righe.risposta_prezzo%TYPE,
+                  p_valido_fino shop.carrelli_righe.risposta_valida_fino%TYPE)
+               RETURNS shop.carrelli_righe.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_rispondi';
+                  v_utente integer := script.fn_utente_di_sessione(c_chi);
+              BEGIN
+                  -- Scopo: l'operatore da' il prezzo chiesto dal cliente, per la
+                  --   quantita' e l'unita' della riga, con la sua scadenza.
+                  PERFORM script.fn_guard_azione(v_utente, 'rispondi_prezzo_negozio');
+                  PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_richiesta_prezzo_decidibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  IF p_prezzo IS NULL OR p_prezzo <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PREZZO_RISPOSTA_NON_VALIDO',
+                          jsonb_build_object('campo', 'prezzo', 'prezzo', p_prezzo),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_valido_fino IS NULL OR p_valido_fino < script.fn_data_operativa() THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_SCADENZA_NON_VALIDA',
+                          jsonb_build_object('campo', 'valido_fino', 'valido_fino', p_valido_fino),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET risposta_prezzo          = p_prezzo,
+                         risposta_valida_fino     = p_valido_fino,
+                         risposta_at              = clock_timestamp(),
+                         risposta_da_auth_user_id = v_utente,
+                         avviso_stato             = 'DA_FARE',
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN p_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rispondi(shop.carrelli_righe.id%TYPE, shop.carrelli_righe.risposta_prezzo%TYPE, shop.carrelli_righe.risposta_valida_fino%TYPE) IS
+                  'Verbo dell''operatore sul negozio: risponde a una richiesta di prezzo. p_prezzo e'' il prezzo senza IVA di una unita'' della riga, per la quantita'' e l''unita'' che la riga ha, che sono ferme; p_valido_fino e'' l''ultimo giorno in cui vale. La riga passa a RISPOSTA, col suo autore, e l''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione rispondi_prezzo_negozio (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_PREZZO_RISPOSTA_NON_VALIDO (vuoto o non maggiore di zero); E_SHOP_SCADENZA_NON_VALIDA (vuota o gia'' passata alla data operativa). SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_richiesta_prezzo_rifiuta(
+                  p_riga_id shop.carrelli_righe.id%TYPE,
+                  p_motivo  shop.carrelli_righe.rifiuto_motivo%TYPE)
+               RETURNS shop.carrelli_righe.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_rifiuta';
+                  v_utente integer := script.fn_utente_di_sessione(c_chi);
+              BEGIN
+                  -- Scopo: l'operatore rifiuta una richiesta di prezzo, col motivo che
+                  --   il cliente leggera'.
+                  PERFORM script.fn_guard_azione(v_utente, 'rispondi_prezzo_negozio');
+                  PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_richiesta_prezzo_decidibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  IF nullif(btrim(p_motivo), '') IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object('campo', 'motivo'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET rifiuto_motivo           = btrim(p_motivo),
+                         rifiuto_at               = clock_timestamp(),
+                         risposta_da_auth_user_id = v_utente,
+                         avviso_stato             = 'DA_FARE',
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN p_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rifiuta(shop.carrelli_righe.id%TYPE, shop.carrelli_righe.rifiuto_motivo%TYPE) IS
+                  'Verbo dell''operatore sul negozio: rifiuta una richiesta di prezzo. Il motivo e'' obbligatorio, e il cliente lo legge sulla riga, che passa a RIFIUTATA e si puo'' solo togliere. L''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione rispondi_prezzo_negozio (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_MOTIVO_OBBLIGATORIO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_avviso_prezzo_riparti(
+                  p_riga_id shop.carrelli_righe.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_avviso_prezzo_riparti';
+              BEGIN
+                  -- Scopo: l'operatore fa ripartire l'avviso al cliente di una risposta o
+                  --   di un rifiuto al prezzo, rimasto fallito.
+                  PERFORM script.fn_guard_azione(script.fn_utente_di_sessione(c_chi), 'rispondi_prezzo_negozio');
+
+                  PERFORM 1 FROM shop.carrelli_righe r WHERE r.id = p_riga_id FOR UPDATE;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_avviso_prezzo_ripartibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  UPDATE shop.carrelli_righe
+                     SET avviso_stato = 'DA_FARE',
+                         avviso_email_id = NULL,
+                         avviso_tentativi = 0,
+                         avviso_ultimo_errore = NULL
+                   WHERE id = p_riga_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_avviso_prezzo_riparti(shop.carrelli_righe.id%TYPE) IS
+                  'Verbo dell''operatore: fa ripartire l''avviso per mail con cui il cliente sa che la sua richiesta di prezzo ha una risposta o un rifiuto, rimasto fallito per il processo o per la posta. L''avviso torna DA_FARE, i tentativi a zero, l''errore e la bozza si staccano. Permesso: l''azione rispondi_prezzo_negozio, la stessa di chi risponde. Che cosa lo ferma lo dice shop.fn_check_avviso_prezzo_ripartibile, di cui solleva il primo motivo: E_SHOP_RIGA_NON_TROVATA, E_SHOP_AVVISO_NON_FALLITO. SECURITY DEFINER: shop.carrelli_righe si scrive solo dai verbi.';
+
+              COMMENT ON FUNCTION shop.fn_check_richiesta_prezzo_decidibile(shop.carrelli_righe.id%TYPE) IS
+                  'L''operatore di sessione puo'' rispondere a questa richiesta di prezzo, o rifiutarla? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga (codice, reason, reason_key, dettaglio, valori). RIGA_NON_TROVATA (E_SHOP_RIGA_NON_TROVATA): la riga non c''e'', il suo carrello non e'' piu'' aperto, o il cliente e'' di un''azienda fuori dal perimetro dell''operatore; i tre casi rispondono uguale. NON_IN_ATTESA (E_SHOP_RICHIESTA_NON_APERTA): la riga non aspetta una risposta, perche'' l''ha gia'' avuta, o perche'' il listino ora da'' un prezzo e la richiesta e'' superata; lo stato e'' quello di shop.fn_carrello_righe_calcolate. La chiamano i due verbi shop.fn_richiesta_prezzo_rispondi e shop.fn_richiesta_prezzo_rifiuta, che ne sollevano il primo motivo, e la vista shop.vw_richieste_prezzo_azioni: il pulsante spento e l''errore dicono la stessa frase. Il permesso (rispondi_prezzo_negozio) non e'' un motivo: chi non lo ha non vede il gesto. SECURITY DEFINER: legge il contesto del cliente e lo stato calcolato, che l''applicazione non raggiunge da sola.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION shop.fn_guard_scrittura_negozio(
+                  p_chi text)
+               RETURNS integer
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente integer := script.fn_utente_di_sessione(p_chi);
+              BEGIN
+                  -- Scopo: chi scrive la vetrina del negozio ha il livello di
+                  --   scrittura sull'area delle vendite. Rende l'utente.
+                  PERFORM script.fn_guard_livello_area(v_utente, 'vendite', 'TUTTO'::config.livello_accesso);
+                  RETURN v_utente;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_guard_scrittura_negozio(text) IS
+                  'Guard di prima riga dei verbi con cui un operatore scrive il negozio (articoli in vendita, categorie, ripartenza della conferma per mail): il livello di scrittura (TUTTO) sull''area funzionale vendite, con script.fn_guard_livello_area; altrimenti E_PERMESSO_NEGATO. Rende l''utente della sessione. Sede unica dell''area a cui il negozio risponde. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_richiesta_prezzo_rispondi(
+                  p_riga_id     shop.carrelli_righe.id%TYPE,
+                  p_prezzo      shop.carrelli_righe.risposta_prezzo%TYPE,
+                  p_valido_fino shop.carrelli_righe.risposta_valida_fino%TYPE)
+               RETURNS shop.carrelli_righe.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_rispondi';
+                  v_utente integer := script.fn_utente_di_sessione(c_chi);
+              BEGIN
+                  -- Scopo: l'operatore da' il prezzo chiesto dal cliente, per la
+                  --   quantita' e l'unita' della riga, con la sua scadenza.
+                  PERFORM script.fn_guard_azione(v_utente, 'prezzo_override_manuale');
+                  PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_richiesta_prezzo_decidibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  IF p_prezzo IS NULL OR p_prezzo <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PREZZO_RISPOSTA_NON_VALIDO',
+                          jsonb_build_object('campo', 'prezzo', 'prezzo', p_prezzo),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_valido_fino IS NULL OR p_valido_fino < script.fn_data_operativa() THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_SCADENZA_NON_VALIDA',
+                          jsonb_build_object('campo', 'valido_fino', 'valido_fino', p_valido_fino),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET risposta_prezzo          = p_prezzo,
+                         risposta_valida_fino     = p_valido_fino,
+                         risposta_at              = clock_timestamp(),
+                         risposta_da_auth_user_id = v_utente,
+                         avviso_stato             = 'DA_FARE',
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN p_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rispondi(shop.carrelli_righe.id%TYPE, shop.carrelli_righe.risposta_prezzo%TYPE, shop.carrelli_righe.risposta_valida_fino%TYPE) IS
+                  'Verbo dell''operatore sul negozio: risponde a una richiesta di prezzo. p_prezzo e'' il prezzo senza IVA di una unita'' della riga, per la quantita'' e l''unita'' che la riga ha, che sono ferme; p_valido_fino e'' l''ultimo giorno in cui vale. La riga passa a RISPOSTA, col suo autore, e l''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione prezzo_override_manuale (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_PREZZO_RISPOSTA_NON_VALIDO (vuoto o non maggiore di zero); E_SHOP_SCADENZA_NON_VALIDA (vuota o gia'' passata alla data operativa). SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_richiesta_prezzo_rifiuta(
+                  p_riga_id shop.carrelli_righe.id%TYPE,
+                  p_motivo  shop.carrelli_righe.rifiuto_motivo%TYPE)
+               RETURNS shop.carrelli_righe.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_rifiuta';
+                  v_utente integer := script.fn_utente_di_sessione(c_chi);
+              BEGIN
+                  -- Scopo: l'operatore rifiuta una richiesta di prezzo, col motivo che
+                  --   il cliente leggera'.
+                  PERFORM script.fn_guard_azione(v_utente, 'prezzo_override_manuale');
+                  PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_richiesta_prezzo_decidibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  IF nullif(btrim(p_motivo), '') IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object('campo', 'motivo'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET rifiuto_motivo           = btrim(p_motivo),
+                         rifiuto_at               = clock_timestamp(),
+                         risposta_da_auth_user_id = v_utente,
+                         avviso_stato             = 'DA_FARE',
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN p_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rifiuta(shop.carrelli_righe.id%TYPE, shop.carrelli_righe.rifiuto_motivo%TYPE) IS
+                  'Verbo dell''operatore sul negozio: rifiuta una richiesta di prezzo. Il motivo e'' obbligatorio, e il cliente lo legge sulla riga, che passa a RIFIUTATA e si puo'' solo togliere. L''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione prezzo_override_manuale (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_MOTIVO_OBBLIGATORIO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_avviso_prezzo_riparti(
+                  p_riga_id shop.carrelli_righe.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_avviso_prezzo_riparti';
+              BEGIN
+                  -- Scopo: l'operatore fa ripartire l'avviso al cliente di una risposta o
+                  --   di un rifiuto al prezzo, rimasto fallito.
+                  PERFORM script.fn_guard_azione(script.fn_utente_di_sessione(c_chi), 'prezzo_override_manuale');
+
+                  PERFORM 1 FROM shop.carrelli_righe r WHERE r.id = p_riga_id FOR UPDATE;
+
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_avviso_prezzo_ripartibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  UPDATE shop.carrelli_righe
+                     SET avviso_stato = 'DA_FARE',
+                         avviso_email_id = NULL,
+                         avviso_tentativi = 0,
+                         avviso_ultimo_errore = NULL
+                   WHERE id = p_riga_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_avviso_prezzo_riparti(shop.carrelli_righe.id%TYPE) IS
+                  'Verbo dell''operatore: fa ripartire l''avviso per mail con cui il cliente sa che la sua richiesta di prezzo ha una risposta o un rifiuto, rimasto fallito per il processo o per la posta. L''avviso torna DA_FARE, i tentativi a zero, l''errore e la bozza si staccano. Permesso: l''azione prezzo_override_manuale, la stessa di chi risponde. Che cosa lo ferma lo dice shop.fn_check_avviso_prezzo_ripartibile, di cui solleva il primo motivo: E_SHOP_RIGA_NON_TROVATA, E_SHOP_AVVISO_NON_FALLITO. SECURITY DEFINER: shop.carrelli_righe si scrive solo dai verbi.';
+
+              COMMENT ON FUNCTION shop.fn_check_richiesta_prezzo_decidibile(shop.carrelli_righe.id%TYPE) IS
+                  'L''operatore di sessione puo'' rispondere a questa richiesta di prezzo, o rifiutarla? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga (codice, reason, reason_key, dettaglio, valori). RIGA_NON_TROVATA (E_SHOP_RIGA_NON_TROVATA): la riga non c''e'', il suo carrello non e'' piu'' aperto, o il cliente e'' di un''azienda fuori dal perimetro dell''operatore; i tre casi rispondono uguale. NON_IN_ATTESA (E_SHOP_RICHIESTA_NON_APERTA): la riga non aspetta una risposta, perche'' l''ha gia'' avuta, o perche'' il listino ora da'' un prezzo e la richiesta e'' superata; lo stato e'' quello di shop.fn_carrello_righe_calcolate. La chiamano i due verbi shop.fn_richiesta_prezzo_rispondi e shop.fn_richiesta_prezzo_rifiuta, che ne sollevano il primo motivo, e la vista shop.vw_richieste_prezzo_azioni: il pulsante spento e l''errore dicono la stessa frase. Il permesso (prezzo_override_manuale) non e'' un motivo: chi non lo ha non vede il gesto. SECURITY DEFINER: legge il contesto del cliente e lo stato calcolato, che l''applicazione non raggiunge da sola.';

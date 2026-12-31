@@ -1,0 +1,344 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: IL CARRELLO, LETTO
+#   Brief: brief-negozio-area-clienti §4.1, §4.5.
+#
+#   shop.fn_carrello_righe_calcolate      le righe con stato, prezzo e importo
+#   shop.fn_check_carrello_confermabile   i motivi che fermano la conferma
+#   shop.fn_carrello_componi              il carrello nella forma che esce
+#   shop.fn_carrello                      la lettura del cliente
+#
+# Stato, prezzo e importo di una riga hanno una sede sola
+# (fn_carrello_righe_calcolate): la leggono il carrello a video e la
+# conferma, che scrive sull'ordine le stesse cifre.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-24-create-fn-negozio-carrello-lettura-mctit.yaml
+
+  - changeSet:
+      id: 20261229-24-create-fn-negozio-carrello-lettura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: le righe del carrello con stato, prezzo e importo; i motivi che fermano la conferma; il carrello nella forma che esce.
+        Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_righe_calcolate(
+                  p_carrello_id                 shop.carrelli.id%TYPE,
+                  p_billing_account_id          anagrafiche.billing_account.id%TYPE,
+                  p_utility_id                  config.utilities.id%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  p_emittente_fiscale_id        anagrafiche.emittenti_fiscali.id%TYPE,
+                  p_soggetto_id                 anagrafiche.soggetti.id%TYPE,
+                  p_data                        date)
+               RETURNS TABLE(
+                  riga_id               shop.carrelli_righe.id%TYPE,
+                  articolo_id           shop.carrelli_righe.articolo_id%TYPE,
+                  uom_id                shop.carrelli_righe.uom_id%TYPE,
+                  quantita              shop.carrelli_righe.quantita%TYPE,
+                  stato                 text,
+                  motivo_key            text,
+                  imponibile            numeric,
+                  aliquota              numeric,
+                  prezzo_con_iva        numeric,
+                  ordinabile            boolean,
+                  omaggio               boolean,
+                  richiedibile          boolean,
+                  modificabile          boolean,
+                  e_kit                 boolean,
+                  fattore               numeric,
+                  quantita_base         numeric,
+                  prezzo_base           numeric,
+                  importo_pieno         numeric,
+                  iva_id                vendite.ordini_righe.iva_id%TYPE,
+                  origine_prezzo        vendite.ordini_righe.origine_prezzo%TYPE,
+                  listino_versione_id   vendite.ordini_righe.listino_versione_id%TYPE,
+                  listino_riga_id       vendite.ordini_righe.listino_riga_id%TYPE,
+                  resolver_context      jsonb,
+                  prezzo_chiesto_at     shop.carrelli_righe.prezzo_chiesto_at%TYPE,
+                  risposta_valida_fino  shop.carrelli_righe.risposta_valida_fino%TYPE,
+                  rifiuto_motivo        shop.carrelli_righe.rifiuto_motivo%TYPE)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: le righe di un carrello come stanno alla data: lo stato, il
+                  --   prezzo che vale, l'importo. Lo stato e' il primo che si verifica.
+                  SELECT r.id, r.articolo_id, r.uom_id, r.quantita,
+                         s.stato,
+                         CASE WHEN s.stato IN ('NON_VENDIBILE', 'RISPOSTA') THEN NULL ELSE p.motivo_key END,
+                         e.imponibile,
+                         e.aliquota,
+                         round(e.imponibile * (1 + e.aliquota / 100), 2),
+                         s.stato IN ('PRONTA', 'RISPOSTA'),
+                         s.stato = 'PRONTA' AND p.omaggio,
+                         s.stato IN ('SENZA_PREZZO', 'SCADUTA') AND coalesce(p.richiedibile, false),
+                         s.stato IN ('PRONTA', 'NON_ORDINABILE', 'SENZA_PREZZO'),
+                         coalesce(p.e_kit, a.is_composito),
+                         u.fattore,
+                         b.quantita_base,
+                         b.prezzo_base,
+                         script.fn_imponibile_riga(b.quantita_base, b.prezzo_base, 0::numeric),
+                         p.iva_id,
+                         CASE WHEN s.stato = 'RISPOSTA' THEN 'MANUALE' ELSE p.origine_prezzo END,
+                         CASE WHEN s.stato = 'PRONTA' THEN p.listino_versione_id END,
+                         CASE WHEN s.stato = 'PRONTA' THEN p.listino_riga_id END,
+                         CASE WHEN s.stato = 'PRONTA' THEN p.resolver_context END,
+                         r.prezzo_chiesto_at, r.risposta_valida_fino, r.rifiuto_motivo
+                    FROM shop.carrelli_righe r
+                    JOIN catalogo.articoli a ON a.id = r.articolo_id
+                    -- L'articolo si vede ancora?
+                    LEFT JOIN LATERAL shop.fn_articoli_in_vista(
+                                  p_emittente_soggetto_ruolo_id, p_utility_id, r.articolo_id) v ON true
+                    -- L'unita' della riga e' ancora una sua unita' di vendita?
+                    LEFT JOIN LATERAL (SELECT uv.fattore
+                                         FROM shop.fn_unita_vendita(r.articolo_id, p_data) uv
+                                        WHERE uv.uom_id = r.uom_id) u ON true
+                    LEFT JOIN LATERAL shop.fn_prezzo(
+                                  r.articolo_id, r.uom_id,
+                                  p_billing_account_id, p_utility_id,
+                                  p_emittente_soggetto_ruolo_id, p_emittente_fiscale_id,
+                                  p_soggetto_id, v.omaggio, p_data) p
+                           ON v.articolo_id IS NOT NULL AND u.fattore IS NOT NULL
+                   CROSS JOIN LATERAL (
+                          SELECT CASE
+                                     WHEN v.articolo_id IS NULL OR u.fattore IS NULL THEN 'NON_VENDIBILE'
+                                     WHEN p.ordinabile                               THEN 'PRONTA'
+                                     WHEN p.motivo_key IN ('zero_non_omaggio', 'iva_assente')
+                                                                                     THEN 'NON_ORDINABILE'
+                                     WHEN r.rifiuto_at IS NOT NULL                   THEN 'RIFIUTATA'
+                                     WHEN r.risposta_valida_fino >= p_data           THEN 'RISPOSTA'
+                                     WHEN r.risposta_at IS NOT NULL                  THEN 'SCADUTA'
+                                     WHEN r.prezzo_chiesto_at IS NOT NULL            THEN 'IN_ATTESA'
+                                     ELSE 'SENZA_PREZZO'
+                                 END AS stato) s
+                   -- Il prezzo che vale: la risposta dell'operatore, o il risolutore.
+                   CROSS JOIN LATERAL (
+                          SELECT CASE WHEN s.stato = 'RISPOSTA' THEN r.risposta_prezzo ELSE p.imponibile END AS imponibile,
+                                 CASE WHEN s.stato = 'RISPOSTA' THEN p.iva_aliquota    ELSE p.aliquota   END AS aliquota) e
+                   -- Come li porta la riga d'ordine: quantita' e prezzo nell'unita' base.
+                   CROSS JOIN LATERAL (
+                          SELECT round(r.quantita * u.fattore, 6)   AS quantita_base,
+                                 round(e.imponibile / u.fattore, 6) AS prezzo_base) b
+                   WHERE r.carrello_id = p_carrello_id
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_righe_calcolate(shop.carrelli.id%TYPE, anagrafiche.billing_account.id%TYPE, config.utilities.id%TYPE, anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE, anagrafiche.soggetti.id%TYPE, date) IS
+                  'Le righe di un carrello del negozio come stanno a una data: sede unica dello stato, del prezzo che vale e dell''importo, letta dal carrello a video e dalla conferma. stato, il primo che si verifica: NON_VENDIBILE (l''articolo non si vede piu'', shop.fn_articoli_in_vista, o l''unita'' della riga non e'' piu'' una sua unita'' di vendita, shop.fn_unita_vendita); PRONTA (shop.fn_prezzo da'' un prezzo ordinabile, anche se la riga ha una richiesta); NON_ORDINABILE (zero senza omaggio, IVA assente); RIFIUTATA; RISPOSTA (prezzo dell''operatore non scaduto); SCADUTA (risposta_valida_fino precede la data); IN_ATTESA (prezzo chiesto, nessun esito); SENZA_PREZZO. Il prezzo che vale e'' la risposta dell''operatore per RISPOSTA, altrimenti quello di shop.fn_prezzo, per una unita'' della riga. ordinabile: PRONTA o RISPOSTA. richiedibile: SENZA_PREZZO o SCADUTA, se shop.fn_prezzo dice che si chiede. modificabile (quantita'' e unita''): PRONTA, NON_ORDINABILE, SENZA_PREZZO. Per chi scrive l''ordine: fattore, quantita_base (quantita'' per fattore, a sei decimali) e prezzo_base (il prezzo diviso il fattore, a sei decimali: la riga d''ordine moltiplica il prezzo per la quantita'' base), importo_pieno (script.fn_imponibile_riga, non arrotondato), iva_id, origine_prezzo (MANUALE per RISPOSTA) e i riferimenti di listino. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_check_carrello_confermabile(
+                  p_stati           text[],
+                  p_consegna_scelta boolean)
+               RETURNS TABLE(
+                  posizione   integer,
+                  codice      text,
+                  motivo_key  text,
+                  righe       integer)
+               LANGUAGE sql
+               IMMUTABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: i motivi per cui un carrello non si conferma, nell'ordine in
+                  --   cui la conferma li solleva. Nessuna riga: si conferma.
+                  SELECT m.posizione, m.codice, m.motivo_key, m.righe
+                    FROM (VALUES
+                          (1, 'E_SHOP_CARRELLO_VUOTO',       'carrello_vuoto',
+                              CASE WHEN coalesce(cardinality(p_stati), 0) = 0 THEN 0 END),
+                          (2, 'E_SHOP_RIGA_NON_VENDIBILE',   'riga_non_vendibile',
+                              nullif(coalesce(cardinality(array_positions(p_stati, 'NON_VENDIBILE')), 0), 0)),
+                          (3, 'E_SHOP_RIGA_RIFIUTATA',       'riga_rifiutata',
+                              nullif(coalesce(cardinality(array_positions(p_stati, 'RIFIUTATA')), 0), 0)),
+                          (4, 'E_SHOP_RIGA_IN_ATTESA',       'riga_in_attesa',
+                              nullif(coalesce(cardinality(array_positions(p_stati, 'IN_ATTESA')), 0), 0)),
+                          (5, 'E_SHOP_RIGA_SCADUTA',         'riga_scaduta',
+                              nullif(coalesce(cardinality(array_positions(p_stati, 'SCADUTA')), 0), 0)),
+                          (6, 'E_SHOP_RIGA_SENZA_PREZZO',    'riga_senza_prezzo',
+                              nullif(coalesce(cardinality(array_positions(p_stati, 'SENZA_PREZZO')), 0), 0)),
+                          (7, 'E_SHOP_RIGA_NON_ORDINABILE',  'riga_non_ordinabile',
+                              nullif(coalesce(cardinality(array_positions(p_stati, 'NON_ORDINABILE')), 0), 0)),
+                          (8, 'E_SHOP_CONSEGNA_MANCANTE',    'consegna_mancante',
+                              CASE WHEN p_consegna_scelta IS NOT TRUE THEN 0 END)
+                         ) AS m(posizione, codice, motivo_key, righe)
+                   WHERE m.righe IS NOT NULL
+                   ORDER BY m.posizione
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_check_carrello_confermabile(text[], boolean) IS
+                  'I motivi per cui un carrello del negozio non si conferma, nell''ordine in cui la conferma li solleva: sede unica, letta da shop.fn_carrello (confermabile e motivi) e da shop.fn_carrello_conferma, che solleva il primo. Riceve gli stati delle righe (shop.fn_carrello_righe_calcolate) e se la consegna e'' scelta fra gli indirizzi ammessi. Nell''ordine: E_SHOP_CARRELLO_VUOTO, E_SHOP_RIGA_NON_VENDIBILE, E_SHOP_RIGA_RIFIUTATA, E_SHOP_RIGA_IN_ATTESA, E_SHOP_RIGA_SCADUTA, E_SHOP_RIGA_SENZA_PREZZO, E_SHOP_RIGA_NON_ORDINABILE, E_SHOP_CONSEGNA_MANCANTE. Per ognuno la chiave del testo (motivo_key) e quante righe lo provocano (0 per i due motivi del carrello). Nessuna riga: il carrello si conferma.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_componi(
+                  p_cliente_id anagrafiche.clienti.id%TYPE,
+                  p_chi        text)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_cli       record;
+                  v_k         record;
+                  v_c_e       boolean;
+                  v_oggi      date := script.fn_data_operativa();
+                  v_righe     jsonb := jsonb_build_array();
+                  v_stati     text[];
+                  v_riepilogo jsonb := jsonb_build_array();
+                  v_imponibile numeric := 0;
+                  v_iva        numeric := 0;
+                  v_consegna  jsonb;
+                  v_motivi    jsonb;
+              BEGIN
+                  -- Scopo: il carrello aperto del cliente nella forma che esce dalle
+                  --   letture e dai verbi. Senza carrello: la stessa forma, vuota.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, p_chi);
+
+                  SELECT k.id, k.versione, k.consegna_indirizzo_id, k.consegna_indirizzo_soggetto_id
+                    INTO v_k
+                    FROM shop.carrelli k
+                   WHERE k.cliente_id = v_cli.cliente_id
+                     AND k.stato = 'APERTO';
+                  v_c_e := FOUND;
+
+                  IF v_c_e THEN
+                      WITH righe AS MATERIALIZED (
+                          SELECT *
+                            FROM shop.fn_carrello_righe_calcolate(
+                                     v_k.id, v_cli.billing_account_id, v_cli.utility_id,
+                                     v_cli.emittente_soggetto_ruolo_id, v_cli.emittente_fiscale_id,
+                                     v_cli.soggetto_id, v_oggi)
+                      ), riepilogo AS (
+                          -- Come il riepilogo dell'ordine: per aliquota, l'imponibile
+                          -- arrotondato sulla somma e l'imposta sull'imponibile.
+                          SELECT x.aliquota, x.imponibile,
+                                 round(x.imponibile * coalesce(x.aliquota, 0) / 100, 2) AS imposta
+                            FROM (SELECT r.iva_id, r.aliquota, round(sum(r.importo_pieno), 2) AS imponibile
+                                    FROM righe r
+                                   WHERE r.stato IN ('PRONTA', 'RISPOSTA')
+                                   GROUP BY r.iva_id, r.aliquota) x
+                      )
+                      SELECT coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                  'riga_id',              r.riga_id,
+                                                  'articolo_id',          r.articolo_id,
+                                                  'codice',               a.codice,
+                                                  'descrizione',          a.descrizione,
+                                                  'immagine_id',          (SELECT i.id
+                                                                             FROM catalogo.articoli_immagini i
+                                                                            WHERE i.articolo_id = a.id AND i.principale),
+                                                  'quantita',             r.quantita,
+                                                  'uom_id',               r.uom_id,
+                                                  'uom_codice',           um.codice,
+                                                  'stato',                r.stato,
+                                                  'motivo_key',           r.motivo_key,
+                                                  'imponibile',           r.imponibile,
+                                                  'aliquota',             r.aliquota,
+                                                  'prezzo_con_iva',       r.prezzo_con_iva,
+                                                  'ordinabile',           r.ordinabile,
+                                                  'omaggio',              r.omaggio,
+                                                  'richiedibile',         r.richiedibile,
+                                                  'importo',              round(r.importo_pieno, 2),
+                                                  'modificabile',         r.modificabile,
+                                                  'e_kit',                r.e_kit,
+                                                  'prezzo_chiesto_at',    r.prezzo_chiesto_at,
+                                                  'risposta_valida_fino', r.risposta_valida_fino,
+                                                  'rifiuto_motivo',       r.rifiuto_motivo)
+                                              ORDER BY r.riga_id)
+                                         FROM righe r
+                                         JOIN catalogo.articoli a      ON a.id  = r.articolo_id
+                                         JOIN catalogo.unita_misura um ON um.id = r.uom_id),
+                                      jsonb_build_array()),
+                             (SELECT array_agg(r.stato) FROM righe r),
+                             coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                  'aliquota',   q.aliquota,
+                                                  'imponibile', q.imponibile,
+                                                  'imposta',    q.imposta)
+                                              ORDER BY q.aliquota)
+                                         FROM riepilogo q),
+                                      jsonb_build_array()),
+                             coalesce((SELECT sum(q.imponibile) FROM riepilogo q), 0),
+                             coalesce((SELECT sum(q.imposta)    FROM riepilogo q), 0)
+                        INTO v_righe, v_stati, v_riepilogo, v_imponibile, v_iva;
+
+                      -- La consegna scelta, se e' ancora fra gli indirizzi ammessi.
+                      SELECT jsonb_build_object(
+                                 'origine',      c.origine,
+                                 'indirizzo_id', c.indirizzo_id,
+                                 'indirizzo',    c.indirizzo)
+                        INTO v_consegna
+                        FROM shop.fn_indirizzi_consegna_candidati(
+                                 v_cli.soggetto_ruolo_id, v_cli.soggetto_id, v_cli.istanza_utility_id) c
+                       WHERE (c.origine = 'RUOLO'    AND c.indirizzo_id = v_k.consegna_indirizzo_id)
+                          OR (c.origine = 'SOGGETTO' AND c.indirizzo_id = v_k.consegna_indirizzo_soggetto_id);
+                  END IF;
+
+                  SELECT coalesce(jsonb_agg(jsonb_build_object(
+                                      'codice',     m.codice,
+                                      'motivo_key', m.motivo_key,
+                                      'righe',      m.righe)
+                                  ORDER BY m.posizione),
+                                  jsonb_build_array())
+                    INTO v_motivi
+                    FROM shop.fn_check_carrello_confermabile(v_stati, v_consegna IS NOT NULL) m;
+
+                  RETURN jsonb_build_object(
+                      'carrello_id',    CASE WHEN v_c_e THEN v_k.id END,
+                      'versione',       CASE WHEN v_c_e THEN v_k.versione END,
+                      'consegna',       v_consegna,
+                      'righe',          v_righe,
+                      'riepilogo_iva',  v_riepilogo,
+                      'imponibile_tot', v_imponibile,
+                      'iva_tot',        v_iva,
+                      'totale_con_iva', v_imponibile + v_iva,
+                      'confermabile',   jsonb_array_length(v_motivi) = 0,
+                      'motivi',         v_motivi);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_componi(anagrafiche.clienti.id%TYPE, text) IS
+                  'Il carrello aperto di un cliente nella forma che esce da shop.fn_carrello e dai verbi del carrello, in jsonb. carrello_id e versione (vuoti se il carrello non c''e''); consegna (origine, indirizzo_id, indirizzo: vuota se non scelta o se l''indirizzo scelto non e'' piu'' fra quelli ammessi); righe (da shop.fn_carrello_righe_calcolate: riga_id, articolo_id, codice, descrizione, immagine_id, quantita, uom_id, uom_codice, stato, motivo_key, i sette campi del prezzo, importo senza IVA a due decimali, modificabile, e_kit, prezzo_chiesto_at, risposta_valida_fino, rifiuto_motivo); riepilogo_iva (aliquota, imponibile, imposta), imponibile_tot, iva_tot, totale_con_iva, sulle sole righe PRONTA e RISPOSTA e con gli arrotondamenti del riepilogo dell''ordine (per aliquota: l''imponibile arrotondato sulla somma, l''imposta sull''imponibile); confermabile; motivi (codice, motivo_key, righe: shop.fn_check_carrello_confermabile). Senza carrello rende la stessa forma, vuota. p_chi e'' il nome di chi chiama, per i messaggi. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello(
+                  p_cliente_id anagrafiche.clienti.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  SELECT shop.fn_carrello_componi(p_cliente_id, 'shop.fn_carrello')
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello(anagrafiche.clienti.id%TYPE) IS
+                  'Lettura del negozio dell''area clienti: il carrello aperto del cliente, nella forma di shop.fn_carrello_componi. totale_con_iva e versione sono i valori da rimandare a shop.fn_carrello_conferma. Senza carrello rende la stessa forma, vuota: non e'' un errore. E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER: il cliente non legge carrelli, listini ne'' articoli in vendita.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_carrello_righe_calcolate(bigint, bigint, integer, bigint, bigint, uuid, date),
+                  shop.fn_check_carrello_confermabile(text[], boolean),
+                  shop.fn_carrello_componi(bigint, text),
+                  shop.fn_carrello(bigint)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_carrello(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_carrello_componi(bigint, text);
+              DROP FUNCTION IF EXISTS shop.fn_check_carrello_confermabile(text[], boolean);
+              DROP FUNCTION IF EXISTS shop.fn_carrello_righe_calcolate(bigint, bigint, integer, bigint, bigint, uuid, date);

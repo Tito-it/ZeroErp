@@ -1,0 +1,194 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: LA CATEGORIA DELLA STESSA AZIENDA, E LA VERSIONE DEL CARRELLO
+#   Brief: brief-negozio-area-clienti §3.3, §4.2.
+#
+# 1. shop.trgfn_articoli_vendibili_categorie_guard_azienda
+#    La scelta di vendita di un'azienda si lega a una categoria della stessa
+#    azienda o a una categoria comune; la scelta comune a tutte, solo a una
+#    categoria comune. Altrimenti E_SHOP_CATEGORIA_ALTRA_AZIENDA. Sta sulla
+#    tabella e non nel solo verbo: vale per ogni strada. SECURITY DEFINER: i
+#    due padri sono sotto la row level security, e da invocante potrebbero
+#    risultare assenti. L'azienda dei due padri non cambia dopo la nascita
+#    (lucchetti di colonna), quindi il guard non serve dall'altro lato.
+#
+# 2. La versione del carrello sale a ogni scrittura del suo contenuto: la
+#    conferma la confronta con quella che il cliente ha visto
+#    (E_SHOP_CARRELLO_CAMBIATO). La alzano i trigger e non i verbi, cosi'
+#    conta anche la scrittura che un verbo non fa (l'indirizzo cancellato,
+#    l'articolo cancellato):
+#    - shop.trgfn_carrelli_versione: BEFORE UPDATE dell'indirizzo di consegna;
+#    - shop.trgfn_carrelli_righe_versione: AFTER INSERT, DELETE e UPDATE delle
+#      colonne di contenuto della riga (articolo, unita', quantita',
+#      richiesta, risposta e rifiuto del prezzo). Le colonne dell'avviso per
+#      mail non sono contenuto: il processo che le scrive non fa cambiare la
+#      versione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-16-create-trigger-negozio-guard-azienda-e-versione-carrello-mctit.yaml
+
+  - changeSet:
+      id: 20261229-16-create-trigger-negozio-guard-azienda-e-versione-carrello
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: il guard della categoria di un'altra azienda e i trigger che alzano la versione del carrello.
+        Brief: brief-negozio-area-clienti §3.3, §4.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION shop.trgfn_articoli_vendibili_categorie_guard_azienda()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_azienda_vendibile  shop.articoli_vendibili.emittente_soggetto_ruolo_id%TYPE;
+                  v_azienda_categoria  shop.categorie.emittente_soggetto_ruolo_id%TYPE;
+                  v_categoria          shop.categorie.descrizione%TYPE;
+              BEGIN
+                  -- Scopo: la categoria e' comune, o e' dell'azienda della scelta di vendita.
+                  SELECT v.emittente_soggetto_ruolo_id
+                    INTO v_azienda_vendibile
+                    FROM shop.articoli_vendibili v
+                   WHERE v.id = NEW.articolo_vendibile_id;
+
+                  -- Un padre che non c'e' lo rifiuta la chiave esterna, con la sua frase.
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  SELECT c.emittente_soggetto_ruolo_id, c.descrizione
+                    INTO v_azienda_categoria, v_categoria
+                    FROM shop.categorie c
+                   WHERE c.id = NEW.categoria_id;
+
+                  IF NOT FOUND THEN
+                      RETURN NEW;
+                  END IF;
+
+                  IF v_azienda_categoria IS NOT NULL
+                     AND v_azienda_categoria IS DISTINCT FROM v_azienda_vendibile THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', 'shop.trgfn_articoli_vendibili_categorie_guard_azienda',
+                          'E_SHOP_CATEGORIA_ALTRA_AZIENDA',
+                          jsonb_build_object(
+                              'campo',                 'categoria_id',
+                              'articolo_vendibile_id', NEW.articolo_vendibile_id,
+                              'categoria_id',          NEW.categoria_id,
+                              'azienda_vendibile',     v_azienda_vendibile,
+                              'azienda_categoria',     v_azienda_categoria),
+                          NULL::uuid,
+                          v_categoria);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.trgfn_articoli_vendibili_categorie_guard_azienda() IS
+                  'Guard BEFORE INSERT / UPDATE OF articolo_vendibile_id, categoria_id di shop.articoli_vendibili_categorie, fase a10: la scelta di vendita di un''azienda si lega a una categoria della stessa azienda o a una categoria comune; la scelta comune a tutte le aziende, solo a una categoria comune. Altrimenti E_SHOP_CATEGORIA_ALTRA_AZIENDA, campo categoria_id, col nome della categoria. Un padre assente lo rifiuta la chiave esterna. SECURITY DEFINER: i due padri sono sotto la row level security.';
+
+              REVOKE EXECUTE ON FUNCTION shop.trgfn_articoli_vendibili_categorie_guard_azienda() FROM PUBLIC;
+
+              CREATE TRIGGER trg_articoli_vendibili_categorie_a10_guard_azienda_ins_upd
+                  BEFORE INSERT OR UPDATE OF articolo_vendibile_id, categoria_id ON shop.articoli_vendibili_categorie
+                  FOR EACH ROW
+                  EXECUTE FUNCTION shop.trgfn_articoli_vendibili_categorie_guard_azienda();
+
+              CREATE FUNCTION shop.trgfn_carrelli_versione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- Scopo: l'indirizzo di consegna che cambia alza la versione del carrello.
+                  --   Una colonna riscritta uguale non e' un cambio.
+                  IF NEW.consegna_indirizzo_id IS DISTINCT FROM OLD.consegna_indirizzo_id
+                     OR NEW.consegna_indirizzo_soggetto_id IS DISTINCT FROM OLD.consegna_indirizzo_soggetto_id THEN
+                      NEW.versione := OLD.versione + 1;
+                  END IF;
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.trgfn_carrelli_versione() IS
+                  'Trigger BEFORE UPDATE OF consegna_indirizzo_id, consegna_indirizzo_soggetto_id di shop.carrelli, fase a15: se l''indirizzo di consegna cambia, la versione del carrello sale di uno. Vale anche quando l''indirizzo scelto viene cancellato e la chiave si svuota. La versione la confronta shop.fn_carrello_conferma con quella che il cliente ha visto.';
+
+              REVOKE EXECUTE ON FUNCTION shop.trgfn_carrelli_versione() FROM PUBLIC;
+
+              CREATE TRIGGER trg_carrelli_a15_versione_upd
+                  BEFORE UPDATE OF consegna_indirizzo_id, consegna_indirizzo_soggetto_id ON shop.carrelli
+                  FOR EACH ROW
+                  EXECUTE FUNCTION shop.trgfn_carrelli_versione();
+
+              CREATE FUNCTION shop.trgfn_carrelli_righe_versione()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_carrello_id shop.carrelli.id%TYPE;
+              BEGIN
+                  -- Scopo: una riga che nasce, sparisce o cambia contenuto alza la
+                  --   versione del suo carrello. Una riga riscritta uguale no.
+                  IF TG_OP = 'UPDATE' THEN
+                      IF (NEW.articolo_id, NEW.uom_id, NEW.quantita, NEW.prezzo_chiesto_at,
+                          NEW.risposta_prezzo, NEW.risposta_valida_fino, NEW.risposta_at,
+                          NEW.rifiuto_motivo, NEW.rifiuto_at)
+                         IS NOT DISTINCT FROM
+                         (OLD.articolo_id, OLD.uom_id, OLD.quantita, OLD.prezzo_chiesto_at,
+                          OLD.risposta_prezzo, OLD.risposta_valida_fino, OLD.risposta_at,
+                          OLD.rifiuto_motivo, OLD.rifiuto_at) THEN
+                          RETURN NULL;
+                      END IF;
+                  END IF;
+
+                  v_carrello_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.carrello_id ELSE NEW.carrello_id END;
+
+                  -- Il carrello che sparisce con le sue righe non c'e' piu': zero righe, nessun errore.
+                  UPDATE shop.carrelli c
+                     SET versione = c.versione + 1
+                   WHERE c.id = v_carrello_id;
+
+                  RETURN NULL;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.trgfn_carrelli_righe_versione() IS
+                  'Trigger AFTER INSERT / DELETE / UPDATE OF articolo_id, uom_id, quantita, prezzo_chiesto_at, risposta_prezzo, risposta_valida_fino, risposta_at, rifiuto_motivo, rifiuto_at di shop.carrelli_righe, fase z10: la riga che nasce, sparisce o cambia contenuto alza di uno la versione del suo carrello. Le colonne dell''avviso per mail non sono contenuto e non la toccano. La versione la confronta shop.fn_carrello_conferma con quella che il cliente ha visto. SECURITY DEFINER: il carrello e'' sotto la row level security e in sola lettura per l''app.';
+
+              REVOKE EXECUTE ON FUNCTION shop.trgfn_carrelli_righe_versione() FROM PUBLIC;
+
+              CREATE TRIGGER trg_carrelli_righe_z10_versione_ins_upd_dlt
+                  AFTER INSERT OR DELETE
+                     OR UPDATE OF articolo_id, uom_id, quantita, prezzo_chiesto_at, risposta_prezzo,
+                                  risposta_valida_fino, risposta_at, rifiuto_motivo, rifiuto_at
+                  ON shop.carrelli_righe
+                  FOR EACH ROW
+                  EXECUTE FUNCTION shop.trgfn_carrelli_righe_versione();
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_carrelli_righe_z10_versione_ins_upd_dlt ON shop.carrelli_righe;
+              DROP FUNCTION IF EXISTS shop.trgfn_carrelli_righe_versione();
+              DROP TRIGGER IF EXISTS trg_carrelli_a15_versione_upd ON shop.carrelli;
+              DROP FUNCTION IF EXISTS shop.trgfn_carrelli_versione();
+              DROP TRIGGER IF EXISTS trg_articoli_vendibili_categorie_a10_guard_azienda_ins_upd ON shop.articoli_vendibili_categorie;
+              DROP FUNCTION IF EXISTS shop.trgfn_articoli_vendibili_categorie_guard_azienda();

@@ -34,6 +34,8 @@ vi.mock('../api/ordiniApi', () => ({
   aggiornaDateConsegna: vi.fn(),
   cambiaDataConsegnaConfermata: vi.fn(),
   cambiaStatoOrdine: vi.fn(),
+  confermaVenditaOrdine: vi.fn(),
+  ripartiConfermaMailOrdine: vi.fn(),
   createOrdine: vi.fn(),
   createRiga: vi.fn(),
   deleteOrdine: vi.fn(),

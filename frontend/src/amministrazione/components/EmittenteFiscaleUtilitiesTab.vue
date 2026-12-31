@@ -14,6 +14,8 @@
 //   - Aprire l'utility a chi si iscrive da se' (`aperta_iscrizione`, nella
 //     stessa modifica di riga; brief-db-accessi-area-clienti §5.15.16 punto 9):
 //     un'utility che chiede il PDP la rifiuta il DB, col campo
+//   - Aprire il negozio dell'area clienti su quell'utility (`aperta_negozio`,
+//     guida negozio-area-clienti §2): vale anche per un'utility col PDP
 // ⛔ Non c'e' un interruttore `attivo`: la riga non ha uno stato suo (D-U-11).
 // Editing inline multi-riga: piu' righe possono essere in modifica insieme.
 // Reagisce automaticamente al cambio di emittenteId.
@@ -71,11 +73,21 @@ const PARAMETRI = [
   'arrotondamento_importi_dec',
   'metodo_arrotondamento_importi',
 ]
-// Cio' che la modifica di riga scrive: i parametri piu' il segno
-// dell'iscrizione. ⛔ Il segno NON sta in `PARAMETRI`: non e' un parametro
-// d'importo, e' NOT NULL e non ha un «vale il sistema», quindi il «togli i
-// parametri» (tutti a null) non lo deve toccare.
-const CAMPI_RIGA = [...PARAMETRI, 'aperta_iscrizione']
+// I due segni della riga, un interruttore per colonna. ⛔ NON stanno in
+// `PARAMETRI`: non sono parametri d'importo, sono NOT NULL e non hanno un «vale
+// il sistema», quindi il «togli i parametri» (tutti a null) non li tocca.
+const SEGNI = [
+  {
+    campo: 'aperta_iscrizione',
+    etichetta: 'amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione',
+    spiegazione: 'amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione_hint',
+  },
+  {
+    campo: 'aperta_negozio',
+    etichetta: 'amministrazione.emittenti_fiscali.ut_col_aperta_negozio',
+    spiegazione: 'amministrazione.emittenti_fiscali.ut_col_aperta_negozio_hint',
+  },
+]
 
 // `metodo_arrotondamento_importi`: Select riusabile EmittenteRoundingModeSelect
 // (Fase 3 — A6). 4 codici allineati al CHECK constraint DB
@@ -111,8 +123,10 @@ function valore(row, campo) {
 }
 
 function startEdit(row) {
-  editing[row.utility_id] = Object.fromEntries(CAMPI_RIGA.map(k => [k, row[k] ?? null]))
-  editing[row.utility_id].aperta_iscrizione = !!row.aperta_iscrizione
+  editing[row.utility_id] = {
+    ...Object.fromEntries(PARAMETRI.map(k => [k, row[k] ?? null])),
+    ...Object.fromEntries(SEGNI.map(({ campo }) => [campo, !!row[campo]])),
+  }
 }
 
 function cancelEdit(row) {
@@ -288,19 +302,17 @@ watch(() => props.emittenteId, async (id) => {
             />
           </template>
         </Column>
-        <Column style="width: 130px; min-width: 130px;">
+        <Column v-for="segno in SEGNI" :key="segno.campo" style="width: 115px; min-width: 115px;">
           <template #header>
-            <span v-tooltip.bottom="t('amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione_hint')">
-              {{ t('amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione') }}
-            </span>
+            <span v-tooltip.bottom="t(segno.spiegazione)">{{ t(segno.etichetta) }}</span>
           </template>
           <template #body="{ data }">
             <ToggleSwitch
               v-if="isEditing(data)"
-              v-model="editing[data.utility_id].aperta_iscrizione"
-              :aria-label="t('amministrazione.emittenti_fiscali.ut_col_aperta_iscrizione')"
+              v-model="editing[data.utility_id][segno.campo]"
+              :aria-label="t(segno.etichetta)"
             />
-            <SiNoTag v-else-if="isGestita(data)" :value="!!data.aperta_iscrizione" />
+            <SiNoTag v-else-if="isGestita(data)" :value="!!data[segno.campo]" />
             <span v-else class="app-text-muted">—</span>
           </template>
         </Column>

@@ -66,7 +66,7 @@ ZeroErp/
 │   │   ├── pagamenti/
 │   │   ├── portale/          # Accessi esterni: veste CLIENTE (per azienda) e FORNITORE_PORTALE (auth, invito, attivazione)
 │   │   ├── pratiche/         # Motore di workflow versionato
-│   │   ├── shop/             # Shop B2C, solo l'attivazione dei link già emessi: SHOP_CUSTOMER confluita in CLIENTE dal 2026-12-04, che cosa diventa il negozio è da decidere
+│   │   ├── shop/             # Il negozio dell'area clienti lato OPERATORE (area `shop`: vetrina, categorie, richieste di prezzo, `/api/v1/negozio/`), più l'attivazione dei link shop già emessi. Il lato cliente sta in `portale/`
 │   │   ├── ui/               # Liste configurabili: la configurazione è DATO, non DDL
 │   │   ├── vendite/          # App più attiva — pipeline fatturazione
 │   │   ├── acquisti/         # 🔵 PROSSIMO CANTIERE (Tid, 2026-09-11) — modello a DB, comportamento da scrivere
@@ -241,7 +241,7 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   D-N14 … D-N17 (le categorie del negozio, più d'una per articolo). Il piano è
   `work-in-progress/brief-negozio-area-clienti.md`: due giri DB e due BE/FE invece di sei lotti. Le
   decisioni Q-1 … Q-6 sono prese. La base del frontend è costruita e gli schermi sono approvati
-  (2026-12-29); riparte la sessione DB col giro DB 1, via dato da Tid. A Tid resta la prova del vetro su un telefono.
+  (2026-12-29). Il giro DB 1 è **applicato e committato** (2026-12-30; changeSet `20261229-07` … `-38`, nove pgTAP verdi come applicazione, guide, §13): del giro BE/FE 1 sono scritti il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6 (2026-12-30, §14), restano vetrina, categorie e immagini per il cliente (§14.3). Il giro di ritorno del DB, R-3 … R-9 con l'area «Negozio», è applicato (`20261230-01` … `-07`, §15, 2026-12-30). Il secondo, R-10 … R-14 (origine `CONTRATTO_AGGIUNTA`, consegna abituale, ordini per periodo, PDF di ordine e fattura; `20261230-08` … `-13`, §17), è **applicato e committato** (2026-12-31, §17.9; `/verifica-db` al §17.7, le sue tre decisioni al §17.8, changeSet `-08` … `-14`, pgTAP verdi come applicazione). Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i punti del §15.4 e del §17.5, col negozio dell'operatore come dominio suo del menu (area `shop`, rotte `/api/v1/negozio/`), **da committare e da guardare a video**. Riparte Tid col collaudo (riga 9); in parallelo il giro DB 2 (import), che aspetta un file vero del gestionale. A Tid restano le scelte da confermare (testata del brief) e la prova del vetro su un telefono.
 - 📝 **La richiesta all'amministratore** (`work-in-progress/brief-db-richiesta-all-amministratore.md`, Tid 2026-12-27): chi è
   fermato da una regola chiede dal software, con una pratica interna. Corretti e applicati i due difetti della
   coda (`20261227-17`, `-18`). Tutte le domande sono decise e il piano è
@@ -250,7 +250,8 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
 - 📝 **L'agenda dell'operatore e gli avvisi al login** (`work-in-progress/brief-db-agenda-operatore-e-avvisi.md`, 2026-12-27): il secondo
   pezzo del passo 1 della roadmap. Decisioni prese, compresa la vista del reparto per chi è autorizzato.
   Il giro DB (`20261227-62` … `-66`) è applicato e quello BE/FE è scritto (§8, 2026-12-28), con l'agenda a destra in ogni pagina e il
-  calendario (§9), e con gli eventi dell'operatore (DB `20261228-01` … `-11`, BE/FE §10.7, 2026-12-29): resta il collaudo a video.
+  calendario (§9), e con gli eventi dell'operatore (DB `20261228-01` … `-11`, BE/FE §10.7, 2026-12-29). La colonna «In carico a»
+  della lista pratiche è scritta (due righe di seed, §11.4, 2026-12-30): restano l'apply e il collaudo a video.
 - 📝 **Gli indirizzi di chi è già cliente, e l'azienda del fornitore nella ricerca** [BE/FE] (`work-in-progress/brief-be-fe-indirizzi-nuovo-cliente-e-azienda-del-fornitore.md`,
   Tid 2026-12-27): il residuo del fornitore per azienda, chiuso (`work-done/2026/brief-db-fornitore-per-azienda.md`). Il DB è applicato e il giro BE/FE è scritto
   (§4, 2026-12-27): restano il collaudo a video e una decisione sull'indirizzo del cliente nella ricerca (§4.3).
@@ -271,13 +272,19 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   (`work-in-progress/analisi-modello-di-estensione.md`, 2026-12-29): analisi senza codice. Decise da Tid D-ME-1 … D-ME-4:
   un modulo è la versione per un tipo di business, cioè per una o più utility (`config.utilities`). Accettate anche le
   linee di Q-1 (riscritta lo stesso giorno, vedi sotto) e Q-2 (le varianti dell'articolo nel nucleo), da approfondire. Che
-  cos'è un'utility: guida `tipo-di-business-utility`. Da valutare sei proposte (§4-ter); due vanno decise prima del
-  primo modulo: P-1, il business fatto di caratteristiche, che cambierebbe Q-1, e P-6, il modulo dichiara quali vesti lo vedono.
+  cos'è un'utility: guida `tipo-di-business-utility`. Decisa P-6: ogni tabella di un modulo dichiara quali vesti la
+  leggono, e senza dichiarazione solo l'operatore. P-1, il business fatto di caratteristiche, è rimandata col
+  ragionamento scritto (una caratteristica sta dove sta la cosa che descrive). P-2 e P-3 sono tenute, in un brief loro (voce qui sotto). P-4, il
+  business in un pacchetto, è rimandata a quando due business veri sono configurati a mano. Rimandata anche P-5, l'assistente che
+  prepara il business. Nessuna decisione aperta: riparte Tid, col via.
   Dopo la rilettura critica (§9, 2026-12-29) Tid decide Q-R-1 … Q-R-5: il modulo dichiara per quali business vale
   (tutti o alcuni) e si accende azienda per azienda, il menu guarda l'azienda e il documento il suo
   business, l'elenco pubblico nasce col primo modulo, basta il presidio finché i moduli sono nostri, l'approvazione sopra
   soglia è nucleo. Q-1 è riscritta (§4): un modulo acceso si
   spegne, con la conferma chiesta più volte, e si controlla da sé dove è spento.
+- 📝 **«Questo business è pronto?»** [DB, poi BE/FE] (`work-in-progress/brief-db-be-fe-business-pronto.md`, Tid 2026-12-29):
+  una pagina che per azienda e business dice che cosa manca per la prima fattura. Nata dalla proposta P-2 dell'analisi
+  qui sopra; il secondo giro è P-3, la prova in CI che un business arriva alla fattura (§5-bis). Non iniziato, fuori dalla roadmap: aspetta che Tid dica quando, e tre domande (§4).
 - 📝 **I tipi di listino di un'utility si configurano dall'interfaccia** [DB, poi BE/FE]
   (`work-in-progress/brief-db-be-fe-tipi-di-listino-per-utility.md`, 2026-12-29): un'utility creata dal pannello non può
   avere un listino, perché la matrice dei tipi ammessi la scrive solo il CSV. Giro DB (P1), changeSet `20261229-01` … `-06`, applicato e committato; giro BE/FE scritto lo stesso giorno (§6-ter), la scheda «Utility/Tipi di listino» delle Matrici: restano il collaudo a video e una richiesta al team DB (DB-8, il guard dei listini), che non blocca.

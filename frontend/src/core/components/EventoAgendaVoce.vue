@@ -146,7 +146,7 @@ const azioni = computed(() => {
   <div class="app-voce-registro app-voce-azioni">
     <div class="app-voce-azioni__testo">
       <div class="app-voce-azioni__riga">
-        <Tag :value="t('core.agenda.evento.etichetta')" severity="success" />
+        <Tag :value="t('core.agenda.evento.etichetta')" class="evento-etichetta" />
         <strong>{{ evento.titolo }}</strong>
         <Tag v-if="evento.ripeti_unita" :value="t('core.agenda.evento.si_ripete')" severity="secondary" />
       </div>
@@ -166,6 +166,12 @@ const azioni = computed(() => {
 </template>
 
 <style scoped>
+/* Il colore degli eventi, lo stesso del calendario e del punto della settimana. */
+.evento-etichetta {
+  background: color-mix(in srgb, var(--app-evento-color) 16%, transparent);
+  color: var(--app-evento-color);
+}
+
 .evento-note {
   white-space: pre-line;
   overflow-wrap: anywhere;

@@ -10,6 +10,10 @@ export const STORAGE_KEYS = {
   // Persistita per consentire al rinnovo di usare l'endpoint giusto dopo un
   // page reload. Non è un segreto.
   LOGIN_CHANNEL: 'login_channel',
+  // In questo browser e' stata aperta una sessione che nessuno ha chiuso col
+  // logout: se il rinnovo fallisce, e' scaduta (`core/sessione`). Non e' un
+  // segreto e non apre niente: il refresh resta nel suo cookie.
+  SESSIONE_APERTA: 'sessione_aperta',
   SIDEBAR_COLLAPSED: 'sidebar_collapsed',
   OPEN_TABS: 'open_tabs',
   DARK_MODE: 'dark_mode',
@@ -24,7 +28,11 @@ export const STORAGE_KEYS = {
   FAVORITES_EXPANDED: 'favorites_expanded',
   // Il pannello laterale dell'agenda, aperto o chiuso: in home, nelle altre
   // pagine e nel calendario (JSON `{ home, altrove, calendario }`). User-scoped (`core/stores/agenda.js`).
-  AGENDA_APERTA: 'agenda_aperta'
+  AGENDA_APERTA: 'agenda_aperta',
+  // La fornitura scelta nel negozio dell'area clienti, per la durata della
+  // scheda del browser (sessionStorage). Lo store la rilegge solo se e' ancora
+  // fra quelle di chi e' entrato, e all'uscita la toglie.
+  NEGOZIO_FORNITURA: 'negozio_fornitura'
 }
 
 // Le chiavi dove i token stavano fino al 2026-09-28. Un browser che le ha

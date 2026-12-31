@@ -1,6 +1,6 @@
 # Guida — Gestione Listini e Pricing
 
-> **Ultimo aggiornamento**: 25 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA
 >
@@ -258,6 +258,8 @@ Esiste contratto ATTIVO per (ba, utility, data)?
   → SÌ:
       Esiste riga override per (articolo, uom) con prezzo_unitario NOT NULL?
         → SÌ: prezzo = prezzo_unitario; origine = CONTRATTO_OVERRIDE
+              (CONTRATTO_AGGIUNTA se la riga e' un'AGGIUNTA: un articolo
+              che il listino del contratto non porta)
         → NO: se contratto ha listino_id (modalità A o B senza override):
                prezzo_base = riga listino
                applica variazione_globale se presente
@@ -287,7 +289,7 @@ BA ha categoria_cliente_id (sempre sì: default STANDARD)?
 Il resolver ritorna sempre:
 
 * `prezzo` (persistito su `commesse_attivita.prezzo_snapshot`) e `prezzo_base_snapshot`
-* `origine_prezzo` ∈ `{PROMO, CONTRATTO_OVERRIDE, CONTRATTO_LISTINO, CATEGORIA, MANUALE}`
+* `origine_prezzo` ∈ `{PROMO, CONTRATTO_OVERRIDE, CONTRATTO_AGGIUNTA, CONTRATTO_LISTINO, LISTINO_BUNDLE, CATEGORIA}`: sono le sei che il resolver rende. `MANUALE` e `COMPONENTI` non vengono da lui: le scrive chi mette un prezzo a mano, o la somma dei componenti di un kit
 * `tipo_variazione_applicata` ∈ `{PERCENTUALE, VALORE_FISSO, PREZZO_FISSO, NESSUNA}`, `valore_variazione_applicata`
 * FK popolate del caso: `listino_versione_id` + `listino_riga_id`, `contratto_id`, `promo_id`, `categoria_cliente_id_snapshot`, `classe_utenza_id_snapshot`
 
@@ -389,8 +391,8 @@ Quando l'operatore inserisce una riga su articolo composito CASO A:
 
 1. Il backend chiama `fn_<sorgente>_riga_componenti_init` che invoca
    il resolver e popola un record per ogni componente attivo della distinta, con
-   `prezzo_unitario` = prezzo suggerito + `origine_prezzo` (PROMO /
-   CONTRATTO_OVERRIDE / CONTRATTO_LISTINO / CATEGORIA — vedi §3).
+   `prezzo_unitario` = prezzo suggerito + `origine_prezzo` (una delle origini
+   del resolver — vedi §3).
 2. Se il resolver fallisce su un componente (es. listino mancante),
    il componente viene comunque creato con `prezzo_unitario = 0` e
    `origine_prezzo = 'MANUALE'`. L'UI mostra un warning e l'operatore
@@ -478,8 +480,10 @@ documenti (preventivo, offerta, contratto, ordine, DDT). Un prezzo cambiato dopo
 la provenienza a `MANUALE` (lo fa il DB).
 
 Il badge UI mostra l'origine del prezzo (`PROMO` / `CONTRATTO_OVERRIDE` /
-`CONTRATTO_LISTINO` / `CATEGORIA` / `LISTINO_BUNDLE` / `MANUALE` / `COMPONENTI`, elenco
-unico in `vendite.fn_origine_prezzo_ammessa`) e il delta eventuale.
+`CONTRATTO_AGGIUNTA` / `CONTRATTO_LISTINO` / `CATEGORIA` / `LISTINO_BUNDLE` / `MANUALE` /
+`COMPONENTI`, elenco unico in `vendite.fn_origine_prezzo_ammessa`) e il delta eventuale.
+Ogni origine che il resolver rende sta in quell'elenco: una riga che la copia dal resolver
+passa il controllo della provenienza, qualunque sia il documento.
 
 L2 (limite sconto/maggiorazione %) è attivo: vedi `VENDITE_MAX_SCONTO_PCT` / `VENDITE_MAX_MAGGIORAZIONE_PCT` in `config.parameters` e l'endpoint diagnostico `GET /vendite/pricing/limiti-utente/`. I due limiti sono soglie di autorizzazione: i loro override, anche quello personale, li imposta solo un super admin.
 

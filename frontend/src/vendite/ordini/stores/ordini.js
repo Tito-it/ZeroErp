@@ -20,6 +20,8 @@ import {
   aggiornaDateConsegna as postDateConsegna,
   cambiaDataConsegnaConfermata as postDataConsegnaConfermata,
   cambiaStatoOrdine,
+  confermaVenditaOrdine,
+  ripartiConfermaMailOrdine,
   createOrdine,
   createRiga,
   deleteOrdine,
@@ -58,10 +60,11 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
       stato_codice_interno: null,
       billing_account_id: null,
       utility_id: null,
+      canale_origine: null,
       data_da: defaultDataDa,
       data_a: null,
     },
-    gateKeys: ['stato_codice_interno', 'billing_account_id', 'utility_id', 'data_da', 'data_a'],
+    gateKeys: ['stato_codice_interno', 'billing_account_id', 'utility_id', 'canale_origine', 'data_da', 'data_a'],
     // Default `data desc`: ordini con data piu' recente in cima (allineato al
     // default backend e al defaultSortField della OrdiniSearchTable). Il
     // ripiego del verso segue.
@@ -112,6 +115,21 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
   // Push singolo a commessa (ordine CONFERMATO). Ritorna il report orchestrator.
   async function push(id) {
     const res = await pushOrdineACommessa(id)
+    emitDataChanged(TAB_ENTITIES.ORDINE, id)
+    return res.data.data
+  }
+
+  // La vendita a un cliente sospeso. ⚠️ Avvisa anche le bolle: quelle
+  // dell'ordine da qui si emettono.
+  async function confermaVendita(id) {
+    const res = await confermaVenditaOrdine(id)
+    emitDataChanged(TAB_ENTITIES.ORDINE, id)
+    emitDataChanged(TAB_ENTITIES.DDT)
+    return res.data.data
+  }
+
+  async function ripartiConfermaMail(id) {
+    const res = await ripartiConfermaMailOrdine(id)
     emitDataChanged(TAB_ENTITIES.ORDINE, id)
     return res.data.data
   }
@@ -215,7 +233,7 @@ export const useOrdiniStore = storeDellaScheda('vendite-ordini', (id) => defineS
     // testata
     fetchDetail, create, update, elimina,
     // transizioni
-    emetti, push, cambiaStato,
+    emetti, push, cambiaStato, confermaVendita, ripartiConfermaMail,
     // righe
     loadRighe, addRiga, aggiornaRiga, eliminaRiga, spostaRiga,
     // date di consegna

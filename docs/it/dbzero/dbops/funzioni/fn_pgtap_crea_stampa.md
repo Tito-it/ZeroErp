@@ -2,7 +2,7 @@
 # ⚙️ Funzione `fn_pgtap_crea_stampa`
 
 ```sql
-CREATE FUNCTION fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint)
+CREATE FUNCTION fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint, p_tipo_output character varying)
 ```
 
 > 🔓 **Sicurezza**: `SECURITY INVOKER` (default) — gira con i privilegi di chi la chiama; owner `zeroerp_owner`.
@@ -12,7 +12,7 @@ CREATE FUNCTION fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id
 <div data-search-exclude markdown>
 
 ```sql
-CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint)
+CREATE OR REPLACE FUNCTION dbops.fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint, p_tipo_output character varying DEFAULT NULL::character varying)
  RETURNS TABLE(documento_generato_id bigint, file_id bigint)
  LANGUAGE plpgsql
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
@@ -49,20 +49,27 @@ BEGIN
       FROM config.sorgenti s
      WHERE s.codice_interno = p_sorgente;
 
-    -- Il tipo di output con lo stesso codice della sorgente, se
-    -- c'e'; altrimenti il primo: al test serve una stampa, non
-    -- quel tipo.
-    SELECT t.id INTO STRICT v_tipo_output_id
-      FROM documenti.tipi_documento_output t
-     ORDER BY (t.codice_interno = p_sorgente) DESC, t.id
-     LIMIT 1;
+    -- Il tipo di output: quello chiesto. Senza, quello con lo
+    -- stesso codice della sorgente, se c'e'; altrimenti il
+    -- primo: a quel test serve una stampa, non quel tipo.
+    IF p_tipo_output IS NOT NULL THEN
+        SELECT t.id INTO STRICT v_tipo_output_id
+          FROM documenti.tipi_documento_output t
+         WHERE t.codice_interno = p_tipo_output;
+    ELSE
+        SELECT t.id INTO STRICT v_tipo_output_id
+          FROM documenti.tipi_documento_output t
+         ORDER BY (t.codice_interno = p_sorgente) DESC, t.id
+         LIMIT 1;
+    END IF;
 
     SELECT r.id INTO STRICT v_render_id
       FROM documenti.render_engine_documento r
      ORDER BY r.id
      LIMIT 1;
 
-    v_codice := 'PGTAP-STAMPA-' || p_sorgente;
+    -- Un modello per sorgente, e uno in piu' per ogni tipo chiesto.
+    v_codice := 'PGTAP-STAMPA-' || p_sorgente || COALESCE('-' || p_tipo_output, '');
 
     SELECT t.id INTO v_template_id
       FROM documenti.template_documenti t
@@ -129,8 +136,8 @@ BEGIN
 END;
 $function$
 
-COMMENT ON FUNCTION dbops.fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint)
-IS 'Fixture pgTAP (building block): la stampa emessa di un documento, in un colpo. Dato il tipo di documento (codice_interno di config.sorgenti), la sua chiave (l''id oppure l''uid, quello che la sorgente usa) e l''azienda, crea il modello dell''azienda per quel tipo se manca, con la sua versione pubblicata dal verbo documenti.fn_pubblica_template_documento_versione (concede a chi chiama documenti_template_manage), e fa nascere la stampa col PDF principale tramite dbops.fn_pgtap_stampa_con_pdf. La stampa porta la versione del documento letta in quel momento (documenti.fn_versione_sorgente). Rende la stampa e il file principale. Una seconda stampa dello stesso documento riusa il modello e prende il progressivo successivo. SECURITY INVOKER: scrive sotto le policy di chi chiama, quindi l''azienda e'' quella del contesto aperto. Solo per i pgTAP.';
+COMMENT ON FUNCTION dbops.fn_pgtap_crea_stampa(p_sorgente character varying, p_sorgente_id bigint, p_sorgente_uid uuid, p_emittente_fiscale_id bigint, p_tipo_output character varying)
+IS 'Fixture pgTAP (building block): la stampa emessa di un documento, in un colpo. Data la sorgente del documento (codice_interno di config.sorgenti), la sua chiave (l''id oppure l''uid, quello che la sorgente usa) e l''azienda, crea il modello dell''azienda per quella sorgente se manca, con la sua versione pubblicata dal verbo documenti.fn_pubblica_template_documento_versione (concede a chi chiama documenti_template_manage), e fa nascere la stampa col PDF principale tramite dbops.fn_pgtap_stampa_con_pdf. La stampa porta la versione del documento letta in quel momento (documenti.fn_versione_sorgente). Rende la stampa e il file principale. Una seconda stampa dello stesso documento riusa il modello e prende il progressivo successivo. Il tipo della stampa (documenti.tipi_documento_output) e'' p_tipo_output, col suo modello; senza, e'' quello col codice della sorgente se c''e'', altrimenti il primo del vocabolario: chi prova una regola che guarda il tipo lo indica. SECURITY INVOKER: scrive sotto le policy di chi chiama, quindi l''azienda e'' quella del contesto aperto. Solo per i pgTAP.';
 ```
 
 </div>

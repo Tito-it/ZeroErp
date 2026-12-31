@@ -128,3 +128,6 @@ id,codice,descrizione,schema_dati,vista_sql,attivo,data_insert,user_insert,multi
 127,pagamenti.incassi_da_risolvere,Incassi da risolvere,pagamenti,vw_incassi_da_risolvere,t,2026-12-14 00:00:00,SEED,f,t,3,PAGINA,f
 128,anagrafiche.resellers,Reseller,anagrafiche,vw_resellers_dettaglio,t,2026-12-20 00:00:00,SEED,t,t,3,PAGINA,f
 129,vendite.recuperi_numeri,Recuperi di numeri di fattura,vendite,vw_recuperi_numeri,t,2026-12-24 00:00:00,SEED,f,t,3,PAGINA,f
+130,shop.richieste_prezzo,Richieste di prezzo del negozio,shop,vw_richieste_prezzo_lista,t,2026-12-29 00:00:00,SEED,f,t,3,PAGINA,f
+131,shop.articoli_vendibili,Articoli in vendita nel negozio,shop,vw_articoli_vendibili_lista,t,2026-12-29 00:00:00,SEED,f,t,3,PAGINA,f
+132,shop.categorie,Categorie del negozio,shop,vw_categorie_lista,t,2026-12-29 00:00:00,SEED,f,t,3,PAGINA,f

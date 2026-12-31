@@ -51,6 +51,7 @@ const ARCHI_AMMESSI = {
   'anagrafiche -> catalogo': 'soggetti_titoli_iva_ambiti.articolo_id',
   'amministrazione -> anagrafiche': 'emittente fiscale e operatore sono un soggetto',
   'pratiche -> anagrafiche': 'pratiche.pratiche punta al cliente (billing account / soggetto)',
+  'negozio -> catalogo': 'shop.articoli_vendibili.articolo_id punta all\'articolo',
 }
 
 function fileSorgente(dir, acc = []) {

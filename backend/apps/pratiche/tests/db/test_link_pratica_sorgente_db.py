@@ -28,16 +28,23 @@
      un codice fuori catalogo è `E_SORG_CONF` dal BB, non un link muto.
 4. test_percorso_e_coda_proiettano_il_documento_del_flusso
      su un flusso vero, percorso e coda proiettano il documento ancorato a
-     quel flusso (vista DB), e i passi senza flusso restano senza.
+     quel flusso (vista DB), e i passi senza flusso restano senza. Lo stesso
+     flusso dice chi l'ha in carico, nel percorso e nella lista pratiche.
+5. test_un_ramo_chiuso_chiude_anche_i_passi_che_ne_dipendono
+     smistato in soli servizi: conferma ordine E invio commessa sono
+     RAMO_CHIUSO; con la merce sono percorribile e futuro.
+6. test_la_priorita_si_aggiorna
 """
 
 from __future__ import annotations
 
+from typing import Any
 from unittest import TestCase
 
 from django.db import DatabaseError, connection, transaction
 
 from apps.config.sorgenti import SORGENTE_ORDINE_VENDITA, SORGENTE_PREVENTIVO
+from apps.core.tests._helpers.perimetro_admin_globale_di_prova import perimetro_admin_globale_di_prova
 from apps.core.tests.db_e2e import apri_transazione_annullata, richiedi_db_provvisto
 from apps.pratiche.db.pratiche_repository import PraticheRepository
 from apps.pratiche.types import RUOLO_LINK_COLLEGATO, RUOLO_LINK_ROOT
@@ -206,9 +213,47 @@ class LinkPraticaSorgenteDbTests(TestCase):
         self.assertEqual(len(col_flusso), 1, "il passo del flusso, una volta sola")
         self.assertIs(col_flusso[0]["doc_risolto"], True)
         self.assertIsNotNone(col_flusso[0]["doc_sorgente_descrizione"])
+        # Chi ha in carico il passo: lo stesso nome del dettaglio flusso.
+        with connection.cursor() as cur:
+            cur.execute(
+                "SELECT s.ragione_sociale_completa"
+                "  FROM anagrafiche.risorse_umane ru"
+                "  JOIN anagrafiche.soggetti s ON s.id = ru.soggetto_id"
+                " WHERE ru.id = %s",
+                [risorsa_umana_id],
+            )
+            operatore = cur.fetchone()[0]
+        self.assertTrue(operatore)
+        self.assertEqual(col_flusso[0]["risorsa_umana_display"], operatore)
+        self.assertIsNone(col_flusso[0]["unita_organizzativa_descrizione"])
+        # La lista: in carico a chi ha lo step aperto. La pratica in se' non ha
+        # un responsabile, e non lo prende dallo step.
+        # Qui si provano le colonne, non lo scope.
+        @perimetro_admin_globale_di_prova()
+        def in_lista() -> dict[str, Any]:
+            righe, _ = self.repo.list_pratiche(
+                emittente_fiscale_id=emittente_fiscale_id, auth_user_id=1,
+                limit=200, offset=0, order_by="in_carico_display", order_dir="asc",
+                search=codice,
+            )
+            return next(r for r in righe if r["id"] == self.pratica_id)
+
+        with connection.cursor() as cur:
+            cur.execute("SELECT codice FROM pratiche.pratiche WHERE id = %s", [self.pratica_id])
+            codice = cur.fetchone()[0]
+        riga = in_lista()
+        self.assertEqual(riga["in_carico_display"], operatore)
+        self.assertEqual(riga["passi_da_assegnare"], 0)
+        self.assertIsNone(riga["risorsa_umana_display"])
+        self.repo.update_flusso(flusso_id, {"risorsa_umana_id": None})
+        riga = in_lista()
+        self.assertIsNone(riga["in_carico_display"])
+        self.assertEqual(riga["passi_da_assegnare"], 1)
+        self.repo.update_flusso(flusso_id, {"risorsa_umana_id": risorsa_umana_id})
         # I passi senza flusso non ereditano il documento della pratica.
         for passo in percorso:
             if passo["flusso_id"] is None:
+                self.assertIsNone(passo["risorsa_umana_display"], passo["template_flusso_id"])
                 self.assertIsNone(passo["doc_risolto"], passo["template_flusso_id"])
 
         coda = [
@@ -220,3 +265,53 @@ class LinkPraticaSorgenteDbTests(TestCase):
         self.assertEqual(
             coda[0]["doc_sorgente_descrizione"], col_flusso[0]["doc_sorgente_descrizione"],
         )
+
+    # Scopo: porta a COMPLETATO, con l'esito dato, un passo del percorso.
+    def _completa(self, codice: str, esito: str) -> int:
+        passo = self._ramo_e_id(codice)
+        flusso_id = self.repo.create_flusso({
+            "pratica_id": self.pratica_id,
+            "template_flusso_id": passo["template_flusso_id"],
+            "stato_id": self.repo.resolve_stato_flusso("DA_ESEGUIRE"),
+            "sequenza": passo["sequenza"],
+        })
+        with connection.cursor() as cur:
+            for stato, valore in (("IN_CORSO", None), ("COMPLETATO", esito)):
+                cur.execute(
+                    "UPDATE pratiche.flussi SET stato_id = %s, esito = %s WHERE id = %s",
+                    [self.repo.resolve_stato_flusso(stato), valore, flusso_id],
+                )
+        return flusso_id
+
+    def _ramo_e_id(self, codice: str) -> dict[str, Any]:
+        return next(
+            p for p in self.repo.get_percorso_pratica(self.pratica_id)
+            if p["template_flusso_codice"] == codice
+        )
+
+    # 5. Il ramo chiuso si propaga. Fino al 2026-12-30 si guardava il solo
+    #    prerequisito diretto: dopo «Solo servizi» l'invio della commessa
+    #    restava FUTURO, cioe' annunciato e mai raggiungibile.
+    def test_un_ramo_chiuso_chiude_anche_i_passi_che_ne_dipendono(self) -> None:
+        for codice in ("RICHIESTA_CLIENTE", "PREVENTIVAZIONE", "APPROVAZIONE_CLIENTE"):
+            self._completa(codice, "POSITIVO")
+        self.assertEqual(self._ramo_e_id("CONFERMA_ORDINE")["ramo"], "FUTURO")
+        for esito, conferma, invio in (
+            ("MERCE_PRESENTE", "PERCORRIBILE", "FUTURO"),
+            ("SOLO_SERVIZI", "RAMO_CHIUSO", "RAMO_CHIUSO"),
+        ):
+            with self.subTest(esito=esito):
+                punto = transaction.savepoint_create()
+                self._completa("SMISTAMENTO", esito)
+                self.assertEqual(self._ramo_e_id("CONFERMA_ORDINE")["ramo"], conferma)
+                self.assertEqual(self._ramo_e_id("INVIO_COMMESSA")["ramo"], invio)
+                transaction.savepoint_rollback(punto)
+
+    # 6. La priorita' si scrive davvero (fino al 2026-12-30 non era fra i
+    #    campi aggiornabili, e la scheda la perdeva dicendo «salvata»).
+    def test_la_priorita_si_aggiorna(self) -> None:
+        nuova = self.repo.resolve_priorita_pratica("ALTA")
+        self.repo.update_pratica(self.pratica_id, {"priorita_id": nuova})
+        with connection.cursor() as cur:
+            cur.execute("SELECT priorita_id FROM pratiche.pratiche WHERE id = %s", [self.pratica_id])
+            self.assertEqual(cur.fetchone()[0], nuova)

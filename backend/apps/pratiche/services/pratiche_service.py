@@ -443,6 +443,8 @@ _V_PRATICA = PayloadValidator(validation_code="E_PRATICA_VALIDATION")
 #    illeggibili erano un 500 del cast, `""` non diventava NULL e
 #    `meta: "x"` scriveva una stringa jsonb. Il campo assente resta assente.
 _LETTURE_PATCH_PRATICA: dict[str, Callable[[dict[str, Any], str], Any]] = {
+    # Obbligatoria sulla pratica: chi la manda la manda piena.
+    "priorita_id": _V_PRATICA.require_positive_int,
     "descrizione": _V_PRATICA.optional_string,
     "data_scadenza": _V_PRATICA.optional_date,
     "soggetto_id": _V_PRATICA.optional_uuid,
@@ -513,12 +515,16 @@ def cambia_stato_pratica(pratica_id: int, nuovo_stato: str) -> None:
         )
 
 
-# Scopo: Assegna una pratica a risorsa umana e/o unita' organizzativa.
+# Scopo: Assegna una pratica a risorsa umana e/o unita' organizzativa. I flag
+# set_* distinguono la chiave assente (non toccare) dal `None` esplicito
+# (de-assegna), come `assegna_flusso`.
 def assegna_pratica(
     pratica_id: int,
     *,
     risorsa_umana_id: int | None = None,
     unita_organizzativa_id: int | None = None,
+    set_risorsa: bool = False,
+    set_unita: bool = False,
 ) -> None:
     ErrorManager.require(
         pratica_id > 0,
@@ -528,9 +534,9 @@ def assegna_pratica(
 
     repo = PraticheRepository()
     update_data: dict[str, Any] = {}
-    if risorsa_umana_id is not None:
+    if set_risorsa:
         update_data["risorsa_umana_id"] = risorsa_umana_id
-    if unita_organizzativa_id is not None:
+    if set_unita:
         update_data["unita_organizzativa_id"] = unita_organizzativa_id
 
     if update_data:

@@ -304,10 +304,14 @@ Limiti dichiarati:
 ### Il soggetto da verificare
 
 Un soggetto nato da un'**iscrizione da sé** ha dati che nessun operatore ha guardato: lo dice il
-segno `da_verificare`. Finché è acceso il soggetto **non riceve documenti fiscali**: la fattura non
-si emette (`E_FATTURA_SOGGETTO_DA_VERIFICARE`) e la ricevuta dello shop non nasce
+segno `da_verificare`. Finché è acceso il soggetto **non riceve né documenti fiscali né merce**: la
+fattura non si emette (`E_FATTURA_SOGGETTO_DA_VERIFICARE`), la bolla non si emette
+(`E_DDT_SOGGETTO_DA_VERIFICARE`) e la ricevuta dello shop non nasce
 (`E_RICEVUTA_SOGGETTO_DA_VERIFICARE`). Vale per il privato e per la partita IVA. L'ordine invece si
-accetta: la bozza e il lavoro vanno avanti, si ferma solo il documento fiscale. Il cruscotto della
+accetta, anche quello che il cliente conferma da sé nel [negozio dell'area clienti](/guide/negozio-area-clienti):
+le bozze e il lavoro vanno avanti, si fermano la consegna e il documento fiscale. Che cosa ferma ogni
+freno, e su quale conto guarda, lo dice la nota
+[Il soggetto da verificare](../dbzero/anagrafiche/_soggetto-da-verificare.md). Il cruscotto della
 competenza lo dice prima del giro: la riga del documento da emettere porta il segno del soggetto,
 non si prende, e un pulsante porta alla scheda del soggetto da verificare ([Cruscotti fatturazione](/guide/cruscotti-fatturazione), «Quando qualcosa si ferma»).
 

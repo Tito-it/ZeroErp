@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL FILE DI UN'IMMAGINE, PER IL CLIENTE DEL NEGOZIO
+#   Brief: brief-negozio-area-clienti §9 (R-3).
+#
+# Le letture del negozio rendono immagine_id; la chiave del file la da' questa
+# funzione, solo per gli articoli che il cliente vede. Non passa da
+# shop.fn_articolo: li' si calcolano i prezzi, e qui si chiede una miniatura.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-03-create-fn-immagine-mctit.yaml
+
+  - changeSet:
+      id: 20261230-03-create-fn-immagine
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: shop.fn_immagine, la chiave del file di un'immagine per il cliente che vede l'articolo. Brief: brief-negozio-area-clienti §9, R-3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE FUNCTION shop.fn_immagine(
+                  p_cliente_id   anagrafiche.clienti.id%TYPE,
+                  p_immagine_id  catalogo.articoli_immagini.id%TYPE)
+               RETURNS TABLE(
+                  storage_key  catalogo.articoli_immagini.storage_key%TYPE,
+                  mime_type    catalogo.articoli_immagini.mime_type%TYPE,
+                  sha256       catalogo.articoli_immagini.sha256%TYPE)
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_cli record;
+              BEGIN
+                  -- Scopo: dove sta il file di un'immagine, se il cliente ne vede
+                  --   l'articolo nel negozio.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, 'shop.fn_immagine');
+
+                  RETURN QUERY
+                  SELECT i.storage_key, i.mime_type, i.sha256
+                    FROM catalogo.articoli_immagini i
+                   WHERE i.id = p_immagine_id
+                     AND shop.fn_articolo_in_vista(
+                             v_cli.emittente_soggetto_ruolo_id, v_cli.utility_id, i.articolo_id);
+
+                  -- L'immagine che non c'e' e quella di un articolo che non si vede
+                  -- rispondono uguale.
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', 'shop.fn_immagine', 'E_ARTICOLO_IMMAGINE_NON_TROVATA',
+                          jsonb_build_object('campo', 'immagine_id',
+                                             'cliente_id', p_cliente_id,
+                                             'immagine_id', p_immagine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_immagine(anagrafiche.clienti.id%TYPE, catalogo.articoli_immagini.id%TYPE) IS
+                  'Lettura del negozio dell''area clienti: dove sta il file di un''immagine (storage_key), col suo tipo (mime_type) e la sua impronta (sha256), per servirlo al cliente. Una riga, o un errore. L''immagine deve essere di un articolo che il cliente vede (shop.fn_articolo_in_vista): altrimenti E_ARTICOLO_IMMAGINE_NON_TROVATA, uguale per quella che non esiste. Non calcola prezzi. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER: il cliente non legge le immagini del catalogo.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_immagine(bigint, bigint) FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_immagine(bigint, bigint);

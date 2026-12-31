@@ -3551,6 +3551,7 @@ a {
     .app-clienti-vetro {
       background: var(--app-clienti-vetro-bg);
       border-color: var(--app-clienti-vetro-border);
+      box-shadow: var(--app-clienti-vetro-luce), var(--app-clienti-ombra);
       -webkit-backdrop-filter: var(--app-clienti-vetro-filtro);
       backdrop-filter: var(--app-clienti-vetro-filtro);
     }

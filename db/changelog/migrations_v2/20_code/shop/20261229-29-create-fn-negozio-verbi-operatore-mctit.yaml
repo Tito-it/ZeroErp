@@ -1,0 +1,506 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: I VERBI DELL'OPERATORE
+#   Brief: brief-negozio-area-clienti §4.3, §4.5.
+#
+#   shop.fn_guard_scrittura_negozio     il permesso di scrivere la vetrina
+#   shop.fn_guard_azienda_negozio       l'azienda della riga e' dell'operatore
+#   shop.fn_vendibile_scrivi            «in vendita», con le sue categorie
+#   shop.fn_categoria_scrivi            una categoria
+#   shop.fn_richiesta_prezzo_stato      lo stato della riga, per l'operatore
+#   shop.fn_check_richiesta_prezzo_decidibile   la richiesta si puo' decidere? il motivo, se no
+#   shop.fn_richiesta_prezzo_blocca     il carrello della richiesta, bloccato
+#   shop.fn_richiesta_prezzo_rispondi   il prezzo chiesto dal cliente
+#   shop.fn_richiesta_prezzo_rifiuta    il rifiuto, col motivo
+#
+# L'operatore legge le tabelle del negozio e non le scrive: ogni scrittura
+# passa da questi verbi, che decidono permesso e azienda.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-29-create-fn-negozio-verbi-operatore-mctit.yaml
+
+  - changeSet:
+      id: 20261229-29-create-fn-negozio-verbi-operatore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: i verbi dell'operatore sulla vetrina (vendibile, categoria) e sulle richieste di prezzo (rispondi, rifiuta).
+        Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_guard_scrittura_negozio(
+                  p_chi text)
+               RETURNS integer
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_utente integer := script.fn_utente_di_sessione(p_chi);
+              BEGIN
+                  -- Scopo: chi scrive la vetrina del negozio ha il livello di
+                  --   scrittura sull'area delle vendite. Rende l'utente.
+                  PERFORM script.fn_guard_livello_area(v_utente, 'vendite', 'TUTTO'::config.livello_accesso);
+                  RETURN v_utente;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_guard_scrittura_negozio(text) IS
+                  'Guard di prima riga dei verbi con cui un operatore scrive il negozio (articoli in vendita, categorie, ripartenza della conferma per mail): il livello di scrittura (TUTTO) sull''area funzionale vendite, con script.fn_guard_livello_area; altrimenti E_PERMESSO_NEGATO. Rende l''utente della sessione. Sede unica dell''area a cui il negozio risponde. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_guard_azienda_negozio(
+                  p_utente                      integer,
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  p_chi                         text)
+               RETURNS void
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- Scopo: la riga del negozio che l'operatore scrive e' di una sua
+                  --   azienda. La riga comune a tutte (azienda vuota) la scrive il solo
+                  --   super admin.
+                  IF p_emittente_soggetto_ruolo_id IS NULL THEN
+                      IF NOT script.fn_is_super_admin(p_utente) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'shop', p_chi, 'E_MODIFICA_RISERVATA_AMMINISTRATORE',
+                              jsonb_build_object('campo', 'emittente_soggetto_ruolo_id',
+                                                 'detail', 'riga comune a tutte le aziende'),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+                  ELSIF NOT script.fn_scope_ef_perimetro(
+                                script.fn_get_emittenti_scope_sr_ids(p_utente),
+                                p_emittente_soggetto_ruolo_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_SCOPE_EMITTENTE',
+                          jsonb_build_object('campo', 'emittente_soggetto_ruolo_id',
+                                             'auth_user_id', p_utente,
+                                             'emittente_soggetto_ruolo_id', p_emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          format('utente %s, azienda %s', p_utente, p_emittente_soggetto_ruolo_id));
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_guard_azienda_negozio(integer, anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE, text) IS
+                  'Guard dei verbi con cui un operatore scrive il negozio: l''azienda della riga e'' nel suo perimetro (script.fn_get_emittenti_scope_sr_ids, script.fn_scope_ef_perimetro, le stesse della lettura), altrimenti E_SCOPE_EMITTENTE. La riga comune a tutte le aziende (azienda vuota) la scrive il solo super admin (script.fn_is_super_admin): altrimenti E_MODIFICA_RISERVATA_AMMINISTRATORE. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_vendibile_scrivi(
+                  p_articolo_id                 catalogo.articoli.id%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  p_vendibile                   shop.articoli_vendibili.vendibile%TYPE,
+                  p_omaggio                     shop.articoli_vendibili.omaggio%TYPE DEFAULT false,
+                  p_categoria_ids               bigint[] DEFAULT NULL)
+               RETURNS shop.articoli_vendibili.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_vendibile_scrivi';
+                  v_utente integer;
+                  v_id     shop.articoli_vendibili.id%TYPE;
+                  v_merce  boolean;
+              BEGIN
+                  -- Scopo: dice se un articolo e' in vendita nel negozio di un'azienda
+                  --   (o di tutte), se e' un omaggio, e in quali categorie sta.
+                  v_utente := shop.fn_guard_scrittura_negozio(c_chi);
+                  PERFORM shop.fn_guard_azienda_negozio(v_utente, p_emittente_soggetto_ruolo_id, c_chi);
+
+                  -- Si mette in vendita solo merce. Togliere dalla vendita vale sempre.
+                  SELECT script.fn_natura_e_merce(a.natura_vendita_id) INTO v_merce
+                    FROM catalogo.articoli a
+                   WHERE a.id = p_articolo_id;
+                  IF NOT FOUND OR (coalesce(p_vendibile, false) AND v_merce IS NOT TRUE) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_ARTICOLO_NON_MERCE',
+                          jsonb_build_object('campo', 'articolo_id', 'articolo_id', p_articolo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF coalesce(p_omaggio, false) AND p_emittente_soggetto_ruolo_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_OMAGGIO_SOLO_AZIENDA',
+                          jsonb_build_object('campo', 'omaggio', 'articolo_id', p_articolo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  INSERT INTO shop.articoli_vendibili AS v (
+                      articolo_id, emittente_soggetto_ruolo_id, vendibile, omaggio)
+                  VALUES (
+                      p_articolo_id, p_emittente_soggetto_ruolo_id,
+                      coalesce(p_vendibile, false), coalesce(p_omaggio, false))
+                  ON CONFLICT (articolo_id, emittente_soggetto_ruolo_id) DO UPDATE
+                     SET vendibile = EXCLUDED.vendibile,
+                         omaggio   = EXCLUDED.omaggio
+                  RETURNING v.id INTO v_id;
+
+                  -- Le categorie: l'insieme chiesto sostituisce quello che c'era.
+                  -- NULL = non toccarle.
+                  IF p_categoria_ids IS NOT NULL THEN
+                      IF EXISTS (SELECT 1
+                                   FROM unnest(p_categoria_ids) AS x(id)
+                                  WHERE x.id IS NULL
+                                     OR NOT EXISTS (SELECT 1 FROM shop.categorie c WHERE c.id = x.id)) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'shop', c_chi, 'E_SHOP_CATEGORIA_NON_TROVATA',
+                              jsonb_build_object('campo', 'categoria_ids',
+                                                 'categoria_ids', to_jsonb(p_categoria_ids)),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+
+                      DELETE FROM shop.articoli_vendibili_categorie avc
+                       WHERE avc.articolo_vendibile_id = v_id
+                         AND avc.categoria_id <> ALL (p_categoria_ids);
+
+                      -- Il guard della tabella rifiuta la categoria di un'altra azienda.
+                      INSERT INTO shop.articoli_vendibili_categorie (articolo_vendibile_id, categoria_id)
+                      SELECT DISTINCT v_id, x.id
+                        FROM unnest(p_categoria_ids) AS x(id)
+                      ON CONFLICT (articolo_vendibile_id, categoria_id) DO NOTHING;
+                  END IF;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_vendibile_scrivi(catalogo.articoli.id%TYPE, anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE, shop.articoli_vendibili.vendibile%TYPE, shop.articoli_vendibili.omaggio%TYPE, bigint[]) IS
+                  'Verbo dell''operatore sul negozio: scrive, in un gesto solo, se un articolo e'' in vendita per un''azienda (p_emittente_soggetto_ruolo_id) o per tutte (vuoto), se e'' un omaggio, e le sue categorie. La riga nasce o si aggiorna, per articolo e azienda. p_categoria_ids: l''insieme chiesto sostituisce quello che c''era; vuoto le toglie tutte; NULL non le tocca. Rende l''id della riga. Permesso: shop.fn_guard_scrittura_negozio (E_PERMESSO_NEGATO) e shop.fn_guard_azienda_negozio (E_SCOPE_EMITTENTE; la riga comune la scrive il solo super admin, E_MODIFICA_RISERVATA_AMMINISTRATORE). Errori: E_SHOP_ARTICOLO_NON_MERCE (l''articolo non c''e'', o si mette in vendita qualcosa che non e'' merce, script.fn_natura_e_merce: togliere dalla vendita vale sempre); E_SHOP_OMAGGIO_SOLO_AZIENDA (omaggio sulla riga comune); E_SHOP_CATEGORIA_NON_TROVATA; E_SHOP_CATEGORIA_ALTRA_AZIENDA (dal guard della tabella). SECURITY DEFINER: l''operatore non scrive le tabelle del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_categoria_scrivi(
+                  p_categoria_id                shop.categorie.id%TYPE,
+                  p_emittente_soggetto_ruolo_id shop.categorie.emittente_soggetto_ruolo_id%TYPE,
+                  p_codice                      shop.categorie.codice%TYPE,
+                  p_descrizione                 shop.categorie.descrizione%TYPE,
+                  p_ordine                      shop.categorie.ordine%TYPE DEFAULT 0,
+                  p_attivo                      shop.categorie.attivo%TYPE DEFAULT true)
+               RETURNS shop.categorie.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_categoria_scrivi';
+                  v_utente    integer;
+                  v_id        shop.categorie.id%TYPE;
+                  v_emittente shop.categorie.emittente_soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- Scopo: crea una categoria del negozio (p_categoria_id vuoto) o ne
+                  --   cambia codice, descrizione, ordine e acceso/spento.
+                  v_utente := shop.fn_guard_scrittura_negozio(c_chi);
+
+                  IF p_categoria_id IS NULL THEN
+                      PERFORM shop.fn_guard_azienda_negozio(v_utente, p_emittente_soggetto_ruolo_id, c_chi);
+
+                      INSERT INTO shop.categorie (
+                          emittente_soggetto_ruolo_id, codice, descrizione, ordine, attivo)
+                      VALUES (
+                          p_emittente_soggetto_ruolo_id, p_codice, p_descrizione,
+                          coalesce(p_ordine, 0), coalesce(p_attivo, true))
+                      RETURNING id INTO v_id;
+                      RETURN v_id;
+                  END IF;
+
+                  -- La categoria che non c'e' e quella di un'azienda che l'operatore
+                  -- non gestisce rispondono uguale.
+                  SELECT c.id, c.emittente_soggetto_ruolo_id INTO v_id, v_emittente
+                    FROM shop.categorie c
+                   WHERE c.id = p_categoria_id
+                     AND (c.emittente_soggetto_ruolo_id IS NULL
+                          OR script.fn_scope_ef_perimetro(
+                                 script.fn_get_emittenti_scope_sr_ids(v_utente),
+                                 c.emittente_soggetto_ruolo_id))
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_CATEGORIA_NON_TROVATA',
+                          jsonb_build_object('campo', 'categoria_id', 'categoria_id', p_categoria_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- L'azienda di una categoria non si cambia: vale quella che ha.
+                  PERFORM shop.fn_guard_azienda_negozio(v_utente, v_emittente, c_chi);
+
+                  UPDATE shop.categorie c
+                     SET codice      = p_codice,
+                         descrizione = p_descrizione,
+                         ordine      = coalesce(p_ordine, c.ordine),
+                         attivo      = coalesce(p_attivo, c.attivo)
+                   WHERE c.id = v_id;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_categoria_scrivi(shop.categorie.id%TYPE, shop.categorie.emittente_soggetto_ruolo_id%TYPE, shop.categorie.codice%TYPE, shop.categorie.descrizione%TYPE, shop.categorie.ordine%TYPE, shop.categorie.attivo%TYPE) IS
+                  'Verbo dell''operatore sul negozio: crea una categoria (p_categoria_id vuoto), per un''azienda o comune a tutte (azienda vuota), o ne cambia codice, descrizione, ordine e acceso/spento. In modifica l''azienda resta quella che la categoria ha: p_emittente_soggetto_ruolo_id non si legge. Una categoria non si cancella: si spegne, e spenta non compare piu'' nel negozio. Rende l''id. Permesso: shop.fn_guard_scrittura_negozio (E_PERMESSO_NEGATO) e shop.fn_guard_azienda_negozio (E_SCOPE_EMITTENTE; la categoria comune la scrive il solo super admin, E_MODIFICA_RISERVATA_AMMINISTRATORE). Errori: E_SHOP_CATEGORIA_NON_TROVATA (non c''e'', o e'' di un''azienda che l''operatore non gestisce). SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_richiesta_prezzo_stato(
+                  p_riga_id shop.carrelli_righe.id%TYPE)
+               RETURNS text
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_stato';
+                  v_utente   config.user_emittenti_fiscali.auth_user_id%TYPE := script.fn_utente_di_sessione(c_chi);
+                  v_carrello shop.carrelli.id%TYPE;
+                  v_cli      record;
+                  v_stato    text;
+              BEGIN
+                  -- Scopo: lo stato di una riga di un carrello aperto, per l'operatore di
+                  --   sessione: quello che legge il cliente (shop.fn_carrello_righe_calcolate).
+                  --   NULL se la riga non c'e', se il carrello e' chiuso, o se l'azienda del
+                  --   cliente e' fuori dal perimetro dell'operatore.
+                  SELECT k.id INTO v_carrello
+                    FROM shop.carrelli_righe r
+                    JOIN shop.carrelli k ON k.id = r.carrello_id
+                   WHERE r.id = p_riga_id
+                     AND k.stato = 'APERTO';
+
+                  IF FOUND THEN
+                      SELECT x.* INTO v_cli
+                        FROM shop.carrelli k
+                       CROSS JOIN LATERAL shop.fn_cliente_contesto(k.cliente_id) x
+                       WHERE k.id = v_carrello
+                         AND script.fn_scope_ef_perimetro(
+                                 script.fn_get_emittenti_scope_sr_ids(v_utente),
+                                 x.emittente_soggetto_ruolo_id);
+                  END IF;
+
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  SELECT c.stato INTO v_stato
+                    FROM shop.fn_carrello_righe_calcolate(
+                             v_carrello, v_cli.billing_account_id, v_cli.utility_id,
+                             v_cli.emittente_soggetto_ruolo_id, v_cli.emittente_fiscale_id,
+                             v_cli.soggetto_id, script.fn_data_operativa()) c
+                   WHERE c.riga_id = p_riga_id;
+
+                  RETURN v_stato;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_stato(shop.carrelli_righe.id%TYPE) IS
+                  'Lo stato di una riga di un carrello aperto del negozio, per l''operatore di sessione: lo stesso che legge il cliente (shop.fn_carrello_righe_calcolate, alla data operativa), quindi PRONTA quando il listino ha cominciato a dare un prezzo, anche se la riga ha una richiesta. Vuoto se la riga non c''e'', se il carrello e'' gia'' confermato, o se l''azienda del cliente e'' fuori dal perimetro dell''operatore: i tre casi rispondono uguale. La leggono shop.fn_check_richiesta_prezzo_decidibile e la lista delle richieste di prezzo (shop.vw_richieste_prezzo_lista). SECURITY DEFINER: il calcolo passa dalla porta del prezzo, che l''applicazione non chiama.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_check_richiesta_prezzo_decidibile(
+                  p_riga_id shop.carrelli_righe.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_stato text := shop.fn_richiesta_prezzo_stato(p_riga_id);
+              BEGIN
+                  -- Scopo: l'operatore di sessione puo' rispondere a questa richiesta di
+                  --   prezzo, o rifiutarla? jsonb_build_array() se si', altrimenti il motivo.
+                  -- La riga che non c'e' e quella di un'altra azienda rispondono uguale.
+                  IF v_stato IS NULL THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_SHOP_RIGA_NON_TROVATA',
+                          'reason',     'RIGA_NON_TROVATA',
+                          'reason_key', 'shop.richieste_prezzo.azione_reason.riga_non_trovata',
+                          'dettaglio',  jsonb_build_object('campo', 'riga_id', 'riga_id', p_riga_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  IF v_stato <> 'IN_ATTESA' THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_SHOP_RICHIESTA_NON_APERTA',
+                          'reason',     'NON_IN_ATTESA',
+                          'reason_key', 'shop.richieste_prezzo.azione_reason.non_in_attesa',
+                          'dettaglio',  jsonb_build_object('riga_id', p_riga_id, 'stato', v_stato),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_check_richiesta_prezzo_decidibile(shop.carrelli_righe.id%TYPE) IS
+                  'L''operatore di sessione puo'' rispondere a questa richiesta di prezzo, o rifiutarla? Un array vuoto se si'', altrimenti il motivo, nella forma delle azioni di riga (codice, reason, reason_key, dettaglio, valori). RIGA_NON_TROVATA (E_SHOP_RIGA_NON_TROVATA): la riga non c''e'', il suo carrello non e'' piu'' aperto, o il cliente e'' di un''azienda fuori dal perimetro dell''operatore; i tre casi rispondono uguale. NON_IN_ATTESA (E_SHOP_RICHIESTA_NON_APERTA): la riga non aspetta una risposta, perche'' l''ha gia'' avuta, o perche'' il listino ora da'' un prezzo e la richiesta e'' superata; lo stato e'' quello di shop.fn_carrello_righe_calcolate. La chiamano i due verbi shop.fn_richiesta_prezzo_rispondi e shop.fn_richiesta_prezzo_rifiuta, che ne sollevano il primo motivo, e la vista shop.vw_richieste_prezzo_azioni: il pulsante spento e l''errore dicono la stessa frase. Il permesso (prezzo_override_manuale) non e'' un motivo: chi non lo ha non vede il gesto. SECURITY DEFINER: legge il contesto del cliente e lo stato calcolato, che l''applicazione non raggiunge da sola.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_richiesta_prezzo_blocca(
+                  p_riga_id shop.carrelli_righe.id%TYPE)
+               RETURNS void
+               LANGUAGE sql
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: blocca il carrello della riga, se c'e'. Chi decide una richiesta
+                  --   di prezzo va in fila col cliente che cambia il carrello o lo conferma.
+                  SELECT 1
+                    FROM shop.carrelli k
+                   WHERE k.id = (SELECT r.carrello_id FROM shop.carrelli_righe r WHERE r.id = p_riga_id)
+                     FOR UPDATE;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_blocca(shop.carrelli_righe.id%TYPE) IS
+                  'Primo passo dei due verbi con cui l''operatore chiude una richiesta di prezzo: blocca il carrello della riga, cosi'' la decisione va in fila col cliente che cambia il carrello o lo conferma. Non giudica: la riga e il suo stato li giudica shop.fn_check_richiesta_prezzo_decidibile, chiamata dopo il lucchetto. Interna.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_richiesta_prezzo_rispondi(
+                  p_riga_id     shop.carrelli_righe.id%TYPE,
+                  p_prezzo      shop.carrelli_righe.risposta_prezzo%TYPE,
+                  p_valido_fino shop.carrelli_righe.risposta_valida_fino%TYPE)
+               RETURNS shop.carrelli_righe.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_rispondi';
+                  v_utente integer := script.fn_utente_di_sessione(c_chi);
+              BEGIN
+                  -- Scopo: l'operatore da' il prezzo chiesto dal cliente, per la
+                  --   quantita' e l'unita' della riga, con la sua scadenza.
+                  PERFORM script.fn_guard_azione(v_utente, 'prezzo_override_manuale');
+                  PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_richiesta_prezzo_decidibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  IF p_prezzo IS NULL OR p_prezzo <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PREZZO_RISPOSTA_NON_VALIDO',
+                          jsonb_build_object('campo', 'prezzo', 'prezzo', p_prezzo),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_valido_fino IS NULL OR p_valido_fino < script.fn_data_operativa() THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_SCADENZA_NON_VALIDA',
+                          jsonb_build_object('campo', 'valido_fino', 'valido_fino', p_valido_fino),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET risposta_prezzo          = p_prezzo,
+                         risposta_valida_fino     = p_valido_fino,
+                         risposta_at              = clock_timestamp(),
+                         risposta_da_auth_user_id = v_utente,
+                         avviso_stato             = 'DA_FARE',
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN p_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rispondi(shop.carrelli_righe.id%TYPE, shop.carrelli_righe.risposta_prezzo%TYPE, shop.carrelli_righe.risposta_valida_fino%TYPE) IS
+                  'Verbo dell''operatore sul negozio: risponde a una richiesta di prezzo. p_prezzo e'' il prezzo senza IVA di una unita'' della riga, per la quantita'' e l''unita'' che la riga ha, che sono ferme; p_valido_fino e'' l''ultimo giorno in cui vale. La riga passa a RISPOSTA, col suo autore, e l''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione prezzo_override_manuale (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_PREZZO_RISPOSTA_NON_VALIDO (vuoto o non maggiore di zero); E_SHOP_SCADENZA_NON_VALIDA (vuota o gia'' passata alla data operativa). SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_richiesta_prezzo_rifiuta(
+                  p_riga_id shop.carrelli_righe.id%TYPE,
+                  p_motivo  shop.carrelli_righe.rifiuto_motivo%TYPE)
+               RETURNS shop.carrelli_righe.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_richiesta_prezzo_rifiuta';
+                  v_utente integer := script.fn_utente_di_sessione(c_chi);
+              BEGIN
+                  -- Scopo: l'operatore rifiuta una richiesta di prezzo, col motivo che
+                  --   il cliente leggera'.
+                  PERFORM script.fn_guard_azione(v_utente, 'prezzo_override_manuale');
+                  PERFORM shop.fn_richiesta_prezzo_blocca(p_riga_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente(
+                      'shop', c_chi,
+                      shop.fn_check_richiesta_prezzo_decidibile(p_riga_id),
+                      NULL,
+                      NULL::uuid,
+                      jsonb_build_object('riga_id', p_riga_id));
+
+                  IF nullif(btrim(p_motivo), '') IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_MOTIVO_OBBLIGATORIO',
+                          jsonb_build_object('campo', 'motivo'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET rifiuto_motivo           = btrim(p_motivo),
+                         rifiuto_at               = clock_timestamp(),
+                         risposta_da_auth_user_id = v_utente,
+                         avviso_stato             = 'DA_FARE',
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN p_riga_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_richiesta_prezzo_rifiuta(shop.carrelli_righe.id%TYPE, shop.carrelli_righe.rifiuto_motivo%TYPE) IS
+                  'Verbo dell''operatore sul negozio: rifiuta una richiesta di prezzo. Il motivo e'' obbligatorio, e il cliente lo legge sulla riga, che passa a RIFIUTATA e si puo'' solo togliere. L''avviso al cliente resta da fare. Rende l''id della riga. Permesso: l''azione prezzo_override_manuale (script.fn_guard_azione, E_PERMESSO_NEGATO). Errori, nell''ordine: E_SHOP_RIGA_NON_TROVATA, E_SHOP_RICHIESTA_NON_APERTA (il primo motivo di shop.fn_check_richiesta_prezzo_decidibile, letta dopo il lucchetto di shop.fn_richiesta_prezzo_blocca); E_SHOP_MOTIVO_OBBLIGATORIO. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_guard_scrittura_negozio(text),
+                  shop.fn_guard_azienda_negozio(integer, bigint, text),
+                  shop.fn_vendibile_scrivi(uuid, bigint, boolean, boolean, bigint[]),
+                  shop.fn_categoria_scrivi(bigint, bigint, varchar, varchar, integer, boolean),
+                  shop.fn_richiesta_prezzo_stato(bigint),
+                  shop.fn_check_richiesta_prezzo_decidibile(bigint),
+                  shop.fn_richiesta_prezzo_blocca(bigint),
+                  shop.fn_richiesta_prezzo_rispondi(bigint, numeric, date),
+                  shop.fn_richiesta_prezzo_rifiuta(bigint, text)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_richiesta_prezzo_rifiuta(bigint, text);
+              DROP FUNCTION IF EXISTS shop.fn_richiesta_prezzo_rispondi(bigint, numeric, date);
+              DROP FUNCTION IF EXISTS shop.fn_richiesta_prezzo_blocca(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_check_richiesta_prezzo_decidibile(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_richiesta_prezzo_stato(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_categoria_scrivi(bigint, bigint, varchar, varchar, integer, boolean);
+              DROP FUNCTION IF EXISTS shop.fn_vendibile_scrivi(uuid, bigint, boolean, boolean, bigint[]);
+              DROP FUNCTION IF EXISTS shop.fn_guard_azienda_negozio(integer, bigint, text);
+              DROP FUNCTION IF EXISTS shop.fn_guard_scrittura_negozio(text);

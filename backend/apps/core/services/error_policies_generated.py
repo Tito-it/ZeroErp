@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1510, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1552, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -125,6 +125,9 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ARTICOLO_ESCLUSO_DA_CONTRATTO": "NON_ESEGUIBILE",
     # Si sta cambiando un flag di struttura di un articolo (is_composito, requires_serial se e' padre di una distinta in vigore o futura; is_solo_componente se e' componente di una distinta in vigore) mentre una distinta lo legge. La solleva catalogo.trgfn_articoli_guard_flags_struttura_bom_attiva (check 1 e 2, a05). Prima del 2026-12-08 quei check sollevavano E_BOM_MODIFICA_VIETATA, la cui frase parla dei campi della distinta e il cui messaggio portava l'id dell'articolo (Q-G4-5 di brief-db-immutabilita-parla-per-prima). CONFLITTO_STATO: il flag puo' essere giusto, e' la distinta a fermarlo; il rimedio e' chiuderne i legami. Il form spegne il campo con la regola gemella di dbops.lock_columns_conditional. VALORI: il campo, il codice dell'articolo. CONTESTO: campo, articolo_id, ruolo (PADRE o COMPONENTE).
     "E_ARTICOLO_FLAG_FERMO_DALLA_DISTINTA": "CONFLITTO_STATO",
+    "E_ARTICOLO_IMMAGINE_FORMATO_NON_AMMESSO": "DATO_ERRATO",
+    "E_ARTICOLO_IMMAGINE_NON_TROVATA": "NON_TROVATO",
+    "E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO": "CONFLITTO_STATO",
     # Motivo 2 di script.fn_check_articolo_riga_su_contesto per PREVENTIVO, ORDINE_VENDITA, DDT_VENDITA e per AGGIUNTA e OVERRIDE di OFFERTA_COMMERCIALE e CONTRATTO: l'articolo e' un composito senza una distinta da oggi in poi (catalogo.fn_articolo_padre_di_distinta_da_oggi, la finestra dei guard della distinta). Lo dice il picker catalogo.fn_articoli_ammessi e lo solleva il guard script.trgfn_righe_guard_articolo_ammesso. Non e' E_DOC_COMPOSITO_BOM_VUOTA: quella frase porta la data, ed e' il caso della distinta alla data del documento, che giudica l'init dei componenti. I VALORI: codice dell'articolo; campo articolo_id.
     "E_ARTICOLO_KIT_SENZA_COMPONENTI": "DATO_ERRATO",
     # Sono i codici che CAMBIANO comportamento: oggi la pagina evidenzia · un campo (400) dove invece deve ricaricare e mostrare lo stato vero. · Le due righe esistono entrambe e non vanno d'accordo: non c'e' un · campo da correggere, va scelto un altro abbinamento.
@@ -147,6 +150,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ARTICOLO_SOLO_COMPONENTE_IN_USO": "CONFLITTO_STATO",
     # Sollevato da catalogo.fn_articolo_correggi_struttura (A-11 di Tid, 2026-10-18, brief-db-articoli-ammessi-per-documento §9.8.4): la correzione della struttura di un articolo usato renderebbe non ammesse righe VIVE di documenti non chiusi (attive; preventivo, ordine, bolla, offerta, contratto con la fase dello stato diversa da CHIUSO; versione di listino non finita; promo col periodo non finito), giudicate con script.fn_check_articolo_riga, la stessa check dei guard di riga, in tutte le aziende. La correzione si annulla. I VALORI: codice dell'articolo, numero di righe, numero di documenti (il messaggio non nomina documenti: possono essere di altre aziende); dettaglio.righe: le prime 50 {documento, documento_id, riga_id, codice del motivo}. Nessun campo del form: e' la correzione intera che non passa.
     "E_ARTICOLO_STRUTTURA_RIGHE_APERTE": "CONFLITTO_STATO",
+    "E_ARTICOLO_TESTO_NON_TROVATO": "NON_TROVATO",
     "E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE": "DATO_ERRATO",
     # Il dato manca sull'ARTICOLO, non sul form che si sta compilando: · evidenziare un campo manderebbe l'operatore a cercare dove non c'e'.
     "E_ARTICOLO_TIPOLOGIA_MANCANTE": "DATO_ERRATO",
@@ -765,6 +769,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_DDT_RIGA_NON_TROVATA": "NON_TROVATO",
     # Motivo RIGA_ONERE di script.fn_check_ddt_riga_correggi_qta_evasa (2026-11-03, brief-db-addebito-trasporto-ordine §8.2, K-6 di Tid), secondo dopo DDT_NON_IN_BOZZA; sollevato dal verbo vendite.fn_ddt_riga_correggi_qta_evasa. La quantita' di una riga-onere non si corregge dalla bolla: copiata dall'ordine passa intera, scritta a mano non e' evasa. Stessa famiglia e classe di E_DDT_RIGA_NON_EVASA. I VALORI: numero di riga, etichetta del DDT.
     "E_DDT_RIGA_ONERE_NON_CORREGGIBILE": "CONFLITTO_STATO",
+    "E_DDT_SOGGETTO_DA_VERIFICARE": "CONFLITTO_STATO",
     # vendite.trgfn_ddt_guard_transizione, Regola 3 - la porta del registro (2026-09-28, D-L3-e): emissione, annullo di una bolla emessa o consegna di una bolla di trasferimento, su una bolla che muove merce, tentati con un UPDATE diretto invece che dal verbo vendite.fn_cambia_stato_ddt (manca la GUC transazionale, o chi scrive non e' il proprietario). TECNICO: e' un chiamante che scavalca il verbo, non una scelta dell'operatore. Il VARIADIC porta numero della bolla e stato di destinazione. Ritirato il 2026-10-25 (20261025-14, brief-modello-documento-vendita §7, S-1 b di Tid): la porta del registro della bolla e' contenuta nella porta comune script.trgfn_doc_stato_solo_dal_verbo, che chiude OGNI cambio di stato della bolla al suo verbo, col codice E_DOC_STATO_SOLO_DAL_VERBO. Resta a catalogo per le righe gia' scritte in dbops.error_log (pattern obsoleto_dal).
     # ⚠️ RITIRATO il 2026-10-25
     "E_DDT_STATO_SOLO_DA_VERBO": "TECNICO",
@@ -774,6 +779,9 @@ CLASSE_PER_CODICE: dict[str, str] = {
     # Motivo 3-quater di script.fn_check_ddt_emittibile (20261103-47, T-3 bis di Tid, 2026-11-03, brief-db-addebito-trasporto-ordine §10.2), sollevato da vendite.trgfn_ddt_guard_causale_emissione all'emissione (-48) e mostrato dalla capability (reason TRASPORTO_NON_DOVUTO): una riga attiva il cui articolo ha la causale onere TRASPORTO su una bolla con modalita' di addebito ASSEGNATO o TERZI (config.modalita_addebito_trasporto, per codice_interno). FRANCO o modalita' assente: nessun motivo. CONFLITTO_STATO come i fratelli: nessun campo; dettaglio {riga_id, riga_nr, modalita, modalita_descrizione}. I VALORI: numero del DDT, numero di riga, descrizione della modalita'.
     "E_DDT_TRASPORTO_NON_DOVUTO": "CONFLITTO_STATO",
     "E_DDT_VALIDAZIONE": "DATO_ERRATO",
+    "E_DDT_VENDITA_DA_CONFERMARE": "CONFLITTO_STATO",
+    "E_DDT_VENDITA_NON_IN_BOZZA": "CONFLITTO_STATO",
+    "E_DDT_VENDITA_SI_CONFERMA_SULL_ORDINE": "CONFLITTO_STATO",
     # vendite.trgfn_ddt_guard_vettore_attivo (BEFORE INSERT OR UPDATE OF vettore_soggetto_ruolo_id su vendite.ddt): la bolla che sceglie o cambia vettore lo vuole acceso; il vettore gia' scritto non si rigiudica. CONFLITTO_STATO. VARIADIC: codice del vettore. Brief: brief-db-revisione-anagrafiche §25.7 (D-T8c-9 a).
     "E_DDT_VETTORE_NON_ATTIVO": "CONFLITTO_STATO",
     # Ritirato il 2026-11-24 (D-T5-6 b, brief-db-revisione-anagrafiche §20.8): lo sollevava solo script.fn_get_tipo_contatto_id, che nessuno chiamava ed e' ritirata. Il tipo di contatto che si usa quando chi scrive non lo dice e' il tipo proposto (script.fn_tipo_contatto_proposto_id, parametro TIPO_CONTATTO_PROPOSTO), che fallisce con E_CONFIG_MANCANTE o E_DEFAULT_ERRATO.
@@ -1699,6 +1707,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_ORDINE_RIGA_IVA_MANCANTE": "CONFLITTO_STATO",
     "E_ORDINE_RIGA_NON_TROVATA": "NON_TROVATO",
     "E_ORDINE_TRANSIZIONE_NON_AMMESSA": "CONFLITTO_STATO",
+    "E_ORDINE_VENDITA_GIA_CONFERMATA": "CONFLITTO_STATO",
+    "E_ORDINE_VENDITA_ORDINE_ANNULLATO": "CONFLITTO_STATO",
     "E_ORD_NESSUNA_RIGA": "CONFLITTO_STATO",
     # Ordini di vendita (scheletro CRUD + conferma + push singolo). Famiglia · speculare a E_PREV_*. I codici trigger DB (E_ORDINE_*) passano invece · via regex in ordini_service._db_errors.
     "E_ORD_NOT_FOUND": "NON_TROVATO",
@@ -2254,8 +2264,40 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SESSO_NON_AMMESSO": "DATO_ERRATO",
     # Guard anagrafiche.trgfn_soggetti_guard_sesso_policy (20261009-25): la natura di dettaglio ha sesso_policy = REQUIRED e il sesso e' NULL. Decisione di Tid del 2026-10-09: il sesso lo sceglie chi lo vede, nessun default (era 'M' in tre punti). DATO_ERRATO: lo compila una persona nel form, campo sesso nel contesto. Il VARIADIC porta la descrizione della natura. Brief: brief-db-sesso-senza-default.
     "E_SESSO_OBBLIGATORIO": "DATO_ERRATO",
+    "E_SHOP_ARTICOLO_NON_MERCE": "DATO_ERRATO",
+    "E_SHOP_ARTICOLO_NON_TROVATO": "NON_TROVATO",
+    "E_SHOP_AVVISO_NON_FALLITO": "CONFLITTO_STATO",
+    "E_SHOP_CARRELLO_CAMBIATO": "CONFLITTO_STATO",
+    "E_SHOP_CARRELLO_NON_TROVATO": "NON_TROVATO",
+    "E_SHOP_CARRELLO_VUOTO": "CONFLITTO_STATO",
+    "E_SHOP_CATEGORIA_ALTRA_AZIENDA": "DATO_ERRATO",
+    "E_SHOP_CATEGORIA_NON_TROVATA": "NON_TROVATO",
+    "E_SHOP_CONFERMA_NON_FALLITA": "CONFLITTO_STATO",
+    "E_SHOP_CONSEGNA_MANCANTE": "CONFLITTO_STATO",
+    "E_SHOP_INDIRIZZO_NON_AMMESSO": "DATO_ERRATO",
+    "E_SHOP_INVIO_BOZZA_NON_VALIDA": "CONFLITTO_STATO",
+    "E_SHOP_INVIO_NON_DA_FARE": "CONFLITTO_STATO",
+    "E_SHOP_INVIO_NON_TROVATO": "NON_TROVATO",
+    "E_SHOP_MOTIVO_OBBLIGATORIO": "DATO_ERRATO",
+    "E_SHOP_NEGOZIO_CHIUSO": "CONFLITTO_STATO",
+    "E_SHOP_OMAGGIO_SOLO_AZIENDA": "DATO_ERRATO",
+    "E_SHOP_PDF_NON_DISPONIBILE": "CONFLITTO_STATO",
+    "E_SHOP_PREZZO_NON_RICHIEDIBILE": "CONFLITTO_STATO",
+    "E_SHOP_PREZZO_RISPOSTA_NON_VALIDO": "DATO_ERRATO",
     # La guard e' `IS DISTINCT FROM 'SHOP'`, che prende anche il BA · inesistente (valore NULL): il 400 e' corretto in entrambi i casi, · un 404 solo nel secondo.
     "E_SHOP_RICEVUTA_BA_CANALE_INVALIDO": "DATO_ERRATO",
+    "E_SHOP_RICHIESTA_NON_APERTA": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_FERMA": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_IN_ATTESA": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_NON_ORDINABILE": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_NON_TROVATA": "NON_TROVATO",
+    "E_SHOP_RIGA_NON_VENDIBILE": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_RIFIUTATA": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_SCADUTA": "CONFLITTO_STATO",
+    "E_SHOP_RIGA_SENZA_PREZZO": "CONFLITTO_STATO",
+    "E_SHOP_SCADENZA_NON_VALIDA": "DATO_ERRATO",
+    "E_SHOP_TOTALE_CAMBIATO": "CONFLITTO_STATO",
+    "E_SHOP_UOM_NON_AMMESSA": "DATO_ERRATO",
     # pagamenti.trgfn_sistemazioni_guard_atto_terminale, fase a05: si sta annullando una sistemazione gia' CONFERMATA di destinazione RIMBORSO o COMPENSAZIONE. Dal 2026-08-31 il varco CONFERMATA -> ANNULLATA e' aperto per il solo RIPORTO (G-5): gli altri due lasciano dietro una DISTINTA contabile, e per una distinta sbagliata il rimedio esiste gia' ed e' il ripensamento delle sue righe (pagamenti.fn_ripensa_righe), che storna e rimanda il denaro in una distinta nuova. Due strade per disfare lo stesso fatto e' il modo in cui due meccanismi cominciano a divergere. ATTENZIONE: non riusa E_SISTEMAZIONE_IMMUTABILE benche' il rifiuto venga dallo stesso guard - il criterio e' chi puo' rimediare, e qui e' la stessa persona ma con un rimedio DIVERSO; cambiare la frase del codice esistente la renderebbe falsa su tutti gli altri rifiuti che passano di li'. Piano: brief-db-fondo-fattura-ricalcolo-e-governo D-25, G-5.
     "E_SISTEMAZIONE_ANNULLO_NON_AMMESSO": "CONFLITTO_STATO",
     # pagamenti.fn_conferma_sistemazione, ramo RIPORTO: la fattura di destinazione ha superato la soglia di congelamento fiscale (config.stati_doc_fiscale.congela_fiscale), e un riporto ne cambierebbe il totale. Stessa soglia di E_FONDO_FIGLIA_CONGELATA, che parla del verso opposto (togliere un fondo). La strada che resta e' la compensazione, che non tocca il documento. Valori: numero della fattura, o il suo id. Tid, 2026-12-15 (giro 4b della revisione pagamenti, D-G4-1).

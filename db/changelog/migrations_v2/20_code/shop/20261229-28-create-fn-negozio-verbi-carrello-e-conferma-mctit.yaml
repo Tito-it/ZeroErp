@@ -1,0 +1,551 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: I VERBI DEL CLIENTE
+#   Brief: brief-negozio-area-clienti §3.2, §4.2, §4.5.
+#
+#   shop.fn_carrello_aperto_blocca    il carrello aperto, bloccato (e creato)
+#   shop.fn_carrello_metti            aggiunge, cambia o toglie una riga
+#   shop.fn_carrello_consegna         sceglie l'indirizzo di consegna
+#   shop.fn_carrello_chiedi_prezzo    chiede il prezzo di una riga
+#   shop.fn_carrello_conferma         fa nascere l'ordine confermato
+#
+# Ogni verbo blocca il carrello prima di leggerlo: due gesti insieme sullo
+# stesso carrello vanno in fila, e la conferma fa nascere un ordine solo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-28-create-fn-negozio-verbi-carrello-e-conferma-mctit.yaml
+
+  - changeSet:
+      id: 20261229-28-create-fn-negozio-verbi-carrello-e-conferma
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: i verbi del cliente sul carrello (metti, consegna, chiedi il prezzo) e la conferma che fa nascere l'ordine.
+        Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_aperto_blocca(
+                  p_cliente_id anagrafiche.clienti.id%TYPE,
+                  p_crea       boolean)
+               RETURNS shop.carrelli.id%TYPE
+               LANGUAGE plpgsql
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_id shop.carrelli.id%TYPE;
+              BEGIN
+                  -- Scopo: il carrello aperto del cliente, bloccato fino alla fine
+                  --   della transazione. Se non c'e' e p_crea, nasce.
+                  IF p_crea THEN
+                      INSERT INTO shop.carrelli (cliente_id)
+                      VALUES (p_cliente_id)
+                      ON CONFLICT (cliente_id) WHERE stato = 'APERTO' DO NOTHING;
+                  END IF;
+
+                  SELECT k.id INTO v_id
+                    FROM shop.carrelli k
+                   WHERE k.cliente_id = p_cliente_id
+                     AND k.stato = 'APERTO'
+                     FOR UPDATE;
+
+                  RETURN v_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_aperto_blocca(anagrafiche.clienti.id%TYPE, boolean) IS
+                  'Il carrello aperto di un cliente, bloccato (FOR UPDATE) fino alla fine della transazione: e'' il primo passo di ogni verbo del carrello, cosi'' due gesti insieme sullo stesso carrello vanno in fila. Con p_crea il carrello che non c''e'' nasce; due nascite insieme ne lasciano uno solo (indice unico sul carrello aperto del cliente). Rende l''id, o NULL se non c''e'' e non si crea. INVOKER: gira dentro i verbi SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_metti(
+                  p_cliente_id  anagrafiche.clienti.id%TYPE,
+                  p_articolo_id catalogo.articoli.id%TYPE,
+                  p_uom_id      catalogo.unita_misura.id%TYPE,
+                  p_quantita    shop.carrelli_righe.quantita%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_carrello_metti';
+                  v_cli      record;
+                  v_oggi     date := script.fn_data_operativa();
+                  v_carrello shop.carrelli.id%TYPE;
+                  v_riga     shop.carrelli_righe%ROWTYPE;
+                  v_c_e      boolean;
+                  v_uom      catalogo.unita_misura.id%TYPE;
+                  v_stato    text;
+              BEGIN
+                  -- Scopo: mette un articolo nel carrello, ne cambia quantita' o unita',
+                  --   o lo toglie (quantita' zero).
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, c_chi);
+
+                  IF p_quantita IS NULL OR p_quantita < 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_QTA_NON_POSITIVA',
+                          jsonb_build_object('campo', 'quantita', 'quantita', p_quantita),
+                          NULL::uuid,
+                          coalesce(p_quantita::text, 'NULL'));
+                  END IF;
+
+                  v_carrello := shop.fn_carrello_aperto_blocca(v_cli.cliente_id, p_quantita > 0);
+
+                  SELECT r.* INTO v_riga
+                    FROM shop.carrelli_righe r
+                   WHERE r.carrello_id = v_carrello
+                     AND r.articolo_id = p_articolo_id;
+                  v_c_e := FOUND;
+
+                  -- ── Quantita' zero: la riga si toglie, in qualunque stato.
+                  IF p_quantita = 0 THEN
+                      IF v_c_e THEN
+                          DELETE FROM shop.carrelli_righe r WHERE r.id = v_riga.id;
+                      END IF;
+                      RETURN shop.fn_carrello_componi(p_cliente_id, c_chi);
+                  END IF;
+
+                  -- ── L'articolo si vede, e l'unita' e' una sua unita' di vendita.
+                  IF p_articolo_id IS NULL
+                     OR NOT shop.fn_articolo_in_vista(
+                                v_cli.emittente_soggetto_ruolo_id, v_cli.utility_id, p_articolo_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_ARTICOLO_NON_TROVATO',
+                          jsonb_build_object('campo', 'articolo_id',
+                                             'cliente_id', p_cliente_id,
+                                             'articolo_id', p_articolo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT u.uom_id INTO v_uom
+                    FROM shop.fn_unita_vendita(p_articolo_id, v_oggi) u
+                   WHERE (p_uom_id IS NULL AND u.predefinita)
+                      OR u.uom_id = p_uom_id
+                   ORDER BY u.predefinita DESC
+                   LIMIT 1;
+                  IF v_uom IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_UOM_NON_AMMESSA',
+                          jsonb_build_object('campo', 'uom_id',
+                                             'articolo_id', p_articolo_id,
+                                             'uom_id', p_uom_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  PERFORM script.fn_guard_qta_operativa(p_articolo_id, v_uom, p_quantita, v_oggi, c_chi);
+
+                  IF NOT v_c_e THEN
+                      INSERT INTO shop.carrelli_righe (carrello_id, articolo_id, uom_id, quantita)
+                      VALUES (v_carrello, p_articolo_id, v_uom, p_quantita);
+                  ELSIF v_riga.uom_id <> v_uom OR v_riga.quantita <> p_quantita THEN
+                      -- ── Dalla richiesta del prezzo in poi quantita' e unita' sono
+                      --    ferme: il prezzo chiesto vale per quelle.
+                      SELECT c.stato INTO v_stato
+                        FROM shop.fn_carrello_righe_calcolate(
+                                 v_carrello, v_cli.billing_account_id, v_cli.utility_id,
+                                 v_cli.emittente_soggetto_ruolo_id, v_cli.emittente_fiscale_id,
+                                 v_cli.soggetto_id, v_oggi) c
+                       WHERE c.riga_id = v_riga.id;
+                      IF v_stato IN ('RIFIUTATA', 'RISPOSTA', 'SCADUTA', 'IN_ATTESA') THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'shop', c_chi, 'E_SHOP_RIGA_FERMA',
+                              jsonb_build_object('campo', 'quantita',
+                                                 'riga_id', v_riga.id,
+                                                 'stato', v_stato),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+
+                      -- Una riga libera che aveva una richiesta (il listino nel
+                      -- frattempo le ha dato un prezzo) la perde: valeva per la
+                      -- quantita' e l'unita' di prima.
+                      UPDATE shop.carrelli_righe r
+                         SET uom_id                   = v_uom,
+                             quantita                 = p_quantita,
+                             prezzo_chiesto_at        = NULL,
+                             risposta_prezzo          = NULL,
+                             risposta_valida_fino     = NULL,
+                             risposta_at              = NULL,
+                             rifiuto_motivo           = NULL,
+                             rifiuto_at               = NULL,
+                             risposta_da_auth_user_id = NULL,
+                             avviso_stato             = NULL,
+                             avviso_email_id          = NULL,
+                             avviso_tentativi         = 0,
+                             avviso_ultimo_errore     = NULL
+                       WHERE r.id = v_riga.id;
+                  END IF;
+
+                  RETURN shop.fn_carrello_componi(p_cliente_id, c_chi);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_metti(anagrafiche.clienti.id%TYPE, catalogo.articoli.id%TYPE, catalogo.unita_misura.id%TYPE, shop.carrelli_righe.quantita%TYPE) IS
+                  'Verbo del negozio dell''area clienti: mette un articolo nel carrello del cliente, ne cambia quantita'' o unita'', o lo toglie. Il carrello nasce se non c''e''. Una riga per articolo. p_uom_id vuoto: l''unita'' di vendita predefinita. p_quantita zero: la riga si toglie, in qualunque stato e anche se l''articolo non si vede piu''. Rende il carrello nella forma di shop.fn_carrello. Errori: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO (shop.fn_cliente_di_sessione); E_QTA_NON_POSITIVA (vuota o negativa); E_SHOP_ARTICOLO_NON_TROVATO (non si vede: shop.fn_articolo_in_vista); E_SHOP_UOM_NON_AMMESSA (non e'' un''unita'' di vendita dell''articolo: shop.fn_unita_vendita); E_QTA_OPERATIVA_NON_INTERA, E_QTA_OPERATIVA_DECIMALI, E_QTA_OPER_STEP_INVALIDO (script.fn_guard_qta_operativa, le regole della riga d''ordine); E_SHOP_RIGA_FERMA (altra quantita'' o unita'' su una riga RIFIUTATA, RISPOSTA, SCADUTA o IN_ATTESA: dalla richiesta del prezzo in poi la riga si toglie soltanto). Una riga libera che cambia quantita'' o unita'' perde la richiesta di prezzo che aveva. SECURITY DEFINER: il cliente non scrive le tabelle del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_consegna(
+                  p_cliente_id   anagrafiche.clienti.id%TYPE,
+                  p_origine      text,
+                  p_indirizzo_id bigint)  -- id di due tabelle, secondo p_origine: anagrafiche.indirizzi (RUOLO), anagrafiche.indirizzi_soggetti (SOGGETTO)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_carrello_consegna';
+                  v_cli      record;
+                  v_carrello shop.carrelli.id%TYPE;
+              BEGIN
+                  -- Scopo: sceglie l'indirizzo di consegna del carrello, fra quelli
+                  --   ammessi per il cliente.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, c_chi);
+
+                  IF NOT EXISTS (SELECT 1
+                                   FROM shop.fn_indirizzi_consegna_candidati(
+                                            v_cli.soggetto_ruolo_id, v_cli.soggetto_id,
+                                            v_cli.istanza_utility_id) c
+                                  WHERE c.origine = p_origine
+                                    AND c.indirizzo_id = p_indirizzo_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INDIRIZZO_NON_AMMESSO',
+                          jsonb_build_object('campo', 'indirizzo_id',
+                                             'cliente_id', p_cliente_id,
+                                             'origine', p_origine,
+                                             'indirizzo_id', p_indirizzo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  v_carrello := shop.fn_carrello_aperto_blocca(v_cli.cliente_id, true);
+
+                  UPDATE shop.carrelli k
+                     SET consegna_indirizzo_id          = CASE WHEN p_origine = 'RUOLO'    THEN p_indirizzo_id END,
+                         consegna_indirizzo_soggetto_id = CASE WHEN p_origine = 'SOGGETTO' THEN p_indirizzo_id END
+                   WHERE k.id = v_carrello;
+
+                  RETURN shop.fn_carrello_componi(p_cliente_id, c_chi);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_consegna(anagrafiche.clienti.id%TYPE, text, bigint) IS
+                  'Verbo del negozio dell''area clienti: sceglie l''indirizzo di consegna del carrello. La chiave e'' la coppia p_origine (RUOLO o SOGGETTO) e p_indirizzo_id, come la rende shop.fn_indirizzi_consegna. Il carrello nasce se non c''e''. Rende il carrello nella forma di shop.fn_carrello. Errori: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO; E_SHOP_INDIRIZZO_NON_AMMESSO (non e'' fra gli indirizzi di shop.fn_indirizzi_consegna_candidati: di un altro, inesistente, o chiave vuota). SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_chiedi_prezzo(
+                  p_cliente_id anagrafiche.clienti.id%TYPE,
+                  p_riga_id    shop.carrelli_righe.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_carrello_chiedi_prezzo';
+                  v_cli          record;
+                  v_carrello     shop.carrelli.id%TYPE;
+                  v_richiedibile boolean;
+                  v_stato        text;
+              BEGIN
+                  -- Scopo: chiede all'azienda il prezzo di una riga che non ne ha, o
+                  --   la cui risposta e' scaduta. Da qui quantita' e unita' sono ferme.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, c_chi);
+
+                  v_carrello := shop.fn_carrello_aperto_blocca(v_cli.cliente_id, false);
+
+                  SELECT c.richiedibile, c.stato INTO v_richiedibile, v_stato
+                    FROM shop.fn_carrello_righe_calcolate(
+                             v_carrello, v_cli.billing_account_id, v_cli.utility_id,
+                             v_cli.emittente_soggetto_ruolo_id, v_cli.emittente_fiscale_id,
+                             v_cli.soggetto_id, script.fn_data_operativa()) c
+                   WHERE c.riga_id = p_riga_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_RIGA_NON_TROVATA',
+                          jsonb_build_object('campo', 'riga_id', 'riga_id', p_riga_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF NOT v_richiedibile THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PREZZO_NON_RICHIEDIBILE',
+                          jsonb_build_object('riga_id', p_riga_id, 'stato', v_stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  UPDATE shop.carrelli_righe r
+                     SET prezzo_chiesto_at        = clock_timestamp(),
+                         risposta_prezzo          = NULL,
+                         risposta_valida_fino     = NULL,
+                         risposta_at              = NULL,
+                         rifiuto_motivo           = NULL,
+                         rifiuto_at               = NULL,
+                         risposta_da_auth_user_id = NULL,
+                         avviso_stato             = NULL,
+                         avviso_email_id          = NULL,
+                         avviso_tentativi         = 0,
+                         avviso_ultimo_errore     = NULL
+                   WHERE r.id = p_riga_id;
+
+                  RETURN shop.fn_carrello_componi(p_cliente_id, c_chi);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_chiedi_prezzo(anagrafiche.clienti.id%TYPE, shop.carrelli_righe.id%TYPE) IS
+                  'Verbo del negozio dell''area clienti: chiede all''azienda il prezzo di una riga del carrello. Vale per una riga SENZA_PREZZO e per una SCADUTA («chiedi di nuovo»: la risposta scaduta si cancella), se shop.fn_prezzo dice che il prezzo si chiede. La riga passa IN_ATTESA, e la sua quantita'' e la sua unita'' si fermano. Rende il carrello nella forma di shop.fn_carrello. Errori: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO; E_SHOP_RIGA_NON_TROVATA (non e'' una riga del carrello aperto del cliente); E_SHOP_PREZZO_NON_RICHIEDIBILE (la riga non e'' richiedibile: ha un prezzo, e'' in attesa, rifiutata, non vendibile, senza aliquota, o e'' un kit). SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_carrello_conferma(
+                  p_cliente_id     anagrafiche.clienti.id%TYPE,
+                  p_carrello_id    shop.carrelli.id%TYPE,
+                  p_versione_vista shop.carrelli.versione%TYPE,
+                  p_totale_visto   numeric)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_carrello_conferma';
+                  v_cli        record;
+                  v_k          shop.carrelli%ROWTYPE;
+                  v_oggi       date := script.fn_data_operativa();
+                  v_righe      jsonb;
+                  v_stati      text[];
+                  v_cons       record;
+                  v_cons_ok    boolean;
+                  v_motivo     record;
+                  v_prov       record;
+                  v_ordine_id  vendite.ordini.id%TYPE;
+                  v_riga_id    vendite.ordini_righe.id%TYPE;
+                  v_stato_riga vendite.ordini_righe.stato_doc_ordine_id%TYPE;
+                  v_r          record;
+                  v_fatt       record;
+                  v_totale     vendite.ordini.totale_doc%TYPE;
+              BEGIN
+                  -- Scopo: dal carrello aperto fa nascere un ordine confermato, con le
+                  --   cifre che il cliente ha visto. Un carrello gia' confermato rende
+                  --   lo stesso ordine.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, c_chi);
+
+                  -- ── 1. Il carrello, bloccato: due conferme insieme vanno in fila,
+                  --      e la seconda trova il carrello confermato.
+                  SELECT k.* INTO v_k
+                    FROM shop.carrelli k
+                   WHERE k.id = p_carrello_id
+                     AND k.cliente_id = v_cli.cliente_id
+                     FOR UPDATE;
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_CARRELLO_NON_TROVATO',
+                          jsonb_build_object('campo', 'carrello_id',
+                                             'cliente_id', p_cliente_id,
+                                             'carrello_id', p_carrello_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF v_k.stato = 'CONFERMATO' THEN
+                      RETURN shop.fn_ordine_componi(c_chi, v_k.ordine_id);
+                  END IF;
+
+                  -- ── 2. Il contenuto e' quello visto.
+                  IF v_k.versione IS DISTINCT FROM p_versione_vista THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_CARRELLO_CAMBIATO',
+                          jsonb_build_object('carrello_id', v_k.id,
+                                             'versione', v_k.versione,
+                                             'versione_vista', p_versione_vista),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- ── 3. Le righe come stanno adesso, una volta sola: gli stati per i
+                  --      motivi, le cifre per l'ordine.
+                  SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.riga_id), jsonb_build_array()),
+                         array_agg(c.stato)
+                    INTO v_righe, v_stati
+                    FROM shop.fn_carrello_righe_calcolate(
+                             v_k.id, v_cli.billing_account_id, v_cli.utility_id,
+                             v_cli.emittente_soggetto_ruolo_id, v_cli.emittente_fiscale_id,
+                             v_cli.soggetto_id, v_oggi) c;
+
+                  -- La consegna scelta, riletta: e' ancora fra gli indirizzi ammessi?
+                  SELECT c.origine, c.indirizzo_id, c.snapshot INTO v_cons
+                    FROM shop.fn_indirizzi_consegna_candidati(
+                             v_cli.soggetto_ruolo_id, v_cli.soggetto_id, v_cli.istanza_utility_id) c
+                   WHERE (c.origine = 'RUOLO'    AND c.indirizzo_id = v_k.consegna_indirizzo_id)
+                      OR (c.origine = 'SOGGETTO' AND c.indirizzo_id = v_k.consegna_indirizzo_soggetto_id);
+                  v_cons_ok := FOUND;
+
+                  SELECT m.codice, m.righe INTO v_motivo
+                    FROM shop.fn_check_carrello_confermabile(v_stati, v_cons_ok) m
+                   ORDER BY m.posizione
+                   LIMIT 1;
+                  IF FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, v_motivo.codice,
+                          jsonb_build_object('carrello_id', v_k.id, 'righe', v_motivo.righe),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- ── 4. La testata. Conto, cliente, utility e azienda dal cliente; il
+                  --      carrello come provenienza. Termini di pagamento e momento
+                  --      della fatturazione non si scrivono: il cliente non ha detto
+                  --      niente, e li danno il conto e il cliente.
+                  SELECT p.sorgente_tipo_id, p.sorgente_id, p.sorgente_uid INTO v_prov
+                    FROM script.fn_sorgente_provenienza('CARRELLO_NEGOZIO', v_k.id::text) p;
+
+                  INSERT INTO vendite.ordini (
+                      soggetto_ruolo_id, billing_account_id, utility_id, valuta_id,
+                      emittente_fiscale_id, data, canale_origine,
+                      sorgente_tipo_id, sorgente_id, sorgente_uid)
+                  VALUES (
+                      v_cli.soggetto_ruolo_id, v_cli.billing_account_id, v_cli.utility_id,
+                      vendite.fn_get_valuta_id(v_cli.billing_account_id, v_cli.emittente_soggetto_ruolo_id),
+                      v_cli.emittente_fiscale_id, v_oggi, 'SHOP',
+                      v_prov.sorgente_tipo_id, v_prov.sorgente_id, v_prov.sorgente_uid)
+                  RETURNING id INTO v_ordine_id;
+
+                  -- ── 5. Gli indirizzi: la consegna scelta, e la fatturazione risolta
+                  --      dall'anagrafica come per un ordine scritto a mano.
+                  INSERT INTO vendite.ordini_indirizzi (
+                      ordine_id, tipo_indirizzo_id, snapshot,
+                      origine_indirizzo_id, origine_soggetto_ruolo_id)
+                  SELECT v_ordine_id, t.id, v_cons.snapshot,
+                         CASE WHEN v_cons.origine = 'RUOLO' THEN v_cons.indirizzo_id END,
+                         v_cli.soggetto_ruolo_id
+                    FROM config.tipi_indirizzi t
+                   WHERE t.codice_interno = 'CON'
+                  ON CONFLICT (ordine_id, tipo_indirizzo_id) DO UPDATE
+                     SET snapshot                  = EXCLUDED.snapshot,
+                         origine_indirizzo_id      = EXCLUDED.origine_indirizzo_id,
+                         origine_soggetto_ruolo_id = EXCLUDED.origine_soggetto_ruolo_id;
+
+                  FOR v_fatt IN
+                      SELECT t.id AS tipo_id, s.snapshot, s.origine_indirizzo_id, s.origine_soggetto_ruolo_id
+                        FROM config.tipi_indirizzi t
+                       CROSS JOIN LATERAL script.fn_resolve_indirizzo_slot(
+                                      'ORDINE_VENDITA', t.id,
+                                      v_cli.soggetto_ruolo_id, v_cli.istanza_utility_id) s
+                       WHERE t.codice_interno = 'FATT'
+                  LOOP
+                      INSERT INTO vendite.ordini_indirizzi (
+                          ordine_id, tipo_indirizzo_id, snapshot,
+                          origine_indirizzo_id, origine_soggetto_ruolo_id)
+                      VALUES (v_ordine_id, v_fatt.tipo_id, v_fatt.snapshot,
+                              v_fatt.origine_indirizzo_id, v_fatt.origine_soggetto_ruolo_id)
+                      ON CONFLICT (ordine_id, tipo_indirizzo_id) DO NOTHING;
+                  END LOOP;
+
+                  -- ── 6. Le righe, nell'ordine del carrello, senza una provenienza di
+                  --      riga: i controlli dell'articolo dell'ordine restano accesi.
+                  --      Quantita' nell'unita' della riga col suo fattore; prezzo per
+                  --      l'unita' base, come lo moltiplica l'ordine. Il kit nasce a
+                  --      zero e prende il prezzo dai componenti.
+                  v_stato_riga := script.fn_stato_iniziale_id('config.stati_doc_ordini'::regclass);
+
+                  FOR v_r IN
+                      SELECT x.*
+                        FROM jsonb_to_recordset(v_righe) AS x(
+                                 riga_id bigint, articolo_id uuid, uom_id bigint, quantita numeric,
+                                 e_kit boolean, fattore numeric, prezzo_base numeric, iva_id integer,
+                                 origine_prezzo text, listino_versione_id bigint,
+                                 listino_riga_id bigint, resolver_context jsonb)
+                       ORDER BY x.riga_id
+                  LOOP
+                      INSERT INTO vendite.ordini_righe (
+                          ordine_id, articolo_id, prezzo_unitario, sconto_percentuale, iva_id,
+                          qta_operativa, uom_operativa_id, factor_to_base, stato_doc_ordine_id,
+                          origine_prezzo, listino_versione_id, listino_riga_id, prezzo_resolver_context)
+                      VALUES (
+                          v_ordine_id, v_r.articolo_id,
+                          CASE WHEN v_r.e_kit THEN 0 ELSE v_r.prezzo_base END,
+                          0, v_r.iva_id,
+                          v_r.quantita, v_r.uom_id, v_r.fattore, v_stato_riga,
+                          CASE WHEN NOT v_r.e_kit THEN v_r.origine_prezzo END,
+                          CASE WHEN NOT v_r.e_kit THEN v_r.listino_versione_id END,
+                          CASE WHEN NOT v_r.e_kit THEN v_r.listino_riga_id END,
+                          CASE WHEN NOT v_r.e_kit THEN v_r.resolver_context END)
+                      RETURNING id INTO v_riga_id;
+
+                      IF v_r.e_kit THEN
+                          PERFORM vendite.fn_ordine_riga_componenti_init(
+                                      v_riga_id, v_cli.emittente_soggetto_ruolo_id, v_oggi, NULL::jsonb);
+                      END IF;
+                  END LOOP;
+
+                  -- ── 7. Lo stato: l'ordine nasce confermato. Il passaggio lo scrive
+                  --      la porta comune, con tutti i guard della conferma; il
+                  --      permesso l'ha gia' deciso questo verbo (la veste, il
+                  --      cliente, il suo carrello).
+                  PERFORM script.fn_doc_scrivi_stato(
+                              'vendite.ordini'::regclass, v_ordine_id,
+                              script.fn_stato_emissione_id('vendite.ordini'::regclass));
+
+                  -- ── 8. Nessuno ordina a un totale che non ha visto: si confronta il
+                  --      totale dell'ordine nato, non una stima.
+                  SELECT o.totale_doc INTO v_totale FROM vendite.ordini o WHERE o.id = v_ordine_id;
+                  IF v_totale IS DISTINCT FROM p_totale_visto THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_TOTALE_CAMBIATO',
+                          jsonb_build_object('carrello_id', v_k.id,
+                                             'totale', v_totale,
+                                             'totale_visto', p_totale_visto),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- ── 9. Il carrello si chiude sull'ordine, e la conferma per mail
+                  --      resta da fare.
+                  UPDATE shop.carrelli k
+                     SET stato          = 'CONFERMATO',
+                         ordine_id      = v_ordine_id,
+                         confermato_at  = clock_timestamp(),
+                         conferma_stato = 'DA_FARE'
+                   WHERE k.id = v_k.id;
+
+                  RETURN shop.fn_ordine_componi(c_chi, v_ordine_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_carrello_conferma(anagrafiche.clienti.id%TYPE, shop.carrelli.id%TYPE, shop.carrelli.versione%TYPE, numeric) IS
+                  'Verbo del negozio dell''area clienti: dal carrello aperto del cliente fa nascere un ordine di vendita gia'' confermato, e lo rende nella forma di shop.fn_ordine. p_versione_vista e p_totale_visto sono versione e totale_con_iva che shop.fn_carrello ha reso: la prima protegge il contenuto, il secondo il prezzo. Blocca il carrello (FOR UPDATE): due conferme insieme fanno nascere un ordine solo, e un carrello gia'' confermato rende lo stesso ordine senza errore. Nell''ordine: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO; E_SHOP_CARRELLO_NON_TROVATO; E_SHOP_CARRELLO_CAMBIATO; il primo motivo di shop.fn_check_carrello_confermabile sulle righe di shop.fn_carrello_righe_calcolate e sulla consegna riletta; E_SHOP_TOTALE_CAMBIATO, giudicato sul totale dell''ordine nato (che in quel caso non resta). Sull''ordine scrive: conto, cliente, utility e azienda del cliente; canale SHOP; il carrello come provenienza della testata (sorgente CARRELLO_NEGOZIO), non delle righe; la consegna scelta e la fatturazione risolta con script.fn_resolve_indirizzo_slot; le righe con la quantita'' nell''unita'' scelta e il prezzo per l''unita'' base, con l''origine del risolutore o MANUALE per la risposta dell''operatore; il kit a zero, col prezzo dai componenti (vendite.fn_ordine_riga_componenti_init). Non scrive termine e modalita'' di pagamento, ne'' il momento della fatturazione. Lo stato lo scrive script.fn_doc_scrivi_stato, con i guard della conferma dell''ordine e senza script.fn_guard_passaggio: il permesso e'' la veste del cliente sul suo carrello. Il carrello passa a CONFERMATO con la conferma per mail DA_FARE. SECURITY DEFINER: e'' l''unica strada con cui una veste CLIENTE scrive un ordine.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_carrello_aperto_blocca(bigint, boolean),
+                  shop.fn_carrello_metti(bigint, uuid, bigint, numeric),
+                  shop.fn_carrello_consegna(bigint, text, bigint),
+                  shop.fn_carrello_chiedi_prezzo(bigint, bigint),
+                  shop.fn_carrello_conferma(bigint, bigint, integer, numeric)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_carrello_conferma(bigint, bigint, integer, numeric);
+              DROP FUNCTION IF EXISTS shop.fn_carrello_chiedi_prezzo(bigint, bigint);
+              DROP FUNCTION IF EXISTS shop.fn_carrello_consegna(bigint, text, bigint);
+              DROP FUNCTION IF EXISTS shop.fn_carrello_metti(bigint, uuid, bigint, numeric);
+              DROP FUNCTION IF EXISTS shop.fn_carrello_aperto_blocca(bigint, boolean);

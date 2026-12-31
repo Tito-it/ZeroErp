@@ -1,13 +1,18 @@
 <script setup>
-// Scopo: Dashboard pratiche master-detail (SearchTable + roadmap percorso).
-// La coda lavoro ("Le mie attività") vive ora nella home (PraticheHome); qui
-// resta la sola lista pratiche con il percorso della pratica selezionata.
-// Adattabile ai piccoli schermi (niente larghezza fissa).
-// Riusa: PraticheSearchTable, PraticaPercorso, PraticaDrawer, FlussoDrawer.
-import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick, markRaw } from 'vue'
+// Scopo: La pagina delle pratiche: la lista e, a lato, la pratica scelta in un
+//        posto solo — stato, che cosa fare adesso, percorso, dati, note,
+//        allegati (brief-fe-pratica-revisione-visualizzazione, proposta B, Tid
+//        2026-12-30). Quando il riquadro non basta per tutte e due, la pratica
+//        prende il posto della lista e la croce riporta alla lista.
+//        La coda di lavoro («Le mie attivita'») vive nella home (PraticheHome).
+// Riusa: PraticheSearchTable, PraticaScheda, PraticaPercorso; PraticaDrawer per
+//        la creazione, FlussoDrawer per rileggere un passo.
+import { ref, shallowRef, computed, watch, nextTick, markRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import { useDrawerState } from '../../core/composables/useDrawerState'
+import { useFetchVersion } from '../../core/composables/useFetchVersion'
+import { unisciFotografie } from '../../core/composables/useDrawerFormPreserve'
 import { useApiHandler } from '../../core/composables/useApiHandler'
 import { useNotify } from '../../core/composables/useNotify'
 import { useReadonlyMode } from '../../core/composables/useReadonlyMode'
@@ -15,11 +20,13 @@ import { useTabEvents } from '../../core/composables/useTabEvents'
 import { useIngressoDaQuery } from '../../core/composables/useIngressoDaQuery'
 import { FORME_ID, idNellaForma } from '../../core/utils/idNellaForma'
 import { provideTechnicalMode } from '../../core/composables/useTechnicalMode'
-import { useAuthStore } from '../../stores/auth'
-import { MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATI_PRATICA_TERMINALI, STATO_FLUSSO, TAB_ENTITIES } from '../../core/constants'
-import { NAV_ICONS } from '../../core/navigation'
+import {
+  MANAGE_ICONS, READONLY_DOMAINS, READONLY_MODELS, STATI_PRATICA_TERMINALI, STATO_FLUSSO, STATUS_ICONS,
+  TAB_ENTITIES,
+} from '../../core/constants'
 import { usePraticheStore } from '../stores/pratiche'
 import PraticheSearchTable from '../components/PraticheSearchTable.vue'
+import PraticaScheda from '../components/PraticaScheda.vue'
 import PraticaPercorso from '../components/PraticaPercorso.vue'
 import PraticaDrawer from '../components/PraticaDrawer.vue'
 import FlussoDrawer from '../components/FlussoDrawer.vue'
@@ -30,19 +37,35 @@ const { t } = useI18n()
 const store = usePraticheStore({ diCasa: true })
 const drawer = useDrawerState()
 
-// Scopo: seleziona la pratica e assicura che il percorso sia caricato.
-// ⚠️ I due rami NON sono equivalenti, e la differenza non si vede a occhio:
-// cambiare `selectedPraticaId` fa partire un watch che carica il percorso, ma a
-// PARITA' di pratica quel watch non scatta — e il carico va chiesto a mano,
-// altrimenti un rientro sulla stessa pratica mostrerebbe un percorso stantio.
-// Estratto alla 2a copia (regola del 2): lo usano i due link d'arrivo della
-// pratica e del flusso (`apriPraticaArrivata`, `apriFlussoArrivato`).
-function selezionaPratica(praticaId) {
-  if (store.selectedPraticaId !== praticaId) {
-    store.selectedPraticaId = praticaId // il watch carica il percorso
-  } else {
-    loadPercorsoPratica(praticaId)
+// La scheda della pratica e il suo lavoro: hanno i loro form. Nella pagina non
+// c'e' il velo di un drawer, quindi la domanda sulle modifiche non salvate la fa
+// chi cambia pratica o la chiude.
+const scheda = ref(null)
+const lavoro = ref(null)
+const uscita = unisciFotografie(() => scheda.value, () => lavoro.value)
+
+// Il flusso da cui si arriva (coda di lavoro della home, agenda), evidenziato
+// nel percorso.
+const selectedFlussoId = ref(null)
+
+// Scopo: seleziona la pratica e assicura che sia letta.
+// ⚠️ I due rami NON sono equivalenti: cambiare `selectedPraticaId` fa partire un
+// watch che la legge, ma a PARITA' di pratica quel watch non scatta e la lettura
+// va chiesta a mano. La usa chiunque scelga una pratica: i due link d'arrivo, il
+// clic sulla riga e la pratica appena creata.
+function selezionaPratica(praticaId, flussoId = null) {
+  if (store.selectedPraticaId === praticaId) {
+    selectedFlussoId.value = flussoId
+    leggiPratica(praticaId)
+    return
   }
+  uscita.chiudiConConferma(() => {
+    selectedFlussoId.value = flussoId
+    store.selectedPraticaId = praticaId
+  })
+}
+function chiudiPratica() {
+  uscita.chiudiConConferma(() => { store.selectedPraticaId = null })
 }
 
 const { execute } = useApiHandler()
@@ -59,33 +82,36 @@ const notify = useNotify()
 // oggetti-permessi §3.3); la lista gestisce il BLOCCATO col suo pannello.
 useReadonlyMode(READONLY_DOMAINS.PRATICHE, READONLY_MODELS.PRATICA)
 
-// Modalita' tecnica (diagnostica super-admin, B5): toggle opt-in che riespone
-// il plumbing del motore (codici/sequenza/stati/rami) nelle viste runtime
-// (PraticaPercorso, FlussoDrawer). Default spento; il toggle e' visibile solo
-// agli ADMIN (auth.isSuperAdmin). Il flag e' fornito ai figli via provide.
-const auth = useAuthStore()
-const modalitaTecnica = ref(false)
-provideTechnicalMode(modalitaTecnica)
+// Modalita' tecnica (solo super admin): il flag sta qui, e lo leggono il percorso
+// (che ha l'interruttore) e il lavoro del passo, anche nel suo drawer.
+provideTechnicalMode(ref(false))
 
-// Percorso a comparsa (master-detail sotto la lista): visibile solo con una
-// pratica selezionata; collassabile per ridare spazio alla lista.
-const percorsoCollapsed = ref(false)
-
-// --- Percorso (roadmap) della pratica selezionata ---
+// --- La pratica scelta: dettaglio e percorso, letti insieme ---
+const pratica = shallowRef(null)
 const percorso = ref([])
-const percorsoLoading = ref(false)
-// Flusso arrivato dal deep-link della coda home (flusso_id): trasportato nello
-// stato dashboard per l'evidenziazione dello step d'origine nel percorso.
-const selectedFlussoId = ref(null)
+const praticaLoading = ref(false)
 
-async function loadPercorsoPratica(praticaId) {
-  if (!praticaId) { percorso.value = []; return }
-  percorsoLoading.value = true
-  try {
-    percorso.value = await store.loadPercorso(praticaId)
-  } finally {
-    percorsoLoading.value = false
+// Scopo: legge la pratica. Una risposta superata da una richiesta piu' recente
+//        si scarta: mostrerebbe i passi di un'altra pratica.
+const versionePratica = useFetchVersion()
+async function leggiPratica(praticaId) {
+  const versione = versionePratica.tag()
+  if (!praticaId) {
+    praticaLoading.value = false
+    return
   }
+  praticaLoading.value = true
+  const [dettaglio, passi] = await Promise.all([
+    execute(() => store.fetchDetail(praticaId)),
+    execute(() => store.loadPercorso(praticaId)),
+  ])
+  if (!versionePratica.isCurrent(versione)) return
+  praticaLoading.value = false
+  if (dettaglio !== null) pratica.value = dettaglio
+  // Mai letta e illeggibile (tolta, fuori perimetro): non c'e' niente da
+  // mostrare. Gia' a video, resta com'era.
+  else if (!pratica.value) store.selectedPraticaId = null
+  if (passi !== null) percorso.value = passi
 }
 
 // --- I link d'arrivo ---
@@ -120,10 +146,10 @@ function applicaTipo(tipo, { ricarica }) {
   if (ricarica) store.fetchList()
 }
 
-// Scopo: rilegge il percorso della pratica a video (D18): e' lo stato di una
+// Scopo: rilegge la pratica a video (D18): e' lo stato di una
 //        pratica che altri fanno avanzare.
-function rileggiPercorso() {
-  if (store.selectedPraticaId) loadPercorsoPratica(store.selectedPraticaId)
+function rileggiPratica() {
+  if (store.selectedPraticaId) return leggiPratica(store.selectedPraticaId)
 }
 
 // Scopo: il link apre una pratica? Se no, il percorso a video lo rilegge chi
@@ -137,8 +163,7 @@ function apreUnaPratica(arrivati) {
 function apriPraticaArrivata(grezzo, arrivati) {
   const praticaId = idNellaForma(grezzo, FORME_ID.INTERO)
   if (!praticaId) return
-  selectedFlussoId.value = idNellaForma(arrivati.flusso_id, FORME_ID.INTERO)
-  selezionaPratica(praticaId)
+  selezionaPratica(praticaId, idNellaForma(arrivati.flusso_id, FORME_ID.INTERO))
 }
 
 // Scopo: il solo `flusso_id`: si chiede al backend dove vive il flusso.
@@ -154,11 +179,10 @@ async function apriFlussoArrivato(grezzo, arrivati) {
   const res = await execute(() => getPraticaDiFlusso(flussoId), { silent: true })
   if (!res?.pratica_id) {
     // Resta la pratica a video: il rientro e' comunque un rientro.
-    rileggiPercorso()
+    rileggiPratica()
     return
   }
-  selectedFlussoId.value = flussoId
-  selezionaPratica(res.pratica_id)
+  selezionaPratica(res.pratica_id, flussoId)
 }
 
 const { arrivatiAlMontaggio } = useIngressoDaQuery({
@@ -168,7 +192,7 @@ const { arrivatiAlMontaggio } = useIngressoDaQuery({
       applicaTipo(tipoArrivato(grezzo), { ricarica: true })
       // La lente della home non apre una pratica: il percorso a video si
       // rilegge qui, perche' con il link `alRientro` non gira.
-      if (!apreUnaPratica(arrivati)) rileggiPercorso()
+      if (!apreUnaPratica(arrivati)) rileggiPratica()
     },
     pratica_id: apriPraticaArrivata,
     flusso_id: apriFlussoArrivato,
@@ -178,7 +202,7 @@ const { arrivatiAlMontaggio } = useIngressoDaQuery({
   //    al rimontaggio (`onMounted`). Un link che arriva lo carica lui: la
   //    pratica che apre, oppure quella a video (la lente, un flusso che il
   //    backend non trova).
-  alRientro: rileggiPercorso,
+  alRientro: rileggiPratica,
 })
 
 // ⭐ La lente del link prima del primo caricamento: la SearchTable figlia
@@ -187,65 +211,20 @@ const { arrivatiAlMontaggio } = useIngressoDaQuery({
 //    non ricarica (`arrivatiAlMontaggio`, regola del 2 con Fatture).
 applicaTipo(tipoArrivato(arrivatiAlMontaggio.tipo_prestazione_id), { ricarica: false })
 
-// Quando cambia la pratica selezionata nella SearchTable
-function onRowClick(data) {
-  store.selectedPraticaId = data.id
-  // Selezione dalla tabella: nessun flusso della coda evidenziato.
-  selectedFlussoId.value = null
-  loadPercorsoPratica(data.id)
-}
-
-// Apre la scheda pratica (drawer edit) sulla pratica selezionata: e' qui che
-// vivono le azioni di stato (Apri/Sospendi/Chiudi/Annulla). Il row-click resta
-// dedicato alla selezione per la roadmap percorso; la scheda si apre da qui.
-// Passiamo solo l'id: il drawer rifa' la fetchDetail, indipendentemente dal
-// fatto che la riga provenga dalla SearchTable o dalla coda lavoro.
-function onApriScheda() {
-  if (!store.selectedPraticaId) return
-  drawer.editRow({ id: store.selectedPraticaId }, 'id')
-}
-
-// Riga della pratica selezionata in `store.items` (ricerca). Fonte unica per i
-// derivati sotto (codice / terminale / contesto cliente), evita di ripetere il
-// find su selectedPraticaId.
-const selectedItem = computed(
-  () => (store.selectedPraticaId
-    ? store.items.find(i => i.id === store.selectedPraticaId)
-    : null) || null,
+// Pratica in stato terminale (CHIUSA/ANNULLATA): sola lettura. La scheda lo sa
+// da se'; serve al drawer del passo, che ne sta fuori.
+const praticaTerminale = computed(
+  () => STATI_PRATICA_TERMINALI.includes(pratica.value?.stato_codice_interno),
 )
-
-// Codice della pratica selezionata (per barra contesto sopra flussi).
-// Fallback `#id`: una pratica deep-linkata puo' non essere nella lista
-// filtrata corrente (data_da/tipo) → niente riga in store.items, ma il
-// percorso funziona lo stesso e la barra non deve restare senza riferimento.
-// (Per la stessa ragione selectedPraticaReadonly puo' non vedere lo stato
-// terminale: la difesa autoritativa restano i guard DB con errore parlante.)
-const selectedPraticaCodice = computed(
-  () => selectedItem.value?.codice
-    || (store.selectedPraticaId ? `#${store.selectedPraticaId}` : null),
-)
-
-// Pratica selezionata in stato terminale (CHIUSA/ANNULLATA) → percorso e flussi
-// in sola lettura: niente nuovi step, flussi esistenti consultabili ma non
-// modificabili. La scheda pratica (PraticaDrawer) si auto-protegge dal proprio
-// dettaglio, qui copriamo percorso + drawer flusso che vivono nella dashboard.
-// Lo stato si legge dalla riga in `store.items` (ricerca). La coda lavoro
-// esclude le pratiche terminali (fn_coda_lavoro_operatore) quindi non puo'
-// selezionare una terminale non presente in `store.items`; oltre alla difesa
-// DB (guard che rifiuta le operazioni su pratica terminale).
-const selectedPraticaReadonly = computed(() => {
-  const item = selectedItem.value
-  return item ? STATI_PRATICA_TERMINALI.includes(item.stato_codice_interno) : false
-})
 
 // --- FlussoDrawer ---
 const flussoDrawerVisible = ref(false)
 const flussoSelezionato = ref(null)
 
-// Azione roadmap in corso: blocca i click (anti doppia creazione).
+// Azione sul percorso in corso: blocca i click (anti doppia creazione).
 const percorsoBusy = ref(false)
 
-// Apre un flusso esistente dalla roadmap (per id → carica il dettaglio).
+// Rilegge un passo che non si sta lavorando (per id → carica il dettaglio).
 async function onOpenFlussoById(flussoId) {
   percorsoBusy.value = true
   try {
@@ -260,14 +239,15 @@ async function onOpenFlussoById(flussoId) {
 }
 
 // L'emittente della pratica selezionata, in query sulla creazione di un flusso
-// (vedi `createFlusso`): e' della riga di lista, che lo porta (`_PRATICA_SELECT`).
+// (vedi `createFlusso`).
 function emittenteDellaPratica() {
-  const id = selectedItem.value?.emittente_fiscale_id
+  const id = pratica.value?.emittente_fiscale_id
   return id ? { emittente_fiscale_id: id } : {}
 }
 
-// Crea uno step della roadmap (template-bound) e lo apre. Il guard prerequisiti
-// DB (esito-aware, BEFORE INSERT) rifiuta con errore parlante se non abilitato.
+// Scopo: inizia un passo. Riletto il percorso, il passo si lavora sul posto. Il
+//        guard prerequisiti DB (esito-aware, BEFORE INSERT) rifiuta con errore
+//        parlante se non e' abilitato.
 async function onCreateFlusso(templateFlussoId) {
   percorsoBusy.value = true
   try {
@@ -279,32 +259,25 @@ async function onCreateFlusso(templateFlussoId) {
     )
     if (res !== null) {
       annunciaPraticaCambiata()
-      await loadPercorsoPratica(store.selectedPraticaId)
-      flussoSelezionato.value = await execute(() => getFlusso(store.selectedPraticaId, res.flusso_id))
-      if (flussoSelezionato.value !== null) flussoDrawerVisible.value = true
+      await rileggiPratica()
     }
   } finally {
     percorsoBusy.value = false
   }
 }
 
-async function onFlussoSaved() {
-  flussoDrawerVisible.value = false
-  if (store.selectedPraticaId) await loadPercorsoPratica(store.selectedPraticaId)
-  // Il completamento di un flusso puo' aver auto-chiuso la pratica (APERTA →
-  // CHIUSA, trgfn_flussi_autochiusura_pratica): con la lista riletta si
-  // aggiornano lo stato in tabella e il readonly derivato
-  // (selectedPraticaReadonly).
+// Scopo: un passo o la pratica sono cambiati. Il completamento di un passo puo'
+//        aver chiuso la pratica (trgfn_flussi_autochiusura_pratica): si rilegge
+//        tutto, e la lista lo sa dall'annuncio.
+async function onPassoCambiato() {
+  await rileggiPratica()
   annunciaPraticaCambiata()
 }
 
-// Contesto cliente della pratica selezionata (BA derivato + istanza), esposti
-// dalla lista (_PRATICA_SELECT). Alimenta l'affordance "apri documento" sul
-// percorso: gating cliente-attivo + eredità nel drawer (stesso payload del flusso).
-const selectedPraticaContext = computed(() => ({
-  billingAccountId: selectedItem.value?.billing_account_id ?? null,
-  istanzaUtilityId: selectedItem.value?.istanza_utility_id ?? null,
-}))
+async function onFlussoSaved() {
+  flussoDrawerVisible.value = false
+  await onPassoCambiato()
+}
 
 // --- Attività UI di dominio aperte da un flusso (data-driven, registry) ---
 // L'azione "apri documento" sul flusso (azione_ui_key) è risolta dal registry
@@ -392,8 +365,8 @@ async function onOpenAttivita(payload) {
   } finally {
     percorsoBusy.value = false
   }
-  // La roadmap riflette il flusso ora avviato/creato.
-  if (store.selectedPraticaId) loadPercorsoPratica(store.selectedPraticaId)
+  // Il percorso riflette il flusso ora avviato/creato.
+  rileggiPratica()
 }
 
 // Salvataggio del documento: gancio post-save del registry (es. collega ROOT),
@@ -411,145 +384,108 @@ async function onActivitySaved(result) {
     )
     if (ok !== null) activityLinked.value = true
   }
-  if (store.selectedPraticaId) await loadPercorsoPratica(store.selectedPraticaId)
-  annunciaPraticaCambiata()
+  await onPassoCambiato()
   // Salvataggio/emissione concludono l'interazione col documento → chiudi il
   // drawer attivita' (mirror dello standalone, dove il parent chiude su @saved).
   // Riapribile dall'affordance del percorso (riprende il ROOT agganciato).
   activityVisible.value = false
 }
 
-// --- PraticaDrawer ---
-async function onDrawerSaved() {
+// --- Creazione ---
+// ⭐ La pratica appena creata diventa quella selezionata: con quella di prima
+//    ancora a video, il passo si creava sulla pratica sbagliata.
+async function onCreata(creata) {
+  drawer.close()
   store.filters.offset = 0
   if (store.hasSearched) await store.fetchList()
-  if (store.selectedPraticaId) await loadPercorsoPratica(store.selectedPraticaId)
-  drawer.close()
+  if (creata?.id) selezionaPratica(creata.id)
 }
 
-// Watch selectedPraticaId per caricare flussi (copre anche cambio da altri componenti)
+// Copre anche il cambio da altri componenti.
 watch(() => store.selectedPraticaId, (id, oldId) => {
-  if (id && id !== oldId) loadPercorsoPratica(id)
-  else if (!id) percorso.value = []
-})
-
-// Ricalcola layout DataTable quando hasSearched cambia (sidebar/flussi appaiono/scompaiono).
-// ResizeObserver sul container: deterministico, senza setTimeout.
-const dashboardRef = ref(null)
-let resizeObserver = null
-
-onMounted(() => {
-  if (dashboardRef.value) {
-    resizeObserver = new ResizeObserver(() => {
-      window.dispatchEvent(new Event('resize'))
-    })
-    resizeObserver.observe(dashboardRef.value)
-  }
-})
-
-onUnmounted(() => {
-  if (resizeObserver) {
-    resizeObserver.disconnect()
-    resizeObserver = null
-  }
+  if (id === oldId) return
+  // La pratica di prima non resta a video se la lettura nuova fallisce.
+  pratica.value = null
+  percorso.value = []
+  leggiPratica(id)
 })
 </script>
 
 <template>
-  <div ref="dashboardRef" class="app-page pratiche-dashboard">
-
-    <!-- Area principale -->
-    <main class="dashboard-main">
-
-      <!-- SearchTable pratiche (sempre visibile — contiene filtri e placeholder) -->
-      <div class="dashboard-table">
+  <div class="app-page pratiche-dashboard">
+    <main class="dashboard-main" :class="{ 'con-pratica': store.selectedPraticaId }">
+      <div class="dashboard-lista">
         <PraticheSearchTable
+          :pratica-aperta="store.selectedPraticaId"
           @new="drawer.openCreate"
-          @row-click="onRowClick"
+          @row-click="(riga) => selezionaPratica(riga.id)"
         />
       </div>
 
-      <!-- Percorso della pratica selezionata (master-detail a comparsa): appare
-           solo con una pratica selezionata, collassabile per ridare spazio alla
-           lista. -->
-      <div
+      <section
         v-if="store.selectedPraticaId"
-        class="dashboard-flussi-wrapper"
-        :class="{ 'is-collapsed': percorsoCollapsed }"
+        class="dashboard-pratica app-drawer-content app-riquadro"
+        :aria-label="t('pratiche.pratica')"
       >
-        <div class="dashboard-flussi-context">
-          <span class="flussi-context-label">
-            <i :class="NAV_ICONS.PRATICHE" />
-            {{ t('pratiche.visualizzazione_pratica', { codice: selectedPraticaCodice }) }}
+        <PraticaScheda
+          v-if="pratica"
+          ref="scheda"
+          :pratica="pratica"
+          con-salva
+          @ricarica="rileggiPratica"
+        >
+          <template #uscita>
             <Button
-              :label="t('pratiche.apri_scheda')"
-              :icon="MANAGE_ICONS.VAI_A"
+              v-tooltip.bottom="t('pratiche.chiudi_pratica')"
+              :aria-label="t('pratiche.chiudi_pratica')"
+              :icon="MANAGE_ICONS.CANCEL"
+              severity="secondary"
               text
-              size="small"
-              class="app-escape"
-              @click="onApriScheda"
+              rounded
+              data-test="chiudi-pratica"
+              @click="chiudiPratica"
             />
-          </span>
-          <!-- Toggle modalità tecnica (super-admin): riespone il plumbing del
-               motore nelle viste runtime. Opt-in, mai il default operatore. -->
-          <Button
-            v-if="auth.isSuperAdmin"
-            :label="t('pratiche.modalita_tecnica')"
-            :icon="modalitaTecnica ? MANAGE_ICONS.NASCONDI_TECNICO : MANAGE_ICONS.MODALITA_TECNICA"
-            text
-            size="small"
-            class="tecnico-toggle"
-            :aria-pressed="modalitaTecnica"
-            @click="modalitaTecnica = !modalitaTecnica"
-          />
-          <button
-            type="button"
-            class="app-collapse-toggle"
-            :aria-label="t(percorsoCollapsed ? 'pratiche.percorso_espandi' : 'pratiche.percorso_comprimi')"
-            :aria-expanded="!percorsoCollapsed"
-            @click="percorsoCollapsed = !percorsoCollapsed"
-          >
-            <i :class="percorsoCollapsed ? MANAGE_ICONS.EXPAND : MANAGE_ICONS.COLLAPSE" />
-          </button>
+          </template>
+          <template #lavoro>
+            <PraticaPercorso
+              ref="lavoro"
+              :percorso="percorso"
+              :loading="praticaLoading"
+              :pratica="pratica"
+              :busy="percorsoBusy"
+              :selected-flusso-id="selectedFlussoId"
+              @cambiata="onPassoCambiato"
+              @open-flusso="onOpenFlussoById"
+              @create-flusso="onCreateFlusso"
+              @open-attivita="onOpenAttivita"
+            />
+          </template>
+        </PraticaScheda>
+        <div v-else class="app-loading">
+          <i :class="STATUS_ICONS.CARICAMENTO" />
         </div>
-        <div v-show="!percorsoCollapsed" class="dashboard-flussi">
-          <PraticaPercorso
-            :percorso="percorso"
-            :loading="percorsoLoading"
-            :pratica-id="store.selectedPraticaId"
-            :pratica-context="selectedPraticaContext"
-            :busy="percorsoBusy"
-            :readonly="selectedPraticaReadonly"
-            :selected-flusso-id="selectedFlussoId"
-            @open-flusso="onOpenFlussoById"
-            @create-flusso="onCreateFlusso"
-            @open-attivita="onOpenAttivita"
-          />
-        </div>
-      </div>
-
+      </section>
     </main>
 
-    <!-- Drawer: Creazione/Dettaglio pratica -->
-    <!-- Preset B6: "Nuova pratica" col filtro tipo attivo parte gia' su quel
-         tipo (default visibile e modificabile, non un lock). -->
+    <!-- Creazione. Preset B6: col filtro tipo attivo la pratica nuova parte gia'
+         su quel tipo (default visibile e modificabile, non un lock). -->
     <PraticaDrawer
       :visible="drawer.state.visible"
       @update:visible="v => drawer.state.visible = v"
       :mode="drawer.state.mode"
       :pratica-id="drawer.state.itemId"
       :preset-tipo-prestazione-id="store.filters.tipo_prestazione_id"
-      @saved="onDrawerSaved"
+      @saved="onCreata"
       @cancelled="drawer.close"
     />
 
-    <!-- Drawer: Esecuzione flusso -->
+    <!-- Un passo che non si sta lavorando: si rilegge qui. -->
     <FlussoDrawer
       :visible="flussoDrawerVisible"
       @update:visible="v => flussoDrawerVisible = v"
       :flusso="flussoSelezionato"
       :pratica-id="store.selectedPraticaId"
-      :readonly="selectedPraticaReadonly"
+      :readonly="praticaTerminale"
       @saved="onFlussoSaved"
       @open-attivita="onOpenAttivita"
     />
@@ -572,98 +508,54 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Il riquadro della pagina: menu e agenda lo stringono, e lista e pratica si
+   dispongono su di lui, non sulla finestra. */
 .pratiche-dashboard {
-  display: flex;
-  flex-direction: row;
-  height: 100%;
-  overflow: hidden;
-  gap: 0;
+  container: pratiche / inline-size;
 }
 
 .dashboard-main {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 1rem;
+}
+.dashboard-main.con-pratica {
+  /* La lista un po' piu' larga: ha le colonne, la pratica va a capo. */
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+}
+
+/* ⚠️ Colonna flex: `.app-tab-content` (la radice della lista) prende l'altezza
+   dal `flex: 1`. In un blocco sarebbe alta quanto le righe, e quelle in fondo
+   sparirebbero senza barra di scorrimento. */
+.dashboard-lista {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   min-width: 0;
-}
-
-/* Tabella: occupa lo spazio restante, overflow gestito internamente da DataTable */
-.dashboard-table {
-  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
 }
 
-/* Percorso: master-detail sotto la lista, altezza generosa e collassabile. */
-.dashboard-flussi-wrapper {
-  flex: 0 0 auto;
-  height: 42vh;
-  min-height: 170px;
-  max-height: 65vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.dashboard-flussi-wrapper.is-collapsed {
-  height: auto;
-  min-height: 0;
-  max-height: none;
-}
-
-/* Barra contesto pratica sopra il separatore */
-.dashboard-flussi-context {
-  display: flex;
-  align-items: center;
-  padding: 0.35rem 0.75rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  background: var(--app-content-bg);
-  border-top: 2px solid var(--app-severity-info);
-  flex: 0 0 auto;
-}
-
-/* La label occupa lo spazio libero → i pulsanti (tecnico, collassa) vanno a destra. */
-.flussi-context-label {
-  color: var(--app-severity-info);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex: 1 1 auto;
+.dashboard-pratica {
   min-width: 0;
-}
-
-.tecnico-toggle {
-  flex: 0 0 auto;
-}
-
-/* Toggle collassa/espandi percorso: classe condivisa .app-collapse-toggle (main.css). */
-
-.dashboard-flussi {
-  flex: 1 1 0;
   min-height: 0;
-  overflow: hidden;
+  padding: 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--app-border-color);
+  border-radius: var(--app-border-radius);
+  background: var(--app-surface-bg);
 }
 
-/* Tablet/mobile: la dashboard impila (rail sopra) e scrolla per intero */
-@media (max-width: 1279.98px) {
-  .pratiche-dashboard {
-    flex-direction: column;
-    overflow-y: auto;
-    overflow-x: hidden;
+/* Sotto, la pratica avrebbe meno di 28rem: prende il posto della lista, e la
+   croce riporta indietro. ⚠️ Il numero e' scritto qui perche' una
+   `@container` non accetta `var()`. */
+@container pratiche (max-width: 62rem) {
+  .dashboard-main.con-pratica {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .dashboard-main {
-    overflow: visible;
-    flex: 0 0 auto;
-  }
-  .dashboard-table {
-    overflow: visible;
-    flex: 0 0 auto;
-    min-height: 55vh;
-  }
-  .dashboard-flussi-wrapper {
-    height: auto;
-    max-height: none;
+  .dashboard-main.con-pratica .dashboard-lista {
+    display: none;
   }
 }
 </style>

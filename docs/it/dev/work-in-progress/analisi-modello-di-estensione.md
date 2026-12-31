@@ -7,8 +7,8 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-29
 
-**Riparte: Tid, con le proposte del §4-ter (P-6 prima del primo modulo) e col via. Q-1 è riscritta (§4) dopo le
-decisioni della rilettura critica e dell'approfondimento, tutte prese il 2026-12-29. Nessuno sviluppo è iniziato.**
+**Riparte: Tid, col via. Tutto è deciso: le linee, la rilettura critica, Q-1 riscritta e le sei proposte. P-6 è decisa,
+P-2 e P-3 sono tenute in un brief loro, P-1, P-4 e P-5 sono rimandate col ragionamento scritto. Nessuno sviluppo è iniziato.**
 
 ⭐ **2026-12-29, le decisioni di Tid.** D-ME-1, D-ME-2 e D-ME-3 sono prese come raccomandate. In più **D-ME-4**:
 un modulo è la **versione di ZeroErp per un tipo di business**, e il tipo di business è l'**utility**. La prima
@@ -24,13 +24,19 @@ l'utility ha la sua guida: [tipo-di-business-utility](../../guide/tipo-di-busine
 | 1-quater | ✅ Tid | Q-1-a: B, un modulo si spegne, con la conferma chiesta più volte. Q-1-b: A, il modulo si controlla da sé (2026-12-29) | §9.5 | — |
 | 1-quinquies | ✅ sessione DB | Q-1 riscritta (2026-12-29) | §4 | — |
 | 2 | Tid e sessione DB | L'approfondimento di Q-2 (le varianti dell'articolo): la linea è accettata. È uno sviluppo a sé | §4 | quando riparte Tid |
-| 2-bis | Tid | Le sei proposte: quali tenere. P-6 va decisa **prima** del primo modulo: aggiunge una parte a ciò che il modulo dichiara. P-1 non è stata scelta in Q-R-1 e resta una proposta | §4-ter | — |
+| 2-bis | ✅ Tid | P-6: sì, ogni tabella di un modulo dichiara quali vesti la leggono; senza dichiarazione, solo l'operatore (2026-12-29) | §4-ter | — |
+| 2-ter | ⏸️ Tid | P-1: non adesso. Il ragionamento e la forma con cui riaprirla sono scritti (2026-12-29) | §4-ter | una seconda caratteristica del business |
+| 2-quater | ✅ Tid | P-2: sì, in [un brief suo](brief-db-be-fe-business-pronto.md) (2026-12-29) | §4-ter | — |
+| 2-quinquies | ✅ Tid | P-3: sì, dopo P-2, nello stesso brief (2026-12-29) | §4-ter | — |
+| 2-sexies | ⏸️ Tid | P-4: non adesso. Il ragionamento è scritto (2026-12-29) | §4-ter | due business veri configurati a mano |
+| 2-septies | ⏸️ Tid | P-5: non adesso. Il ragionamento è scritto (2026-12-29) | §4-ter | P-2, P-3 e P-4 |
 | 3 | sessione DB | La regola del contratto pubblico, scritta. L'elenco e il suo presidio nascono col primo modulo (Q-R-3) | §5, passi 1 e 2 | il via di Tid |
 | 4 | sessione DB, poi BE/FE | Il posto dei moduli, col primo modulo vero | §5, passo 2 | L'approfondimento di Q-1 e la scelta del primo modulo |
 | 5 | chi chiude | Le regole decise passano in una guida, questa pagina in `work-done/` | — | 2 … 4 |
 
-**Decisioni aperte di Tid:** le proposte P-1 … P-6 (§4-ter).
-**Da committare:** questo documento, con la rilettura critica del §9, e la sua riga in `.codex/PROJECT_CONTEXT.md`.
+**Decisioni aperte di Tid:** nessuna.
+**Da committare:** questo documento, con la rilettura critica del §9, la sua riga in `.codex/PROJECT_CONTEXT.md` e il brief nuovo
+`brief-db-be-fe-business-pronto.md`.
 
 ---
 
@@ -177,8 +183,12 @@ del modulo chiede per prima cosa «sono acceso qui?»:
 (`anagrafiche.emittenti_fiscali_utilities`), le aree funzionali coi loro livelli (`config.aree_funzionali`), la voce
 di menu che chiede un'area, il contributo che decide da sé se mostrarsi.
 
-**Che cosa resta aperto:** quali vesti del portale vedono un modulo (P-6, §4-ter). P-1, il business fatto di
-caratteristiche, non è stata scelta in Q-R-1 e resta una proposta.
+**Le vesti del portale** (P-6, decisa il 2026-12-29, §4-ter): ogni tabella del modulo dichiara se la leggono anche il
+cliente e il fornitore, ciascuno per le righe sue; senza dichiarazione la legge solo l'operatore.
+
+**Rimandata:** P-1, il business fatto di
+caratteristiche, è decisa «non adesso» (Tid, 2026-12-29). Il ragionamento, e la forma
+con cui riaprirla, sono nel §4-ter.
 
 > ⚠️ **La prima stesura, superata il 2026-12-29.** «Il modulo dichiara le utility che serve, più d'una se occorre, in
 > un registro del nucleo. Un'azienda vede un modulo se gestisce una di quelle utility: menu, rotte e punti di estensione
@@ -303,10 +313,51 @@ avere prezzi di listino (classe B: l'operatore è fermo). Il lavoro è DB e BE/F
 ## 4-ter. Proposte da valutare: approfondire l'utility come tipo di business
 
 > Idee della sessione DB, chieste da Tid il 2026-12-29. Le prime cinque riguardano il tipo di business; P-6 riguarda
-> chi entra nel modulo. **Nessuna è decisa** e nessuna è nel piano del §5. Se altri
+> chi entra nel modulo. ✅ **Tutte valutate da Tid il 2026-12-29:** P-6 decisa (entra nel passo 2 del §5), P-2 e P-3
+> tenute in un brief loro, P-1, P-4 e P-5 rimandate, ognuna col suo ragionamento e con la condizione per riaprirla. Se altri
 > prodotti le facciano già non è stato verificato.
 
-### P-1 — Il business fatto di caratteristiche
+### P-1 — Il business fatto di caratteristiche ⏸️ Tid, 2026-12-29: non adesso
+
+> **Deciso (Tid, 2026-12-29): non adesso.** Il modulo continua a elencare i business per cui vale (Q-1, §4). Tid chiede
+> di **lasciare traccia del ragionamento**, perché la domanda tornerà: è qui sotto, prima della proposta originale.
+
+**Il ragionamento, per chi riapre la domanda.**
+
+Tid ha portato tre caratteristiche che potremmo avere presto: la vendita al banco, le taglie e misure, le taglie, misure
+e colori. Guardate una per una, **nessuna delle tre è una caratteristica del business**:
+
+| Esempio | Di che cosa è caratteristica | Perché |
+| --- | --- | --- |
+| Taglie e misure; taglie, misure e colori | Dell'**articolo** | Una scarpa ha le taglie chiunque la venda, e `catalogo.articoli` non ha un'utility (Q-2). Non sono due caratteristiche: è una sola, «ha le varianti», e quali assi ha è configurazione |
+| Vendita al banco | Dell'**azienda** o del punto vendita, probabilmente | Chi compra al banco spesso non ha un conto, e il business di un documento viene dal conto: quel documento un business non ce l'ha. ⚠️ È un ragionamento, non un'analisi: la vendita al banco non è progettata |
+| Contatore | Del **business** | È la sola che esiste (`config.utilities.richiede_pdp`), ed è al posto giusto |
+
+Che cosa ne segue:
+
+- ⭐ **La regola da tenere: una caratteristica sta dove sta la cosa che descrive** (il business, l'articolo, l'azienda).
+  La proposta com'era scritta, «il business è una combinazione di caratteristiche», metterebbe sul business cose
+  dell'articolo e dell'azienda. Il programma chiederebbe «questo business ha le taglie?», mentre la domanda giusta è
+  «questo articolo ha le taglie?».
+- **Il meccanismo costerebbe poco**: un elenco di caratteristiche e una matrice business-caratteristica, nella forma
+  delle Matrici che esistono già. Non è il costo a fermarla.
+- **Perché non adesso:** delle caratteristiche del business oggi ne esiste una sola, e servirebbe a un modulo solo, le
+  letture dei contatori.
+
+**La forma giusta, se si riapre («B ristretta»).** Non sostituisce Q-1: aggiunge un **terzo modo** con cui un modulo
+dice per chi vale.
+
+1. per tutti;
+2. per questi business;
+3. per i business che hanno questa caratteristica.
+
+Vale solo per le caratteristiche che sono davvero del business. Passare a questa forma più avanti costa poco: cambia la
+dichiarazione dei moduli, non le loro tabelle.
+
+**Quando riaprirla:** quando esiste una **seconda** caratteristica del business, oppure quando un business nuovo col
+contatore obbliga a ritoccare la dichiarazione di un modulo.
+
+**La proposta originale**, com'era prima della decisione:
 
 Il programma non chiede quale business è, ma **che cosa sa fare**:
 
@@ -327,7 +378,11 @@ La tabella è un esempio, non un censimento. Un business nuovo diventa una combi
 - **Da chiarire:** le varianti stanno sull'articolo, che non ha un'utility (Q-2). La caratteristica direbbe solo se quel
   business le usa.
 
-### P-2 — «Questo business è pronto?»
+### P-2 — «Questo business è pronto?» ✅ Tid, 2026-12-29: sì, in un brief suo
+
+> **Deciso (Tid, 2026-12-29):** si tiene. Non riguarda i moduli, quindi ha un brief suo, aperto e non iniziato:
+> [brief-db-be-fe-business-pronto](brief-db-be-fe-business-pronto.md). Quando farlo lo decide Tid: non è nella roadmap
+> del 2026-12-27. Il testo qui sotto resta come origine.
 
 Una vista, e una pagina, che per ogni azienda e utility dice **che cosa manca** per arrivare alla prima fattura: ruoli
 ammessi, tipi di listino, utility accesa, listino con un prezzo, registro, passi della fatturazione.
@@ -337,14 +392,36 @@ ammessi, tipi di listino, utility accesa, listino con un prezzo, registro, passi
 - **La prova che serve:** avrebbe mostrato da sola il difetto del §4-bis.
 - **Il rischio:** ricopiare le regole. Deve chiamare le funzioni che già rispondono, non riscriverle.
 
-### P-3 — Un business è supportato solo se lo dimostra
+### P-3 — Un business è supportato solo se lo dimostra ✅ Tid, 2026-12-29: sì, dopo P-2
+
+> **Deciso (Tid, 2026-12-29):** si tiene, **dopo** P-2. È il secondo giro dello stesso brief,
+> [brief-db-be-fe-business-pronto](brief-db-be-fe-business-pronto.md) §5-bis, perché usa lo stesso elenco di voci. Il
+> testo qui sotto resta come origine.
 
 Un test in CI che, per ogni business dichiarato supportato, si costruisce i dati e va dall'utility alla fattura.
 
 - **Che cosa dà:** «supportiamo il calzaturiero» diventa un'affermazione che la CI può smentire.
 - **Il limite:** prova il percorso del database. Il percorso a video resta un collaudo a mano.
 
-### P-4 — Il business in un pacchetto
+### P-4 — Il business in un pacchetto ⏸️ Tid, 2026-12-29: non adesso
+
+> **Deciso (Tid, 2026-12-29): non adesso**, con la scelta documentata qui sotto per chi la riapre.
+
+**Il ragionamento.**
+
+- **Il meccanismo c'è già**: è il seed di primo impianto, che distingue ciò che è del programma da ciò che l'azienda ha
+  cambiato. Aspettare quindi non costa un rifacimento: quando si riapre, lo si allarga e lo si lega al business.
+- **Manca il contenuto.** Per scrivere il pacchetto della ferramenta bisogna sapere com'è la configurazione giusta di
+  una ferramenta, e nessuna è stata ancora configurata davvero. Scritto a intuito, un pacchetto sbagliato è peggio di
+  una pagina vuota, perché sembra giusto.
+- **Viene dopo P-2 e P-3**, che dicono che cosa serve a un business
+  ([brief-db-be-fe-business-pronto](brief-db-be-fe-business-pronto.md)).
+
+**Quando riaprirla:** quando almeno **due business veri** sono stati configurati a mano. Quelle due configurazioni
+diventano i primi due pacchetti (principio 7: un'astrazione si valida con due consumatori reali).
+
+**La proposta originale**, com'era prima della decisione:
+
 
 Accendere un business porta la sua configurazione di partenza: tipi di listino, workflow, stampe, liste, parametri.
 
@@ -353,7 +430,28 @@ Accendere un business porta la sua configurazione di partenza: tipi di listino, 
 - **Il vicino:** la voce V3 di [gestione-pratiche-come-procedere](gestione-pratiche-come-procedere.md), il catalogo dei
   preset di workflow per settore. Sarebbe una parte del pacchetto, non un lavoro separato.
 
-### P-5 — L'AI che prepara il business
+### P-5 — L'AI che prepara il business ⏸️ Tid, 2026-12-29: non adesso
+
+> **Deciso (Tid, 2026-12-29): non adesso.** Resta una visione, come la sua vicina V7. La scelta è documentata qui sotto
+> per chi la riapre.
+
+**Il ragionamento.** È l'ultima della fila, perché ciò che le serve prima non c'è:
+
+- **un modo per dire se la proposta è giusta**: la pagina «che cosa manca?» (P-2) e la prova che il business arriva
+  alla fattura (P-3), tutte e due in [brief-db-be-fe-business-pronto](brief-db-be-fe-business-pronto.md). Senza, né
+  l'assistente né la persona che conferma possono verificare ciò che viene proposto;
+- **una scrittura sicura per ogni pezzo**: l'assistente scrive solo da funzioni che controllano il permesso, e oggi
+  non ogni parte della configurazione ne ha una;
+- **esempi veri**: nessun business è stato ancora configurato davvero. È lo stesso limite di P-4.
+
+**Il rapporto con P-4.** Rispondono alla stessa domanda, «come parte un business nuovo?»: P-4 con un pacchetto uguale
+per tutti, P-5 con una proposta su misura. P-5 viene meglio se P-4 esiste, perché l'assistente adatta il pacchetto
+invece di inventare da zero.
+
+**Quando riaprirla:** dopo P-2, P-3 e P-4, e insieme a V7, che è la stessa idea sul solo workflow.
+
+**La proposta originale**, com'era prima della decisione:
+
 
 Una persona descrive l'azienda; l'assistente propone la configurazione, il database la controlla, una persona conferma.
 
@@ -362,7 +460,12 @@ Una persona descrive l'azienda; l'assistente propone la configurazione, il datab
 - **Che cosa c'è già:** l'anteprima in sola lettura e la conferma sulle scritture dell'assistente.
 - **Che cosa chiede prima:** P-2 e P-3, senza cui nessuno sa dire se la proposta è giusta, e un verbo per ogni scrittura.
 
-### P-6 — Il modulo dichiara chi lo vede
+### P-6 — Il modulo dichiara chi lo vede ✅ Tid, 2026-12-29: sì
+
+> **Deciso (Tid, 2026-12-29):** ogni tabella di un modulo coi dati di un'azienda dichiara quali vesti la leggono. Senza
+> dichiarazione la legge **solo l'operatore**. Si dichiara chi legge, non si costruiscono pagine del portale. Entra nel
+> passo 2 (§5), e non è più una proposta. Resta da scegliere costruendo la forma della dichiarazione (l'ultimo punto qui
+> sotto).
 
 In ZeroErp non entra solo l'operatore: entrano anche il cliente e il fornitore, ognuno con la sua **veste**
 ([architettura multi-face](../../guide/architettura-multi-face-auth.md)). Q-1 dice per quale business vale un modulo, ma
@@ -389,10 +492,10 @@ perimetro. Chi non è dichiarato non vede.
 
 ### L'ordine consigliato
 
-1. **P-2 e P-3**, sulla ferramenta che lavora su «Base»: costano meno e mostrano dove il percorso si interrompe.
-2. **P-1 e P-6**, da decidere prima del primo modulo: dopo, cambiarle costa.
-3. **P-4**, quando i business provati sono almeno due.
-4. **P-5**, per ultima.
+1. **P-2 e P-3** (tenute, in un brief loro, P-3 dopo P-2), sulla ferramenta che lavora su «Base»: costano meno e mostrano dove il percorso si interrompe.
+2. P-1 è rimandata e P-6 è decisa (2026-12-29).
+3. **P-4**, rimandata (2026-12-29): quando i business veri configurati a mano sono almeno due.
+4. **P-5**, rimandata (2026-12-29): per ultima, dopo le altre tre.
 
 ## 5. Il piano proposto
 
@@ -401,7 +504,7 @@ perimetro. Chi non è dichiarato non vede.
   ⚠️ Ridotto il 2026-12-29 (Q-R-3, §9.1): ora si scrive solo la regola; l'elenco e il controllo delle firme nascono
   nel passo 2, col primo modulo.
 - [ ] **Passo 2 — Il primo modulo** (D-ME-1, dopo Q-1): il posto nei tre strati, il legame con le aziende e coi business (Q-1), i due
-  registri aperti in `vendite`, il CSV del modulo. Si costruisce **insieme** a un modulo vero, non prima.
+  registri aperti in `vendite`, il CSV del modulo, la dichiarazione delle vesti che leggono ogni tabella (P-6). Si costruisce **insieme** a un modulo vero, non prima.
 - [ ] **Passo 3 — I campi del cliente** (D-ME-3): quando li chiedono due casi reali.
 - [ ] **Passo 4 — La regola su un verbo**: solo se un caso non si risolve con parametri e pratiche.
 
@@ -609,7 +712,7 @@ Non chiedono una decisione adesso: sono lavoro da fare quando nasce il primo mod
 ### 9.4 Le proposte P-2 … P-5 sono un altro tema
 
 Riguardano il «business pronto», non l'estensione, e il loro «ordine consigliato» le mette davanti al piano del §5.
-Restano qui finché Tid non ne sceglie una; quella scelta apre un brief suo. In questa analisi contano P-1 (Q-R-1) e P-6.
+✅ Valutate il 2026-12-29: P-2 e P-3 hanno un brief loro, P-4 e P-5 sono rimandate (§4-ter). In questa analisi contano P-1 (Q-R-1) e P-6, decisa il 2026-12-29.
 
 ### 9.5 L'approfondimento di Q-1: come un modulo si lega alle aziende e ai business
 
@@ -677,7 +780,8 @@ valgono per tutta l'installazione. Che cosa vede l'azienda che il modulo non l'h
 **Raccomandazione: A.** Nessun dato sbagliato può nascere, perché i verbi del modulo rifiutano. Resta un difetto
 d'aspetto: una voce del modulo visibile dove non serve. B si fa, registro per registro, solo dove quel difetto pesa.
 
-**Che cosa resta fuori da Q-1:** quali vesti del portale (cliente, fornitore) vedono il modulo è la proposta P-6; il
+**Che cosa resta fuori da Q-1:** quali vesti del portale (cliente, fornitore) vedono il modulo è P-6, decisa lo stesso
+giorno (§4-ter); il
 super admin senza azienda vede il menu di ogni modulo installato, come oggi vede ogni area.
 
 ---

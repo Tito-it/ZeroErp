@@ -1,0 +1,11 @@
+# Template systemd — timer delle mail del negozio dell'area clienti.
+# Placeholder per-host: __ONCALENDAR__ (cadenza, default in sveglie.json). Vedi il .service gemello.
+[Unit]
+Description=Timer ZeroERP mail del negozio dell'area clienti
+
+[Timer]
+OnCalendar=__ONCALENDAR__
+Persistent=true
+
+[Install]
+WantedBy=timers.target

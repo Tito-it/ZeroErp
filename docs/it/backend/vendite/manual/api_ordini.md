@@ -94,6 +94,7 @@ configurabile `vendite.ordini`). Scope emittente automatico (RLS +
 | `stato_codice_interno` | str | `codice_interno` stato (`DRAFT` \| `CONFERMATO` \| …). Fuori vocabolario `config.stati_doc_ordini` → 400 `E_ORD_VALIDAZIONE` col campo (2026-10-20: prima lista vuota con 200) |
 | `billing_account_id` | int | cliente |
 | `utility_id` | int | |
+| `canale_origine` | str | da dove arriva l'ordine: `ADMIN` (operatore) \| `SHOP` (negozio dell'area clienti) \| `PORTALE`. Un altro valore → 400 `E_ORD_VALIDAZIONE`. Vale anche per l'export |
 | `data_da` / `data_a` | str ISO | filtro su `data` (default lato UI, non backend) |
 | `order_by` | str | whitelist: `numero` \| `anno` \| `serie` \| `data` \| `ragione_sociale_completa` \| `ba_codice` \| `id_fiscale_univoco_cf_piva` \| `utility_codice` \| `utility_descrizione` \| `totale_doc` \| `imponibile_tot` \| `iva_tot` \| `fatturazione_trigger` \| `stato_descrizione` \| `data_insert` \| `pratica_numero` \| `fase`. Default `data`. `numero` ordina per anno, serie e progressivo del registro, non per il testo: chi non ha progressivo (numero scritto da fuori, documenti di prima dei registri) sta in fondo nei due versi, ordinato per il testo |
 | `order_dir` | str | `asc` \| `desc`; assente: `desc` sul default `data` («dal più recente», 2026-10-20: prima la view lo perdeva e l'elenco partiva crescente), `asc` sulle altre colonne. Tiebreaker `id` |
@@ -340,6 +341,34 @@ nemmeno allora.
 La response espone `commesse_ids` (commesse toccate dal push), oltre a
 `stato`/`push_log_id`/`handlers`/`righe_pushable`/`fatturazione_trigger`.
 
+### Conferma la vendita `POST /api/v1/vendite/ordini/<id>/conferma-vendita/`
+
+A un cliente **sospeso** le bolle dell'ordine si emettono solo dopo questo gesto (guida
+[Gestione ordini](/guide/gestione-ordini) §9.2). Nessun corpo. ⛔ Non è la conferma dell'ordine: non ne cambia lo stato,
+scrive chi e quando. Permesso: l'azione `emetti_ordine`. Risposta `{ordine_id}`. Rifiuti: 409
+`E_ORDINE_VENDITA_GIA_CONFERMATA`, 404 `E_ORD_NOT_FOUND`. Verbo `vendite.fn_ordine_conferma_vendita`.
+
+### Fai ripartire la conferma per mail `POST /api/v1/vendite/ordini/<id>/riparti-conferma-mail/`
+
+Per un ordine nato dal negozio dell'area clienti, con la mail al cliente rimasta `FALLITA`: torna da mandare, e la prende il
+processo `invia_conferme_negozio`. Nessun corpo. Permesso: livello `TUTTO` sull'area «Negozio» (`shop`), lo stesso che chiede il verbo: è un gesto di chi
+cura il negozio, e il livello sull'ordine non conta.
+Risposta `{ordine_id}`. Rifiuti: 409 `E_SHOP_CONFERMA_NON_FALLITA` (anche se l'ordine non viene dal negozio), 404
+`E_ORD_NOT_FOUND`. Verbo `shop.fn_conferma_mail_riparti`.
+
+### Le colonne delle due azioni
+
+Le portano la lista e il dettaglio, dal 2026-12-30. L'export no.
+
+| Colonna | Che cosa dice |
+| --- | --- |
+| `cliente_sospeso` | il cliente del conto è sospeso oggi |
+| `vendita_confermata_at`, `vendita_confermata_da` | quando e chi ha confermato la vendita, o `null` |
+| `vendita_conferma_blocco_reason`, `…_key` | perché non si può confermare, o `null` |
+| `conferma_mail_stato` | `DA_FARE`, `IN_INVIO`, `SPEDITA`, `FALLITA`; `null` se l'ordine non viene dal negozio |
+| `conferma_mail_ultimo_errore` | l'ultimo errore del processo |
+| `riparti_blocco_reason`, `…_key` | perché la mail non può ripartire. ⚠️ `null` anche quando `conferma_mail_stato` è `null`: si guarda prima lo stato |
+
 ### Genera DDT `POST /api/v1/vendite/ordini/<id>/genera-ddt/`
 
 Evasione: crea un DDT `DRAFT` dall'ordine (verbo DB `vendite.fn_genera_ddt_da_ordine`:
@@ -496,7 +525,7 @@ documentale avviene nel passaggio `DRAFT → CONFERMATO` via `POST /<id>/emetti/
 | Metodo / Path | Scopo |
 | --- | --- |
 | `POST /<id>/emetti/` | **Emissione**: conferma + genera PDF + allegati, atomica (vedi sezione Emetti) |
-| `POST /<id>/documenti/genera/` | Genera e persiste un PDF (`documenti_generati` + evento `GENERATO`). Body opzionale: `template_documento_id`, `tipo_documento_output_id` |
+| `POST /<id>/documenti/genera/` | Genera e persiste un PDF (`documenti_generati` + evento `GENERATO`). Body opzionale: `template_documento_id`, `tipo_documento_output_id`. Il drawer e la lista la offrono («Genera il PDF») solo su un ordine confermato senza stampe: quello del negozio la riceve dal processo della mail, e può non arrivare |
 | `POST /<id>/documenti/anteprima/` | Anteprima PDF temporanea (no persist, no evento). Risposta binaria `application/pdf` inline |
 | `GET /<id>/documenti/` | Lista a catalogo `documenti.documenti_sorgente` dei documenti generati per l'ordine (`limit`/`offset`/`order_by`/`order_dir`/`search`, `emittente_fiscale_id` per il cancello di perimetro — contratto in [api_documenti_per_sorgente](../../documenti/manual/api_documenti_per_sorgente.md) §3.4) |
 | `GET /<id>/documenti/<documento_id>/file/` | Download PDF principale + evento `SCARICATO` |
@@ -590,6 +619,8 @@ Liste: `pagina_con_totale` (`count`, `results`; [api.md §Paginazione](../../../
 | `E_PERMESSO_NEGATO` / 403 | 403 | conferma o annullo di un confermato senza `emetti_ordine` (la catena dalla riga del passaggio, poi il verbo) |
 | `E_DOC_PASSAGGIO_DI_PROCESSO` | varia | `cambia-stato` verso un passaggio che fa il sistema (l'evasione) |
 | `E_CONFIG_MANCANTE` | 500 | il vocabolario non ha uno stato di emissione (errore di cablaggio, non di dati) |
+| `E_ORDINE_VENDITA_GIA_CONFERMATA` | 409 | «conferma la vendita» su un ordine che l'ha già |
+| `E_SHOP_CONFERMA_NON_FALLITA` | 409 | «fai ripartire» su una mail non fallita, o su un ordine che non viene dal negozio |
 | `E_VENDITE_DUPLICATO` | 409 | violazione UNIQUE (via `map_integrity_error`) |
 | `E_PADRE_INESISTENTE` | 400 | riferimento che non esiste (articolo, cliente, BA), col campo: lo dice il DB prima della FK (dal 2026-12-03; prima `E_VENDITE_FK`) |
 | `E_ORDINE_*` | varia | altri codici sollevati dai trigger DB (estratti via regex) |

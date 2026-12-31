@@ -520,7 +520,10 @@ UTILITIES_PARAMETRI: frozenset[str] = frozenset({
 # valore «di sistema» da ereditare, e il «togli i parametri» non lo tocca.
 # Un'utility che chiede il PDP non si apre: lo rifiuta il guard del DB
 # (`E_UTILITY_PDP_NON_APRIBILE`, campo `aperta_iscrizione`).
-UTILITIES_SEGNI: frozenset[str] = frozenset({"aperta_iscrizione"})
+# `aperta_negozio` (brief-negozio-area-clienti G-10, 2026-12-30): su
+# quell'utility l'azienda ha il negozio dell'area clienti. Stessa natura, ma
+# ⛔ nessun guard sul PDP: il negozio serve anche chi ha il contatore.
+UTILITIES_SEGNI: frozenset[str] = frozenset({"aperta_iscrizione", "aperta_negozio"})
 UTILITIES_UPDATE_ALLOWED: frozenset[str] = UTILITIES_PARAMETRI | UTILITIES_SEGNI
 
 
@@ -558,6 +561,7 @@ class EmittentiFiscaliUtilitiesRepository:
                    b.riga_id                         AS record_id,
                    b.personalizzata,
                    COALESCE(e.aperta_iscrizione, false) AS aperta_iscrizione,
+                   COALESCE(e.aperta_negozio, false) AS aperta_negozio,
                    e.minimo_soglia_min,
                    e.minimo_soglia_max,
                    e.arrotondamento_importi_dec,

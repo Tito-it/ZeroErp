@@ -59,6 +59,14 @@ export const NAV_ICONS = Object.freeze({
   CATALOGO: 'pi pi-box',
   VENDITE: 'pi pi-shopping-cart',
   ACQUISTI: 'pi pi-shopping-bag',
+  // Il negozio dell'area clienti, lato operatore. ⛔ Non `pi-shopping-cart`
+  // (VENDITE, e il carrello del cliente). Lo stesso glifo di
+  // `MANAGE_ICONS.ACCESSO_SHOP`: e' lo stesso negozio.
+  NEGOZIO: 'pi pi-shop',
+  // Gli articoli in vendita: la griglia che il cliente sfoglia (lo stesso
+  // glifo di `NEGOZIO_CATALOGO`, la sua voce nell'area clienti).
+  VETRINA: 'pi pi-objects-column',
+  CATEGORIE_NEGOZIO: 'pi pi-tags',
   MAGAZZINO: 'pi pi-warehouse',
   PAGAMENTI: 'pi pi-credit-card',
   PRATICHE: 'pi pi-folder',
@@ -76,6 +84,9 @@ export const NAV_ICONS = Object.freeze({
   RESI: 'app-nav-icon app-nav-icon-resi',
   FATTURE: 'app-nav-icon app-nav-icon-fatture',
   LISTINI: 'app-nav-icon app-nav-icon-listini',
+  // Le richieste di prezzo dei clienti dal negozio: qualcuno chiede quanto
+  // costa. ⛔ Non `APPROVAZIONI_PREZZO`, che e' fra operatori.
+  RICHIESTE_PREZZO: 'pi pi-comment',
   APPROVAZIONI_PREZZO: 'app-nav-icon app-nav-icon-approvazioni-prezzo',
   SITUAZIONE_APERTA: 'pi pi-chart-pie',
   DASHBOARD_COMPETENZA: 'pi pi-chart-bar',
@@ -302,6 +313,9 @@ export const DOMAINS = [
   { key: 'catalogo', icon: NAV_ICONS.CATALOGO, to: '/catalogo', schemaDb: 'catalogo' },
   { key: 'vendite', icon: NAV_ICONS.VENDITE, to: '/vendite', schemaDb: 'vendite' },
   { key: 'acquisti', icon: NAV_ICONS.ACQUISTI, to: '/acquisti', schemaDb: 'acquisti' },
+  // ⚠️ La chiave non e' il codice dell'area (`shop`): `/shop` e' il namespace
+  // della porta shop, e un operatore non ci naviga.
+  { key: 'negozio', icon: NAV_ICONS.NEGOZIO, to: '/negozio', schemaDb: 'shop' },
   { key: 'magazzino', icon: NAV_ICONS.MAGAZZINO, to: '/magazzino', schemaDb: 'magazzino' },
   { key: 'pagamenti', icon: NAV_ICONS.PAGAMENTI, to: '/pagamenti', schemaDb: 'pagamenti' },
   { key: 'pratiche', icon: NAV_ICONS.PRATICHE, to: '/pratiche', schemaDb: 'pratiche' },
@@ -432,6 +446,13 @@ export const DOMAIN_MENUS = {
   //    corregge quello che l'inventario ha scritto, la disponibilita' e' cio'
   //    che ne risulta, e il registro dei movimenti e' la storia di tutto —
   //    come per gli incassi, che seguono il percorso del denaro.
+  // Il negozio dell'area clienti, lato operatore: un'area sua (`shop`), perche'
+  // chi cura il negozio non per questo emette ordini (Tid, 2026-12-30).
+  'negozio': [
+    { key: 'vetrina', icon: NAV_ICONS.VETRINA, to: '/negozio/vetrina' },
+    { key: 'categorie', icon: NAV_ICONS.CATEGORIE_NEGOZIO, to: '/negozio/categorie' },
+    { key: 'richieste-prezzo', icon: NAV_ICONS.RICHIESTE_PREZZO, to: '/negozio/richieste-prezzo' },
+  ],
   'magazzino': [
     // Q-4 (Tid, 2026-09-21): voce propria, prima del blocco documenti.
     { key: 'magazzini', icon: NAV_ICONS.MAGAZZINI, to: '/magazzino/magazzini' },

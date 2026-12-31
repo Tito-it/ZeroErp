@@ -27,6 +27,7 @@ from apps.core.api.payload_validators import (
     parse_list_params,
     qp_bool_optional,
     qp_int_optional,
+    qp_str_upper,
 )
 from apps.core.api.success_responses import success_response
 from apps.core.services.error_manager import ErrorManager
@@ -61,6 +62,20 @@ from apps.core.services.list_helpers import pagina_con_totale
 # Codice lista configurabile (catalogo ui.lista_definizione id=7). Usato
 # dall'export per risolvere colonne visibili/ordine/permessi dell'utente.
 _LISTA_CODICE_ORDINI = "vendite.ordini"
+
+_PARAM_CANALE = OpenApiParameter(
+    name="canale_origine", type=str, required=False,
+    description=" | ".join(ordini_service.CANALI_ORIGINE) + " (assente = tutti)",
+)
+
+
+# Scopo: i filtri della lista ordini, gli stessi per l'elenco e per l'export:
+#        quelli comuni dei documenti, piu' il canale, che ha il solo ordine.
+def _filtri_lista(qp: Any) -> dict[str, Any]:
+    return {
+        **extract_doc_list_filters(qp, with_utility=True),
+        "canale_origine": qp_str_upper(qp.get("canale_origine")),
+    }
 
 
 # ── Schemi OpenAPI dei corpi: le chiavi dal contratto del service ──────────
@@ -186,6 +201,7 @@ class ApiOrdiniList(DomainAPIView):
                              description="codice_interno stato (DRAFT | CONFERMATO | ...)"),
             OpenApiParameter(name="billing_account_id", type=int, required=False),
             OpenApiParameter(name="utility_id", type=int, required=False),
+            _PARAM_CANALE,
             OpenApiParameter(name="data_da", type=str, required=False,
                              description="Data ISO; default anno-1."),
             OpenApiParameter(name="data_a", type=str, required=False),
@@ -204,7 +220,7 @@ class ApiOrdiniList(DomainAPIView):
     def get(self, request: Request) -> JsonResponse:
         qp = request.query_params
         p = parse_list_params(qp, default_order="data")
-        f = extract_doc_list_filters(qp, with_utility=True)
+        f = _filtri_lista(qp)
         results, total = ordini_service.list_ordini_rows(
             search=p["search"],
             auth_user_id=get_scope_user_id(request),
@@ -212,6 +228,7 @@ class ApiOrdiniList(DomainAPIView):
             offset=p["offset"],
             order_by=p["order_by"],
             order_dir=p["order_dir"],
+            con_azioni=True,
             **f,
         )
         return success_response(pagina_con_totale(results, total))
@@ -246,6 +263,7 @@ class ApiOrdiniExportView(DomainAPIView):
             OpenApiParameter(name="stato_codice_interno", type=str, required=False),
             OpenApiParameter(name="billing_account_id", type=int, required=False),
             OpenApiParameter(name="utility_id", type=int, required=False),
+            _PARAM_CANALE,
             OpenApiParameter(name="data_da", type=str, required=False),
             OpenApiParameter(name="data_a", type=str, required=False),
             *parametri_ordinamento(_ORDER_COLS_ORDINI),
@@ -261,7 +279,7 @@ class ApiOrdiniExportView(DomainAPIView):
         qp = request.query_params
         fmt = parse_export_format(request)
         p = parse_list_params(qp, default_order="data")
-        f = extract_doc_list_filters(qp, with_utility=True)
+        f = _filtri_lista(qp)
         results, total = ordini_service.list_ordini_rows(
             search=p["search"],
             auth_user_id=get_scope_user_id(request),
@@ -276,6 +294,7 @@ class ApiOrdiniExportView(DomainAPIView):
             stato_codice=f["stato_codice"],
             billing_account_id=f["billing_account_id"],
             utility_id=f["utility_id"],
+            canale_origine=f["canale_origine"],
             data_da=f["data_da"],
             data_al=f["data_al"],
         )
@@ -435,6 +454,39 @@ ApiOrdineRiepilogoIva = build_riepilogo_iva_view(
     """,
     model_permission=("vendite", "ordine"),
 )
+
+
+class ApiOrdineConfermaVendita(DomainAPIView):
+    """POST …/ordini/<id>/conferma-vendita/ — la vendita a un cliente sospeso.
+
+    Non e' la conferma del documento: non ne cambia lo stato. Scrive chi e
+    quando, e da li' le bolle dell'ordine si emettono."""
+
+    area_funzionale = "vendite"
+    post_permission = "emetti_ordine"
+
+    @extend_schema(request=None, responses={200: _ORDINE_RESPONSE})
+    def post(self, request: Request, ordine_id: int) -> JsonResponse:
+        return handle_post_json(
+            request, handler=lambda _corpo: ordini_service.conferma_vendita(int(ordine_id)),
+        )
+
+
+class ApiOrdineRipartiConfermaMail(DomainAPIView):
+    """POST …/ordini/<id>/riparti-conferma-mail/ — la conferma per mail di un
+    ordine del negozio, rimasta fallita."""
+
+    # Il verbo chiede il livello di scrittura sul negozio, che e' un'area sua
+    # (`shop.fn_guard_scrittura_negozio`): la rotta chiede la stessa cosa. Sta
+    # sull'ordine per indirizzo, ma non ne chiede il livello: la mail riparte
+    # per chi cura il negozio, e l'ordine non cambia.
+    area_funzionale = "shop"
+
+    @extend_schema(request=None, responses={200: _ORDINE_RESPONSE})
+    def post(self, request: Request, ordine_id: int) -> JsonResponse:
+        return handle_post_json(
+            request, handler=lambda _corpo: ordini_service.riparti_conferma_mail(int(ordine_id)),
+        )
 
 
 class ApiOrdineRighe(DomainAPIView):

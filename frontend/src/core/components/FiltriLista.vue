@@ -91,6 +91,10 @@ const props = defineProps({
   // Spegne i filtri senza toglierli (oggi: il cancello di perimetro emittente,
   // che vive in `useListaConfigurabilePage`). Vale su entrambe le rese.
   inert: { type: Boolean, default: false },
+  // La resa compatta anche su uno schermo largo: la lista divide la pagina con
+  // un dettaglio a lato, e i filtri in linea andrebbero a capo su piu' righe
+  // (pagina delle pratiche, 2026-12-30). Puo' solo stringere.
+  compatta: { type: Boolean, default: false },
   // Titolo del drawer. Default: «Filtri».
   titolo: { type: String, default: null },
 })
@@ -138,7 +142,7 @@ useDrawerInCima(() => drawerVisibile.value)
 // La soglia NON si decide qui: `isCompatto` e' la sede unica (larghezza sotto
 // il tablet OPPURE assenza di hover, D1). Scriverla di nuovo significherebbe
 // avere una schermata mezza compatta e mezza no su un iPad Pro.
-const compatto = computed(() => ui.isCompatto)
+const compatto = computed(() => ui.isCompatto || props.compatta)
 
 // Uscendo dalla modalita' compatta (rotazione, resize, schermo esterno) il
 // drawer non ha piu' senso: i filtri sono tornati in linea. Lasciarlo aperto

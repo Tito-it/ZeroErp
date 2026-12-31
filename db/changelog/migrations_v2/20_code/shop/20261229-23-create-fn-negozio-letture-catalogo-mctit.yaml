@@ -1,0 +1,417 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: LE LETTURE DEL CATALOGO PER IL CLIENTE
+#   Brief: brief-negozio-area-clienti §4.1, §4.5.
+#
+#   shop.fn_clienti_negozio      i clienti della veste per cui il negozio e' aperto
+#   shop.fn_categorie            le categorie con un articolo che si vede
+#   shop.fn_catalogo             la lista degli articoli, col prezzo
+#   shop.fn_articolo             la scheda di un articolo
+#   shop.fn_indirizzi_consegna   gli indirizzi fra cui il cliente sceglie la consegna
+#
+# Il cliente non legge nessuna tabella: ogni lettura e' una SECURITY DEFINER
+# che parte da shop.fn_cliente_di_sessione (la veste, il cliente, il negozio
+# aperto) e compone le regole comuni del changeSet 20261229-22.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-23-create-fn-negozio-letture-catalogo-mctit.yaml
+
+  - changeSet:
+      id: 20261229-23-create-fn-negozio-letture-catalogo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: i clienti col negozio aperto, le categorie, il catalogo, la scheda dell'articolo, gli indirizzi di consegna.
+        Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_clienti_negozio()
+               RETURNS TABLE(
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_id           config.utilities.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  prezzi_iva_inclusa   boolean,
+                  righe_carrello       integer)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_clienti_negozio';
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(c_chi);
+                  v_perimetro bigint[];
+              BEGIN
+                  -- Scopo: i clienti della veste per cui il negozio e' aperto. Senza
+                  --   una veste CLIENTE, o senza clienti: zero righe, non un errore.
+                  IF v_identita IS NULL
+                     OR script.fn_ruolo_applicativo_di_sessione(c_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
+                      RETURN;
+                  END IF;
+                  v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
+
+                  RETURN QUERY
+                  SELECT c.id, c.utility_id, u.descrizione,
+                         (SELECT r.snapshot ->> 'display'
+                            FROM script.fn_resolve_indirizzo_documento(
+                                     c.soggetto_ruolo_id, c.istanza_utility_id, 'FORNITURA') r),
+                         anagrafiche.fn_natura_e_privato(s.tipo_soggetto_dettaglio_id),
+                         (SELECT count(*)::integer
+                            FROM shop.carrelli k
+                            JOIN shop.carrelli_righe kr ON kr.carrello_id = k.id
+                           WHERE k.cliente_id = c.id
+                             AND k.stato = 'APERTO')
+                    FROM anagrafiche.clienti c
+                    JOIN config.utilities u            ON u.id  = c.utility_id
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
+                    JOIN anagrafiche.soggetti s        ON s.id  = sr.soggetto_id
+                   WHERE script.fn_scope_ba_perimetro(v_perimetro, c.billing_account_id)
+                     AND shop.fn_negozio_aperto(c.id)
+                   ORDER BY u.descrizione, c.id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_clienti_negozio() IS
+                  'Lettura del negozio dell''area clienti: i clienti della veste CLIENTE della sessione per cui il negozio e'' aperto (shop.fn_negozio_aperto), fra cui chi entra sceglie per chi compra. Per ognuno: l''utility con la sua descrizione, l''indirizzo della fornitura gia'' composto (vuoto se la fornitura non ne ha uno), prezzi_iva_inclusa (vero per il privato, secondo anagrafiche.fn_natura_e_privato: il frontend mostra il prezzo con l''IVA), quante righe ha il suo carrello aperto. Zero righe se la sessione non e'' una veste CLIENTE o se nessun cliente ha il negozio: non e'' un errore. Ordine: utility, cliente. SECURITY DEFINER: il cliente non legge le tabelle del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_categorie(
+                  p_cliente_id anagrafiche.clienti.id%TYPE)
+               RETURNS TABLE(
+                  categoria_id  shop.categorie.id%TYPE,
+                  codice        shop.categorie.codice%TYPE,
+                  descrizione   shop.categorie.descrizione%TYPE,
+                  ordine        shop.categorie.ordine%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_cli record;
+              BEGIN
+                  -- Scopo: le categorie con almeno un articolo che il cliente vede.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, 'shop.fn_categorie');
+
+                  RETURN QUERY
+                  SELECT c.id, c.codice, c.descrizione, c.ordine
+                    FROM shop.categorie c
+                   WHERE c.attivo
+                     AND EXISTS (SELECT 1
+                                   FROM shop.fn_articoli_in_vista(
+                                            v_cli.emittente_soggetto_ruolo_id, v_cli.utility_id) v
+                                   JOIN shop.articoli_vendibili_categorie avc
+                                     ON avc.articolo_vendibile_id = v.articolo_vendibile_id
+                                  WHERE avc.categoria_id = c.id)
+                   ORDER BY c.ordine, c.descrizione, c.id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_categorie(anagrafiche.clienti.id%TYPE) IS
+                  'Lettura del negozio dell''area clienti: le categorie accese con almeno un articolo che il cliente vede (shop.fn_articoli_in_vista), per il filtro del catalogo. Ordine: ordine, descrizione. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER: il cliente non legge le tabelle del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_catalogo(
+                  p_cliente_id    anagrafiche.clienti.id%TYPE,
+                  p_ricerca       text    DEFAULT NULL,
+                  p_categoria_id  shop.categorie.id%TYPE DEFAULT NULL,
+                  p_limite        integer DEFAULT 50,
+                  p_salta         integer DEFAULT 0)
+               RETURNS TABLE(
+                  articolo_id     catalogo.articoli.id%TYPE,
+                  codice          catalogo.articoli.codice%TYPE,
+                  descrizione     catalogo.articoli.descrizione%TYPE,
+                  immagine_id     catalogo.articoli_immagini.id%TYPE,
+                  uom_id          catalogo.unita_misura.id%TYPE,
+                  uom_codice      catalogo.unita_misura.codice%TYPE,
+                  imponibile      vendite.ordini_righe.prezzo_unitario%TYPE,
+                  aliquota        numeric,
+                  prezzo_con_iva  numeric,
+                  ordinabile      boolean,
+                  omaggio         boolean,
+                  richiedibile    boolean,
+                  motivo_key      text,
+                  nel_carrello    shop.carrelli_righe.quantita%TYPE,
+                  totale_righe    bigint)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_cli     record;
+                  v_oggi    date := script.fn_data_operativa();
+                  v_ricerca text := nullif(btrim(lower(p_ricerca)), '');
+              BEGIN
+                  -- Scopo: la lista degli articoli che il cliente vede, una pagina alla
+                  --   volta, col prezzo dell'unita' predefinita. Il prezzo si calcola
+                  --   sulle sole righe della pagina.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, 'shop.fn_catalogo');
+
+                  RETURN QUERY
+                  WITH pagina AS MATERIALIZED (
+                      SELECT a.id, a.codice, a.descrizione, a.uom_id, v.omaggio,
+                             count(*) OVER () AS totale,
+                             row_number() OVER (ORDER BY a.descrizione, a.codice, a.id) AS posizione
+                        FROM shop.fn_articoli_in_vista(
+                                 v_cli.emittente_soggetto_ruolo_id, v_cli.utility_id) v
+                        JOIN catalogo.articoli a ON a.id = v.articolo_id
+                       WHERE (v_ricerca IS NULL
+                              OR position(v_ricerca IN lower(a.codice)) > 0
+                              OR position(v_ricerca IN lower(a.descrizione)) > 0)
+                         AND (p_categoria_id IS NULL
+                              OR EXISTS (SELECT 1
+                                           FROM shop.articoli_vendibili_categorie avc
+                                          WHERE avc.articolo_vendibile_id = v.articolo_vendibile_id
+                                            AND avc.categoria_id = p_categoria_id))
+                       ORDER BY a.descrizione, a.codice, a.id
+                       LIMIT  least(greatest(coalesce(p_limite, 50), 1), 200)
+                       OFFSET greatest(coalesce(p_salta, 0), 0)
+                  )
+                  SELECT g.id, g.codice, g.descrizione,
+                         (SELECT i.id
+                            FROM catalogo.articoli_immagini i
+                           WHERE i.articolo_id = g.id AND i.principale),
+                         g.uom_id, um.codice,
+                         p.imponibile, p.aliquota, p.prezzo_con_iva,
+                         p.ordinabile, p.omaggio, p.richiedibile, p.motivo_key,
+                         (SELECT kr.quantita
+                            FROM shop.carrelli k
+                            JOIN shop.carrelli_righe kr ON kr.carrello_id = k.id
+                           WHERE k.cliente_id = v_cli.cliente_id
+                             AND k.stato = 'APERTO'
+                             AND kr.articolo_id = g.id),
+                         g.totale
+                    FROM pagina g
+                    JOIN catalogo.unita_misura um ON um.id = g.uom_id
+                   CROSS JOIN LATERAL shop.fn_prezzo(
+                              g.id, g.uom_id,
+                              v_cli.billing_account_id, v_cli.utility_id,
+                              v_cli.emittente_soggetto_ruolo_id, v_cli.emittente_fiscale_id,
+                              v_cli.soggetto_id, g.omaggio, v_oggi) p
+                   ORDER BY g.posizione;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_catalogo(anagrafiche.clienti.id%TYPE, text, shop.categorie.id%TYPE, integer, integer) IS
+                  'Lettura del negozio dell''area clienti: gli articoli che il cliente vede (shop.fn_articoli_in_vista), una pagina alla volta. p_ricerca: «contiene», senza maiuscole, letterale, su codice o descrizione; vuota = tutti. p_categoria_id: i soli articoli di quella categoria. p_limite (da 1 a 200, predefinito 50) e p_salta. Per riga: codice, descrizione, l''immagine principale (o vuoto), l''unita'' di vendita predefinita (la base), i sette campi del prezzo di shop.fn_prezzo per quella unita'', la quantita'' gia'' nel carrello aperto (o vuoto), totale_righe ripetuto. Ordine: descrizione, poi codice; mai per prezzo, che si calcola sulle sole righe della pagina. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER: il cliente non legge listini, articoli in vendita ne'' carrelli.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_articolo(
+                  p_cliente_id  anagrafiche.clienti.id%TYPE,
+                  p_articolo_id catalogo.articoli.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_cli   record;
+                  v_vista record;
+                  v_oggi  date := script.fn_data_operativa();
+                  v_out   jsonb;
+              BEGIN
+                  -- Scopo: la scheda di un articolo che il cliente vede.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, 'shop.fn_articolo');
+
+                  SELECT * INTO v_vista
+                    FROM shop.fn_articoli_in_vista(
+                             v_cli.emittente_soggetto_ruolo_id, v_cli.utility_id, p_articolo_id);
+                  IF NOT FOUND OR p_articolo_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', 'shop.fn_articolo', 'E_SHOP_ARTICOLO_NON_TROVATO',
+                          jsonb_build_object('campo', 'articolo_id',
+                                             'cliente_id', p_cliente_id,
+                                             'articolo_id', p_articolo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  SELECT jsonb_build_object(
+                             'articolo_id', a.id,
+                             'codice',      a.codice,
+                             'descrizione', a.descrizione,
+                             'testi',       coalesce((SELECT jsonb_agg(d.descrizione ORDER BY d.ordine, d.id)
+                                                        FROM vendite.articoli_descrizioni_aggiuntive d
+                                                       WHERE d.articolo_id = a.id AND d.attivo),
+                                                     jsonb_build_array()),
+                             'immagini',    coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                                 'immagine_id', i.id,
+                                                                 'ordine',      i.ordine,
+                                                                 'principale',  i.principale)
+                                                             ORDER BY i.ordine, i.id)
+                                                        FROM catalogo.articoli_immagini i
+                                                       WHERE i.articolo_id = a.id),
+                                                     jsonb_build_array()),
+                             'categorie',   coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                                 'categoria_id', c.id,
+                                                                 'codice',       c.codice,
+                                                                 'descrizione',  c.descrizione)
+                                                             ORDER BY c.ordine, c.descrizione, c.id)
+                                                        FROM shop.articoli_vendibili_categorie avc
+                                                        JOIN shop.categorie c ON c.id = avc.categoria_id AND c.attivo
+                                                       WHERE avc.articolo_vendibile_id = v_vista.articolo_vendibile_id),
+                                                     jsonb_build_array()),
+                             'unita',       coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                                 'uom_id',         u.uom_id,
+                                                                 'uom_codice',     u.uom_codice,
+                                                                 'fattore',        u.fattore,
+                                                                 'passo',          u.passo,
+                                                                 'decimali',       u.decimali,
+                                                                 'solo_interi',    u.solo_interi,
+                                                                 'predefinita',    u.predefinita,
+                                                                 'imponibile',     p.imponibile,
+                                                                 'aliquota',       p.aliquota,
+                                                                 'prezzo_con_iva', p.prezzo_con_iva,
+                                                                 'ordinabile',     p.ordinabile,
+                                                                 'omaggio',        p.omaggio,
+                                                                 'richiedibile',   p.richiedibile,
+                                                                 'motivo_key',     p.motivo_key)
+                                                             ORDER BY u.predefinita DESC, u.uom_codice, u.uom_id)
+                                                        FROM shop.fn_unita_vendita(a.id, v_oggi) u
+                                                       CROSS JOIN LATERAL shop.fn_prezzo(
+                                                                  a.id, u.uom_id,
+                                                                  v_cli.billing_account_id, v_cli.utility_id,
+                                                                  v_cli.emittente_soggetto_ruolo_id,
+                                                                  v_cli.emittente_fiscale_id,
+                                                                  v_cli.soggetto_id, v_vista.omaggio, v_oggi) p),
+                                                     jsonb_build_array()),
+                             'e_kit',       a.is_composito,
+                             'componenti',  CASE WHEN a.is_composito THEN
+                                                coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                                                     'codice',      ca.codice,
+                                                                     'descrizione', ca.descrizione,
+                                                                     'quantita',    d.coeff_qta,
+                                                                     'uom_codice',  cu.codice)
+                                                                 ORDER BY ca.codice, ca.id)
+                                                            FROM catalogo.fn_distinta_alla_data(a.id, v_oggi) d
+                                                            JOIN catalogo.articoli ca     ON ca.id = d.componente_id
+                                                            JOIN catalogo.unita_misura cu ON cu.id = ca.uom_id),
+                                                         jsonb_build_array())
+                                            ELSE jsonb_build_array() END)
+                    INTO v_out
+                    FROM catalogo.articoli a
+                   WHERE a.id = p_articolo_id;
+
+                  RETURN v_out;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_articolo(anagrafiche.clienti.id%TYPE, catalogo.articoli.id%TYPE) IS
+                  'Lettura del negozio dell''area clienti: la scheda di un articolo che il cliente vede, in jsonb. articolo_id, codice, descrizione; testi (le descrizioni aggiuntive accese, in ordine); immagini (immagine_id, ordine, principale: il file lo serve il backend); categorie (accese); unita (per ogni unita'' di shop.fn_unita_vendita: uom_id, uom_codice, fattore, passo, decimali, solo_interi, predefinita, e i sette campi del prezzo di shop.fn_prezzo); e_kit; componenti (per un kit: codice, descrizione, quantita'' per un kit, unita'', dalla distinta alla data operativa; il cliente non li sceglie). Un articolo che non si vede (shop.fn_articoli_in_vista), o che non esiste: E_SHOP_ARTICOLO_NON_TROVATO, uguale nei due casi. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_indirizzi_consegna_candidati(
+                  p_soggetto_ruolo_id  anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  p_soggetto_id        anagrafiche.soggetti.id%TYPE,
+                  p_istanza_utility_id anagrafiche.clienti.istanza_utility_id%TYPE)
+               RETURNS TABLE(
+                  origine            text,
+                  indirizzo_id       bigint,  -- id di due tabelle, secondo origine: anagrafiche.indirizzi (RUOLO), anagrafiche.indirizzi_soggetti (SOGGETTO)
+                  tipo_indirizzo_id  config.tipi_indirizzi.id%TYPE,
+                  indirizzo          text,
+                  snapshot           jsonb)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: gli indirizzi d'anagrafica fra cui un cliente sceglie la
+                  --   consegna. Quelli del suo ruolo (del ruolo, o della sua fornitura);
+                  --   se il ruolo non ne ha, quelli del soggetto.
+                  WITH del_ruolo AS (
+                      SELECT 'RUOLO'::text AS origine, i.id AS indirizzo_id, i.tipo_indirizzo_id, s.snapshot
+                        FROM anagrafiche.indirizzi i
+                       CROSS JOIN LATERAL script.fn_snapshot_indirizzo(i.id) s
+                       WHERE i.soggetto_ruolo_id = p_soggetto_ruolo_id
+                         AND (i.istanza_utility_id IS NULL
+                              OR i.istanza_utility_id = p_istanza_utility_id)
+                  ), del_soggetto AS (
+                      SELECT 'SOGGETTO'::text AS origine, i.id AS indirizzo_id, i.tipo_indirizzo_id, s.snapshot
+                        FROM anagrafiche.indirizzi_soggetti i
+                       CROSS JOIN LATERAL script.fn_snapshot_indirizzo_soggetto(i.soggetto_id, i.tipo_indirizzo_id) s
+                       WHERE i.soggetto_id = p_soggetto_id
+                         AND NOT EXISTS (SELECT 1 FROM del_ruolo)
+                  )
+                  SELECT x.origine, x.indirizzo_id, x.tipo_indirizzo_id, x.snapshot ->> 'display', x.snapshot
+                    FROM (SELECT * FROM del_ruolo UNION ALL SELECT * FROM del_soggetto) x
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_indirizzi_consegna_candidati(anagrafiche.clienti.soggetto_ruolo_id%TYPE, anagrafiche.soggetti.id%TYPE, anagrafiche.clienti.istanza_utility_id%TYPE) IS
+                  'Gli indirizzi d''anagrafica fra cui un cliente sceglie la consegna di un ordine del negozio: quelli del suo ruolo cliente (anagrafiche.indirizzi: del ruolo, o della sua fornitura), con origine RUOLO; se il ruolo non ne ha nessuno, quelli del suo soggetto (anagrafiche.indirizzi_soggetti), con origine SOGGETTO: e'' il caso di chi si e'' iscritto da se''. La chiave e'' la coppia origine e indirizzo_id, perche'' sono id di due tabelle. Con lo snapshot canonico (script.fn_snapshot_indirizzo, script.fn_snapshot_indirizzo_soggetto) e il suo testo. Sede unica dell''elenco: la leggono shop.fn_indirizzi_consegna, shop.fn_carrello_consegna (E_SHOP_INDIRIZZO_NON_AMMESSO) e la conferma, che rilegge l''indirizzo scelto. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              CREATE FUNCTION shop.fn_indirizzi_consegna(
+                  p_cliente_id anagrafiche.clienti.id%TYPE)
+               RETURNS TABLE(
+                  origine           text,
+                  indirizzo_id      bigint,  -- id di due tabelle, secondo origine: anagrafiche.indirizzi (RUOLO), anagrafiche.indirizzi_soggetti (SOGGETTO)
+                  tipo_codice       config.tipi_indirizzi.codice_interno%TYPE,
+                  tipo_descrizione  config.tipi_indirizzi.descrizione%TYPE,
+                  indirizzo         text,
+                  scelto            boolean)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_cli record;
+              BEGIN
+                  -- Scopo: gli indirizzi fra cui il cliente sceglie la consegna, con
+                  --   quello che ha scelto nel carrello aperto.
+                  SELECT * INTO v_cli FROM shop.fn_cliente_di_sessione(p_cliente_id, 'shop.fn_indirizzi_consegna');
+
+                  RETURN QUERY
+                  SELECT c.origine, c.indirizzo_id, t.codice_interno, t.descrizione, c.indirizzo,
+                         EXISTS (SELECT 1
+                                   FROM shop.carrelli k
+                                  WHERE k.cliente_id = v_cli.cliente_id
+                                    AND k.stato = 'APERTO'
+                                    AND CASE c.origine
+                                            WHEN 'RUOLO' THEN k.consegna_indirizzo_id = c.indirizzo_id
+                                            ELSE k.consegna_indirizzo_soggetto_id = c.indirizzo_id
+                                        END)
+                    FROM shop.fn_indirizzi_consegna_candidati(
+                             v_cli.soggetto_ruolo_id, v_cli.soggetto_id, v_cli.istanza_utility_id) c
+                    JOIN config.tipi_indirizzi t ON t.id = c.tipo_indirizzo_id
+                   ORDER BY t.descrizione, c.indirizzo, c.indirizzo_id;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_indirizzi_consegna(anagrafiche.clienti.id%TYPE) IS
+                  'Lettura del negozio dell''area clienti: gli indirizzi fra cui il cliente sceglie la consegna (shop.fn_indirizzi_consegna_candidati), ciascuno con origine (RUOLO o SOGGETTO) e indirizzo_id, che insieme sono la chiave da passare a shop.fn_carrello_consegna, il tipo, il testo gia'' composto e scelto, vero per quello scelto nel carrello aperto. Parte da shop.fn_cliente_di_sessione: E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_clienti_negozio(),
+                  shop.fn_categorie(bigint),
+                  shop.fn_catalogo(bigint, text, bigint, integer, integer),
+                  shop.fn_articolo(bigint, uuid),
+                  shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint),
+                  shop.fn_indirizzi_consegna(bigint)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_indirizzi_consegna(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_indirizzi_consegna_candidati(bigint, uuid, bigint);
+              DROP FUNCTION IF EXISTS shop.fn_articolo(bigint, uuid);
+              DROP FUNCTION IF EXISTS shop.fn_catalogo(bigint, text, bigint, integer, integer);
+              DROP FUNCTION IF EXISTS shop.fn_categorie(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_clienti_negozio();

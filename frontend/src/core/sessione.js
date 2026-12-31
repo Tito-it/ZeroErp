@@ -33,6 +33,7 @@
 
 import { ref } from 'vue'
 import { isJwtExpired } from './jwt'
+import { local, STORAGE_KEYS } from './storage'
 
 const NOME_CANALE = 'zeroerp-sessione'
 const NOME_LOCK = 'zeroerp-rinnovo-sessione'
@@ -58,7 +59,9 @@ export const EVENTO_SESSIONE = Object.freeze({
 // aggiunge QUI, con la sua chiave i18n in `FRASE_MOTIVO_USCITA`, e vale
 // ovunque. I valori restano quelli già in uso nelle URL.
 export const MOTIVO_USCITA = Object.freeze({
-  // Il rinnovo è fallito: cookie assente, scaduto o revocato.
+  // Il rinnovo è fallito e una sessione c'era (`sessioneMaiChiusa`): cookie
+  // scaduto o revocato. ⛔ Non chi arriva per la prima volta, né chi è uscito
+  // col logout: non hanno una sessione da farsi scadere.
   SESSIONE_SCADUTA: 'session_expired',
   // Il logout l'ha fatto un'altra scheda dello stesso browser (dal
   // 2026-09-29: prima diceva «sessione scaduta», e non era vero).
@@ -132,7 +135,35 @@ export function accessValido() {
 //        altre schede.
 export function impostaAccess(token, { annuncia = true } = {}) {
   accessToken.value = token ?? null
+  if (token) segnaSessione(true)
   if (annuncia && token) annunciaAlleAltreSchede({ tipo: EVENTO_SESSIONE.ACCESS, token })
+}
+
+// Scopo: scrive o toglie il segno «qui c'è una sessione aperta». Il refresh sta
+//        in un cookie che il JavaScript non vede: senza questo segno un rinnovo
+//        fallito non dice se la sessione è scaduta o non c'è mai stata.
+// ⚠️ Lo storage può mancare o rifiutare (navigazione privata): si perde una
+//    frase sul login, non la sessione.
+function segnaSessione(aperta) {
+  try {
+    if (aperta) local.set(STORAGE_KEYS.SESSIONE_APERTA, '1')
+    else local.remove(STORAGE_KEYS.SESSIONE_APERTA)
+  } catch { /* vedi sopra */ }
+}
+
+// Scopo: in questo browser c'era una sessione, e nessuno l'ha chiusa col logout.
+export function sessioneMaiChiusa() {
+  try {
+    return local.get(STORAGE_KEYS.SESSIONE_APERTA) !== null
+  } catch {
+    return false
+  }
+}
+
+// Scopo: la sessione l'ha chiusa la persona (logout). ⛔ Non `azzeraAccess`, che
+//        gira anche sulle sessioni scadute: lì il segno serve ancora.
+export function dimenticaSessione() {
+  segnaSessione(false)
 }
 
 export function azzeraAccess() {

@@ -20,6 +20,12 @@ Indice test eseguiti:
 5-bis) al rientro con un link che non apre una pratica (la lente, un flusso non trovato) anche
 6) la vista dichiara lo store di casa (`{ diCasa: true }`, D8)
 7) un gesto su uno step annuncia che la pratica e' cambiata (l'agenda si rilegge)
+8) il clic su una riga legge il percorso una volta sola, anche sulla riga gia' selezionata
+9) una risposta in ritardo non mostra un'altra pratica
+10) la pratica appena creata diventa quella selezionata
+11) con modifiche non salvate, cambiare pratica o chiuderla chiede prima
+12) una pratica che non si puo' leggere non lascia un riquadro vuoto
+13) la scheda che chiede di rileggere rilegge pratica e percorso
 */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -33,14 +39,13 @@ vi.mock('vue-router', () => ({
   useRoute: () => route,
   useRouter: () => router,
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock('vue-i18n', async (vero) => ({ ...(await vero()), useI18n: () => ({ t: (k) => k }) }))
 vi.mock('../../core/composables/useReadonlyMode', () => ({ useReadonlyMode: vi.fn() }))
 vi.mock('../../core/composables/useTechnicalMode', () => ({ provideTechnicalMode: vi.fn() }))
 vi.mock('../../core/composables/useNotify', () => ({ useNotify: () => ({ error: vi.fn() }) }))
 vi.mock('../../core/composables/useApiHandler', () => ({
   useApiHandler: () => ({ execute: async (fn) => fn() }),
 }))
-vi.mock('../../stores/auth', () => ({ useAuthStore: () => ({ isSuperAdmin: false }) }))
 vi.mock('../uiActivityRegistry', () => ({ getUiActivity: () => null }))
 
 const getPraticaDiFlusso = vi.fn()
@@ -59,6 +64,7 @@ const store = reactive({
   selectedPraticaId: null,
   hasSearched: false,
   fetchList: vi.fn(),
+  fetchDetail: vi.fn(async (id) => ({ id, stato_codice_interno: 'APERTA', emittente_fiscale_id: 1 })),
   loadPercorso: vi.fn(async () => []),
 })
 const usePraticheStore = vi.fn(() => store)
@@ -75,12 +81,28 @@ vi.mock('../components/PraticheSearchTable.vue', () => ({
 }))
 const finto = (name) => ({ default: defineComponent({ name, setup: () => () => h('div') }) })
 vi.mock('../components/PraticaPercorso.vue', () => finto('PraticaPercorso'))
+// La scheda finta: rende i due slot e dice se ha modifiche non salvate.
+const chiedi = vi.fn()
+const sporca = ref(false)
+vi.mock('../components/PraticaScheda.vue', () => ({
+  default: defineComponent({
+    name: 'PraticaScheda',
+    inheritAttrs: false,
+    setup(_, { slots, expose }) {
+      expose({ modificato: sporca, chiudiConConferma: (chiudi) => chiedi(chiudi) })
+      return () => h('div', [slots.uscita?.(), slots.lavoro?.()])
+    },
+  }),
+}))
 vi.mock('../components/PraticaDrawer.vue', () => finto('PraticaDrawer'))
 vi.mock('../components/FlussoDrawer.vue', () => finto('FlussoDrawer'))
 
 globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }
 
 const { default: PraticheDashboard } = await import('./PraticheDashboard.vue')
+const { default: PraticheSearchTable } = await import('../components/PraticheSearchTable.vue')
+const { default: PraticaScheda } = await import('../components/PraticaScheda.vue')
+const { default: PraticaDrawer } = await import('../components/PraticaDrawer.vue')
 const { default: FlussoDrawer } = await import('../components/FlussoDrawer.vue')
 const { default: PraticaPercorso } = await import('../components/PraticaPercorso.vue')
 const { createFlusso, getFlusso } = await import('../api/pratiche-api')
@@ -92,7 +114,7 @@ async function monta() {
   const visibile = ref(true)
   montati.push(mount(defineComponent({
     setup: () => () => h(KeepAlive, null, [visibile.value ? h(PraticheDashboard) : h('span')]),
-  }), { global: { stubs: { Button: true } } }))
+  }), { global: { stubs: { Button: true }, directives: { tooltip: {} } } }))
   await flushPromises()
   return {
     async esci() { visibile.value = false; await nextTick() },
@@ -111,6 +133,9 @@ describe('PraticheDashboard — i link d\'arrivo', () => {
     store.selectedPraticaId = null
     store.fetchList.mockClear()
     store.loadPercorso.mockClear()
+    store.fetchDetail.mockClear()
+    sporca.value = false
+    chiedi.mockReset()
   })
 
   afterEach(() => {
@@ -211,5 +236,92 @@ describe('PraticheDashboard — i link d\'arrivo', () => {
     await flushPromises()
     expect(annunci).toHaveBeenCalledTimes(2)
     smetti()
+  })
+
+  it('8) il clic su una riga legge il percorso una volta sola', async () => {
+    await monta()
+    const lista = montati.at(-1).findComponent(PraticheSearchTable)
+    lista.vm.$emit('row-click', { id: 5 })
+    await flushPromises()
+    expect(store.loadPercorso.mock.calls).toEqual([[5]])
+    lista.vm.$emit('row-click', { id: 5 })
+    await flushPromises()
+    expect(store.loadPercorso.mock.calls).toEqual([[5], [5]])
+  })
+
+  it('9) una risposta in ritardo non mostra un\'altra pratica', async () => {
+    await monta()
+    const vista = montati.at(-1)
+    const risposte = {}
+    store.loadPercorso.mockImplementation((id) => new Promise((ok) => { risposte[id] = ok }))
+    try {
+      const lista = vista.findComponent(PraticheSearchTable)
+      lista.vm.$emit('row-click', { id: 5 })
+      await nextTick()
+      lista.vm.$emit('row-click', { id: 6 })
+      await nextTick()
+      risposte[5]([{ template_flusso_id: 50 }])
+      await flushPromises()
+      expect(vista.findComponent(PraticaScheda).exists()).toBe(false)
+      risposte[6]([{ template_flusso_id: 60 }])
+      await flushPromises()
+      expect(vista.findComponent(PraticaScheda).vm.$attrs.pratica.id).toBe(6)
+      expect(vista.findComponent(PraticaPercorso).vm.$attrs.percorso).toEqual([{ template_flusso_id: 60 }])
+    } finally {
+      store.loadPercorso.mockImplementation(async () => [])
+    }
+  })
+
+  it('10) la pratica appena creata diventa quella selezionata', async () => {
+    await monta()
+    store.selectedPraticaId = 5
+    await flushPromises()
+    store.loadPercorso.mockClear()
+    const vista = montati.at(-1)
+    vista.findComponent(PraticheSearchTable).vm.$emit('new')
+    await nextTick()
+    vista.findComponent(PraticaDrawer).vm.$emit('saved', { id: 8 })
+    await flushPromises()
+    expect(store.selectedPraticaId).toBe(8)
+    expect(store.loadPercorso.mock.calls).toEqual([[8]])
+    expect(vista.findComponent(PraticaDrawer).vm.$attrs.visible).toBe(false)
+  })
+
+  it('11) con modifiche non salvate, cambiare pratica o chiuderla chiede prima', async () => {
+    await monta()
+    store.selectedPraticaId = 5
+    await flushPromises()
+    sporca.value = true
+    const vista = montati.at(-1)
+    vista.findComponent(PraticheSearchTable).vm.$emit('row-click', { id: 6 })
+    expect(store.selectedPraticaId).toBe(5)
+    chiedi.mock.calls[0][0]()
+    await flushPromises()
+    expect(store.selectedPraticaId).toBe(6)
+    vista.find('[data-test="chiudi-pratica"]').trigger('click')
+    await flushPromises()
+    expect(store.selectedPraticaId).toBe(6)
+    chiedi.mock.calls[1][0]()
+    await flushPromises()
+    expect(store.selectedPraticaId).toBeNull()
+    expect(vista.findComponent(PraticaScheda).exists()).toBe(false)
+  })
+
+  it('12) una pratica che non si puo\' leggere non lascia un riquadro vuoto', async () => {
+    await monta()
+    store.fetchDetail.mockResolvedValueOnce(null)
+    store.selectedPraticaId = 5
+    await flushPromises()
+    expect(store.selectedPraticaId).toBeNull()
+  })
+
+  it('13) la scheda che chiede di rileggere rilegge pratica e percorso', async () => {
+    await monta()
+    store.selectedPraticaId = 5
+    await flushPromises()
+    montati.at(-1).findComponent(PraticaScheda).vm.$attrs.onRicarica()
+    await flushPromises()
+    expect(store.fetchDetail.mock.calls).toEqual([[5], [5]])
+    expect(store.loadPercorso.mock.calls).toEqual([[5], [5]])
   })
 })

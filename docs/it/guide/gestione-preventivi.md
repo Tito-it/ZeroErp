@@ -1,6 +1,6 @@
 # Guida — Gestione Preventivi vendita
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, DBA.
 >
@@ -226,7 +226,7 @@ I componenti BoM portano:
 - riferimento al componente del catalogo + UoM + quantità (= padre × `coeff_qta`)
 - prezzo unitario (modificabile dall'operatore con autorizzazioni)
 - snapshot del coefficiente quantità al momento della creazione
-- origine prezzo (PROMO / CONTRATTO_OVERRIDE / CONTRATTO_LISTINO / CATEGORIA / MANUALE)
+- origine prezzo (una delle origini del resolver, oppure MANUALE: l'elenco è in [Gestione listini](gestione-listini.md))
 - stato approvazione prezzo (L3)
 
 La struttura del bundle (quali componenti, in che quantità relative) è

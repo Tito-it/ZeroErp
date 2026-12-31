@@ -1,0 +1,182 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: LE TRE LISTE DELL'OPERATORE
+#   Brief: brief-negozio-area-clienti §4.3.
+#
+#   shop.vw_richieste_prezzo_lista      le richieste di prezzo dei carrelli aperti
+#   shop.vw_articoli_vendibili_lista    le righe «in vendita» degli articoli
+#   shop.vw_categorie_lista             le categorie del negozio
+#
+# Sono le sorgenti delle liste configurabili shop.richieste_prezzo,
+# shop.articoli_vendibili e shop.categorie (80_data/sql/ui/lista_*.csv).
+#
+# security_invoker: decide la row level security delle tabelle del negozio, e
+# l'operatore legge le righe della sua azienda e quelle comuni a tutte.
+# La lista delle richieste porta lo stato della riga da shop.fn_richiesta_prezzo_stato,
+# lo stesso che legge il cliente, e i motivi delle tre azioni da
+# shop.vw_richieste_prezzo_azioni, la superficie iscritta in config.azioni_riga:
+# la lista non ricalcola ne' l'uno ne' gli altri.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-38-create-vw-negozio-liste-operatore-mctit.yaml
+
+  - changeSet:
+      id: 20261229-38-create-vw-negozio-liste-operatore
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Le tre viste delle liste dell'operatore sul negozio: richieste di prezzo, articoli in vendita, categorie.
+        Brief: brief-negozio-area-clienti §4.3.
+      preConditions:
+        - onFail: HALT
+        - viewExists:
+            schemaName: shop
+            viewName: vw_richieste_prezzo_azioni
+        - sqlCheck:
+            expectedResult: "1"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE (n.nspname, p.proname) IN (('shop', 'fn_richiesta_prezzo_stato'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- Le richieste di prezzo dei carrelli aperti.
+              -- ------------------------------------------------------------
+              CREATE VIEW shop.vw_richieste_prezzo_lista
+              WITH (security_invoker = true) AS
+              SELECT r.id                           AS riga_id,
+                     r.carrello_id,
+                     k.cliente_id,
+                     s_cl.ragione_sociale_completa  AS cliente_ragione_sociale,
+                     ef.emittente_soggetto_ruolo_id,
+                     s_ef.ragione_sociale_completa  AS emittente_ragione_sociale,
+                     r.articolo_id,
+                     a.codice                       AS articolo_codice,
+                     a.descrizione                  AS articolo_descrizione,
+                     r.uom_id,
+                     um.codice                      AS uom_codice,
+                     r.quantita,
+                     r.prezzo_chiesto_at,
+                     st.stato,
+                     r.risposta_prezzo,
+                     r.risposta_valida_fino,
+                     r.risposta_at,
+                     r.rifiuto_motivo,
+                     r.rifiuto_at,
+                     r.risposta_da_auth_user_id,
+                     cr.username                    AS risposta_da,
+                     az.avviso_stato,
+                     az.avviso_tentativi,
+                     az.avviso_ultimo_errore,
+                     az.risposta_blocco_reason,
+                     az.risposta_blocco_reason_key,
+                     az.rifiuto_blocco_reason,
+                     az.rifiuto_blocco_reason_key,
+                     az.avviso_riparti_blocco_reason,
+                     az.avviso_riparti_blocco_reason_key
+                FROM shop.carrelli_righe r
+                JOIN shop.carrelli k                    ON k.id = r.carrello_id AND k.stato = 'APERTO'
+                JOIN shop.vw_richieste_prezzo_azioni az ON az.riga_id = r.id
+                JOIN anagrafiche.clienti c              ON c.id = k.cliente_id
+                JOIN anagrafiche.soggetti_ruoli sr_cl   ON sr_cl.id = c.soggetto_ruolo_id
+                JOIN anagrafiche.soggetti s_cl          ON s_cl.id = sr_cl.soggetto_id
+                JOIN catalogo.articoli a                ON a.id = r.articolo_id
+                JOIN catalogo.unita_misura um           ON um.id = r.uom_id
+               -- L'azienda del cliente: quella del suo conto, come la legge il negozio.
+               CROSS JOIN LATERAL (SELECT script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                                          AS emittente_soggetto_ruolo_id) ef
+                LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = ef.emittente_soggetto_ruolo_id
+                LEFT JOIN anagrafiche.soggetti s_ef        ON s_ef.id = sr_ef.soggetto_id
+                -- Le credenziali si leggono una volta, non per riga.
+                LEFT JOIN script.fn_credenziali() cr       ON cr.auth_user_id = r.risposta_da_auth_user_id
+               CROSS JOIN LATERAL (SELECT shop.fn_richiesta_prezzo_stato(r.id) AS stato) st
+               WHERE r.prezzo_chiesto_at IS NOT NULL;
+
+              COMMENT ON VIEW shop.vw_richieste_prezzo_lista IS
+                  'Le richieste di prezzo del negozio dell''area clienti, per l''operatore: una riga per riga di un carrello aperto di cui il cliente ha chiesto il prezzo. Sorgente della lista configurabile shop.richieste_prezzo. Colonne: riga_id, carrello_id; il cliente (cliente_id, cliente_ragione_sociale) e la sua azienda (emittente_soggetto_ruolo_id, emittente_ragione_sociale: quella del suo conto); l''articolo (articolo_id, articolo_codice, articolo_descrizione), l''unita'' e la quantita'' chieste (uom_id, uom_codice, quantita), che dalla richiesta in poi sono ferme; prezzo_chiesto_at; stato, lo stesso che legge il cliente (shop.fn_richiesta_prezzo_stato: IN_ATTESA, RISPOSTA, RIFIUTATA, SCADUTA, e PRONTA quando il listino ha cominciato a dare un prezzo); la risposta (risposta_prezzo per unita'' della riga, senza IVA; risposta_valida_fino, risposta_at) o il rifiuto (rifiuto_motivo, rifiuto_at), e chi ha deciso (risposta_da_auth_user_id, risposta_da); l''avviso per mail al cliente (avviso_stato, avviso_tentativi, avviso_ultimo_errore); le sei colonne dei motivi delle azioni rispondi, rifiuta e fai ripartire l''avviso, vuote se l''azione e'' ammessa, prese da shop.vw_richieste_prezzo_azioni. Una richiesta esce dalla lista quando il cliente conferma il carrello, toglie la riga o ne cambia la quantita''. security_invoker: decide la row level security dei carrelli, che passa dai clienti dell''azienda dell''operatore.';
+
+              -- ------------------------------------------------------------
+              -- Gli articoli in vendita.
+              -- ------------------------------------------------------------
+              CREATE VIEW shop.vw_articoli_vendibili_lista
+              WITH (security_invoker = true) AS
+              SELECT av.id                          AS articolo_vendibile_id,
+                     av.articolo_id,
+                     a.codice                       AS articolo_codice,
+                     a.descrizione                  AS articolo_descrizione,
+                     a.attivo                       AS articolo_attivo,
+                     av.emittente_soggetto_ruolo_id,
+                     s_ef.ragione_sociale_completa  AS emittente_ragione_sociale,
+                     (av.emittente_soggetto_ruolo_id IS NULL) AS generale,
+                     av.vendibile,
+                     av.omaggio,
+                     cat.categorie,
+                     cat.categorie_numero,
+                     img.immagini_numero,
+                     av.data_update
+                FROM shop.articoli_vendibili av
+                JOIN catalogo.articoli a                   ON a.id = av.articolo_id
+                LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = av.emittente_soggetto_ruolo_id
+                LEFT JOIN anagrafiche.soggetti s_ef        ON s_ef.id = sr_ef.soggetto_id
+               CROSS JOIN LATERAL (
+                      SELECT string_agg(c.descrizione, ', ' ORDER BY c.ordine, c.descrizione, c.id) AS categorie,
+                             count(*)::integer AS categorie_numero
+                        FROM shop.articoli_vendibili_categorie avc
+                        JOIN shop.categorie c ON c.id = avc.categoria_id
+                       WHERE avc.articolo_vendibile_id = av.id) cat
+               CROSS JOIN LATERAL (
+                      SELECT count(*)::integer AS immagini_numero
+                        FROM catalogo.articoli_immagini i
+                       WHERE i.articolo_id = av.articolo_id) img;
+
+              COMMENT ON VIEW shop.vw_articoli_vendibili_lista IS
+                  'Gli articoli messi in vendita nel negozio dell''area clienti, per l''operatore: una riga per riga di shop.articoli_vendibili, cioe'' una per articolo e azienda, piu'' quella comune a tutte le aziende. Sorgente della lista configurabile shop.articoli_vendibili. Colonne: articolo_vendibile_id; l''articolo (articolo_id, articolo_codice, articolo_descrizione, articolo_attivo); l''azienda della riga (emittente_soggetto_ruolo_id, emittente_ragione_sociale), vuota sulla riga comune, che generale dichiara; vendibile (la riga dell''azienda vince su quella comune, anche per togliere dalla vendita) e omaggio; le categorie della riga (categorie: i nomi, nell''ordine del negozio; categorie_numero); immagini_numero, le immagini dell''articolo; data_update. Si scrive con shop.fn_vendibile_scrivi. security_invoker: decide la row level security della tabella.';
+
+              -- ------------------------------------------------------------
+              -- Le categorie.
+              -- ------------------------------------------------------------
+              CREATE VIEW shop.vw_categorie_lista
+              WITH (security_invoker = true) AS
+              SELECT c.id                           AS categoria_id,
+                     c.emittente_soggetto_ruolo_id,
+                     s_ef.ragione_sociale_completa  AS emittente_ragione_sociale,
+                     (c.emittente_soggetto_ruolo_id IS NULL) AS generale,
+                     c.codice,
+                     c.descrizione,
+                     c.ordine,
+                     c.attivo,
+                     n.articoli_numero,
+                     c.data_update
+                FROM shop.categorie c
+                LEFT JOIN anagrafiche.soggetti_ruoli sr_ef ON sr_ef.id = c.emittente_soggetto_ruolo_id
+                LEFT JOIN anagrafiche.soggetti s_ef        ON s_ef.id = sr_ef.soggetto_id
+               CROSS JOIN LATERAL (
+                      SELECT count(*)::integer AS articoli_numero
+                        FROM shop.articoli_vendibili_categorie avc
+                       WHERE avc.categoria_id = c.id) n;
+
+              COMMENT ON VIEW shop.vw_categorie_lista IS
+                  'Le categorie del negozio dell''area clienti, per l''operatore: una riga per categoria. Sorgente della lista configurabile shop.categorie. Colonne: categoria_id; l''azienda della categoria (emittente_soggetto_ruolo_id, emittente_ragione_sociale), vuota sulla categoria comune a tutte le aziende, che generale dichiara; codice, descrizione (il nome che il cliente legge), ordine, attivo; articoli_numero, quante righe «in vendita» la portano; data_update. Si scrive con shop.fn_categoria_scrivi. security_invoker: decide la row level security della tabella.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP VIEW IF EXISTS shop.vw_categorie_lista;
+              DROP VIEW IF EXISTS shop.vw_articoli_vendibili_lista;
+              DROP VIEW IF EXISTS shop.vw_richieste_prezzo_lista;

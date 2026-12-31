@@ -253,6 +253,7 @@ search:
 - [fn_guard_livello](funzioni/fn_guard_livello.md) — Il guard con cui un verbo di scrittura chiede che chi agisce abbia almeno un certo livello su un oggetto: si chiama nella prima riga del verbo, e se il livello non basta il verbo si ferma prima di toccare qualunque cosa.
 - [fn_guard_livello_area](funzioni/fn_guard_livello_area.md) — Il guard con cui un verbo di scrittura chiede che chi agisce abbia almeno un certo livello su un'area funzionale, senza un oggetto: si chiama nella prima riga del verbo, e se il livello non basta il verbo si ferma prima di toccare qualunque cosa.
 - [fn_guard_passaggio](funzioni/fn_guard_passaggio.md) — La prima riga del verbo di stato di un documento: controlla il permesso del passaggio chiesto, prima che il verbo scriva qualunque cosa.
+- [fn_guard_qta_operativa](funzioni/fn_guard_qta_operativa.md)
 - [fn_guard_ruolo_in_perimetro](funzioni/fn_guard_ruolo_in_perimetro.md) — Rifiuta la richiesta su un soggetto-ruolo che chi è in sessione non vede, prima che si cerchi qualunque suo dato.
 - [fn_guard_soggetto_pf_pura](funzioni/fn_guard_soggetto_pf_pura.md) — Verifica che un soggetto sia una persona fisica pura, cioè che possa avere la veste di operatore interno: deve avere il codice fiscale e non deve avere la partita IVA.
 - [fn_guard_soggetto_ruolo](funzioni/fn_guard_soggetto_ruolo.md) — Verifica che un legame soggetto–ruolo esista e sia del ruolo atteso, e, se il chiamante lo nomina, dello stesso soggetto; se tutto torna restituisce l'id del legame che ha ricevuto.
@@ -422,6 +423,7 @@ search:
 - [fn_validate_cf_piva_it](funzioni/fn_validate_cf_piva_it.md) — Valida il formato del codice fiscale, della partita IVA e della partita IVA di gruppo di un soggetto italiano, secondo i formati che la sua natura di dettaglio dichiara. Un valore non valido è un rifiuto col campo nel contesto.
 - [fn_validita_finita](funzioni/fn_validita_finita.md) — Dice se una validità è finita: la sua fine c'è ed è già passata rispetto alla data operativa.
 - [fn_valore_parametro_non_conforme](funzioni/fn_valore_parametro_non_conforme.md) — Dice se il valore di un parametro ha la forma del suo tipo: nulla se ce l'ha, altrimenti la forma attesa in parole, da mettere nel messaggio d'errore.
+- [fn_veste_cliente_su_emittente](funzioni/fn_veste_cliente_su_emittente.md)
 - [fn_veste_della_sessione](funzioni/fn_veste_della_sessione.md) — Rivalida la veste di una sessione aperta: rende la veste se è della credenziale ed è utilizzabile oggi, nessuna riga altrimenti. Il backend la chiede a ogni richiesta autenticata, prima di scrivere le GUC della sessione.
 - [fn_veste_di_riferimento](funzioni/fn_veste_di_riferimento.md) — Fra le vesti di un tipo che una credenziale porta, dice quella che si guarda: l'accesa, altrimenti la spenta più recente. Restituisce l'id della veste, vuoto se la credenziale non ha vesti di quel tipo.
 - [fn_veste_di_sistema](funzioni/fn_veste_di_sistema.md) — Dice se una veste è di una macchina: vero per una veste `API_CLIENT` (un sistema terzo) o col flag `tecnica` (l'utente tecnico di un processo automatico). Tutto il resto è una persona: il complemento, non una seconda lista.

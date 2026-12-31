@@ -2,7 +2,10 @@
 // Un solo punto di modifica per i colori di stato in tutta l'applicazione.
 // Ogni mappa associa codice_interno (con trim) a una severity PrimeVue.
 
-import { LIVELLO_ACCESSO, MANAGE_ICONS, STATO_ISCRIZIONE, STATO_VESTE, STATUS_ICONS } from '../constants'
+import {
+  LIVELLO_ACCESSO, MANAGE_ICONS, STATO_INVIO_NEGOZIO, STATO_ISCRIZIONE, STATO_RICHIESTA_PREZZO, STATO_VESTE,
+  STATUS_ICONS,
+} from '../constants'
 
 // --- Resolver generico ---
 // Scopo: Risolve severity da una mappa. Trim automatico, fallback 'secondary'.
@@ -245,7 +248,7 @@ export function dominioListinoSeverity(codice) {
 
 // --- Mappa origine match resolver pricing v5 ---
 // PROMO=arancio (offerta speciale, stadio 0 batte tutto),
-// CONTRATTO/CONTRATTO_LISTINO/CONTRATTO_OVERRIDE=azzurro (condizioni cliente
+// CONTRATTO/CONTRATTO_LISTINO/CONTRATTO_OVERRIDE/CONTRATTO_AGGIUNTA=azzurro (condizioni cliente
 // specifiche), CATEGORIA=verde (listino di default per categoria cliente),
 // LISTINO_BUNDLE=help (prezzo bundle del padre composito, modello unificato
 // componenti BoM 2026-05-13, resolver bundle-aware STADIO 0; tinta distinta
@@ -260,8 +263,12 @@ export const PRICING_ORIGINE_MAP = {
   CONTRATTO: 'info',
   CONTRATTO_LISTINO: 'info',
   CONTRATTO_OVERRIDE: 'info',
+  CONTRATTO_AGGIUNTA: 'info',
   CATEGORIA: 'success',
   LISTINO_BUNDLE: 'help',
+  // La somma dei componenti di un kit, ciascuno con la sua provenienza: la
+  // stessa tinta del prezzo bundle.
+  COMPONENTI: 'help',
   MANUALE: 'secondary',
 }
 export function pricingOrigineSeverity(codice) {
@@ -279,8 +286,10 @@ export const PRICING_ORIGINE_LABEL_KEY = {
   CONTRATTO: 'vendite.preventivi.badge_origine_contratto',
   CONTRATTO_LISTINO: 'vendite.preventivi.badge_origine_contratto',
   CONTRATTO_OVERRIDE: 'vendite.preventivi.badge_origine_contratto_override',
+  CONTRATTO_AGGIUNTA: 'vendite.preventivi.badge_origine_contratto_aggiunta',
   CATEGORIA: 'vendite.preventivi.badge_origine_categoria',
   LISTINO_BUNDLE: 'vendite.preventivi.badge_origine_listino_bundle',
+  COMPONENTI: 'vendite.preventivi.badge_origine_componenti',
   MANUALE: 'vendite.preventivi.badge_origine_manuale',
 }
 
@@ -869,4 +878,33 @@ export const STATO_ISCRIZIONE_MAP = {
 
 export function statoIscrizioneSeverity(codice) {
   return resolveSeverity(STATO_ISCRIZIONE_MAP, codice)
+}
+
+// --- Mappa dello stato di una richiesta di prezzo del negozio ---
+// Arancio = tocca all'operatore; azzurro = il listino l'ha superata; grigio =
+// chiusa senza che ci sia da fare.
+export const STATO_RICHIESTA_PREZZO_MAP = {
+  [STATO_RICHIESTA_PREZZO.IN_ATTESA]: 'warn',
+  [STATO_RICHIESTA_PREZZO.RISPOSTA]: 'success',
+  [STATO_RICHIESTA_PREZZO.SCADUTA]: 'secondary',
+  [STATO_RICHIESTA_PREZZO.RIFIUTATA]: 'danger',
+  [STATO_RICHIESTA_PREZZO.PRONTA]: 'info',
+  [STATO_RICHIESTA_PREZZO.NON_ORDINABILE]: 'danger',
+  [STATO_RICHIESTA_PREZZO.NON_VENDIBILE]: 'secondary',
+}
+
+export function statoRichiestaPrezzoSeverity(codice) {
+  return resolveSeverity(STATO_RICHIESTA_PREZZO_MAP, codice)
+}
+
+// --- Mappa dello stato di una mail del negozio al cliente ---
+export const STATO_INVIO_NEGOZIO_MAP = {
+  [STATO_INVIO_NEGOZIO.DA_FARE]: 'secondary',
+  [STATO_INVIO_NEGOZIO.IN_INVIO]: 'info',
+  [STATO_INVIO_NEGOZIO.SPEDITA]: 'success',
+  [STATO_INVIO_NEGOZIO.FALLITA]: 'danger',
+}
+
+export function statoInvioNegozioSeverity(codice) {
+  return resolveSeverity(STATO_INVIO_NEGOZIO_MAP, codice)
 }

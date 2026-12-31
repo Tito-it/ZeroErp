@@ -1,6 +1,6 @@
 # Guida — Documenti e Stampe
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend/frontend, operatori configuratori.
 >
@@ -342,6 +342,11 @@ regole della mail (chi può spedire, chi la vede, gli allegati) stanno nella
 * **La stampa di una fattura parte dopo lo SDI.** Finché la fattura non è inviata allo SDI il suo
   numero si può ancora liberare, e il PDF che lo porta non esce dall'azienda. Dopo uno scarto la
   stampa aspetta l'invio riuscito.
+* **Il cliente scarica con la stessa regola.** Dall'area clienti il cliente scarica il PDF di un suo
+  ordine o di una sua fattura: riceve l'ultima stampa che può uscire, cioè non superata e, per una
+  fattura, già inviata allo SDI. Se una stampa così non c'è la lettura lo dice e non ne produce una
+  ([Il negozio dell'area clienti](negozio-area-clienti.md)). La regola è una sola, la stessa della
+  mail.
 * **La regola vale da ogni strada.** Una stampa entra in una mail dall'azione «Invia per email»,
   come allegato aggiunto a una bozza, o perché era già in una bozza aperta prima. In tutti e tre
   i casi il database risponde allo stesso modo: una bozza che cita una stampa non più spedibile

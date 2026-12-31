@@ -1,0 +1,118 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: «I MIEI ORDINI» PER PERIODO
+#   Brief: brief-negozio-area-clienti §9 (R-13).
+#
+# shop.fn_ordini prende due date facoltative, in coda: le chiamate di oggi,
+# con due argomenti, rendono cio' che rendevano. Il filtro sta qui e non nel
+# backend, perche' la funzione pagina e conta: pagine e totale del periodo li
+# puo' dare solo lei.
+# La firma cambia: DROP e CREATE. Nessun changeSet di una fase successiva la
+# nomina per firma; l'applicazione la riceve dai privilegi di default dello
+# schema e dal loop 20260205-41.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-11-update-fn-ordini-periodo-mctit.yaml
+
+  - changeSet:
+      id: 20261230-11-update-fn-ordini-periodo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: shop.fn_ordini filtra per periodo sulla data dell'ordine, e conta gli ordini del periodo. Brief: brief-negozio-area-clienti §9, R-13.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- La firma cambia: la vecchia si toglie, o la chiamata con due argomenti
+              -- sarebbe ambigua fra le due.
+              DROP FUNCTION IF EXISTS shop.fn_ordini(integer, integer);
+
+              CREATE FUNCTION shop.fn_ordini(
+                  p_limite integer DEFAULT 50,   -- quante righe: un conteggio, non una colonna
+                  p_salta  integer DEFAULT 0,    -- idem
+                  p_dal    vendite.ordini.data%TYPE DEFAULT NULL,
+                  p_al     vendite.ordini.data%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  ordine_id            vendite.ordini.id%TYPE,
+                  numero               vendite.ordini.numero%TYPE,
+                  data                 vendite.ordini.data%TYPE,
+                  stato                config.stati_doc_ordini.codice_interno%TYPE,
+                  stato_descrizione    config.stati_doc_ordini.descrizione%TYPE,
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  totale_con_iva       vendite.ordini.totale_doc%TYPE,
+                  totale_righe         bigint)
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Il periodo filtra l'elenco gia' ristretto al perimetro della veste,
+                  -- reso da una funzione: qui non c'e' un indice da perdere.
+                  SELECT o.ordine_id, o.numero, o.data, o.stato, o.stato_descrizione,
+                         o.cliente_id, o.utility_descrizione, o.fornitura_indirizzo,
+                         o.totale_con_iva, count(*) OVER ()
+                    FROM shop.fn_ordini_del_cliente('shop.fn_ordini') o
+                   WHERE (p_dal IS NULL OR o.data >= p_dal)
+                     AND (p_al  IS NULL OR o.data <= p_al)
+                   ORDER BY o.anno DESC NULLS LAST, o.serie, o.progressivo DESC NULLS LAST, o.ordine_id DESC
+                   LIMIT  least(greatest(coalesce(p_limite, 50), 1), 200)
+                   OFFSET greatest(coalesce(p_salta, 0), 0)
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordini(integer, integer, vendite.ordini.data%TYPE, vendite.ordini.data%TYPE) IS
+                  'Lettura del negozio dell''area clienti, «I miei ordini»: una pagina degli ordini di tutti i clienti della veste CLIENTE della sessione (shop.fn_ordini_del_cliente), col cliente accanto: ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo, totale_con_iva, e totale_righe ripetuto. p_dal e p_al, facoltativi, tengono i soli ordini con la data nel periodo, estremi compresi; uno solo dei due lascia aperto l''altro capo. totale_righe conta gli ordini del periodo, non quelli della pagina. Dal piu'' recente: anno, serie, progressivo. p_limite da 1 a 200, predefinito 50. Non chiede il negozio aperto. Zero righe senza una veste CLIENTE. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_ordini(integer, integer, date, date) FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_ordini(integer, integer, date, date);
+
+              CREATE FUNCTION shop.fn_ordini(
+                  p_limite integer DEFAULT 50,
+                  p_salta  integer DEFAULT 0)
+               RETURNS TABLE(
+                  ordine_id            vendite.ordini.id%TYPE,
+                  numero               vendite.ordini.numero%TYPE,
+                  data                 vendite.ordini.data%TYPE,
+                  stato                config.stati_doc_ordini.codice_interno%TYPE,
+                  stato_descrizione    config.stati_doc_ordini.descrizione%TYPE,
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  totale_con_iva       vendite.ordini.totale_doc%TYPE,
+                  totale_righe         bigint)
+               LANGUAGE sql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  SELECT o.ordine_id, o.numero, o.data, o.stato, o.stato_descrizione,
+                         o.cliente_id, o.utility_descrizione, o.fornitura_indirizzo,
+                         o.totale_con_iva, count(*) OVER ()
+                    FROM shop.fn_ordini_del_cliente('shop.fn_ordini') o
+                   ORDER BY o.anno DESC NULLS LAST, o.serie, o.progressivo DESC NULLS LAST, o.ordine_id DESC
+                   LIMIT  least(greatest(coalesce(p_limite, 50), 1), 200)
+                   OFFSET greatest(coalesce(p_salta, 0), 0)
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordini(integer, integer) IS
+                  'Lettura del negozio dell''area clienti, «I miei ordini»: una pagina degli ordini di tutti i clienti della veste CLIENTE della sessione (shop.fn_ordini_del_cliente), col cliente accanto: ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo, totale_con_iva, e totale_righe ripetuto. Dal piu'' recente: anno, serie, progressivo. p_limite da 1 a 200, predefinito 50. Non chiede il negozio aperto. Zero righe senza una veste CLIENTE. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_ordini(integer, integer) FROM PUBLIC;

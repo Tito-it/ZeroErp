@@ -5,8 +5,8 @@
 <script setup>
 // Scopo: l'operatore fermato da un rifiuto scrive all'amministratore: una nota
 //        e, se serve, una scadenza (senza, scade oggi: lo decide il database).
-//        Montato una volta in `App.vue`; lo apre il toast dell'errore
-//        (`core/richiestaAmministratore.js`).
+//        Uno per tutta l'app, in `App.vue`, caricato alla prima apertura; lo
+//        apre il toast dell'errore (`core/richiestaAmministratore.js`).
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DatePicker from 'primevue/datepicker'
@@ -16,8 +16,10 @@ import { useApiHandler } from '../composables/useApiHandler'
 import { useNotify } from '../composables/useNotify'
 import { useTabEvents } from '../composables/useTabEvents'
 import { DATE_FORMAT, TAB_ENTITIES } from '../constants'
-import { richiestaOggetto, richiestaVisibile } from '../richiestaAmministratore'
+import { richiestaOggetto } from '../richiestaAmministratore'
 import { oggiAziendale, toDateStringOrNull } from '../utils/date'
+
+const visible = defineModel('visible', { type: Boolean, required: true })
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -28,7 +30,7 @@ const scadenza = ref(null)
 
 // ⚠️ `flush: 'sync'`: la fotografia di `MotivoDialog` si prende all'apertura, e
 //    la scadenza della richiesta di prima non deve entrarci.
-watch(richiestaVisibile, (aperto) => { if (aperto) scadenza.value = null }, { flush: 'sync' })
+watch(visible, (aperto) => { if (aperto) scadenza.value = null }, { flush: 'sync' })
 
 async function invia(nota) {
   const esito = await execute(() => inviaRichiesta({
@@ -37,7 +39,7 @@ async function invia(nota) {
     data_scadenza: toDateStringOrNull(scadenza.value),
   }))
   if (esito === null) return
-  richiestaVisibile.value = false
+  visible.value = false
   // La richiesta e' una pratica: l'agenda a destra la mostra subito.
   emitDataChanged(TAB_ENTITIES.PRATICA, esito.pratica_id)
   if (esito.gia_aperta) notify.info(t('core.richiesta_amministratore.gia_aperta'))
@@ -47,7 +49,7 @@ async function invia(nota) {
 
 <template>
   <MotivoDialog
-    v-model:visible="richiestaVisibile"
+    v-model:visible="visible"
     :header="t('core.richiesta_amministratore.chiedi')"
     :label="t('core.richiesta_amministratore.nota')"
     :aiuto="t('core.richiesta_amministratore.nota_aiuto')"

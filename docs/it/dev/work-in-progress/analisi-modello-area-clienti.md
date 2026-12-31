@@ -1,10 +1,13 @@
 # Analisi del modello — L'area clienti: una porta sola, l'iscrizione da sé, il documento scelto all'ordine
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ⏭️ Chi riparte — aggiornato al 2026-12-30
 
 **Riparte: Tid, col collaudo a video (riga 1).** Il modello degli accessi è deciso e costruito su DB, backend e
 frontend: nessun team ha un giro aperto. Il **negozio** non sta più qui: ha la sua analisi,
 [analisi-negozio-area-clienti](analisi-negozio-area-clienti.md).
+
+⭐ **2026-12-30** (sessione BE/FE, su decisione di Tid): le fatture nell'area clienti hanno il via e le decisioni sulla pagina
+(§11.1). Riparte anche la **sessione DB**, da R-F2, R-F3 e R-F4 (riga 5).
 
 ⭐ **2026-12-29** (sessione DB, su decisione di Tid): `sviluppo-multi-face-da-completare` è archiviato. Le sue voci ancora aperte
 sui clienti passano qui, al §11: le fatture nell'area clienti e i residui degli accessi. Il portale fornitore passa
@@ -31,7 +34,7 @@ nella storia di questo file (`git log`) e nei brief archiviati qui sotto.
 | 2 | team BE/FE | **D-M9 (b)**, il secondo fattore *proposto con forza* al privato che entra con email e password: non costruito e non ancora in un brief | §7 | — |
 | 3 | sessione DB | La doc manuale ancora ferma alle due vesti (classe C: si corregge quando il lavoro tocca l'oggetto): l'elenco al §5.2 | §5.2 | — |
 | 4 | Tid | **D-M6, seconda metà**: a che cosa si lega la ricevuta. Con lei si decide che cosa diventano la porta `/api/v1/shop/token/` e il guard della ricevuta | §7 | le ricevute, fuori dal pilota |
-| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegno approvato e D-S3 decisa (Tid, 2026-12-29); non iniziate | §11.1 | R-F1 … R-F3 dalla sessione DB; il via di Tid; la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
+| 5 | team BE/FE | **Le fatture nell'area clienti**: elenco, dettaglio, PDF, e che cosa resta da pagare. Disegno approvato e D-S3 decisa (Tid, 2026-12-29); non iniziate. Le decisioni sulla pagina, D-F1 … D-F6 (Tid, 2026-12-30) | §11.1 | R-F2, R-F3 e R-F4 dalla sessione DB. Lo scarico del PDF è scritto (R-14 del brief del negozio, §17: `shop.fn_fattura_pdf`, da applicare); la base dell'area clienti ([brief del negozio](brief-negozio-area-clienti.md) §5.1) |
 | 6 | team BE/FE, sessione DB | I residui degli accessi | §11.2 | ciascuno il suo momento |
 | 7 | chi chiude | Archiviazione in `work-done/` | — | 1 … 6 |
 
@@ -387,13 +390,30 @@ Che cosa c'è già nel DB: fatture, rate (`rls_fatture_scadenze_ba_ownership`) e
 
 | # | Da chiarire col team DB, prima delle rotte |
 | --- | --- |
-| R-F1 | **Su quale IBAN paga il cliente?** Serve una lettura che renda intestatario e IBAN dell'azienda per quella fattura. Non verificato se il modello lo dice già: un'azienda può avere più conti d'incasso |
-| R-F2 | Il totale da pagare e lo scaduto su tutte le fatture del soggetto, e il segno «addebito diretto» (dalla modalità di pagamento della fattura) |
-| R-F3 | Quali fatture vede il cliente: non le bozze. Da verificare se la policy le esclude o se il filtro è della lettura |
+| R-F1 | ⚠️ **Non serve più** (D-F1, 2026-12-30): l'IBAN dell'azienda non si mostra. Torna se un giorno lo si vuole a video, tutto o nelle ultime cifre |
+| R-F2 | Le letture della pagina (D-F2 … D-F4), calcolate dal database: il **totale da pagare** e lo **scaduto** su tutte le fatture del soggetto; l'**elenco** a pagine, col filtro «tutte / da pagare / scadute» e il periodo sulla data della fattura (estremi compresi), e il totale delle righe coerente coi filtri. Per ogni fattura: numero, data, scadenza (la prossima rata non pagata; se tutto è pagato, l'ultima), importo, residuo, modalità di pagamento, e il segno «addebito diretto» |
+| R-F3 | **Le bozze vanno escluse.** Verificato il 2026-12-30: `rls_fatture_ba_ownership` limita il cliente alle fatture dei suoi conti e non guarda lo stato, quindi una bozza passerebbe. Il team DB dice se l'esclusione sta nella policy (vale per ogni lettura, tabelle figlie comprese) o nella lettura, prima che la rotta apra |
+| R-F4 | **La mail della fattura chiesta dal cliente** (D-F5), al solo contatto dell'anagrafica. Passata qui il 2026-12-30 da R-14 del [brief del negozio](brief-negozio-area-clienti.md) (Q-23, §16.2): la sessione del cliente non può creare una bozza di mail, e il processo delle conferme del negozio lavora sullo stato del carrello, che una fattura non ha. Serve dove registrare la richiesta, e chi la lavora: lo decide il team DB insieme a R-F2 |
 
 | # | Domanda | Decisione (Tid, 2026-12-29) |
 | --- | --- | --- |
 | D-S3 | Pagare **online** dalla fattura (carta, PagoPA), o solo vedere che cosa resta e come fare il bonifico? | **Vedere e fare il bonifico**, per ora: il pagamento online è fuori dal perimetro deciso, e vuole un fornitore di pagamenti e un cantiere suo. Disegnato così |
+
+**Le decisioni sulla pagina** (Tid, 2026-12-30):
+
+| # | Che cosa | Decisione |
+| --- | --- | --- |
+| D-F1 | L'IBAN su cui pagare | **Non si mostra.** La pagina dice quanto resta, e rimanda alle coordinate che il cliente ha già. ⚠️ Precisa D-S3 («come fare il bonifico»): il disegno di «Da pagare» si adegua |
+| D-F2 | In testa | Il **totale da pagare** e lo **scaduto**. Sono due aree che si toccano: portano all'elenco già filtrato, sulle fatture da pagare o sulle sole scadute |
+| D-F3 | L'elenco | **Uno solo**, lo stesso per tutte, da pagare e scadute: cambia il filtro. Per ogni fattura: numero, data, scadenza, importo da pagare, modalità di pagamento, download |
+| D-F4 | I filtri | Anche il **periodo**, sulla data della fattura, con `FiltriLista` e `FiltroPeriodo` come sugli ordini (R-13 del [brief del negozio](brief-negozio-area-clienti.md) §9): in riga sullo schermo largo, dietro l'icona dei filtri sul telefono |
+| D-F5 | Il PDF | Si **scarica** dalla pagina, e si può chiedere **per mail**. La mail va al contatto del cliente già in anagrafica, mai a un indirizzo scritto a video |
+| D-F6 | L'avviso sul saldo | Accanto al totale si dice a che giorno vale, e che un pagamento recente può non esserci ancora. Testo confermato da Tid: «Situazione al {data}. I pagamenti più recenti potrebbero non essere ancora registrati.» |
+
+Lo **scarico del PDF vale anche per l'ordine** (Tid, 2026-12-30): rivede D-N14 ([analisi del
+negozio](analisi-negozio-area-clienti.md) §2). La richiesta al DB è una sola per i due documenti: R-14 del
+[brief del negozio](brief-negozio-area-clienti.md) §9, scritta lo stesso giorno (§17). Il PDF di una fattura si scarica
+solo dopo l'invio allo SDI (Q-22). La mail su richiesta è R-F4, qui sopra.
 
 ### 11.2 I residui degli accessi
 

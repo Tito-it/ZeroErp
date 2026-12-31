@@ -1,0 +1,470 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# NEGOZIO: CHI COMPRA, CHE COSA SI VEDE, A CHE PREZZO
+#   Brief: brief-negozio-area-clienti §3.3, §4.1, §4.5.
+#
+# Le regole comuni del negozio, ognuna in una funzione sola. Le leggono le
+# letture e i verbi del cliente (SECURITY DEFINER, changeSet successivi), che
+# qui dentro girano da proprietario: per questo le funzioni sono INVOKER e
+# non sono eseguibili dall'applicazione.
+#
+#   shop.fn_negozio_aperto        il negozio e' aperto per un cliente?
+#   shop.fn_cliente_di_sessione   il cliente, se e' della veste che chiede;
+#                                 E_CLIENTE_NON_TROVATO, E_SHOP_NEGOZIO_CHIUSO
+#   shop.fn_articoli_in_vista     gli articoli che si vedono nel negozio di
+#                                 un'azienda per un'utility
+#   shop.fn_articolo_in_vista     lo stesso, per un articolo
+#   shop.fn_unita_vendita         le unita' in cui un articolo si vende
+#   shop.fn_prezzo                la porta del prezzo e dell'IVA
+#
+# -- IL PREZZO -------------------------------------------------------------
+#   Articolo semplice: il risolutore dei prezzi, dal nucleo che non solleva e
+#   non scrive nel log (vendite.fn_resolve_prezzo_listino_v2_esito): un
+#   catalogo si legge a ogni schermo, e un prezzo che manca e' un esito.
+#   Kit: la somma dei componenti della distinta alla data, ciascuno col
+#   prezzo del risolutore nel contesto del padre, per il suo coefficiente. E'
+#   la regola con cui il prezzo nasce sull'ordine
+#   (vendite.fn_ordine_riga_componenti_init e
+#   script.fn_ricalcola_prezzo_padre_da_componenti). ⚠️ Non passa da
+#   vendite.fn_ordine_riga_componenti_preview, che chiama il guscio del
+#   risolutore: per ogni componente senza prezzo scriverebbe una riga di log
+#   a ogni lettura del catalogo. Il pgTAP confronta il prezzo del kit letto
+#   qui con quello dell'ordine che nasce.
+#   L'IVA: vendite.fn_resolve_iva_riga, con l'imponibile vuoto.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261229-22-create-fn-negozio-contesto-e-porta-del-prezzo-mctit.yaml
+
+  - changeSet:
+      id: 20261229-22-create-fn-negozio-contesto-e-porta-del-prezzo
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Negozio: il cliente della veste, il negozio aperto, l'articolo in vista, le unita' di vendita, la porta del prezzo.
+        Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_negozio_aperto(
+                  p_cliente_id anagrafiche.clienti.id%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: il negozio e' aperto per questo cliente? Tre condizioni:
+                  --   il cliente e' in fornitura alla data operativa; l'utility della
+                  --   sua azienda ha il negozio; l'azienda non e' spenta ne' ritirata.
+                  --   Mai NULL.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM anagrafiche.clienti c
+                        JOIN config.stati_cliente s
+                          ON s.id = c.stato_cliente_id
+                         AND s.fornitura
+                        JOIN anagrafiche.emittenti_fiscali_utilities efu
+                          ON efu.emittente_soggetto_ruolo_id
+                             = script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                         AND efu.utility_id = c.utility_id
+                         AND efu.aperta_negozio
+                        JOIN anagrafiche.emittenti_fiscali ef
+                          ON ef.soggetto_ruolo_id = efu.emittente_soggetto_ruolo_id
+                         AND ef.attivo
+                         AND NOT script.fn_e_obsoleto(ef.obsoleto_dal)
+                       WHERE c.id = p_cliente_id
+                         AND c.periodo @> script.fn_data_operativa())
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_negozio_aperto(anagrafiche.clienti.id%TYPE) IS
+                  'Il negozio dell''area clienti e'' aperto per questo cliente? Vero se il cliente e'' in fornitura alla data operativa (stato con config.stati_cliente.fornitura e data dentro il suo periodo: il sospeso compra, il chiuso compra fino alla chiusura), l''utility della sua azienda ha il negozio (anagrafiche.emittenti_fiscali_utilities.aperta_negozio) e l''azienda non e'' spenta ne'' ritirata. Mai NULL: cliente assente, falso. L''azienda e'' quella del conto del cliente, letta a ogni chiamata. Sede unica della regola: la leggono shop.fn_cliente_di_sessione, e con lei ogni lettura e ogni verbo del cliente, e shop.fn_clienti_negozio. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_cliente_contesto(
+                  p_cliente_id anagrafiche.clienti.id%TYPE)
+               RETURNS TABLE(
+                  cliente_id                   anagrafiche.clienti.id%TYPE,
+                  billing_account_id           anagrafiche.clienti.billing_account_id%TYPE,
+                  utility_id                   anagrafiche.clienti.utility_id%TYPE,
+                  emittente_soggetto_ruolo_id  anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  emittente_fiscale_id         anagrafiche.emittenti_fiscali.id%TYPE,
+                  soggetto_ruolo_id            anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  soggetto_id                  anagrafiche.soggetti_ruoli.soggetto_id%TYPE,
+                  istanza_utility_id           anagrafiche.clienti.istanza_utility_id%TYPE)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: il contesto di vendita di un cliente. Non guarda chi chiede.
+                  SELECT c.id, c.billing_account_id, c.utility_id,
+                         e.emittente_soggetto_ruolo_id, ef.id,
+                         c.soggetto_ruolo_id, sr.soggetto_id, c.istanza_utility_id
+                    FROM anagrafiche.clienti c
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = c.soggetto_ruolo_id
+                   CROSS JOIN LATERAL (SELECT script.fn_get_ba_emittente_sr_id_installazione(c.billing_account_id)
+                                              AS emittente_soggetto_ruolo_id) e
+                    LEFT JOIN anagrafiche.emittenti_fiscali ef ON ef.soggetto_ruolo_id = e.emittente_soggetto_ruolo_id
+                   WHERE c.id = p_cliente_id
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_cliente_contesto(anagrafiche.clienti.id%TYPE) IS
+                  'Il contesto di vendita di un cliente nel negozio: conto, utility, azienda (soggetto-ruolo, da script.fn_get_ba_emittente_sr_id_installazione, ed emittente fiscale), ruolo, soggetto, istanza. Una riga, o nessuna se il cliente non c''e''. Non guarda chi chiede: lo decide chi la chiama, shop.fn_cliente_di_sessione per la veste CLIENTE e i verbi dell''operatore per il perimetro delle aziende. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_cliente_di_sessione(
+                  p_cliente_id     anagrafiche.clienti.id%TYPE,
+                  p_chi            text,
+                  p_negozio_aperto boolean DEFAULT true)
+               RETURNS TABLE(
+                  cliente_id                   anagrafiche.clienti.id%TYPE,
+                  billing_account_id           anagrafiche.clienti.billing_account_id%TYPE,
+                  utility_id                   anagrafiche.clienti.utility_id%TYPE,
+                  emittente_soggetto_ruolo_id  anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  emittente_fiscale_id         anagrafiche.emittenti_fiscali.id%TYPE,
+                  soggetto_ruolo_id            anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  soggetto_id                  anagrafiche.soggetti_ruoli.soggetto_id%TYPE,
+                  istanza_utility_id           anagrafiche.clienti.istanza_utility_id%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_identita anagrafiche.identita_digitali.id%TYPE;
+              BEGIN
+                  -- Scopo: il cliente p_cliente_id, se la sessione e' una veste CLIENTE
+                  --   che lo ha nel suo perimetro; e, se chiesto, col negozio aperto.
+                  v_identita := script.fn_identita_di_sessione(p_chi);
+
+                  IF v_identita IS NOT NULL
+                     AND script.fn_ruolo_applicativo_di_sessione(p_chi) = 'CLIENTE'::config.ruolo_applicativo THEN
+                      SELECT x.cliente_id, x.billing_account_id, x.utility_id,
+                             x.emittente_soggetto_ruolo_id, x.emittente_fiscale_id,
+                             x.soggetto_ruolo_id, x.soggetto_id, x.istanza_utility_id
+                        INTO cliente_id, billing_account_id, utility_id,
+                             emittente_soggetto_ruolo_id, emittente_fiscale_id,
+                             soggetto_ruolo_id, soggetto_id, istanza_utility_id
+                        FROM shop.fn_cliente_contesto(p_cliente_id) x
+                       WHERE script.fn_scope_ba_perimetro(
+                                 script.fn_get_identita_ba_perimetro(v_identita),
+                                 x.billing_account_id);
+                  END IF;
+
+                  -- Il cliente che non esiste e quello di un altro rispondono uguale.
+                  IF cliente_id IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_CLIENTE_NON_TROVATO',
+                          jsonb_build_object('campo', 'cliente_id', 'cliente_id', p_cliente_id),
+                          NULL::uuid,
+                          coalesce(p_cliente_id::text, 'NULL'));
+                  END IF;
+
+                  IF p_negozio_aperto AND NOT shop.fn_negozio_aperto(p_cliente_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_SHOP_NEGOZIO_CHIUSO',
+                          jsonb_build_object('cliente_id', p_cliente_id,
+                                             'utility_id', utility_id,
+                                             'emittente_soggetto_ruolo_id', emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_cliente_di_sessione(anagrafiche.clienti.id%TYPE, text, boolean) IS
+                  'Il cliente per cui la sessione chiede, col suo contesto: conto, utility, azienda (soggetto-ruolo ed emittente fiscale), soggetto, istanza. Una riga, o un errore. La sessione deve essere una veste CLIENTE (script.fn_identita_di_sessione, script.fn_ruolo_applicativo_di_sessione) col conto del cliente nel suo perimetro (script.fn_get_identita_ba_perimetro, che chiede anche che la veste sia utilizzabile oggi): altrimenti E_CLIENTE_NON_TROVATO, uguale per il cliente che non esiste e per quello di un altro. Con p_negozio_aperto (il default) chiede anche shop.fn_negozio_aperto: altrimenti E_SHOP_NEGOZIO_CHIUSO; «I miei ordini» passa false. p_chi e'' la funzione che chiama, per il log. E'' il primo passo di ogni lettura e di ogni verbo del cliente. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, e l''applicazione non la esegue.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_articoli_in_vista(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  p_utility_id                  config.utilities.id%TYPE,
+                  p_articolo_id                 catalogo.articoli.id%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  articolo_id           catalogo.articoli.id%TYPE,
+                  articolo_vendibile_id shop.articoli_vendibili.id%TYPE,
+                  omaggio               shop.articoli_vendibili.omaggio%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_oggi     date  := script.fn_data_operativa();
+                  v_contesto jsonb := script.fn_articolo_riga_contesto('ORDINE_VENDITA', NULL::bigint);
+              BEGIN
+                  -- Scopo: gli articoli che si vedono nel negozio di un'azienda per
+                  --   un'utility (tutti, o il solo p_articolo_id). Quattro condizioni.
+                  RETURN QUERY
+                  WITH scelta AS (
+                      -- 1. La scelta di vendita che vince: quella dell'azienda,
+                      --    altrimenti quella comune.
+                      SELECT DISTINCT ON (v.articolo_id)
+                             v.articolo_id, v.id, v.vendibile, v.omaggio
+                        FROM shop.articoli_vendibili v
+                       WHERE (v.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                              OR v.emittente_soggetto_ruolo_id IS NULL)
+                         AND (p_articolo_id IS NULL OR v.articolo_id = p_articolo_id)
+                       ORDER BY v.articolo_id, (v.emittente_soggetto_ruolo_id IS NULL)
+                  ), a_listino AS MATERIALIZED (
+                      -- 2. Un listino attivo dell'azienda per l'utility lo porta, nella
+                      --    versione in vigore oggi: riga semplice o kit.
+                      SELECT DISTINCT e.articolo_id
+                        FROM (SELECT vendite.fn_listino_versione_in_vigore(l.id, v_oggi) AS versione_id
+                                FROM vendite.listini l
+                               WHERE l.attivo
+                                 AND l.emittente_soggetto_ruolo_id = p_emittente_soggetto_ruolo_id
+                                 AND l.utility_id = p_utility_id) lv
+                       CROSS JOIN LATERAL vendite.fn_espandi_listino_versione(
+                                              lv.versione_id, NULL::varchar, NULL::numeric) e
+                       WHERE lv.versione_id IS NOT NULL
+                  )
+                  SELECT s.articolo_id, s.id, s.omaggio
+                    FROM scelta s
+                    JOIN catalogo.articoli a ON a.id = s.articolo_id
+                   WHERE s.vendibile
+                     AND a.attivo
+                     AND s.articolo_id IN (SELECT l.articolo_id FROM a_listino l)
+                     -- 3. E' merce.
+                     AND script.fn_natura_e_merce(a.natura_vendita_id) IS TRUE
+                     -- 4. Una riga d'ordine lo accetta, come scelta nuova.
+                     AND script.fn_check_articolo_riga_su_contesto(v_contesto, a.id, NULL::bigint, true)
+                         = jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_articoli_in_vista(anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE, config.utilities.id%TYPE, catalogo.articoli.id%TYPE) IS
+                  'Gli articoli che si vedono nel negozio di un''azienda per un''utility, col segno omaggio della scelta di vendita; tutti, o il solo p_articolo_id. Un articolo si vede se: la scelta di vendita che vince (quella dell''azienda, altrimenti quella comune) dice si''; e'' attivo; un listino attivo dell''azienda per l''utility lo porta nella versione in vigore alla data operativa (vendite.fn_listino_versione_in_vigore, vendite.fn_espandi_listino_versione: riga semplice o kit); e'' merce (script.fn_natura_e_merce); una riga d''ordine lo accetta come scelta nuova (script.fn_check_articolo_riga_su_contesto: non ritirato, non solo componente, non un kit senza distinta). Non guarda il prezzo: un articolo che il listino della categoria del cliente non porta si vede, senza prezzo. Sede unica della regola, per catalogo, carrello e conferma. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+
+              CREATE FUNCTION shop.fn_articolo_in_vista(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  p_utility_id                  config.utilities.id%TYPE,
+                  p_articolo_id                 catalogo.articoli.id%TYPE)
+               RETURNS boolean
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: questo articolo si vede? La regola e' di shop.fn_articoli_in_vista.
+                  SELECT p_articolo_id IS NOT NULL
+                     AND EXISTS (SELECT 1
+                                   FROM shop.fn_articoli_in_vista(
+                                            p_emittente_soggetto_ruolo_id, p_utility_id, p_articolo_id))
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_articolo_in_vista(anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE, config.utilities.id%TYPE, catalogo.articoli.id%TYPE) IS
+                  'Questo articolo si vede nel negozio dell''azienda per l''utility? La regola e'' di shop.fn_articoli_in_vista, chiesta per un articolo. Mai NULL: articolo vuoto, falso.';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_unita_vendita(
+                  p_articolo_id catalogo.articoli.id%TYPE,
+                  p_data        date)
+               RETURNS TABLE(
+                  uom_id       catalogo.unita_misura.id%TYPE,
+                  uom_codice   catalogo.unita_misura.codice%TYPE,
+                  fattore      catalogo.articoli_uom_operativa.factor_to_base%TYPE,
+                  passo        catalogo.articoli_uom_operativa.qty_step%TYPE,
+                  decimali     catalogo.articoli_uom_operativa.max_decimals%TYPE,
+                  solo_interi  boolean,
+                  predefinita  boolean)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: le unita' in cui l'articolo si vende alla data. La base,
+                  --   sempre e per prima; poi le mappature di vendita in vigore.
+                  --   Un kit si vende nella sola unita' base.
+                  SELECT a.uom_id, um.codice, 1::numeric(18,6),
+                         o.qty_step, o.max_decimals, coalesce(o.forbid_fraction, false), true
+                    FROM catalogo.articoli a
+                    JOIN catalogo.unita_misura um ON um.id = a.uom_id
+                    LEFT JOIN LATERAL catalogo.fn_uom_operativa_alla_data(a.id, a.uom_id, p_data) o ON true
+                   WHERE a.id = p_articolo_id
+                  UNION ALL
+                  SELECT m.uom_id, um.codice, m.factor_to_base,
+                         m.qty_step, m.max_decimals, coalesce(m.forbid_fraction, false), false
+                    FROM catalogo.articoli a
+                    JOIN catalogo.articoli_uom_operativa m
+                      ON m.articolo_id = a.id
+                     AND m.uom_id <> a.uom_id
+                     AND m.attivo
+                     AND m.is_sell_uom
+                     AND m.validita @> p_data
+                    JOIN catalogo.unita_misura um ON um.id = m.uom_id
+                   WHERE a.id = p_articolo_id
+                     AND NOT a.is_composito
+                   ORDER BY 7 DESC, 2, 1
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_unita_vendita(catalogo.articoli.id%TYPE, date) IS
+                  'Le unita'' in cui un articolo si vende nel negozio a una data: l''unita'' base, sempre e per prima (predefinita), poi le mappature dell''articolo attive, di vendita (catalogo.articoli_uom_operativa.is_sell_uom) e in vigore quel giorno. Per ognuna il fattore verso la base e le regole della quantita'': passo, decimali, solo interi. Un kit si vende nella sola unita'' base: i suoi componenti si contano sulla quantita'' del padre. Il prezzo di ogni unita'' lo da'' shop.fn_prezzo: un''unita'' senza una riga di listino esce senza prezzo. La leggono shop.fn_articolo, shop.fn_catalogo e shop.fn_carrello_metti (E_SHOP_UOM_NON_AMMESSA).';
+
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_prezzo(
+                  p_articolo_id                 catalogo.articoli.id%TYPE,
+                  p_uom_id                      catalogo.unita_misura.id%TYPE,
+                  p_billing_account_id          anagrafiche.billing_account.id%TYPE,
+                  p_utility_id                  config.utilities.id%TYPE,
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  p_emittente_fiscale_id        anagrafiche.emittenti_fiscali.id%TYPE,
+                  p_soggetto_id                 anagrafiche.soggetti.id%TYPE,
+                  p_omaggio                     shop.articoli_vendibili.omaggio%TYPE,
+                  p_data                        date)
+               RETURNS TABLE(
+                  imponibile           vendite.ordini_righe.prezzo_unitario%TYPE,
+                  aliquota             numeric,
+                  prezzo_con_iva       numeric,
+                  ordinabile           boolean,
+                  omaggio              boolean,
+                  richiedibile         boolean,
+                  motivo_key           text,
+                  iva_id               vendite.ordini_righe.iva_id%TYPE,
+                  iva_aliquota         numeric,
+                  origine_prezzo       vendite.ordini_righe.origine_prezzo%TYPE,
+                  listino_versione_id  vendite.ordini_righe.listino_versione_id%TYPE,
+                  listino_riga_id      vendite.ordini_righe.listino_riga_id%TYPE,
+                  resolver_context     jsonb,
+                  e_kit                boolean)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_composito  catalogo.articoli.is_composito%TYPE;
+                  v_uom_base   catalogo.articoli.uom_id%TYPE;
+                  v_r          record;
+                  v_iva        record;
+                  v_n          integer;
+                  v_n_senza    integer;
+                  v_somma      numeric;
+              BEGIN
+                  -- Scopo: il prezzo di una unita' dell'articolo per un cliente, con
+                  --   l'IVA e con cio' che se ne puo' fare. Sempre una riga; non solleva
+                  --   per un prezzo che manca.
+                  SELECT a.is_composito, a.uom_id
+                    INTO v_composito, v_uom_base
+                    FROM catalogo.articoli a
+                   WHERE a.id = p_articolo_id;
+
+                  e_kit := coalesce(v_composito, false);
+
+                  IF v_composito IS NULL THEN
+                      -- L'articolo non c'e': nessun prezzo, e non si chiede.
+                      NULL;
+                  ELSIF NOT v_composito THEN
+                      -- ── Articolo semplice: il risolutore, dal nucleo che non solleva.
+                      SELECT * INTO v_r
+                        FROM vendite.fn_resolve_prezzo_listino_v2_esito(
+                                 p_articolo_id, p_uom_id, p_data,
+                                 p_billing_account_id, p_utility_id,
+                                 p_emittente_soggetto_ruolo_id);
+                      IF v_r.esito_codice IS NULL THEN
+                          imponibile          := round(v_r.prezzo_finale, 6);
+                          origine_prezzo      := v_r.origine;
+                          listino_versione_id := v_r.listino_versione_id;
+                          listino_riga_id     := v_r.listino_riga_id;
+                          resolver_context    := vendite.fn_prezzo_resolver_contesto(to_jsonb(v_r));
+                      END IF;
+                  ELSIF p_uom_id = v_uom_base THEN
+                      -- ── Kit: la somma dei componenti della distinta alla data, come
+                      --    nasce sull'ordine. Un componente senza prezzo: nessun prezzo.
+                      SELECT count(*),
+                             count(*) FILTER (WHERE r.esito_codice IS NOT NULL OR r.prezzo_finale IS NULL),
+                             sum(round(r.prezzo_finale, 6) * d.coeff_qta)
+                        INTO v_n, v_n_senza, v_somma
+                        FROM catalogo.fn_distinta_alla_data(p_articolo_id, p_data) d
+                        JOIN catalogo.articoli c ON c.id = d.componente_id
+                       CROSS JOIN LATERAL vendite.fn_resolve_prezzo_listino_v2_esito(
+                                              d.componente_id, c.uom_id, p_data,
+                                              p_billing_account_id, p_utility_id,
+                                              p_emittente_soggetto_ruolo_id,
+                                              NULL::integer, p_articolo_id) r;
+                      IF v_n > 0 AND v_n_senza = 0 THEN
+                          imponibile     := round(v_somma, 6);
+                          origine_prezzo := 'COMPONENTI';
+                      END IF;
+                  END IF;
+
+                  -- ── L'IVA della riga, come la risolve l'ordine.
+                  IF v_composito IS NOT NULL THEN
+                      SELECT i.iva_id, i.aliquota, i.origine
+                        INTO v_iva
+                        FROM vendite.fn_resolve_iva_riga(
+                                 p_articolo_id, p_data, NULL::numeric,
+                                 p_billing_account_id, p_utility_id,
+                                 p_soggetto_id, p_emittente_fiscale_id) i
+                       LIMIT 1;
+                      IF FOUND AND v_iva.iva_id IS NOT NULL AND v_iva.origine IS DISTINCT FROM 'ASSENTE' THEN
+                          iva_id       := v_iva.iva_id;
+                          aliquota     := v_iva.aliquota;
+                          iva_aliquota := v_iva.aliquota;
+                      END IF;
+                  END IF;
+
+                  -- ── Che cosa se ne puo' fare. Vale il primo che si verifica.
+                  omaggio := false;
+                  IF v_composito IS NULL THEN
+                      ordinabile := false; richiedibile := false; motivo_key := 'senza_prezzo';
+                  ELSIF iva_id IS NULL THEN
+                      -- Senza un'aliquota la riga d'ordine non si conferma, e una
+                      -- risposta dell'operatore non la darebbe: non si chiede.
+                      ordinabile := false; richiedibile := false; motivo_key := 'iva_assente';
+                  ELSIF imponibile IS NULL THEN
+                      -- Il prezzo di un kit e' la somma dei componenti: una risposta
+                      -- sul solo kit non avrebbe dove stare, e non si chiede.
+                      ordinabile := false; richiedibile := NOT v_composito; motivo_key := 'senza_prezzo';
+                  ELSIF imponibile = 0 AND NOT coalesce(p_omaggio, false) THEN
+                      ordinabile := false; richiedibile := false; motivo_key := 'zero_non_omaggio';
+                  ELSE
+                      ordinabile := true;  richiedibile := false; motivo_key := NULL;
+                      omaggio    := (imponibile = 0);
+                  END IF;
+
+                  IF imponibile IS NULL OR iva_id IS NULL THEN
+                      aliquota       := NULL;
+                      prezzo_con_iva := NULL;
+                  ELSE
+                      prezzo_con_iva := round(imponibile * (1 + aliquota / 100), 2);
+                  END IF;
+
+                  RETURN NEXT;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_prezzo(catalogo.articoli.id%TYPE, catalogo.unita_misura.id%TYPE, anagrafiche.billing_account.id%TYPE, config.utilities.id%TYPE, anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE, anagrafiche.emittenti_fiscali.id%TYPE, anagrafiche.soggetti.id%TYPE, shop.articoli_vendibili.omaggio%TYPE, date) IS
+                  'La porta del prezzo e dell''IVA del negozio: il prezzo di una unita'' di un articolo per un cliente a una data, uguale in catalogo, scheda, carrello e conferma. Sempre una riga, e non solleva per un prezzo che manca. imponibile: per un articolo semplice il risolutore dei prezzi (vendite.fn_resolve_prezzo_listino_v2_esito, il nucleo che non solleva e non scrive nel log); per un kit, nella sola unita'' base, la somma dei componenti della distinta alla data, ciascuno col prezzo del risolutore nel contesto del padre per il suo coefficiente, cioe'' la regola con cui il prezzo nasce sull''ordine (origine COMPONENTI); vuoto se un componente non ha prezzo. A sei decimali, come la riga d''ordine. aliquota e iva_id: vendite.fn_resolve_iva_riga con l''imponibile vuoto. iva_aliquota porta l''aliquota anche quando il prezzo manca (aliquota in quel caso e'' vuota): serve alla riga del carrello che ha il prezzo dalla risposta dell''operatore. prezzo_con_iva: a due decimali, per mostrarlo. Che cosa se ne puo'' fare, nell''ordine: senza aliquota non e'' ordinabile e non si chiede (motivo_key iva_assente); senza prezzo non e'' ordinabile e si chiede (senza_prezzo), tranne un kit, che non si chiede perche'' il suo prezzo e'' la somma dei componenti; a zero senza il segno omaggio (p_omaggio, dalla scelta di vendita) non e'' ordinabile e non si chiede (zero_non_omaggio); altrimenti e'' ordinabile, e a zero esce omaggio = vero. In piu'', per chi scrive la riga d''ordine: origine_prezzo, listino_versione_id, listino_riga_id, resolver_context, e_kit. Non guarda se l''articolo si vede: lo dice shop.fn_articoli_in_vista. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, da proprietario, perche'' il cliente non legge listini ne'' titoli IVA.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_negozio_aperto(bigint),
+                  shop.fn_cliente_contesto(bigint),
+                  shop.fn_cliente_di_sessione(bigint, text, boolean),
+                  shop.fn_articoli_in_vista(bigint, integer, uuid),
+                  shop.fn_articolo_in_vista(bigint, integer, uuid),
+                  shop.fn_unita_vendita(uuid, date),
+                  shop.fn_prezzo(uuid, bigint, bigint, integer, bigint, bigint, uuid, boolean, date)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_prezzo(uuid, bigint, bigint, integer, bigint, bigint, uuid, boolean, date);
+              DROP FUNCTION IF EXISTS shop.fn_unita_vendita(uuid, date);
+              DROP FUNCTION IF EXISTS shop.fn_articolo_in_vista(bigint, integer, uuid);
+              DROP FUNCTION IF EXISTS shop.fn_articoli_in_vista(bigint, integer, uuid);
+              DROP FUNCTION IF EXISTS shop.fn_cliente_di_sessione(bigint, text, boolean);
+              DROP FUNCTION IF EXISTS shop.fn_cliente_contesto(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_negozio_aperto(bigint);

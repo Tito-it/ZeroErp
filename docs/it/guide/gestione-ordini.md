@@ -1,6 +1,6 @@
 # Guida — Gestione Ordini di vendita
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 30 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, operatori commerciali, sviluppatori
 > backend/frontend, DBA.
@@ -23,6 +23,9 @@
 > * [vendite.fn_ordine_riga_componenti_init](/dbzero/vendite/funzioni/fn_ordine_riga_componenti_init) / [vendite.fn_ordine_riga_componenti_preview](/dbzero/vendite/funzioni/fn_ordine_riga_componenti_preview) — componenti BoM (creazione / anteprima)
 > * [vendite.fn_list_ordini_da_pushare](/dbzero/vendite/funzioni/fn_list_ordini_da_pushare) — righe eleggibili al push a commessa
 > * [vendite.fn_ricalcola_totali_ordine](/dbzero/vendite/funzioni/fn_ricalcola_totali_ordine) — totali di testata e riepilogo IVA per aliquota
+> * [shop.fn_carrello_conferma](/dbzero/shop/funzioni/fn_carrello_conferma) — la seconda strada della conferma: l'ordine che un cliente fa dal carrello del negozio
+> * [shop.vw_ordini_conferma_mail_azioni](/dbzero/shop/views/vw_ordini_conferma_mail_azioni) / [shop.fn_conferma_mail_riparti](/dbzero/shop/funzioni/fn_conferma_mail_riparti) — lo stato della conferma per mail di un ordine del negozio, e «fai ripartire»
+> * [vendite.fn_ordine_conferma_vendita](/dbzero/vendite/funzioni/fn_ordine_conferma_vendita) / [vendite.vw_ordini_vendita_azioni](/dbzero/vendite/views/vw_ordini_vendita_azioni) — «conferma la vendita» a un cliente sospeso
 > * [vendite.trgfn_ordini_gen_numero](/dbzero/vendite/funzioni/trgfn_ordini_gen_numero) — numero ordine auto-generato e immutabile
 > * [script.trgfn_default_emittente_fiscale](/dbzero/script/funzioni/trgfn_default_emittente_fiscale) / [script.trgfn_doc_guard_emittente_ba](/dbzero/script/funzioni/trgfn_doc_guard_emittente_ba) — emittente fiscale di default (il building block unico, dal 2026-09-15) e coerenza con il cliente
 >
@@ -37,6 +40,7 @@
 > **Vedi anche** — guide correlate:
 >
 > * [Il modello del documento di vendita](/guide/modello-documento-di-vendita) — **le regole comuni a tutti i documenti**: nascita, cambio di stato, permesso sul passaggio, emissione, annullo
+> * [Il negozio dell'area clienti](negozio-area-clienti.md) — l'ordine che il cliente fa da sé, dal carrello
 > * [Gestione Preventivi](/guide/gestione-preventivi) — la sorgente principale dell'ordine (split per natura)
 > * [Gestione Offerte commerciali](/guide/gestione-offerte-commerciali) — l'altra sorgente (1:1, XOR contratto)
 > * [Gestione Contratti](/guide/gestione-contratti) — il "gemello ricorrente": l'offerta genera contratto **oppure** ordine, mai entrambi
@@ -73,7 +77,8 @@ Caratteristiche di base:
 - ha un **ciclo di vita** semplice: bozza → confermato → evaso, in parte o del tutto,
   man mano che la merce parte con le bolle (oppure annullato)
 - nasce quasi sempre per **conversione** da un preventivo accettato o da un'offerta
-  accettata, ma può anche essere creato a mano
+  accettata, ma può anche essere creato a mano, oppure arrivare già confermato dal
+  **negozio dell'area clienti**, quando è il cliente a ordinare (§2.4)
 - alla conferma può produrre il **PDF di conferma d'ordine**
 - una volta confermato viene **spinto in commessa** (push), che lo collega alla
   fatturazione
@@ -100,7 +105,9 @@ Il numero documento è auto-generato (trigger `trgfn_ordini_gen_numero`) ed è
 ## 2. Dove si colloca nel flusso commerciale
 
 L'ordine è il passaggio dalla **proposta** alla **operatività**. Le due sorgenti
-naturali sono il preventivo e l'offerta, con due logiche diverse di conversione.
+naturali sono il preventivo e l'offerta, con due logiche diverse di conversione. Le
+altre due strade sono la creazione a mano (§2.3) e il carrello del negozio dell'area
+clienti (§2.4), che lo schema qui sotto non disegna.
 
 ```text
                        ┌──────────────────────────┐
@@ -161,6 +168,28 @@ ordine contiene **solo merce** (più gli oneri che l'operatore aggiunge sull'ord
 
 È sempre possibile creare un ordine **da zero**, scegliendo cliente e righe a mano.
 In questo caso l'ordine nasce senza riferimento a un documento di origine.
+
+### 2.4 Dal negozio dell'area clienti
+
+Un cliente che ha fatto l'accesso all'area clienti riempie un carrello e lo conferma:
+da quel gesto nasce un ordine **già confermato**, senza che un operatore lo tocchi.
+Che cosa lo distingue dagli altri:
+
+- la provenienza della testata è il **carrello** (sorgente `CARRELLO_NEGOZIO`); le
+  righe non hanno una provenienza, perché sono scelte nuove del cliente;
+- il canale di origine è `SHOP`: nella testata dell'ordine l'operatore legge il segno
+  «Negozio», e nella lista lo riconosce dalla colonna «Canale» e lo isola col filtro per
+  canale (§11);
+- chi lo ha scritto e confermato **non è un operatore**: chi legge l'autore di un
+  ordine, o chi ha fatto il passaggio a confermato, non può darlo per scontato;
+- l'azienda, il conto, l'utility sono quelli del cliente; la consegna è l'indirizzo che
+  il cliente ha scelto, la fatturazione si risolve come per ogni ordine;
+- termine e modalità di pagamento, e il momento della fatturazione, **non li scrive il
+  carrello**: restano come nascono su un ordine in cui chi crea non li indica;
+- il **PDF non nasce con la conferma** (§9).
+
+Catalogo, prezzi, carrello e richieste di prezzo sono nella guida
+[Il negozio dell'area clienti](negozio-area-clienti.md).
 
 ---
 
@@ -436,10 +465,12 @@ DRAFT ──(conferma)──▶ CONFERMATO ◀──(bolle)──▶ PARZIALMENT
   └──(annulla)──▶ ANNULLATO ◀──(annulla)──┘   (terminale)
 ```
 
-- **DRAFT → CONFERMATO** (*conferma*): è l'**emissione** dell'ordine e si fa solo da
-  «Emetti», che produce il PDF. Il numero l'ordine lo ha già dalla nascita (§1): è la
-  differenza dichiarata rispetto al modello, dove numero e PDF nascono insieme. Richiede
-  **almeno una riga** e l'azione `emetti_ordine`.
+- **DRAFT → CONFERMATO** (*conferma*): è l'**emissione** dell'ordine. L'operatore la fa
+  solo da «Emetti», che produce il PDF, e gli serve l'azione `emetti_ordine`. Il numero
+  l'ordine lo ha già dalla nascita (§1): è la differenza dichiarata rispetto al modello,
+  dove numero e PDF nascono insieme. Le condizioni sono quelle del §4.4.
+  La stessa conferma la fa il **cliente** dal carrello del negozio (§2.4): passano le
+  stesse condizioni, non serve l'azione, e il PDF arriva dopo (§9).
 - **DRAFT → ANNULLATO** (*annulla*): sempre consentito — una bozza non ha nulla da
   evadere.
 - **CONFERMATO ↔ PARZIALMENTE_EVASO ↔ EVASO** (*automatiche*): le muove il database
@@ -449,10 +480,13 @@ DRAFT ──(conferma)──▶ CONFERMATO ◀──(bolle)──▶ PARZIALMENT
   `emetti_ordine`. Se l'ordine ha legami con altri documenti, l'annullo chiede una
   conferma (§4.3).
 
-Ogni cambio di stato passa dal verbo dell'ordine,
+Ogni cambio di stato fatto da un operatore passa dal verbo dell'ordine,
 [`vendite.fn_cambia_stato_ordine`](/dbzero/vendite/funzioni/fn_cambia_stato_ordine)
 (l'annullo dal suo verbo d'annullo, che lo chiama); le transizioni automatiche le
-scrive la proiezione dell'evasione. Nessun'altra strada scrive lo stato.
+scrive la proiezione dell'evasione. La conferma di un cliente la scrive il verbo del
+carrello, [`shop.fn_carrello_conferma`](/dbzero/shop/funzioni/fn_carrello_conferma),
+che crea l'ordine in bozza e lo porta a confermato nella stessa transazione, con la
+stessa scrittura di stato del verbo dell'ordine. Nessun'altra strada scrive lo stato.
 
 > **Il push a commessa non è una transizione.** Il push crea le entità a valle
 > (righe di commessa, poi attività fatturabili) e **non tocca lo stato** dell'ordine.
@@ -490,9 +524,20 @@ Le regole di transizione valgono a **due livelli**:
    conferma di un ordine senza righe, l'annullo di un ordine con bolle
    collegate) resta invece fra le azioni, spento, col suo motivo: il pulsante grigio
    dice perché.
-2. **Nel database**: il trigger `trgfn_ordini_guard_transizione` rifiuta qualsiasi
-   cambio di stato non previsto (`E_ORDINE_TRANSIZIONE_NON_AMMESSA`) e blocca la
-   conferma di un ordine senza righe (`E_ORDINE_CONFERMA_SENZA_RIGHE`).
+2. **Nel database**: il trigger `trgfn_ordini_guard_transizione` applica cinque
+   regole, a chiunque scriva lo stato (l'operatore come il carrello del negozio):
+   - il passaggio deve stare nella matrice (`E_ORDINE_TRANSIZIONE_NON_AMMESSA`);
+   - dalla bozza a confermato serve almeno una riga attiva
+     (`E_ORDINE_CONFERMA_SENZA_RIGHE`);
+   - verso l'annullo valgono i motivi che lo vietano (ciò che l'ordine ha già
+     prodotto a valle), gli stessi che spengono il pulsante;
+   - verso confermato, da qualunque stato si arrivi, valgono i motivi della
+     conferma: un ordine di soli oneri non si conferma
+     (`E_ORDINE_CONFERMA_SOLO_ONERI`), e una riga che porta un prezzo porta anche
+     l'aliquota (`E_ORDINE_RIGA_IVA_MANCANTE`);
+   - dalla bozza a confermato, nessun prezzo dei componenti di un kit può essere in
+     attesa di autorizzazione o rifiutato (`E_DOC_PREZZO_PENDENTE`,
+     `E_DOC_PREZZO_RIFIUTATO`).
 
 ---
 
@@ -645,7 +690,7 @@ imponibile, imposta, arrotondamento e totale.
 ## 9. Conferma e stampa
 
 Nella famiglia vendite **confermare equivale a emettere il documento**. Il percorso
-principale dell'operatore è l'azione **Emetti**:
+dell'operatore è l'azione **Emetti**:
 
 1. dall'ordine in `DRAFT` si lancia l'emissione;
 2. il sistema **conferma** l'ordine (`DRAFT → CONFERMATO`) e, nella **stessa
@@ -663,6 +708,49 @@ aliquota IVA e note.
 > l'**anteprima** del PDF. Il documento "vero" (persistito, scaricabile,
 > ristampabile) nasce con la conferma. Per la stampa serve che esista un **template
 > "ORDINE_VENDITA" pubblicato** (vedi [Documenti e stampe](/guide/documenti-e-stampe)).
+
+### 9.1 L'ordine del negozio: prima la conferma, poi la stampa e la mail
+
+Per l'ordine che un cliente conferma dal carrello (§2.4) le due cose sono separate. Il
+cliente riceve subito l'ordine confermato; la stampa e la mail di conferma le fa dopo
+un processo automatico dell'azienda (`invia_conferme_negozio`). Se la stampa o la mail
+non riescono l'ordine **resta confermato**: non torna in bozza.
+
+⚠️ Un ordine confermato del negozio può quindi **non avere il PDF**: finché il processo
+non è passato, e per sempre se la conferma per mail resta fallita (per esempio perché il
+cliente non ha un indirizzo). In «Documenti PDF» dell'ordine l'operatore trova allora
+**«Genera il PDF»**; se poi la mail riparte, il processo usa quella stampa.
+
+A che punto è la conferma per mail lo dice, per ogni ordine nato dal negozio, la vista
+[`shop.vw_ordini_conferma_mail_azioni`](/dbzero/shop/views/vw_ordini_conferma_mail_azioni):
+
+| Stato | Che cosa vuol dire |
+| --- | --- |
+| `DA_FARE` | il processo non l'ha ancora preparata |
+| `IN_INVIO` | la mail è pronta e aspetta la spedizione |
+| `SPEDITA` | la posta l'ha spedita |
+| `FALLITA` | il processo ha esaurito i suoi tentativi (la vista porta quanti e l'ultimo errore), oppure la posta non è riuscita a spedirla |
+
+Su una conferma `FALLITA` l'operatore ha l'azione **«fai ripartire»**
+([`shop.fn_conferma_mail_riparti`](/dbzero/shop/funzioni/fn_conferma_mail_riparti)): la
+conferma torna da fare e il processo ricomincia da capo. Vale per le due cause, e chiede
+il livello di scrittura sul negozio. Negli altri stati il pulsante non si vede, e chi
+chiede lo stesso l'azione riceve `E_SHOP_CONFERMA_NON_FALLITA`; il motivo sta nella stessa vista.
+
+### 9.2 «Conferma la vendita» a un cliente sospeso
+
+Un ordine a un cliente **sospeso** nasce e si conferma come ogni altro, anche dal
+negozio: a fermarsi è la **bolla**, che non si emette finché un operatore non ha
+confermato la vendita (guida [Gestione DDT](/guide/gestione-ddt), §9). Il gesto è
+[`vendite.fn_ordine_conferma_vendita`](/dbzero/vendite/funzioni/fn_ordine_conferma_vendita):
+scrive sull'ordine quando e chi, non ne cambia lo stato e chiede l'azione
+`emetti_ordine`. Si fa una volta sola (`E_ORDINE_VENDITA_GIA_CONFERMATA`), in ogni stato
+dell'ordine tranne l'annullato, dove non ci sono più bolle da sbloccare
+(`E_ORDINE_VENDITA_ORDINE_ANNULLATO`). La vista
+[`vendite.vw_ordini_vendita_azioni`](/dbzero/vendite/views/vw_ordini_vendita_azioni) porta,
+per ogni ordine, se il cliente è sospeso, se la vendita è già confermata e il motivo per
+cui il pulsante è spento. A video il pulsante c'è solo se il cliente è sospeso e la
+vendita è ancora da confermare.
 
 ---
 
@@ -701,15 +789,17 @@ commessa.
 ## 11. Lista ordini
 
 La lista ordini è una **lista configurabile** (l'utente può scegliere colonne e
-ordinamento). Mostra di norma numero, data, cliente, utility, totale, stato e
-trigger di fatturazione; sono disponibili in opzione colonne aggiuntive (importi di
+ordinamento). Mostra di norma numero, data, cliente, utility, totale, trigger di
+fatturazione, stato e, subito dopo lo stato, il canale di origine: si vede a colpo
+d'occhio quali ordini ha scritto il cliente dal negozio; sono disponibili in opzione colonne aggiuntive (importi di
 dettaglio, pagamento, emittente, origine documentale, agente, ecc.) e la **data di
 consegna richiesta** dell'ordine — il minimo sulle righe attive, calcolato dalla
 vista `vw_ordini_lista` (`data_consegna_richiesta_cliente_min`): si accende da
 «Personalizza colonne», non è nella vista standard.
 
 Filtri principali: ricerca testuale (numero, ragione sociale, codice cliente, codice
-fiscale/P.IVA), stato, cliente, utility, intervallo di date. La lista rispetta
+fiscale/P.IVA), stato, cliente, utility, canale di origine (operatore, negozio,
+portale; vale anche per l'export), intervallo di date. La lista rispetta
 automaticamente lo **scope dell'emittente** dell'utente: ognuno vede solo i propri
 ordini.
 
@@ -780,6 +870,11 @@ Codici sollevati dal dominio ordini (registrati in `config.messaggi_errore` /
 | `E_ORDINE_TRANSIZIONE_NON_AMMESSA` | Cambio di stato non previsto/attivo nella matrice transizioni (guard DB) |
 | `E_ORDINE_CONFERMA_SENZA_RIGHE` | Conferma di un ordine senza righe (guard DB, gemello di `E_ORD_NESSUNA_RIGA`) |
 | `E_ORDINE_CONFERMA_SOLO_ONERI` | Conferma di un ordine che ha solo oneri e nessuna merce (§3.6) |
+| `E_ORDINE_RIGA_IVA_MANCANTE` | Conferma di un ordine con una riga che porta un prezzo e non l'aliquota (§4.4) |
+| `E_DOC_PREZZO_PENDENTE` / `E_DOC_PREZZO_RIFIUTATO` | Conferma di un ordine con un prezzo dei componenti in attesa di autorizzazione, o rifiutato (§4.4) |
+| `E_ORDINE_VENDITA_GIA_CONFERMATA` | «Conferma la vendita» su un ordine che l'ha già (§9.2) |
+| `E_ORDINE_VENDITA_ORDINE_ANNULLATO` | «Conferma la vendita» su un ordine annullato (§9.2) |
+| `E_SHOP_CONFERMA_NON_FALLITA` | «Fai ripartire» su una conferma per mail che non è fallita, o su un ordine che non nasce dal negozio (§9.1) |
 | `E_RIGA_ONERE_DATA_CONSEGNA` | Una data di consegna sulla riga di un onere (§3.6) |
 | `E_RIGA_NATURA_NON_AMMESSA` | Un servizio che non è un onere su una riga d'ordine (§3.2) |
 | `E_VENDITA_PREVENTIVO_PUSH_STATO_NON_AMMESSO` | Smistamento da un preventivo non accettato |

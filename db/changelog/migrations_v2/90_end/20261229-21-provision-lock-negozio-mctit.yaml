@@ -1,0 +1,63 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# PROVISIONA SUBITO I LUCCHETTI DI COLONNA DEL NEGOZIO
+#   -> E_COLONNA_NON_MODIFICABILE
+#   Brief: brief-negozio-area-clienti §3.3.
+#
+# Le otto righe del registro sono in 80_data/sql/dbops/automation_lock_columns.csv. Si chiama il
+# runner, che converge: senza, su un database vivo le colonne resterebbero modificabili fino al
+# giro serale delle automazioni, e il guard della categoria di un'altra azienda conta su di loro.
+# Con lui il runner di PADRI_ESISTENTI, per le tabelle nuove.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261229-21-provision-lock-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261229-21-provision-lock-negozio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Provisiona subito i lucchetti di colonna delle tabelle del negozio e delle immagini dell'articolo.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "8"
+            sql: |
+              SELECT count(*) FROM dbops.automation_lock_columns
+               WHERE enabled IS TRUE
+                 AND upper(btrim(exec_mode)) = 'AUTO'
+                 AND error_code = 'E_COLONNA_NON_MODIFICABILE'
+                 AND (target_schema, target_table, column_name) IN (
+                       ('shop', 'categorie', 'emittente_soggetto_ruolo_id'),
+                       ('shop', 'articoli_vendibili', 'articolo_id'),
+                       ('shop', 'articoli_vendibili', 'emittente_soggetto_ruolo_id'),
+                       ('shop', 'articoli_vendibili_categorie', 'articolo_vendibile_id'),
+                       ('shop', 'carrelli', 'cliente_id'),
+                       ('shop', 'carrelli_righe', 'carrello_id'),
+                       ('shop', 'carrelli_righe', 'articolo_id'),
+                       ('catalogo', 'articoli_immagini', 'articolo_id'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['shop', 'catalogo'], false);
+              SELECT dbops.fn_run_automations_padri_esistenti('AUTO', ARRAY['shop', 'catalogo'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- I trigger li governa il registro: si spengono le righe di automation_lock_columns e si
+              -- rigira il runner. Qui non si tocca niente.
+              SELECT 1;

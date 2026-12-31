@@ -29,7 +29,7 @@ DECLARE
 BEGIN
     -- 0) Il permesso.
     v_utente := script.fn_utente_di_sessione(v_chi);
-    PERFORM script.fn_guard_azione(v_utente, 'invia_email');
+    PERFORM config.fn_email_guard_autore(v_utente);
 
     -- 1) La bozza, bloccata.
     v_bozza := config.fn_email_bozza_prendi(p_email_outbox_id, v_chi);
@@ -76,11 +76,10 @@ BEGIN
     RETURNING id INTO v_id;
 
     RETURN v_id;
-END
-$function$
+END$function$
 
 COMMENT ON FUNCTION config.fn_email_bozza_allega_documento(p_email_outbox_id bigint, p_documento_generato_file_id bigint)
-IS 'Verbo: allega a una bozza di mail il file di una stampa emessa (origine DOCUMENTO), e ritorna l''id dell''allegato. La riga indica il file dove la stampa lo conserva, senza copiarlo; nome, tipo MIME e peso sono quelli del file. Il file si cerca sotto la RLS di chi chiama: quello che non esiste o non si vede e'' E_EMAIL_FILE_STAMPA_NON_TROVATO. Lo stesso file gia'' allegato alla bozza: ritorna la riga che c''e'', senza aggiungerne un''altra. I limiti di numero e di peso li giudica config.fn_email_bozza_guard_limiti_allegati; l''azienda e la controparte del documento (E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE) e il formato i guard della tabella. Solo in bozza: E_EMAIL_BOZZA_NOT_FOUND, E_EMAIL_NON_BOZZA. Permesso: l''azione invia_email. INVOKER.';
+IS 'Verbo: allega a una bozza di mail il file di una stampa emessa (origine DOCUMENTO), e ritorna l''id dell''allegato. La riga indica il file dove la stampa lo conserva, senza copiarlo; nome, tipo MIME e peso sono quelli del file. Il file si cerca sotto la RLS di chi chiama: quello che non esiste o non si vede e'' E_EMAIL_FILE_STAMPA_NON_TROVATO. Lo stesso file gia'' allegato alla bozza: ritorna la riga che c''e'', senza aggiungerne un''altra. I limiti di numero e di peso li giudica config.fn_email_bozza_guard_limiti_allegati; l''azienda e la controparte del documento (E_EMAIL_ALLEGATO_ALTRA_AZIENDA, E_EMAIL_ALLEGATO_ALTRA_CONTROPARTE) e il formato i guard della tabella. Solo in bozza: E_EMAIL_BOZZA_NOT_FOUND, E_EMAIL_NON_BOZZA. Permesso: config.fn_email_guard_autore (l''azione invia_email, oppure l''identita'' viva del processo invia_conferme_negozio). INVOKER.';
 ```
 
 </div>

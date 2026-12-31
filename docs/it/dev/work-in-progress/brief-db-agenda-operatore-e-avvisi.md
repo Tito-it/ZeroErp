@@ -5,13 +5,14 @@
 > **Tipo:** brief di cantiere. Il modello sta nell'analisi
 > [analisi-gestione-operativa-attivita](analisi-gestione-operativa-attivita.md) §2, §3.1 e §10.6: qui c'è il lavoro.
 >
-> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-29
+> **Aperto il** 2026-12-27, dalla sessione BE/FE · **Ultima revisione:** 2026-12-30
 
 ---
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ⏭️ Chi riparte — aggiornato al 2026-12-30
 
-**Riparte: Tid**, col [collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda, calendario ed eventi.
+**Riparte: Tid**, con l'apply delle due righe di seed della colonna «In carico a» (§11.4), poi col
+[collaudo a video](collaudo-in-app-agenda-operatore-e-calendario.md) di agenda, calendario ed eventi.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -31,9 +32,13 @@
 | 7 | ✅ | gli eventi dell'operatore: il modello, applicato (DB, 2026-12-28) | §10 | — |
 | 8 | ✅ | leggere, creare e modificare un evento, dal pannello e dal calendario: BE/FE (2026-12-29) | §10.7 | — |
 | 9 | ✅ | `/verifica` degli eventi in una sessione nuova (2026-12-29): un difetto corretto | §10.8 | — |
+| 10 | ✅ | dal collaudo: chi ha in carico il passo, il responsabile dalla scheda, il dato «In carico a»: BE/FE (2026-12-29) | §11.1 | — |
+| 11 | ✅ | la colonna «In carico a» a catalogo e nel preset: scritta e provata (DB, 2026-12-30) | §11.4 | — |
+| 11-bis | Tid | l'apply dei due CSV | §11.4 | 11 |
+| 12 | Tid | guardare la colonna nella lista pratiche | §11.3 | 11-bis |
 
 **Decisioni aperte di Tid:** nessuna. Q-AG-9 è decisa e scritta (§9.6).
-**Da committare:** niente. Gli eventi (§10.7) sono nello stesso commit dell'immagine del soggetto (2026-12-29).
+**Da committare:** i due CSV di §11.4, con questo brief e `PROJECT_CONTEXT.md`.
 
 **Brief vicini verificati (2026-12-27):**
 
@@ -635,3 +640,83 @@ colonna laterale. **Non provato:** niente è stato visto a video; il copione è 
 rimasta sotto accorciava lo spostamento. A giornata intera ora contano i soli giorni (caso 10 di `EventoAgendaDialog.spec`, rosso prima).
 
 Backend, verbi e guide degli eventi: letti a confronto, nessuna differenza dal contratto di §10.5.
+
+---
+
+## 11. Chi ha in carico la pratica, nella lista (Tid, 2026-12-29)
+
+Dal collaudo: assegnato uno step, la colonna «Assegnata a» della lista pratiche resta vuota. Non è un errore del dato. Le assegnazioni sono due:
+`pratiche.pratiche.risorsa_umana_id` è il responsabile della pratica, `pratiche.flussi.risorsa_umana_id` l'operatore dello step. La colonna
+legge la prima, e nessuna schermata la scriveva.
+
+**Decisione (Tid, 2026-12-29):** le due restano distinte. La lista prende una colonna in più, e il responsabile si sceglie dalla scheda.
+
+### 11.1 Che cosa è scritto (BE/FE)
+
+- **Lista pratiche:** ogni riga porta `in_carico_display` (gli operatori degli step aperti, in ordine di nome) e `passi_da_assegnare` (quanti step
+  aperti non hanno un operatore). «Aperto» e «viva» si leggono da `pratiche.vw_stati_flusso_aperti` e `pratiche.vw_stati_pratica_vivi`.
+  `in_carico_display` è già nella whitelist di ordinamento (`PRATICHE_ORDER_COLS`, `pratiche/db/pratiche_repository.py`).
+- **Cella:** pronta sullo slot `cell-in_carico`. Aggiunge «Non assegnata» quando almeno uno step aperto non è di nessuno.
+- **Scheda della pratica:** «Assegna», col dialog già usato per lo step. L'endpoint ora de-assegna con `null`, come quello dello step.
+- **Percorso:** il passo «Adesso» dice operatore e reparto. La pratica appena creata diventa quella selezionata.
+- **Rifiniture dal collaudo:** la lista pratiche ha la sua barra di scorrimento, anche col percorso aperto; gli eventi sono viola
+  (`--app-evento-color`) e il punto della settimana sta fuori dal cerchio di oggi.
+- Le chiavi i18n sono nei due locales, compresa `pratiche.col_in_carico`.
+
+### 11.2 Richiesta al team DB
+
+**Solo seed: nessuna tabella, vista o funzione cambia.** Fino ad allora la colonna non compare, e nient'altro ne dipende.
+
+**1. `80_data/sql/ui/lista_colonna.csv`**, una riga nuova per la lista 17 (`pratiche.pratiche`); l'id lo sceglie il team DB:
+
+| Campo | Valore |
+| --- | --- |
+| `codice` | `in_carico` ⛔ esatto: è il nome dello slot della cella |
+| `etichetta` / `etichetta_estesa` | In carico a / Operatori degli step aperti della pratica |
+| `campo_sorgente` | `in_carico_display` |
+| `tipo_colonna`, `tipo_dato`, `formato` | `informazione`, `string`, `NULL` |
+| `larghezza_default`, `ordine_default`, `allineamento` | 180, 55, `left` |
+| `gruppo`, `gruppo_ordine` | Assegnazione, 4 (come `risorsa_umana`) |
+| `filtrabile`, `ordinabile`, `esportabile` | `f`, `t`, `t` |
+| `ricercabile_full`, `sensibile`, `attivo` | `f`, `f`, `t` |
+| `etichetta_i18n_key` | `pratiche.col_in_carico` |
+| `priorita` | 75 |
+| `origine_campo`, `vuoto_ordinato_come_massimo` | come le altre colonne della lista 17 (`VISTA`), `f` |
+
+**2. `80_data/sql/ui/lista_preset_colonna.csv`**, la colonna accesa nel preset di sistema 17, dopo «Assegnata a» (ordine 50) e prima di
+«Scadenza» (60): `17,<id della colonna>,55,t,f`.
+
+**Chi cambia per primo: il BE.** Con `ordinabile = t` e senza la whitelist, `test_liste_configurabili_seed` è rosso e la freccia risponde 400.
+Al contrario la whitelist da sola non disturba. Il seed quindi si unisce dopo §11.1.
+
+**Alla consegna si provano:** `apps.core.tests.test_liste_configurabili_seed` e, con `ZEROERP_TEST_DB_E2E=1`,
+`apps.core.tests.db.test_lista_proiezione_campo_sorgente`. Il secondo controlla che `in_carico_display` arrivi davvero nella riga.
+
+**Limite noto:** l'esportazione porta i soli nomi. «Non assegnata» è della cella, non del dato.
+
+### 11.3 Da guardare al collaudo
+
+- [ ] la lista mostra «In carico a» accanto ad «Assegnata a»; assegnando uno step si riempie senza F5
+- [ ] scheda della pratica → «Cambia responsabile»: si riempie «Assegnata a», e la pratica senza step aperti entra nell'agenda di chi è scelto
+- [ ] svuotando reparto e operatore nel dialog, la pratica torna senza responsabile
+
+**Guide verificate** (2026-12-29): `gestione-pratiche` **guida indietro** (non distingueva il responsabile dall'operatore dello step), aggiornata;
+`configurazione-liste` §10.1 **coerente**.
+
+### 11.4 Che cosa è scritto lato DB (2026-12-30)
+
+Solo i due CSV, nessun changeSet nuovo: li ricaricano i loader `runOnChange` che ci sono già.
+
+- `lista_colonna.csv`: la riga **1354**, coi valori di §11.2. L'id è libero sullo scratch e su dbdev.
+- `lista_preset_colonna.csv`: `17,1354,55,t,f`.
+
+**Le prove** (scratch, transazione annullata, i due CSV interi riscritti con un upsert): la colonna è nel preset 17, visibile, fra «Assegnata a»
+e «Scadenza»; dodici pgTAP delle liste danno lo stesso esito senza e con le righe. Tre avevano già dei rossi, uguali nelle due corse, che
+non sono stati indagati: `test-ui-catalogo-liste-v1` (8), `test-lista-colonna-vuoto-ordinato-come-massimo-v1` (1),
+`test-lista-competenza-gruppi-colonna-emittente-v1` (1).
+
+**Non provato:** il caricatore vero dei CSV, e i due test Django di §11.2, perché sul server DB non c'è l'ambiente del backend. Il primo
+(`test_liste_configurabili_seed`) non usa il database e gira in CI; il secondo si lancia dal server backend dopo l'apply. Che
+`in_carico_display` stia in `PRATICHE_ORDER_COLS` è stato letto sul codice.
+
+**Guide verificate** (2026-12-30): `configurazione-liste` **coerente**; `gestione-pratiche` **coerente** (nomina già «In carico a»).

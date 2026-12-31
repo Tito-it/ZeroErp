@@ -84,6 +84,17 @@ export function pushOrdineACommessa(id) {
   return api.post(`${BASE}/${id}/push/`, {})
 }
 
+// La vendita a un cliente sospeso: chi e quando, senza cambiare lo stato
+// dell'ordine. Da li' le sue bolle si emettono.
+export function confermaVenditaOrdine(id) {
+  return api.post(`${BASE}/${id}/conferma-vendita/`, {})
+}
+
+// La conferma per mail di un ordine del negozio, rimasta fallita.
+export function ripartiConfermaMailOrdine(id) {
+  return api.post(`${BASE}/${id}/riparti-conferma-mail/`, {})
+}
+
 // Evasione: genera un DDT (DRAFT) dall'ordine. L'endpoint vive nel dominio
 // SORGENTE (ordine), la logica sta in ddt_service (gemello di
 // "genera ordine da preventivo"). `righe` = [{ordine_riga_id, qta_da_evadere}]

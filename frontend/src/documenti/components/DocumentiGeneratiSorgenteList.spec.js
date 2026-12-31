@@ -14,6 +14,7 @@
 //  2. il file del dettaglio rifiutato: il messaggio del backend
 //  3. senza un messaggio leggibile resta la frase della lista
 //  4. la stampa superata porta il segno, le altre no
+//  5. «Genera il PDF» solo se acceso, a elenco vuoto e senza una ricerca; poi rilegge
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
@@ -21,20 +22,24 @@ import { flushPromises } from '@vue/test-utils'
 
 const azioni = vi.hoisted(() => ({
   setSorgente: vi.fn(), download: vi.fn(), ristampaFedele: vi.fn(),
-  listFiles: vi.fn(), downloadFile: vi.fn(),
+  listFiles: vi.fn(), downloadFile: vi.fn(), genera: vi.fn(),
 }))
 const errore = vi.hoisted(() => vi.fn())
+const fetchList = vi.hoisted(() => vi.fn())
+const ricerca = vi.hoisted(() => ({ testo: '' }))
 const righe = vi.hoisted(() => ({ elenco: [{ id: 9, titolo: 'P-1' }] }))
 vi.mock('../stores/documentiPerSorgente', () => ({ useDocumentiPerSorgenteStore: () => azioni }))
 vi.mock('../stores/documentiSorgenteLista', () => ({
-  useDocumentiSorgenteListaStore: () => ({ items: righe.elenco, totalRecords: righe.elenco.length }),
+  useDocumentiSorgenteListaStore: () => ({
+    items: righe.elenco, totalRecords: righe.elenco.length, fetchList,
+  }),
 }))
 vi.mock('../../core/composables/useNotify', () => ({
-  useNotify: () => ({ error: errore, warn: vi.fn(), success: vi.fn(), info: vi.fn() }),
+  useNotify: () => ({ error: errore, warn: vi.fn(), success: vi.fn(), info: vi.fn(), systemError: vi.fn(), errorConAzioni: vi.fn() }),
 }))
 vi.mock('../../core/composables/useDrawerTabLista', () => ({
   useDrawerTabLista: () => ({
-    searchText: ref(''), onPage: vi.fn(), onSort: vi.fn(), paginatorProps: ref({}), tablePage: ref(0),
+    searchText: ref(ricerca.testo), onPage: vi.fn(), onSort: vi.fn(), paginatorProps: ref({}), tablePage: ref(0),
     listaRef: ref(null), dirty: ref(false), onConfigLoaded: vi.fn(), pageActions: ref([]),
     perimetroBloccato: ref(false),
   }),
@@ -112,5 +117,32 @@ describe('le stampe di un documento — la stampa superata', () => {
     })
     expect(w.find('[data-id="9"]').text()).toContain('documenti.lista.superata')
     expect(w.find('[data-id="10"]').text()).not.toContain('documenti.lista.superata')
+  })
+})
+
+describe('le stampe di un documento — la prima', () => {
+  const Vuota = defineComponent({ setup: (_, { slots }) => () => h('div', slots.empty?.()) })
+  const apri = (props) => monta(Lista, {
+    sorgenteCode: 'ORDINE_VENDITA', sorgenteId: 5, emittenteFiscaleId: 1, ...props,
+  }, { global: { stubs: { DrawerTabLista: Vuota, AnteprimaFileDialog: true } } })
+
+  it('5. «Genera il PDF»', async () => {
+    righe.elenco = []
+    expect(apri({}).find('button').exists()).toBe(false)
+    expect(apri({ generaSeVuota: true, scelta: true }).find('button').exists()).toBe(false)
+    ricerca.testo = 'abc'
+    expect(apri({ generaSeVuota: true }).find('button').exists()).toBe(false)
+    ricerca.testo = ''
+
+    const w = apri({ generaSeVuota: true })
+    azioni.genera.mockRejectedValueOnce(new Error('no'))
+    await w.find('button').trigger('click')
+    await flushPromises()
+    expect(fetchList).not.toHaveBeenCalled()
+    azioni.genera.mockResolvedValue({ id: 1 })
+    await w.find('button').trigger('click')
+    await flushPromises()
+    expect(azioni.setSorgente).toHaveBeenLastCalledWith('ORDINE_VENDITA', 5)
+    expect(fetchList).toHaveBeenCalledTimes(1)
   })
 })

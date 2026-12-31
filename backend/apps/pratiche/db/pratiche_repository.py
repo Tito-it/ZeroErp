@@ -55,6 +55,7 @@ PRATICHE_ORDER_COLS: dict[str, str] = {
     "priorita_descrizione": "priorita_descrizione",
     "soggetto_display": "soggetto_display",
     "risorsa_umana_display": "risorsa_umana_display",
+    "in_carico_display": "in_carico_display",
 }
 
 
@@ -156,6 +157,7 @@ _RICERCA_FLUSSI = RicercaFull("pratiche.flussi", {
 #        anche il service (`aggiorna_pratica`), che rifiuta con un 400 una
 #        chiave che non sta qui (brief-be-verifica-documentazione-api §B2).
 PRATICA_UPDATE_SET: dict[str, str] = {
+    "priorita_id": "priorita_id = %s",
     "descrizione": "descrizione = %s",
     "data_scadenza": "data_scadenza = %s",
     "soggetto_id": "soggetto_id = %s",
@@ -193,6 +195,31 @@ class PraticheRepository:
         sru.ragione_sociale_completa AS risorsa_umana_display,
         uo.descrizione AS unita_organizzativa_descrizione,
     """ + _DOC_SORGENTE_SELECT
+
+    # Chi ha in carico la pratica ADESSO, dagli step aperti: e' un'altra cosa da
+    # `risorsa_umana_display`, che e' il responsabile della pratica intera.
+    #   in_carico_display   → gli operatori degli step aperti, in ordine di nome;
+    #   passi_da_assegnare  → quanti step aperti non hanno un operatore.
+    # Una pratica conclusa non e' in carico a nessuno, anche se ha step rimasti
+    # aperti: sono fermi. «Aperto» e «viva» li dicono le due viste, sedi uniche.
+    # Solo per la LISTA: sottoquery scalari e non un LATERAL, cosi' con un altro
+    # ordinamento PostgreSQL le calcola sulle sole righe della pagina.
+    _IN_CARICO_DA = """
+              FROM pratiche.flussi fa
+              LEFT JOIN anagrafiche.risorse_umane rua ON rua.id = fa.risorsa_umana_id
+              LEFT JOIN anagrafiche.soggetti_ruoli sra ON sra.id = rua.soggetto_ruolo_id
+              LEFT JOIN anagrafiche.soggetti sa ON sa.id = sra.soggetto_id
+             WHERE fa.pratica_id = p.id
+               AND fa.stato_id IN (SELECT va.stato_id FROM pratiche.vw_stati_flusso_aperti va)
+               AND p.stato_id IN (SELECT vv.stato_id FROM pratiche.vw_stati_pratica_vivi vv)
+    """
+    _IN_CARICO_SELECT = f"""
+        (SELECT string_agg(DISTINCT sa.ragione_sociale_completa, ', '
+                           ORDER BY sa.ragione_sociale_completa)
+         {_IN_CARICO_DA}) AS in_carico_display,
+        (SELECT count(*) FILTER (WHERE fa.risorsa_umana_id IS NULL)
+         {_IN_CARICO_DA}) AS passi_da_assegnare
+    """
 
     # JOIN base (senza LATERAL): per la COUNT della lista, che non proietta
     # colonne — il LATERAL del descrittore e' cardinalita'-neutro (LIMIT 1)
@@ -325,7 +352,8 @@ class PraticheRepository:
         """  # noqa: S608 — join costanti di classe, WHERE da frammenti letterali + colonne _RICERCA_PRATICHE, valori come parametri
 
         data_sql = f"""
-            SELECT {self._PRATICA_SELECT}
+            SELECT {self._PRATICA_SELECT},
+            {self._IN_CARICO_SELECT}
             FROM pratiche.pratiche p
             {self._PRATICA_JOINS}
             {where_clause}
@@ -724,13 +752,50 @@ class PraticheRepository:
         #   RAMO_CHIUSO  → un prerequisito e' stato DECISO (istanza COMPLETATO)
         #                  ma mai con l'esito richiesto: il bivio ha preso
         #                  l'altra strada (allo stato attuale: un retry del
-        #                  predecessore puo' riaprirlo);
+        #                  predecessore puo' riaprirlo); oppure dipende da uno
+        #                  step a sua volta chiuso, che non arrivera' mai (CTE
+        #                  `rami_chiusi`). Uno step chiuso con un'istanza ancora
+        #                  aperta puo' finire, quindi non chiude chi lo segue;
         #   FUTURO       → prerequisiti non ancora decisi (step a valle).
         # Proiezione V10 (fase MOSTRA): per ogni step con documento agganciato
         # al SUO flusso (pratiche_sorgenti.flusso_id), i display fields doc_*
         # proiettano lo stato vivo del documento (vista-racconto: "il flusso
         # si chiude all'emissione, il preventivo continua a vivere").
         sql = f"""
+            WITH RECURSIVE mancanti AS (
+                -- I prerequisiti NON soddisfatti di ogni step (verita'
+                -- esito-aware delegata alla fn DB, niente regole duplicate
+                -- qui). `deciso`: quel prerequisito ha gia' un'istanza
+                -- COMPLETATO, quindi l'esito richiesto non e' uscito.
+                SELECT tf.id AS template_flusso_id, pr.prerequisito_id,
+                       EXISTS (
+                           SELECT 1
+                           FROM pratiche.flussi pf
+                           JOIN config.stati_flussi_pratiche psf ON psf.id = pf.stato_id
+                           WHERE pf.pratica_id = p.id
+                             AND pf.template_flusso_id = pr.prerequisito_id
+                             AND psf.codice_interno = 'COMPLETATO'
+                       ) AS deciso
+                FROM pratiche.pratiche p
+                JOIN pratiche.template_flussi tf
+                  ON tf.definizione_id = p.definizione_id AND tf.attivo
+                CROSS JOIN LATERAL pratiche.fn_check_prerequisiti_flusso(p.id, tf.id) pr
+                WHERE p.id = %s AND NOT pr.soddisfatto
+            ),
+            rami_chiusi AS (
+                SELECT m.template_flusso_id FROM mancanti m WHERE m.deciso
+                UNION
+                SELECT m.template_flusso_id
+                FROM mancanti m
+                JOIN rami_chiusi rc ON rc.template_flusso_id = m.prerequisito_id
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM pratiche.flussi pf
+                    WHERE pf.pratica_id = %s
+                      AND pf.template_flusso_id = m.prerequisito_id
+                      AND pf.stato_id IN (SELECT va.stato_id FROM pratiche.vw_stati_flusso_aperti va)
+                )
+            )
             SELECT
                 tf.id AS template_flusso_id,
                 tf.codice AS template_flusso_codice,
@@ -747,6 +812,10 @@ class PraticheRepository:
                 sf.descrizione AS stato_descrizione,
                 f.esito,
                 ef.descrizione AS esito_descrizione,
+                -- Chi ha in carico lo step: gli stessi display fields del
+                -- dettaglio flusso (_FLUSSO_SELECT).
+                sru.ragione_sociale_completa AS risorsa_umana_display,
+                uo.descrizione AS unita_organizzativa_descrizione,
                 pratiche.fn_check_ripetibilita_flusso(p.id, tf.id) AS ripetibile_adesso,
                 COALESCE(cc.completato, false) AS completato,
                 COALESCE(cc.percorribile, false) AS percorribile,
@@ -754,26 +823,7 @@ class PraticheRepository:
                 CASE
                     WHEN COALESCE(cc.completato, false) THEN 'COMPLETATO'
                     WHEN COALESCE(cc.percorribile, false) THEN 'PERCORRIBILE'
-                    -- RAMO_CHIUSO: un prerequisito NON soddisfatto (verita'
-                    -- esito-aware delegata alla fn DB, niente regole
-                    -- duplicate qui) il cui template e' pero' gia' stato
-                    -- DECISO (almeno un'istanza COMPLETATO) → il bivio ha
-                    -- preso l'altra strada. Senza prerequisiti decisi e'
-                    -- solo uno step FUTURO.
-                    WHEN EXISTS (
-                        SELECT 1
-                        FROM pratiche.fn_check_prerequisiti_flusso(p.id, tf.id) pr
-                        WHERE NOT pr.soddisfatto
-                          AND EXISTS (
-                              SELECT 1
-                              FROM pratiche.flussi pf
-                              JOIN config.stati_flussi_pratiche psf
-                                ON psf.id = pf.stato_id
-                              WHERE pf.pratica_id = p.id
-                                AND pf.template_flusso_id = pr.prerequisito_id
-                                AND psf.codice_interno = 'COMPLETATO'
-                          )
-                    ) THEN 'RAMO_CHIUSO'
+                    WHEN tf.id IN (SELECT rc.template_flusso_id FROM rami_chiusi rc) THEN 'RAMO_CHIUSO'
                     ELSE 'FUTURO'
                 END AS ramo,
                 {_DOC_SORGENTE_SELECT}
@@ -788,7 +838,8 @@ class PraticheRepository:
             LEFT JOIN pratiche.fn_check_chiusura_pratica(%s) cc
               ON cc.template_flusso_id = tf.id
             LEFT JOIN LATERAL (
-                SELECT ff.id, ff.stato_id, ff.esito
+                SELECT ff.id, ff.stato_id, ff.esito,
+                       ff.risorsa_umana_id, ff.unita_organizzativa_id
                 FROM pratiche.flussi ff
                 WHERE ff.pratica_id = p.id AND ff.template_flusso_id = tf.id
                 ORDER BY ff.id DESC
@@ -798,12 +849,16 @@ class PraticheRepository:
             -- Descrizione umana dell'esito (data-driven da config.esiti_flussi_pratiche,
             -- vocabolario globale): il FE mostra `esito_descrizione`, non il codice grezzo.
             LEFT JOIN config.esiti_flussi_pratiche ef ON ef.codice_interno = f.esito
+            LEFT JOIN anagrafiche.risorse_umane ru ON ru.id = f.risorsa_umana_id
+            LEFT JOIN anagrafiche.soggetti_ruoli srr ON srr.id = ru.soggetto_ruolo_id
+            LEFT JOIN anagrafiche.soggetti sru ON sru.id = srr.soggetto_id
+            LEFT JOIN config.unita_organizzative uo ON uo.id = f.unita_organizzativa_id
             {_doc_sorgente_flusso("f.id")}
             WHERE p.id = %s
             ORDER BY tf.sequenza, tf.id
         """  # noqa: S608 — _DOC_SORGENTE_SELECT costante e frammento per flusso con colonna letterale, valori come parametri
         with connection.cursor() as cursor:
-            cursor.execute(sql, [pratica_id, pratica_id])
+            cursor.execute(sql, [pratica_id, pratica_id, pratica_id, pratica_id])
             return rows_to_list(cursor)
 
     # Scopo: Inserisce un nuovo flusso. Il trigger DB valida i prerequisiti.

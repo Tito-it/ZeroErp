@@ -1,6 +1,6 @@
 <script setup>
 // Scopo: Vista principale gestione articoli catalogo.
-//        Drawer articolo + sub-drawer UoM/BoM/Note apribili da lista e da drawer.
+//        Drawer articolo + sub-drawer UoM/BoM/Note/immagini e testi apribili da lista e da drawer.
 import { ref } from 'vue'
 import { useDrawerState } from '../../core/composables/useDrawerState'
 import { useDrawerSavedListRefresh } from '../../core/composables/useDrawerSavedListRefresh'
@@ -14,6 +14,7 @@ import ArticoloDrawer from '../components/ArticoloDrawer.vue'
 import ArticoloUomDrawer from '../components/ArticoloUomDrawer.vue'
 import ArticoloBomDrawer from '../components/ArticoloBomDrawer.vue'
 import ArticoloNoteDrawer from '../components/ArticoloNoteDrawer.vue'
+import ArticoloContenutiDrawer from '../components/ArticoloContenutiDrawer.vue'
 
 const drawer = useDrawerState()
 const store = useArticoliStore({ diCasa: true })
@@ -27,6 +28,8 @@ const bomDrawerVisible = ref(false)
 const bomArticoloId = ref(null)
 const noteDrawerVisible = ref(false)
 const noteArticoloId = ref(null)
+const contenutiDrawerVisible = ref(false)
+const contenutiArticoloId = ref(null)
 
 // ⛔ Ritirato il 2026-11-11 (ok Tid) un `watch` sul contesto globale
 //    (`ctx.entitaId`), copiato dalle liste dei soggetti alla nascita della
@@ -60,6 +63,10 @@ function onManageNote(data) {
   noteArticoloId.value = data.id
   noteDrawerVisible.value = true
 }
+function onManageContenuti(data) {
+  contenutiArticoloId.value = data.id
+  contenutiDrawerVisible.value = true
+}
 </script>
 
 <template>
@@ -70,6 +77,7 @@ function onManageNote(data) {
       @manage-uom="onManageUom"
       @manage-bom="onManageBom"
       @manage-note="onManageNote"
+      @manage-contenuti="onManageContenuti"
     />
 
     <ArticoloDrawer
@@ -96,6 +104,11 @@ function onManageNote(data) {
       :visible="noteDrawerVisible"
       @update:visible="v => noteDrawerVisible = v"
       :articolo-id="noteArticoloId"
+    />
+    <ArticoloContenutiDrawer
+      :visible="contenutiDrawerVisible"
+      @update:visible="v => contenutiDrawerVisible = v"
+      :articolo-id="contenutiArticoloId"
     />
   </div>
 </template>

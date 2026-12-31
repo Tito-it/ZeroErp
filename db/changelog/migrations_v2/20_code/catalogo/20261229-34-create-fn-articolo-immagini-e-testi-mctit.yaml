@@ -1,0 +1,405 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# ARTICOLO: I VERBI DELLE IMMAGINI E DEI TESTI
+#   -> E_ARTICOLO_IMMAGINE_FORMATO_NON_AMMESSO, E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO,
+#      E_ARTICOLO_IMMAGINE_NON_TROVATA, E_ARTICOLO_TESTO_NON_TROVATO
+#   Brief: brief-negozio-area-clienti §4.3, §4.5.
+#
+#   catalogo.fn_articolo_contenuti_blocca    il permesso, e l'articolo bloccato
+#   catalogo.fn_aggiungi_immagine_articolo   un'immagine in coda; la prima e' la principale
+#   catalogo.fn_ordina_immagini_articolo     l'ordine, e quale e' la principale
+#   catalogo.fn_togli_immagine_articolo      toglie, e rende la chiave del file
+#   catalogo.fn_scrivi_testo_articolo        un testo, nuovo o corretto
+#   catalogo.fn_togli_testo_articolo         toglie un testo
+#
+# Immagini e testi sono dell'articolo, comuni a tutte le aziende: li scrive chi ha il livello
+# di scrittura sull'articolo. Le immagini seguono la forma dell'immagine del soggetto
+# (anagrafiche.fn_imposta_immagine_soggetto): il file sta nello storage, al database arriva
+# la sua descrizione, e chi toglie riceve la chiave del file da cancellare.
+#
+# I verbi delle immagini sono SECURITY DEFINER, perche' l'applicazione ha
+# catalogo.articoli_immagini in sola lettura. Quelli dei testi sono INVOKER:
+# vendite.articoli_descrizioni_aggiuntive l'applicazione la scrive, come l'articolo.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/catalogo/20261229-34-create-fn-articolo-immagini-e-testi-mctit.yaml
+
+  - changeSet:
+      id: 20261229-34-create-fn-articolo-immagini-e-testi
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        I verbi con cui l'operatore scrive le immagini e i testi di un articolo, col livello di scrittura
+        sull'articolo. Brief: brief-negozio-area-clienti §4.5.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- L'articolo, bloccato, per chi lo puo' scrivere.
+              -- ------------------------------------------------------------
+              CREATE FUNCTION catalogo.fn_articolo_contenuti_blocca(
+                  p_articolo_id catalogo.articoli.id%TYPE,
+                  p_chi         text)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- Scopo: chi chiama scrive l'articolo, e l'articolo c'e'. Lo blocca: due
+                  --   gesti sulle immagini o sui testi dello stesso articolo vanno in fila.
+                  PERFORM script.fn_guard_livello(
+                              script.fn_utente_di_sessione(p_chi), 'catalogo', 'articolo',
+                              'TUTTO'::config.livello_accesso);
+
+                  PERFORM 1 FROM catalogo.articoli a WHERE a.id = p_articolo_id FOR NO KEY UPDATE;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', p_chi, 'E_ARTICOLO_NOT_FOUND',
+                          jsonb_build_object('campo', 'articolo_id', 'articolo_id', p_articolo_id),
+                          NULL::uuid,
+                          COALESCE(p_articolo_id::text, '(vuoto)'));
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.fn_articolo_contenuti_blocca(catalogo.articoli.id%TYPE, text) IS
+                  'Primo passo dei verbi che scrivono le immagini e i testi di un articolo: chiede il livello di scrittura sull''articolo (script.fn_guard_livello su catalogo/articolo, TUTTO; altrimenti E_PERMESSO_NEGATO) e blocca la riga dell''articolo, cosi'' due gesti sullo stesso articolo vanno in fila e l''ordine e la principale restano coerenti. L''articolo che non c''e'': E_ARTICOLO_NOT_FOUND. Interna.';
+
+              -- ------------------------------------------------------------
+              -- Le immagini.
+              -- ------------------------------------------------------------
+              CREATE FUNCTION catalogo.fn_aggiungi_immagine_articolo(
+                  p_articolo_id     catalogo.articoli_immagini.articolo_id%TYPE,
+                  p_mime_type       catalogo.articoli_immagini.mime_type%TYPE,
+                  p_file_name       catalogo.articoli_immagini.file_name%TYPE,
+                  p_file_size_bytes catalogo.articoli_immagini.file_size_bytes%TYPE,
+                  p_storage_key     catalogo.articoli_immagini.storage_key%TYPE,
+                  p_sha256          catalogo.articoli_immagini.sha256%TYPE)
+               RETURNS catalogo.articoli_immagini.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'catalogo.fn_aggiungi_immagine_articolo';
+                  v_mime_type catalogo.articoli_immagini.mime_type%TYPE := lower(btrim(p_mime_type));
+                  v_ordine    catalogo.articoli_immagini.ordine%TYPE;
+                  v_id        catalogo.articoli_immagini.id%TYPE;
+              BEGIN
+                  -- Scopo: aggiunge un'immagine in coda a quelle dell'articolo. La prima
+                  --   nasce principale.
+                  IF num_nulls(p_articolo_id, p_mime_type, p_file_name, p_file_size_bytes,
+                               p_storage_key, p_sha256) > 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_SCRIPT_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('articolo_id', p_articolo_id, 'mime_type', p_mime_type,
+                                             'file_name', p_file_name, 'file_size_bytes', p_file_size_bytes,
+                                             'storage_key', p_storage_key, 'sha256', p_sha256),
+                          NULL::uuid,
+                          c_chi,
+                          'articolo o descrizione del file mancante');
+                  END IF;
+
+                  PERFORM catalogo.fn_articolo_contenuti_blocca(p_articolo_id, c_chi);
+
+                  IF NOT EXISTS (SELECT 1
+                                   FROM config.articoli_immagini_formati a
+                                   JOIN config.formati_file f ON f.id = a.formato_file_id
+                                  WHERE f.mime_type = v_mime_type) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_IMMAGINE_FORMATO_NON_AMMESSO',
+                          jsonb_build_object('articolo_id', p_articolo_id,
+                                             'mime_type',   p_mime_type,
+                                             'campo',       'mime_type'),
+                          NULL::uuid,
+                          p_file_name,
+                          p_mime_type);
+                  END IF;
+
+                  SELECT COALESCE(max(i.ordine), 0) + 1 INTO v_ordine
+                    FROM catalogo.articoli_immagini i
+                   WHERE i.articolo_id = p_articolo_id;
+
+                  INSERT INTO catalogo.articoli_immagini
+                      (articolo_id, ordine, principale, mime_type, file_name, file_size_bytes, storage_key, sha256)
+                  VALUES
+                      (p_articolo_id, v_ordine,
+                       NOT EXISTS (SELECT 1 FROM catalogo.articoli_immagini i
+                                    WHERE i.articolo_id = p_articolo_id AND i.principale),
+                       v_mime_type, p_file_name, p_file_size_bytes, p_storage_key, p_sha256)
+                  RETURNING id INTO v_id;
+
+                  RETURN v_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.fn_aggiungi_immagine_articolo(catalogo.articoli_immagini.articolo_id%TYPE, catalogo.articoli_immagini.mime_type%TYPE, catalogo.articoli_immagini.file_name%TYPE, catalogo.articoli_immagini.file_size_bytes%TYPE, catalogo.articoli_immagini.storage_key%TYPE, catalogo.articoli_immagini.sha256%TYPE) IS
+                  'Verbo: aggiunge un''immagine a un articolo, in coda alle altre, e ne ritorna l''id. Riceve la descrizione del file gia'' salvato nello storage (tipo MIME, nome, peso, chiave, impronta): il file non passa dal database. La prima immagine dell''articolo nasce principale. Il formato deve essere fra quelli di config.articoli_immagini_formati (E_ARTICOLO_IMMAGINE_FORMATO_NON_AMMESSO). Un argomento vuoto: E_SCRIPT_CHIAMATA_NON_VALIDA. Permesso: il livello di scrittura sull''articolo (catalogo.fn_articolo_contenuti_blocca). Le immagini sono dell''articolo, comuni a tutte le aziende. SECURITY DEFINER: catalogo.articoli_immagini si scrive solo dai verbi.';
+
+              CREATE FUNCTION catalogo.fn_ordina_immagini_articolo(
+                  p_articolo_id   catalogo.articoli_immagini.articolo_id%TYPE,
+                  p_immagine_ids  bigint[],
+                  p_principale_id catalogo.articoli_immagini.id%TYPE DEFAULT NULL)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'catalogo.fn_ordina_immagini_articolo';
+                  v_principale catalogo.articoli_immagini.id%TYPE;
+              BEGIN
+                  -- Scopo: l'ordine delle immagini di un articolo, e quale e' la principale.
+                  PERFORM catalogo.fn_articolo_contenuti_blocca(p_articolo_id, c_chi);
+
+                  -- L'elenco e' quello delle immagini dell'articolo, tutte e una volta sola.
+                  IF p_immagine_ids IS NULL
+                     OR array_position(p_immagine_ids, NULL) IS NOT NULL
+                     OR EXISTS (SELECT 1
+                                  FROM (SELECT i.id FROM catalogo.articoli_immagini i
+                                         WHERE i.articolo_id = p_articolo_id) a
+                                  FULL JOIN (SELECT x.id, count(*) AS volte
+                                               FROM unnest(p_immagine_ids) AS x(id)
+                                              GROUP BY x.id) b ON b.id = a.id
+                                 WHERE a.id IS NULL OR b.id IS NULL OR b.volte > 1) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO',
+                          jsonb_build_object('campo', 'immagine_ids', 'articolo_id', p_articolo_id,
+                                             'immagine_ids', to_jsonb(p_immagine_ids)),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  v_principale := COALESCE(p_principale_id, p_immagine_ids[1]);
+
+                  IF v_principale IS NOT NULL AND v_principale <> ALL (p_immagine_ids) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO',
+                          jsonb_build_object('campo', 'principale_id', 'articolo_id', p_articolo_id,
+                                             'principale_id', p_principale_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- Prima si toglie il segno, poi si rimette: l'indice unico parziale non
+                  -- vede mai due principali.
+                  UPDATE catalogo.articoli_immagini i
+                     SET principale = false
+                   WHERE i.articolo_id = p_articolo_id
+                     AND i.principale
+                     AND i.id <> v_principale;
+
+                  UPDATE catalogo.articoli_immagini i
+                     SET ordine     = x.posizione,
+                         principale = (i.id = v_principale)
+                    FROM unnest(p_immagine_ids) WITH ORDINALITY AS x(id, posizione)
+                   WHERE i.id = x.id
+                     AND (i.ordine IS DISTINCT FROM x.posizione::integer
+                          OR i.principale IS DISTINCT FROM (i.id = v_principale));
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.fn_ordina_immagini_articolo(catalogo.articoli_immagini.articolo_id%TYPE, bigint[], catalogo.articoli_immagini.id%TYPE) IS
+                  'Verbo: mette in ordine le immagini di un articolo e ne sceglie la principale. p_immagine_ids e'' l''elenco di tutte le immagini dell''articolo, una volta ciascuna, nell''ordine voluto: l''ordine diventa la posizione nell''elenco. La principale e'' p_principale_id, o la prima dell''elenco se non e'' indicata. Un elenco che non coincide con le immagini dell''articolo (ne manca una, ne ha una di un altro articolo, ne ripete una) e una principale fuori elenco: E_ARTICOLO_IMMAGINI_ELENCO_NON_VALIDO; cosi'' chi ordina su un elenco letto prima che un collega aggiungesse o togliesse un''immagine non scrive un ordine a meta''. Permesso: il livello di scrittura sull''articolo. SECURITY DEFINER.';
+
+              CREATE FUNCTION catalogo.fn_togli_immagine_articolo(
+                  p_immagine_id catalogo.articoli_immagini.id%TYPE)
+               RETURNS catalogo.articoli_immagini.storage_key%TYPE
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'catalogo.fn_togli_immagine_articolo';
+                  v_articolo   catalogo.articoli_immagini.articolo_id%TYPE;
+                  v_principale catalogo.articoli_immagini.principale%TYPE;
+                  v_tolta      catalogo.articoli_immagini.storage_key%TYPE;
+              BEGIN
+                  -- Scopo: toglie un'immagine, e ne rende la chiave: il file lo cancella chi
+                  --   chiama. Se era la principale lo diventa la prima che resta.
+                  PERFORM script.fn_guard_livello(
+                              script.fn_utente_di_sessione(c_chi), 'catalogo', 'articolo',
+                              'TUTTO'::config.livello_accesso);
+
+                  SELECT i.articolo_id INTO v_articolo
+                    FROM catalogo.articoli_immagini i
+                   WHERE i.id = p_immagine_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_IMMAGINE_NON_TROVATA',
+                          jsonb_build_object('campo', 'immagine_id', 'immagine_id', p_immagine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  PERFORM catalogo.fn_articolo_contenuti_blocca(v_articolo, c_chi);
+
+                  DELETE FROM catalogo.articoli_immagini i
+                   WHERE i.id = p_immagine_id
+                  RETURNING i.storage_key, i.principale INTO v_tolta, v_principale;
+
+                  -- Tolta da un collega fra la lettura e il lucchetto.
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_IMMAGINE_NON_TROVATA',
+                          jsonb_build_object('campo', 'immagine_id', 'immagine_id', p_immagine_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF v_principale THEN
+                      UPDATE catalogo.articoli_immagini i
+                         SET principale = true
+                       WHERE i.id = (SELECT x.id
+                                       FROM catalogo.articoli_immagini x
+                                      WHERE x.articolo_id = v_articolo
+                                      ORDER BY x.ordine, x.id
+                                      LIMIT 1);
+                  END IF;
+
+                  RETURN v_tolta;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.fn_togli_immagine_articolo(catalogo.articoli_immagini.id%TYPE) IS
+                  'Verbo: toglie un''immagine da un articolo e ne ritorna la chiave nello storage, perche'' chi chiama cancelli il file dopo il commit. Se era la principale, lo diventa la prima che resta nell''ordine. L''immagine che non c''e'': E_ARTICOLO_IMMAGINE_NON_TROVATA. Permesso: il livello di scrittura sull''articolo. SECURITY DEFINER.';
+
+              -- ------------------------------------------------------------
+              -- I testi.
+              -- ------------------------------------------------------------
+              CREATE FUNCTION catalogo.fn_scrivi_testo_articolo(
+                  p_testo_id    vendite.articoli_descrizioni_aggiuntive.id%TYPE,
+                  p_articolo_id vendite.articoli_descrizioni_aggiuntive.articolo_id%TYPE,
+                  p_descrizione vendite.articoli_descrizioni_aggiuntive.descrizione%TYPE,
+                  p_ordine      vendite.articoli_descrizioni_aggiuntive.ordine%TYPE DEFAULT NULL,
+                  p_attivo      vendite.articoli_descrizioni_aggiuntive.attivo%TYPE DEFAULT true)
+               RETURNS vendite.articoli_descrizioni_aggiuntive.id%TYPE
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'catalogo.fn_scrivi_testo_articolo';
+                  v_testo  vendite.articoli_descrizioni_aggiuntive.descrizione%TYPE := NULLIF(btrim(p_descrizione), '');
+                  v_ordine vendite.articoli_descrizioni_aggiuntive.ordine%TYPE;
+                  v_id     vendite.articoli_descrizioni_aggiuntive.id%TYPE;
+              BEGIN
+                  -- Scopo: un testo dell'articolo, nuovo (p_testo_id vuoto) o corretto.
+                  PERFORM catalogo.fn_articolo_contenuti_blocca(p_articolo_id, c_chi);
+
+                  IF v_testo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_VALIDAZIONE',
+                          jsonb_build_object('campo', 'descrizione'),
+                          NULL::uuid,
+                          'il testo dell''articolo non puo'' essere vuoto');
+                  END IF;
+
+                  IF p_testo_id IS NULL THEN
+                      SELECT COALESCE(p_ordine, COALESCE(max(d.ordine), 0) + 1) INTO v_ordine
+                        FROM vendite.articoli_descrizioni_aggiuntive d
+                       WHERE d.articolo_id = p_articolo_id;
+
+                      INSERT INTO vendite.articoli_descrizioni_aggiuntive (articolo_id, descrizione, ordine, attivo)
+                      VALUES (p_articolo_id, v_testo, v_ordine, COALESCE(p_attivo, true))
+                      RETURNING id INTO v_id;
+
+                      RETURN v_id;
+                  END IF;
+
+                  UPDATE vendite.articoli_descrizioni_aggiuntive d
+                     SET descrizione = v_testo,
+                         ordine      = COALESCE(p_ordine, d.ordine),
+                         attivo      = COALESCE(p_attivo, d.attivo)
+                   WHERE d.id = p_testo_id
+                     AND d.articolo_id = p_articolo_id
+                  RETURNING d.id INTO v_id;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_TESTO_NON_TROVATO',
+                          jsonb_build_object('campo', 'testo_id', 'testo_id', p_testo_id,
+                                             'articolo_id', p_articolo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN v_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.fn_scrivi_testo_articolo(vendite.articoli_descrizioni_aggiuntive.id%TYPE, vendite.articoli_descrizioni_aggiuntive.articolo_id%TYPE, vendite.articoli_descrizioni_aggiuntive.descrizione%TYPE, vendite.articoli_descrizioni_aggiuntive.ordine%TYPE, vendite.articoli_descrizioni_aggiuntive.attivo%TYPE) IS
+                  'Verbo: scrive un testo di un articolo (vendite.articoli_descrizioni_aggiuntive), quello che la scheda del negozio mostra sotto la descrizione, e ne ritorna l''id. Con p_testo_id vuoto ne aggiunge uno, in coda se p_ordine e'' vuoto; altrimenti corregge quello indicato, lasciando ordine e attivo come sono se arrivano vuoti. Un testo si spegne (p_attivo falso) senza toglierlo: quello spento non esce nel negozio. Testo vuoto: E_VALIDAZIONE. Il testo che non c''e'' o di un altro articolo: E_ARTICOLO_TESTO_NON_TROVATO. Permesso: il livello di scrittura sull''articolo. I testi sono dell''articolo, comuni a tutte le aziende. INVOKER.';
+
+              CREATE FUNCTION catalogo.fn_togli_testo_articolo(
+                  p_testo_id vendite.articoli_descrizioni_aggiuntive.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'catalogo.fn_togli_testo_articolo';
+                  v_articolo vendite.articoli_descrizioni_aggiuntive.articolo_id%TYPE;
+              BEGIN
+                  -- Scopo: toglie un testo dell'articolo.
+                  PERFORM script.fn_guard_livello(
+                              script.fn_utente_di_sessione(c_chi), 'catalogo', 'articolo',
+                              'TUTTO'::config.livello_accesso);
+
+                  SELECT d.articolo_id INTO v_articolo
+                    FROM vendite.articoli_descrizioni_aggiuntive d
+                   WHERE d.id = p_testo_id;
+
+                  IF FOUND THEN
+                      PERFORM catalogo.fn_articolo_contenuti_blocca(v_articolo, c_chi);
+                      DELETE FROM vendite.articoli_descrizioni_aggiuntive d WHERE d.id = p_testo_id;
+                  END IF;
+
+                  IF v_articolo IS NULL OR NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo', c_chi, 'E_ARTICOLO_TESTO_NON_TROVATO',
+                          jsonb_build_object('campo', 'testo_id', 'testo_id', p_testo_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION catalogo.fn_togli_testo_articolo(vendite.articoli_descrizioni_aggiuntive.id%TYPE) IS
+                  'Verbo: toglie un testo di un articolo (vendite.articoli_descrizioni_aggiuntive). Il testo che non c''e'': E_ARTICOLO_TESTO_NON_TROVATO. Permesso: il livello di scrittura sull''articolo. Per nasconderlo al negozio senza perderlo si spegne, con catalogo.fn_scrivi_testo_articolo. INVOKER.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  catalogo.fn_articolo_contenuti_blocca(uuid, text),
+                  catalogo.fn_aggiungi_immagine_articolo(uuid, character varying, text, bigint, text, character varying),
+                  catalogo.fn_ordina_immagini_articolo(uuid, bigint[], bigint),
+                  catalogo.fn_togli_immagine_articolo(bigint),
+                  catalogo.fn_scrivi_testo_articolo(integer, uuid, character varying, smallint, boolean),
+                  catalogo.fn_togli_testo_articolo(integer)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS catalogo.fn_togli_testo_articolo(integer);
+              DROP FUNCTION IF EXISTS catalogo.fn_scrivi_testo_articolo(integer, uuid, character varying, smallint, boolean);
+              DROP FUNCTION IF EXISTS catalogo.fn_togli_immagine_articolo(bigint);
+              DROP FUNCTION IF EXISTS catalogo.fn_ordina_immagini_articolo(uuid, bigint[], bigint);
+              DROP FUNCTION IF EXISTS catalogo.fn_aggiungi_immagine_articolo(uuid, character varying, text, bigint, text, character varying);
+              DROP FUNCTION IF EXISTS catalogo.fn_articolo_contenuti_blocca(uuid, text);

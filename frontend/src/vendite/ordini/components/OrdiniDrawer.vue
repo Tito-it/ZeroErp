@@ -10,6 +10,8 @@ import { useI18n } from 'vue-i18n'
 import { useOrdiniStore } from '../stores/ordini'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
 import { useNoteDocumento } from '../../../core/composables/useNoteDocumento'
+import { useConfermaVendita, useRipartiConfermaMail } from '../../composables/useVenditaAzioni'
+import VenditaSegni from '../../components/VenditaSegni.vue'
 import { useNotify } from '../../../core/composables/useNotify'
 import { useInjectReadonly, READONLY_KEY } from '../../../core/composables/useReadonlyMode'
 import { useConfirmAction } from '../../../core/composables/useConfirmAction'
@@ -27,7 +29,7 @@ import { mapAvailableActionsToDrawerActions } from '../../../core/composables/us
 import { statoOrdineSeverity } from '../../../core/utils/severity'
 import { labelOrCode } from '../../../core/utils/i18nLabel'
 import { CAMPI_FORM_TESTATA_ORDINE } from '../constants'
-import { AZIONE_PUSH_COMMESSA } from '../../constants'
+import { AZIONE_PUSH_COMMESSA, AZIONE_RIGA_VENDITA } from '../../constants'
 import EntityPdfButton from '../../../documenti/components/EntityPdfButton.vue'
 import EmailDopoEmissione from '../../../documenti/components/EmailDopoEmissione.vue'
 import { SORGENTE_CODES } from '../../../documenti/constants'
@@ -654,6 +656,21 @@ async function dopoCambioStato(result) {
 // Azioni del drawer ordine consumate da DrawerActionsBar. Le transizioni di
 // stato arrivano data-driven da fn_available_actions_ordine (mapper condiviso
 // con preventivi/contratti); in readonly puro (LETTURA/split) sono nascoste.
+// Dopo un'azione sulla vendita: il dettaglio, e la lista dietro.
+async function dopoVendita() {
+  await loadDetail()
+  emit('changed')
+}
+// Le azioni della vendita fuori dagli stati: cliente sospeso, mail del negozio (BB).
+const confermaVendita = useConfermaVendita({
+  codice: AZIONE_RIGA_VENDITA.CONFERMA_ORDINE,
+  messaggioKey: 'vendite.vendita.conferma_messaggio_ordine',
+  conferma: store.confermaVendita, dopo: dopoVendita, readonly: () => isReadonlyPuro.value,
+})
+const ripartiMail = useRipartiConfermaMail({
+  riparti: store.ripartiConfermaMail, dopo: dopoVendita,
+})
+
 const drawerActions = computed(() => {
   if (!hasDetail.value) return []
   const readonlyPuro = isReadonlyPuro.value
@@ -685,6 +702,8 @@ const drawerActions = computed(() => {
       command: () => { evasioneDialogVisible.value = true },
     }, { t, te }),
     ...dateConsegnaAzione.value,
+    confermaVendita.azione(detail.value),
+    ripartiMail.azione(detail.value),
     contatoreNote.azione({
       label: t('vendite.ordini.gestisci_note'),
       command: () => apriNote(),
@@ -731,6 +750,7 @@ const drawerActions = computed(() => {
              DocumentoCollegamentiBar sotto la barra azioni, dove sta
              l'origine di TUTTI i domini (2026-07-25). -->
 
+        <VenditaSegni :documento="detail" />
         <template #status>
           <Tag
             :value="detail.stato_descrizione"
@@ -748,6 +768,7 @@ const drawerActions = computed(() => {
             :entity-id="effectiveOrdineId"
             :emittente-fiscale-id="detail?.emittente_fiscale_id ?? null"
             :pdf="capabilities.pdf"
+            :genera-se-vuota="!isReadonlyPuro"
             i18n-prefix="vendite.ordini.pdf"
             :dialog-title="detail.numero
               ? t('vendite.ordini.pdf.dialog_title', { numero: detail.numero })

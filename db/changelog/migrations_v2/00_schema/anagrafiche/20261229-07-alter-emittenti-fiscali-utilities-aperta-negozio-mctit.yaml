@@ -1,0 +1,79 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE UTILITY CHE HANNO UN NEGOZIO
+#   anagrafiche.emittenti_fiscali_utilities.aperta_negozio
+#   Brief: brief-negozio-area-clienti §3.3 (D-N9), §4.5, §12.2 (G-10)
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Il negozio dell'area clienti mostra e prezza per un'utility: un cliente
+#   compra se l'azienda ha acceso il negozio sull'utility del suo conto. La
+#   riga e' gia' «l'utility che l'azienda gestisce»: il segno sta li',
+#   accanto ad aperta_iscrizione.
+#
+# ── NESSUN GUARD SUL PDP ─────────────────────────────────────────
+#   aperta_iscrizione ha due guard che la vietano a un'utility col
+#   contatore, perche' chi si iscrive da se' un contatore non ce l'ha. Il
+#   negozio serve anche il cliente col contatore: qui non si copiano.
+#
+#   Default false: le righe gia' scritte restano senza negozio, accenderlo
+#   e' un gesto dell'azienda.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/anagrafiche/20261229-07-alter-emittenti-fiscali-utilities-aperta-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261229-07-alter-emittenti-fiscali-utilities-aperta-negozio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        anagrafiche.emittenti_fiscali_utilities.aperta_negozio: l'utility su cui l'azienda ha il negozio
+        dell'area clienti. Brief: brief-negozio-area-clienti §3.3.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid = 'anagrafiche.emittenti_fiscali_utilities'::regclass
+                 AND a.attname = 'aperta_negozio'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_utilities
+                  ADD COLUMN aperta_negozio BOOLEAN NOT NULL DEFAULT false;
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.aperta_negozio IS
+                  'L''azienda ha il negozio dell''area clienti su questa utility: i clienti che hanno il conto '
+                  'su di lei vedono il catalogo e ordinano (shop.fn_negozio_aperto). Senza il segno il cliente '
+                  'non e'' fra quelli con cui si compra, e rilegge soltanto gli ordini gia'' fatti. Vale anche '
+                  'per un''utility che chiede il PDP: il negozio serve anche chi ha il contatore.';
+
+              COMMENT ON TABLE anagrafiche.emittenti_fiscali_utilities IS
+                  'Le utility che ciascuna azienda (emittente fiscale) gestisce: una riga per coppia azienda e '
+                  'utility, e la riga presente vuol dire che l''azienda la gestisce. L''utility dev''essere ammessa '
+                  'per l''emittente fiscale nella matrice config.utilities_tipi_ruolo, e finche'' un''azienda la '
+                  'gestisce non ne esce (config.trgfn_utilities_tipi_ruolo_guard_uscita_ef). La riga non ha uno '
+                  'stato suo: attivo e'' sempre true, e un''azienda che gestisce un''utility non si spegne finche'' '
+                  'ha la sua riga. Sulla stessa riga i parametri d''importo dell''azienda per l''utility, tutti '
+                  'facoltativi: senza valore valgono la policy dell''emittente e quelli di sistema '
+                  '(anagrafiche.fn_parametri_importo_utility), e due segni: aperta_iscrizione, le utility fra cui '
+                  'sceglie chi si iscrive da se'', e aperta_negozio, le utility su cui l''azienda ha il negozio '
+                  'dell''area clienti. Azienda e utility non si spostano.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE anagrafiche.emittenti_fiscali_utilities DROP COLUMN IF EXISTS aperta_negozio;

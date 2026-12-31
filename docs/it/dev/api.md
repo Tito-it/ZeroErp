@@ -1176,8 +1176,8 @@ riaccenderle.
 | `/api/v1/portale/` | `PortaleAPIView` | Clienti (veste `CLIENTE`, per azienda) e fornitori (`FORNITORE_PORTALE`) |
 | `/api/v1/shop/` | `ShopAPIView` | Il negozio online: oggi le sole rotte anonime (attivazione dei link già emessi); nessuna veste autenticata |
 
-Le API di dominio del portale e del negozio (catalogo, ordini, checkout) non sono ancora
-scritte. Vedi [architettura multi-face auth](/guide/architettura-multi-face-auth) e il lavoro
+Sotto `/api/v1/portale/` c'è il negozio dell'area clienti, la prima API di dominio del portale. Vedi
+[architettura multi-face auth](/guide/architettura-multi-face-auth) e il lavoro
 aperto in `work-in-progress/`: `brief-negozio-area-clienti.md` (il negozio),
 `analisi-modello-area-clienti.md` §11 (le fatture del cliente),
 `analisi-simmetria-acquisti-vendite.md` §11-bis (il fornitore).
@@ -1208,6 +1208,8 @@ Le regole di un dominio stanno nella sua pagina, non qui: questa tabella dice do
 | **Pagamenti** | [incassi](/backend/pagamenti/manual/api_pagamenti): distinte, registrazione, abbinamento, code, rate e saldi, sistemazioni, canali di incasso · [PSP](/backend/pagamenti/manual/api_psp) |
 | **Magazzino** | [anagrafiche di magazzino](/backend/magazzino/manual/api_anagrafiche_magazzino): magazzini, ubicazioni, lotti · [documento interno e consultazione](/backend/magazzino/manual/api_magazzino): inventari, rettifiche, disponibilità, movimenti |
 | **Documenti** | [template e versioni](/backend/documenti/manual/api_documenti_templates) · [documenti per sorgente](/backend/documenti/manual/api_documenti_per_sorgente) · [helper per sorgente](/backend/documenti/manual/api_documenti_helpers) · [ristampa fedele](/backend/documenti/manual/api_ristampa_fedele) |
+| **Portale** | [il negozio dell'area clienti](/backend/portale/manual/api_negozio): catalogo, carrello, conferma, ordini del cliente, immagini e PDF |
+| **Negozio** | [il negozio, lato operatore](/backend/shop/manual/api_negozio_operatore): vetrina, categorie, richieste di prezzo |
 | **UI** | [liste configurabili](/backend/ui/manual/api_ui_liste) (anche `GET /ui/misure-pagina/`) · [dashboard](/backend/ui/manual/api_ui_dashboard) · [export liste](/backend/ui/manual/api_export_liste) · [personalizzazioni (admin)](/backend/ui/manual/api_ui_admin_personalizzazioni) |
 | **Assistente AI** | [domanda](/backend/ai-assistant/manual/api_ai_query) · [stato](/backend/ai-assistant/manual/api_ai_status) · [registro dei tool](/backend/ai-assistant/manual/ai_tool_registry). ⛔ Rotte montate solo con `AI_ENABLED=1` |
 
