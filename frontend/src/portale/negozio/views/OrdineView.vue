@@ -114,6 +114,16 @@ onMounted(async () => {
   gap: 0.5rem;
 }
 
+/* Il nome va a capo anche senza spazi; l'importo resta intero. */
+.ordine-riga__testa > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ordine-riga__testa > :last-child {
+  flex: none;
+}
+
 .ordine-riga__componente {
   padding-left: 0.75rem;
 }

@@ -18,14 +18,17 @@
 //       scegliere. In alto c'e' il solo benvenuto (Tid, 2026-12-30); chi ha piu'
 //       forniture ci legge anche quella scelta, perche' prezzi e carrello sono
 //       i suoi, e da li' la cambia. Il soggetto allora si cambia dalle iniziali.
+//       ⭐ Sul telefono l'azienda da cui si entra sta in una riga sua, sopra la
+//       barra (Tid, 2026-12-31): dentro la barra il suo logo finiva accanto al
+//       benvenuto, e sembrava il logo di chi e' entrato. La riga scorre via
+//       con la pagina; la barra resta.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
-import EmittenteMarchio from '../../core/components/EmittenteMarchio.vue'
+import { useRouter } from 'vue-router'
 import ImmagineSoggetto from '../../core/components/ImmagineSoggetto.vue'
-import LogoBrand from '../../core/components/LogoBrand.vue'
 import SchedaUtentePopover from '../../core/components/SchedaUtentePopover.vue'
 import InformazioniDialog from '../../core/components/InformazioniDialog.vue'
+import AreaClientiAzienda from './AreaClientiAzienda.vue'
 import AreaClientiNav from './AreaClientiNav.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
@@ -105,23 +108,13 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
 
 <template>
   <div class="area-clienti" :class="{ 'area-clienti--nav-basso': navInBasso || conBarraAzione }">
+    <div v-if="!ui.isDesktop && azienda !== undefined" class="area-testata">
+      <AreaClientiAzienda :azienda="azienda" :con-catalogo="conCatalogo" />
+    </div>
     <header class="area-barra app-clienti-vetro">
-      <component
-        :is="conCatalogo ? RouterLink : 'div'"
-        v-if="azienda !== undefined"
-        class="area-azienda"
-        :to="conCatalogo ? { name: 'portale-home' } : undefined"
-        :title="conCatalogo ? t('portale.area.torna_a', { pagina: t('nav_menu.portale.catalogo') }) : undefined"
-      >
-        <EmittenteMarchio
-          v-if="azienda"
-          :fonte="FONTE_IMMAGINE.AZIENDA_DELL_AREA"
-          :nome="azienda.nome"
-          :impronta="azienda.immagine_sha256"
-          :compatto="!ui.isDesktop"
-        />
-        <LogoBrand v-else :show-text="false" />
-      </component>
+      <AreaClientiAzienda
+        v-if="ui.isDesktop && azienda !== undefined" :azienda="azienda" :con-catalogo="conCatalogo"
+      />
       <AreaClientiNav v-if="ui.isDesktop" :voci="voci" :numeri="numeri" forma="alto" />
 
       <component
@@ -217,14 +210,14 @@ const vociUtente = computed(() => [tema.value, lingua.value, informazioni.value,
   border-radius: 28px;
 }
 
-.area-azienda {
-  flex: none;
-  min-height: var(--app-clienti-tocco);
+/* Il telefono: l'azienda da cui si entra, sopra la barra e allineata al suo
+   contenuto. */
+.area-testata {
+  max-width: var(--app-clienti-larghezza);
+  margin: 0 auto 0.375rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--app-clienti-radius-sm);
 }
 
 .area-soggetto {
@@ -298,7 +291,6 @@ button.area-soggetto {
   padding: 6px;
 }
 
-.area-azienda:focus-visible,
 .area-soggetto:focus-visible,
 .area-utente:focus-visible {
   outline: 2px solid var(--app-clienti-accent);
