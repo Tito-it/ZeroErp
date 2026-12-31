@@ -230,6 +230,12 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   Restano il collaudo a video, la seconda metà di D-M6 (la ricevuta), D-M9 (b), il secondo fattore proposto al
   privato, senza brief, la doc manuale del DB ancora sulle due vesti (§5.2) e, passate qui il 2026-12-29 da
   `sviluppo-multi-face-da-completare` (archiviato), le fatture nell'area clienti e i residui degli accessi (§11). Il negozio ne è uscito: voce qui sotto.
+- 📝 **L'area clienti: le fatture e che cosa resta da pagare** [DB, poi BE/FE] (`work-in-progress/brief-area-clienti-fatture-e-saldi.md`,
+  2026-12-31): elenco, dettaglio, saldi, PDF e mail su richiesta. Le decisioni sulla pagina sono prese (D-F1 … D-F6); il brief
+  assorbe le scadenze del cliente dal brief degli incassi (§3.3). Decise il 2026-12-31 le domande del §5 (il cliente vede la
+  fattura dall'invio allo SDI; la stessa regola di perimetro va nella policy, e gli ordini si allineano nello stesso giro).
+  Non iniziato: dopo la rilettura critica (§10, 2026-12-31) le domande D-F14 … D-F20 sono decise e Tid ha dato il via al
+  giro DB, sul piano a un giro DB e un giro BE/FE (§10.3).
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),

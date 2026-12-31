@@ -1,6 +1,6 @@
 # Cantiere contabili di pagamento — posting e abbinamento rata ↔ incasso
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-21
+## ⏭️ Chi riparte — aggiornato al 2026-12-31
 
 **Riparte: Tid**, col collaudo a video. Il cantiere è costruito (DB, backend e frontend): registrazione, abbinamento alla
 rata, perimetro per azienda, code di lavoro, sistemazioni. Restano gli sviluppi che lo usano, nessuno iniziato.
@@ -9,7 +9,7 @@ rata, perimetro per azienda, code di lavoro, sistemazioni. Restano gli sviluppi 
 | --- | --- | --- | --- | --- |
 | 1 | Tid, con un operatore | Il collaudo a video. Un difetto trovato apre un brief nuovo | [copione](collaudo-in-app-incassi-distinte-e-sistemazioni.md) | — |
 | 2 | team BE/FE | Lo scadenzario: la pagina, coi crediti da rimborsare (D8 b). La rotta `GET /pagamenti/rate/` c'è | §3.4 | il via di Tid |
-| 3 | team BE/FE | Le scadenze nel portale clienti: manca l'endpoint, le policy di lettura del cliente ci sono | §3.3 | il via di Tid |
+| 3 | team BE/FE | Le scadenze nel portale clienti: ⭐ dal 2026-12-31 sono nel [brief delle fatture dell'area clienti](brief-area-clienti-fatture-e-saldi.md), la stessa pagina | §3.3 | quel brief |
 | 4 | sessione DB | Il blocco `2.4 DatiPagamento` del payload FatturaPA | §3.2 | la ripresa del cantiere SDI |
 | 5 | da assegnare | L'import del flusso bancario (D6) e l'abbinamento automatico (D4) | §4-bis | il via di Tid |
 | 6 | sessione DB, poi BE | R-16.2 e R-16.3: chi può chiedere una transizione, e la regola del contenuto fermo in una sede sola | §2-bis, D16-D18 | un lavoro che riapra quegli oggetti |
@@ -1230,6 +1230,10 @@ scrivere due volte il lettore delle rate.
 renderebbe esatto l'abbinamento automatico (D4). Da tenere presente scrivendolo.
 
 ### 3.3 ⏸️ Portale clienti — `GET /api/portale/scadenze/`
+
+> ⚠️ **Superata il 2026-12-31**: le scadenze del cliente si costruiscono con le sue fatture, nel
+> [brief delle fatture dell'area clienti](brief-area-clienti-fatture-e-saldi.md). Non nasce una rotta delle scadenze a sé: le
+> rate si leggono nel dettaglio della fattura. Le due avvertenze del §3.4 valgono anche lì.
 
 > ⏸️ **Ancora da fare, e il prerequisito è caduto** (riletto il 2026-12-21). La 3.1 c'è, e la veste `CLIENTE` legge già le rate e
 > i movimenti delle proprie fatture (policy `rls_fatture_scadenze_ba_ownership` e `rls_vendite_movimenti_ba_ownership`). Manca
