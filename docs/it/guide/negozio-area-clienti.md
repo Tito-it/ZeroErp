@@ -1,6 +1,6 @@
 # Guida — Il negozio dell'area clienti
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: chi configura la vendita ai clienti dall'area clienti, chi risponde alle richieste di prezzo, chi
 > sviluppa le rotte e gli schermi del negozio
@@ -120,7 +120,8 @@ comune mette in vendita.
 | comune | il solo super admin |
 
 Lo stesso vale per le categorie: una categoria è di un'azienda oppure comune. Una categoria non si cancella: si spegne,
-e spenta non compare più nel negozio. Il cliente vede le sole categorie che hanno almeno un articolo visibile.
+e spenta non compare più nel negozio. Spegnerla non la toglie dagli articoli che la portano: riaccesa, li ritrova, anche
+se nel frattempo le loro righe sono state salvate. Il cliente vede le sole categorie che hanno almeno un articolo visibile.
 
 ### 3.2 L'omaggio
 
@@ -389,6 +390,11 @@ L'azione `rispondi_prezzo_negozio` sta nella stessa area ed è distinta dal prez
 
 Il cliente non legge e non scrive le tabelle del negozio: passa solo dalle funzioni, che decidono per lui che cosa può
 vedere. L'operatore le legge, per le sue aziende, e le scrive solo coi verbi.
+
+Per l'operatore il negozio è una **voce sua del menu**, «Negozio», con tre pagine: la vetrina (gli articoli in vendita),
+le categorie e le richieste di prezzo. Chi ha il solo negozio ci entra senza avere le vendite. Nelle due liste della
+vetrina le righe comuni a tutte le aziende stanno accanto a quelle dell'azienda: chi non è super admin le legge, e il
+gesto per cambiarle è spento col suo motivo.
 
 ---
 

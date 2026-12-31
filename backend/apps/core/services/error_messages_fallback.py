@@ -1624,6 +1624,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_SHOP_MOTIVO_OBBLIGATORIO": "Scrivi il motivo del rifiuto: il cliente lo legge.",
     "E_SHOP_NEGOZIO_CHIUSO": "Il negozio non è disponibile per questa fornitura.",
     "E_SHOP_OMAGGIO_SOLO_AZIENDA": "L'omaggio si segna solo sulla scelta di un'azienda.",
+    "E_SHOP_PDF_NON_DISPONIBILE": "Il PDF non è ancora disponibile.",
     "E_SHOP_PREZZO_NON_RICHIEDIBILE": "Per questo articolo il prezzo non si può chiedere.",
     "E_SHOP_PREZZO_RISPOSTA_NON_VALIDO": "Il prezzo deve essere maggiore di zero.",
     "E_SHOP_RICEVUTA_BA_CANALE_INVALIDO": "Il billing account collegato alla ricevuta non e' di canale SHOP.",

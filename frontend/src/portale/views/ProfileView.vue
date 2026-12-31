@@ -4,18 +4,21 @@
 -->
 <script setup>
 // Scopo: il profilo dell'area clienti, per il cliente e per il fornitore: chi
-//        e' entrato e con quale email.
-// Note: ⏳ «Le tue forniture», con la consegna abituale e la fatturazione di
-//       ciascuna, aspetta dal DB la richiesta R-11 di
-//       brief-negozio-area-clienti §9.
+//        e' entrato e con quale email. Il cliente ci legge anche le sue
+//        forniture, ognuna con la consegna abituale (che cambia lui) e la
+//        fatturazione (che cambia un operatore).
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RUOLO_APPLICATIVO } from '../../core/constants'
 import { useAuthStore } from '../../stores/auth'
+import FornitureProfilo from '../negozio/components/FornitureProfilo.vue'
 import TornaIndietro from '../negozio/components/TornaIndietro.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
 const email = computed(() => auth.user?.utente?.email || '—')
+// Il fornitore non ha forniture, e la rotta non e' della sua veste.
+const eCliente = computed(() => auth.ruoloApplicativo === RUOLO_APPLICATIVO.CLIENTE)
 </script>
 
 <template>
@@ -37,6 +40,7 @@ const email = computed(() => auth.user?.utente?.email || '—')
         </div>
       </dl>
     </section>
+    <FornitureProfilo v-if="eCliente" />
   </section>
 </template>
 

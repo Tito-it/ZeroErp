@@ -414,6 +414,7 @@
     "pratiche": "Cases",
     "vendite": "Sales",
     "acquisti": "Purchases",
+    "negozio": "Shop",
     "magazzino": "Warehouse",
     "pagamenti": "Payments",
     "amm-software": "Admin Software",
@@ -510,8 +511,12 @@
       "contratti": "Contracts",
       "promo-articoli": "Promo articles",
       "approvazioni-prezzo": "Price approvals",
-      "tool-fatturazione": "Invoicing tools",
-      "negozio-richieste-prezzo": "Price requests"
+      "tool-fatturazione": "Invoicing tools"
+    },
+    "negozio": {
+      "richieste-prezzo": "Price requests",
+      "vetrina": "Shop window",
+      "categorie": "Categories"
     },
     "pratiche": {
       "home": "Cases Home",
@@ -972,7 +977,8 @@
         "messo": "Cart updated",
         "vai_al_carrello": "Go to the cart",
         "ferma_titolo": "You asked for the price of this item",
-        "ferma": "The price applies to the quantity you asked for. To change it, remove the item from the cart and add it again."
+        "ferma": "The price applies to the quantity you asked for. To change it, remove the item from the cart and add it again.",
+        "immagine_n": "Image {n} of {totale}"
       },
       "stato_riga": {
         "RISPOSTA": "Price for you, valid until {scadenza}.",
@@ -1009,7 +1015,8 @@
         "titolo": "Deliver to",
         "cambia": "Change",
         "da_scegliere": "Choose where to deliver",
-        "nessuno": "We have no delivery address for you. Contact us to add one."
+        "nessuno": "We have no delivery address for you. Contact us to add one.",
+        "assente": "Not specified"
       },
       "totali": {
         "imponibile": "Taxable amount",
@@ -1038,7 +1045,11 @@
         "documento": "Document",
         "note": "Notes",
         "righe_senza_iva": "Item prices are VAT excluded.",
-        "mostra_altri": "Show more ({n} of {totale})"
+        "mostra_altri": "Show more ({n} of {totale})",
+        "periodo": "Period",
+        "vuoto_periodo_titolo": "No orders in this period",
+        "vuoto_periodo_testo": "Change the dates, or clear the period to see them all.",
+        "scarica_pdf": "Download the PDF"
       }
     },
     "accesso_portale_title": "Portal access",
@@ -1081,7 +1092,17 @@
       "title": "Your profile",
       "dati_title": "Your details",
       "nome": "Name",
-      "email": "Sign-in email"
+      "email": "Sign-in email",
+      "forniture": {
+        "titolo": "Your supplies",
+        "nessuna": "There are no supplies in your name.",
+        "consegna_abituale": "Usual delivery address",
+        "consegna_cambiata": "Usual delivery address changed. It applies from your next cart.",
+        "consegna_ferma": "The shop is not open for this supply: the usual delivery address cannot be changed.",
+        "fatturazione": "Billing address",
+        "fatturazione_assente": "Not specified",
+        "fatturazione_nota": "Contact us to change it."
+      }
     },
     "referenti_nessuno": "No contact person invited.",
     "btn_invita_referente": "Invite a contact person to the portal"
@@ -1163,13 +1184,63 @@
       "col_articoli": "Items",
       "col_generale": "For all companies",
       "col_emittente_fiscale": "Company",
-      "col_aggiornato_il": "Updated on"
+      "col_aggiornato_il": "Updated on",
+      "titolo_singolare": "Shop category",
+      "nuova": "New category",
+      "creata": "Category created.",
+      "salvata": "Category saved.",
+      "cerca": "Search by code or name",
+      "solo_accese": "Active only",
+      "comune_solo_amministratore": "This category applies to all companies: an administrator changes it.",
+      "field_nome": "Name",
+      "hint_nome": "The name the customer reads in the shop.",
+      "hint_ordine": "The position among the shop categories: lower numbers first.",
+      "hint_attivo": "When off, the category no longer appears in the shop. It is not deleted.",
+      "hint_azienda": "The category is created for the company you are working on.",
+      "hint_generale": "On: the category applies to all companies. Off: it belongs to the company you are working on.",
+      "conferma_disattiva_title": "Deactivate category",
+      "conferma_disattiva": "Deactivate category {codice}? It will no longer appear in the shop.",
+      "conferma_riattiva_title": "Reactivate category",
+      "conferma_riattiva": "Reactivate category {codice}?",
+      "esito_disattiva": "Category deactivated.",
+      "esito_riattiva": "Category reactivated."
     },
     "stato_invio": {
       "DA_FARE": "To be sent",
       "IN_INVIO": "Being sent",
       "SPEDITA": "Sent",
       "FALLITA": "Failed"
+    },
+    "documenti": {
+      "pdf_reason": {
+        "non_disponibile": "The PDF is not available yet."
+      }
+    },
+    "vetrina": {
+      "titolo_singolare": "Item on sale",
+      "nuovo": "Put on sale",
+      "cerca": "Search by item or category",
+      "solo_in_vendita": "On sale only",
+      "togli": "Take off sale",
+      "metti": "Put back on sale",
+      "tolto": "Item taken off sale.",
+      "messo": "Item put back on sale.",
+      "salvato": "Shop window updated.",
+      "comune_solo_amministratore": "This choice applies to all companies: an administrator changes it.",
+      "tutte_le_aziende": "All companies",
+      "field_articolo": "Item",
+      "field_articolo_placeholder": "Search by code or description",
+      "hint_articolo": "Only goods are sold in the shop. If the item is already on sale for this company, its row is updated.",
+      "field_azienda": "Company",
+      "hint_azienda": "The row is created for the company you are working on.",
+      "hint_generale": "On: the choice applies to all companies, until a company makes its own. Off: it applies to the company you are working on.",
+      "hint_vendibile": "Off, the item leaves this company's shop even if the common choice puts it on sale.",
+      "hint_omaggio": "On, the item can be ordered at zero price too.",
+      "hint_omaggio_comune": "Each company decides its free items: it cannot be set on the common choice.",
+      "field_categorie_placeholder": "No category",
+      "nessuna_categoria": "There are no active categories for this company.",
+      "hint_categorie": "Where the customer finds the item. Chosen among the company's categories and the common ones.",
+      "hint_categorie_spente": "The item also stays in one turned-off category: turned back on, it will show it again. | The item also stays in {n} turned-off categories: turned back on, they will show it again."
     }
   },
   "auth": {
@@ -4769,6 +4840,7 @@
       "contesto_pricing_categoria_tooltip": "No active contract: prices are resolved from the price list mapped to the customer's category.",
       "contesto_pricing_none": "Pricing not configured",
       "contesto_pricing_none_tooltip": "No active contract and no category price list mapped for this utility. Enter prices manually or configure contract/category.",
+      "badge_origine_componenti": "Sum of components",
       "badge_origine_manuale": "Manual",
       "badge_origine_tooltip": "Price origin: {origine}",
       "richiedi_approvazione": "Request approval",

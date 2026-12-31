@@ -414,6 +414,7 @@
     "pratiche": "Pratiche",
     "vendite": "Vendite",
     "acquisti": "Acquisti",
+    "negozio": "Negozio",
     "magazzino": "Magazzino",
     "pagamenti": "Pagamenti",
     "amm-software": "Amm. Software",
@@ -510,8 +511,12 @@
       "contratti": "Contratti",
       "promo-articoli": "Promo articoli",
       "approvazioni-prezzo": "Approvazioni prezzo",
-      "tool-fatturazione": "Tool fatturazione",
-      "negozio-richieste-prezzo": "Richieste di prezzo"
+      "tool-fatturazione": "Tool fatturazione"
+    },
+    "negozio": {
+      "richieste-prezzo": "Richieste di prezzo",
+      "vetrina": "Vetrina",
+      "categorie": "Categorie"
     },
     "pratiche": {
       "home": "Home Pratiche",
@@ -972,7 +977,8 @@
         "messo": "Carrello aggiornato",
         "vai_al_carrello": "Vai al carrello",
         "ferma_titolo": "Hai chiesto il prezzo di questo articolo",
-        "ferma": "Il prezzo vale per la quantità chiesta. Per cambiarla, toglilo dal carrello e rimettilo."
+        "ferma": "Il prezzo vale per la quantità chiesta. Per cambiarla, toglilo dal carrello e rimettilo.",
+        "immagine_n": "Immagine {n} di {totale}"
       },
       "stato_riga": {
         "RISPOSTA": "Prezzo per te, valido fino al {scadenza}.",
@@ -1009,7 +1015,8 @@
         "titolo": "Consegna a",
         "cambia": "Cambia",
         "da_scegliere": "Scegli dove consegnare",
-        "nessuno": "Non abbiamo un tuo indirizzo di consegna. Contattaci per aggiungerlo."
+        "nessuno": "Non abbiamo un tuo indirizzo di consegna. Contattaci per aggiungerlo.",
+        "assente": "Non indicata"
       },
       "totali": {
         "imponibile": "Imponibile",
@@ -1038,7 +1045,11 @@
         "documento": "Documento",
         "note": "Note",
         "righe_senza_iva": "I prezzi degli articoli sono IVA esclusa.",
-        "mostra_altri": "Mostra altri ({n} di {totale})"
+        "mostra_altri": "Mostra altri ({n} di {totale})",
+        "periodo": "Periodo",
+        "vuoto_periodo_titolo": "Nessun ordine nel periodo",
+        "vuoto_periodo_testo": "Cambia le date, oppure togli il periodo per vederli tutti.",
+        "scarica_pdf": "Scarica il PDF"
       }
     },
     "accesso_portale_title": "Accesso portale",
@@ -1081,7 +1092,17 @@
       "title": "Il tuo profilo",
       "dati_title": "I tuoi dati",
       "nome": "Nome",
-      "email": "Email di accesso"
+      "email": "Email di accesso",
+      "forniture": {
+        "titolo": "Le tue forniture",
+        "nessuna": "Non risultano forniture a tuo nome.",
+        "consegna_abituale": "Consegna abituale",
+        "consegna_cambiata": "Consegna abituale cambiata. Vale dal prossimo carrello.",
+        "consegna_ferma": "Per questa fornitura il negozio non è aperto: la consegna abituale non si cambia.",
+        "fatturazione": "Fatturazione",
+        "fatturazione_assente": "Non indicata",
+        "fatturazione_nota": "Per cambiarla contattaci."
+      }
     },
     "referenti_nessuno": "Nessun referente invitato.",
     "btn_invita_referente": "Invita un referente al portale"
@@ -1163,13 +1184,63 @@
       "col_articoli": "Articoli",
       "col_generale": "Per tutte le aziende",
       "col_emittente_fiscale": "Azienda",
-      "col_aggiornato_il": "Aggiornata il"
+      "col_aggiornato_il": "Aggiornata il",
+      "titolo_singolare": "Categoria del negozio",
+      "nuova": "Nuova categoria",
+      "creata": "Categoria creata.",
+      "salvata": "Categoria salvata.",
+      "cerca": "Cerca per codice o nome",
+      "solo_accese": "Solo attive",
+      "comune_solo_amministratore": "Questa categoria vale per tutte le aziende: la cambia un amministratore.",
+      "field_nome": "Nome",
+      "hint_nome": "Il nome che il cliente legge nel negozio.",
+      "hint_ordine": "La posizione fra le categorie del negozio: prima i numeri più bassi.",
+      "hint_attivo": "Spenta, la categoria non compare più nel negozio. Non si cancella.",
+      "hint_azienda": "La categoria nasce per l'azienda su cui stai lavorando.",
+      "hint_generale": "Acceso: la categoria vale per tutte le aziende. Spento: è dell'azienda su cui stai lavorando.",
+      "conferma_disattiva_title": "Disattiva categoria",
+      "conferma_disattiva": "Disattivare la categoria {codice}? Non comparirà più nel negozio.",
+      "conferma_riattiva_title": "Riattiva categoria",
+      "conferma_riattiva": "Riattivare la categoria {codice}?",
+      "esito_disattiva": "Categoria disattivata.",
+      "esito_riattiva": "Categoria riattivata."
     },
     "stato_invio": {
       "DA_FARE": "Da mandare",
       "IN_INVIO": "In invio",
       "SPEDITA": "Spedita",
       "FALLITA": "Fallita"
+    },
+    "documenti": {
+      "pdf_reason": {
+        "non_disponibile": "Il PDF non è ancora disponibile."
+      }
+    },
+    "vetrina": {
+      "titolo_singolare": "Articolo in vendita",
+      "nuovo": "Metti in vendita",
+      "cerca": "Cerca per articolo o categoria",
+      "solo_in_vendita": "Solo in vendita",
+      "togli": "Togli dalla vendita",
+      "metti": "Rimetti in vendita",
+      "tolto": "Articolo tolto dalla vendita.",
+      "messo": "Articolo rimesso in vendita.",
+      "salvato": "Vetrina aggiornata.",
+      "comune_solo_amministratore": "Questa scelta vale per tutte le aziende: la cambia un amministratore.",
+      "tutte_le_aziende": "Tutte le aziende",
+      "field_articolo": "Articolo",
+      "field_articolo_placeholder": "Cerca per codice o descrizione",
+      "hint_articolo": "Nel negozio si vende solo merce. Se l'articolo è già in vendita per questa azienda, la sua riga si aggiorna.",
+      "field_azienda": "Azienda",
+      "hint_azienda": "La riga nasce per l'azienda su cui stai lavorando.",
+      "hint_generale": "Acceso: la scelta vale per tutte le aziende, finché un'azienda non ne fa una sua. Spento: vale per l'azienda su cui stai lavorando.",
+      "hint_vendibile": "Spento, l'articolo esce dal negozio di questa azienda anche se la scelta comune lo mette in vendita.",
+      "hint_omaggio": "Acceso, l'articolo si ordina anche a prezzo zero.",
+      "hint_omaggio_comune": "L'omaggio lo decide ogni azienda: sulla scelta comune non si segna.",
+      "field_categorie_placeholder": "Nessuna categoria",
+      "nessuna_categoria": "Non ci sono categorie accese per questa azienda.",
+      "hint_categorie": "Dove il cliente trova l'articolo. Si scelgono fra le categorie dell'azienda e quelle comuni.",
+      "hint_categorie_spente": "L'articolo resta anche in una categoria spenta: riaccesa, lo ritrova. | L'articolo resta anche in {n} categorie spente: riaccese, lo ritrovano."
     }
   },
   "auth": {
@@ -4769,6 +4840,7 @@
       "contesto_pricing_categoria_tooltip": "Nessun contratto attivo: i prezzi vengono risolti dal listino mappato alla categoria del cliente.",
       "contesto_pricing_none": "Pricing non configurato",
       "contesto_pricing_none_tooltip": "Nessun contratto attivo e nessun listino di categoria mappato per questa utility. I prezzi vanno inseriti manualmente o configurato il contratto/categoria.",
+      "badge_origine_componenti": "Somma dei componenti",
       "badge_origine_manuale": "Manuale",
       "badge_origine_tooltip": "Origine prezzo: {origine}",
       "richiedi_approvazione": "Richiedi approvazione",

@@ -8,20 +8,30 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
-import { STATUS_ICONS } from '../../../core/constants'
+import { useFileDownload } from '../../../core/composables/useFileDownload'
+import { MANAGE_ICONS, STATUS_ICONS } from '../../../core/constants'
 import { intlLocale } from '../../../core/i18n'
 import { displayGiornoEsteso } from '../../../core/utils/date'
 import { formatCurrency, formatQuantita } from '../../../core/utils/format'
-import { getOrdine } from '../api'
+import { labelOrCode } from '../../../core/utils/i18nLabel'
+import { getOrdine, scaricaOrdinePdf } from '../api'
 import { formatPrezzo, nomeFornitura } from '../formato'
 import RiepilogoTotali from '../components/RiepilogoTotali.vue'
 import StatoVuoto from '../components/StatoVuoto.vue'
 import TornaIndietro from '../components/TornaIndietro.vue'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const route = useRoute()
 const { execute, loading, messaggioErrore } = useApiHandler()
 const ordine = ref(null)
+const { download, loading: inScarico } = useFileDownload()
+
+// Scopo: scarica il PDF dell'ordine. ⛔ Se c'e' lo dice il dettaglio
+//        (`pdf_disponibile`, col suo motivo): la rotta non lo produce.
+// Il nome lo da' il backend; questo vale solo se non arriva.
+const scaricaPdf = () => download(
+  () => scaricaOrdinePdf(ordine.value.ordine_id), { fallbackFilename: [ordine.value.numero, 'pdf'].join('.') },
+)
 
 onMounted(async () => {
   ordine.value = await execute(() => getOrdine(route.params.ordineId), { silent: true })
@@ -71,6 +81,17 @@ onMounted(async () => {
       <p class="negozio-nota">{{ t('portale.negozio.ordini.righe_senza_iva') }}</p>
     </div>
     <RiepilogoTotali :documento="ordine" />
+    <div class="ordine-pdf">
+      <button
+        type="button" class="negozio-btn" :disabled="!ordine.pdf_disponibile || inScarico" @click="scaricaPdf"
+      >
+        <i :class="MANAGE_ICONS.DOWNLOAD" aria-hidden="true" />
+        {{ t('portale.negozio.ordini.scarica_pdf') }}
+      </button>
+      <span v-if="!ordine.pdf_disponibile && ordine.pdf_motivo_key" class="negozio-nota">
+        {{ labelOrCode(t, te, ordine.pdf_motivo_key, ordine.pdf_motivo_key) }}
+      </span>
+    </div>
     <div v-if="ordine.note.length" class="negozio-card">
       <h2 class="negozio-nota">{{ t('portale.negozio.ordini.note') }}</h2>
       <p v-for="(nota, i) in ordine.note" :key="i" class="ordine-nota">{{ nota }}</p>
@@ -100,6 +121,13 @@ onMounted(async () => {
 .ordine-riga + p,
 .negozio-elenco + .negozio-nota {
   padding-top: 0.625rem;
+}
+
+.ordine-pdf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .ordine-nota {

@@ -51,19 +51,23 @@ const prima = computed(() => {
 })
 const quantita = computed(() => `${formatQuantita(props.riga.quantita)} ${props.riga.uom_codice}`)
 
+// Il meno che si puo' chiedere dell'unita' della riga: il suo passo, o uno.
+const minimo = computed(() => Number(props.riga.passo) || 1)
+
 const porta = (q) => negozio.metti(props.riga.articolo_id, q, props.riga.uom_id)
 </script>
 
 <template>
   <li class="carrello-riga">
-    <ImmagineArticolo class="carrello-riga__immagine" />
+    <ImmagineArticolo class="carrello-riga__immagine" :immagine-id="riga.immagine_id" />
     <div class="carrello-riga__corpo">
       <div class="carrello-riga__testa">
         <span class="carrello-riga__nome">{{ riga.descrizione }}</span>
-        <!-- L'importo della riga arriva senza IVA: al privato si mostra il solo
-             prezzo unitario, che e' con l'IVA. -->
+        <!-- L'importo della riga col suo prezzo: con l'IVA al privato, senza
+             all'azienda. ⚠️ La somma delle righe con l'IVA puo' scostarsi di
+             qualche centesimo dal totale, che resta quello del riepilogo. -->
         <strong v-if="omaggio">{{ t('portale.negozio.prezzo.omaggio') }}</strong>
-        <strong v-else-if="conPrezzo && !negozio.ivaInclusa">{{ formatCurrency(riga.importo) }}</strong>
+        <strong v-else-if="conPrezzo">{{ formatCurrency(negozio.ivaInclusa ? riga.importo_con_iva : riga.importo) }}</strong>
       </div>
       <span class="negozio-nota">
         {{ riga.codice }}<template v-if="conPrezzo && !omaggio"> · {{ prezzo }} / {{ riga.uom_codice }}</template>
@@ -88,7 +92,8 @@ const porta = (q) => negozio.metti(props.riga.articolo_id, q, props.riga.uom_id)
         <SelettoreQuantita
           v-if="riga.modificabile"
           :model-value="riga.quantita"
-          :minimo="1"
+          :passo="riga.passo"
+          :minimo="minimo"
           :nome="riga.descrizione"
           :disabled="negozio.inScrittura"
           @update:model-value="porta"

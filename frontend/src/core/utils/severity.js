@@ -266,6 +266,9 @@ export const PRICING_ORIGINE_MAP = {
   CONTRATTO_AGGIUNTA: 'info',
   CATEGORIA: 'success',
   LISTINO_BUNDLE: 'help',
+  // La somma dei componenti di un kit, ciascuno con la sua provenienza: la
+  // stessa tinta del prezzo bundle.
+  COMPONENTI: 'help',
   MANUALE: 'secondary',
 }
 export function pricingOrigineSeverity(codice) {
@@ -286,6 +289,7 @@ export const PRICING_ORIGINE_LABEL_KEY = {
   CONTRATTO_AGGIUNTA: 'vendite.preventivi.badge_origine_contratto_aggiunta',
   CATEGORIA: 'vendite.preventivi.badge_origine_categoria',
   LISTINO_BUNDLE: 'vendite.preventivi.badge_origine_listino_bundle',
+  COMPONENTI: 'vendite.preventivi.badge_origine_componenti',
   MANUALE: 'vendite.preventivi.badge_origine_manuale',
 }
 

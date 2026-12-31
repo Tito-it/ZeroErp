@@ -180,6 +180,7 @@ _FUORI_PERIMETRO: dict[str, str] = {
     "ApiOperatoriReparto": "operatori assegnabili: lookup sulle risorse umane, non la pratica",
     "ValidaCFPIVAView": "calcolo senza dati: controlla un codice fiscale o una partita IVA, non legge ne' scrive un soggetto",
     "GeneraCFView": "calcolo senza dati: compone un codice fiscale dai dati del form, non legge ne' scrive un soggetto",
+    "ApiOrdineRipartiConfermaMail": "la mail del negozio, non l'ordine: la decide il livello sull'area `shop`, come il verbo del DB",
 }
 
 # ⭐ Le rotte di nascita e i figli che scrivono col padre (D-SO-4): chiedono

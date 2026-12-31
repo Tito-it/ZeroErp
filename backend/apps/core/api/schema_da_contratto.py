@@ -69,6 +69,10 @@ def lista_di_testi(**kw: Any) -> serializers.Field:
     return serializers.ListField(child=serializers.CharField(), **kw)
 
 
+def lista_di_interi(**kw: Any) -> serializers.Field:
+    return serializers.ListField(child=serializers.IntegerField(), **kw)
+
+
 # Scopo: lo schema del corpo di una scrittura, dalle chiavi del contratto.
 #        `tipi`: il dizionario del dominio. `obbligatorie`: le chiavi senza cui
 #        il service rifiuta (le altre sono facoltative, come le tratta il

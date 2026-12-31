@@ -9,8 +9,8 @@
 //        cliente non si conferma.
 // ⭐ Se una richiesta si puo' ancora decidere, e se l'avviso si puo' far
 //    ripartire, lo dice il DB sulla riga (BB `useAzioneRiga`). Chi puo' farlo
-//    lo dice l'azione `prezzo_override_manuale`: senza, la lista si legge e i
-//    gesti non ci sono.
+//    lo dice l'azione `rispondi_prezzo_negozio`, dell'area del negozio: senza,
+//    la lista si legge e i gesti non ci sono.
 import { onActivated, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import InputText from 'primevue/inputtext'
@@ -34,14 +34,14 @@ import { formatCurrency } from '../../core/utils/format'
 import { labelOrCode } from '../../core/utils/i18nLabel'
 import { buildOptionsConTutti } from '../../core/utils/options'
 import { statoInvioNegozioSeverity, statoRichiestaPrezzoSeverity } from '../../core/utils/severity'
-import { rifiutaRichiestaPrezzo, ripartiAvvisoPrezzo, rispondiRichiestaPrezzo } from '../api/negozio'
-import { PRICING_ACTIONS } from '../constants'
-import { useNegozioRichiestePrezzoStore } from '../stores/negozioRichiestePrezzo'
-import RispondiPrezzoDialog from '../negozio/RispondiPrezzoDialog.vue'
+import { rifiutaRichiestaPrezzo, ripartiAvvisoPrezzo, rispondiRichiestaPrezzo } from '../api'
+import RispondiPrezzoDialog from '../components/RispondiPrezzoDialog.vue'
+import { NEGOZIO_ACTIONS } from '../constants'
+import { useNegozioRichiestePrezzoStore } from '../stores/richiestePrezzo'
 
 const { t, te } = useI18n()
 const store = useNegozioRichiestePrezzoStore({ diCasa: true })
-const { isAllowed: puoDecidere } = useActionPermission(PRICING_ACTIONS.OVERRIDE)
+const { isAllowed: puoDecidere } = useActionPermission(NEGOZIO_ACTIONS.RISPONDI_PREZZO)
 const { execute, loading, campiErrati } = useApiHandler()
 const risposta = useAzioneRiga(AZIONE_RIGA_RICHIESTA_PREZZO.RISPONDI)
 const rifiuto = useAzioneRiga(AZIONE_RIGA_RICHIESTA_PREZZO.RIFIUTA)

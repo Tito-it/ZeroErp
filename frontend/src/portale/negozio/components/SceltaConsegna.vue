@@ -3,45 +3,63 @@
   Copyright (C) 2026 Tid (Michele Carlo Titini)
 -->
 <script setup>
-// Scopo: dove si consegna: l'indirizzo scelto, e la scelta fra quelli che il
-//        cliente ha gia' in anagrafica (D-N16). Senza una scelta l'elenco e'
-//        gia' aperto. Con un indirizzo solo lo si propone, ma lo sceglie lui.
-import { computed, onMounted, ref } from 'vue'
+// Scopo: dove si consegna: l'indirizzo che vale adesso, e la scelta fra quelli
+//        che il cliente ha gia' in anagrafica (D-N16). Serve due volte: la
+//        consegna di un carrello, e la consegna abituale di una fornitura nel
+//        profilo. ⛔ Qui non si scrive niente: la scelta la porta `scegli`, di
+//        chi ospita, e la consegna riletta torna dalla prop.
+// ⭐ Senza una consegna l'elenco e' gia' aperto. Con un indirizzo solo lo si
+//    propone, ma lo sceglie il cliente.
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useApiHandler } from '../../../core/composables/useApiHandler'
 import { listIndirizziConsegna } from '../api'
-import { useNegozioStore } from '../store'
 
+const props = defineProps({
+  // La fornitura di cui si sceglie la consegna.
+  clienteId: { type: Number, required: true },
+  // La consegna di adesso: `{ origine, indirizzo_id, indirizzo }`, o null.
+  consegna: { type: Object, default: null },
+  titolo: { type: String, required: true },
+  // Porta la scelta a chi la scrive: `(indirizzo) => Promise<riuscita>`.
+  scegli: { type: Function, required: true },
+  // Si legge e non si cambia (la consegna abituale a negozio chiuso).
+  modificabile: { type: Boolean, default: true },
+  occupato: { type: Boolean, default: false },
+})
 const { t } = useI18n()
-const negozio = useNegozioStore()
 const { execute, loading } = useApiHandler()
 
+// null = non ancora letti, o lettura non riuscita.
 const indirizzi = ref(null)
 const cambia = ref(false)
-const consegna = computed(() => negozio.carrello?.consegna ?? null)
-const aperto = computed(() => cambia.value || !consegna.value)
-const scelto = (i) => i.origine === consegna.value?.origine && i.indirizzo_id === consegna.value?.indirizzo_id
+const aperto = computed(() => props.modificabile && (cambia.value || !props.consegna))
+const scelto = (i) => i.origine === props.consegna?.origine && i.indirizzo_id === props.consegna?.indirizzo_id
 
 async function carica() {
-  indirizzi.value = (await execute(() => listIndirizziConsegna(negozio.clienteId)))?.results ?? null
+  indirizzi.value = (await execute(() => listIndirizziConsegna(props.clienteId)))?.results ?? null
 }
 
-async function scegli(indirizzo) {
-  if (await negozio.scegliConsegna(indirizzo)) cambia.value = false
+async function conferma(indirizzo) {
+  if (await props.scegli(indirizzo)) cambia.value = false
 }
 
-onMounted(carica)
+// I candidati si leggono quando l'elenco si apre la prima volta.
+watch(aperto, (ora) => { if (ora && !indirizzi.value && !loading.value) carica() }, { immediate: true })
 </script>
 
 <template>
-  <section class="negozio-card consegna">
+  <section class="consegna">
     <div class="consegna__testa">
       <div>
-        <h2 class="negozio-nota">{{ t('portale.negozio.consegna.titolo') }}</h2>
+        <h3 class="negozio-nota">{{ titolo }}</h3>
         <strong v-if="consegna">{{ consegna.indirizzo }}</strong>
-        <span v-else>{{ t('portale.negozio.consegna.da_scegliere') }}</span>
+        <span v-else>{{ t(modificabile ? 'portale.negozio.consegna.da_scegliere' : 'portale.negozio.consegna.assente') }}</span>
       </div>
-      <button v-if="consegna" type="button" class="negozio-btn" :aria-expanded="aperto" @click="cambia = !cambia">
+      <button
+        v-if="consegna && modificabile" type="button" class="negozio-btn" :aria-expanded="aperto"
+        @click="cambia = !cambia"
+      >
         {{ t(cambia ? 'common.cancel' : 'portale.negozio.consegna.cambia') }}
       </button>
     </div>
@@ -57,8 +75,8 @@ onMounted(carica)
           type="button"
           class="consegna__voce"
           :aria-pressed="scelto(i)"
-          :disabled="negozio.inScrittura"
-          @click="scegli(i)"
+          :disabled="occupato"
+          @click="conferma(i)"
         >
           <strong>{{ i.tipo_descrizione }}</strong>
           <span class="negozio-nota">{{ i.indirizzo }}</span>
@@ -82,7 +100,7 @@ onMounted(carica)
   gap: 0.75rem;
 }
 
-.consegna h2 {
+.consegna h3 {
   margin: 0;
   font-weight: 400;
 }

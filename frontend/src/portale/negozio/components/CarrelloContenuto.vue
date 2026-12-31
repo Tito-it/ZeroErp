@@ -14,9 +14,9 @@ import { formatCurrency } from '../../../core/utils/format'
 import { useNegozioStore } from '../store'
 import AvvisoNegozio from './AvvisoNegozio.vue'
 import BarraAzione from './BarraAzione.vue'
-import CarrelloConsegna from './CarrelloConsegna.vue'
 import CarrelloRiga from './CarrelloRiga.vue'
 import RiepilogoTotali from './RiepilogoTotali.vue'
+import SceltaConsegna from './SceltaConsegna.vue'
 import StatoVuoto from './StatoVuoto.vue'
 import TornaIndietro from './TornaIndietro.vue'
 
@@ -73,7 +73,16 @@ async function conferma() {
       <RouterLink :to="{ name: 'portale-home' }" class="carrello-altri">{{ t('portale.negozio.carrello.altri_articoli') }}</RouterLink>
     </div>
 
-    <CarrelloConsegna />
+    <!-- Il carrello nasce con la consegna abituale gia' scelta: qui si legge,
+         e si cambia per questo ordine. -->
+    <SceltaConsegna
+      class="negozio-card"
+      :cliente-id="negozio.clienteId"
+      :consegna="negozio.carrello.consegna"
+      :titolo="t('portale.negozio.consegna.titolo')"
+      :scegli="negozio.scegliConsegna"
+      :occupato="negozio.inScrittura"
+    />
     <RiepilogoTotali
       :documento="negozio.carrello"
       :iva-inclusa="negozio.ivaInclusa"

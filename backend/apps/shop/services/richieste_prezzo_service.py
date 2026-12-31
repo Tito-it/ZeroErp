@@ -16,13 +16,17 @@ from typing import Any
 from apps.core.services.list_helpers import pagina_con_totale, validate_enum_param
 from apps.core.services.payload_helpers import NUMERIC_18_6_MAX, PayloadValidator
 from apps.core.services.service_errors import E_VALIDATION_INPUT
-from apps.vendite.db.negozio_richieste_prezzo_repository import NegozioRichiestePrezzoRepository
+from apps.shop.db.richieste_prezzo_repository import NegozioRichiestePrezzoRepository
 
 # Gli stati di una riga con una richiesta (`shop.fn_carrello_righe_calcolate`).
 # `SENZA_PREZZO` non c'e': e' la riga di cui il prezzo non e' stato chiesto.
 STATI_RICHIESTA: tuple[str, ...] = (
     "IN_ATTESA", "RISPOSTA", "SCADUTA", "RIFIUTATA", "PRONTA", "NON_ORDINABILE", "NON_VENDIBILE",
 )
+
+# L'azione di processo che i tre verbi pretendono
+# (`config.azioni_processo.permission_codename`, area `shop`).
+AZIONE_RISPONDI_PREZZO = "rispondi_prezzo_negozio"
 
 CHIAVI_RISPOSTA = frozenset({"prezzo", "valido_fino"})
 CHIAVI_RIFIUTO = frozenset({"motivo"})

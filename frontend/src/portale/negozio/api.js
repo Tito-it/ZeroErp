@@ -55,10 +55,38 @@ export function confermaCarrello(clienteId, payload) {
   return api.post(`${cliente(clienteId)}/carrello/conferma/`, payload)
 }
 
+// params: data_da, data_a (la data dell'ordine, estremi compresi), limit, offset.
 export function listOrdini(params) {
   return api.get(`${BASE}/ordini/`, { params })
 }
 
 export function getOrdine(ordineId) {
   return api.get(`${BASE}/ordini/${ordineId}/`)
+}
+
+// Il PDF di un ordine, quando c'e' (`pdf_disponibile` nel dettaglio). La rotta
+// non lo produce: senza stampa risponde `E_SHOP_PDF_NON_DISPONIBILE`.
+export function scaricaOrdinePdf(ordineId) {
+  return api.get(`${BASE}/ordini/${ordineId}/pdf/`, { responseType: 'blob' })
+}
+
+// L'immagine di un articolo che il cliente vede: la miniatura, o (`intera`) il
+// file conservato, per la scheda.
+export function leggiImmagineArticolo(clienteId, immagineId, { intera = false } = {}) {
+  return api.get(
+    `${cliente(clienteId)}/immagini/${immagineId}/${intera ? '' : 'miniatura/'}`,
+    { responseType: 'blob' },
+  )
+}
+
+// Le forniture della persona, anche a negozio chiuso, con la consegna abituale
+// e la fatturazione.
+export function listForniture() {
+  return api.get(`${BASE}/forniture/`)
+}
+
+// payload: { origine, indirizzo_id }, da `listIndirizziConsegna`. Rende la
+// fornitura riletta; vale dal carrello successivo.
+export function scegliConsegnaAbituale(clienteId, payload) {
+  return api.put(`${cliente(clienteId)}/consegna-abituale/`, payload)
 }

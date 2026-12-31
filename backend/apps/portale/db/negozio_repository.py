@@ -13,12 +13,13 @@
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from django.db import connection
 
-from apps.core.db._helpers import fetch_paged_with_total, jsonb_out, rows_to_list
+from apps.core.db._helpers import fetch_paged_with_total, jsonb_out, row_to_dict, rows_to_list
 from apps.core.db.sql_write_helpers import esegui_verbo
 
 # Le colonne si nominano: `totale_righe`, ripetuta su ogni riga, e' il totale
@@ -26,15 +27,23 @@ from apps.core.db.sql_write_helpers import esegui_verbo
 _SQL_CATALOGO = """
     SELECT c.articolo_id, c.codice, c.descrizione, c.immagine_id, c.uom_id, c.uom_codice,
            c.imponibile, c.aliquota, c.prezzo_con_iva, c.ordinabile, c.omaggio,
-           c.richiedibile, c.motivo_key, c.nel_carrello, c.totale_righe AS total_count
+           c.richiedibile, c.motivo_key, c.nel_carrello, c.passo,
+           c.totale_righe AS total_count
       FROM shop.fn_catalogo(%s::bigint, %s::text, %s::bigint, %s::integer, %s::integer) c
 """
 _SQL_ORDINI = """
     SELECT o.ordine_id, o.numero, o.data, o.stato, o.stato_descrizione, o.cliente_id,
            o.utility_descrizione, o.fornitura_indirizzo, o.totale_con_iva,
            o.totale_righe AS total_count
-      FROM shop.fn_ordini(%s::integer, %s::integer) o
+      FROM shop.fn_ordini(%s::integer, %s::integer, %s::date, %s::date) o
 """
+# Le colonne di una fornitura: le stesse da `fn_forniture` e dal verbo che ne
+# cambia la consegna abituale.
+_COLONNE_FORNITURA = (
+    "f.cliente_id, f.utility_id, f.utility_descrizione, f.fornitura_indirizzo, "
+    "f.consegna_origine, f.consegna_indirizzo_id, f.consegna_indirizzo, f.consegna_scelta, "
+    "f.consegna_modificabile, f.fatturazione_indirizzo"
+)
 
 
 class NegozioRepository:
@@ -73,11 +82,57 @@ class NegozioRepository:
             fallback_params=filtri,
         )
 
-    # Scopo: una pagina di «I miei ordini», su tutti i clienti della veste.
-    def list_ordini(self, *, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
+    # Scopo: una pagina di «I miei ordini», su tutti i clienti della veste, con
+    #        la data dell'ordine nel periodo (estremi compresi, tutti e due
+    #        facoltativi).
+    # ⛔ Il periodo va anche al conteggio di ripiego: senza, il totale di una
+    #    pagina oltre l'ultima sarebbe quello di tutti gli ordini.
+    def list_ordini(
+        self, *, limit: int, offset: int, dal: date | None = None, al: date | None = None,
+    ) -> tuple[list[dict[str, Any]], int]:
         return fetch_paged_with_total(
-            _SQL_ORDINI, [limit, offset], offset=offset,
-            fallback_count_sql="SELECT o.totale_righe FROM shop.fn_ordini(1, 0) o",
+            _SQL_ORDINI, [limit, offset, dal, al], offset=offset,
+            fallback_count_sql=(
+                "SELECT o.totale_righe FROM shop.fn_ordini(1, 0, %s::date, %s::date) o"
+            ),
+            fallback_params=[dal, al],
+        )
+
+    # Scopo: le forniture della veste, anche a negozio chiuso, con la consegna
+    #        abituale e la fatturazione.
+    def list_forniture(self) -> list[dict[str, Any]]:
+        return self._righe(
+            f"SELECT {_COLONNE_FORNITURA} FROM shop.fn_forniture() f",  # noqa: S608 — colonne da costante del modulo
+            [],
+        )
+
+    # Scopo: il file di un'immagine, se e' di un articolo che il cliente vede:
+    #        `storage_key`, `mime_type`, `sha256`. Altrimenti il DB solleva
+    #        `E_ARTICOLO_IMMAGINE_NON_TROVATA`.
+    # ⛔ Non `fn_articolo`: calcolerebbe i prezzi a ogni miniatura.
+    def get_immagine(self, cliente_id: int, immagine_id: int) -> dict[str, Any]:
+        return self._riga(
+            "SELECT i.storage_key, i.mime_type, i.sha256 "
+            "FROM shop.fn_immagine(%s::bigint, %s::bigint) i",
+            [cliente_id, immagine_id],
+        )
+
+    # Scopo: l'ultimo PDF valido di un ordine del cliente: `storage_key`,
+    #        `file_name`, `mime_type`, `sha256`. Non lo produce: se manca il DB
+    #        solleva `E_SHOP_PDF_NON_DISPONIBILE`.
+    def get_ordine_pdf(self, ordine_id: int) -> dict[str, Any]:
+        return self._riga(
+            "SELECT p.storage_key, p.file_name, p.mime_type, p.sha256 "
+            "FROM shop.fn_ordine_pdf(%s::bigint) p",
+            [ordine_id],
+        )
+
+    # Scopo: lo stesso per una fattura del cliente; esce dopo l'invio allo SDI.
+    def get_fattura_pdf(self, fattura_id: int) -> dict[str, Any]:
+        return self._riga(
+            "SELECT p.storage_key, p.file_name, p.mime_type, p.sha256 "
+            "FROM shop.fn_fattura_pdf(%s::bigint) p",
+            [fattura_id],
         )
 
     # Scopo: la scheda di un articolo che il cliente vede.
@@ -117,6 +172,17 @@ class NegozioRepository:
             [cliente_id, origine, indirizzo_id],
         )
 
+    # Scopo: sceglie la consegna abituale di una fornitura; rende la fornitura
+    #        riletta. Vale dal carrello successivo.
+    def consegna_abituale_scegli(
+        self, cliente_id: int, *, origine: str, indirizzo_id: int,
+    ) -> dict[str, Any]:
+        return self._riga(
+            f"SELECT {_COLONNE_FORNITURA} "  # noqa: S608 — colonne da costante del modulo, i valori sono parametri
+            "FROM shop.fn_consegna_abituale_scegli(%s::bigint, %s::text, %s::bigint) f",
+            [cliente_id, origine, indirizzo_id],
+        )
+
     # Scopo: chiede il prezzo di una riga, anche di una con la risposta scaduta.
     def carrello_chiedi_prezzo(self, cliente_id: int, riga_id: int) -> dict[str, Any]:
         return self._oggetto(
@@ -141,6 +207,15 @@ class NegozioRepository:
         with connection.cursor() as cursor:
             cursor.execute(sql, params)
             return rows_to_list(cursor)
+
+    # Scopo: una funzione che rende UNA riga: risponde o solleva.
+    @staticmethod
+    def _riga(sql: str, params: list[Any]) -> dict[str, Any]:
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params)
+            riga = row_to_dict(cursor)
+        assert riga is not None, "una funzione a una riga risponde o solleva"
+        return riga
 
     # Scopo: una funzione che rende un oggetto `jsonb`: risponde o solleva.
     @staticmethod

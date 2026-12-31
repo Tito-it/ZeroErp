@@ -476,11 +476,11 @@ class ApiOrdineRipartiConfermaMail(DomainAPIView):
     """POST …/ordini/<id>/riparti-conferma-mail/ — la conferma per mail di un
     ordine del negozio, rimasta fallita."""
 
-    # Il verbo chiede il livello di scrittura sul negozio, cioe' sull'area
-    # vendite (`shop.fn_guard_scrittura_negozio`). ⏸️ Con R-7 l'area cambia.
-    # Il gesto sta sull'ordine: chi non lo puo' scrivere non lo fa ripartire.
-    area_funzionale = "vendite"
-    model_permission = ("vendite", "ordine")
+    # Il verbo chiede il livello di scrittura sul negozio, che e' un'area sua
+    # (`shop.fn_guard_scrittura_negozio`): la rotta chiede la stessa cosa. Sta
+    # sull'ordine per indirizzo, ma non ne chiede il livello: la mail riparte
+    # per chi cura il negozio, e l'ordine non cambia.
+    area_funzionale = "shop"
 
     @extend_schema(request=None, responses={200: _ORDINE_RESPONSE})
     def post(self, request: Request, ordine_id: int) -> JsonResponse:

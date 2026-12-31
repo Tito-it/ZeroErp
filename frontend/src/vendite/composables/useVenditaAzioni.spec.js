@@ -93,7 +93,9 @@ describe('le azioni della vendita', () => {
   })
 
   it('5) la mail', async () => {
-    const azione = await usa(() => useRipartiConfermaMail({ riparti: verbo, dopo, readonly: () => false }))
+    const auth = useAuthStore()
+    auth.user = { permessi_area: { vendite: 'TUTTO', shop: 'TUTTO' } }
+    const azione = await usa(() => useRipartiConfermaMail({ riparti: verbo, dopo }))
     for (const stato of [null, 'DA_FARE', 'IN_INVIO', 'SPEDITA']) {
       expect(azione({ id: 7, conferma_mail_stato: stato }).visible).toBe(false)
     }
@@ -102,6 +104,12 @@ describe('le azioni della vendita', () => {
     await fallita.command()
     expect(verbo).toHaveBeenCalledWith(7)
     expect(dopo).toHaveBeenCalledTimes(1)
+    // E' un gesto del negozio: chi scrive le vendite e legge soltanto il
+    // negozio non lo vede; chi scrive il negozio si', anche leggendo le vendite.
+    auth.user = { permessi_area: { vendite: 'TUTTO', shop: 'LETTURA' } }
+    expect(azione({ id: 7, conferma_mail_stato: 'FALLITA' }).visible).toBe(false)
+    auth.user = { permessi_area: { vendite: 'LETTURA', shop: 'TUTTO' } }
+    expect(azione({ id: 7, conferma_mail_stato: 'FALLITA' }).visible).toBe(true)
   })
 
   it('6) i segni', () => {

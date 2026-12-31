@@ -2,9 +2,9 @@
 
 ## ⏭️ Chi riparte — aggiornato al 2026-12-31
 
-**Riparte il team BE/FE, con §17.5 e §15.4, che chiudono la riga 5.** Il lato DB non ha altro da fare finché il BE/FE non chiede: il secondo giro di ritorno (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato, coi pgTAP verdi come applicazione, la doc rigenerata e il commit (2026-12-31, §17.9). R-10 corregge la conferma del carrello che andava in 500: la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Al BE/FE il punto 1 del §15.4 resta il primo: finché manca, due test del backend sono rossi. Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Ciò che è scritto è rivisto (`/verifica`, §14.11) e committato (2026-12-30). Il lato **cliente** è scritto (2026-12-30, §14): dodici rotte e gli
-schermi, dalla scelta della fornitura all'ordine confermato. Sono scritti anche il processo delle mail (§14.4) e la
-pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10). Restano vetrina e categorie e le immagini per il cliente (§14.3): il DB c'è.
+**Riparte Tid, col collaudo a video della vendita (riga 9).** Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). Il lato DB non ha richieste aperte: resta il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
+schermi, dalla scelta della fornitura all'ordine confermato, col processo delle mail (§14.4), la
+pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10).
 
 Il giro DB 1 è **applicato e committato** (2026-12-30): i 31 changeSet `20261229-07` … `-38` sono su dbdev, i nove pgTAP e i presidi trasversali sono verdi come applicazione, la doc auto-generata è rigenerata. La revisione prima dell'apply ha corretto due difetti, e dopo l'apply un'asserzione del test delle letture (§13.5). Al team BE/FE: il giro BE/FE 1 (§5.2) con le sette richieste in fondo al §13.4; fra queste la richiesta 3, i testi di 12 chiavi dei motivi e di 33 intestazioni di colonna, che tengono rosso `check-i18n-keys` finché non arrivano. In parallelo la sessione DB può partire col giro DB 2 (riga 6), che aspetta da Tid un file vero del gestionale di origine (riga 6-bis). A Tid restano tre scelte da confermare, nessuna ferma il BE/FE: il prezzo di riga in un'unità diversa dalla base (§13.2, in fondo); P-30, la mail del processo con ambito `OPERATORE`; P-36, «conferma la vendita» ammessa anche al cliente non sospeso (§13.4). Il contratto è scritto campo per campo (2026-12-29,
 §4.5): il team BE/FE può scrivere le rotte su quelle forme. Lo precedono la lettura delle guide senza esito (§8, §12),
@@ -29,7 +29,7 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 2-quinquies | ✅ Tid | Le nove domande Q-10 … Q-18 e le tre precisazioni, decise (2026-12-29) | §12.3 | — |
 | 3 | ✅ sessione DB | Giro DB 1: tutta la vendita, dal catalogo alla richiesta del prezzo, scritta e provata sullo scratch (2026-12-29). Lo stato, changeSet per changeSet, è al §13 | §3, §4.5, §9, §13 | — |
 | 4 | ✅ Tid e sessione DB | `/verifica-db`, l'apply, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-30) | §3, §13.5 | — |
-| 5 | team BE/FE | Giro BE/FE 1, §15.4 e §17.5. ✅ Il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6, la revisione (`/verifica`, §14.11) e il commit (2026-12-30). Da fare: i sei punti del §15.4, con vetrina, categorie e immagini per il cliente (§14.3), e i sette del §17.5 | §5.2, §14, §15.4, §17.5 | per il §17.5, la riga 8-quinquies |
+| 5 | ✅ team BE/FE, poi Tid | Giro BE/FE 1. ✅ Il lato cliente, il processo delle mail, le richieste di prezzo, le immagini e i testi dell'articolo, i pulsanti su ordine e bolla, l'interruttore del negozio, il censimento del §3.6, la revisione (`/verifica`, §14.11) e il commit (2026-12-30). ✅ I sei punti del §15.4 e i sette del §17.5, con vetrina, categorie e immagini per il cliente (2026-12-31, §18): scritti e provati, **da committare** | §5.2, §14, §15.4, §17.5, §18 | la conferma delle scelte del §18.4 e del §18.6, il commit |
 | 6 | sessione DB | Giro DB 2: import, codici esterni, esportazione. Va in parallelo alla riga 5 | §6 | 6-bis, e il via di Tid |
 | 6-bis | Tid | Un file vero del gestionale di origine | §6 | — |
 | 7 | team BE/FE | Giro BE/FE 2: la pagina dell'import e l'esportazione | §6 | 5, 6 |
@@ -38,14 +38,14 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 8-quater | ✅ sessione DB | Il secondo giro di ritorno della vendita: R-10 … R-14, nate dalle prove di Tid, verificate (§16), scritte e provate sullo scratch (2026-12-30) | §9, §16, §17 | — |
 | 8-quinquies | Tid e sessione DB | ✅ Il secondo giro di ritorno del DB (R-10 … R-14): `/verifica-db` (§17.7), le sue tre decisioni (§17.8), l'apply dei sette changeSet (2026-12-30), i pgTAP verdi come applicazione, la doc rigenerata e il commit (2026-12-31, §17.9) | §17 | — |
 | 8-bis | sessione DB | Il giro di ritorno dell'import: le richieste nate nella riga 7, insieme | §9 | 7 |
-| 9 | Tid | Il collaudo a video della vendita, su telefono vero | §8 | 5, 8-quinquies |
+| 9 | Tid | Il collaudo a video della vendita, su telefono vero. Dentro: le pagine nuove del §18, mai guardate a video | §8, §18.5 | — |
 | 9-bis | Tid | Il collaudo a video dell'import e dell'esportazione | §8 | 8-bis |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9, 9-bis |
 
-**Decisioni aperte di Tid:** tre scelte da confermare (unità non base, P-30, P-36). Le tre nate dalla revisione del secondo giro di ritorno (§17.7) sono decise il 2026-12-30 (§17.8). Q-20 … Q-23 sono decise il 2026-12-30 (§16.2). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine.
-**Da committare:** niente: il secondo giro di ritorno è committato il 2026-12-31 (§17.9).
+**Decisioni aperte di Tid:** tre scelte da confermare (unità non base, P-30, P-36), le cinque del giro BE/FE del 2026-12-31 (§18.4). Quella della sua revisione è decisa il 2026-12-31 (§18.6). Le tre nate dalla revisione del secondo giro di ritorno (§17.7) sono decise il 2026-12-30 (§17.8). Q-20 … Q-23 sono decise il 2026-12-30 (§16.2). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine.
+**Da committare:** il giro BE/FE del 2026-12-31 (§18): backend, frontend, doc. Il secondo giro di ritorno del DB è committato il 2026-12-31 (§17.9).
 
-> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-31
+> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-31 (giro BE/FE, §18, con la sua revisione al §18.6)
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
 >
 > **I tre documenti del negozio, e che cosa tiene ciascuno:**
@@ -643,22 +643,22 @@ la scelta del soggetto nella grafica nuova.
 
 - [x] BE: le rotte sotto `PortaleAPIView`, una per funzione del §4, con la sola traduzione degli errori (2026-12-30, §14.1)
 - [x] BE: caricamento e servizio delle immagini per l'operatore (2026-12-30, §14.7)
-- [ ] BE: il cliente scarica le immagini, solo degli articoli che vede (aspetta R-3)
+- [x] BE: il cliente scarica le immagini, solo degli articoli che vede (2026-12-31, §18.2)
 - [x] (2026-12-30, §14.4) BE: il processo della conferma (§3.5), con la voce in `backend/deploy/sveglie.json` e il testo della mail
 - [x] BE: il censimento del §3.6, mail comprese (2026-12-30, §14.10)
 - [x] (2026-12-30, §14.4) BE: il processo chiude rossa la corsa per un'azienda senza utente tecnico, come `draina_coda_stampa` (Q-15); i due
   template di mail, conferma d'ordine e risposta al prezzo (G-4); la mail nasce d'azienda (Q-14)
-- [ ] BE/FE operatore: nella lista degli ordini lo stato della conferma per mail con «fai ripartire», e «conferma la
-  vendita» per il cliente sospeso, sull'ordine e sulla bolla senza ordine (Q-10-bis); il segno «omaggio» nella pagina
-  di «vendibile» (Q-17-bis)
+- [x] BE/FE operatore: nella lista degli ordini lo stato della conferma per mail con «fai ripartire», e «conferma la
+  vendita» per il cliente sospeso, sull'ordine e sulla bolla senza ordine (Q-10-bis, 2026-12-30, §14.8); il segno
+  «omaggio» nella pagina di «vendibile» (Q-17-bis, 2026-12-31, §18.3)
 - [x] (2026-12-30) FE cliente: «Omaggio» al posto del prezzo zero; la riga `NON_ORDINABILE` e la riga `RIFIUTATA` (riga 2-quater);
   la fornitura senza indirizzo, con la sola utility
 - [x] FE cliente: scelta del cliente, catalogo, scheda, carrello, conferma, i miei ordini, richiesta del prezzo (2026-12-30, §14.2; senza le immagini, R-3)
 - [x] FE operatore: risposta alle richieste di prezzo (§14.5), immagini e testi nella scheda dell'articolo (§14.7) (2026-12-30)
 - [x] FE operatore: i pulsanti su ordine e bolla (2026-12-30, §14.8)
 - [x] FE operatore: il segno del negozio sull'utility dell'azienda (2026-12-30, §14.9)
-- [ ] FE operatore: vendibile e categorie (aspetta R-7)
-- [x] Prezzi IVA inclusa per il privato (D-FE-4, 2026-12-30; l'importo di riga aspetta R-5). La scelta del documento no: aspetta D-M6
+- [x] FE operatore: vendibile e categorie (2026-12-31, §18.3)
+- [x] Prezzi IVA inclusa per il privato (D-FE-4, 2026-12-30; l'importo di riga con l'IVA dal 2026-12-31, §18.2). La scelta del documento no: aspetta D-M6
 
 ⛔ Il BE non chiama il risolutore del prezzo né quello dell'IVA dalla sessione del cliente: il §3.1 dice che cosa succede.
 
@@ -1238,6 +1238,8 @@ ancora con un cliente vero, né su un telefono.
 
 ### 14.3 Che cosa resta del giro
 
+⚠️ **Superata il 2026-12-31 dal §18**: vetrina, categorie e immagini per il cliente sono scritte, e `test_ricerca_full_seed` è verde.
+
 - le pagine dell'operatore: vetrina e categorie (dopo R-7; richiesta 4, due liste). ⚠️ Finché le liste `shop.articoli_vendibili` e `shop.categorie` non hanno
   una pagina, `core/tests/test_ricerca_full_seed` (test 3) resta **rosso**: sono ricercabili a catalogo dal giro DB 1, e nessun
   repository le cerca;
@@ -1263,7 +1265,7 @@ fatto (Tid, 2026-12-30). La mail parte da `send_pending_emails` con l'account di
 ### 14.5 Le richieste di prezzo — 2026-12-30
 
 Pagina «Richieste di prezzo» nel menu Vendite, sulla lista 130: parte da quelle in attesa. Contratto in
-[api_negozio_operatore](../../backend/vendite/manual/api_negozio_operatore.md). Provata sul DB vero con la sessione di un
+[api_negozio_operatore](../../backend/shop/manual/api_negozio_operatore.md). Provata sul DB vero con la sessione di un
 operatore (`test_negozio_richieste_prezzo_db`, 5) e nella vista (5).
 
 | # | Scelta fatta scrivendo | Perché |
@@ -1720,6 +1722,120 @@ indirizzo si legge dal contesto dell'operatore della sua azienda: 21 su 21 su db
 - al team BE/FE i sette punti del §17.5 e i sei del §15.4. Il controllo delle chiavi i18n del `pre-commit` è rosso per le chiavi che
   aspettano il frontend: le due di R-8 (§15.4) e `shop.documenti.pdf_reason.non_disponibile` (punto 5 del §17.5);
 - a Tid la riprova a video del carrello con l'articolo in AGGIUNTA, il caso da cui R-10 è nata (riga 9).
+
+## 18. Giro BE/FE 1 — i punti del §15.4 e del §17.5 — 2026-12-31
+
+Scritto dalla sessione BE/FE (`dev/backend-tid`) lo stesso giorno. **Non committato, non guardato a video.**
+
+### 18.1 L'area «Negozio» lato operatore (§15.4, punti 1 e 6)
+
+| Che cosa | Dove |
+| --- | --- |
+| Le rotte dell'operatore stanno sotto `/api/v1/negozio/`, nell'app `shop`, con `area_funzionale = "shop"`: richieste di prezzo, vetrina, categorie | `backend/apps/shop/` (`api/urls_negozio.py`, `views_richieste_prezzo.py`, `views_vetrina.py`) |
+| Rispondere, rifiutare e far ripartire l'avviso chiedono `rispondi_prezzo_negozio`. `AZIONE_OVERRIDE_PREZZO` non è cambiata | `shop/services/richieste_prezzo_service.py` |
+| «Fai ripartire la conferma per mail» chiede il livello di scrittura sul negozio, come il verbo; sta ancora all'indirizzo dell'ordine | `vendite/api/views_ordini.py`; registro `_FUORI_PERIMETRO` del presidio delle rotte |
+| Nel frontend il negozio è un **dominio suo del menu**, «Negozio», con le tre pagine sotto `/negozio/…` | `frontend/src/negozio/`, `core/navigation.js`, `router/index.js` |
+
+Tre scelte, e perché:
+
+- **Un dominio nel menu, non una voce sotto «Vendite».** Il dominio «Vendite» si apre a chi non ha l'area vendite
+  bloccata: chi ha il solo negozio non sarebbe entrato nelle sue pagine. È ciò che la decisione di P-23 chiede (§14.6).
+- **Non `/api/v1/shop/` né `/shop/` nel frontend**: è il namespace della porta shop, e il router lo riserva alle vesti di
+  quella porta. La chiave del dominio è `negozio`, l'area resta `shop`.
+- **Il pulsante «fai ripartire» segue il negozio, non l'ordine.** Prima lo vedeva chi poteva scrivere l'ordine, e dopo R-7
+  chi aveva le vendite senza il negozio avrebbe ricevuto un 403.
+
+**Il censimento del punto 6**: nessun altro lettore decide l'accesso al negozio guardando l'area `vendite` o
+`prezzo_override_manuale`. I due test che erano rossi (`test_richieste_prezzo_db`, `test_negozio_invio_db`) concedono
+l'azione nuova e sono verdi.
+
+### 18.2 Il lato cliente (§15.4 punti 3 e 4; §17.5 punti 1 … 5)
+
+| Punto | Che cosa fa | Rotta |
+| --- | --- | --- |
+| R-3 | l'immagine di un articolo che il cliente vede: la miniatura (griglia, carrello) e il file conservato (scheda, con le altre immagini a scelta) | `clienti/{id}/immagini/{immagine_id}/miniatura/` e `…/{immagine_id}/` |
+| R-4 | il «+» del catalogo e del carrello si muove del `passo` dell'unità | — |
+| R-5 | al privato la riga del carrello mostra `importo_con_iva` | — |
+| R-13 | «I miei ordini» per periodo, coi filtri dell'operatore (`FiltriLista`, `FiltroPeriodo`); il periodo va anche al conteggio di ripiego | `ordini/?data_da=&data_a=` |
+| R-11 | «Le tue forniture» nel profilo, con la consegna abituale che il cliente cambia e la fatturazione in sola lettura | `forniture/`, `clienti/{id}/consegna-abituale/` |
+| R-14 | il PDF dell'ordine, spento col suo motivo finché non c'è; la rotta del PDF della fattura | `ordini/{id}/pdf/`, `portale/fatture/{id}/pdf/` |
+
+- Il carrello che nasce con la consegna (punto 4) non ha chiesto codice: lo schermo la mostrava già e la lasciava cambiare.
+- `E_SHOP_PDF_NON_DISPONIBILE` ha policy e ripiego; `shop.documenti.pdf_reason.non_disponibile` ha il suo testo.
+- **Regola del 2**: la scelta dell'indirizzo c'era nel carrello e serviva nel profilo. È un componente solo,
+  `SceltaConsegna`; `CarrelloConsegna` è ritirato.
+- **Il censimento del punto 7.** Nessuno conta su un carrello senza consegna, né su candidati tutti della stessa origine:
+  la scelta confronta origine e id. L'elenco delle origini del prezzo nel frontend (`core/utils/severity.js`) aveva
+  `CONTRATTO_AGGIUNTA` e non `COMPONENTI`, che usciva col codice nudo: ora ha tinta ed etichetta. Il commento di
+  `commesse_repository.py` rimanda all'elenco unico.
+
+### 18.3 Vetrina e categorie (§15.4, punto 2)
+
+Due pagine sulle liste 131 e 132, contratto in [api_negozio_operatore](../../backend/shop/manual/api_negozio_operatore.md).
+
+| # | Scelta fatta scrivendo | Perché |
+| --- | --- | --- |
+| F-20 | «In vendita» è una `PUT` sola sulla coppia articolo e azienda | il verbo fa nascere o aggiorna la riga: una rotta di creazione e una di modifica direbbero la stessa cosa |
+| F-21 | Le righe comuni a tutte le aziende stanno nella lista accanto a quelle dell'azienda; chi non è super admin le legge, e il gesto è spento col motivo | il filtro di perimetro comune (`col = ANY`) le avrebbe tolte senza errore: il negozio ha il suo, che tiene anche l'azienda vuota |
+| F-22 | Una riga nuova nasce per l'azienda su cui si sta lavorando; «comune a tutte» è un interruttore che vede il solo super admin | senza un'azienda scelta in alto il backend risponde `E_EMITTENTE_NON_RISOLTO` |
+| F-23 | Dal menu di riga: «Togli dalla vendita» / «Rimetti in vendita», «Disattiva» / «Riattiva» la categoria | sono i due gesti di ogni giorno; il resto sta nel drawer |
+| F-24 | Il doppione del codice di una categoria lo traduce il backend, sul campo `codice` | il verbo lascia passare la violazione dell'indice |
+| F-25 | Le due liste non hanno l'export | come la lista delle richieste di prezzo; si aggiunge se serve |
+
+### 18.4 A Tid, da confermare
+
+1. Il dominio «Negozio» nel menu, con gli indirizzi `/negozio/…` e `/api/v1/negozio/…` (§18.1).
+2. «Fai ripartire la conferma per mail» si vede a chi scrive il negozio, anche se legge soltanto gli ordini (§18.1).
+3. L'estrazione di `SceltaConsegna` (regola del 2, dichiarata in chat prima di scriverla, senza un ok).
+4. La rotta del PDF della fattura c'è, ma nessuno schermo la usa: le fatture del cliente sono un lavoro a parte.
+5. Il picker di «Metti in vendita» propone ogni articolo attivo, e il rifiuto per ciò che non è merce arriva al
+   salvataggio (`E_SHOP_ARTICOLO_NON_MERCE`, sul campo). Per proporre la sola merce serve una richiesta al DB.
+
+### 18.5 Le prove, e che cosa manca
+
+- Backend, sul database vero: `apps.shop` (vetrina 5, richieste di prezzo 5), `apps.portale` (64, con quattro test nuovi:
+  periodo, forniture, PDF, immagini con uno storage temporaneo), `test_vendita_azioni_db`, e i presidi delle rotte, delle
+  liste e della ricerca. `genera_error_policies --check`, ruff e il cancello di mypy: puliti.
+- Frontend: lint e presidi (`npm run guards`) verdi; gli spec del negozio, del portale e delle azioni di vendita. La
+  suite vitest è passata per intero (lanciata per errore, non serviva).
+- ⚠️ **Non provato: niente è stato guardato a video.** Le due pagine della vetrina, il periodo negli ordini (i filtri
+  dell'operatore dentro l'aspetto dell'area clienti), «Le tue forniture» e la scheda con più immagini vanno guardate, a
+  390 px e larghe, nei due temi. Nessuna mail e nessun PDF veri.
+- ⚠️ Sul server di sviluppo il backend va ricaricato a mano prima di provare.
+
+**Guide verificate** (2026-12-31, `scripts/guide_coinvolte.py` sugli oggetti del giro: tre guide):
+`negozio-area-clienti` **guida indietro** (§10 non diceva del menu «Negozio» né delle righe comuni in lista), aggiornata;
+`gestione-degli-indirizzi` e `gestione-ordini` **coerenti**. Doc del backend: `shop/manual/api_negozio_operatore`
+(spostata da `vendite/`), `portale/manual/api_negozio`, `vendite/manual/api_ordini`, `dev/api.md`. Arco nuovo nei confini
+fra domini del frontend: `negozio → catalogo` (`shop.articoli_vendibili.articolo_id`).
+
+### 18.6 La revisione del giro (`/verifica`) — 2026-12-31
+
+Fatta da una sessione nuova, sul codice non committato. Due difetti corretti, ognuno col suo test, rosso sul codice di prima:
+
+| Classe | Dove | Difetto | Test |
+| --- | --- | --- | --- |
+| A | `shop/services/vetrina_service.py`, `_azienda` | L'azienda su cui si lavora si traduce da `emittenti_fiscali.id` a `soggetto_ruolo_id`, e una traduzione vuota arrivava al verbo come `None`, che per il verbo è «comune a tutte le aziende»: a un super admin sarebbe nata la riga di tutti. Ora è un 400 `E_EMITTENTE_NON_RISOLTO` | `shop/tests/test_vetrina_service.py` (3) |
+| A | `negozio/components/VendibileDrawer.vue` | Se la lettura delle categorie fra cui scegliere falliva, la scelta restava vuota e il salvataggio toglieva alla riga tutte le sue categorie. Ora la scelta è ferma e il corpo parte senza `categoria_ids`, che il backend legge come «non toccarle» | `negozio/views/vetrina.spec.js` (4) |
+
+Doc riallineata: [api_negozio_operatore](../../backend/shop/manual/api_negozio_operatore.md) dice che `omaggio` assente vale «no»
+(a differenza di `categoria_ids`), e il rimando del §14.5 alla pagina spostata.
+
+**Deciso da Tid il 2026-12-31 (era classe B): la categoria spenta resta sulla riga.** Una categoria **spenta** non è fra
+quelle che il drawer della riga propone, e nella prima stesura usciva dalla riga al primo salvataggio, qualunque campo si
+fosse toccato, senza che il drawer lo dicesse: riaccenderla non la riportava sugli articoli salvati nel frattempo. Ora
+`VendibileDrawer` tiene da parte le categorie della riga che l'elenco non propone e le rimanda in `categoria_ids` insieme a
+quelle scelte; una riga sotto la scelta dice quante sono (`shop.vetrina.hint_categorie_spente`). Il DB non cambia:
+`shop.fn_vendibile_scrivi` chiede che la categoria esista e sia dell'azienda, non che sia accesa. Prova: spec 4 della
+vetrina, rosso col codice di prima. Allineate la guida (§ categorie) e `api_negozio_operatore.md`.
+
+**Guide verificate** (2026-12-31, `scripts/guide_coinvolte.py`): `negozio-area-clienti` (§3, §5.3, §6.4, §10),
+`gestione-degli-indirizzi` e `gestione-ordini` (§9, «fai ripartire») **coerenti** col codice del giro.
+
+**Le prove**: `apps.shop` (vetrina, richieste di prezzo, il test nuovo), `test_negozio_db`, `test_negozio_invio_db`,
+`test_vendita_azioni_db` e i quattro presidi di `core` sul database vero: verdi. `genera_error_policies --check`, ruff, l'indice
+dei building block, `npm run guards`, eslint e gli spec di `negozio/`, `portale/negozio/` e `useVenditaAzioni`: verdi. Resta
+ciò che il §18.5 dice: niente è stato guardato a video.
 
 ---
 {% include-markdown "signature-core.md" %}

@@ -28,7 +28,7 @@ const scheda = computed(() => ({ name: 'portale-articolo', params: { articoloId:
 <template>
   <li class="articolo-card">
     <RouterLink :to="scheda" class="articolo-card__link">
-      <ImmagineArticolo class="articolo-card__immagine" />
+      <ImmagineArticolo class="articolo-card__immagine" :immagine-id="articolo.immagine_id" />
       <span class="negozio-nota">{{ articolo.codice }}</span>
       <span class="articolo-card__nome">{{ articolo.descrizione }}</span>
     </RouterLink>

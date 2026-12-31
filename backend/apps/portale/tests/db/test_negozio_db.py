@@ -22,21 +22,36 @@
 3. test_il_prezzo_da_chiedere — la richiesta ferma la quantita', e la conferma
 4. test_i_rifiuti_hanno_il_loro_status — cliente di un altro 404, versione e totale non
    visti 409, corpo sbagliato 400 col campo
+5. test_gli_ordini_per_periodo — gli estremi compresi; il totale di una pagina oltre
+   l'ultima e' quello del periodo; una data che non e' una data 400
+6. test_le_forniture_e_la_consegna_abituale — la fornitura, la scelta, il carrello che
+   nasce con quella consegna; l'indirizzo non ammesso
+7. test_il_pdf_dell_ordine — senza stampa il dettaglio lo dice e lo scarico e' rifiutato;
+   con la stampa esce il file, col suo nome
+8. test_l_immagine_di_un_articolo — miniatura, file conservato, 304; l'immagine di un
+   articolo fuori dalla vetrina non c'e', nemmeno con l'ETag giusto
 """
 
 from __future__ import annotations
 
+import hashlib
+import tempfile
 import unittest
+from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth.models import User
 from django.db import connection, transaction
+from PIL import Image
 from rest_framework.test import APIClient
 
 from apps.core.api.multi_veste_token_serializer import emetti_refresh_veste
 from apps.core.db._helpers import row_to_dict
+from apps.core.services.storage.filesystem import build_filesystem_storage
 from apps.core.tests.db_e2e import (
     apri_contesto_su,
     apri_transazione_annullata,
@@ -68,6 +83,26 @@ class NegozioDbTests(unittest.TestCase):
         ).access_token
         self.http = APIClient()
         self.http.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        # Lo storage dei file che il cliente scarica: una cartella del test.
+        cartella = tempfile.TemporaryDirectory()
+        self.addCleanup(cartella.cleanup)
+        self.storage = build_filesystem_storage(root=Path(cartella.name), prefix="documenti")
+        deposito = patch("apps.portale.services.negozio_service.get_storage", return_value=self.storage)
+        deposito.start()
+        self.addCleanup(deposito.stop)
+
+    # Scopo: un gesto dell'operatore del mondo sul DB, fuori dalle rotte. La
+    #        chiamata HTTP successiva riapre il contesto del cliente.
+    def _da_operatore(self, sql: str, params: list[Any]) -> Any:
+        with connection.cursor() as cur:
+            apri_contesto_su(cur, self.mondo["operatore_auth_user_id"])
+            cur.execute(sql, params)
+            return cur.fetchone()
+
+    def _ordine_confermato(self) -> dict[str, Any]:
+        self._metti("articolo_s_id", 2)
+        carrello = self._scegli_consegna()
+        return self._ok("post", f"{self.cliente}/carrello/conferma/", self._visto(carrello))
 
     # Scopo: una chiamata che deve riuscire; ne rende il `data`.
     def _ok(self, metodo: str, url: str, corpo: dict[str, Any] | None = None) -> Any:
@@ -198,3 +233,129 @@ class NegozioDbTests(unittest.TestCase):
         self._rifiuto(409, "E_SHOP_CARRELLO_CAMBIATO", "post", conferma, {**visto, "versione": visto["versione"] + 1})
         self._rifiuto(409, "E_SHOP_TOTALE_CAMBIATO", "post", conferma, {**visto, "totale_visto": 1})
         self._rifiuto(400, "E_VALIDATION_INPUT", "post", conferma, {**visto, "versione": 3_000_000_000})
+
+    def test_gli_ordini_per_periodo(self) -> None:
+        ordine = self._ordine_confermato()
+        giorno = self._da_operatore("SELECT data FROM vendite.ordini WHERE id = %s", [ordine["ordine_id"]])[0]
+        ieri, domani = giorno - timedelta(days=1), giorno + timedelta(days=1)
+        for query, attesi in (
+            (f"?data_da={giorno}&data_a={giorno}", 1),
+            (f"?data_da={ieri}", 1),
+            (f"?data_a={domani}", 1),
+            (f"?data_a={ieri}", 0),
+            (f"?data_da={domani}", 0),
+            # Oltre l'ultima pagina il totale lo da' il conteggio di ripiego.
+            (f"?data_da={giorno}&limit=10&offset=50", 1),
+            (f"?data_a={ieri}&limit=10&offset=50", 0),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self._ok("get", f"{_BASE}/ordini/{query}")["count"], attesi)
+        risposta = self._chiama("get", f"{_BASE}/ordini/?data_da=ieri")
+        self.assertEqual(risposta.status_code, 400, risposta.content)
+
+    def test_le_forniture_e_la_consegna_abituale(self) -> None:
+        (fornitura,) = self._ok("get", f"{_BASE}/forniture/")["results"]
+        self.assertEqual(fornitura["cliente_id"], self.mondo["cliente_id"])
+        self.assertTrue(fornitura["consegna_modificabile"])
+        self.assertFalse(fornitura["consegna_scelta"])
+
+        candidati = self._ok("get", f"{self.cliente}/indirizzi-consegna/")["results"]
+        scelto = candidati[-1]
+        chiave = {"origine": scelto["origine"], "indirizzo_id": scelto["indirizzo_id"]}
+        riletta = self._ok("put", f"{self.cliente}/consegna-abituale/", chiave)
+        self.assertEqual(
+            (riletta["consegna_scelta"], riletta["consegna_origine"], riletta["consegna_indirizzo_id"]),
+            (True, scelto["origine"], scelto["indirizzo_id"]),
+        )
+        self.assertEqual(self._ok("get", f"{_BASE}/forniture/")["results"], [riletta])
+        # Il carrello nuovo nasce con la consegna abituale gia' scelta.
+        consegna = self._metti("articolo_s_id", 1)["consegna"]
+        self.assertEqual((consegna["origine"], consegna["indirizzo_id"]), (scelto["origine"], scelto["indirizzo_id"]))
+
+        consegna_abituale = f"{self.cliente}/consegna-abituale/"
+        self._rifiuto(
+            400, "E_SHOP_INDIRIZZO_NON_AMMESSO", "put", consegna_abituale, {**chiave, "indirizzo_id": 999999999},
+        )
+        errore = self._rifiuto(400, "E_VALIDATION_INPUT", "put", consegna_abituale, {**chiave, "origine": "ALTRO"})
+        self.assertEqual(errore["fields"], ["origine"])
+        self._rifiuto(
+            404, "E_CLIENTE_NON_TROVATO", "put", f"{_BASE}/clienti/999999999/consegna-abituale/", chiave,
+        )
+
+    def test_il_pdf_dell_ordine(self) -> None:
+        ordine = self._ordine_confermato()
+        pdf = f"{_BASE}/ordini/{ordine['ordine_id']}/pdf/"
+        self.assertEqual(
+            (ordine["pdf_disponibile"], ordine["pdf_motivo_key"]),
+            (False, "shop.documenti.pdf_reason.non_disponibile"),
+        )
+        self._rifiuto(409, "E_SHOP_PDF_NON_DISPONIBILE", "get", pdf)
+        self._rifiuto(404, "E_ORD_NOT_FOUND", "get", f"{_BASE}/ordini/999999999/pdf/")
+        self._rifiuto(404, "E_FATTURA_NON_TROVATA", "get", "/api/v1/portale/fatture/999999999/pdf/")
+
+        # La stampa dell'ordine, come la lascia il processo delle mail.
+        file_id = self._da_operatore(
+            "SELECT file_id FROM dbops.fn_pgtap_crea_stampa('ORDINE_VENDITA', %s, NULL, %s, 'ORDINE_VENDITA')",
+            [ordine["ordine_id"], self.mondo["emittente_fiscale_id"]],
+        )[0]
+        chiave, nome = self._da_operatore(
+            "SELECT storage_key, file_name FROM documenti.documenti_generati_file WHERE id = %s", [file_id],
+        )
+        contenuto = b"%PDF-1.4 ordine di prova"
+        self.storage.write(chiave, contenuto, content_type="application/pdf")
+
+        self.assertIs(self._ok("get", f"{_BASE}/ordini/{ordine['ordine_id']}/")["pdf_disponibile"], True)
+        risposta = self._chiama("get", pdf)
+        self.assertEqual(risposta.status_code, 200, risposta.content)
+        self.assertEqual(risposta.content, contenuto)
+        self.assertEqual(risposta["Content-Type"], "application/pdf")
+        self.assertIn("attachment", risposta["Content-Disposition"])
+        self.assertIn(nome, risposta["Content-Disposition"])
+
+    def test_l_immagine_di_un_articolo(self) -> None:
+        uscita = BytesIO()
+        Image.new("RGB", (900, 600), "red").save(uscita, format="PNG")
+        contenuto = uscita.getvalue()
+        sha = hashlib.sha256(contenuto).hexdigest()
+
+        # Una sull'articolo in vetrina, una su quello fuori da ogni listino.
+        def carica(articolo: str) -> int:
+            chiave = f"articoli/{self.mondo[articolo]}/{uuid4().hex}.png"
+            self.storage.write(chiave, contenuto, content_type="image/png")
+            return self._da_operatore(
+                "SELECT catalogo.fn_aggiungi_immagine_articolo("
+                "%s::uuid, 'image/png', 'foto.png', %s::bigint, %s::text, %s::varchar)",
+                [self.mondo[articolo], len(contenuto), chiave, sha],
+            )[0]
+
+        self._da_operatore(
+            "SELECT dbops.fn_pgtap_concedi_livello_area(%s, 'catalogo', 'TUTTO'::config.livello_accesso)",
+            [self.mondo["operatore_auth_user_id"]],
+        )
+        in_vista, fuori = carica("articolo_s_id"), carica("articolo_f_id")
+
+        scheda = self._ok("get", f"{self.cliente}/articoli/{self.mondo['articolo_s_id']}/")
+        self.assertEqual([i["immagine_id"] for i in scheda["immagini"]], [in_vista])
+        immagine = f"{self.cliente}/immagini/{in_vista}/"
+
+        miniatura = self._chiama("get", f"{immagine}miniatura/")
+        self.assertEqual((miniatura.status_code, miniatura["Content-Type"]), (200, "image/png"))
+        self.assertEqual(Image.open(BytesIO(miniatura.content)).size, (480, 320))
+        self.assertEqual(miniatura["Cache-Control"], "private, no-cache")
+        nota = self.http.get(f"{immagine}miniatura/", HTTP_IF_NONE_MATCH=miniatura["ETag"])
+        self.assertEqual((nota.status_code, nota.content), (304, b""))
+
+        intera = self._chiama("get", immagine)
+        self.assertEqual((intera.status_code, intera.content), (200, contenuto))
+        self.assertEqual(intera["ETag"], f'"{sha}"')
+
+        # Fuori dalla vetrina, di un altro cliente, o inesistente: uguale. E
+        # l'ETag giusto non basta: il DB si chiede prima.
+        for url in (f"{self.cliente}/immagini/{fuori}/", f"{self.cliente}/immagini/{fuori}/miniatura/",
+                    f"{self.cliente}/immagini/999999999/"):
+            self._rifiuto(404, "E_ARTICOLO_IMMAGINE_NON_TROVATA", "get", url)
+        with transaction.atomic():
+            negata = self.http.get(f"{self.cliente}/immagini/{fuori}/", HTTP_IF_NONE_MATCH=f'"{sha}"')
+            transaction.set_rollback(True)
+        self.assertEqual(negata.status_code, 404)
+        self._rifiuto(404, "E_CLIENTE_NON_TROVATO", "get", f"{_BASE}/clienti/999999999/immagini/{in_vista}/")

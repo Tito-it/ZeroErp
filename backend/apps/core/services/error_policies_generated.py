@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1551, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1552, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -2281,6 +2281,7 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SHOP_MOTIVO_OBBLIGATORIO": "DATO_ERRATO",
     "E_SHOP_NEGOZIO_CHIUSO": "CONFLITTO_STATO",
     "E_SHOP_OMAGGIO_SOLO_AZIENDA": "DATO_ERRATO",
+    "E_SHOP_PDF_NON_DISPONIBILE": "CONFLITTO_STATO",
     "E_SHOP_PREZZO_NON_RICHIEDIBILE": "CONFLITTO_STATO",
     "E_SHOP_PREZZO_RISPOSTA_NON_VALIDO": "DATO_ERRATO",
     # La guard e' `IS DISTINCT FROM 'SHOP'`, che prende anche il BA · inesistente (valore NULL): il 400 e' corretto in entrambi i casi, · un 404 solo nel secondo.
