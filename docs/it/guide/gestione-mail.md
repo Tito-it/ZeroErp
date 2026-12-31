@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -524,9 +524,31 @@ Ogni email (bozza e log) ha un **ambito** che determina chi puo' vederla:
 | **SISTEMA** | Email infrastrutturali (inviti, reset, notifiche automatiche) | Solo ADMIN |
 | **REPARTO** | Email del reparto (comunicazioni a clienti/fornitori) | Operatori dell'unita' organizzativa + ADMIN, dentro l'azienda scelta |
 | **OPERATORE** | Email personale dell'operatore | Solo il creatore + ADMIN, dentro l'azienda scelta |
+| **AZIENDA** | Email che l'azienda manda da sola, a suo nome (le mail del negozio dell'area clienti) | Chiunque lavori dentro quell'azienda |
 
 Le email collegate a una **pratica** (`pratica_id`) sono pensate per essere visibili anche dalla
 scheda pratica. Questa regola non è ancora applicata dal database: arriverà con la scheda pratica.
+
+### La mail d'azienda e l'indirizzo a cui si risponde
+
+Una persona scrive a nome del suo reparto o suo: sceglie fra `REPARTO` e `OPERATORE`. A nome dell'azienda scrive
+soltanto un lavoro automatico, quello delle mail del negozio dell'area clienti: l'ambito `AZIENDA` non si sceglie da
+nessuno schermo, e chi lo chiede senza essere quel lavoro riceve `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`, anche se ha il
+permesso di spedire e anche se è l'ADMIN.
+
+La mail d'azienda non ha un reparto né un autore da cui farsi riconoscere: la vede **chiunque lavori dentro
+quell'azienda**. Parte dalla casella di sistema, come le altre mail senza reparto, ma porta l'**indirizzo a cui
+rispondere** (`rispondi_a`, sulla bozza e sul registro): è l'email del contatto predefinito dell'azienda, cioè del
+suo ruolo di emittente e, se quello non ne ha, del suo soggetto
+([anagrafiche.fn_email_azienda](/dbzero/anagrafiche/funzioni/fn_email_azienda)). Il cliente che risponde scrive
+all'azienda, non alla casella tecnica.
+
+* L'indirizzo lo legge il database quando la bozza nasce: chi chiama non lo passa (`E_CAMPO_NON_AMMESSO`).
+* Solo la mail d'azienda lo ha, e lo ha sempre. Le altre rispondono all'indirizzo della casella che le spedisce.
+* Alla conferma passa dalla bozza al registro insieme a destinatari, oggetto e corpo: è ciò che è stato spedito.
+* Un'azienda senza quell'email non ha mail d'azienda: la bozza non nasce (`E_EMAIL_AZIENDA_SENZA_INDIRIZZO`). Per
+  questo il negozio non si apre senza, e l'email non si toglie finché è aperto: vedi
+  [Negozio dell'area clienti](/guide/negozio-area-clienti).
 
 ### La regola la applica il database
 

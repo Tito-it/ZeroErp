@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_articolo_riga`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -163,6 +163,25 @@ promo non ha una testata.
 
 ---
 
+### La vetrina del negozio
+
+Che cosa si può mettere in vendita nel negozio dell'area clienti.
+
+| # | Vetrina (`ARTICOLO_VENDIBILE`, la riga di `shop.articoli_vendibili`) | Codice |
+| --- | --- | --- |
+| 1 | la natura dell'articolo non è merce | `E_SHOP_ARTICOLO_NON_MERCE` |
+
+Il cliente compra merce, e la riga d'ordine che ne nasce è merce. L'**articolo-onere**, che ordine e bolla
+ammettono, qui non entra: sull'ordine lo scrive un operatore. Prima di questo motivo viene quello comune
+dell'articolo ritirato, quando la scelta è nuova. Il documento non si legge: la riga della vetrina non ha una
+testata. La regola la leggono il picker di «Metti in vendita» e il verbo
+[shop.fn_vendibile_scrivi](/dbzero/shop/funzioni/fn_vendibile_scrivi), che ne solleva il primo motivo.
+Il solo componente e il kit senza distinta qui non sono motivi: si possono segnare in vendita, e li tiene fuori
+dal catalogo del cliente la regola della vetrina
+([shop.fn_articoli_in_vista](/dbzero/shop/funzioni/fn_articoli_in_vista)).
+
+---
+
 ### Due metà: il documento e i motivi
 
 La check è la composizione di due funzioni:
@@ -210,6 +229,7 @@ una `fn_check_*`. Riscritta in un'altra forma, la funzione risulterebbe senza i 
 * `db/pgtap/script/test-ammissione-articoli-onere-righe-v1.sql` — l'articolo-onere su ordine e
   bolla.
 * `db/pgtap/catalogo/test-distinta-alla-data-v1.sql` — il kit senza una distinta da oggi in poi.
+* `db/pgtap/shop/test-negozio-letture-e-prezzo-v1.sql` (36-39) — la vetrina del negozio.
 
 ---
 
@@ -225,6 +245,8 @@ una `fn_check_*`. Riscritta in un'altra forma, la funzione risulterebbe senza i 
   un guard sul legame, che la riattivazione non attraversava. Lo stesso giorno il kit senza
   componenti passa a guardare la distinta da oggi in poi: prima bastava un legame attivo in
   qualunque periodo, anche chiuso.
+* 2026-12-31 — la vetrina del negozio è un documento della check (`ARTICOLO_VENDIBILE`): la regola «solo merce»
+  esce dal verbo della vetrina, e la legge anche il picker.
 
 ---
 

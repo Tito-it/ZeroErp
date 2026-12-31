@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_email_bozza_conferma`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -35,7 +35,8 @@ bozza ha in quell'istante. Risponde la riga del registro appena nata, che l'appl
 
 La conferma fa nascere insieme, o niente:
 
-* la riga del registro, in attesa, col testo, i destinatari, l'ambito, l'azienda e la controparte della bozza;
+* la riga del registro, in attesa, col testo, i destinatari, l'ambito, l'azienda e la controparte della bozza, e
+  con l'indirizzo a cui rispondere (`rispondi_a`) se è una mail d'azienda;
 * la copia degli allegati della bozza sulla riga del registro;
 * la bozza confermata, che punta a quel tentativo.
 

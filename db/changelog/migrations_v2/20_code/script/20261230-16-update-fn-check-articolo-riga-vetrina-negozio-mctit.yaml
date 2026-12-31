@@ -1,0 +1,1241 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# ARTICOLI AMMESSI: LA VETRINA DEL NEGOZIO E' UN DOCUMENTO DEL PICKER
+#   Brief: brief-negozio-area-clienti §9 (R-16), §19.
+#
+# «Metti in vendita» proponeva ogni articolo attivo, e il rifiuto per cio'
+# che non e' merce arrivava al salvataggio. La regola era scritta nel solo
+# verbo shop.fn_vendibile_scrivi, quindi il picker non la poteva leggere.
+# Ora e' un ramo della check degli articoli di riga, col documento
+# ARTICOLO_VENDIBILE (config.tipi_entita, la riga di shop.articoli_vendibili):
+# il picker catalogo.fn_articoli_ammessi la legge senza cambiare corpo, e il
+# verbo la legge dal changeSet che segue.
+#
+#   1. script.fn_articolo_riga_contesto conosce il documento nuovo. Non
+#      chiede un id: i motivi non leggono il documento.
+#   2. script.fn_check_articolo_riga_su_contesto: un motivo, la natura che
+#      non e' merce (E_SHOP_ARTICOLO_NON_MERCE, il codice che il verbo
+#      sollevava gia'). L'articolo-onere non entra. Prima viene OBSOLETO,
+#      che vale per ogni documento su una scelta nuova.
+#   3. I COMMENT che elencano documenti e regole: quelli delle due funzioni
+#      qui sopra, di script.fn_check_articolo_riga e del picker.
+#
+# Dichiarazioni: fn_articolo_riga_contesto dal 20261223-55; la check dal
+# 20261105-09, l'ultimo che la porta ancorata (il 20261110-93 l'aveva
+# sciolta). Corpo della check dalla doc auto-generata, rigenerata dopo il
+# suo ultimo changeSet. Rollback = corpi e COMMENT di prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261230-16-update-fn-check-articolo-riga-vetrina-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261230-16-update-fn-check-articolo-riga-vetrina-negozio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Articoli ammessi: la riga della vetrina del negozio (ARTICOLO_VENDIBILE) e' un documento della check e del picker, col motivo «non e' merce». Brief: brief-negozio-area-clienti §9, R-16.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. Il contesto: la vetrina fra i documenti
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION script.fn_articolo_riga_contesto(
+                  p_documento         config.tipi_entita.codice%TYPE,
+                  -- polimorfo: l'id della testata di documenti diversi, nessuna colonna sola
+                  p_documento_id      bigint,
+                  p_tipo_eccezione    vendite.tipo_eccezione_contratto DEFAULT NULL,
+                  p_articolo_padre_id catalogo.articoli.id%TYPE DEFAULT NULL)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+
+
+              DECLARE
+                  v_contesto     jsonb;
+                  v_listino_id   vendite.listini.id%TYPE;
+                  v_versione_id  vendite.listini_versioni.id%TYPE;
+                  v_etichetta    text;
+                  v_tip_listino  vendite.listini.tipologia_id%TYPE;
+                  v_padre_codice catalogo.articoli.codice%TYPE;
+                  v_padre_iva    catalogo.articoli.iva_id%TYPE;
+                  v_padre_comp   catalogo.articoli.is_composito%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il lato DOCUMENTO di script.fn_check_articolo_riga: cio'
+                  --   che i motivi leggono e che non dipende dall'articolo,
+                  --   letto una volta. Valida i parametri e, per la distinta,
+                  --   che il padre sia composito.
+                  -- Ritorna: il contesto (jsonb) che riceve
+                  --   script.fn_check_articolo_riga_su_contesto.
+                  -- =========================================================
+                  IF p_documento IS NULL
+                     OR p_documento NOT IN ('PREVENTIVO', 'ORDINE_VENDITA', 'DDT_VENDITA',
+                                            'OFFERTA_COMMERCIALE', 'CONTRATTO',
+                                            'LISTINO_VERSIONE', 'ARTICOLO',
+                                            'PROMO_ARTICOLO', 'ARTICOLO_VENDIBILE') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_articolo_riga_contesto',
+                          'E_DOC_TIPO_NON_GESTITO',
+                          jsonb_build_object('documento', p_documento),
+                          NULL::uuid,
+                          COALESCE(p_documento, '<null>'));
+                  END IF;
+
+                  -- Offerta e contratto: la riga e' un'eccezione al listino, e il
+                  -- tipo d'eccezione decide le regole.
+                  IF p_tipo_eccezione IS NULL
+                     AND p_documento IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_articolo_riga_contesto',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_tipo_eccezione', 'documento', p_documento),
+                          NULL::uuid,
+                          'p_tipo_eccezione obbligatorio per ' || p_documento);
+                  END IF;
+
+                  -- La distinta: la «testata» e' l'articolo padre (uuid), non un id di documento.
+                  IF p_articolo_padre_id IS NULL AND p_documento = 'ARTICOLO' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          'script.fn_articolo_riga_contesto',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_articolo_padre_id', 'documento', p_documento),
+                          NULL::uuid,
+                          'p_articolo_padre_id obbligatorio per ARTICOLO (la distinta)');
+                  END IF;
+
+                  v_contesto := jsonb_build_object(
+                      'documento',         p_documento,
+                      'documento_id',      p_documento_id,
+                      'tipo_eccezione',    p_tipo_eccezione,
+                      'articolo_padre_id', p_articolo_padre_id);
+
+                  -- Versione di listino: la tipologia del suo listino.
+                  IF p_documento = 'LISTINO_VERSIONE' THEN
+                      SELECT l.tipologia_id INTO v_tip_listino
+                        FROM vendite.listini_versioni lv
+                        JOIN vendite.listini l ON l.id = lv.listino_id
+                       WHERE lv.id = p_documento_id;
+
+                      RETURN v_contesto || jsonb_build_object('listino_tipologia_id', v_tip_listino);
+                  END IF;
+
+                  -- Distinta: il padre. La «testata» della distinta e' un articolo
+                  -- composito: un padre che non lo e' (o che non esiste) non ha una
+                  -- distinta, e nessun componente ci puo' stare.
+                  IF p_documento = 'ARTICOLO' THEN
+                      SELECT a.codice, a.iva_id, a.is_composito
+                        INTO v_padre_codice, v_padre_iva, v_padre_comp
+                        FROM catalogo.articoli a
+                       WHERE a.id = p_articolo_padre_id;
+
+                      IF v_padre_comp IS NOT TRUE THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              'script.fn_articolo_riga_contesto',
+                              'E_ARTICOLO_NON_COMPOSITO',
+                              jsonb_build_object(
+                                  'campo',       'prodotto_id',
+                                  'prodotto_id', p_articolo_padre_id,
+                                  'bersaglio',   jsonb_build_array(
+                                      jsonb_build_object('tipo', 'ARTICOLO', 'id', p_articolo_padre_id::text))),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+
+                      RETURN v_contesto || jsonb_build_object(
+                          'padre_codice',   v_padre_codice,
+                          'padre_iva_id',   v_padre_iva,
+                          'padre_aliquota', (SELECT i.aliquota_iva::text FROM config.iva i
+                                              WHERE i.id = v_padre_iva));
+                  END IF;
+
+                  -- Offerta e contratto: il listino operativo e la sua versione
+                  -- ESPANSA, una volta.
+                  IF p_documento IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      SELECT lo.listino_id, lo.listino_versione_id
+                        INTO v_listino_id, v_versione_id
+                        FROM vendite.fn_documento_listino_operativo(p_documento, p_documento_id) lo;
+
+                      v_etichetta := script.fn_doc_etichetta(p_documento, p_documento_id);
+
+                      -- «Nel listino» = una riga della versione espansa: standalone
+                      -- E bundle (il bundle sta nel listino coi suoi componenti, non
+                      -- in listini_righe). La stessa base su cui il drawer applica
+                      -- OVERRIDE ed ESCLUSIONE (vendite.fn_documento_righe_preview).
+                      RETURN v_contesto || jsonb_build_object(
+                          'listino_id',          v_listino_id,
+                          'listino_versione_id', v_versione_id,
+                          'etichetta',           v_etichetta,
+                          'articoli_listino',    COALESCE(
+                              (SELECT jsonb_agg(DISTINCT b.articolo_id)
+                                 FROM vendite.fn_espandi_listino_versione(v_versione_id, NULL, NULL) b),
+                              jsonb_build_array()));
+                  END IF;
+
+                  -- Preventivo, ordine, bolla, promo, vetrina del negozio: i motivi non
+                  -- leggono il documento.
+                  RETURN v_contesto;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_articolo_riga_contesto(config.tipi_entita.codice%TYPE, bigint, vendite.tipo_eccezione_contratto, catalogo.articoli.id%TYPE) IS
+                  'Il lato DOCUMENTO di script.fn_check_articolo_riga, letto una volta: valida i parametri e restituisce il contesto jsonb che riceve script.fn_check_articolo_riga_su_contesto (mai costruito a mano). p_documento e'' uno fra PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO | ARTICOLO_VENDIBILE, altrimenti E_DOC_TIPO_NON_GESTITO; p_tipo_eccezione e'' obbligatorio per offerta e contratto, p_articolo_padre_id per ARTICOLO, altrimenti E_PARAMETRO_INVALIDO. ARTICOLO e'' la distinta: la sua testata e'' il padre, che deve esistere ed essere composito, altrimenti E_ARTICOLO_NON_COMPOSITO (campo prodotto_id, bersaglio l''articolo padre): e'' la sede unica della regola «solo un composito ha una distinta». Il contesto porta sempre documento, documento_id, tipo_eccezione, articolo_padre_id; in piu'' LISTINO_VERSIONE: listino_tipologia_id; ARTICOLO: padre_codice, padre_iva_id, padre_aliquota; OFFERTA_COMMERCIALE e CONTRATTO: listino_id, listino_versione_id, etichetta, articoli_listino (gli articolo_id della versione espansa da vendite.fn_espandi_listino_versione, standalone e bundle; [] senza versione). documento_id non e'' obbligatorio: preventivo, ordine, bolla, promo e la riga della vetrina del negozio (ARTICOLO_VENDIBILE) non leggono il documento. Esiste perche'' il picker catalogo.fn_articoli_ammessi giudica molti articoli sullo stesso documento e legge il documento una volta. SECURITY INVOKER, sotto RLS: un documento che l''operatore non vede da'' un contesto senza listino.';
+
+              -- ------------------------------------------------------------
+              -- 2. I motivi
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION script.fn_check_articolo_riga_su_contesto(
+                  p_contesto          jsonb,
+                  p_articolo_id       catalogo.articoli.id%TYPE,
+                  p_natura_vendita_id config.nature_vendita.id%TYPE DEFAULT NULL,
+                  p_scelta_nuova      boolean DEFAULT false)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              DECLARE
+                  v_motivi       jsonb := '[]'::jsonb;
+                  v_documento    config.tipi_entita.codice%TYPE := p_contesto ->> 'documento';
+                  v_documento_id bigint := (p_contesto ->> 'documento_id')::bigint;
+                  v_tipo_ecc     vendite.tipo_eccezione_contratto
+                                     := (p_contesto ->> 'tipo_eccezione')::vendite.tipo_eccezione_contratto;
+                  v_padre_id     catalogo.articoli.id%TYPE := (p_contesto ->> 'articolo_padre_id')::uuid;
+                  v_codice       catalogo.articoli.codice%TYPE;
+                  v_solo_comp    catalogo.articoli.is_solo_componente%TYPE;
+                  v_natura_id    config.nature_vendita.id%TYPE;
+                  v_destinazione config.nature_vendita.destinazione_tipo%TYPE;
+                  v_natura_descr config.nature_vendita.descrizione%TYPE;
+                  v_listino_id   vendite.listini.id%TYPE := (p_contesto ->> 'listino_id')::bigint;
+                  v_versione_id  vendite.listini_versioni.id%TYPE := (p_contesto ->> 'listino_versione_id')::bigint;
+                  v_etichetta    text := p_contesto ->> 'etichetta';
+                  v_in_listino   boolean;
+                  v_composito    catalogo.articoli.is_composito%TYPE;
+                  v_tipologia    catalogo.articoli.listino_tipologia_id%TYPE;
+                  v_iva          catalogo.articoli.iva_id%TYPE;
+                  v_tip_listino  vendite.listini.tipologia_id%TYPE := (p_contesto ->> 'listino_tipologia_id')::bigint;
+                  v_padre_codice catalogo.articoli.codice%TYPE := p_contesto ->> 'padre_codice';
+                  v_padre_iva    catalogo.articoli.iva_id%TYPE := (p_contesto ->> 'padre_iva_id')::bigint;
+                  v_causale      catalogo.articoli.causale_onere_id%TYPE;
+                  v_obsoleto_dal catalogo.articoli.obsoleto_dal%TYPE;
+                  v_motivo_kit   jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   I motivi per cui l'articolo NON puo' stare in una riga del
+                  --   documento del contesto. '[]' = ammesso. Non solleva: lo fa
+                  --   il guard di tabella (§12.5.2).
+                  -- Ritorna: array ORDINATO di
+                  --   {codice, reason, reason_key, dettaglio, valori}.
+                  -- =========================================================
+                  IF v_documento IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_check_articolo_riga_su_contesto',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_contesto'),
+                          NULL::uuid,
+                          'p_contesto senza documento: va costruito da script.fn_articolo_riga_contesto');
+                  END IF;
+
+                  IF p_articolo_id IS NULL THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  SELECT a.codice, a.is_solo_componente,
+                         COALESCE(p_natura_vendita_id, a.natura_vendita_id),
+                         a.is_composito, a.listino_tipologia_id, a.iva_id, a.causale_onere_id,
+                         a.obsoleto_dal
+                    INTO v_codice, v_solo_comp, v_natura_id, v_composito, v_tipologia, v_iva, v_causale,
+                         v_obsoleto_dal
+                    FROM catalogo.articoli a
+                   WHERE a.id = p_articolo_id;
+                  IF NOT FOUND THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ===================== ARTICOLO RITIRATO ======================
+                  -- Vale per OGNI documento, ed e' il primo motivo. Conta solo su una
+                  -- SCELTA NUOVA (p_scelta_nuova = true): la dicono il guard di riga
+                  -- (INSERT senza sorgente, o articolo cambiato: O-7, O-10) e il
+                  -- picker. Chi giudica righe che esistono gia' (emissione, push,
+                  -- correzione di struttura) passa il default false: la riga esistente
+                  -- e la derivata restano (brief-db-articoli-obsoleto-dal §3).
+                  -- «Ritirato» = script.fn_e_obsoleto, sede unica (O-1: data operativa).
+                  IF p_scelta_nuova IS TRUE AND script.fn_e_obsoleto(v_obsoleto_dal) THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_ARTICOLO_OBSOLETO',
+                          'reason',     'OBSOLETO',
+                          'reason_key', 'vendite.righe.articolo_reason.obsoleto',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',        CASE WHEN v_documento = 'ARTICOLO'
+                                                                 THEN 'componente_id' ELSE 'articolo_id' END,
+                                            'documento',    v_documento,
+                                            'articolo_id',  p_articolo_id,
+                                            'obsoleto_dal', v_obsoleto_dal),
+                          'valori',     jsonb_build_array(v_codice, to_char(v_obsoleto_dal, 'DD/MM/YYYY')));
+                  END IF;
+
+                  -- ===================== VETRINA DEL NEGOZIO ====================
+                  -- La riga di shop.articoli_vendibili: che cosa si puo' mettere in
+                  -- vendita nel negozio dell'area clienti. Il cliente compra merce, e
+                  -- la riga d'ordine che ne nasce e' merce: l'articolo-onere, che
+                  -- sull'ordine scrive un operatore, qui non entra. «E' merce» e' il
+                  -- BB script.fn_natura_e_merce, come per ordine e bolla.
+                  IF v_documento = 'ARTICOLO_VENDIBILE' THEN
+                      IF script.fn_natura_e_merce(v_natura_id) IS NOT TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_SHOP_ARTICOLO_NON_MERCE',
+                              'reason',     'NATURA_NON_MERCE',
+                              'reason_key', 'shop.vetrina.articolo_reason.natura_non_merce',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',             'articolo_id',
+                                                'documento',         v_documento,
+                                                'articolo_id',       p_articolo_id,
+                                                'natura_vendita_id', v_natura_id),
+                              -- Frase chiusa: niente da infilare nei segnaposto.
+                              'valori',     jsonb_build_array());
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- =========================== PROMO ============================
+                  -- Una promo si crea solo se il calcolo del prezzo la puo'
+                  -- applicare (D-6). Il composito la riceve (prezzo da
+                  -- un'eccezione di contratto): non e' un motivo.
+                  IF v_documento = 'PROMO_ARTICOLO' THEN
+                      -- 1. Solo componente: nessun prezzo a se', e in contesto
+                      --    bundle il resolver salta la promo.
+                      IF v_solo_comp IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_PROMO_ARTICOLO_SOLO_COMPONENTE',
+                              'reason',     'SOLO_COMPONENTE',
+                              'reason_key', 'vendite.promo_articoli.articolo_reason.solo_componente',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',       'articolo_id',
+                                                'documento',   v_documento,
+                                                'articolo_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice));
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ===================== VERSIONE DI LISTINO =====================
+                  -- La riga standalone (vendite.listini_righe). Il composito sta nella
+                  -- versione per un'altra strada, coi suoi componenti: qui e' un motivo.
+                  IF v_documento = 'LISTINO_VERSIONE' THEN
+                      -- 1. Solo componente (D-3).
+                      IF v_solo_comp IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_ARTICOLO_SOLO_COMPONENTE',
+                              'reason',     'SOLO_COMPONENTE',
+                              'reason_key', 'vendite.righe.articolo_reason.solo_componente',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',       'articolo_id',
+                                                'documento',   v_documento,
+                                                'articolo_id', p_articolo_id),
+                              'valori',     jsonb_build_array());
+                      END IF;
+
+                      -- 2. Composito: il suo prezzo e' la somma dei componenti.
+                      IF v_composito IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_LISTINO_RIGA_COMPOSITO_VIETATO',
+                              'reason',     'COMPOSITO_COME_BUNDLE',
+                              'reason_key', 'vendite.righe.articolo_reason.composito_come_bundle',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',       'articolo_id',
+                                                'documento',   v_documento,
+                                                'articolo_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice));
+                      END IF;
+
+                      -- 3. La tipologia: mancante, o diversa da quella del listino.
+                      IF v_tipologia IS NULL THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_ARTICOLO_TIPOLOGIA_MANCANTE',
+                              'reason',     'TIPOLOGIA_MANCANTE',
+                              'reason_key', 'vendite.righe.articolo_reason.tipologia_mancante',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',               'articolo_id',
+                                                'documento',           v_documento,
+                                                'articolo_id',         p_articolo_id,
+                                                'listino_versione_id', v_documento_id,
+                                                'listino_tipologia_id', v_tip_listino),
+                              'valori',     jsonb_build_array(v_codice, v_documento_id::text));
+                      ELSIF v_tipologia IS DISTINCT FROM v_tip_listino THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE',
+                              'reason',     'TIPOLOGIA_INCOMPATIBILE',
+                              'reason_key', 'vendite.righe.articolo_reason.tipologia_incompatibile',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',                 'articolo_id',
+                                                'documento',             v_documento,
+                                                'articolo_id',           p_articolo_id,
+                                                'articolo_tipologia_id', v_tipologia,
+                                                'listino_versione_id',   v_documento_id,
+                                                'listino_tipologia_id',  v_tip_listino),
+                              'valori',     jsonb_build_array(v_codice, v_tipologia::text,
+                                                              v_tip_listino::text, v_documento_id::text));
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ========================== DISTINTA ==========================
+                  -- Il componente di v_padre_id (catalogo.articoli_componenti).
+                  -- Il solo componente qui e' il caso normale: non e' un motivo.
+                  IF v_documento = 'ARTICOLO' THEN
+                      -- 1. Un articolo non e' componente di se stesso.
+                      IF p_articolo_id = v_padre_id THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_BOM_COMPONENTE_PADRE',
+                              'reason',     'COMPONENTE_PADRE',
+                              'reason_key', 'catalogo.distinta.componente_reason.componente_padre',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',         'componente_id',
+                                                'documento',     v_documento,
+                                                'prodotto_id',   v_padre_id,
+                                                'componente_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice));
+                      END IF;
+
+                      -- 2. La distinta ha un livello solo (D-4).
+                      IF v_composito IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_BOM_COMPONENTE_COMPOSITO',
+                              'reason',     'COMPONENTE_COMPOSITO',
+                              'reason_key', 'catalogo.distinta.componente_reason.componente_composito',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',         'componente_id',
+                                                'documento',     v_documento,
+                                                'prodotto_id',   v_padre_id,
+                                                'componente_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice, COALESCE(v_padre_codice, v_padre_id::text)));
+                      END IF;
+
+                      -- 3. L'IVA del componente e' quella del padre.
+                      IF v_iva IS DISTINCT FROM v_padre_iva THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_BOM_IVA_DISCORDANTE',
+                              'reason',     'IVA_DISCORDANTE',
+                              'reason_key', 'catalogo.distinta.componente_reason.iva_discordante',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',         'componente_id',
+                                                'documento',     v_documento,
+                                                'prodotto_id',   v_padre_id,
+                                                'componente_id', p_articolo_id,
+                                                'iva_padre_id',  v_padre_iva,
+                                                'iva_figlio_id', v_iva),
+                              'valori',     jsonb_build_array(
+                                                COALESCE(v_padre_codice, v_padre_id::text),
+                                                COALESCE(p_contesto ->> 'padre_aliquota', '—'),
+                                                v_codice,
+                                                COALESCE((SELECT i.aliquota_iva::text FROM config.iva i WHERE i.id = v_iva), '—')));
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ================= IL KIT SENZA DISTINTA (comune) =================
+                  -- Un motivo solo per offerta, contratto, preventivo, ordine e bolla:
+                  -- ognuno lo aggiunge al suo posto, dopo il solo componente. Un kit
+                  -- senza una distinta da oggi in poi non si vende: l'init dei
+                  -- componenti lo rifiuterebbe a ogni data da oggi. La finestra e'
+                  -- quella dei guard della distinta
+                  -- (catalogo.fn_articolo_padre_di_distinta_da_oggi); la distinta alla
+                  -- data del documento la giudica l'init (E_DOC_COMPOSITO_BOM_VUOTA).
+                  IF v_composito IS TRUE
+                     AND NOT catalogo.fn_articolo_padre_di_distinta_da_oggi(p_articolo_id) THEN
+                      v_motivo_kit := jsonb_build_object(
+                          'codice',     'E_ARTICOLO_KIT_SENZA_COMPONENTI',
+                          'reason',     'KIT_SENZA_COMPONENTI',
+                          'reason_key', 'vendite.righe.articolo_reason.kit_senza_componenti',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',       'articolo_id',
+                                            'documento',   v_documento,
+                                            'articolo_id', p_articolo_id),
+                          'valori',     jsonb_build_array(v_codice));
+                  END IF;
+
+                  -- ======================= OFFERTA, CONTRATTO =======================
+                  IF v_documento IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      -- «Nel listino» = una riga della versione espansa (il contesto).
+                      v_in_listino := v_versione_id IS NOT NULL
+                                      AND (p_contesto -> 'articoli_listino') @> to_jsonb(p_articolo_id);
+
+                      IF v_tipo_ecc = 'ESCLUSIONE'::vendite.tipo_eccezione_contratto THEN
+                          -- 1. Figlio di bundle: si esclude il bundle, non il componente.
+                          v_motivi := v_motivi || script.fn_check_esclusione_articolo_documento(
+                              v_documento, v_documento_id, p_articolo_id);
+                      ELSE
+                          -- 1. Solo componente (D-3).
+                          IF v_solo_comp IS TRUE THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_ARTICOLO_SOLO_COMPONENTE',
+                                  'reason',     'SOLO_COMPONENTE',
+                                  'reason_key', 'vendite.righe.articolo_reason.solo_componente',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',       'articolo_id',
+                                                    'documento',   v_documento,
+                                                    'articolo_id', p_articolo_id),
+                                  'valori',     jsonb_build_array());
+                          END IF;
+
+                          -- 2. Il kit senza distinta: il motivo comune, sopra.
+                          IF v_motivo_kit IS NOT NULL THEN
+                              v_motivi := v_motivi || v_motivo_kit;
+                          END IF;
+
+                          -- 3. Tipologia fuori utility: la stessa domanda del form
+                          --    delle erogazioni, composta (erogazione e fonte NULL).
+                          v_motivi := v_motivi || script.fn_check_riga_erogazione(
+                              v_documento, v_documento_id, p_articolo_id,
+                              v_tipo_ecc, NULL, NULL);
+
+                          -- 4. Nessuna erogazione ammessa (§8.1).
+                          IF NOT EXISTS (SELECT 1 FROM vendite.fn_articolo_erogazioni(p_articolo_id)) THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_ARTICOLO_SENZA_EROGAZIONE',
+                                  'reason',     'SENZA_EROGAZIONE',
+                                  'reason_key', 'vendite.righe.articolo_reason.senza_erogazione',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',       'articolo_id',
+                                                    'documento',   v_documento,
+                                                    'articolo_id', p_articolo_id),
+                                  'valori',     jsonb_build_array(v_codice));
+                          END IF;
+
+                          -- 5a. AGGIUNTA di un articolo gia' nel listino.
+                          IF v_tipo_ecc = 'AGGIUNTA'::vendite.tipo_eccezione_contratto
+                             AND v_in_listino THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO',
+                                  'reason',     'AGGIUNTA_GIA_IN_LISTINO',
+                                  'reason_key', 'vendite.righe.articolo_reason.aggiunta_gia_in_listino',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',               'articolo_id',
+                                                    'documento',           v_documento,
+                                                    'articolo_id',         p_articolo_id,
+                                                    'listino_id',          v_listino_id,
+                                                    'listino_versione_id', v_versione_id),
+                                  'valori',     jsonb_build_array(v_codice, v_etichetta));
+                          END IF;
+                      END IF;
+
+                      -- 5b. OVERRIDE ed ESCLUSIONE vivono sul listino (A-5).
+                      IF v_tipo_ecc <> 'AGGIUNTA'::vendite.tipo_eccezione_contratto THEN
+                          IF v_versione_id IS NULL THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_RIGA_ECCEZIONE_SENZA_LISTINO',
+                                  'reason',     'ECCEZIONE_SENZA_LISTINO',
+                                  'reason_key', 'vendite.righe.articolo_reason.eccezione_senza_listino',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',          'articolo_id',
+                                                    'documento',      v_documento,
+                                                    'articolo_id',    p_articolo_id,
+                                                    'tipo_eccezione', v_tipo_ecc,
+                                                    'listino_id',     v_listino_id),
+                                  'valori',     jsonb_build_array(v_etichetta));
+                          ELSIF NOT v_in_listino THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_RIGA_ECCEZIONE_FUORI_LISTINO',
+                                  'reason',     'ECCEZIONE_FUORI_LISTINO',
+                                  'reason_key', 'vendite.righe.articolo_reason.eccezione_fuori_listino',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',               'articolo_id',
+                                                    'documento',           v_documento,
+                                                    'articolo_id',         p_articolo_id,
+                                                    'tipo_eccezione',      v_tipo_ecc,
+                                                    'listino_id',          v_listino_id,
+                                                    'listino_versione_id', v_versione_id),
+                                  'valori',     jsonb_build_array(v_codice, v_etichetta));
+                          END IF;
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- =================== PREVENTIVO, ORDINE, BOLLA ====================
+                  SELECT nv.destinazione_tipo, COALESCE(nv.descrizione, nv.codice)
+                    INTO v_destinazione, v_natura_descr
+                    FROM config.nature_vendita nv
+                   WHERE nv.id = v_natura_id;
+
+                  -- 1. Solo componente: vive solo dentro un kit (D-3).
+                  IF v_solo_comp IS TRUE THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_ARTICOLO_SOLO_COMPONENTE',
+                          'reason',     'SOLO_COMPONENTE',
+                          'reason_key', 'vendite.righe.articolo_reason.solo_componente',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',       'articolo_id',
+                                            'documento',   v_documento,
+                                            'articolo_id', p_articolo_id),
+                          -- Frase chiusa: niente da infilare nei segnaposto.
+                          'valori',     jsonb_build_array());
+                  END IF;
+
+                  -- 2. Il kit senza distinta: il motivo comune, sopra.
+                  IF v_motivo_kit IS NOT NULL THEN
+                      v_motivi := v_motivi || v_motivo_kit;
+                  END IF;
+
+                  -- 3. La natura, secondo la destinazione. rev 2026-10-19
+                  --    (20261019-99, lotto 2b): la destinazione e' il codice della
+                  --    sorgente, come il documento (ORDINE_VENDITA, era ORDINE).
+                  --    rev 2026-11-03 (20261103-17, brief-db-addebito-trasporto-ordine
+                  --    §8.1): ordine e bolla ammettono la merce OPPURE l'articolo-onere
+                  --    (causale_onere_id valorizzato: la sua natura non e' mai merce,
+                  --    lo tiene catalogo.trgfn_articoli_guard_onere_natura). Un servizio
+                  --    che non e' un onere resta fuori. «E' merce» e' il BB
+                  --    script.fn_natura_e_merce (sede unica del predicato).
+                  IF v_documento = 'PREVENTIVO' AND v_destinazione = 'CONTRATTO' THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA',
+                          'reason',     'RICORRENTE_USA_OFFERTA',
+                          'reason_key', 'vendite.righe.articolo_reason.ricorrente_usa_offerta',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',             'articolo_id',
+                                            'documento',         v_documento,
+                                            'articolo_id',       p_articolo_id,
+                                            'articolo_codice',   v_codice,
+                                            'natura_vendita_id', v_natura_id,
+                                            'destinazione_tipo', v_destinazione),
+                          'valori',     jsonb_build_array(COALESCE(v_codice, p_articolo_id::text)));
+                  ELSIF v_documento IN ('ORDINE_VENDITA', 'DDT_VENDITA')
+                        AND script.fn_natura_e_merce(v_natura_id) IS NOT TRUE
+                        AND v_causale IS NULL THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_RIGA_NATURA_NON_AMMESSA',
+                          'reason',     'NATURA_NON_MERCE',
+                          'reason_key', 'vendite.righe.articolo_reason.natura_non_merce',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',             'articolo_id',
+                                            'documento',         v_documento,
+                                            'articolo_id',       p_articolo_id,
+                                            'natura_vendita_id', v_natura_id,
+                                            'destinazione_tipo', v_destinazione),
+                          'valori',     jsonb_build_array(
+                                            COALESCE(v_codice, p_articolo_id::text),
+                                            COALESCE(v_natura_descr, '?')));
+                  END IF;
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              -- ------------------------------------------------------------
+              -- 3. I COMMENT che elencano documenti e regole
+              -- ------------------------------------------------------------
+              COMMENT ON FUNCTION script.fn_check_articolo_riga(config.tipi_entita.codice%TYPE, bigint, catalogo.articoli.id%TYPE, config.nature_vendita.id%TYPE, vendite.tipo_eccezione_contratto, catalogo.articoli.id%TYPE, boolean) IS
+                  'Check pura (fn_check_*): i motivi, in ordine dichiarato, per cui un articolo non puo'' stare in una riga del documento p_documento (codice di config.tipi_entita: PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO | ARTICOLO_VENDIBILE, altrimenti E_DOC_TIPO_NON_GESTITO). ''[]'' = ammesso; altrimenti {codice, reason, reason_key, dettaglio, valori}, e l''ordine dell''array e'' il contratto. Compone script.fn_articolo_riga_contesto (validazione e lato documento) e script.fn_check_articolo_riga_su_contesto (i motivi); il picker catalogo.fn_articoli_ammessi chiama le due meta'' da se'', per leggere il documento una volta. Con p_scelta_nuova = true il primo motivo, per ogni documento, e'' OBSOLETO (E_ARTICOLO_OBSOLETO: l''articolo e'' ritirato secondo script.fn_e_obsoleto); lo passano i guard di riga, che lo calcolano dalla riga (INSERT senza sorgente, o articolo cambiato). Preventivo, ordine, bolla: 1. SOLO_COMPONENTE (E_ARTICOLO_SOLO_COMPONENTE); 2. KIT_SENZA_COMPONENTI (E_ARTICOLO_KIT_SENZA_COMPONENTI: composito senza una distinta da oggi in poi, catalogo.fn_articolo_padre_di_distinta_da_oggi; la distinta alla data del documento la giudica l''init dei componenti, E_DOC_COMPOSITO_BOM_VUOTA); 3. la natura secondo la destinazione (preventivo: la ricorrenza va in offerta, E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA; ordine e bolla: merce o articolo-onere secondo script.fn_natura_e_merce e catalogo.articoli.causale_onere_id, altrimenti E_RIGA_NATURA_NON_AMMESSA); la natura e'' quella della riga (p_natura_vendita_id, congelata) se c''e'', altrimenti quella dell''articolo. Offerta e contratto: p_tipo_eccezione obbligatorio (E_PARAMETRO_INVALIDO). AGGIUNTA e OVERRIDE: 1. SOLO_COMPONENTE; 2. KIT_SENZA_COMPONENTI; 3. TIPOLOGIA_FUORI_UTILITY (script.fn_check_riga_erogazione senza erogazione); 4. SENZA_EROGAZIONE (vendite.fn_articolo_erogazioni vuota, E_ARTICOLO_SENZA_EROGAZIONE); 5. il listino operativo (le righe di vendite.fn_espandi_listino_versione, standalone e bundle): AGGIUNTA gia'' in listino (E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO), OVERRIDE senza listino (E_RIGA_ECCEZIONE_SENZA_LISTINO) o fuori listino (E_RIGA_ECCEZIONE_FUORI_LISTINO). ESCLUSIONE: 1. FIGLIO_DI_BUNDLE (script.fn_check_esclusione_articolo_documento); 2. senza listino o fuori listino. Versione di listino (p_documento_id = la versione; la riga standalone di vendite.listini_righe): 1. SOLO_COMPONENTE; 2. composito (E_LISTINO_RIGA_COMPOSITO_VIETATO: nella versione sta coi componenti); 3. tipologia mancante (E_ARTICOLO_TIPOLOGIA_MANCANTE) o diversa da quella del listino (E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE). Distinta (ARTICOLO, la riga di catalogo.articoli_componenti; p_articolo_padre_id obbligatorio, E_PARAMETRO_INVALIDO, e composito, E_ARTICOLO_NON_COMPOSITO): 1. componente uguale al padre (E_BOM_COMPONENTE_PADRE); 2. componente composito (E_BOM_COMPONENTE_COMPOSITO); 3. IVA diversa dal padre (E_BOM_IVA_DISCORDANTE); il solo componente qui e'' il caso normale. Promo (PROMO_ARTICOLO; p_documento_id non letto): 1. solo componente (E_PROMO_ARTICOLO_SOLO_COMPONENTE). Vetrina del negozio (ARTICOLO_VENDIBILE, la riga di shop.articoli_vendibili; p_documento_id non letto): 1. la natura non e'' merce secondo script.fn_natura_e_merce (E_SHOP_ARTICOLO_NON_MERCE); l''articolo-onere qui non entra, perche'' sull''ordine lo scrive un operatore. Una sola check per tipo di riga: la chiamano i guard di tabella (script.trgfn_righe_guard_articolo_ammesso, catalogo.trgfn_articoli_componenti_guard_componente; sollevano il primo motivo), il verbo della vetrina shop.fn_vendibile_scrivi e, attraverso le due meta'', il picker.';
+
+              COMMENT ON FUNCTION catalogo.fn_articoli_ammessi(config.tipi_entita.codice%TYPE, bigint, text, integer, vendite.tipo_eccezione_contratto, catalogo.articoli.id%TYPE) IS
+                  'Sede unica del picker degli articoli di una riga: dato il documento (codice di config.tipi_entita: PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO | ARTICOLO_VENDIBILE) e il suo id (obbligatorio, altrimenti E_PARAMETRO_INVALIDO; non per ARTICOLO, che vuole p_articolo_padre_id, ne'' per PROMO_ARTICOLO e ARTICOLO_VENDIBILE), gli articoli ATTIVI che la ricerca trova (p_search: «contiene», senza maiuscole, su codice o descrizione, letterale; vuoto = tutti), {articolo_id, codice, descrizione, motivo, ordine}: motivo = il PRIMO motivo della check per tipo di riga ({codice, reason, reason_key, dettaglio, valori}; NULL = ammesso), cioe'' quello che il guard di tabella solleverebbe scrivendo la riga; prima gli ammessi, poi per codice; ordine = la posizione. p_tipo_eccezione per offerta e contratto (AGGIUNTA | OVERRIDE | ESCLUSIONE), obbligatorio. Il tetto (p_limit, NULL = nessuno, almeno 1) lo sceglie il chiamante; la check gira su ogni articolo trovato, prima del tetto. Il composito della versione di listino esce con COMPOSITO_COME_BUNDLE: nella versione entra come bundle, coi componenti. Il picker giudica come scelta nuova (p_scelta_nuova = true della check): un articolo ritirato (catalogo.articoli.obsoleto_dal raggiunta, script.fn_e_obsoleto) resta nell''elenco fra gli esclusi col motivo OBSOLETO (E_ARTICOLO_OBSOLETO), lo stesso che solleva il guard di riga. Due meta'' della stessa check dei guard: script.fn_articolo_riga_contesto (il documento, letto una volta) e script.fn_check_articolo_riga_su_contesto (i motivi). Sotto RLS (SECURITY INVOKER).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. Il contesto: la vetrina fra i documenti
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION script.fn_articolo_riga_contesto(
+                  p_documento         config.tipi_entita.codice%TYPE,
+                  -- polimorfo: l'id della testata di documenti diversi, nessuna colonna sola
+                  p_documento_id      bigint,
+                  p_tipo_eccezione    vendite.tipo_eccezione_contratto DEFAULT NULL,
+                  p_articolo_padre_id catalogo.articoli.id%TYPE DEFAULT NULL)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              AS $function$
+
+
+              DECLARE
+                  v_contesto     jsonb;
+                  v_listino_id   vendite.listini.id%TYPE;
+                  v_versione_id  vendite.listini_versioni.id%TYPE;
+                  v_etichetta    text;
+                  v_tip_listino  vendite.listini.tipologia_id%TYPE;
+                  v_padre_codice catalogo.articoli.codice%TYPE;
+                  v_padre_iva    catalogo.articoli.iva_id%TYPE;
+                  v_padre_comp   catalogo.articoli.is_composito%TYPE;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   Il lato DOCUMENTO di script.fn_check_articolo_riga: cio'
+                  --   che i motivi leggono e che non dipende dall'articolo,
+                  --   letto una volta. Valida i parametri e, per la distinta,
+                  --   che il padre sia composito.
+                  -- Ritorna: il contesto (jsonb) che riceve
+                  --   script.fn_check_articolo_riga_su_contesto.
+                  -- =========================================================
+                  IF p_documento IS NULL
+                     OR p_documento NOT IN ('PREVENTIVO', 'ORDINE_VENDITA', 'DDT_VENDITA',
+                                            'OFFERTA_COMMERCIALE', 'CONTRATTO',
+                                            'LISTINO_VERSIONE', 'ARTICOLO',
+                                            'PROMO_ARTICOLO') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_articolo_riga_contesto',
+                          'E_DOC_TIPO_NON_GESTITO',
+                          jsonb_build_object('documento', p_documento),
+                          NULL::uuid,
+                          COALESCE(p_documento, '<null>'));
+                  END IF;
+
+                  -- Offerta e contratto: la riga e' un'eccezione al listino, e il
+                  -- tipo d'eccezione decide le regole.
+                  IF p_tipo_eccezione IS NULL
+                     AND p_documento IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_articolo_riga_contesto',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_tipo_eccezione', 'documento', p_documento),
+                          NULL::uuid,
+                          'p_tipo_eccezione obbligatorio per ' || p_documento);
+                  END IF;
+
+                  -- La distinta: la «testata» e' l'articolo padre (uuid), non un id di documento.
+                  IF p_articolo_padre_id IS NULL AND p_documento = 'ARTICOLO' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'catalogo',
+                          'script.fn_articolo_riga_contesto',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_articolo_padre_id', 'documento', p_documento),
+                          NULL::uuid,
+                          'p_articolo_padre_id obbligatorio per ARTICOLO (la distinta)');
+                  END IF;
+
+                  v_contesto := jsonb_build_object(
+                      'documento',         p_documento,
+                      'documento_id',      p_documento_id,
+                      'tipo_eccezione',    p_tipo_eccezione,
+                      'articolo_padre_id', p_articolo_padre_id);
+
+                  -- Versione di listino: la tipologia del suo listino.
+                  IF p_documento = 'LISTINO_VERSIONE' THEN
+                      SELECT l.tipologia_id INTO v_tip_listino
+                        FROM vendite.listini_versioni lv
+                        JOIN vendite.listini l ON l.id = lv.listino_id
+                       WHERE lv.id = p_documento_id;
+
+                      RETURN v_contesto || jsonb_build_object('listino_tipologia_id', v_tip_listino);
+                  END IF;
+
+                  -- Distinta: il padre. La «testata» della distinta e' un articolo
+                  -- composito: un padre che non lo e' (o che non esiste) non ha una
+                  -- distinta, e nessun componente ci puo' stare.
+                  IF p_documento = 'ARTICOLO' THEN
+                      SELECT a.codice, a.iva_id, a.is_composito
+                        INTO v_padre_codice, v_padre_iva, v_padre_comp
+                        FROM catalogo.articoli a
+                       WHERE a.id = p_articolo_padre_id;
+
+                      IF v_padre_comp IS NOT TRUE THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'catalogo',
+                              'script.fn_articolo_riga_contesto',
+                              'E_ARTICOLO_NON_COMPOSITO',
+                              jsonb_build_object(
+                                  'campo',       'prodotto_id',
+                                  'prodotto_id', p_articolo_padre_id,
+                                  'bersaglio',   jsonb_build_array(
+                                      jsonb_build_object('tipo', 'ARTICOLO', 'id', p_articolo_padre_id::text))),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+
+                      RETURN v_contesto || jsonb_build_object(
+                          'padre_codice',   v_padre_codice,
+                          'padre_iva_id',   v_padre_iva,
+                          'padre_aliquota', (SELECT i.aliquota_iva::text FROM config.iva i
+                                              WHERE i.id = v_padre_iva));
+                  END IF;
+
+                  -- Offerta e contratto: il listino operativo e la sua versione
+                  -- ESPANSA, una volta.
+                  IF p_documento IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      SELECT lo.listino_id, lo.listino_versione_id
+                        INTO v_listino_id, v_versione_id
+                        FROM vendite.fn_documento_listino_operativo(p_documento, p_documento_id) lo;
+
+                      v_etichetta := script.fn_doc_etichetta(p_documento, p_documento_id);
+
+                      -- «Nel listino» = una riga della versione espansa: standalone
+                      -- E bundle (il bundle sta nel listino coi suoi componenti, non
+                      -- in listini_righe). La stessa base su cui il drawer applica
+                      -- OVERRIDE ed ESCLUSIONE (vendite.fn_documento_righe_preview).
+                      RETURN v_contesto || jsonb_build_object(
+                          'listino_id',          v_listino_id,
+                          'listino_versione_id', v_versione_id,
+                          'etichetta',           v_etichetta,
+                          'articoli_listino',    COALESCE(
+                              (SELECT jsonb_agg(DISTINCT b.articolo_id)
+                                 FROM vendite.fn_espandi_listino_versione(v_versione_id, NULL, NULL) b),
+                              jsonb_build_array()));
+                  END IF;
+
+                  -- Preventivo, ordine, bolla, promo: i motivi non leggono il documento.
+                  RETURN v_contesto;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_articolo_riga_contesto(config.tipi_entita.codice%TYPE, bigint, vendite.tipo_eccezione_contratto, catalogo.articoli.id%TYPE) IS
+                  'Il lato DOCUMENTO di script.fn_check_articolo_riga, letto una volta: valida i parametri e restituisce il contesto jsonb che riceve script.fn_check_articolo_riga_su_contesto (mai costruito a mano). p_documento e'' uno fra PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO, altrimenti E_DOC_TIPO_NON_GESTITO; p_tipo_eccezione e'' obbligatorio per offerta e contratto, p_articolo_padre_id per ARTICOLO, altrimenti E_PARAMETRO_INVALIDO. ARTICOLO e'' la distinta: la sua testata e'' il padre, che deve esistere ed essere composito, altrimenti E_ARTICOLO_NON_COMPOSITO (campo prodotto_id, bersaglio l''articolo padre): e'' la sede unica della regola «solo un composito ha una distinta». Il contesto porta sempre documento, documento_id, tipo_eccezione, articolo_padre_id; in piu'' LISTINO_VERSIONE: listino_tipologia_id; ARTICOLO: padre_codice, padre_iva_id, padre_aliquota; OFFERTA_COMMERCIALE e CONTRATTO: listino_id, listino_versione_id, etichetta, articoli_listino (gli articolo_id della versione espansa da vendite.fn_espandi_listino_versione, standalone e bundle; [] senza versione). documento_id non e'' obbligatorio: preventivo, ordine, bolla e promo non leggono il documento. Esiste perche'' il picker catalogo.fn_articoli_ammessi giudica molti articoli sullo stesso documento e legge il documento una volta. SECURITY INVOKER, sotto RLS: un documento che l''operatore non vede da'' un contesto senza listino.';
+
+              -- ------------------------------------------------------------
+              -- 2. I motivi
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION script.fn_check_articolo_riga_su_contesto(
+                  p_contesto          jsonb,
+                  p_articolo_id       catalogo.articoli.id%TYPE,
+                  p_natura_vendita_id config.nature_vendita.id%TYPE DEFAULT NULL,
+                  p_scelta_nuova      boolean DEFAULT false)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+
+              DECLARE
+                  v_motivi       jsonb := '[]'::jsonb;
+                  v_documento    config.tipi_entita.codice%TYPE := p_contesto ->> 'documento';
+                  v_documento_id bigint := (p_contesto ->> 'documento_id')::bigint;
+                  v_tipo_ecc     vendite.tipo_eccezione_contratto
+                                     := (p_contesto ->> 'tipo_eccezione')::vendite.tipo_eccezione_contratto;
+                  v_padre_id     catalogo.articoli.id%TYPE := (p_contesto ->> 'articolo_padre_id')::uuid;
+                  v_codice       catalogo.articoli.codice%TYPE;
+                  v_solo_comp    catalogo.articoli.is_solo_componente%TYPE;
+                  v_natura_id    config.nature_vendita.id%TYPE;
+                  v_destinazione config.nature_vendita.destinazione_tipo%TYPE;
+                  v_natura_descr config.nature_vendita.descrizione%TYPE;
+                  v_listino_id   vendite.listini.id%TYPE := (p_contesto ->> 'listino_id')::bigint;
+                  v_versione_id  vendite.listini_versioni.id%TYPE := (p_contesto ->> 'listino_versione_id')::bigint;
+                  v_etichetta    text := p_contesto ->> 'etichetta';
+                  v_in_listino   boolean;
+                  v_composito    catalogo.articoli.is_composito%TYPE;
+                  v_tipologia    catalogo.articoli.listino_tipologia_id%TYPE;
+                  v_iva          catalogo.articoli.iva_id%TYPE;
+                  v_tip_listino  vendite.listini.tipologia_id%TYPE := (p_contesto ->> 'listino_tipologia_id')::bigint;
+                  v_padre_codice catalogo.articoli.codice%TYPE := p_contesto ->> 'padre_codice';
+                  v_padre_iva    catalogo.articoli.iva_id%TYPE := (p_contesto ->> 'padre_iva_id')::bigint;
+                  v_causale      catalogo.articoli.causale_onere_id%TYPE;
+                  v_obsoleto_dal catalogo.articoli.obsoleto_dal%TYPE;
+                  v_motivo_kit   jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo:
+                  --   I motivi per cui l'articolo NON puo' stare in una riga del
+                  --   documento del contesto. '[]' = ammesso. Non solleva: lo fa
+                  --   il guard di tabella (§12.5.2).
+                  -- Ritorna: array ORDINATO di
+                  --   {codice, reason, reason_key, dettaglio, valori}.
+                  -- =========================================================
+                  IF v_documento IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'vendite',
+                          'script.fn_check_articolo_riga_su_contesto',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_contesto'),
+                          NULL::uuid,
+                          'p_contesto senza documento: va costruito da script.fn_articolo_riga_contesto');
+                  END IF;
+
+                  IF p_articolo_id IS NULL THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  SELECT a.codice, a.is_solo_componente,
+                         COALESCE(p_natura_vendita_id, a.natura_vendita_id),
+                         a.is_composito, a.listino_tipologia_id, a.iva_id, a.causale_onere_id,
+                         a.obsoleto_dal
+                    INTO v_codice, v_solo_comp, v_natura_id, v_composito, v_tipologia, v_iva, v_causale,
+                         v_obsoleto_dal
+                    FROM catalogo.articoli a
+                   WHERE a.id = p_articolo_id;
+                  IF NOT FOUND THEN
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ===================== ARTICOLO RITIRATO ======================
+                  -- Vale per OGNI documento, ed e' il primo motivo. Conta solo su una
+                  -- SCELTA NUOVA (p_scelta_nuova = true): la dicono il guard di riga
+                  -- (INSERT senza sorgente, o articolo cambiato: O-7, O-10) e il
+                  -- picker. Chi giudica righe che esistono gia' (emissione, push,
+                  -- correzione di struttura) passa il default false: la riga esistente
+                  -- e la derivata restano (brief-db-articoli-obsoleto-dal §3).
+                  -- «Ritirato» = script.fn_e_obsoleto, sede unica (O-1: data operativa).
+                  IF p_scelta_nuova IS TRUE AND script.fn_e_obsoleto(v_obsoleto_dal) THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_ARTICOLO_OBSOLETO',
+                          'reason',     'OBSOLETO',
+                          'reason_key', 'vendite.righe.articolo_reason.obsoleto',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',        CASE WHEN v_documento = 'ARTICOLO'
+                                                                 THEN 'componente_id' ELSE 'articolo_id' END,
+                                            'documento',    v_documento,
+                                            'articolo_id',  p_articolo_id,
+                                            'obsoleto_dal', v_obsoleto_dal),
+                          'valori',     jsonb_build_array(v_codice, to_char(v_obsoleto_dal, 'DD/MM/YYYY')));
+                  END IF;
+
+                  -- =========================== PROMO ============================
+                  -- Una promo si crea solo se il calcolo del prezzo la puo'
+                  -- applicare (D-6). Il composito la riceve (prezzo da
+                  -- un'eccezione di contratto): non e' un motivo.
+                  IF v_documento = 'PROMO_ARTICOLO' THEN
+                      -- 1. Solo componente: nessun prezzo a se', e in contesto
+                      --    bundle il resolver salta la promo.
+                      IF v_solo_comp IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_PROMO_ARTICOLO_SOLO_COMPONENTE',
+                              'reason',     'SOLO_COMPONENTE',
+                              'reason_key', 'vendite.promo_articoli.articolo_reason.solo_componente',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',       'articolo_id',
+                                                'documento',   v_documento,
+                                                'articolo_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice));
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ===================== VERSIONE DI LISTINO =====================
+                  -- La riga standalone (vendite.listini_righe). Il composito sta nella
+                  -- versione per un'altra strada, coi suoi componenti: qui e' un motivo.
+                  IF v_documento = 'LISTINO_VERSIONE' THEN
+                      -- 1. Solo componente (D-3).
+                      IF v_solo_comp IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_ARTICOLO_SOLO_COMPONENTE',
+                              'reason',     'SOLO_COMPONENTE',
+                              'reason_key', 'vendite.righe.articolo_reason.solo_componente',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',       'articolo_id',
+                                                'documento',   v_documento,
+                                                'articolo_id', p_articolo_id),
+                              'valori',     jsonb_build_array());
+                      END IF;
+
+                      -- 2. Composito: il suo prezzo e' la somma dei componenti.
+                      IF v_composito IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_LISTINO_RIGA_COMPOSITO_VIETATO',
+                              'reason',     'COMPOSITO_COME_BUNDLE',
+                              'reason_key', 'vendite.righe.articolo_reason.composito_come_bundle',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',       'articolo_id',
+                                                'documento',   v_documento,
+                                                'articolo_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice));
+                      END IF;
+
+                      -- 3. La tipologia: mancante, o diversa da quella del listino.
+                      IF v_tipologia IS NULL THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_ARTICOLO_TIPOLOGIA_MANCANTE',
+                              'reason',     'TIPOLOGIA_MANCANTE',
+                              'reason_key', 'vendite.righe.articolo_reason.tipologia_mancante',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',               'articolo_id',
+                                                'documento',           v_documento,
+                                                'articolo_id',         p_articolo_id,
+                                                'listino_versione_id', v_documento_id,
+                                                'listino_tipologia_id', v_tip_listino),
+                              'valori',     jsonb_build_array(v_codice, v_documento_id::text));
+                      ELSIF v_tipologia IS DISTINCT FROM v_tip_listino THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE',
+                              'reason',     'TIPOLOGIA_INCOMPATIBILE',
+                              'reason_key', 'vendite.righe.articolo_reason.tipologia_incompatibile',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',                 'articolo_id',
+                                                'documento',             v_documento,
+                                                'articolo_id',           p_articolo_id,
+                                                'articolo_tipologia_id', v_tipologia,
+                                                'listino_versione_id',   v_documento_id,
+                                                'listino_tipologia_id',  v_tip_listino),
+                              'valori',     jsonb_build_array(v_codice, v_tipologia::text,
+                                                              v_tip_listino::text, v_documento_id::text));
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ========================== DISTINTA ==========================
+                  -- Il componente di v_padre_id (catalogo.articoli_componenti).
+                  -- Il solo componente qui e' il caso normale: non e' un motivo.
+                  IF v_documento = 'ARTICOLO' THEN
+                      -- 1. Un articolo non e' componente di se stesso.
+                      IF p_articolo_id = v_padre_id THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_BOM_COMPONENTE_PADRE',
+                              'reason',     'COMPONENTE_PADRE',
+                              'reason_key', 'catalogo.distinta.componente_reason.componente_padre',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',         'componente_id',
+                                                'documento',     v_documento,
+                                                'prodotto_id',   v_padre_id,
+                                                'componente_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice));
+                      END IF;
+
+                      -- 2. La distinta ha un livello solo (D-4).
+                      IF v_composito IS TRUE THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_BOM_COMPONENTE_COMPOSITO',
+                              'reason',     'COMPONENTE_COMPOSITO',
+                              'reason_key', 'catalogo.distinta.componente_reason.componente_composito',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',         'componente_id',
+                                                'documento',     v_documento,
+                                                'prodotto_id',   v_padre_id,
+                                                'componente_id', p_articolo_id),
+                              'valori',     jsonb_build_array(v_codice, COALESCE(v_padre_codice, v_padre_id::text)));
+                      END IF;
+
+                      -- 3. L'IVA del componente e' quella del padre.
+                      IF v_iva IS DISTINCT FROM v_padre_iva THEN
+                          v_motivi := v_motivi || jsonb_build_object(
+                              'codice',     'E_BOM_IVA_DISCORDANTE',
+                              'reason',     'IVA_DISCORDANTE',
+                              'reason_key', 'catalogo.distinta.componente_reason.iva_discordante',
+                              'dettaglio',  jsonb_build_object(
+                                                'campo',         'componente_id',
+                                                'documento',     v_documento,
+                                                'prodotto_id',   v_padre_id,
+                                                'componente_id', p_articolo_id,
+                                                'iva_padre_id',  v_padre_iva,
+                                                'iva_figlio_id', v_iva),
+                              'valori',     jsonb_build_array(
+                                                COALESCE(v_padre_codice, v_padre_id::text),
+                                                COALESCE(p_contesto ->> 'padre_aliquota', '—'),
+                                                v_codice,
+                                                COALESCE((SELECT i.aliquota_iva::text FROM config.iva i WHERE i.id = v_iva), '—')));
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- ================= IL KIT SENZA DISTINTA (comune) =================
+                  -- Un motivo solo per offerta, contratto, preventivo, ordine e bolla:
+                  -- ognuno lo aggiunge al suo posto, dopo il solo componente. Un kit
+                  -- senza una distinta da oggi in poi non si vende: l'init dei
+                  -- componenti lo rifiuterebbe a ogni data da oggi. La finestra e'
+                  -- quella dei guard della distinta
+                  -- (catalogo.fn_articolo_padre_di_distinta_da_oggi); la distinta alla
+                  -- data del documento la giudica l'init (E_DOC_COMPOSITO_BOM_VUOTA).
+                  IF v_composito IS TRUE
+                     AND NOT catalogo.fn_articolo_padre_di_distinta_da_oggi(p_articolo_id) THEN
+                      v_motivo_kit := jsonb_build_object(
+                          'codice',     'E_ARTICOLO_KIT_SENZA_COMPONENTI',
+                          'reason',     'KIT_SENZA_COMPONENTI',
+                          'reason_key', 'vendite.righe.articolo_reason.kit_senza_componenti',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',       'articolo_id',
+                                            'documento',   v_documento,
+                                            'articolo_id', p_articolo_id),
+                          'valori',     jsonb_build_array(v_codice));
+                  END IF;
+
+                  -- ======================= OFFERTA, CONTRATTO =======================
+                  IF v_documento IN ('OFFERTA_COMMERCIALE', 'CONTRATTO') THEN
+                      -- «Nel listino» = una riga della versione espansa (il contesto).
+                      v_in_listino := v_versione_id IS NOT NULL
+                                      AND (p_contesto -> 'articoli_listino') @> to_jsonb(p_articolo_id);
+
+                      IF v_tipo_ecc = 'ESCLUSIONE'::vendite.tipo_eccezione_contratto THEN
+                          -- 1. Figlio di bundle: si esclude il bundle, non il componente.
+                          v_motivi := v_motivi || script.fn_check_esclusione_articolo_documento(
+                              v_documento, v_documento_id, p_articolo_id);
+                      ELSE
+                          -- 1. Solo componente (D-3).
+                          IF v_solo_comp IS TRUE THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_ARTICOLO_SOLO_COMPONENTE',
+                                  'reason',     'SOLO_COMPONENTE',
+                                  'reason_key', 'vendite.righe.articolo_reason.solo_componente',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',       'articolo_id',
+                                                    'documento',   v_documento,
+                                                    'articolo_id', p_articolo_id),
+                                  'valori',     jsonb_build_array());
+                          END IF;
+
+                          -- 2. Il kit senza distinta: il motivo comune, sopra.
+                          IF v_motivo_kit IS NOT NULL THEN
+                              v_motivi := v_motivi || v_motivo_kit;
+                          END IF;
+
+                          -- 3. Tipologia fuori utility: la stessa domanda del form
+                          --    delle erogazioni, composta (erogazione e fonte NULL).
+                          v_motivi := v_motivi || script.fn_check_riga_erogazione(
+                              v_documento, v_documento_id, p_articolo_id,
+                              v_tipo_ecc, NULL, NULL);
+
+                          -- 4. Nessuna erogazione ammessa (§8.1).
+                          IF NOT EXISTS (SELECT 1 FROM vendite.fn_articolo_erogazioni(p_articolo_id)) THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_ARTICOLO_SENZA_EROGAZIONE',
+                                  'reason',     'SENZA_EROGAZIONE',
+                                  'reason_key', 'vendite.righe.articolo_reason.senza_erogazione',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',       'articolo_id',
+                                                    'documento',   v_documento,
+                                                    'articolo_id', p_articolo_id),
+                                  'valori',     jsonb_build_array(v_codice));
+                          END IF;
+
+                          -- 5a. AGGIUNTA di un articolo gia' nel listino.
+                          IF v_tipo_ecc = 'AGGIUNTA'::vendite.tipo_eccezione_contratto
+                             AND v_in_listino THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO',
+                                  'reason',     'AGGIUNTA_GIA_IN_LISTINO',
+                                  'reason_key', 'vendite.righe.articolo_reason.aggiunta_gia_in_listino',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',               'articolo_id',
+                                                    'documento',           v_documento,
+                                                    'articolo_id',         p_articolo_id,
+                                                    'listino_id',          v_listino_id,
+                                                    'listino_versione_id', v_versione_id),
+                                  'valori',     jsonb_build_array(v_codice, v_etichetta));
+                          END IF;
+                      END IF;
+
+                      -- 5b. OVERRIDE ed ESCLUSIONE vivono sul listino (A-5).
+                      IF v_tipo_ecc <> 'AGGIUNTA'::vendite.tipo_eccezione_contratto THEN
+                          IF v_versione_id IS NULL THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_RIGA_ECCEZIONE_SENZA_LISTINO',
+                                  'reason',     'ECCEZIONE_SENZA_LISTINO',
+                                  'reason_key', 'vendite.righe.articolo_reason.eccezione_senza_listino',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',          'articolo_id',
+                                                    'documento',      v_documento,
+                                                    'articolo_id',    p_articolo_id,
+                                                    'tipo_eccezione', v_tipo_ecc,
+                                                    'listino_id',     v_listino_id),
+                                  'valori',     jsonb_build_array(v_etichetta));
+                          ELSIF NOT v_in_listino THEN
+                              v_motivi := v_motivi || jsonb_build_object(
+                                  'codice',     'E_RIGA_ECCEZIONE_FUORI_LISTINO',
+                                  'reason',     'ECCEZIONE_FUORI_LISTINO',
+                                  'reason_key', 'vendite.righe.articolo_reason.eccezione_fuori_listino',
+                                  'dettaglio',  jsonb_build_object(
+                                                    'campo',               'articolo_id',
+                                                    'documento',           v_documento,
+                                                    'articolo_id',         p_articolo_id,
+                                                    'tipo_eccezione',      v_tipo_ecc,
+                                                    'listino_id',          v_listino_id,
+                                                    'listino_versione_id', v_versione_id),
+                                  'valori',     jsonb_build_array(v_codice, v_etichetta));
+                          END IF;
+                      END IF;
+
+                      RETURN v_motivi;
+                  END IF;
+
+                  -- =================== PREVENTIVO, ORDINE, BOLLA ====================
+                  SELECT nv.destinazione_tipo, COALESCE(nv.descrizione, nv.codice)
+                    INTO v_destinazione, v_natura_descr
+                    FROM config.nature_vendita nv
+                   WHERE nv.id = v_natura_id;
+
+                  -- 1. Solo componente: vive solo dentro un kit (D-3).
+                  IF v_solo_comp IS TRUE THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_ARTICOLO_SOLO_COMPONENTE',
+                          'reason',     'SOLO_COMPONENTE',
+                          'reason_key', 'vendite.righe.articolo_reason.solo_componente',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',       'articolo_id',
+                                            'documento',   v_documento,
+                                            'articolo_id', p_articolo_id),
+                          -- Frase chiusa: niente da infilare nei segnaposto.
+                          'valori',     jsonb_build_array());
+                  END IF;
+
+                  -- 2. Il kit senza distinta: il motivo comune, sopra.
+                  IF v_motivo_kit IS NOT NULL THEN
+                      v_motivi := v_motivi || v_motivo_kit;
+                  END IF;
+
+                  -- 3. La natura, secondo la destinazione. rev 2026-10-19
+                  --    (20261019-99, lotto 2b): la destinazione e' il codice della
+                  --    sorgente, come il documento (ORDINE_VENDITA, era ORDINE).
+                  --    rev 2026-11-03 (20261103-17, brief-db-addebito-trasporto-ordine
+                  --    §8.1): ordine e bolla ammettono la merce OPPURE l'articolo-onere
+                  --    (causale_onere_id valorizzato: la sua natura non e' mai merce,
+                  --    lo tiene catalogo.trgfn_articoli_guard_onere_natura). Un servizio
+                  --    che non e' un onere resta fuori. «E' merce» e' il BB
+                  --    script.fn_natura_e_merce (sede unica del predicato).
+                  IF v_documento = 'PREVENTIVO' AND v_destinazione = 'CONTRATTO' THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA',
+                          'reason',     'RICORRENTE_USA_OFFERTA',
+                          'reason_key', 'vendite.righe.articolo_reason.ricorrente_usa_offerta',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',             'articolo_id',
+                                            'documento',         v_documento,
+                                            'articolo_id',       p_articolo_id,
+                                            'articolo_codice',   v_codice,
+                                            'natura_vendita_id', v_natura_id,
+                                            'destinazione_tipo', v_destinazione),
+                          'valori',     jsonb_build_array(COALESCE(v_codice, p_articolo_id::text)));
+                  ELSIF v_documento IN ('ORDINE_VENDITA', 'DDT_VENDITA')
+                        AND script.fn_natura_e_merce(v_natura_id) IS NOT TRUE
+                        AND v_causale IS NULL THEN
+                      v_motivi := v_motivi || jsonb_build_object(
+                          'codice',     'E_RIGA_NATURA_NON_AMMESSA',
+                          'reason',     'NATURA_NON_MERCE',
+                          'reason_key', 'vendite.righe.articolo_reason.natura_non_merce',
+                          'dettaglio',  jsonb_build_object(
+                                            'campo',             'articolo_id',
+                                            'documento',         v_documento,
+                                            'articolo_id',       p_articolo_id,
+                                            'natura_vendita_id', v_natura_id,
+                                            'destinazione_tipo', v_destinazione),
+                          'valori',     jsonb_build_array(
+                                            COALESCE(v_codice, p_articolo_id::text),
+                                            COALESCE(v_natura_descr, '?')));
+                  END IF;
+
+                  RETURN v_motivi;
+              END;
+              $function$;
+
+              -- ------------------------------------------------------------
+              -- 3. I COMMENT che elencano documenti e regole
+              -- ------------------------------------------------------------
+              COMMENT ON FUNCTION script.fn_check_articolo_riga(config.tipi_entita.codice%TYPE, bigint, catalogo.articoli.id%TYPE, config.nature_vendita.id%TYPE, vendite.tipo_eccezione_contratto, catalogo.articoli.id%TYPE, boolean) IS
+                  'Check pura (fn_check_*): i motivi, in ordine dichiarato, per cui un articolo non puo'' stare in una riga del documento p_documento (codice di config.tipi_entita: PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO, altrimenti E_DOC_TIPO_NON_GESTITO). ''[]'' = ammesso; altrimenti {codice, reason, reason_key, dettaglio, valori}, e l''ordine dell''array e'' il contratto. Compone script.fn_articolo_riga_contesto (validazione e lato documento) e script.fn_check_articolo_riga_su_contesto (i motivi); il picker catalogo.fn_articoli_ammessi chiama le due meta'' da se'', per leggere il documento una volta. Con p_scelta_nuova = true il primo motivo, per ogni documento, e'' OBSOLETO (E_ARTICOLO_OBSOLETO: l''articolo e'' ritirato secondo script.fn_e_obsoleto); lo passano i guard di riga, che lo calcolano dalla riga (INSERT senza sorgente, o articolo cambiato). Preventivo, ordine, bolla: 1. SOLO_COMPONENTE (E_ARTICOLO_SOLO_COMPONENTE); 2. KIT_SENZA_COMPONENTI (E_ARTICOLO_KIT_SENZA_COMPONENTI: composito senza una distinta da oggi in poi, catalogo.fn_articolo_padre_di_distinta_da_oggi; la distinta alla data del documento la giudica l''init dei componenti, E_DOC_COMPOSITO_BOM_VUOTA); 3. la natura secondo la destinazione (preventivo: la ricorrenza va in offerta, E_VENDITA_RIGA_RICORRENTE_USA_OFFERTA; ordine e bolla: merce o articolo-onere secondo script.fn_natura_e_merce e catalogo.articoli.causale_onere_id, altrimenti E_RIGA_NATURA_NON_AMMESSA); la natura e'' quella della riga (p_natura_vendita_id, congelata) se c''e'', altrimenti quella dell''articolo. Offerta e contratto: p_tipo_eccezione obbligatorio (E_PARAMETRO_INVALIDO). AGGIUNTA e OVERRIDE: 1. SOLO_COMPONENTE; 2. KIT_SENZA_COMPONENTI; 3. TIPOLOGIA_FUORI_UTILITY (script.fn_check_riga_erogazione senza erogazione); 4. SENZA_EROGAZIONE (vendite.fn_articolo_erogazioni vuota, E_ARTICOLO_SENZA_EROGAZIONE); 5. il listino operativo (le righe di vendite.fn_espandi_listino_versione, standalone e bundle): AGGIUNTA gia'' in listino (E_CONTRATTO_AGGIUNTA_GIA_IN_LISTINO), OVERRIDE senza listino (E_RIGA_ECCEZIONE_SENZA_LISTINO) o fuori listino (E_RIGA_ECCEZIONE_FUORI_LISTINO). ESCLUSIONE: 1. FIGLIO_DI_BUNDLE (script.fn_check_esclusione_articolo_documento); 2. senza listino o fuori listino. Versione di listino (p_documento_id = la versione; la riga standalone di vendite.listini_righe): 1. SOLO_COMPONENTE; 2. composito (E_LISTINO_RIGA_COMPOSITO_VIETATO: nella versione sta coi componenti); 3. tipologia mancante (E_ARTICOLO_TIPOLOGIA_MANCANTE) o diversa da quella del listino (E_ARTICOLO_TIPOLOGIA_INCOMPATIBILE). Distinta (ARTICOLO, la riga di catalogo.articoli_componenti; p_articolo_padre_id obbligatorio, E_PARAMETRO_INVALIDO, e composito, E_ARTICOLO_NON_COMPOSITO): 1. componente uguale al padre (E_BOM_COMPONENTE_PADRE); 2. componente composito (E_BOM_COMPONENTE_COMPOSITO); 3. IVA diversa dal padre (E_BOM_IVA_DISCORDANTE); il solo componente qui e'' il caso normale. Promo (PROMO_ARTICOLO; p_documento_id non letto): 1. solo componente (E_PROMO_ARTICOLO_SOLO_COMPONENTE). Una sola check per tipo di riga: la chiamano i guard di tabella (script.trgfn_righe_guard_articolo_ammesso, catalogo.trgfn_articoli_componenti_guard_componente; sollevano il primo motivo) e, attraverso le due meta'', il picker.';
+
+              COMMENT ON FUNCTION catalogo.fn_articoli_ammessi(config.tipi_entita.codice%TYPE, bigint, text, integer, vendite.tipo_eccezione_contratto, catalogo.articoli.id%TYPE) IS
+                  'Sede unica del picker degli articoli di una riga: dato il documento (codice di config.tipi_entita: PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO) e il suo id (obbligatorio, altrimenti E_PARAMETRO_INVALIDO; non per ARTICOLO, che vuole p_articolo_padre_id, ne'' per PROMO_ARTICOLO), gli articoli ATTIVI che la ricerca trova (p_search: «contiene», senza maiuscole, su codice o descrizione, letterale; vuoto = tutti), {articolo_id, codice, descrizione, motivo, ordine}: motivo = il PRIMO motivo della check per tipo di riga ({codice, reason, reason_key, dettaglio, valori}; NULL = ammesso), cioe'' quello che il guard di tabella solleverebbe scrivendo la riga; prima gli ammessi, poi per codice; ordine = la posizione. p_tipo_eccezione per offerta e contratto (AGGIUNTA | OVERRIDE | ESCLUSIONE), obbligatorio. Il tetto (p_limit, NULL = nessuno, almeno 1) lo sceglie il chiamante; la check gira su ogni articolo trovato, prima del tetto. Il composito della versione di listino esce con COMPOSITO_COME_BUNDLE: nella versione entra come bundle, coi componenti. Il picker giudica come scelta nuova (p_scelta_nuova = true della check): un articolo ritirato (catalogo.articoli.obsoleto_dal raggiunta, script.fn_e_obsoleto) resta nell''elenco fra gli esclusi col motivo OBSOLETO (E_ARTICOLO_OBSOLETO), lo stesso che solleva il guard di riga. Due meta'' della stessa check dei guard: script.fn_articolo_riga_contesto (il documento, letto una volta) e script.fn_check_articolo_riga_su_contesto (i motivi). Sotto RLS (SECURITY INVOKER).';

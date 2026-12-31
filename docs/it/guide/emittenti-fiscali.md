@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -353,7 +353,8 @@ un'utility aperta in qualche azienda non passa a chiedere il PDP finché non la 
 dell'area clienti** (`aperta_negozio`): i clienti che hanno il conto su di lei, su quell'utility, vedono il catalogo e
 ordinano. Senza il segno il cliente non compra, e nell'area clienti rilegge soltanto gli ordini già fatti. Il segno
 nasce spento, è indipendente dall'apertura all'iscrizione, e si accende anche su un'utility che chiede il PDP: il
-negozio serve anche chi ha il contatore. Chi lo legge, e le altre condizioni per cui il negozio
+negozio serve anche chi ha il contatore. Si accende solo se l'azienda ha un'email fra i suoi contatti predefiniti
+(`E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`): da lì rispondono i clienti alle mail del negozio. Chi lo legge, e le altre condizioni per cui il negozio
 è aperto a un cliente, stanno in [Negozio dell'area clienti](/guide/negozio-area-clienti).
 
 ### Le porte: da dove entrano i clienti dell'azienda

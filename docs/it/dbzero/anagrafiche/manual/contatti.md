@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.contatti`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -133,6 +133,11 @@ Due trigger tengono la regola, nell'ordine delle fasi:
 * `trg_contatti_a20_set_default_contatto_ins_upd` (prima di nascita e modifica,
   `anagrafiche.trgfn_contatti_set_default_contatto`) mette il segno, lo toglie al predefinito di prima e scrive
   `default_context`.
+
+Un terzo trigger, differito, protegge l'email dell'azienda: `trg_contatti_def_guard_email_azienda_negozio_upd_dlt`
+([anagrafiche.trgfn_contatti_guard_email_azienda_negozio](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_email_azienda_negozio))
+rifiuta al COMMIT di lasciare senza email predefinita un'azienda col negozio dell'area clienti aperto
+(`E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`).
 
 I COMMENT di `is_default` e `default_context` dicono la stessa regola: `is_default` è il predefinito della riga
 di contesto, `default_context` il suo livello (`soggetto`, `ruolo`, `istanza`), `NULL` su chi non è predefinito.

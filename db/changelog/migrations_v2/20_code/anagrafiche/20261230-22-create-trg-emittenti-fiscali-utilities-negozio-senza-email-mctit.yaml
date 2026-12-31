@@ -1,0 +1,130 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# IL NEGOZIO NON SI APRE SENZA L'EMAIL DELL'AZIENDA
+#   anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email
+#   Brief: brief-negozio-area-clienti §9 (R-17), §20.
+#
+# Il negozio manda da solo la conferma degli ordini e le risposte alle
+# richieste di prezzo, e chi le riceve risponde all'azienda: l'indirizzo e'
+# quello del contatto predefinito dell'azienda (anagrafiche.fn_email_azienda,
+# 20261230-21). Senza quell'indirizzo il negozio non si apre: aperta_negozio
+# non si accende, e il rifiuto dice che cosa scrivere e dove
+# (E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA, col bersaglio sul soggetto
+# dell'azienda).
+#
+# BEFORE INSERT OR UPDATE, fase a10, WHEN (NEW.aperta_negozio): come il
+# guard gemello di aperta_iscrizione, giudica la riga ogni volta che il
+# negozio e' aperto, non il solo momento in cui si accende. Chiudere il
+# negozio passa sempre.
+#
+# Il verso opposto, l'indirizzo tolto a negozio aperto, lo ferma il guard dei
+# contatti (20261230-23). I due si mettono in fila sulla riga del soggetto
+# dell'azienda (FOR NO KEY UPDATE), presa prima di leggere: chi apre il
+# negozio mentre un altro toglie l'indirizzo vede la scrittura dell'altro.
+#   * INSERT e UPDATE qui: riga dell'utility (gia' presa in UPDATE), poi
+#     soggetto;
+#   * guard dei contatti, al COMMIT: contatto (gia' preso), poi soggetto.
+# Nessuno dei due prende la riga dell'altro: l'ordine non si incrocia.
+#
+# SECURITY DEFINER: il soggetto dell'azienda e i suoi contatti si leggono
+# qualunque cosa veda chi accende l'interruttore.
+#
+# Il nome del trigger porta gli eventi in iniziali (iu): per intero supera i
+# 63 caratteri.
+#
+# Il COMMENT della colonna aperta_negozio guadagna la regola: si riscrive qui.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261230-22-create-trg-emittenti-fiscali-utilities-negozio-senza-email-mctit.yaml
+
+  - changeSet:
+      id: 20261230-22-create-trg-emittenti-fiscali-utilities-negozio-senza-email
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Il negozio non si apre se l'azienda non ha un indirizzo email.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email';
+                  v_soggetto anagrafiche.soggetti_ruoli.soggetto_id%TYPE;
+              BEGIN
+                  -- Scopo: il negozio dell'area clienti si apre solo se l'azienda ha un
+                  --   indirizzo di posta. Montato WHEN (NEW.aperta_negozio).
+                  SELECT sr.soggetto_id
+                    INTO v_soggetto
+                    FROM anagrafiche.soggetti_ruoli sr
+                   WHERE sr.id = NEW.emittente_soggetto_ruolo_id;
+
+                  -- In fila col guard dei contatti dell'azienda: chi toglie l'indirizzo
+                  -- prende la stessa riga prima di giudicare.
+                  PERFORM 1
+                     FROM anagrafiche.soggetti s
+                    WHERE s.id = v_soggetto
+                      FOR NO KEY UPDATE;
+
+                  IF anagrafiche.fn_email_azienda(NEW.emittente_soggetto_ruolo_id) IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', v_chi, 'E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA',
+                          jsonb_build_object('campo',                       'aperta_negozio',
+                                             'utility_id',                  NEW.utility_id,
+                                             'emittente_soggetto_ruolo_id', NEW.emittente_soggetto_ruolo_id)
+                          || jsonb_strip_nulls(jsonb_build_object(
+                                 'bersaglio', script.fn_bersaglio_di_riga('anagrafiche', 'soggetti',
+                                                                          'id', v_soggetto::text))),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEW;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email() IS
+                  'Guard di anagrafiche.emittenti_fiscali_utilities: il negozio dell''area clienti (aperta_negozio) si apre solo se l''azienda ha un indirizzo di posta, cioe'' se anagrafiche.fn_email_azienda ne rende uno: l''email del contatto predefinito dell''azienda. Da li'' rispondono i clienti alle mail che il negozio manda da solo. Senza: E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA, campo aperta_negozio, col bersaglio sul soggetto dell''azienda, dove si scrive l''email del contatto. Giudica la riga ogni volta che il negozio e'' aperto; chiuderlo passa sempre. Prima di leggere prende la riga del soggetto dell''azienda (FOR NO KEY UPDATE), la stessa che prende anagrafiche.trgfn_contatti_guard_email_azienda_negozio, che ferma il verso opposto: l''indirizzo tolto a negozio aperto. SECURITY DEFINER: la risposta non dipende da quali contatti vede chi scrive.';
+
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_utilities_a10_negozio_senza_email_iu
+                  ON anagrafiche.emittenti_fiscali_utilities;
+
+              CREATE TRIGGER trg_emittenti_fiscali_utilities_a10_negozio_senza_email_iu
+                  BEFORE INSERT OR UPDATE ON anagrafiche.emittenti_fiscali_utilities
+                  FOR EACH ROW
+                  WHEN (NEW.aperta_negozio)
+                  EXECUTE FUNCTION anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email();
+
+              COMMENT ON TRIGGER trg_emittenti_fiscali_utilities_a10_negozio_senza_email_iu
+                  ON anagrafiche.emittenti_fiscali_utilities IS
+                  'Il negozio dell''area clienti non si apre se l''azienda non ha un indirizzo di posta (anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email). Scatta su ogni scrittura che lascia aperta_negozio accesa.';
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.aperta_negozio IS
+                  'L''azienda ha il negozio dell''area clienti su questa utility: i clienti che hanno il conto su di lei vedono il catalogo e ordinano (shop.fn_negozio_aperto). Senza il segno il cliente non e'' fra quelli con cui si compra, e rilegge soltanto gli ordini gia'' fatti. Vale anche per un''utility che chiede il PDP: il negozio serve anche chi ha il contatore. Si accende solo se l''azienda ha un indirizzo di posta, l''email del suo contatto predefinito (anagrafiche.fn_email_azienda): senza, E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA. Finche'' e'' acceso quell''indirizzo non si toglie (anagrafiche.trgfn_contatti_guard_email_azienda_negozio).';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_emittenti_fiscali_utilities_a10_negozio_senza_email_iu
+                  ON anagrafiche.emittenti_fiscali_utilities;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email();
+
+              COMMENT ON COLUMN anagrafiche.emittenti_fiscali_utilities.aperta_negozio IS
+                  'L''azienda ha il negozio dell''area clienti su questa utility: i clienti che hanno il conto su di lei vedono il catalogo e ordinano (shop.fn_negozio_aperto). Senza il segno il cliente non e'' fra quelli con cui si compra, e rilegge soltanto gli ordini gia'' fatti. Vale anche per un''utility che chiede il PDP: il negozio serve anche chi ha il contatore.';

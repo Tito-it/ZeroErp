@@ -54,6 +54,12 @@
 --   15) col segno dell'omaggio Z e' ordinabile, ed e' un omaggio
 --   Che cosa si mette in vendita (casi 12 e 20)
 --   16) un servizio non si mette in vendita: E_SHOP_ARTICOLO_NON_MERCE
+--   Il picker di «Metti in vendita» (R-16; nel file stanno dopo il 16)
+--   36) propone la merce; il servizio e l'articolo ritirato restano in
+--       elenco esclusi, col motivo
+--   37) picker e verbo non dissentono, articolo per articolo
+--   38) il motivo del servizio: reason, chiave e campo
+--   39) la riga che c'e' gia' si salva anche se l'articolo e' stato ritirato dopo
 --   17) la scelta generale non la scrive l'operatore di un'azienda
 --   18) nemmeno la categoria generale
 --   19) il super admin scrive l'una e l'altra
@@ -90,7 +96,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(35);
+SELECT plan(39);
 
 -- ============================================================
 -- Fixture
@@ -397,6 +403,64 @@ SELECT is(pg_temp.codice(format('SELECT shop.fn_vendibile_scrivi(%L, %s, true)',
                                 (SELECT articolo_id FROM t_art WHERE lettera = 'SERVIZIO'),
                                 (SELECT emittente_soggetto_ruolo_id FROM t_mondo))),
           'E_SHOP_ARTICOLO_NON_MERCE', '16) un servizio non si mette in vendita: E_SHOP_ARTICOLO_NON_MERCE');
+
+-- ------------------------------------------------------------
+-- Il picker di «Metti in vendita» e il verbo leggono la stessa check
+-- ------------------------------------------------------------
+-- RITIRATO: merce ritirata oggi, mai messa in vendita. VECCHIO: merce messa in
+-- vendita e ritirata dopo. Stanno in una tabella loro, fuori da t_art: i
+-- cataloghi letti piu' sotto non li contano.
+CREATE TEMP TABLE t_vet (lettera text PRIMARY KEY, articolo_id uuid);
+GRANT SELECT ON t_vet TO PUBLIC;
+INSERT INTO t_vet SELECT 'RITIRATO', dbops.fn_pgtap_crea_articolo(('PGTAP_NEG_RIT_' || m.cliente_id)::varchar) FROM t_mondo m;
+INSERT INTO t_vet SELECT 'VECCHIO', dbops.fn_pgtap_crea_articolo(('PGTAP_NEG_VEC_' || m.cliente_id)::varchar) FROM t_mondo m;
+INSERT INTO t_vet SELECT a.lettera, a.articolo_id FROM t_art a WHERE a.lettera IN ('G', 'SERVIZIO');
+DO $fx$
+BEGIN
+    PERFORM shop.fn_vendibile_scrivi(v.articolo_id, m.emittente_soggetto_ruolo_id, true)
+       FROM t_mondo m, t_vet v WHERE v.lettera = 'VECCHIO';
+    UPDATE catalogo.articoli SET obsoleto_dal = script.fn_data_operativa()
+     WHERE id IN (SELECT v.articolo_id FROM t_vet v WHERE v.lettera IN ('RITIRATO', 'VECCHIO'));
+    IF (SELECT count(*) FROM t_vet) <> 4 THEN
+        RAISE EXCEPTION 'fixture: i quattro articoli della vetrina non sono nati';
+    END IF;
+END $fx$;
+
+-- La ricerca 'PGTAP_NEG_' trova i quattro (e solo loro fra quelli di t_vet): G e'
+-- merce, il servizio no, gli altri due sono ritirati.
+SELECT is(
+    (SELECT string_agg(v.lettera || ':' || coalesce(f.motivo->>'codice', 'ok'), ' ' ORDER BY v.lettera)
+       FROM catalogo.fn_articoli_ammessi('ARTICOLO_VENDIBILE', NULL, 'PGTAP_NEG_', NULL) f
+       JOIN t_vet v ON v.articolo_id = f.articolo_id),
+    'G:ok RITIRATO:E_ARTICOLO_OBSOLETO SERVIZIO:E_SHOP_ARTICOLO_NON_MERCE VECCHIO:E_ARTICOLO_OBSOLETO',
+    '36) il picker propone la merce; servizio e ritirati restano in elenco esclusi, col motivo');
+
+-- Il verbo su una riga NUOVA (G ha gia' la sua, e passa comunque): il codice
+-- che solleva e' il motivo del picker. Si contano le righe confrontate: un
+-- confronto su zero righe sarebbe verde per sottrazione.
+SELECT is(
+    (SELECT format('%s|%s', count(*), count(*) FILTER (WHERE x.picker = x.verbo))
+       FROM (SELECT coalesce(f.motivo->>'codice', 'ok') AS picker,
+                    pg_temp.codice(format('SELECT shop.fn_vendibile_scrivi(%L, %s, true)',
+                                          v.articolo_id, m.emittente_soggetto_ruolo_id)) AS verbo
+               FROM t_mondo m,
+                    catalogo.fn_articoli_ammessi('ARTICOLO_VENDIBILE', NULL, 'PGTAP_NEG_', NULL) f
+               JOIN t_vet v ON v.articolo_id = f.articolo_id
+              WHERE v.lettera IN ('G', 'RITIRATO', 'SERVIZIO')) x),
+    '3|3',
+    '37) picker e verbo non dissentono, articolo per articolo');
+
+SELECT is(
+    (SELECT format('%s|%s|%s', x.m->>'reason', x.m->>'reason_key', x.m->'dettaglio'->>'campo')
+       FROM (SELECT script.fn_check_articolo_riga('ARTICOLO_VENDIBILE', NULL, v.articolo_id) -> 0 AS m
+               FROM t_vet v WHERE v.lettera = 'SERVIZIO') x),
+    'NATURA_NON_MERCE|shop.vetrina.articolo_reason.natura_non_merce|articolo_id',
+    '38) il motivo del servizio: reason, chiave e campo');
+
+SELECT is(pg_temp.codice(format('SELECT shop.fn_vendibile_scrivi(%L, %s, true)',
+                                (SELECT articolo_id FROM t_vet WHERE lettera = 'VECCHIO'),
+                                (SELECT emittente_soggetto_ruolo_id FROM t_mondo))),
+          'ok', '39) la riga che c''e'' gia'' si salva anche se l''articolo e'' stato ritirato dopo');
 
 SELECT is(pg_temp.codice(format('SELECT shop.fn_vendibile_scrivi(%L, NULL, false)',
                                 (SELECT articolo_k_id FROM t_mondo))),

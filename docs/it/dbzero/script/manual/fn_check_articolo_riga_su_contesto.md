@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_check_articolo_riga_su_contesto`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -57,6 +57,9 @@ che non è un onere resta fuori con `E_RIGA_NATURA_NON_AMMESSA`. «È merce» è
 Che l'onere sia un addebito e non un bene lo garantisce l'articolo
 ([catalogo.trgfn_articoli_guard_onere_natura](/dbzero/catalogo/funzioni/trgfn_articoli_guard_onere_natura)).
 
+La **vetrina del negozio** (`ARTICOLO_VENDIBILE`) chiede la sola merce, con lo stesso building block: lì
+l'articolo-onere non entra, e il codice è `E_SHOP_ARTICOLO_NON_MERCE`.
+
 ---
 
 ### Test
@@ -74,6 +77,7 @@ Che l'onere sia un addebito e non un bene lo garantisce l'articolo
 * 2026-10-14 — nasce staccando i motivi dalla lettura del documento, per il picker; nasce qui il
   documento `PROMO_ARTICOLO`.
 * 2026-11-03 — ordine e bolla ammettono anche l'articolo-onere.
+* 2026-12-31 — il ramo della vetrina del negozio, `ARTICOLO_VENDIBILE`.
 
 ---
 

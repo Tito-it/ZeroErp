@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_articolo_riga_contesto`
 
-> **Ultimo aggiornamento**: 23 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -42,7 +42,8 @@ articolo.
 (`vendite.fn_espandi_listino_versione`: righe semplici e bundle), cioè «nel listino» come lo
 intende il drawer delle eccezioni. Senza versione è vuoto.
 
-Preventivo, ordine, bolla e promo non leggono il documento: il contesto ha solo le chiavi comuni.
+Preventivo, ordine, bolla, promo e la vetrina del negozio (`ARTICOLO_VENDIBILE`) non leggono il documento: il
+contesto ha solo le chiavi comuni.
 
 ---
 
@@ -116,6 +117,7 @@ listino.
   (brief-db-revisione-catalogo, giro 1).
 * 2026-12-23 — il nome del documento nel messaggio arriva da `script.fn_doc_etichetta`: quando la testata non c'è
   è la parola del documento e l'id («Ordine #12»), non più il codice del documento riscritto.
+* 2026-12-31 — conosce la vetrina del negozio, `ARTICOLO_VENDIBILE`.
 
 ---
 
