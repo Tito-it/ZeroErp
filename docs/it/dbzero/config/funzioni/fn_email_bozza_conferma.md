@@ -76,14 +76,15 @@ BEGIN
            (email_account_id, email_template_id, destinatario, destinatari_cc, oggetto,
             corpo_inviato_html, corpo_inviato_testo, stato, tentativi, prossimo_tentativo,
             contesto_json, ambito, unita_organizzativa_id, pratica_id, auth_user_id,
-            email_outbox_id, emittente_fiscale_id, creato_da_user_id, soggetto_ruolo_id)
+            email_outbox_id, emittente_fiscale_id, creato_da_user_id, soggetto_ruolo_id,
+            rispondi_a)
     VALUES (v_account, v_bozza.email_template_id, v_bozza.destinatario, v_bozza.destinatari_cc,
             v_bozza.oggetto, v_bozza.corpo_html, v_bozza.corpo_testo, 'PENDING', 0,
             now() + make_interval(mins => v_attesa),
             v_bozza.contesto_json, v_bozza.ambito, v_bozza.unita_organizzativa_id,
             v_bozza.pratica_id, v_bozza.auth_user_id,
             v_bozza.id, v_bozza.emittente_fiscale_id, v_bozza.creato_da_user_id,
-            v_bozza.soggetto_ruolo_id)
+            v_bozza.soggetto_ruolo_id, v_bozza.rispondi_a)
     RETURNING id INTO v_log_id;
 
     -- 6) La bozza in invio, che punta alla sua riga.
@@ -108,7 +109,7 @@ BEGIN
 END$function$
 
 COMMENT ON FUNCTION config.fn_email_bozza_conferma(p_email_outbox_id bigint)
-IS 'Verbo: conferma l''invio di una bozza di mail, e ritorna l''id della riga del registro che nasce. In una transazione: nasce la riga di config.email_log in attesa (PENDING, nessun tentativo) con destinatari, oggetto, corpo, ambito, azienda, autore e controparte della bozza e l''account da cui parte; la bozza passa a READY (in invio) e punta a quella riga; gli allegati della bozza si copiano sulla riga, e quelli della bozza restano suoi. La riga nasce con prossimo_tentativo fra email_invio_attesa_minuti (parametro, col valore dell''azienda): fino ad allora e'' di chi ha confermato, che spedisce e chiude con config.fn_email_chiudi_esito; scaduto il termine la prende il processo d''invio. L''account si risolve alla conferma (config.fn_resolve_email_account sul reparto della bozza), non e'' quello scritto alla preparazione. Rifiuti: la bozza senza destinatario (E_EMAIL_BOZZA_SENZA_DESTINATARIO), nessun account acceso (E_EMAIL_ACCOUNT_NON_CONFIGURATO), il parametro mancante (E_CONFIG_MANCANTE); l''allegato che cita una stampa che non si puo'' piu'' spedire, perche'' la copia degli allegati sul registro passa dal guard config.trgfn_email_allegato_guard_documento: la stampa superata dopo che la bozza e'' nata (E_EMAIL_DOCUMENTO_SUPERATO) e quella di una fattura non ancora inviata allo SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI), e allora si toglie l''allegato e si conferma di nuovo. Solo in bozza: E_EMAIL_BOZZA_NOT_FOUND, E_EMAIL_NON_BOZZA; una bozza in invio non si conferma di nuovo. Permesso: config.fn_email_guard_autore (l''azione invia_email, oppure l''identita'' viva del processo invia_conferme_negozio). INVOKER.';
+IS 'Verbo: conferma l''invio di una bozza di mail, e ritorna l''id della riga del registro che nasce. In una transazione: nasce la riga di config.email_log in attesa (PENDING, nessun tentativo) con destinatari, oggetto, corpo, ambito, azienda, autore e controparte della bozza, l''indirizzo a cui si risponde (rispondi_a, che ha la sola mail d''azienda) e l''account da cui parte; la bozza passa a READY (in invio) e punta a quella riga; gli allegati della bozza si copiano sulla riga, e quelli della bozza restano suoi. La riga nasce con prossimo_tentativo fra email_invio_attesa_minuti (parametro, col valore dell''azienda): fino ad allora e'' di chi ha confermato, che spedisce e chiude con config.fn_email_chiudi_esito; scaduto il termine la prende il processo d''invio. L''account si risolve alla conferma (config.fn_resolve_email_account sul reparto della bozza), non e'' quello scritto alla preparazione. Rifiuti: la bozza senza destinatario (E_EMAIL_BOZZA_SENZA_DESTINATARIO), nessun account acceso (E_EMAIL_ACCOUNT_NON_CONFIGURATO), il parametro mancante (E_CONFIG_MANCANTE); l''allegato che cita una stampa che non si puo'' piu'' spedire, perche'' la copia degli allegati sul registro passa dal guard config.trgfn_email_allegato_guard_documento: la stampa superata dopo che la bozza e'' nata (E_EMAIL_DOCUMENTO_SUPERATO) e quella di una fattura non ancora inviata allo SDI (E_EMAIL_FATTURA_NON_INVIATA_SDI), e allora si toglie l''allegato e si conferma di nuovo. Solo in bozza: E_EMAIL_BOZZA_NOT_FOUND, E_EMAIL_NON_BOZZA; una bozza in invio non si conferma di nuovo. Permesso: config.fn_email_guard_autore (l''azione invia_email, oppure l''identita'' viva del processo invia_conferme_negozio). INVOKER.';
 ```
 
 </div>

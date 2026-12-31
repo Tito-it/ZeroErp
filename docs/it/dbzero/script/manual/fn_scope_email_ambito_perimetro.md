@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `script.fn_scope_email_ambito_perimetro`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -32,6 +32,7 @@ reparto e questo autore? Ne è la sede unica, usata dalle policy delle bozze e d
 | `SISTEMA` | il super admin, o l'identità del processo |
 | `REPARTO` | il super admin o chi sta nello stesso reparto, **dentro l'azienda scelta**; oppure il processo, con l'azienda nel suo perimetro |
 | `OPERATORE` | il super admin o chi l'ha creata, **dentro l'azienda scelta**; oppure il processo, con l'azienda nel suo perimetro |
+| `AZIENDA` | chiunque lavori **dentro l'azienda scelta**, super admin compreso; oppure il processo, con l'azienda nel suo perimetro |
 | altro | nessuno |
 
 ---

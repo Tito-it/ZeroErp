@@ -32,6 +32,7 @@
 > * [shop.fn_ordini](/dbzero/shop/funzioni/fn_ordini), [shop.fn_ordine](/dbzero/shop/funzioni/fn_ordine) — «I miei ordini»
 > * [shop.fn_ordine_pdf](/dbzero/shop/funzioni/fn_ordine_pdf), [shop.fn_fattura_pdf](/dbzero/shop/funzioni/fn_fattura_pdf) — il PDF di un ordine e di una fattura, per il cliente
 > * [shop.fn_vendibile_scrivi](/dbzero/shop/funzioni/fn_vendibile_scrivi), [shop.fn_categoria_scrivi](/dbzero/shop/funzioni/fn_categoria_scrivi) — la vetrina, scritta dall'operatore
+> * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi), [script.fn_check_articolo_riga](/dbzero/script/funzioni/fn_check_articolo_riga) — quali articoli si possono mettere in vendita
 > * [shop.fn_richiesta_prezzo_rispondi](/dbzero/shop/funzioni/fn_richiesta_prezzo_rispondi), [shop.fn_richiesta_prezzo_rifiuta](/dbzero/shop/funzioni/fn_richiesta_prezzo_rifiuta), [shop.fn_richiesta_prezzo_stato](/dbzero/shop/funzioni/fn_richiesta_prezzo_stato) — le richieste di prezzo
 > * [shop.fn_invio_lavoro](/dbzero/shop/funzioni/fn_invio_lavoro), [shop.fn_invio_bozza](/dbzero/shop/funzioni/fn_invio_bozza), [shop.fn_invio_partito](/dbzero/shop/funzioni/fn_invio_partito), [shop.fn_invio_fallito](/dbzero/shop/funzioni/fn_invio_fallito) — il processo delle mail
 > * [shop.fn_conferma_mail_riparti](/dbzero/shop/funzioni/fn_conferma_mail_riparti), [shop.fn_avviso_prezzo_riparti](/dbzero/shop/funzioni/fn_avviso_prezzo_riparti) — «fai ripartire»
@@ -83,6 +84,13 @@ il negozio è aperto oppure no. È aperto quando valgono **tutte e tre** le cond
 2. l'azienda ha acceso il negozio per l'utility di quel cliente (`aperta_negozio`, sulla riga dell'utility dell'azienda);
 3. l'azienda è attiva, cioè non spenta né ritirata.
 
+⭐ **Per accendere il negozio l'azienda deve avere un'email.** Le mail del negozio partono a nome dell'azienda (§8), e
+il cliente che risponde scrive a lei: l'indirizzo è l'email del contatto predefinito dell'azienda, quello del suo
+ruolo di emittente oppure, se non ne ha, quello del suo soggetto. Senza, `aperta_negozio` non si accende
+(`E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`): il rifiuto porta al soggetto dell'azienda, dove si aggiunge l'email. E a
+negozio aperto quell'email non si toglie (`E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`): si sostituisce con un'altra,
+oppure si chiude prima il negozio. Chiudere il negozio passa sempre.
+
 La regola sta in una funzione sola, che catalogo, carrello e verbi chiedono tutti: a negozio chiuso rispondono
 `E_SHOP_NEGOZIO_CHIUSO`. Fanno eccezione le letture di ciò che il cliente ha già: «I miei ordini», il PDF di un ordine
 e di una fattura, e l'elenco delle sue forniture (§5.3). Le legge anche a negozio chiuso, e gli ordini anche dopo la
@@ -107,6 +115,14 @@ Un articolo compare nel catalogo di un cliente quando valgono **tutte** queste c
 
 Anche questa regola sta in una funzione sola, usata da catalogo, scheda, carrello e conferma: un articolo che esce
 dalla vetrina mentre è in un carrello diventa una riga che non si può confermare, e si toglie.
+
+**Che cosa si può mettere in vendita.** Solo **merce**: un servizio o un onere non entrano. E un articolo
+**ritirato** non entra con una riga nuova; la riga che c'era prima del ritiro resta e si può ancora salvare, ma il
+cliente non lo vede (condizione 3). Togliere dalla vendita vale sempre. Quando l'operatore cerca l'articolo da
+mettere in vendita, l'elenco propone prima quelli ammessi; gli esclusi restano in fondo, spenti e col motivo, così
+chi cerca un codice preciso sa perché non lo può scegliere. Elenco e salvataggio leggono la stessa regola, quella
+delle righe di ogni documento ([catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi)),
+quindi non possono dire due cose diverse.
 
 ### 3.1 La riga comune e la riga dell'azienda
 
@@ -284,7 +300,9 @@ quando riparte, usa quella.
 
 Il cliente rilegge i suoi ordini in un elenco a pagine, dal più recente, che può restringere a un **periodo** sulla
 data dell'ordine (estremi compresi): il conto degli ordini è quello del periodo. Ci sono anche gli ordini scritti da
-un operatore, mai le bozze.
+un operatore, mai le bozze. Elenco e dettaglio dicono **da dove è nato** ogni ordine, col suo canale di origine:
+`SHOP` per quello confermato dal cliente nel negozio, un altro valore per quello scritto da un operatore. Lo schermo
+segna i soli ordini che non vengono dal negozio.
 
 Dal dettaglio di un ordine **scarica il PDF**, quando c'è: il dettaglio dice se c'è, e se manca il pulsante resta
 spento col suo motivo. La lettura non produce la stampa: l'ordine del negozio la riceve dal processo delle mail (§8).
@@ -346,6 +364,10 @@ Lo stato che l'operatore legge ha quattro valori:
 Quanti tentativi fa il processo prima di fermarsi è un parametro (`SHOP_INVIO_MAX_TENTATIVI`), che un'azienda può
 cambiare per sé. Una mail fallita non riparte da sola: un operatore la **fa ripartire**, dall'ordine per la conferma e
 dalla richiesta per l'avviso, e il conto dei tentativi ricomincia.
+
+Le mail del negozio sono **dell'azienda**, non di un reparto né di una persona. La posta ha per questo un ambito suo,
+`AZIENDA`, che il solo processo del negozio può usare: la mail la vede chiunque lavori dentro quell'azienda, e porta
+l'indirizzo dell'azienda come indirizzo a cui rispondere. È l'email che l'apertura del negozio chiede (§2).
 
 Come un processo prepara e conferma una mail senza essere un operatore è in [Gestione mail](gestione-mail.md); chi è
 l'utente tecnico e come nasce per un'azienda nuova è in

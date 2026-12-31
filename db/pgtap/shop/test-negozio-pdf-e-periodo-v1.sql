@@ -45,6 +45,9 @@
 --   16) una fattura emessa e stampata, non ancora inviata allo SDI: E_SHOP_PDF_NON_DISPONIBILE
 --   17) inviata allo SDI: il file della sua stampa
 --   25) una stampa piu' recente di un altro tipo non esce al posto di quella della fattura
+--   Da dove e' nato l'ordine (R-15; nel file sta dopo l'1)
+--   26) elenco e dettaglio rendono il canale dell'ordine: ADMIN per quelli scritti
+--       da un operatore
 --   18) la stampa superata: E_SHOP_PDF_NON_DISPONIBILE
 --   19) una fattura in bozza: E_FATTURA_NON_TROVATA
 --   20) la fattura di un altro: E_FATTURA_NON_TROVATA
@@ -56,7 +59,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(25);
+SELECT plan(26);
 
 -- ============================================================
 -- Fixture
@@ -195,6 +198,15 @@ SELECT is(
        FROM shop.fn_ordini(50, 0) o JOIN t_doc d ON d.id = o.ordine_id),
     'O_0,O_10,O_40|3',
     '1) senza date: i tre ordini e non la bozza, con la chiamata a due argomenti');
+
+-- Da dove e' nato l'ordine (R-15): i tre li ha scritti un operatore. Il canale
+-- SHOP lo prova test-negozio-carrello-e-conferma-v1, dove l'ordine nasce dal carrello.
+SELECT is(
+    (SELECT format('%s|%s|%s', count(*), string_agg(DISTINCT o.canale_origine::text, ','),
+                   shop.fn_ordine(pg_temp.doc('O_10'))->>'canale_origine')
+       FROM shop.fn_ordini(50, 0) o),
+    '3|ADMIN|ADMIN',
+    '26) elenco e dettaglio rendono il canale dell''ordine: ADMIN per quelli scritti da un operatore');
 
 SELECT is((SELECT pg_temp.ordini(oggi - 10, oggi - 10) FROM t_oggi), 'O_10|1',
           '2) dal e al sullo stesso giorno: il solo ordine di quel giorno, estremi compresi');

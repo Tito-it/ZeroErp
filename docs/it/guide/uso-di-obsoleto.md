@@ -1,6 +1,6 @@
 # Guida — Mandare in pensione una voce di catalogo (`obsoleto_dal`)
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori database e backend
 >
@@ -238,8 +238,10 @@ nascita: dopo, conta solo il cambio di articolo.
   ([`shop.fn_articoli_in_vista`](/dbzero/shop/funzioni/fn_articoli_in_vista)). L'articolo ritirato
   mentre è in un carrello ci resta come riga «non vendibile», e il carrello non si conferma
   finché il cliente non la toglie. Le righe dell'ordine nato dal carrello sono scelte nuove, non
-  righe derivate: il carrello è la provenienza della sola testata. Il resto è nella guida
-  [Il negozio dell'area clienti](negozio-area-clienti.md).
+  righe derivate: il carrello è la provenienza della sola testata. Anche **mettere in vendita** è
+  una scelta nuova: l'articolo ritirato non entra in vetrina con una riga nuova, e nell'elenco di
+  «Metti in vendita» esce fra gli esclusi col suo motivo; la riga che c'era già resta e si salva.
+  Il resto è nella guida [Il negozio dell'area clienti](negozio-area-clienti.md).
 * **L'onere di commessa**: si controlla solo l'onere scelto a mano dalla porta oneri. Quello
   arrivato da un ordine o da una bolla è derivato e passa. Le righe normali e le rettifiche non
   si controllano: arrivano in commessa già predisposte per la fattura.

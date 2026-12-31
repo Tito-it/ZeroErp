@@ -173,6 +173,7 @@ search:
 - [fn_email_chiudi_esito](funzioni/fn_email_chiudi_esito.md) — Registra l'esito di un tentativo d'invio di una mail d'azienda, e ne porta le conseguenze dove servono: sul registro, sulla bozza e sulla storia dei documenti stampati che la mail allegava.
 - [fn_email_destinatari_proposti](funzioni/fn_email_destinatari_proposti.md) — Elenca a chi si propone di scrivere la mail di un documento stampato: i contatti con un indirizzo di posta delle parti del documento, col predefinito segnato.
 - [fn_email_esito_propaga](funzioni/fn_email_esito_propaga.md) — Porta l'esito finale di una riga del registro delle mail dove deve arrivare: sulla bozza che lo aspettava e sulla storia dei documenti stampati che la mail allegava.
+- [fn_email_guard_ambito_azienda](funzioni/fn_email_guard_ambito_azienda.md) — È la porta dell'ambito `AZIENDA` di una mail: passa il solo processo che manda le mail del negozio dell'area clienti (`invia_conferme_negozio`), riconosciuto per la sua identità.
 - [fn_email_guard_autore](funzioni/fn_email_guard_autore.md)
 - [fn_email_log_aperto_agli_allegati](funzioni/fn_email_log_aperto_agli_allegati.md) — La lettura del guard degli allegati: a questa riga del registro delle mail si può legare un allegato, adesso?
 - [fn_email_log_scrivi_esito](funzioni/fn_email_log_scrivi_esito.md) — Scrive l'esito di un tentativo d'invio sulla riga del registro delle mail: lo stato, l'errore, la data d'invio e l'account quando arrivano, un tentativo in più. È il pezzo comune delle due porte dell'esito.

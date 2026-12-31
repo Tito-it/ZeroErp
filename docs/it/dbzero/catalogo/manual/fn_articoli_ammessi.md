@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `catalogo.fn_articoli_ammessi`
 
-> **Ultimo aggiornamento**: 8 novembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -58,6 +58,7 @@ esclusi col motivo `E_ARTICOLO_OBSOLETO`, lo stesso che il guard solleva su una 
 | `LISTINO_VERSIONE` | le righe di una versione di listino | l'id della versione |
 | `ARTICOLO` | i componenti di una distinta | l'articolo padre |
 | `PROMO_ARTICOLO` | l'articolo di una promo | niente: la regola dipende solo dall'articolo |
+| `ARTICOLO_VENDIBILE` | l'articolo messo in vendita nel negozio dell'area clienti | niente: la regola dipende solo dall'articolo |
 
 Le righe ricevono l'id del documento salvato, non i valori del form: il guard giudica la riga
 contro la testata salvata, e il picker deve fare la stessa domanda. La testata nasce sempre
@@ -118,6 +119,8 @@ chiave di traduzione, il dettaglio e i valori del messaggio.
   versione di listino, il kit senza componenti, il solo componente, l'articolo spento e la promo.
 * `db/pgtap/script/test-ammissione-articoli-onere-righe-v1.sql` — sull'ordine il picker ammette
   la merce e l'onere, non il servizio.
+* `db/pgtap/shop/test-negozio-letture-e-prezzo-v1.sql` (36-37) — per la vetrina del negozio il picker
+  propone la merce, esclude il servizio e l'articolo ritirato, e dà lo stesso motivo del verbo.
 
 ---
 
@@ -125,6 +128,8 @@ chiave di traduzione, il dettaglio e i valori del messaggio.
 
 * 2026-10-14 — nasce (brief-db-articoli-ammessi-per-documento).
 * 2026-11-06 — l'articolo ritirato esce fra gli esclusi (brief-db-articoli-obsoleto-dal).
+* 2026-12-31 — conosce la vetrina del negozio, `ARTICOLO_VENDIBILE`. Il corpo non cambia: il documento nuovo
+  entra dalle due metà della check.
 
 ---
 

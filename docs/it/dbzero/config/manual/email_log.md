@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.email_log`
 
-> **Ultimo aggiornamento**: 20 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -126,9 +126,13 @@ una controparte si legge da qui, a chiunque le mail siano state indirizzate.
 | `SISTEMA` | il super admin. Inviti, reset, avvisi: non hanno un'azienda |
 | `REPARTO` | chi sta nel reparto, e il super admin, dentro l'azienda scelta |
 | `OPERATORE` | chi l'ha creata (`creato_da_user_id`), e il super admin, dentro l'azienda scelta |
+| `AZIENDA` | chiunque lavori dentro l'azienda scelta. È la mail che l'azienda manda da sola (il negozio dell'area clienti) |
 
 * «Dentro l'azienda scelta»: il perimetro di chi guarda è di una sola azienda, ed è quella della mail. Chi ne ha più
   di una, o tutte, deve sceglierne una.
+* Una riga `AZIENDA` porta `rispondi_a`, l'indirizzo dell'azienda a cui chi riceve risponde: chi spedisce lo mette
+  nell'intestazione. Lo copia la conferma dalla bozza; c'è su ogni riga `AZIENDA` e solo su quelle
+  (`chk_email_log_azienda_rispondi_a`).
 * `auth_user_id` non è l'autore: è l'utente di cui la mail parla (l'operatore invitato, l'utente del reset).
 * Chi ha `consulta_email_tutte` legge anche le mail di reparto e personali dei colleghi, dentro l'azienda scelta.
 * Il processo d'invio (`send_pending_emails`) vede le mail di ogni ambito, perché deve riprovarle; quelle di reparto e

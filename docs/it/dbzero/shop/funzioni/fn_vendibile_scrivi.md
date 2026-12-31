@@ -22,23 +22,39 @@ DECLARE
     c_chi CONSTANT text := 'shop.fn_vendibile_scrivi';
     v_utente integer;
     v_id     shop.articoli_vendibili.id%TYPE;
-    v_merce  boolean;
+    -- La riga non c'e' ancora: una risposta, non una colonna.
+    v_nuova  boolean;
 BEGIN
     -- Scopo: dice se un articolo e' in vendita nel negozio di un'azienda
     --   (o di tutte), se e' un omaggio, e in quali categorie sta.
     v_utente := shop.fn_guard_scrittura_negozio(c_chi);
     PERFORM shop.fn_guard_azienda_negozio(v_utente, p_emittente_soggetto_ruolo_id, c_chi);
 
-    -- Si mette in vendita solo merce. Togliere dalla vendita vale sempre.
-    SELECT script.fn_natura_e_merce(a.natura_vendita_id) INTO v_merce
-      FROM catalogo.articoli a
-     WHERE a.id = p_articolo_id;
-    IF NOT FOUND OR (coalesce(p_vendibile, false) AND v_merce IS NOT TRUE) THEN
+    -- L'articolo c'e'?
+    IF NOT EXISTS (SELECT 1 FROM catalogo.articoli a WHERE a.id = p_articolo_id) THEN
         PERFORM script.fn_log_and_raise_error(
             'shop', c_chi, 'E_SHOP_ARTICOLO_NON_MERCE',
             jsonb_build_object('campo', 'articolo_id', 'articolo_id', p_articolo_id),
             NULL::uuid,
             VARIADIC ARRAY[]::text[]);
+    END IF;
+
+    -- Che cosa si mette in vendita lo dice la check degli articoli di riga,
+    -- la stessa che legge il picker (catalogo.fn_articoli_ammessi): solo
+    -- merce, e un articolo ritirato non entra con una riga nuova. Togliere
+    -- dalla vendita vale sempre.
+    IF coalesce(p_vendibile, false) THEN
+        v_nuova := NOT EXISTS (
+            SELECT 1
+              FROM shop.articoli_vendibili v
+             WHERE v.articolo_id = p_articolo_id
+               AND v.emittente_soggetto_ruolo_id IS NOT DISTINCT FROM p_emittente_soggetto_ruolo_id);
+
+        PERFORM script.fn_raise_primo_motivo_se_presente(
+            'shop', c_chi,
+            script.fn_check_articolo_riga(
+                'ARTICOLO_VENDIBILE', NULL, p_articolo_id, NULL, NULL, NULL, v_nuova),
+            'articolo_id');
     END IF;
 
     IF coalesce(p_omaggio, false) AND p_emittente_soggetto_ruolo_id IS NULL THEN
@@ -90,7 +106,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_vendibile_scrivi(p_articolo_id uuid, p_emittente_soggetto_ruolo_id bigint, p_vendibile boolean, p_omaggio boolean, p_categoria_ids bigint[])
-IS 'Verbo dell''operatore sul negozio: scrive, in un gesto solo, se un articolo e'' in vendita per un''azienda (p_emittente_soggetto_ruolo_id) o per tutte (vuoto), se e'' un omaggio, e le sue categorie. La riga nasce o si aggiorna, per articolo e azienda. p_categoria_ids: l''insieme chiesto sostituisce quello che c''era; vuoto le toglie tutte; NULL non le tocca. Rende l''id della riga. Permesso: shop.fn_guard_scrittura_negozio (E_PERMESSO_NEGATO) e shop.fn_guard_azienda_negozio (E_SCOPE_EMITTENTE; la riga comune la scrive il solo super admin, E_MODIFICA_RISERVATA_AMMINISTRATORE). Errori: E_SHOP_ARTICOLO_NON_MERCE (l''articolo non c''e'', o si mette in vendita qualcosa che non e'' merce, script.fn_natura_e_merce: togliere dalla vendita vale sempre); E_SHOP_OMAGGIO_SOLO_AZIENDA (omaggio sulla riga comune); E_SHOP_CATEGORIA_NON_TROVATA; E_SHOP_CATEGORIA_ALTRA_AZIENDA (dal guard della tabella). SECURITY DEFINER: l''operatore non scrive le tabelle del negozio.';
+IS 'Verbo dell''operatore sul negozio: scrive, in un gesto solo, se un articolo e'' in vendita per un''azienda (p_emittente_soggetto_ruolo_id) o per tutte (vuoto), se e'' un omaggio, e le sue categorie. La riga nasce o si aggiorna, per articolo e azienda. p_categoria_ids: l''insieme chiesto sostituisce quello che c''era; vuoto le toglie tutte; NULL non le tocca. Rende l''id della riga. Permesso: shop.fn_guard_scrittura_negozio (E_PERMESSO_NEGATO) e shop.fn_guard_azienda_negozio (E_SCOPE_EMITTENTE; la riga comune la scrive il solo super admin, E_MODIFICA_RISERVATA_AMMINISTRATORE). Che cosa si puo'' mettere in vendita lo dice la check degli articoli di riga col documento ARTICOLO_VENDIBILE (script.fn_check_articolo_riga, la stessa del picker catalogo.fn_articoli_ammessi), e il verbo ne solleva il primo motivo: E_ARTICOLO_OBSOLETO (un articolo ritirato, quando la riga per quell''articolo e quell''azienda non c''e'' ancora) e E_SHOP_ARTICOLO_NON_MERCE (la natura non e'' merce). Togliere dalla vendita vale sempre. Altri errori: E_SHOP_ARTICOLO_NON_MERCE anche per l''articolo che non c''e''; E_SHOP_OMAGGIO_SOLO_AZIENDA (omaggio sulla riga comune); E_SHOP_CATEGORIA_NON_TROVATA; E_SHOP_CATEGORIA_ALTRA_AZIENDA (dal guard della tabella). SECURITY DEFINER: l''operatore non scrive le tabelle del negozio.';
 ```
 
 </div>

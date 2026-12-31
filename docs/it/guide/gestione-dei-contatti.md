@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -25,6 +25,9 @@
 > * [anagrafiche.trgfn_contatti_guard_soggetto_senza_contatti](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_soggetto_senza_contatti) — l'ultimo contatto del soggetto non se ne va, al COMMIT
 > * [script.fn_get_contatti](/dbzero/script/funzioni/fn_get_contatti) — un contatto per tipo, dal più specifico al soggetto
 > * [script.fn_get_contatto_default](/dbzero/script/funzioni/fn_get_contatto_default) — zero o un contatto: il predefinito
+> * [script.fn_contatto_predefinito_con_email](/dbzero/script/funzioni/fn_contatto_predefinito_con_email) — il primo predefinito che ha un'email
+> * [anagrafiche.fn_email_azienda](/dbzero/anagrafiche/funzioni/fn_email_azienda) — l'indirizzo di posta di un'azienda
+> * [anagrafiche.trgfn_contatti_guard_email_azienda_negozio](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_email_azienda_negozio) — l'email dell'azienda col negozio aperto non si toglie, al COMMIT
 >
 > **Vedi anche** — guide correlate:
 >
@@ -185,6 +188,9 @@ trova il primo, ed entra senza segno.
   `E_CONTATTO_PREDEFINITO_DA_SOSTITUIRE`. Prima si marca un altro contatto.
 * L'ultimo contatto di un contesto si cancella, se il soggetto ha contatti altrove. Il database non promuove
   nessuno da solo.
+* Lasciare senza email predefinita un'**azienda col negozio dell'area clienti aperto**:
+  `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, col bersaglio sul soggetto dell'azienda. Vedi
+  [L'email dell'azienda](#lemail-dellazienda).
 
 ---
 
@@ -245,8 +251,34 @@ risultano più predefiniti, vince il contesto più specifico, l'istanza, poi il 
 regola della cascata. A parità, l'id più basso.
 
 ⚠️ Un predefinito senza email vince lo stesso, e l'operatore vede il campo vuoto. Dove la mail parte da sola e
-nessuno lo vedrebbe, la lettura è un'altra: le mail del negozio prendono, fra gli stessi predefiniti e nello stesso
-ordine, il primo **che ha un'email** ([`shop.fn_invio_lavoro`](/dbzero/shop/funzioni/fn_invio_lavoro)).
+nessuno lo vedrebbe, la lettura è un'altra, qui sotto.
+
+### `script.fn_contatto_predefinito_con_email`
+
+Fra i predefiniti dell'istanza, del ruolo e del soggetto, in quest'ordine, restituisce il primo **che ha un'email**:
+zero o un contatto, col suo indirizzo. Un predefinito senza email non nasconde quello del livello sotto. I contatti
+non predefiniti non contano, anche se hanno un'email. Il soggetto è obbligatorio
+(`E_CONTATTI_SOGGETTO_OBBLIGATORIO`).
+
+La usano le due letture in cui la mail parte da sola: il destinatario delle mail del negozio
+([`shop.fn_invio_lavoro`](/dbzero/shop/funzioni/fn_invio_lavoro)) e l'indirizzo dell'azienda, qui sotto.
+
+### L'email dell'azienda
+
+L'indirizzo di posta di un'azienda è l'email del suo contatto predefinito: quello del ruolo di emittente, e se non
+ne ha una quello del soggetto ([`anagrafiche.fn_email_azienda`](/dbzero/anagrafiche/funzioni/fn_email_azienda)).
+Risponde a chiunque, anche a chi non vede i contatti dell'azienda, e dice solo l'indirizzo.
+
+È l'indirizzo a cui i clienti rispondono alle mail che l'azienda manda da sola (vedi
+[Gestione mail](/guide/gestione-mail)), e due regole lo proteggono:
+
+* senza, il negozio dell'area clienti non si apre (vedi [Negozio dell'area clienti](/guide/negozio-area-clienti));
+* a negozio aperto non si toglie. Il controllo è al COMMIT, su ogni modifica da cui l'indirizzo dipende: l'email, il
+  segno di predefinito, il soggetto, il ruolo o l'istanza del contatto, e la sua cancellazione. Sostituire
+  l'indirizzo, o passare il segno a un altro contatto che ha un'email, passa; per restare senza si chiude prima il
+  negozio.
+
+I contatti di un soggetto che non è un'azienda non sono toccati da questa regola.
 
 ---
 
@@ -255,8 +287,8 @@ ordine, il primo **che ha un'email** ([`shop.fn_invio_lavoro`](/dbzero/shop/funz
 * Creare i contatti con `fn_crea_contatto`, non con una scrittura diretta sulla tabella.
 * Non impostare `default_context`: lo scrive il database. Per cambiare il predefinito si marca il contatto nuovo;
   il segno non si toglie.
-* Leggere con `fn_get_contatti` e `fn_get_contatto_default`, non con query dirette. Fa eccezione la sola lettura del
-  negozio descritta sopra, che chiede un predefinito con un'email.
+* Leggere con `fn_get_contatti`, `fn_get_contatto_default` e, dove serve un'email e nessuno guarda,
+  `fn_contatto_predefinito_con_email`: non con query dirette.
 * Scegliere il tipo giusto fa parte dell'inserimento; il reparto si indica quando il dato c'è.
 * Non creare tipi di contatto per canale, e tenere pochi tipi ben distinti.
 

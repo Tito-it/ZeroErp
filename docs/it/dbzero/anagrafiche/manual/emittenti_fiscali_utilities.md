@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `anagrafiche.emittenti_fiscali_utilities`
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -76,6 +76,18 @@ La riga non ha uno stato suo, e dal 2026-11-29 non ha la colonna `attivo` (prima
 
 ---
 
+### Il negozio si apre solo se l'azienda ha un'email
+
+`aperta_negozio` accende il negozio dell'area clienti per l'utility. Le mail del negozio partono a nome dell'azienda,
+e il cliente risponde al suo indirizzo: l'email del contatto predefinito dell'azienda (`anagrafiche.fn_email_azienda`).
+Senza, il segno non si accende, alla nascita della riga come alla modifica
+(`trg_emittenti_fiscali_utilities_a10_negozio_senza_email_iu`,
+[anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email)).
+Spegnerlo passa sempre. A negozio aperto l'email non si toglie: lo ferma il guard dei contatti
+([anagrafiche.trgfn_contatti_guard_email_azienda_negozio](/dbzero/anagrafiche/funzioni/trgfn_contatti_guard_email_azienda_negozio)).
+
+---
+
 ### L'utility deve poter essere servita da un emittente
 
 Alla scrittura dell'utility o dell'azienda, `script.trgfn_guard_utility_tipo_ruolo_by_cols` controlla che il
@@ -91,6 +103,7 @@ gestisce l'utility, la sua riga `EF` della matrice non esce (`E_UTILITY_EF_GESTI
 * `E_ATTIVO_PADRE_NON_ATTIVO` — una riga nuova su un'azienda spenta.
 * `E_ATTIVO_BLOCK_CHILDREN_ACTIVE` — un'azienda con righe non si spegne.
 * `E_UTILITY_GESTITA_IMMUTABILE` — azienda o utility della riga cambiate.
+* `E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA` — il negozio acceso per un'azienda senza email fra i contatti predefiniti. Bersaglio: il soggetto dell'azienda.
 * `23503` su `fk_…_utility_gestita` — un billing account o un documento su un'utility che l'azienda non gestisce, o la cancellazione di una riga ancora usata.
 
 ---
@@ -104,6 +117,7 @@ gestisce l'utility, la sua riga `EF` della matrice non esce (`E_UTILITY_EF_GESTI
 * `db/pgtap/config/test-utilities-tipi-ruolo-guard-uscita-ef-v1.sql` — l'utility gestita non esce dalla matrice.
 * `db/pgtap/anagrafiche/test-utility-gestita-fk-v1.sql` — billing account, listino e cambio d'azienda su un'utility gestita, e la cancellazione della riga.
 * `db/pgtap/dbops/test-automazione-guard-utility-tipo-ruolo.sql` — il guard della matrice utility-ruolo.
+* `db/pgtap/shop/test-negozio-email-azienda-v1.sql` (1, 21-26) — il negozio non si apre senza l'email dell'azienda, e riapre quando c'è.
 
 ---
 

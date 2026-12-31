@@ -1,0 +1,155 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'EMAIL DELL'AZIENDA NON SI TOGLIE A NEGOZIO APERTO
+#   anagrafiche.trgfn_contatti_guard_email_azienda_negozio
+#   Brief: brief-negozio-area-clienti §9 (R-17), §20.
+#
+# Il negozio si apre solo se l'azienda ha un indirizzo di posta (20261230-22).
+# Questo e' l'altro verso: finche' una sua utility ha il negozio aperto,
+# l'azienda non resta senza. Si giudica dove l'indirizzo puo' sparire, cioe'
+# sui contatti del soggetto dell'azienda: l'email cancellata, il segno di
+# predefinito passato a un contatto che non ne ha, il contatto cancellato o
+# portato altrove. Rifiuto: E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO, col
+# bersaglio sul soggetto. Per togliere l'indirizzo si chiude prima il
+# negozio; per cambiarlo si scrive quello nuovo.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   * CONSTRAINT TRIGGER differito, AFTER UPDATE OR DELETE, come il guard
+#     gemello «il soggetto ha almeno un contatto»: al COMMIT, cosi' il
+#     predefinito si sostituisce nella stessa transazione (il segno passa da
+#     un contatto all'altro in due scritture);
+#   * UPDATE senza OF: is_default lo scrive anche un altro trigger della
+#     tabella (il segno tolto al predefinito di prima), e un UPDATE OF non
+#     lo vedrebbe. Il corpo esce subito se non cambia niente da cui
+#     l'indirizzo dipende;
+#   * si giudica il soggetto che il contatto lascia (OLD.soggetto_id). Chi
+#     non e' un'azienda esce prima di prendere qualunque riga;
+#   * la riga del soggetto si prende FOR NO KEY UPDATE prima di leggere, la
+#     stessa del guard che apre il negozio: l'ordine dei due e' scritto in
+#     testa a 20261230-22;
+#   * il soggetto che non c'e' piu' (la cascata della sua cancellazione) non
+#     si giudica.
+#
+# SECURITY DEFINER: le utility dell'azienda e i suoi contatti si leggono
+# qualunque cosa veda chi modifica il contatto, e al COMMIT conta il
+# contesto di chi chiude la transazione.
+#
+# ⚠️ La gara fra i due guard non si prova in un pgTAP: il test asserisce la
+# forma (il lucchetto nel corpo) e i due versi uno alla volta.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261230-23-create-trg-contatti-guard-email-azienda-negozio-mctit.yaml
+
+  - changeSet:
+      id: 20261230-23-create-trg-contatti-guard-email-azienda-negozio
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'email dell'azienda non si toglie finche' il negozio e' aperto.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.trgfn_contatti_guard_email_azienda_negozio()
+               RETURNS trigger
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_chi CONSTANT text := 'anagrafiche.trgfn_contatti_guard_email_azienda_negozio';
+                  v_ruolo anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE;
+              BEGIN
+                  -- Scopo: l'azienda col negozio aperto non resta senza indirizzo di
+                  --   posta. Si giudica al COMMIT, sul soggetto che il contatto lascia.
+
+                  -- Una modifica che non tocca niente da cui l'indirizzo dipende.
+                  IF TG_OP = 'UPDATE'
+                     AND NEW.email              IS NOT DISTINCT FROM OLD.email
+                     AND NEW.is_default         IS NOT DISTINCT FROM OLD.is_default
+                     AND NEW.soggetto_id        IS NOT DISTINCT FROM OLD.soggetto_id
+                     AND NEW.soggetto_ruolo_id  IS NOT DISTINCT FROM OLD.soggetto_ruolo_id
+                     AND NEW.istanza_utility_id IS NOT DISTINCT FROM OLD.istanza_utility_id THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Chi non e' un'azienda non ha un negozio: nessuna riga da prendere.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM anagrafiche.emittenti_fiscali ef
+                                   JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
+                                  WHERE sr.soggetto_id = OLD.soggetto_id) THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- In fila col guard che apre il negozio. Il soggetto che non c'e' piu'
+                  -- (la cascata della sua cancellazione) non si giudica.
+                  PERFORM 1
+                     FROM anagrafiche.soggetti s
+                    WHERE s.id = OLD.soggetto_id
+                      FOR NO KEY UPDATE;
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  FOR v_ruolo IN
+                      SELECT ef.soggetto_ruolo_id
+                        FROM anagrafiche.emittenti_fiscali ef
+                        JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
+                       WHERE sr.soggetto_id = OLD.soggetto_id
+                         AND EXISTS (SELECT 1
+                                       FROM anagrafiche.emittenti_fiscali_utilities efu
+                                      WHERE efu.emittente_soggetto_ruolo_id = ef.soggetto_ruolo_id
+                                        AND efu.aperta_negozio)
+                       ORDER BY ef.soggetto_ruolo_id
+                  LOOP
+                      IF anagrafiche.fn_email_azienda(v_ruolo) IS NULL THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'anagrafiche', v_chi, 'E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO',
+                              jsonb_build_object('campo',                       'email',
+                                                 'operazione',                  TG_OP,
+                                                 'contatto_id',                 OLD.id,
+                                                 'soggetto_id',                 OLD.soggetto_id,
+                                                 'emittente_soggetto_ruolo_id', v_ruolo)
+                              || jsonb_strip_nulls(jsonb_build_object(
+                                     'bersaglio', script.fn_bersaglio_di_riga('anagrafiche', 'soggetti',
+                                                                              'id', OLD.soggetto_id::text))),
+                              NULL::uuid,
+                              VARIADIC ARRAY[]::text[]);
+                      END IF;
+                  END LOOP;
+
+                  RETURN NULL;  -- AFTER: ritorno ignorato
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.trgfn_contatti_guard_email_azienda_negozio() IS
+                  'Guard di anagrafiche.contatti: un''azienda con il negozio dell''area clienti aperto (anagrafiche.emittenti_fiscali_utilities.aperta_negozio) non resta senza indirizzo di posta, cioe'' senza un contatto predefinito con l''email (anagrafiche.fn_email_azienda). Si giudica al COMMIT, sul soggetto che il contatto lascia, quando cambia qualcosa da cui l''indirizzo dipende: l''email, il segno di predefinito, il soggetto, il ruolo o l''istanza del contatto, o la sua cancellazione. Rifiuto: E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO, campo email, col bersaglio sul soggetto dell''azienda; per togliere l''indirizzo si chiude prima il negozio. Sostituire il predefinito nella stessa transazione passa. Il soggetto che non e'' un''azienda esce subito; quello che non c''e'' piu'' non si giudica. Prima di leggere prende la riga del soggetto (FOR NO KEY UPDATE), la stessa di anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email, che ferma il verso opposto. SECURITY DEFINER: la risposta non dipende da che cosa vede chi scrive.';
+
+              DROP TRIGGER IF EXISTS trg_contatti_def_guard_email_azienda_negozio_upd_dlt ON anagrafiche.contatti;
+
+              CREATE CONSTRAINT TRIGGER trg_contatti_def_guard_email_azienda_negozio_upd_dlt
+                  AFTER UPDATE OR DELETE ON anagrafiche.contatti
+                  DEFERRABLE INITIALLY DEFERRED
+                  FOR EACH ROW
+                  EXECUTE FUNCTION anagrafiche.trgfn_contatti_guard_email_azienda_negozio();
+
+              COMMENT ON TRIGGER trg_contatti_def_guard_email_azienda_negozio_upd_dlt ON anagrafiche.contatti IS
+                  'L''azienda col negozio dell''area clienti aperto non resta senza indirizzo di posta (anagrafiche.trgfn_contatti_guard_email_azienda_negozio). Differito: si giudica al COMMIT.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP TRIGGER IF EXISTS trg_contatti_def_guard_email_azienda_negozio_upd_dlt ON anagrafiche.contatti;
+              DROP FUNCTION IF EXISTS anagrafiche.trgfn_contatti_guard_email_azienda_negozio();

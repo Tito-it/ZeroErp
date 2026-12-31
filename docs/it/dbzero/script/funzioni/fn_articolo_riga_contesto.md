@@ -42,7 +42,7 @@ BEGIN
        OR p_documento NOT IN ('PREVENTIVO', 'ORDINE_VENDITA', 'DDT_VENDITA',
                               'OFFERTA_COMMERCIALE', 'CONTRATTO',
                               'LISTINO_VERSIONE', 'ARTICOLO',
-                              'PROMO_ARTICOLO') THEN
+                              'PROMO_ARTICOLO', 'ARTICOLO_VENDIBILE') THEN
         PERFORM script.fn_log_and_raise_error(
             'vendite',
             'script.fn_articolo_riga_contesto',
@@ -145,13 +145,14 @@ BEGIN
                 jsonb_build_array()));
     END IF;
 
-    -- Preventivo, ordine, bolla, promo: i motivi non leggono il documento.
+    -- Preventivo, ordine, bolla, promo, vetrina del negozio: i motivi non
+    -- leggono il documento.
     RETURN v_contesto;
 END;
 $function$
 
 COMMENT ON FUNCTION script.fn_articolo_riga_contesto(p_documento text, p_documento_id bigint, p_tipo_eccezione vendite.tipo_eccezione_contratto, p_articolo_padre_id uuid)
-IS 'Il lato DOCUMENTO di script.fn_check_articolo_riga, letto una volta: valida i parametri e restituisce il contesto jsonb che riceve script.fn_check_articolo_riga_su_contesto (mai costruito a mano). p_documento e'' uno fra PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO, altrimenti E_DOC_TIPO_NON_GESTITO; p_tipo_eccezione e'' obbligatorio per offerta e contratto, p_articolo_padre_id per ARTICOLO, altrimenti E_PARAMETRO_INVALIDO. ARTICOLO e'' la distinta: la sua testata e'' il padre, che deve esistere ed essere composito, altrimenti E_ARTICOLO_NON_COMPOSITO (campo prodotto_id, bersaglio l''articolo padre): e'' la sede unica della regola «solo un composito ha una distinta». Il contesto porta sempre documento, documento_id, tipo_eccezione, articolo_padre_id; in piu'' LISTINO_VERSIONE: listino_tipologia_id; ARTICOLO: padre_codice, padre_iva_id, padre_aliquota; OFFERTA_COMMERCIALE e CONTRATTO: listino_id, listino_versione_id, etichetta, articoli_listino (gli articolo_id della versione espansa da vendite.fn_espandi_listino_versione, standalone e bundle; [] senza versione). documento_id non e'' obbligatorio: preventivo, ordine, bolla e promo non leggono il documento. Esiste perche'' il picker catalogo.fn_articoli_ammessi giudica molti articoli sullo stesso documento e legge il documento una volta. SECURITY INVOKER, sotto RLS: un documento che l''operatore non vede da'' un contesto senza listino.';
+IS 'Il lato DOCUMENTO di script.fn_check_articolo_riga, letto una volta: valida i parametri e restituisce il contesto jsonb che riceve script.fn_check_articolo_riga_su_contesto (mai costruito a mano). p_documento e'' uno fra PREVENTIVO | ORDINE_VENDITA | DDT_VENDITA | OFFERTA_COMMERCIALE | CONTRATTO | LISTINO_VERSIONE | ARTICOLO | PROMO_ARTICOLO | ARTICOLO_VENDIBILE, altrimenti E_DOC_TIPO_NON_GESTITO; p_tipo_eccezione e'' obbligatorio per offerta e contratto, p_articolo_padre_id per ARTICOLO, altrimenti E_PARAMETRO_INVALIDO. ARTICOLO e'' la distinta: la sua testata e'' il padre, che deve esistere ed essere composito, altrimenti E_ARTICOLO_NON_COMPOSITO (campo prodotto_id, bersaglio l''articolo padre): e'' la sede unica della regola «solo un composito ha una distinta». Il contesto porta sempre documento, documento_id, tipo_eccezione, articolo_padre_id; in piu'' LISTINO_VERSIONE: listino_tipologia_id; ARTICOLO: padre_codice, padre_iva_id, padre_aliquota; OFFERTA_COMMERCIALE e CONTRATTO: listino_id, listino_versione_id, etichetta, articoli_listino (gli articolo_id della versione espansa da vendite.fn_espandi_listino_versione, standalone e bundle; [] senza versione). documento_id non e'' obbligatorio: preventivo, ordine, bolla, promo e la riga della vetrina del negozio (ARTICOLO_VENDIBILE) non leggono il documento. Esiste perche'' il picker catalogo.fn_articoli_ammessi giudica molti articoli sullo stesso documento e legge il documento una volta. SECURITY INVOKER, sotto RLS: un documento che l''operatore non vede da'' un contesto senza listino.';
 ```
 
 </div>
