@@ -23,7 +23,7 @@ from apps.core.db._helpers import (
     rows_to_list,
     sql_order_clause,
 )
-from apps.core.db.emittente_scope_helpers import fetch_emittenti_scope_ids
+from apps.core.db import emittente_scope_helpers
 from apps.core.db.sql_write_helpers import esegui_verbo
 from django.db import connection
 
@@ -57,7 +57,9 @@ _COLONNA_AZIENDA = "v.emittente_soggetto_ruolo_id"
 def _aggiungi_perimetro(
     conditions: list[str], params: list[Any], auth_user_id: int | None,
 ) -> None:
-    aziende = fetch_emittenti_scope_ids(auth_user_id, convention="sr")
+    # ⛔ Dal modulo, non con un nome importato: una copia sfugge al patch dei test
+    #    (`test_scope_senza_utente`, punto 7).
+    aziende = emittente_scope_helpers.fetch_emittenti_scope_ids(auth_user_id, convention="sr")
     if aziende is None:
         return
     conditions.append(f"({_COLONNA_AZIENDA} IS NULL OR {_COLONNA_AZIENDA} = ANY(%s))")
