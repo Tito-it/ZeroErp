@@ -1,0 +1,62 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA FATTURA HA SEMPRE LA VALUTA
+#   Brief: brief-area-clienti-fatture-e-saldi §10.2 (D-F16), §10.5.
+#
+# ── PERCHE' ─────────────────────────────────────────────────────────
+#   Una fattura senza valuta non esiste. I totali che il cliente legge
+#   nella sua area si sommano per valuta: una colonna che ammette il vuoto
+#   obbliga ogni lettore a decidere dove mettere la riga senza valuta.
+#
+# ── CHI SCRIVE LA TABELLA (censito) ─────────────────────────────────
+#   - 80_data: nessun seed scrive fatture.
+#   - Funzioni: vendite.fn_get_or_create_fattura_header (la madre: rifiuta
+#     gia' la chiave senza valuta) e la fixture dbops.fn_pgtap_crea_fattura
+#     (la chiede a vendite.fn_get_valuta_id).
+#   - pgTAP: quattordici INSERT dirette in tredici file non la dicevano;
+#     ora la chiedono alla catena del dominio.
+#   - Backend: nessun INSERT diretto sulla tabella.
+#
+# ── DATI ────────────────────────────────────────────────────────────
+#   Fatto datato, 2026-12-31: su dbdev nessuna fattura ha la valuta NULL.
+#   Su un database che ne avesse, l'ALTER si ferma e lo dice: la valuta di
+#   una fattura gia' scritta non si inventa in un changeSet.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/vendite/20261230-33-alter-fatture-valuta-not-null-mctit.yaml
+
+  - changeSet:
+      id: 20261230-33-alter-fatture-valuta-not-null
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fatture.valuta_id NOT NULL: una fattura senza valuta non esiste. Brief: brief-area-clienti-fatture-e-saldi §10.2 (D-F16).
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture
+                  ALTER COLUMN valuta_id SET NOT NULL;
+
+              COMMENT ON COLUMN vendite.fatture.valuta_id IS
+                  'Valuta del documento (FK config.valute), sempre valorizzata: una fattura senza valuta non esiste. La madre vendite.fn_get_or_create_fattura_header la riceve nella chiave di raggruppamento e rifiuta la chiave che non la porta; chi scrive la testata da se'' la chiede alla catena del dominio, vendite.fn_get_valuta_id (conto, poi azienda, poi gestore). I totali dell''area clienti si sommano per valuta.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              ALTER TABLE vendite.fatture ALTER COLUMN valuta_id DROP NOT NULL;
+
+              COMMENT ON COLUMN vendite.fatture.valuta_id IS
+                  'Valuta del documento. FK config.valute(id).';

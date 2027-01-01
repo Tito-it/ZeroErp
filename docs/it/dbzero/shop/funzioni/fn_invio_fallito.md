@@ -69,11 +69,17 @@ BEGIN
                conferma_tentativi = v_tentativi,
                conferma_ultimo_errore = left(v_errore, 2000)
          WHERE id = p_id;
-    ELSE
+    ELSIF p_tipo = 'AVVISO' THEN
         UPDATE shop.carrelli_righe
            SET avviso_stato = v_stato,
                avviso_tentativi = v_tentativi,
                avviso_ultimo_errore = left(v_errore, 2000)
+         WHERE id = p_id;
+    ELSE
+        UPDATE shop.fatture_mail_richieste
+           SET stato = v_stato,
+               tentativi = v_tentativi,
+               ultimo_errore = left(v_errore, 2000)
          WHERE id = p_id;
     END IF;
 
@@ -82,7 +88,7 @@ END
 $function$
 
 COMMENT ON FUNCTION shop.fn_invio_fallito(p_tipo text, p_id bigint, p_errore text)
-IS 'Verbo del processo invia_conferme_negozio: un tentativo di mandare la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga) non e'' riuscito: la stampa, la bozza, il cliente senza un indirizzo di posta. Conta il tentativo e scrive l''errore (i primi 2000 caratteri; obbligatorio, E_VALIDAZIONE). Finche'' i tentativi sono meno del parametro SHOP_INVIO_MAX_TENTATIVI, col valore dell''azienda, la riga resta DA_FARE e il giro dopo riprova; raggiunto il numero diventa FALLITA, esce dal lavoro e la fa ripartire un operatore (shop.fn_conferma_mail_riparti, shop.fn_avviso_prezzo_riparti). Rende lo stato scritto. L''ordine resta confermato in ogni caso: la mail viene dopo. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO; parametro assente: E_CONFIG_MANCANTE. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+IS 'Verbo del processo invia_conferme_negozio: un tentativo di mandare la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga, FATTURA e una richiesta di shop.fatture_mail_richieste) non e'' riuscito: la stampa, la bozza, il cliente senza un indirizzo di posta. Conta il tentativo e scrive l''errore (i primi 2000 caratteri; obbligatorio, E_VALIDAZIONE). Finche'' i tentativi sono meno del parametro SHOP_INVIO_MAX_TENTATIVI, col valore dell''azienda, la riga resta DA_FARE e il giro dopo riprova; raggiunto il numero diventa FALLITA, esce dal lavoro e la conferma e l''avviso li fa ripartire un operatore (shop.fn_conferma_mail_riparti, shop.fn_avviso_prezzo_riparti), la mail di una fattura la richiede il cliente. Rende lo stato scritto. L''ordine resta confermato in ogni caso: la mail viene dopo. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO; parametro assente: E_CONFIG_MANCANTE. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
 ```
 
 </div>

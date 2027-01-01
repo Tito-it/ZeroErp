@@ -147,8 +147,9 @@ SELECT c.* FROM dbops.fn_pgtap_crea_cliente_ba('RLS perimetro incassi') c;
 CREATE TEMP TABLE tmp_fattura AS
 WITH f AS (
     INSERT INTO vendite.fatture
-        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, meta)
+        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, valuta_id, meta)
     SELECT script.fn_pgtap_registro_fattura(ab.a_sr), ab.a_sr, c.billing_account_id,
+           vendite.fn_get_valuta_id(c.billing_account_id, ab.a_sr),
            jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
       FROM tmp_ab ab, tmp_cliente c
     RETURNING id, billing_account_id

@@ -14,8 +14,8 @@
 --   config.fn_email_bozza_crea, config.fn_email_bozza_conferma,
 --   script.fn_scope_email_ambito_perimetro, config.email_outbox.rispondi_a,
 --   config.email_log.rispondi_a.
--- ChangeSet: 00_schema/config/20261230-18; 20_code 20261230-19 … -27.
--- Brief: brief-negozio-area-clienti §9 (R-17), §20.
+-- ChangeSet: 00_schema/config/20261230-18; 20_code 20261230-19 … -27, -39.
+-- Brief: brief-negozio-area-clienti §9 (R-17), §20, §21.
 --
 -- Gira come l'applicazione (runner di default). Il negozio lo costruisce
 -- dbops.fn_pgtap_crea_mondo_negozio, gia' aperto: l'azienda nasce con l'email
@@ -66,6 +66,7 @@
 --   29) una persona con invia_email no: E_EMAIL_BOZZA_AMBITO_NON_AMMESSO
 --   30) la regola dell'ambito, chiesta da sola: al processo AZIENDA, alla persona il rifiuto
 --   31) senza azienda: E_VALIDAZIONE
+--   31-bis) l'azienda che non c'e': E_EMAIL_AZIENDA_INESISTENTE
 --   32) la vede l'operatore dell'azienda, non quello di un'altra
 --   33) AZIENDA senza «rispondi a» e «rispondi a» fuori da AZIENDA: i CHECK
 --   34) la conferma porta l'indirizzo sul registro
@@ -80,7 +81,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(39);
+SELECT plan(40);
 
 -- ============================================================
 -- Fixture
@@ -407,6 +408,10 @@ SELECT is(
                         'ambito', 'AZIENDA', 'destinatario', 'cliente@example.test', 'oggetto', 'Negozio pgTAP',
                         'corpo_html', '<p>pgTAP</p>'))$q$),
     'E_VALIDAZIONE', '31) senza azienda: E_VALIDAZIONE');
+
+SELECT is(pg_temp.codice(pg_temp.sql_bozza('AZIENDA', '{"emittente_fiscale_id": -1}')),
+          'E_EMAIL_AZIENDA_INESISTENTE',
+          '31-bis) l''azienda che non c''e'': E_EMAIL_AZIENDA_INESISTENTE');
 
 CREATE TEMP TABLE t_vede (chi text, n integer);
 GRANT SELECT, INSERT ON t_vede TO PUBLIC;

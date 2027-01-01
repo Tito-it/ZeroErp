@@ -59,7 +59,7 @@ giudicano i vincoli e i trigger della tabella. Il verbo non li ripete.
 Una bozza di ambito `AZIENDA` è la mail che l'azienda manda da sola, a suo nome. Il verbo, prima di scriverla:
 
 * passa dalla porta `config.fn_email_guard_ambito_azienda`: la prepara il solo processo delle mail del negozio;
-* vuole l'azienda;
+* vuole l'azienda, ed esistente;
 * legge l'indirizzo dell'azienda (`anagrafiche.fn_email_azienda`) e lo scrive in `rispondi_a`: è l'indirizzo a cui
   il cliente risponde. Chi chiama non lo passa: `rispondi_a` non è fra i campi ammessi, come lo stato e l'autore.
 
@@ -74,7 +74,9 @@ il negozio aperto prima che la regola esistesse.
 * `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` — ambito `AZIENDA` chiesto da chi non è il processo delle mail del negozio.
 * `E_EMAIL_AZIENDA_SENZA_INDIRIZZO` — ambito `AZIENDA`, e l'azienda non ha un'email fra i contatti predefiniti.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori elenco, `rispondi_a` compreso.
-* `E_VALIDAZIONE` — manca l'ambito.
+* `E_VALIDAZIONE` — manca l'ambito, oppure manca l'azienda di una bozza `AZIENDA` (campo `emittente_fiscale_id`).
+* `E_EMAIL_AZIENDA_INESISTENTE` — ambito `AZIENDA`, e l'azienda dichiarata non esiste. È un errore tecnico: l'identificativo
+  lo passa il processo delle mail del negozio, non una persona.
 * `E_CAMPO_NON_AMMESSO` — un campo fuori elenco, compresi stato e autore.
 
 ---
@@ -84,6 +86,8 @@ il negozio aperto prima che la regola esistesse.
 * `db/pgtap/config/test-email-verbi-bozza-v1.sql` — la nascita, il permesso in prima riga, i campi rifiutati.
 * `db/pgtap/config/test-email-bozza-ambito-v1.sql`, `db/pgtap/config/test-email-esito-v1.sql` — la usano per costruire
   le bozze da provare.
+* `db/pgtap/shop/test-negozio-email-azienda-v1.sql` — la mail d'azienda: la porta, l'azienda che manca e quella che
+  non esiste, l'indirizzo a cui rispondere.
 
 ---
 

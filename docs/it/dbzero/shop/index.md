@@ -12,6 +12,7 @@ search:
 - [carrelli_righe](tabelle/carrelli_righe.md) — `shop.carrelli_righe` contiene le **righe di un carrello**: una per articolo, con l'unità e la quantità scelte dal cliente, e con la richiesta del prezzo per l'articolo che non ne ha uno.
 - [categorie](tabelle/categorie.md) — `shop.categorie` è l'elenco delle **categorie del negozio**: le voci che il cliente tocca per restringere il catalogo.
 - [consegne_abituali](tabelle/consegne_abituali.md) — `shop.consegne_abituali` tiene **dove un cliente si fa consegnare di solito**, quando lo ha scelto lui dall'area clienti. È un riferimento a un indirizzo che il cliente ha già in anagrafica, al più uno per cliente.
+- [fatture_mail_richieste](tabelle/fatture_mail_richieste.md) — `shop.fatture_mail_richieste` tiene **le richieste del cliente di ricevere una fattura per mail**: una riga per richiesta, con la fattura, chi l'ha chiesta e quando, e a che punto è la preparazione della mail.
 - [ricevute](tabelle/ricevute.md) — `shop.ricevute` è la testata delle **ricevute**, il documento fiscale del cliente privato che non chiede la fattura. Una riga è una ricevuta già emessa: nasce col suo numero, i suoi totali e l'esito del pagamento, e non ha una bozza né uno stato.
 
 ## ⚙️ Funzioni
@@ -33,6 +34,7 @@ search:
 - [fn_check_avviso_prezzo_ripartibile](funzioni/fn_check_avviso_prezzo_ripartibile.md)
 - [fn_check_carrello_confermabile](funzioni/fn_check_carrello_confermabile.md)
 - [fn_check_conferma_mail_ripartibile](funzioni/fn_check_conferma_mail_ripartibile.md)
+- [fn_check_fattura_mail_richiedibile](funzioni/fn_check_fattura_mail_richiedibile.md)
 - [fn_check_richiesta_prezzo_decidibile](funzioni/fn_check_richiesta_prezzo_decidibile.md)
 - [fn_cliente_contesto](funzioni/fn_cliente_contesto.md)
 - [fn_cliente_di_sessione](funzioni/fn_cliente_di_sessione.md)
@@ -40,7 +42,15 @@ search:
 - [fn_conferma_mail_riparti](funzioni/fn_conferma_mail_riparti.md)
 - [fn_consegna_abituale](funzioni/fn_consegna_abituale.md)
 - [fn_consegna_abituale_scegli](funzioni/fn_consegna_abituale_scegli.md)
+- [fn_fattura](funzioni/fn_fattura.md)
+- [fn_fattura_chiedi_mail](funzioni/fn_fattura_chiedi_mail.md)
+- [fn_fattura_componi](funzioni/fn_fattura_componi.md)
+- [fn_fattura_mail_stato](funzioni/fn_fattura_mail_stato.md)
 - [fn_fattura_pdf](funzioni/fn_fattura_pdf.md)
+- [fn_fatture](funzioni/fn_fatture.md)
+- [fn_fatture_del_cliente](funzioni/fn_fatture_del_cliente.md)
+- [fn_fatture_rate](funzioni/fn_fatture_rate.md)
+- [fn_fatture_totali](funzioni/fn_fatture_totali.md)
 - [fn_forniture](funzioni/fn_forniture.md)
 - [fn_forniture_del_cliente](funzioni/fn_forniture_del_cliente.md)
 - [fn_guard_azienda_negozio](funzioni/fn_guard_azienda_negozio.md)
@@ -67,6 +77,7 @@ search:
 - [fn_richiesta_prezzo_stato](funzioni/fn_richiesta_prezzo_stato.md) — `shop.fn_richiesta_prezzo_stato` dice all'operatore lo **stato di una riga** di un carrello aperto: lo stesso stato che legge il cliente.
 - [fn_stampa_scaricabile](funzioni/fn_stampa_scaricabile.md)
 - [fn_stato_invio](funzioni/fn_stato_invio.md)
+- [fn_stato_pagamento](funzioni/fn_stato_pagamento.md)
 - [fn_unita_vendita](funzioni/fn_unita_vendita.md)
 - [fn_vendibile_scrivi](funzioni/fn_vendibile_scrivi.md) — `shop.fn_vendibile_scrivi` è il verbo con cui un operatore decide, in un gesto solo, se un articolo **è in vendita** nel negozio, se è un omaggio, e in quali categorie compare.
 - [trgfn_articoli_vendibili_categorie_guard_azienda](funzioni/trgfn_articoli_vendibili_categorie_guard_azienda.md)

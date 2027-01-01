@@ -1,6 +1,6 @@
 # Guida — Gestione dei Pagamenti Vendite
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > **Destinatari**: operatori dell'area incassi, analisti funzionali, sviluppatori database e backend
 >
@@ -646,6 +646,12 @@ Per chi sviluppa:
 
 * Con la veste del cliente `in_lavorazione` è sempre zero: il cliente vede i movimenti delle sue
   fatture, non le righe delle distinte. Non vuol dire «niente in arrivo», e non gli si mostra.
+
+**Che cosa legge il cliente.** Nell'area clienti il cliente legge residuo e rate delle sue fatture inviate dagli
+stessi due nuclei, senza un conto suo. Lì sta anche la regola di «scaduto» — una rata con un residuo e la scadenza
+passata — in [shop.fn_fatture_rate](/dbzero/shop/funzioni/fn_fatture_rate), e la divisione fra denaro arrivato e
+altri regolamenti (fondo, compensazione), che segue la stessa regola di «cassa» di `fn_get_importi_fatture`. Le
+pagine sono in [Negozio dell'area clienti](negozio-area-clienti.md).
 
 ---
 

@@ -568,8 +568,11 @@ SELECT is(
             ('pratiche.trgfn_template_flussi_guard_modalita_esito',               'E_TEMPLATE_FLUSSO_DOMINIO_ESITO_DEFAULT_VIETATO'),
             ('pratiche.trgfn_template_flussi_guard_modalita_esito',               'E_TEMPLATE_FLUSSO_ESITO_DEFAULT_NON_VERDETTO'),
             ('script.trgfn_qta_from_operativa',                                   'E_QTA_MISSING'),
-            ('script.trgfn_qta_from_operativa',                                   'E_QTA_OPERATIVA_NON_INTERA'),
-            ('script.trgfn_qta_from_operativa',                                   'E_QTA_OPER_STEP_INVALIDO'),
+            -- 2027-01-01: le regole della quantita' (intera, passo) le solleva il BB
+            --   script.fn_guard_qta_operativa, che trgfn_qta_from_operativa chiama
+            --   (20261229-27, brief-negozio-area-clienti §4.5). Il canale si pretende su di lui.
+            ('script.fn_guard_qta_operativa',                                     'E_QTA_OPERATIVA_NON_INTERA'),
+            ('script.fn_guard_qta_operativa',                                     'E_QTA_OPER_STEP_INVALIDO'),
             -- 2026-11-10: E_UOM_MISSING lo solleva il BB del fattore alla data, che
             --   trgfn_qta_from_operativa chiama (brief-db-revisione-catalogo, giro 2-bis).
             ('script.fn_fattore_uom_alla_data',                                   'E_UOM_MISSING'),

@@ -101,10 +101,14 @@ SELECT ok(
             AND policyname = 'rls_fatture_ba_ownership') ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'fatture'
-            AND policyname = 'rls_fatture_ba_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+            AND policyname = 'rls_fatture_ba_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)'
+    AND (SELECT qual FROM pg_policies
+          WHERE schemaname = 'vendite' AND tablename = 'fatture'
+            AND policyname = 'rls_fatture_ba_ownership') ~ 'AND (script\.)?fn_scope_fattura_letta_dal_cliente\(id\)',
     -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B): il perimetro dei conti
-    --   della veste CLIENTE, per azienda.
-    '4. rls_fatture_ba_ownership: USING perimetro dei conti della veste + conto della riga, gate solo CLIENTE'
+    --   della veste CLIENTE, per azienda. In AND, la regola della fattura che il
+    --   cliente legge (quella inviata): il conto da solo non basta.
+    '4. rls_fatture_ba_ownership: USING perimetro dei conti della veste + conto della riga + fattura letta dal cliente, gate solo CLIENTE'
 );
 
 -- =========================================================
@@ -184,10 +188,14 @@ SELECT ok(
             AND policyname = 'rls_ordini_cliente_ownership') ~ '= ''CLIENTE''::(config\.)?ruolo_applicativo'
     AND (SELECT qual FROM pg_policies
           WHERE schemaname = 'vendite' AND tablename = 'ordini'
-            AND policyname = 'rls_ordini_cliente_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)',
+            AND policyname = 'rls_ordini_cliente_ownership') !~ '(CLIENTE_PORTALE|SHOP_CUSTOMER)'
+    AND (SELECT qual FROM pg_policies
+          WHERE schemaname = 'vendite' AND tablename = 'ordini'
+            AND policyname = 'rls_ordini_cliente_ownership') ~ 'AND (script\.)?fn_scope_ordine_letto_dal_cliente\(stato_doc_ordine_id\)',
     -- Dal 2026-12-03 (brief-db-accessi-area-clienti, lotto B): il perimetro dei conti
-    --   della veste CLIENTE, per azienda.
-    '12. rls_ordini_cliente_ownership: USING perimetro dei conti della veste + conto dell''ordine, gate CLIENTE'
+    --   della veste CLIENTE, per azienda. In AND, la regola dell'ordine che il
+    --   cliente legge (quello uscito dalla bozza).
+    '12. rls_ordini_cliente_ownership: USING perimetro dei conti della veste + conto dell''ordine + ordine letto dal cliente, gate CLIENTE'
 );
 
 -- =========================================================

@@ -71,7 +71,7 @@
 --   41) lo stesso nella risposta della conferma e nel dettaglio dei due ordini
 --   Il cliente non scrive ordini da se' (caso 8)
 --   25) non inserisce un ordine a mano
---   26) non porta la bozza dell'operatore a confermata: E_ORD_NOT_FOUND
+--   26) non porta la bozza dell'operatore a confermata: non la vede
 --   27) nemmeno scrivendo lo stato sulla riga: la bozza e' rimasta bozza
 --   28) sul conto ci sono i tre ordini di prima, e nessun altro
 --   L'indirizzo (caso 24)
@@ -446,9 +446,23 @@ SELECT isnt(pg_temp.codice(format('INSERT INTO vendite.ordini (billing_account_i
                                   (SELECT billing_account_id FROM t_mondo))),
             'ok', '25) il cliente non inserisce un ordine a mano');
 
-SELECT is(pg_temp.codice(format($$SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini'::regclass, %s, 'CONFERMATO')$$,
-                                (SELECT ordine_id FROM t_bozza))),
-          'E_ORD_NOT_FOUND', '26) non porta la bozza dell''operatore a confermata: E_ORD_NOT_FOUND');
+-- ⚠️ 2027-01-01: il cliente legge i soli ordini usciti dall'azienda (20261230-28 … -30,
+--   brief-area-clienti-fatture-e-saldi), quindi la bozza non la vede nemmeno: il
+--   builder si ferma alla lettura della testata, prima del verbo che rispondeva
+--   E_ORD_NOT_FOUND. Si asserisce la frase del builder: un rifiuto senza codice
+--   da solo non distingue.
+CREATE OR REPLACE FUNCTION pg_temp.frase(p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+    EXECUTE p_sql;
+    RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+    RETURN SQLERRM;
+END $$;
+
+SELECT matches(pg_temp.frase(format($$SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini'::regclass, %s, 'CONFERMATO')$$,
+                                    (SELECT ordine_id FROM t_bozza))),
+               'non esiste o non e'' visibile$',
+               '26) non porta la bozza dell''operatore a confermata: non la vede');
 
 DO $fx$
 BEGIN

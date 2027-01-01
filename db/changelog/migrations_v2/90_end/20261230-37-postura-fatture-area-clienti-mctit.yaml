@@ -1,0 +1,128 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA POSTURA DELLE FATTURE DELL'AREA CLIENTI
+#   Brief: brief-area-clienti-fatture-e-saldi §10.6.
+#
+# Come 90_end/20261230-13, per gli oggetti di questo giro:
+#   1. shop.fatture_mail_richieste resta in sola lettura per l'applicazione: la
+#      scrivono shop.fn_fattura_chiedi_mail e i verbi del processo, da
+#      proprietario;
+#   2. sei funzioni interne non le esegue l'applicazione ne' PUBLIC:
+#      shop.fn_stato_pagamento, shop.fn_fatture_rate,
+#      shop.fn_fatture_del_cliente, shop.fn_check_fattura_mail_richiedibile,
+#      shop.fn_fattura_mail_stato, shop.fn_fattura_componi. Prese da sole
+#      risponderebbero per una fattura passata a mano. Con loro
+#      shop.fn_stampa_scaricabile, ricreata nello stesso giro.
+# Stesso elenco nel loop 20260205-41 e in scripts/sql/provision_zeroerp.sql;
+# db/pgtap/shop/test-negozio-postura-v1.sql lo dice se una sede resta indietro.
+# In coda i runner dei trigger generati, per la tabella nuova.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/90_end/20261230-37-postura-fatture-area-clienti-mctit.yaml
+
+  - changeSet:
+      id: 20261230-37-postura-fatture-area-clienti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Area clienti: shop.fatture_mail_richieste in sola lettura per l'applicazione e le funzioni interne delle fatture riservate al proprietario.
+      preConditions:
+        - onFail: HALT
+        - tableExists:
+            schemaName: shop
+            tableName: fatture_mail_richieste
+        - sqlCheck:
+            expectedResult: "7"
+            sql: |
+              SELECT count(*)
+                FROM pg_catalog.pg_proc p
+                JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+               WHERE p.prokind = 'f'
+                 AND (n.nspname, p.proname) IN (
+                          ('shop', 'fn_stato_pagamento'), ('shop', 'fn_fatture_rate'),
+                          ('shop', 'fn_fatture_del_cliente'), ('shop', 'fn_check_fattura_mail_richiedibile'),
+                          ('shop', 'fn_fattura_mail_stato'), ('shop', 'fn_fattura_componi'),
+                          ('shop', 'fn_stampa_scaricabile'));
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DO $porta$
+              DECLARE
+                  v_app         boolean := EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app');
+                  v_destinatari text := 'PUBLIC';
+                  v_firma       text;
+              BEGIN
+                  IF v_app THEN
+                      v_destinatari := 'PUBLIC, zeroerp_app';
+                      REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE shop.fatture_mail_richieste FROM zeroerp_app;
+                  ELSE
+                      RAISE NOTICE 'Ruolo zeroerp_app non presente: la revoca va solo a PUBLIC.';
+                  END IF;
+
+                  FOR v_firma IN
+                      SELECT p.oid::pg_catalog.regprocedure::text
+                        FROM pg_catalog.pg_proc p
+                        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE p.prokind = 'f'
+                         AND (n.nspname, p.proname) IN (
+                                  ('shop', 'fn_stato_pagamento'), ('shop', 'fn_fatture_rate'),
+                                  ('shop', 'fn_fatture_del_cliente'), ('shop', 'fn_check_fattura_mail_richiedibile'),
+                                  ('shop', 'fn_fattura_mail_stato'), ('shop', 'fn_fattura_componi'),
+                                  ('shop', 'fn_stampa_scaricabile'))
+                  LOOP
+                      EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM %s', v_firma, v_destinatari);
+                  END LOOP;
+              END
+              $porta$;
+
+              -- La tabella nuova riceve subito i suoi trigger generati (colonne bloccate, padri esistenti, audit,
+              -- tx_id), senza aspettare il giro serale delle automazioni. I runner convergono: sulle altre tabelle
+              -- dello schema non cambiano niente.
+              SELECT dbops.fn_run_automations_lock_columns('AUTO', ARRAY['shop'], false);
+              SELECT dbops.fn_run_automations_padri_esistenti('AUTO', ARRAY['shop'], false);
+              SELECT dbops.fn_run_automations_audit_update('AUTO', ARRAY['shop'], false);
+              SELECT dbops.fn_run_automations_tx_id('AUTO', ARRAY['shop'], false);
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Riapre all'app. Senza togliere le voci dal loop 20260205-41 e dal provisioning, la
+              -- passata ci_apply successiva richiude. shop.fn_stampa_scaricabile resta riservata:
+              -- lo era gia' prima di questo giro (90_end/20261230-13).
+              DO $riapri$
+              DECLARE
+                  v_firma text;
+              BEGIN
+                  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      RETURN;
+                  END IF;
+                  IF to_regclass('shop.fatture_mail_richieste') IS NOT NULL THEN
+                      GRANT INSERT, UPDATE, DELETE ON TABLE shop.fatture_mail_richieste TO zeroerp_app;
+                  END IF;
+                  FOR v_firma IN
+                      SELECT p.oid::pg_catalog.regprocedure::text
+                        FROM pg_catalog.pg_proc p
+                        JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+                       WHERE p.prokind = 'f'
+                         AND (n.nspname, p.proname) IN (
+                                  ('shop', 'fn_stato_pagamento'), ('shop', 'fn_fatture_rate'),
+                                  ('shop', 'fn_fatture_del_cliente'), ('shop', 'fn_check_fattura_mail_richiedibile'),
+                                  ('shop', 'fn_fattura_mail_stato'), ('shop', 'fn_fattura_componi'))
+                  LOOP
+                      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO zeroerp_app', v_firma);
+                  END LOOP;
+              END
+              $riapri$;

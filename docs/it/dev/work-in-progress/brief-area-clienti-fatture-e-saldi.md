@@ -1,26 +1,31 @@
 # Brief — L'area clienti: le fatture e che cosa resta da pagare
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-31
+## ⏭️ Chi riparte — aggiornato al 2027-01-01
 
-**Riparte: la sessione DB, col giro DB in corso (§10.3).** Il 2026-12-31 Tid ha confermato le proposte di D-F14, D-F15 e D-F18 … D-F20 e ha dato il via. Niente è scritto, né nel database né
-nell'applicazione. Il 2026-12-31 Tid ha deciso tutte le domande del §5: valgono le proposte, con due differenze.
-**Gli ordini entrano in questo giro** (D-F11). **Niente segno «addebito diretto»**: a video va la descrizione della
-modalità di pagamento (D-F10). Lo stesso giorno la rilettura critica (§10) ha trovato che «inviata allo SDI» non è
-uno stato della fattura, e che il piano si può fare con **un giro DB e un giro BE/FE** (§10.3): quel piano
-sostituisce l'ordine del §0 e del §6.6.
+**Riparte: il team BE/FE, col giro del §8 (punti 12 … 18).** Il giro DB è **chiuso e applicato** il 2027-01-01
+(§10.5): il perimetro, il verbo «dichiara inviata», la valuta obbligatoria, le tre letture, la
+mail su richiesta, postura, registri, guide e pagine `manual/`, e il destinatario della bozza (D-F21). Undici
+changeSet, `20261230-28` … `-38`. `/verifica-db` è passata, Tid ha applicato (migrate e ci_apply), i pgTAP come
+applicazione sono verdi, la doc è rigenerata, il lavoro è committato. Il 2027-01-01 Tid ha confermato le sei scelte
+del §10.6 (S-1 … S-6).
+Il piano in vigore è quello del §10.3 (un giro DB, un giro BE/FE): sostituisce l'ordine del §0 e del §6.6.
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
 | 1 | Tid | Le domande del §5: decise il 2026-12-31 | §5 | fatto |
 | 1-bis | Tid | Le domande della rilettura critica, D-F14 … D-F20: decise il 2026-12-31 | §10.2 | fatto |
 | 2 | Tid | Il via al giro DB, sul piano del §10.3: dato il 2026-12-31 | §10.3 | fatto |
-| 3 | sessione DB | Il giro DB: chi vede che cosa, fatture e ordini (R-F3), le letture (R-F2), la mail su richiesta (R-F4) | §6 | il via |
-| 4 | Tid | `/verifica-db` in una sessione nuova, l'apply, i pgTAP come applicazione, la doc rigenerata | §6.5 | la riga 3 |
-| 5 | team BE/FE | Le rotte e le pagine | §8 | la riga 4 |
+| 3 | sessione DB | Il giro DB, prima metà: chi vede che cosa (R-F3), «dichiara inviata», valuta obbligatoria | §10.5 | fatto, applicato il 2027-01-01 |
+| 3-bis | Tid | Il contratto delle letture e della mail: confermato il 2027-01-01 | §10.6 | fatto |
+| 3-ter | sessione DB | Il giro DB, seconda metà: le letture (R-F2) e la mail su richiesta (R-F4) | §10.5 | fatto, applicato il 2027-01-01 |
+| 4 | Tid | `/verifica-db` in una sessione nuova, l'apply (migrate e ci_apply), i pgTAP come applicazione, la doc rigenerata, il commit | §10.5 | fatto il 2027-01-01 |
+| 5 | team BE/FE | Le rotte e le pagine | §8 | **tocca a loro** |
 | 6 | Tid | Il collaudo a video | — | la riga 5 |
 | 7 | chi chiude | Guide, guida d'uso, archiviazione in `work-done/` | §9 | 1 … 6 |
 
-**Decisioni aperte di Tid:** nessuna. Chiuse il 2026-12-31: D-F7 … D-F20 e P-1.
+**Decisioni aperte di Tid:** D-F22, trovata scrivendo; non ferma l'apply (§10.5, «Da decidere»). D-F21 è decisa e
+fatta il 2027-01-01. Chiuse:
+D-F7 … D-F20 e P-1 il 2026-12-31, S-1 … S-6 il 2027-01-01.
 **Da committare:** questo brief, e i rimandi corretti in `analisi-modello-area-clienti.md`,
 `brief-incassi-riconciliazione-rate-promemoria.md` e `.codex/PROJECT_CONTEXT.md`.
 
@@ -40,7 +45,8 @@ sostituisce l'ordine del §0 e del §6.6.
   - [ ] Le letture: totali, elenco, dettaglio (R-F2)
   - [ ] La mail su richiesta: la tabella, il verbo, il terzo lavoro del processo (R-F4)
   - [ ] I pgTAP del §7, la postura, i registri
-  - [ ] `/verifica-db`, apply, pgTAP come applicazione, doc rigenerata, commit
+  - [x] `/verifica-db` — 2027-01-01 (§10.5, in fondo)
+  - [x] Apply, pgTAP come applicazione, doc rigenerata, commit — 2027-01-01
 - **Fase 2 — BE/FE** (§8)
   - [ ] Le rotte: totali, elenco, dettaglio, richiesta della mail
   - [ ] Il processo delle mail: il terzo lavoro
@@ -79,7 +85,16 @@ sostituisce l'ordine del §0 e del §6.6.
 > | [architettura-multi-face-auth](../../guide/architettura-multi-face-auth.md) §5.1, §7.2, §12 | **guida indietro**: «il cliente vede tutto» va precisato con lo stato della fattura (D-F7), e le fatture escono dall'elenco del non costruito |
 > | [gestione-mail](../../guide/gestione-mail.md), «La mail di un documento stampato» | **guida indietro**: nasce una terza mail preparata da un processo |
 > | [documenti-e-stampe](../../guide/documenti-e-stampe.md) | **coerente** per ciò che ne riporta la guida del negozio (la stampa esce con la regola della mail) |
-> | `termini-di-pagamento`, `legami-della-fattura`, `architettura-permessi-e-autorizzazioni`, `integrazione-ai` | **non lette**: nominano `vendite.fatture` o le rate. Si leggono all'inizio del giro DB |
+> | [termini-di-pagamento](../../guide/termini-di-pagamento.md) | **coerente**: le rate nascono come prima; le letture le leggono soltanto |
+> | [legami-della-fattura](../../guide/legami-della-fattura.md) | **coerente**: «un invio allo SDI già partito» ferma recupero e correzione, e una fattura dichiarata inviata è un invio partito |
+> | [architettura-permessi-e-autorizzazioni](../../guide/architettura-permessi-e-autorizzazioni.md) §2.3 | **guida indietro, aggiornata** il 2026-12-31: l'azione `dichiara_fatture_inviate` nell'elenco |
+> | [integrazione-ai](../../guide/integrazione-ai.md) | **coerente**: le rotte nuove sono del cliente, e l'assistente è dell'operatore. Se «Dichiara inviata» deve avere un tool lo valuta il team BE (§8) |
+> | [gestione-dei-contatti](../../guide/gestione-dei-contatti.md), il contatto predefinito con una mail | **guida indietro, aggiornata** il 2027-01-01: la regola la usa anche la bozza che il processo prepara da un documento (D-F21) |
+> | [pgtap-come-si-scrive-un-test](../../guide/pgtap-come-si-scrive-un-test.md), i builder | **guida indietro, aggiornata** il 2026-12-31: la fixture `dbops.fn_pgtap_fattura_inviata` |
+> | [processi-automatici-classe-e-identita](../../guide/processi-automatici-classe-e-identita.md), il lavoro riconosciuto dalla funzione | **guida indietro, aggiornata** il 2027-01-01 dalla `/verifica-db`: le mail del lavoro sono tre |
+> | [righe-del-documento](../../guide/righe-del-documento.md), le note che il cliente legge | **coerente**: «le note da stampare dei suoi ordini e delle sue fatture»; quali documenti legge lo dice la guida degli accessi |
+> | [gestione-ordini](../../guide/gestione-ordini.md) §2.4, [emittenti-fiscali](../../guide/emittenti-fiscali.md) (valuta), [numerazione-documenti-e-codici](../../guide/numerazione-documenti-e-codici.md) | **coerenti**: non dicono che cosa il cliente legge di un ordine in bozza, né ammettono una fattura senza valuta |
+> | le altre che `scripts/guide_coinvolte.py` trova sui changeSet (automazione-db, contratto-guc-app, risorse-umane-e-accessi e quelle a uno-cinque oggetti) | **coerenti**: l'oggetto in comune è letto o chiamato, non cambiato |
 
 ---
 
@@ -334,6 +349,63 @@ forma attesa.
 8. **I codici d'errore nuovi** e le chiavi dei motivi, elencati alla fine del giro DB.
 9. **La doc del backend**: `docs/it/backend/portale/manual/`.
 
+**Aggiunte del 2026-12-31, dalla prima metà del giro DB** (§10.5). I nomi delle letture e della mail sono nel §10.6.
+
+10. **Lo scarico del PDF di una fattura non inviata** risponde `E_FATTURA_NON_TROVATA`, non più
+    `E_SHOP_PDF_NON_DISPONIBILE`. I due codici ci sono già: si controlla solo che la pagina non conti sul secondo.
+11. **«Dichiara inviata», lato operatore** (D-F17). Una rotta che chiama
+    `vendite.fn_dichiara_fatture_inviate(<elenco di fattura_id>)`: rende una riga per fattura (`fattura_id`,
+    `fattura_sdi_id`, `tentativo_num`). Il pulsante va sul dettaglio della fattura e sul lotto, dove passa tutte le
+    fatture del lotto: tutte o nessuna. Chiede conferma: non si torna indietro.
+    - Permesso: l'azione `dichiara_fatture_inviate`, area fatturazione, pericolosa.
+    - Per spegnere il pulsante prima del clic: `script.fn_check_fattura_dichiarabile_inviata(<fattura_id>)` rende
+      l'elenco dei motivi, vuoto se si può.
+    - Codici nuovi, classe «conflitto di stato»: `E_DICHIARA_INVIATA_SENZA_NUMERO`, `_IN_CORREZIONE`,
+      `_GIA_INVIATA`, `_SCARTATA`, `_INVIO_IN_CORSO`. Fuori perimetro: `E_FATTURA_NON_TROVATA`. Elenco vuoto:
+      `E_VENDITE_CHIAMATA_NON_VALIDA`.
+    - Chiavi da tradurre: `vendite.fatture.dichiara_inviata_reason.` + `fattura_non_trovata`,
+      `fattura_senza_numero`, `fattura_in_correzione`, `fattura_gia_inviata`, `fattura_scartata`, `invio_in_corso`.
+    - Se l'assistente deve avere il gesto lo valuta il team ([integrazione-ai](../../guide/integrazione-ai.md)).
+
+**Aggiunte del 2027-01-01, dalla seconda metà del giro DB: la richiesta è chiusa.** Il contratto campo per campo è
+nel §10.6. Tutto è per la veste `CLIENTE` della sessione; nessuna funzione prende il cliente come argomento.
+
+12. **Le quattro rotte**, sotto `/api/v1/portale/fatture/`. Ognuna chiama una funzione e rende il suo oggetto com'è:
+
+    | Rotta | Funzione | Rende |
+    | --- | --- | --- |
+    | i totali | `shop.fn_fatture_totali()` | `alla_data`, `valute[]` |
+    | l'elenco | `shop.fn_fatture(p_limite, p_salta, p_filtro, p_dal, p_al)` | `totale_righe`, `righe[]` |
+    | il dettaglio | `shop.fn_fattura(p_fattura_id)` | la fattura |
+    | chiedi la mail | `shop.fn_fattura_chiedi_mail(p_fattura_id)` | `fattura_id` e i quattro campi `mail_*` |
+
+    Lo scarico del PDF resta `shop.fn_fattura_pdf`. Senza una veste cliente le letture rendono vuoto, non un errore.
+13. **I codici da gestire.** `E_FATTURA_NON_TROVATA` (dettaglio e verbo: di un altro, non inviata, inesistente — la
+    stessa risposta); `E_PARAMETRO_INVALIDO` (un filtro che non è `TUTTE`, `DA_PAGARE`, `SCADUTE`); nuovi, classe
+    «conflitto di stato»: `E_PORTALE_MAIL_SENZA_PDF`, `E_PORTALE_MAIL_SENZA_CONTATTO`, `E_PORTALE_MAIL_GIA_RICHIESTA`.
+14. **Le chiavi da tradurre.** `portale.fatture.mail_reason.senza_pdf`, `.senza_contatto`, `.gia_richiesta` (in
+    `mail_motivo_key`); `shop.documenti.pdf_reason.non_disponibile` c'è già (in `pdf_motivo_key`). I valori da
+    rendere a video: `stato_pagamento` (`DA_PAGARE`, `SCADUTA`, `PAGATA`, `A_CREDITO`), `mail_stato` (`NESSUNA`,
+    `IN_CORSO`, `INVIATA`, `FALLITA`), `natura`, `altri_regolamenti[].tipo` (`FONDO`, `COMPENSAZIONE`, `ALTRO`).
+15. **Il terzo lavoro del processo**, in `apps/portale/services/negozio_invio_service.py`. `shop.fn_invio_lavoro`
+    rende tre colonne in più, **in coda**: `fattura_id`, `fattura_numero`, `documento_generato_id`. Chi legge le
+    righe per posizione va controllato; per nome non cambia niente. Per il tipo `FATTURA`:
+    - **non** si produce la stampa: si allega `documento_generato_id`;
+    - se `documento_generato_id` o `destinatario` sono vuoti: `shop.fn_invio_fallito('FATTURA', id, <errore>)`;
+    - la bozza nasce da `config.fn_email_bozza_da_documento`, sulla strada di `_bozza_conferma`, col modello
+      `PORTALE_FATTURA_RICHIESTA` (variabili `fattura_numero`, `fattura_data`, `azienda`), con l'ambito delle altre mail del processo. Il
+      destinatario lo mette il verbo, ed è quello che il lavoro dà (D-F21, §10.5): il BE non lo passa;
+    - poi gli stessi verbi, col tipo `FATTURA`: `fn_invio_bozza`, la conferma della bozza, `fn_invio_partito`.
+16. **Il pulsante «Mandami la fattura per mail»**, su elenco e dettaglio: acceso se `mail_richiedibile`, altrimenti
+    spento col testo di `mail_motivo_key`. Accanto, lo stato dell'ultima richiesta (`mail_stato`, `mail_data`). Dopo
+    il clic la riga si aggiorna con ciò che il verbo rende. L'indirizzo non si mostra (D-F12).
+17. **Le due aree in testa**: una per valuta, da `valute[]`. `a_credito` c'è, e lo schermo può non mostrarlo (S-3).
+    «Niente da pagare» quando `valute` è vuoto, o quando nessuna valuta ha `da_pagare` maggiore di zero.
+18. **La doc che il giro BE/FE aggiorna**: §Tassonomia errori di `api.md` coi tre codici, la pagina del processo
+    delle mail, `docs/it/backend/portale/manual/`.
+
+Il punto 2 qui sopra è sostituito dal 15, il punto 8 dal 13 e 14.
+
 ## 9. Guide e chiusura
 
 - Le guide «indietro» della testata si aggiornano nel giro che cambia il comportamento: il DB le sue, il BE/FE la
@@ -391,24 +463,33 @@ negozio ha avuto tre giri di ritorno (R-3 … R-16) perché il contratto è nato
 scrivere.
 
 - **Passo 1 — Preparazione, in sola lettura** (sessione DB, nessun changeSet)
-  - [ ] Le quattro guide non lette, con l'esito in testata (C-10)
-  - [ ] Il censimento dei lettori lato DB della garanzia che si stringe, e quello applicativo in lettura (§6.2)
-  - [ ] La bozza della mail: da `config.fn_email_bozza_da_documento` o no (C-8); il lavoro vicino (C-11)
-  - [ ] **Il contratto del §6.4 scritto per intero prima del codice**: nomi delle funzioni, ogni campo di totali,
+  - [x] Le quattro guide non lette, con l'esito in testata (C-10) — 2026-12-31
+  - [x] Il censimento dei lettori lato DB della garanzia che si stringe, e quello applicativo in lettura (§6.2) —
+        2026-12-31 (§10.5)
+  - [x] La bozza della mail: da `config.fn_email_bozza_da_documento` o no (C-8); il lavoro vicino (C-11) —
+        2026-12-31: sì, è già la strada della conferma d'ordine (§10.6)
+  - [x] **Il contratto del §6.4 scritto per intero prima del codice** — 2026-12-31, nel §10.6; aspetta Tid.
+        In origine:: nomi delle funzioni, ogni campo di totali,
         elenco e dettaglio confrontato con gli schermi approvati, i codici dei filtri, i codici d'errore, le chiavi
         dei motivi, la forma del terzo lavoro. Tid lo guarda: è l'unico punto di controllo prima di scrivere
 - **Passo 2 — Giro DB, un solo apply**
-  - [ ] La regola di visibilità della fattura in una sede, e «il conto della fattura se il cliente la vede» (C-4)
-  - [ ] Le quattordici policy delle fatture e `shop.fn_fattura_pdf`; le sei degli ordini e `shop.fn_ordini_del_cliente`
-  - [ ] Le tre letture. Elenco e dettaglio rendono un oggetto composto, come `shop.fn_ordine_componi`: un campo
-        in più domani non cambia la firma
-  - [ ] La tabella delle richieste, il verbo del cliente, il terzo lavoro in `shop.fn_invio_lavoro` e nei quattro
-        verbi, il contatto estratto
-  - [ ] Codici e messaggi, postura, registri, i pgTAP del §7 più i casi di §10.1 (scartata, movimenti, valuta vuota)
-  - [ ] La prova sullo scratch; le pagine `manual/` e le guide del DB
-  - [ ] `vendite.fatture.valuta_id` obbligatoria (D-F16)
-  - [ ] Il verbo «dichiara inviata» (D-F17, §10.4)
-  - [ ] Tid: `/verifica-db`, apply, pgTAP come applicazione, doc rigenerata, commit
+  - [x] La regola di visibilità della fattura in una sede, e «il conto della fattura se il cliente la vede» (C-4)
+        — 2026-12-31, `20261230-28`
+  - [x] Le policy delle fatture e `shop.fn_fattura_pdf`; quelle degli ordini e `shop.fn_ordini_del_cliente` —
+        2026-12-31, `20261230-29`, `-30`: due policy e il risolutore, le figlie non si toccano (§10.5)
+  - [x] I pgTAP che la garanzia più stretta faceva rossi, adeguati, e i casi nuovi «non inviata», «in bozza»,
+        «movimento di una non inviata» — 2026-12-31 (§10.5)
+  - [x] Le tre letture. Elenco e dettaglio rendono un oggetto composto, come `shop.fn_ordine_componi`: un campo
+        in più domani non cambia la firma — 2027-01-01, `20261230-35`
+  - [x] La tabella delle richieste, il verbo del cliente, il terzo lavoro in `shop.fn_invio_lavoro` e nei quattro
+        verbi — 2027-01-01, `20261230-34`, `-36`. Il contatto estratto c'era già (§10.5)
+  - [x] Codici e messaggi, postura, registri, i pgTAP del §7 più i casi di §10.1 (scartata, movimenti, valuta vuota)
+        — 2027-01-01, `20261230-37` e i CSV (§10.5)
+  - [x] La prova sullo scratch; le pagine `manual/` e le guide del DB — 2027-01-01 (§10.5)
+  - [x] `vendite.fatture.valuta_id` obbligatoria (D-F16) — 2026-12-31, `20261230-33`
+  - [x] Il verbo «dichiara inviata» (D-F17, §10.4) — 2026-12-31, `20261230-31`, col suo pgTAP
+  - [x] `/verifica-db` — 2027-01-01 (§10.5, in fondo)
+  - [x] Tid: apply, pgTAP come applicazione, doc rigenerata, commit — 2027-01-01
 - **Passo 3 — Giro BE/FE, uno solo** (§8)
   - [ ] Rotte, terzo lavoro del processo, pagine, cache, «zero righe, non 403», doc del backend, guida d'uso
   - [ ] Lato operatore: il pulsante «Dichiara inviata» su fattura e lotto (§10.4)
@@ -436,6 +517,340 @@ nessuno ne scrive l'esito.
   funzione registra ancora gli esiti».
 - **Test:** dichiarata, la fattura non si recupera, il PDF esce, il cliente la legge; una seconda dichiarazione è
   rifiutata; senza permesso è rifiutata.
+
+### 10.5 Giro DB: diario — aggiornato al 2027-01-01
+
+Si scrive qui ciò che è fatto e ciò che è stato scoperto scrivendo. Chi riparte legge questa sezione per prima.
+
+**Scritto e provato sullo scratch, non applicato.** Niente è committato.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261230-28` (`20_code/script`) | `script.fn_scope_fattura_letta_dal_cliente` (la fattura inviata, col proprietario), `script.fn_scope_ordine_letto_dal_cliente` (lo stato fuori dalla bozza), e `script.fn_resolve_controparte_ba_id` che le chiede |
+| `20261230-29` (`00_schema/vendite`) | le due policy delle testate, `rls_fatture_ba_ownership` e `rls_ordini_cliente_ownership` |
+| `20261230-30` (`20_code/shop`) | `shop.fn_fattura_pdf` e `shop.fn_ordini_del_cliente` chiedono la stessa regola (F-2, F-8) |
+| `20261230-31` (`20_code/vendite`) | `script.fn_check_fattura_dichiarabile_inviata` (i motivi) e il verbo `vendite.fn_dichiara_fatture_inviate` (§10.4) |
+| `20261230-32` (`20_code/dbops`) | `dbops.fn_pgtap_fattura_inviata`: la fixture che numera una fattura e la rende inviata |
+| `20261230-33` (`00_schema/vendite`) | `vendite.fatture.valuta_id` obbligatoria (D-F16) |
+
+Seed, nei CSV: l'azione `dichiara_fatture_inviate` (id 51, area fatturazione, pericolosa), cinque codici
+`E_DICHIARA_INVIATA_*` (classe conflitto di stato) coi messaggi in italiano (id 1835 … 1839).
+
+**Il verbo «dichiara inviata», com'è venuto.**
+
+- Prende un **elenco** di fatture: serve alla fattura singola e al lotto con la stessa chiamata. Tutte o nessuna:
+  una sola fattura rifiutata ferma l'intera dichiarazione.
+- Chiede il permesso `dichiara_fatture_inviate` e il perimetro dell'azienda dell'operatore; la fattura fuori
+  perimetro è «non trovata».
+- I rifiuti, nell'ordine: senza numero, correzione aperta, già inviata o consegnata, scartata, in invio. La
+  **scartata** è un rifiuto a sé (D-F17: non si dichiara risolta una scartata).
+- La traccia sta nel `meta` del tentativo: dichiarata a mano, da chi, quando.
+- I motivi escono anche dal check, per spegnere il pulsante prima del clic. Le chiavi che il FE traduce:
+  `vendite.fatture.dichiara_inviata_reason.` + `fattura_non_trovata`, `fattura_senza_numero`,
+  `fattura_in_correzione`, `fattura_gia_inviata`, `fattura_scartata`, `invio_in_corso`. Vanno nella richiesta del §8.
+
+**Scoperto scrivendo, e corregge il §6.2 e C-3, C-4.**
+
+- Le policy delle figlie **non si toccano**. Arrivano tutte al conto con `script.fn_resolve_controparte_ba_id`, e
+  nessun altro la chiama (catalogo di dbdev, 2026-12-31: sedici policy e lo smistatore delle note
+  `script.fn_scope_note_cliente_perimetro`). La regola sta nel risolutore: cambiano una funzione e due policy, non
+  venti. Una figlia scritta domani nella forma delle linee guida SQL §10.3 la riceve da sé.
+- Il conto vero delle tabelle. Fatture: la testata, dieci figlie dirette (atti, fondi, indirizzi, log, rettifiche,
+  riepiloghi IVA, righe, scadenze, tentativi SDI, note), gli eventi SDI, i movimenti di `pagamenti`, e il padre
+  delle note `vendite.note`. `fatture_fondi_fattura_source` è del conto, non di una fattura: resta com'è. Ordini: la
+  testata, cinque figlie e il padre delle note.
+- La regola dell'ordine riceve lo **stato**, non l'ordine: chi la chiama ha già la riga, e non la rilegge.
+
+**La garanzia che si stringe: i lettori lato DB** (prova sullo scratch, 2026-12-31). Erano tutti pgTAP che
+costruivano una fattura non inviata o un ordine in bozza e la leggevano da cliente. **Adeguati**, e ognuno prova
+ora anche il no:
+
+| pgTAP | Com'era con l'estratto | Com'è ora | Il caso nuovo |
+| --- | --- | --- | --- |
+| `script/test-fn-resolve-controparte-ba-id-v1` | rossi 1 … 5 | 14 su 14 | fattura non inviata e ordine in bozza: nessun conto, nemmeno per le figlie |
+| `rls/test-rls-cliente-perimetro-ordini-v1` | rossi 1, 2, 6, 7 | 10 su 10 | il cliente non legge il suo ordine in bozza né la riga |
+| `rls/test-rls-ordini-satelliti` | rossi 8, 10 | 10 su 10 | gli ordini escono dalla bozza prima della lettura del cliente |
+| `rls/test-rls-fatture-residuo` | rossi 10, 13 | 14 su 14 | il cliente non legge il log della sua fattura non inviata |
+| `rls/test-rls-movimenti-cliente-v1` | si fermava | 9 su 9 | il movimento di una fattura non inviata: l'operatore sì, il cliente no (C-3) |
+| `shop/test-negozio-pdf-e-periodo-v1` | rosso il caso 16 | 26 su 26 | la non inviata è «non trovata» |
+| `rls/test-rls-policies-structure` | verde, ma guardava solo l'inizio dell'espressione | 28 su 28 | i casi 4 e 12 pretendono la regola nuova in AND |
+
+Nuovi: `vendite/test-dichiara-fatture-inviate-v1` (17 su 17) e `dbops/test-fn-pgtap-fattura-inviata-v1` (7 su 7).
+La fixture è nella guida «Come si scrive un test pgTAP». Tre test (`vendite/test-correzione-fattura-v1`,
+`vendite/test-recupero-fatture-domanda-v1`, `documenti/test-stampa-non-spedibile-v1`) numerano e inviano a mano in
+due passi separati, perché quei passi sono ciò che provano: restano come sono.
+
+Verdi senza toccarli: `rls/test-rls-fatture-satelliti-functional`, `rls/test-rls-note-padre`,
+`rls/test-rls-ordini-multipolicy`, `rls/test-rls-fondi-fattura-source-functional`,
+i presìdi `script/test-policy-funzioni-cost-v1`, `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`,
+`script/test-sedi-veste-e-identita-di-sessione-v1`, `dbops/test-definer-senza-public-v1`, `shop/test-negozio-postura-v1`.
+
+⚠️ `shop/test-negozio-carrello-e-conferma-v1` sullo scratch si interrompe **anche senza** l'estratto
+(`trgfn_guard_emittente_scope`): non è di questo giro, va guardato a parte.
+
+Funzioni e viste che con la veste cliente contavano su una fattura non inviata: nessuna trovata oltre alle due
+letture del negozio già corrette.
+
+**I lettori applicativi** (`backend/`, in lettura, 2026-12-31). Il cliente arriva al database solo dalle funzioni
+`shop.fn_*` chiamate da `apps/portale/db/negozio_repository.py`. Alle fatture arriva da una sola,
+`shop.fn_fattura_pdf`: nessun elenco gli dà oggi l'identificativo di una fattura, e il dettaglio dell'ordine non le
+nomina. Che cosa cambia per il BE/FE con questo giro, e va nel §8:
+
+- lo scarico del PDF di una fattura **non inviata** risponde `E_FATTURA_NON_TROVATA` al posto di
+  `E_SHOP_PDF_NON_DISPONIBILE`. I due codici c'erano già tutti e due: nessun codice nuovo da gestire;
+- l'elenco e il dettaglio degli ordini rendono le stesse righe di prima;
+- le rotte dell'operatore non sono toccate: le sue policy non cambiano.
+
+**La valuta obbligatoria: chi scrive la fattura.** Nessun seed. Due funzioni: la madre
+`vendite.fn_get_or_create_fattura_header`, che rifiuta già la chiave senza valuta, e la fixture
+`dbops.fn_pgtap_crea_fattura`. Nessun `INSERT` diretto nel backend. Quattordici `INSERT` dirette in tredici pgTAP
+non la dicevano: ora la chiedono a `vendite.fn_get_valuta_id`. Provati tutti e tredici col vincolo: nessun rosso
+nuovo. Su dbdev nessuna fattura ha la valuta vuota (fatto datato, 2026-12-31); l'`ALTER` non ha una bonifica, e su un
+database che ne avesse si ferma. Preventivi, offerte e contratti hanno un trigger che mette la valuta alla nascita;
+la fattura no, e non lo riceve: la madre la porta sempre, e una fixture che non la dice si corregge
+(linee guida SQL §11.14). La descrizione di `E_SISTEMAZIONE_RIPORTO_NON_POSSIBILE` diceva la valuta facoltativa: corretta nel CSV.
+Il caso «la colonna è obbligatoria» entra nel pgTAP delle letture.
+
+**Già fatto da un altro giro, e cade dal piano:** «il contatto estratto» (§6.5). La regola è in
+`script.fn_contatto_predefinito_con_email` dal `20261230-19`.
+
+#### La seconda metà: letture e mail — 2027-01-01
+
+**Scritto e provato sullo scratch, non applicato.** Niente è committato.
+
+| ChangeSet | Che cosa |
+| --- | --- |
+| `20261230-34` (`00_schema/shop`) | la tabella `shop.fatture_mail_richieste`, con l'indice unico «una sola richiesta da fare per fattura», gli indici delle chiavi esterne e la policy dell'operatore |
+| `20261230-35` (`20_code/shop`) | `shop.fn_stampa_scaricabile` ricreata con `documento_generato_id` in coda; `fn_stato_pagamento`, `fn_fatture_rate`, `fn_fatture_del_cliente`, `fn_check_fattura_mail_richiedibile`, `fn_fattura_mail_stato`, `fn_fattura_componi`; le tre letture `fn_fatture_totali`, `fn_fatture`, `fn_fattura` |
+| `20261230-36` (`20_code/shop`) | il verbo `shop.fn_fattura_chiedi_mail`; `shop.fn_invio_lavoro` ricreata col tipo `FATTURA` e tre colonne in coda; `fn_invio_blocca`, `_bozza`, `_partito`, `_fallito` col ramo `FATTURA` |
+| `20261230-37` (`90_end`) | la postura: tabella in sola lettura per l'applicazione, sette funzioni interne riservate, i runner delle automazioni sullo schema `shop` |
+| `20261230-38` (`20_code/config`) | `config.fn_email_bozza_da_documento`: la bozza preparata dal processo prende il destinatario con la regola del lavoro (D-F21) |
+
+Fuori dai changeSet nuovi:
+
+- la postura nelle altre due sedi: `90_end/ci_apply/20260205-41` e `scripts/sql/provision_zeroerp.sql`;
+- seed nei CSV: tre codici `E_PORTALE_MAIL_*` (conflitto di stato) coi messaggi (id 1840 … 1842); il modello di mail
+  `PORTALE_FATTURA_RICHIESTA` (id 15); il bersaglio del processo 51 sulla tabella nuova (id 59); due righe in
+  `fk_index_policy`, una in `automation_lock_columns` (`fattura_id`), una in `automazione_attivo_eccezioni`
+  (`identita_digitale_id`: la riga resta anche se la veste si spegne).
+
+**I pgTAP** (scratch, 2027-01-01, lotto `-28` … `-37` più il seed simulato):
+
+| pgTAP | Esito | Che cosa prova |
+| --- | --- | --- |
+| `shop/test-area-clienti-fatture-v1` (nuovo) | 27 su 27 | totali per valuta, filtri, periodo, pagine, stato del pagamento, scaduto, rate, pagamenti e altri regolamenti, nota di credito, fattura senza rate, non inviata, di un altro, valuta obbligatoria |
+| `shop/test-area-clienti-fattura-mail-v1` (nuovo) | 27 su 28 | i rifiuti, la richiesta, il lavoro, la bozza, il tentativo fallito, la partenza, l'esito della posta, la nuova richiesta, la stampa che non esce più |
+| `shop/test-negozio-postura-v1` | 50 su 50 | dieci casi nuovi: la tabella e le funzioni interne |
+| `shop/test-negozio-pdf-e-periodo-v1` | 26 su 26 | `fn_stampa_scaricabile` ricreata non cambia lo scarico |
+| `shop/test-negozio-invio-mail-v1` | 21 verdi, poi si ferma | si ferma **uguale senza l'estratto**, nella conferma del carrello (`trgfn_guard_emittente_scope`, come `test-negozio-carrello-e-conferma-v1`): i 21 casi prima girano sul lavoro nuovo |
+
+⚠️ **Il caso 10 del test della mail è rosso sullo scratch per costruzione**: prova che il cliente non legge la
+tabella, e la prova gira da proprietario, che la RLS non ferma. Va guardato **come applicazione**, dove deve essere
+verde. Se lì è rosso, è la policy.
+
+Presìdi trasversali, tutti verdi sul lotto: `dbops/test-fk-index-policy-decisione-v1`,
+`test-storico-scope-policy-v1`, `test-stati-check-scrittori-v1`, `test-definer-senza-public-v1`,
+`test-lock-columns-convergenza`, `test-processi-registro`, `test-bersaglio-guard-attivo-v1`,
+`test-vw-bersagli-non-dichiarati`, `test-automazione-attivo-eccezioni-v1`, `-inclusioni-v1`,
+`test-vw-codici-errore-motivo-nominato`, `-valore-atteso`, `script/test-catalogo-messaggi-errore-completo`,
+`rls/test-rls-policies-structure`, `rls/test-rls-write-policies-structure`. Cancelli verdi sui quattro changeSet e
+sui pgTAP: forme, COMMENT al presente, letterali, testo di catalogo, preambolo.
+
+**Scoperto scrivendo.**
+
+- **«Scaduto» non era scritto da nessuna parte nel database.** La prima sede è `shop.fn_fatture_rate`: una rata con
+  un residuo e la scadenza prima della data operativa. Il giorno della scadenza non è scaduta.
+- **Lo scaduto di una fattura non supera il suo residuo.** Una nota di credito compensata sulla fattura, senza una
+  rata, abbassa il residuo ma non le rate: senza il tetto lo scaduto direbbe più del dovuto.
+- **La regola «cassa» ha una seconda sede.** `shop.fn_fattura_componi` divide i movimenti in pagamenti e altri
+  regolamenti guardando il centro, come `pagamenti.fn_get_importi_fatture`. Il caso 20 del pgTAP lega le due: la
+  somma dei pagamenti è l'incassato della base. È dichiarata nella guida dei pagamenti.
+- **`shop.fn_stampa_scaricabile` rende anche l'identificativo della stampa.** Serviva al lavoro: la mail allega
+  esattamente ciò che il cliente scaricherebbe, con la stessa regola, senza scriverla due volte.
+- **La richiesta spedita non ha uno stato suo**, come il carrello: resta `IN_INVIO`, e «inviata» lo dice la posta.
+  `shop.fn_stato_invio` fa già questa unione.
+- La nota di credito di fixture nasce con un `INSERT`: la natura del documento è una colonna che non si cambia.
+
+**D-F21, decisa e fatta il 2027-01-01: la bozza scrive a chi il lavoro ha detto.** Il lavoro dà al processo il
+destinatario con `script.fn_contatto_predefinito_con_email` (il primo predefinito con una mail). La bozza da
+documento lo sceglieva invece con la regola dell'operatore, dove un predefinito senza mail vince e lascia il campo
+vuoto: per un cliente col predefinito del ruolo senza mail e quello del soggetto con la mail, il pulsante era
+acceso, il lavoro aveva l'indirizzo, e la bozza nasceva senza destinatario. Valeva anche per la conferma d'ordine.
+
+- La correzione sta nel verbo, `20261230-38`: quando a scrivere la bozza è **il processo** il destinatario viene
+  dalla stessa funzione del lavoro. La bozza di una persona non cambia.
+- A decidere è chi scrive, non l'ambito: il BE oggi passa ancora `OPERATORE` per la conferma (il passaggio ad
+  `AZIENDA` è la riga 8-undecies del brief del negozio), e legata all'ambito la correzione avrebbe aspettato lui.
+- Nessun parametro nuovo, nessuna funzione nuova: **il BE non cambia niente**, e la conferma d'ordine è corretta
+  dallo stesso changeSet.
+- Provato sul controesempio: i casi 27 e 28 di `shop/test-area-clienti-fattura-mail-v1`. Senza il `-38` il 27 è
+  rosso (la bozza del processo nasce senza destinatario); col `-38` è verde, e il 28 prova che sulla stessa stampa
+  la bozza di un operatore, con lo stesso ambito, resta col campo vuoto.
+- Verdi o uguali a prima col `-38`: `config/test-email-verbi-bozza-v1`, `test-email-bozza-ambito-v1`,
+  `test-email-esito-v1`, `shop/test-negozio-email-azienda-v1`, `documenti/test-stampa-non-spedibile-v1`,
+  `script/test-rubinetto-primo-motivo-v1`. ⚠️ Quattro di questi hanno sullo scratch uno o due rossi **anche senza**
+  il lotto (`test-email-verbi-bozza-v1` 2, `test-email-bozza-ambito-v1` 2, `test-negozio-email-azienda-v1` 1,
+  `test-rubinetto-primo-motivo-v1` 1): non sono di questo giro, e vanno guardati come applicazione (D-F22).
+- Guide: mail, contatti, la pagina `manual/` del verbo.
+
+**Da decidere, Tid. Non ferma l'apply.**
+
+| # | Che cosa | Proposta |
+| --- | --- | --- |
+| D-F22 | `shop/test-negozio-carrello-e-conferma-v1` e `shop/test-negozio-invio-mail-v1` sullo scratch si fermano nella conferma del carrello, anche senza questo giro; quattro test delle mail hanno rossi già prima del lotto (sopra) | Guardarli come applicazione dopo l'apply: se sono verdi lì, è lo scratch |
+
+**`/verifica-db` — 2027-01-01.** Revisione in una sessione nuova, sul lavoro non committato. Niente di classe A o B.
+
+- Corretto: l'`id` del `20261230-38` era il solo numero (ora `20261230-38-update-fn-email-bozza-da-documento-destinatario-processo`,
+  come i fratelli) e l'intestazione non portava il brief; il ramo `ALTRO` di `shop.fn_fattura_componi` (movimento
+  senza centro di riscossione, che il modello ammette) non aveva un caso costruito: ora è nel caso 21 di
+  `shop/test-area-clienti-fatture-v1`; il `20261230-30`, col corpo preso dal vivo, aveva perso i `%TYPE` nelle firme
+  di `shop.fn_fattura_pdf` e `shop.fn_ordini_del_cliente`, nel change e nel rollback (lo dice
+  `guardrail_forme_changeset.py`, che va lanciato a mano: il pre-commit non lo porta); l'intestazione di `shop/test-area-clienti-fattura-mail-v1` diceva plan 26 (sono
+  28); tre guide ferme a «due mail» o senza il terzo tipo di regolamento (gestione-mail, processi-automatici,
+  negozio §6.5); sei righe mancanti nella tabella «Guide verificate».
+- Provato: i rollback di `-28`, `-29`, `-30`, `-33`, `-35`, `-36`, `-38` riportano i quattordici oggetti al vivo (corpo,
+  proprietà, commento, privilegi); il lotto intero sullo scratch con i 24 pgTAP del diario, più i due della valuta
+  predefinita, verdi col `NOT NULL`. Unico rosso nuovo da owner: il caso 10 del test della mail, che chiede la RLS e
+  va letto come applicazione.
+- Non modificato nessun changeSet applicato o pushato; nessun numero doppio.
+
+**Applicato il 2027-01-01.** Tid ha lanciato migrate e ci_apply, i pgTAP come applicazione (tutti verdi) e ha
+rigenerato la doc; il giro è committato.
+
+**Rosso come applicazione, corretto il 2027-01-01.** `vendite/test-dichiara-fatture-inviate-v1` scriveva a mano la riga
+di `vendite.correzioni_fatture` per il caso 15, e l'applicazione non ha `INSERT` su quella tabella (da owner, sullo
+scratch, passava). Ora la correzione la apre il suo verbo, `vendite.fn_apri_correzione_fattura`, su una fattura che
+un lotto ha portato a definitiva e che ha l'ultimo numero del registro. 17 su 17 come applicazione.
+
+**Resta da fare:** il giro BE/FE (§8).
+
+### 10.6 Il contratto delle letture e della mail — confermato da Tid il 2027-01-01
+
+È il §6.4 scritto per intero. Tid ha confermato le sei scelte in fondo (S-1 … S-6) il 2027-01-01, e il database è
+scritto così (§10.5). Ciò che scrivendo è venuto diverso o in più è nel riquadro qui sotto: **dove il riquadro e le
+tabelle non coincidono, vale il riquadro.**
+
+**Com'è venuto, rispetto a quanto scritto sotto.**
+
+- `shop.fn_fattura_chiedi_mail` rende un oggetto: `fattura_id` e i quattro campi `mail_*` della riga, già
+  aggiornati. La pagina aggiorna la riga senza rileggere l'elenco.
+- I quattro campi `mail_*`: `mail_richiedibile` (vero o falso), `mail_motivo_key` (vuota se si può chiedere),
+  `mail_stato`, `mail_data` (quando è stata fatta l'ultima richiesta; vuota se nessuna).
+- Lo stato di una **rata** può essere anche `A_CREDITO`, come quello della fattura.
+- `rate[].pagato` è quanto della rata è **regolato**, in qualsiasi modo: denaro, fondo, compensazione.
+- `altri_regolamenti[].tipo` può valere anche `ALTRO`: un movimento senza un centro di riscossione.
+- Nei totali una valuta compare se ha qualcosa **da pagare o un credito**; `valute` è vuoto solo senza l'uno e
+  l'altro.
+- Il dettaglio porta le stesse chiavi dell'elenco più quelle sue. L'elenco è ordinato per data, poi numero, dalla
+  più recente.
+- Nel lavoro `documento_generato_id` è **vuoto** se la stampa non può più uscire: il processo segna il tentativo
+  fallito, non ne produce una.
+- Il verbo non chiede il negozio aperto, come le letture.
+
+**Le funzioni che l'applicazione chiama.** Tutte nello schema `shop` (P-1), col proprietario, per la sola veste
+CLIENTE della sessione. Senza una veste cliente le letture rendono zero righe; il verbo rifiuta.
+
+| Funzione | Che cosa rende |
+| --- | --- |
+| `shop.fn_fatture_totali()` | un oggetto: `alla_data` e `valute`, una voce per valuta |
+| `shop.fn_fatture(p_limite, p_salta, p_filtro, p_dal, p_al)` | un oggetto: `totale_righe` e `righe`, una pagina dalla più recente |
+| `shop.fn_fattura(p_fattura_id)` | un oggetto: la fattura col dettaglio |
+| `shop.fn_fattura_chiedi_mail(p_fattura_id)` | il verbo del cliente: rende lo stato della richiesta |
+| `shop.fn_fattura_pdf(p_fattura_id)` | c'è già, non cambia firma |
+
+Sotto, non chiamabili dall'applicazione: `shop.fn_fatture_del_cliente` (le fatture che la veste legge, coi saldi
+dalla base unica; chiede `script.fn_scope_fattura_letta_dal_cliente`) e `shop.fn_fattura_componi` (l'oggetto di una
+fattura). Elenco e dettaglio passano dalla stessa composizione: un campo in più domani non cambia una firma.
+
+**I totali**, `shop.fn_fatture_totali()`:
+
+| Campo | Che cos'è |
+| --- | --- |
+| `alla_data` | la data operativa a cui valgono i numeri (D-F6) |
+| `valute[].valuta_codice`, `valuta_simbolo` | la valuta |
+| `valute[].da_pagare` | la somma dei residui da pagare. Un credito non la scala (D-F9) |
+| `valute[].scaduto` | la parte di `da_pagare` con la scadenza passata |
+| `valute[].a_credito` | la somma dei residui a credito, in positivo. Zero se non ce n'è |
+
+Nessuna fattura da pagare: `valute` è vuoto, ed è lo schermo «Niente da pagare».
+
+**L'elenco**, una riga per fattura:
+
+| Campo | Che cos'è |
+| --- | --- |
+| `fattura_id`, `numero`, `data` | il numero già composto con la serie |
+| `natura`, `natura_descrizione` | `FATTURA`, `NOTA_CREDITO`, `NOTA_DEBITO` |
+| `cliente_id`, `utility_descrizione`, `fornitura_indirizzo` | la fornitura, come negli ordini |
+| `valuta_codice`, `valuta_simbolo` | |
+| `totale` | il totale da pagare del documento. Negativo per una nota di credito |
+| `residuo` | ciò che resta. Negativo: a credito |
+| `scaduto` | la parte del residuo con la scadenza passata |
+| `scadenza` | la prossima rata non pagata; se tutto è pagato, l'ultima. Vuota senza rate |
+| `stato_pagamento` | `DA_PAGARE`, `SCADUTA`, `PAGATA`, `A_CREDITO`: lo decide il database |
+| `modalita_pagamento` | la descrizione del catalogo. Vuota se la fattura non la porta: la riga non si mostra |
+| `pdf_disponibile`, `pdf_motivo_key` | come nel dettaglio dell'ordine: `shop.documenti.pdf_reason.non_disponibile` |
+| `mail_richiedibile`, `mail_motivo_key` | si può chiedere adesso, e se no perché |
+| `mail_stato`, `mail_data` | l'ultima richiesta: `NESSUNA`, `IN_CORSO`, `INVIATA`, `FALLITA`, e quando |
+
+I filtri dell'elenco: `p_filtro` vale `TUTTE` (anche se manca), `DA_PAGARE` (residuo da pagare), `SCADUTE` (scaduto
+maggiore di zero); un altro valore è `E_PARAMETRO_INVALIDO`. `p_dal` e `p_al` sulla data della fattura, estremi
+compresi. `totale_righe` segue i filtri. Pagina: 50 righe se non detto, 200 al massimo, come gli ordini.
+
+**Il dettaglio** aggiunge alla riga dell'elenco:
+
+| Campo | Che cos'è |
+| --- | --- |
+| `imponibile`, `imposta`, `totale_documento` | i totali della fattura |
+| `riepilogo_iva[]` | `aliquota`, `natura` (se esente), `imponibile`, `imposta` |
+| `rate[]` | `numero_rata`, `rate_totali`, `data_scadenza`, `importo`, `pagato`, `residuo`, `stato` (`DA_PAGARE`, `SCADUTA`, `PAGATA`) |
+| `pagamenti[]` | il denaro arrivato: `data`, `importo`, `numero_rata` (può mancare) |
+| `altri_regolamenti[]` | ciò che ha chiuso un importo senza denaro: `data`, `importo`, `numero_rata`, `tipo` (`FONDO`, `COMPENSAZIONE`) |
+
+«In lavorazione» non esce da nessuna parte. La fattura di un altro, quella non inviata e quella che non esiste
+rispondono `E_FATTURA_NON_TROVATA`.
+
+**La mail su richiesta.**
+
+- **La tabella:** `shop.fatture_mail_richieste`, una riga per richiesta: fattura, chi l'ha chiesta e quando, e le
+  colonne d'invio con gli stessi nomi e stati del carrello (`stato` `DA_FARE`, `IN_INVIO`, `FALLITA`; `email_id`,
+  `tentativi`, `ultimo_errore`). La legge l'operatore della sua azienda; il cliente passa dalle funzioni.
+- **Il verbo** `shop.fn_fattura_chiedi_mail` rifiuta, nell'ordine:
+
+  | Codice | Quando | Chiave del motivo, per spegnere il pulsante |
+  | --- | --- | --- |
+  | `E_FATTURA_NON_TROVATA` | la fattura non è fra quelle che il cliente legge | — |
+  | `E_PORTALE_MAIL_SENZA_PDF` | non c'è una stampa che può uscire | `portale.fatture.mail_reason.senza_pdf` |
+  | `E_PORTALE_MAIL_SENZA_CONTATTO` | nessun contatto predefinito con una mail | `portale.fatture.mail_reason.senza_contatto` |
+  | `E_PORTALE_MAIL_GIA_RICHIESTA` | una richiesta è ancora in corso | `portale.fatture.mail_reason.gia_richiesta` |
+
+  Le tre chiavi sono quelle che elenco e dettaglio mettono in `mail_motivo_key`. I codici sono nuovi, classe
+  «conflitto di stato», coi messaggi in italiano.
+- **Il processo:** il terzo tipo di lavoro, `FATTURA`, accanto a `CONFERMA` e `AVVISO`. `shop.fn_invio_lavoro` lo
+  rende con tre campi in più: `fattura_id`, `fattura_numero`, `documento_generato_id` (la stampa che il cliente
+  scaricherebbe: il processo **non** ne produce una). I quattro verbi (`fn_invio_bozza`, `_partito`, `_fallito`,
+  `_blocca`) prendono già il tipo: accettano `FATTURA` senza cambiare firma.
+- **La bozza** (C-8, verificato): nasce da `config.fn_email_bozza_da_documento`, come quella della conferma
+  d'ordine. Il BE segue la strada di `_bozza_conferma`, senza il passo che produce la stampa. Serve un modello di
+  mail nuovo nel seed, `PORTALE_FATTURA_RICHIESTA`, con le variabili `fattura_numero`, `fattura_data`, `azienda`.
+- **Che cosa legge il cliente:** `mail_stato` e `mail_data`, mai l'indirizzo (D-F12).
+
+**Le scelte fatte scrivendo.**
+
+| # | Scelta | Proposta |
+| --- | --- | --- |
+| S-1 | Le letture rendono un oggetto (`jsonb`) o una tabella come `shop.fn_ordini`? | **Un oggetto**, anche l'elenco: è ciò che dice il piano («un campo in più domani non cambia la firma»). L'elenco degli ordini resta com'è |
+| S-2 | `totale` è il totale da pagare o il totale del documento? | **Il totale da pagare** nell'elenco, perché è quello da cui la base dei saldi toglie i pagamenti: `totale` e `residuo` si leggono insieme. Il totale del documento sta nel dettaglio, con imponibile e imposta |
+| S-3 | In testa esce anche «a tuo credito»? | **Sì, come terzo numero che lo schermo può non mostrare.** D-F9 lo lasciava aperto; darlo ora evita un giro di ritorno |
+| S-4 | Fondi e compensazioni nel dettaglio | **Un elenco a parte**, `altri_regolamenti`: il cliente vede perché una rata è chiusa senza leggere «pagamento ricevuto» |
+| S-5 | Prefisso dei codici e delle chiavi nuove: `SHOP` o `PORTALE`? | **`PORTALE`**: la pagina serve anche a chi non ha il negozio. I codici del negozio restano `E_SHOP_*` |
+| S-6 | Dopo una richiesta fallita il cliente può riprovare subito? | **Sì**: «in corso» sono solo `DA_FARE` e `IN_INVIO`. È D-F12: riprova il cliente, l'operatore non ha un gesto |
+
+**Dalla corsa dei pgTAP del 2027-01-01** (deciso da Tid lo stesso giorno, scritto in
+[brief-negozio-area-clienti](brief-negozio-area-clienti.md) §22): la richiesta di mail ha il suo tipo di legame della fattura
+(`RICHIESTA_MAIL`, un pezzo che la segue) col ramo in `vendite.fn_fatture_legami` (`20261230-40`); l'uso di
+`E_FATTURA_NON_TROVATA` in `shop.fn_fattura_chiedi_mail` per la fattura senza id è legittimo, e la baseline del rubinetto
+degli accumulatori lo registra.
 
 ---
 {% include-markdown "signature-core.md" %}

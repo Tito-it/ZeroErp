@@ -42,7 +42,8 @@
 --   14) una bozza: E_ORD_NOT_FOUND
 --   15) un operatore: E_ORD_NOT_FOUND
 --   Il PDF della fattura
---   16) una fattura emessa e stampata, non ancora inviata allo SDI: E_SHOP_PDF_NON_DISPONIBILE
+--   16) una fattura emessa e stampata, non ancora inviata allo SDI: per il
+--       cliente non c'e' ancora, E_FATTURA_NON_TROVATA
 --   17) inviata allo SDI: il file della sua stampa
 --   25) una stampa piu' recente di un altro tipo non esce al posto di quella della fattura
 --   Da dove e' nato l'ordine (R-15; nel file sta dopo l'1)
@@ -301,26 +302,12 @@ DO $fx$ BEGIN PERFORM pg_temp.stampa('F_A', 'FATTURA', 'F_EMESSA', 'FATTURA_VEND
 SELECT pg_temp.cliente();
 
 SELECT is(pg_temp.codice(format('SELECT * FROM shop.fn_fattura_pdf(%s)', pg_temp.doc('F_EMESSA'))),
-          'E_SHOP_PDF_NON_DISPONIBILE',
-          '16) una fattura emessa e stampata, non ancora inviata allo SDI: E_SHOP_PDF_NON_DISPONIBILE');
+          'E_FATTURA_NON_TROVATA',
+          '16) una fattura emessa e stampata, non ancora inviata allo SDI: per il cliente non c''e'' ancora, E_FATTURA_NON_TROVATA');
 
--- L'invio allo SDI vuole una fattura numerata: il numero dal motore, poi anno e
--- numero sulla fattura.
+-- La fattura parte: prende il numero e un tentativo di invio riuscito.
 SELECT pg_temp.operatore();
-DO $fx$
-DECLARE
-    v_numero vendite.fatture.numero%TYPE;
-BEGIN
-    SELECT vendite.fn_get_next_progressivo(f.registro_id, f.data, NULL, '', NULL, 'FATTURA')
-      INTO v_numero
-      FROM vendite.fatture f
-     WHERE f.id = pg_temp.doc('F_EMESSA');
-    UPDATE vendite.fatture f
-       SET anno = EXTRACT(YEAR FROM f.data)::smallint, numero = v_numero
-     WHERE f.id = pg_temp.doc('F_EMESSA');
-END $fx$;
-INSERT INTO vendite.fatture_sdi (fattura_id, tentativo_num, stato_sdi_id)
-SELECT pg_temp.doc('F_EMESSA'), 1, s.id FROM config.stati_sdi s WHERE s.codice_interno = 'INVIATA';
+DO $fx$ BEGIN PERFORM dbops.fn_pgtap_fattura_inviata(pg_temp.doc('F_EMESSA')); END $fx$;
 SELECT pg_temp.cliente();
 
 SELECT is(pg_temp.pdf_fattura('F_EMESSA'), pg_temp.atteso('F_A'),

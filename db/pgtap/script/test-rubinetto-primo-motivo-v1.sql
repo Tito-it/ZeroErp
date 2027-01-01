@@ -209,7 +209,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    103,
+    112,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -530,7 +530,15 @@ SELECT is(
     --   anagrafiche.fn_imposta_immagine_soggetto e fn_togli_immagine_soggetto (20261227-72,
     --   brief-db-be-fe-immagine-del-soggetto) sollevano il primo motivo di
     --   anagrafiche.fn_check_immagine_soggetto_modificabile.
-    'le centotre funzioni bonificate chiamano l''helper');
+    -- ⭐ 2027-01-01: da 103 a 112. Nove siti NUOVI nati sull'helper, e il numero era
+    --   rimasto a 103: rosso nella corsa del 2027-01-01. Sette col negozio dell'area
+    --   clienti (brief-negozio-area-clienti): shop.fn_richiesta_prezzo_rispondi,
+    --   shop.fn_richiesta_prezzo_rifiuta e shop.fn_vendibile_scrivi (20261229-29),
+    --   vendite.fn_ordine_conferma_vendita e vendite.fn_ddt_conferma_vendita (-30),
+    --   shop.fn_conferma_mail_riparti e shop.fn_avviso_prezzo_riparti (-32). Due con le
+    --   fatture dell'area clienti (brief-area-clienti-fatture-e-saldi):
+    --   vendite.fn_dichiara_fatture_inviate (20261230-31) e shop.fn_fattura_chiedi_mail (-36).
+    'le centododici funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. Il testimone pgtap_codice_letterale
 --    (in testa al file) solleva un codice LETTERALE e dal primo motivo legge solo un valore per la

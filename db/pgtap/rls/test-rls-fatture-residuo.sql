@@ -9,7 +9,7 @@
 --   Slice 20260909-69..71, brief brief-db-perimetro-emittente-righe-documento.md
 --   Passo 7: le sette figlie che il §2 del brief dava per protette e non lo erano.
 --
--- Elenco test (plan 13):
+-- Elenco test (plan 14):
 --   1) struttura: le sette tabelle portano ENTRAMBE le vesti = 14 policy
 --   2) struttura: e la RLS ACCESA su tutte e sette
 --   3) l'operatore A vede il LOG della propria fattura
@@ -26,6 +26,9 @@
 --  13) ⭐ il CLIENTE legge dalla partizione note_fatture solo le note che si
 --        stampano: l'annotazione interna (in_stampa = false) resta all'operatore
 --        (rls_note_fatture_ba_ownership, dal 2026-12-08)
+--  14) ⛔ il CLIENTE non legge il log della propria fattura NON ANCORA INVIATA:
+--        il conto e' il suo, ma la fattura per lui non c'e' ancora
+--        (script.fn_scope_fattura_letta_dal_cliente)
 --
 -- ────────────────────────────────────────────────────────────────
 -- ⭐ PERCHE' QUESTO FILE ESERCITA DUE VESTI, unico del brief.
@@ -69,7 +72,7 @@ BEGIN;
 
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(13);
+SELECT plan(14);
 
 -- ============================================================
 -- I due mondi
@@ -104,11 +107,13 @@ SELECT c.lato, r.id AS registro_id
 CREATE TEMP TABLE _fatture AS
 WITH f AS (
     INSERT INTO vendite.fatture
-        (registro_id, emittente_soggetto_ruolo_id, billing_account_id)
-    SELECT r.registro_id, c.emittente_sr_id, c.billing_account_id
+        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, valuta_id)
+    SELECT r.registro_id, c.emittente_sr_id, c.billing_account_id,
+           vendite.fn_get_valuta_id(c.billing_account_id, c.emittente_sr_id)
       FROM _clienti c JOIN _registri r ON r.lato = c.lato
     UNION ALL
-    SELECT r.registro_id, c.emittente_sr_id, c.billing_account_id
+    SELECT r.registro_id, c.emittente_sr_id, c.billing_account_id,
+           vendite.fn_get_valuta_id(c.billing_account_id, c.emittente_sr_id)
       FROM _clienti c JOIN _registri r ON r.lato = c.lato
     RETURNING id, emittente_soggetto_ruolo_id, billing_account_id
 )
@@ -165,10 +170,10 @@ SELECT f.fattura_id,
 
 CREATE TEMP TABLE _sdi AS
 WITH s AS (
-    -- ⚠️ DA_INVIARE, non «il primo stato per id»: le fatture della fixture non
-    --   hanno numero, e un tentativo in ogni altro stato chiede una fattura
-    --   numerata (vendite.trgfn_fatture_sdi_guard_fattura_numerata). Lo stato
-    --   non e' cio' che questo file prova.
+    -- ⚠️ DA_INVIARE: le fatture della fixture nascono senza numero, e un
+    --   tentativo in ogni altro stato chiede una fattura numerata
+    --   (vendite.trgfn_fatture_sdi_guard_fattura_numerata). Parte piu' sotto,
+    --   con dbops.fn_pgtap_fattura_inviata.
     INSERT INTO vendite.fatture_sdi (fattura_id, stato_sdi_id)
     SELECT f.fattura_id, (SELECT st.id FROM config.stati_sdi st WHERE st.codice_interno = 'DA_INVIARE')
       FROM _fatture f WHERE f.nr = 1
@@ -212,6 +217,19 @@ SELECT is(
 -- ============================================================
 -- Il perimetro, esercitato
 -- ============================================================
+-- ⭐ IL CLIENTE LEGGE LA FATTURA INVIATA (script.fn_scope_fattura_letta_dal_cliente):
+--   la prima fattura di ogni lato prende il numero e parte, e con lei i suoi
+--   satelliti diventano leggibili dal cliente. La seconda di A resta non
+--   inviata, con un log suo: e' il test 14.
+DO $inviate$
+BEGIN
+    PERFORM dbops.fn_pgtap_fattura_inviata(f.fattura_id) FROM _fatture f WHERE f.nr = 1;
+END
+$inviate$;
+
+INSERT INTO vendite.fatture_log (fattura_id, messaggio)
+SELECT f.fattura_id, 'log pgTAP RLS, fattura non inviata' FROM _fatture f WHERE f.nr = 2 AND f.lato = 'A';
+
 ALTER TABLE vendite.fatture             FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.fatture_log         FORCE ROW LEVEL SECURITY;
 ALTER TABLE vendite.note_fatture        FORCE ROW LEVEL SECURITY;
@@ -278,6 +296,9 @@ BEGIN
     PERFORM set_config('pgtap.portale_proprio', v_n::text, true);
     SELECT count(*) INTO v_n FROM vendite.fatture_log l WHERE l.fattura_id = v_b.fattura_id;
     PERFORM set_config('pgtap.portale_altrui', v_n::text, true);
+    SELECT count(*) INTO v_n FROM vendite.fatture_log l
+     WHERE l.fattura_id = (SELECT f.fattura_id FROM _fatture f WHERE f.nr = 2 AND f.lato = 'A');
+    PERFORM set_config('pgtap.portale_non_inviata', v_n::text, true);
 
     -- Le note della fattura di A con gli occhi del cliente: solo quella da stampare.
     PERFORM set_config('pgtap.portale_note',
@@ -332,6 +353,9 @@ SELECT is(current_setting('pgtap.rett_orfane', true), '0',
 
 SELECT is(current_setting('pgtap.portale_note', true), 'Nota pgTAP RLS',
           '13. il CLIENTE legge dalla partizione solo la nota da stampare della sua fattura, non l''annotazione interna');
+
+SELECT is(current_setting('pgtap.portale_non_inviata', true), '0',
+          '14. il CLIENTE non legge il log della propria fattura non ancora inviata');
 
 SELECT * FROM finish();
 

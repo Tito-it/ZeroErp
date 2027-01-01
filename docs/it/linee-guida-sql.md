@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -1998,6 +1998,14 @@ Il conto lo dà `script.fn_resolve_controparte_ba_id('<modo>', chiave)` (modi
 risolutore dell'emittente; se la riga lo porta già (il conto, il cliente, l'ordine), si
 passa la colonna. Il canale da cui è nata la riga non conta: un ordine dello shop è del
 conto come un ordine del portale.
+
+Il risolutore rende il conto **solo del documento che il cliente legge**: la fattura
+inviata (`script.fn_scope_fattura_letta_dal_cliente`), l'ordine uscito dalla bozza
+(`script.fn_scope_ordine_letto_dal_cliente`). Per gli altri rende `NULL`, e la riga non
+passa. Una tabella figlia scritta in questa forma riceve la regola da sé. La **testata**,
+che il conto lo porta in colonna, la chiede in `AND` nella sua policy: una policy del
+cliente su una testata che passa la sola colonna del conto mostra anche ciò che il
+cliente non deve ancora leggere.
 
 Per la veste **`FORNITORE_PORTALE`** il perimetro è il soggetto dell'identità, e per riga
 il soggetto della riga, che le tabelle del fornitore portano in colonna (qui il DDT

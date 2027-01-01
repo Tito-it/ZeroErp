@@ -1,0 +1,274 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# AREA CLIENTI: QUALI FATTURE E QUALI ORDINI LEGGE IL CLIENTE
+#   Brief: brief-area-clienti-fatture-e-saldi §6.2, §10 (D-F7, D-F11, D-F14,
+#   D-F15).
+#
+#   script.fn_scope_fattura_letta_dal_cliente   la fattura inviata
+#   script.fn_scope_ordine_letto_dal_cliente    l'ordine fuori dalla bozza
+#   script.fn_resolve_controparte_ba_id         chiede le due regole
+#
+# ── LA REGOLA IN UNA SEDE ────────────────────────────────────────
+#   Fin qui la veste CLIENTE leggeva ogni fattura e ogni ordine dei suoi
+#   conti, in qualunque stato: la bozza la toglievano le sole letture del
+#   negozio, ognuna col suo confronto. Ora la regola sta in due funzioni, e
+#   la chiedono le policy e le letture.
+#
+# ── PERCHE' NEL RISOLUTORE ───────────────────────────────────────
+#   Le policy delle tabelle figlie arrivano al conto con
+#   script.fn_resolve_controparte_ba_id, e nessun altro la chiama (censito sul
+#   catalogo di dbdev, 2026-12-31: sedici policy e lo smistatore
+#   script.fn_scope_note_cliente_perimetro). Con la regola li' dentro nessuna
+#   policy figlia cambia, e una figlia di domani scritta nella forma di
+#   linee-guida-sql §10.3 la riceve senza saperlo.
+#   Le due testate portano il conto in colonna: la regola la chiedono le loro
+#   policy, in 20261230-29.
+#
+# ── LA FATTURA: DEFINER ──────────────────────────────────────────
+#   «Inviata» si legge dai tentativi (vendite.fatture_sdi), che hanno la loro
+#   policy del cliente e risalgono alla fattura. Chiamata dalla policy della
+#   fattura, la regola li legge da proprietario.
+#
+# ⚠️ E' una garanzia che si STRINGE: il cliente smette di leggere le fatture
+#   non inviate e gli ordini in bozza, da ogni tabella. I lettori sono censiti
+#   nel brief, §10.5.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/script/20261230-28-create-fn-scope-documento-letto-dal-cliente-mctit.yaml
+
+  - changeSet:
+      id: 20261230-28-create-fn-scope-documento-letto-dal-cliente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Area clienti: la regola «quali fatture e quali ordini legge il cliente» in due funzioni, chieste dal risolutore del conto delle tabelle figlie. Brief: brief-area-clienti-fatture-e-saldi §6.2, §10.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. La fattura che il cliente legge
+              -- ------------------------------------------------------------
+              CREATE FUNCTION script.fn_scope_fattura_letta_dal_cliente(p_fattura_id vendite.fatture.id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              SECURITY DEFINER
+              COST 5000
+              SET search_path = pg_catalog, pg_temp
+              AS $fn$
+                  -- Scopo: la fattura e' fra quelle che la veste CLIENTE legge?
+                  --   Si': quando e' inviata, cioe' quando il suo ultimo tentativo
+                  --   di invio e' inviato o consegnato. E' la regola con cui esce il
+                  --   suo PDF, e non si riscrive: vendite.fn_fattura_inviata_sdi.
+                  --   Fattura nulla o inesistente: false.
+                  SELECT vendite.fn_fattura_inviata_sdi(p_fattura_id)
+              $fn$;
+
+              COMMENT ON FUNCTION script.fn_scope_fattura_letta_dal_cliente(vendite.fatture.id%TYPE) IS
+                  'La fattura e'' fra quelle che la veste CLIENTE legge? Si'' quando e'' inviata: il suo ultimo tentativo di invio (vendite.fatture_sdi) e'' inviato o consegnato, la regola di vendite.fn_fattura_inviata_sdi, la stessa con cui esce il suo PDF. Fino ad allora il numero si puo'' liberare e la fattura puo'' cambiare: il cliente non la trova, ne'' lei ne'' le sue righe, rate, incassi e note. Una fattura scartata dopo l''invio non e'' inviata: esce dall''elenco e torna quando e'' rispedita. Non guarda di chi e'' la fattura: il conto lo giudica chi chiama, con script.fn_scope_ba_perimetro. Sede unica della regola: la chiedono la policy rls_fatture_ba_ownership, script.fn_resolve_controparte_ba_id per le tabelle figlie, e le letture dell''area clienti che girano da proprietario. Fattura nulla o inesistente: false. SECURITY DEFINER: chiamata dalla policy della fattura legge i tentativi senza passare dalla loro policy, che risale alla fattura. STABLE, COST 5000, search_path bloccato.';
+
+              -- ------------------------------------------------------------
+              -- 2. L'ordine che il cliente legge
+              -- ------------------------------------------------------------
+              CREATE FUNCTION script.fn_scope_ordine_letto_dal_cliente(p_stato_doc_ordine_id vendite.ordini.stato_doc_ordine_id%TYPE)
+              RETURNS boolean
+              LANGUAGE sql
+              STABLE
+              COST 5000
+              SET search_path = pg_catalog, pg_temp
+              AS $fn$
+                  -- Scopo: un ordine in questo stato e' fra quelli che la veste
+                  --   CLIENTE legge? Si': fuori dallo stato in cui l'ordine nasce.
+                  --   Stato nullo o che il vocabolario non ha: false.
+                  SELECT EXISTS (
+                      SELECT 1
+                        FROM config.stati_doc_ordini s
+                       WHERE s.id = p_stato_doc_ordine_id
+                         AND NOT s.iniziale)
+              $fn$;
+
+              COMMENT ON FUNCTION script.fn_scope_ordine_letto_dal_cliente(vendite.ordini.stato_doc_ordine_id%TYPE) IS
+                  'Un ordine in questo stato e'' fra quelli che la veste CLIENTE legge? Si'' quando lo stato non e'' quello in cui l''ordine nasce (config.stati_doc_ordini.iniziale): la bozza e'' dell''operatore, gli altri stati il cliente li legge, l''annullato compreso. Riceve lo stato e non l''ordine: chi chiama ha gia'' la riga. Non guarda di chi e'' l''ordine: il conto lo giudica chi chiama, con script.fn_scope_ba_perimetro. Sede unica della regola: la chiedono la policy rls_ordini_cliente_ownership, script.fn_resolve_controparte_ba_id per le tabelle figlie e shop.fn_ordini_del_cliente. Stato nullo o che il vocabolario non ha: false. STABLE, COST 5000, search_path bloccato.';
+
+              REVOKE EXECUTE ON FUNCTION script.fn_scope_fattura_letta_dal_cliente(bigint) FROM PUBLIC;
+
+              -- ------------------------------------------------------------
+              -- 3. Il risolutore del conto chiede le due regole
+              --    Corpo dal vivo (dbdev, 2026-12-31): cambiano le quattro letture e
+              --    il commento di testa. COST, SECURITY DEFINER e search_path ripetuti.
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION script.fn_resolve_controparte_ba_id(p_modo text, p_valore bigint)
+               RETURNS bigint
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER COST 5000
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ba_id anagrafiche.billing_account.id%TYPE;
+              BEGIN
+                  -- Il conto del documento raggiunto da p_valore secondo p_modo, se il
+                  --   documento e' fra quelli che la veste CLIENTE legge; altrimenti
+                  --   NULL, come per il riferimento che non porta a nessuno.
+                  --   Quali documenti legge il cliente lo dicono
+                  --   script.fn_scope_fattura_letta_dal_cliente e
+                  --   script.fn_scope_ordine_letto_dal_cliente: qui non si riscrive.
+                  --   Di chi e' il conto lo giudica la policy, con
+                  --   script.fn_scope_ba_perimetro.
+                  IF p_valore IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF p_modo = 'fattura' THEN
+                      SELECT f.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.fatture f
+                       WHERE f.id = p_valore
+                         AND script.fn_scope_fattura_letta_dal_cliente(f.id);
+
+                  ELSIF p_modo = 'fattura_sdi' THEN
+                      -- L'invio SDI e' della sua fattura.
+                      SELECT f.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.fatture_sdi s
+                        JOIN vendite.fatture f
+                          ON f.id = s.fattura_id
+                       WHERE s.id = p_valore
+                         AND script.fn_scope_fattura_letta_dal_cliente(f.id);
+
+                  ELSIF p_modo = 'ordine' THEN
+                      SELECT o.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.ordini o
+                       WHERE o.id = p_valore
+                         AND script.fn_scope_ordine_letto_dal_cliente(o.stato_doc_ordine_id);
+
+                  ELSIF p_modo = 'ordine_riga' THEN
+                      -- La riga e' del suo ordine.
+                      SELECT o.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.ordini_righe r
+                        JOIN vendite.ordini o
+                          ON o.id = r.ordine_id
+                       WHERE r.id = p_valore
+                         AND script.fn_scope_ordine_letto_dal_cliente(o.stato_doc_ordine_id);
+
+                  ELSE
+                      -- ⛔ Non si restituisce NULL: un errore di battitura in una
+                      --    policy la chiuderebbe in silenzio.
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_resolve_controparte_ba_id',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object(
+                              'detail', 'Modo di risoluzione sconosciuto',
+                              'modo',   p_modo,
+                              'valore', p_valore
+                          ),
+                          NULL::uuid,
+                          format(
+                              'il modo di risoluzione del conto «%s» non esiste: '
+                              'sono ammessi fattura, fattura_sdi, ordine e ordine_riga',
+                              p_modo
+                          )
+                      );
+                  END IF;
+
+                  RETURN v_ba_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_resolve_controparte_ba_id(text, bigint) IS
+                  'Il conto (anagrafiche.billing_account) di un documento del cliente, raggiunto da p_valore secondo p_modo, se il documento e'' fra quelli che la veste CLIENTE legge; altrimenti NULL, come per il riferimento che non porta a nessuno. Modi: fattura (il conto della fattura), fattura_sdi (quello della sua fattura), ordine (il conto dell''ordine), ordine_riga (quello del suo ordine). Quali documenti il cliente legge lo dicono script.fn_scope_fattura_letta_dal_cliente (la fattura inviata) e script.fn_scope_ordine_letto_dal_cliente (l''ordine fuori dallo stato iniziale): cosi'' ogni policy di una tabella figlia, e lo smistatore delle note, nascondono le righe di un documento che il cliente non legge senza ripetere la regola. Un modo sconosciuto solleva E_PARAMETRO_INVALIDO, non risponde NULL. Le righe che portano il conto in colonna non passano di qui: la policy della testata chiede la regola del documento accanto al perimetro. SECURITY DEFINER del proprietario: le catene passano da tabelle sotto RLS, e lette dalla policy di una figlia rieseguirebbero per ogni riga la policy della testata. Di chi e'' il conto lo giudica la policy, con script.fn_scope_ba_perimetro. search_path bloccato.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION script.fn_resolve_controparte_ba_id(p_modo text, p_valore bigint)
+               RETURNS bigint
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER COST 5000
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_ba_id anagrafiche.billing_account.id%TYPE;
+              BEGIN
+                  -- Il conto della riga raggiunta da p_valore secondo p_modo, o NULL se
+                  --   il riferimento non porta a nessuno. Domanda di FATTO: il permesso
+                  --   e' della policy, con script.fn_scope_ba_perimetro.
+                  IF p_valore IS NULL THEN
+                      RETURN NULL;
+                  END IF;
+
+                  IF p_modo = 'fattura' THEN
+                      SELECT f.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.fatture f
+                       WHERE f.id = p_valore;
+
+                  ELSIF p_modo = 'fattura_sdi' THEN
+                      -- L'invio SDI e' della sua fattura.
+                      SELECT f.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.fatture_sdi s
+                        JOIN vendite.fatture f
+                          ON f.id = s.fattura_id
+                       WHERE s.id = p_valore;
+
+                  ELSIF p_modo = 'ordine' THEN
+                      SELECT o.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.ordini o
+                       WHERE o.id = p_valore;
+
+                  ELSIF p_modo = 'ordine_riga' THEN
+                      -- La riga e' del suo ordine.
+                      SELECT o.billing_account_id
+                        INTO v_ba_id
+                        FROM vendite.ordini_righe r
+                        JOIN vendite.ordini o
+                          ON o.id = r.ordine_id
+                       WHERE r.id = p_valore;
+
+                  ELSE
+                      -- ⛔ Non si restituisce NULL: un errore di battitura in una
+                      --    policy la chiuderebbe in silenzio.
+                      PERFORM script.fn_log_and_raise_error(
+                          'database',
+                          'script.fn_resolve_controparte_ba_id',
+                          'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object(
+                              'detail', 'Modo di risoluzione sconosciuto',
+                              'modo',   p_modo,
+                              'valore', p_valore
+                          ),
+                          NULL::uuid,
+                          format(
+                              'il modo di risoluzione del conto «%s» non esiste: '
+                              'sono ammessi fattura, fattura_sdi, ordine e ordine_riga',
+                              p_modo
+                          )
+                      );
+                  END IF;
+
+                  RETURN v_ba_id;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION script.fn_resolve_controparte_ba_id(text, bigint) IS
+                  'Il conto (anagrafiche.billing_account) di una riga del cliente, raggiunto da p_valore secondo p_modo, o NULL se il riferimento non porta a nessuno. Modi: fattura (il conto della fattura), fattura_sdi (quello della sua fattura), ordine (il conto dell''ordine), ordine_riga (quello del suo ordine). Un modo sconosciuto solleva E_PARAMETRO_INVALIDO, non risponde NULL. Le righe che portano il conto in colonna non passano di qui. SECURITY DEFINER del proprietario: le catene passano da tabelle sotto RLS, e lette dalla policy di una figlia rieseguirebbero per ogni riga la policy della testata. Risponde solo alla domanda di fatto: il permesso e'' della policy, con script.fn_scope_ba_perimetro. search_path bloccato.';
+
+              DROP FUNCTION IF EXISTS script.fn_scope_ordine_letto_dal_cliente(bigint);
+              DROP FUNCTION IF EXISTS script.fn_scope_fattura_letta_dal_cliente(bigint);

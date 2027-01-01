@@ -127,9 +127,9 @@ CREATE TEMP TABLE _fattura AS
 WITH ins AS (
     INSERT INTO vendite.fatture
         (registro_id, data, emittente_soggetto_ruolo_id, billing_account_id,
-         tasso_cambio, natura_doc_id, stato_doc_fiscale_id, meta)
+         valuta_id, tasso_cambio, natura_doc_id, stato_doc_fiscale_id, meta)
     SELECT r.registro_id, script.fn_data_operativa(), r.emittente_sr_id, r.billing_account_id,
-           1, r.natura_fattura_id, r.stato_draft_id,
+           vendite.fn_get_valuta_id(r.billing_account_id, r.emittente_sr_id), 1, r.natura_fattura_id, r.stato_draft_id,
            jsonb_build_object('test_scope', 'pgtap_lotti_fermi')
       FROM _rif r
     RETURNING id

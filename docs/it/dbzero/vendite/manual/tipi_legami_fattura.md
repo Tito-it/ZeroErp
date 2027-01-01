@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `vendite.tipi_legami_fattura`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -38,7 +38,8 @@ bisogna disfare, e chi lo fa».
 
 ### Le tre famiglie
 
-* **`PEZZO`** — nasce e muore con la fattura: righe, riepiloghi IVA, rate, indirizzi, note, diario.
+* **`PEZZO`** — nasce e muore con la fattura: righe, riepiloghi IVA, rate, indirizzi, note, diario, richieste di mail
+  del cliente.
 * **`ATTO_DI_PASSO`** — ciò che un passo della pipeline le ha fatto: il numero, il fondo applicato, il consumo di
   plafond, la stampa in coda, il PDF, il tentativo di invio allo SDI.
 * **`LEGAME_ESTERNO`** — una cosa che esiste anche senza la fattura e la nomina: il lotto, l'attività fatturata, la
@@ -115,6 +116,8 @@ diventa rosso finché mancano.
 
 ### Note di migrazione
 
+* 2027-01-01 — entra `RICHIESTA_MAIL`: la richiesta del cliente di ricevere la fattura per mail
+  (`shop.fatture_mail_richieste`), un pezzo che segue la fattura in cascata.
 * 2026-12-23 — nasce, con quaranta tipi. Prima ogni controllo cercava da sé i legami che gli servivano, e «come si
   disfa» non stava scritto da nessuna parte; un test teneva a mano due inventari delle figlie della fattura con la
   stessa informazione, ora letti da qui.

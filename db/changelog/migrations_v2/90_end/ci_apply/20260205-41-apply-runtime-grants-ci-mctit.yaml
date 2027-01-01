@@ -497,6 +497,17 @@
 #   il changeSet `90_end/20261230-13`; terza sede il blocco del provisioning;
 #   pgTAP `db/pgtap/shop/test-negozio-postura-v1.sql`.
 #
+# ── ⭐ LE FATTURE DELL'AREA CLIENTI (dal 2027-01-01) ─────────────────────────
+#   Brief: brief-area-clienti-fatture-e-saldi, §10.6
+#   `shop.fatture_mail_richieste` entra in `v_tabelle_sola_lettura_app`: la scrivono
+#   il verbo del cliente `shop.fn_fattura_chiedi_mail` e i verbi del processo delle
+#   mail, da proprietario. In `v_fn_riservate` sei funzioni interne in piu':
+#   `shop.fn_stato_pagamento`, `shop.fn_fatture_rate`, `shop.fn_fatture_del_cliente`,
+#   `shop.fn_check_fattura_mail_richiedibile`, `shop.fn_fattura_mail_stato` e
+#   `shop.fn_fattura_componi`. Forward su dev il changeSet `90_end/20261230-37`;
+#   terza sede il blocco del provisioning;
+#   pgTAP `db/pgtap/shop/test-negozio-postura-v1.sql`.
+#
 # ── ⭐ LE FUNZIONI INTERNE DI ANAGRAFICHE (dal 2026-12-14) ───────────────────
 #   Brief: brief-db-revisione-anagrafiche-fix §7.6 (lotto 5, D1: F8)
 #   Entrano in `v_fn_riservate` nove funzioni che l'app raggiunge solo dai
@@ -737,7 +748,16 @@ databaseChangeLog:
                   --   Brief: brief-negozio-area-clienti §9 (90_end/20261230-13).
                   'shop.fn_consegna_abituale',
                   'shop.fn_forniture_del_cliente',
-                  'shop.fn_stampa_scaricabile'
+                  'shop.fn_stampa_scaricabile',
+                  -- ⭐ Dal 2027-01-01 le fatture dell'area clienti: rispondono per una
+                  --   fattura passata a mano.
+                  --   Brief: brief-area-clienti-fatture-e-saldi §10.6 (90_end/20261230-37).
+                  'shop.fn_stato_pagamento',
+                  'shop.fn_fatture_rate',
+                  'shop.fn_fatture_del_cliente',
+                  'shop.fn_check_fattura_mail_richiedibile',
+                  'shop.fn_fattura_mail_stato',
+                  'shop.fn_fattura_componi'
                 ];
                 -- ⭐ Tabelle CHIUSE all'applicazione: nessun privilegio, nemmeno la lettura.
                 --   Ci arrivano solo i verbi DEFINER. Dal 2026-12-11 il token monouso: scritto
@@ -986,7 +1006,11 @@ databaseChangeLog:
                   -- ⭐ Dal 2026-12-30 la CONSEGNA ABITUALE del negozio: la scrive il verbo del
                   --   cliente shop.fn_consegna_abituale_scegli (brief-negozio-area-clienti §9).
                   --   Forward 90_end/20261230-13.
-                  'shop.consegne_abituali'
+                  'shop.consegne_abituali',
+                  -- ⭐ Dal 2027-01-01 le RICHIESTE DI MAIL DI UNA FATTURA: le scrivono il verbo
+                  --   del cliente shop.fn_fattura_chiedi_mail e i verbi del processo delle mail
+                  --   (brief-area-clienti-fatture-e-saldi §10.6). Forward 90_end/20261230-37.
+                  'shop.fatture_mail_richieste'
                 ];
                 -- ⭐ Tabelle SENZA DELETE per l'applicazione: un blocco di magazzino si chiude
                 --   (APERTA -> CHIUSA, D-L1-b), non si cancella.

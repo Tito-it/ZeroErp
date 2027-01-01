@@ -132,9 +132,10 @@ SELECT (SELECT c.id FROM pagamenti.centri_riscossione c
 CREATE TEMP TABLE tmp_fattura AS
 WITH f AS (
     INSERT INTO vendite.fatture
-        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, totale_a_pagare, meta)
+        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, valuta_id, totale_a_pagare, meta)
     SELECT script.fn_pgtap_registro_fattura(r.emittente_sr_id), r.emittente_sr_id,
            r.billing_account_id,
+           vendite.fn_get_valuta_id(r.billing_account_id, r.emittente_sr_id),
            1000.00,  -- la capienza del documento vale anche per le righe senza rata
            jsonb_build_object('test_scope', (SELECT test_scope FROM tmp_costanti))
       FROM tmp_refs r

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_email_bozza_da_documento`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -31,8 +31,15 @@ controparte, un destinatario proposto e i file della stampa allegati.
 * **La controparte**: quella del documento, letta dal catalogo dei tipi di documento. È ciò che mette la mail nello
   storico del cliente giusto.
 * **Gli allegati**: tutti i file della stampa, citati e non copiati.
-* **Il destinatario proposto**: il contatto predefinito della controparte, se ha un indirizzo di posta ordinaria.
-  Se non c'è, la bozza nasce senza destinatario e l'operatore lo scrive.
+* **Il destinatario**, con una regola che dipende da chi scrive la bozza:
+    * la bozza **di una persona** propone il contatto predefinito della controparte, se ha
+      un indirizzo di posta ordinaria. Se non c'è, la bozza nasce senza destinatario e l'operatore lo scrive;
+    * la bozza **del processo delle mail dell'area clienti**, che la prepara e la conferma senza che nessuno la
+      guardi, qualunque sia l'ambito, prende fra i contatti
+      predefiniti della controparte **il primo che ha un indirizzo**: dell'istanza del conto, poi del ruolo, poi
+      del soggetto (`script.fn_contatto_predefinito_con_email`). Un predefinito senza indirizzo non ferma la ricerca.
+      È lo stesso indirizzo che il lavoro del processo annuncia (`shop.fn_invio_lavoro`): la mail arriva a chi il
+      lavoro ha detto.
 
 ---
 
@@ -72,6 +79,8 @@ I limiti di numero e dimensione degli allegati valgono anche qui.
 
 * `db/pgtap/config/test-email-verbi-bozza-v1.sql` — la bozza di un documento: azienda, controparte, destinatario,
   allegati, i rifiuti.
+* `db/pgtap/shop/test-area-clienti-fattura-mail-v1.sql` (27, 28) — il destinatario della bozza del processo è quello
+  del suo lavoro; sulla stessa stampa, con lo stesso ambito, la bozza di un operatore resta senza.
 * `db/pgtap/config/test-email-bozza-ambito-v1.sql` — l'ambito: reparto e account che lo seguono, chi lo cambia.
 * `db/pgtap/dbops/test-azioni-riga-registro-v1.sql` — l'azione è iscritta col suo verbo e la sua check.
 

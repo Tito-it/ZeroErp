@@ -12,7 +12,7 @@ hjson==3.1.0
 identify==2.6.20
 idna==3.22
 Jinja2==3.1.6
-jsbeautifier==2.0.3
+jsbeautifier==2.1.0
 Markdown==3.11.5
 MarkupSafe==3.0.4
 nodeenv==1.12.0
@@ -25,10 +25,10 @@ pre_commit==4.7.0
 psycopg==3.3.11
 psycopg-binary==3.3.11
 Pygments==2.21.1
-pymdown-extensions==14.0.1
+pymdown-extensions==14.1
 python-dateutil==4.0.0
 python-discovery==1.9.16
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 PyYAML==6.0.5
 requests==2.34.2
 setuptools==84.2.1

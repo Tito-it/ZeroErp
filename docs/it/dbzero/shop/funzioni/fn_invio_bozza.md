@@ -51,14 +51,17 @@ BEGIN
 
     IF p_tipo = 'CONFERMA' THEN
         UPDATE shop.carrelli SET conferma_email_id = p_email_id WHERE id = p_id;
-    ELSE
+    ELSIF p_tipo = 'AVVISO' THEN
         UPDATE shop.carrelli_righe SET avviso_email_id = p_email_id WHERE id = p_id;
+    ELSE
+        -- FATTURA: ogni altro tipo l'ha gia' rifiutato shop.fn_invio_blocca.
+        UPDATE shop.fatture_mail_richieste SET email_id = p_email_id WHERE id = p_id;
     END IF;
 END
 $function$
 
 COMMENT ON FUNCTION shop.fn_invio_bozza(p_tipo text, p_id bigint, p_email_id bigint)
-IS 'Verbo del processo invia_conferme_negozio: scrive sulla riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga) la bozza di mail che il processo ha appena creato, prima di confermarla. Se il giro si ferma fra la nascita della bozza e la sua conferma, il giro dopo la ritrova in shop.fn_invio_lavoro e riparte da quella: il cliente riceve una mail sola. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); la bozza deve essere ancora una bozza, creata dalla stessa identita'' e della stessa azienda (E_SHOP_INVIO_BOZZA_NON_VALIDA). Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+IS 'Verbo del processo invia_conferme_negozio: scrive sulla riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga, FATTURA e una richiesta di shop.fatture_mail_richieste) la bozza di mail che il processo ha appena creato, prima di confermarla. Se il giro si ferma fra la nascita della bozza e la sua conferma, il giro dopo la ritrova in shop.fn_invio_lavoro e riparte da quella: il cliente riceve una mail sola. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); la bozza deve essere ancora una bozza, creata dalla stessa identita'' e della stessa azienda (E_SHOP_INVIO_BOZZA_NON_VALIDA). Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
 ```
 
 </div>

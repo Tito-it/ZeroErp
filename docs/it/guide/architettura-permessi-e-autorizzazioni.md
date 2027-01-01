@@ -1,6 +1,6 @@
 # Guida — Architettura Permessi e Autorizzazioni
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend e analisti funzionali
 >
@@ -131,6 +131,7 @@ Esempi:
 | `numera_fatture_lotti` | vendite   | Numerazione delle fatture di un lotto        |
 | `recupera_numeri_fatture` | vendite | Recupero dei numeri di fatture numerate e mai inviate. Nessun profilo la riceve alla nascita |
 | `correggi_fattura_numerata` | vendite | Correzione di una fattura numerata, tenendo numero e data. Nessun profilo la riceve alla nascita |
+| `dichiara_fatture_inviate` | vendite | Dichiarazione a mano che una fattura numerata è stata inviata, quando è uscita per una strada che il programma non vede. Da lì il numero non si libera più. Nessun profilo la riceve alla nascita |
 | `emetti_ddt`           | vendite   | Emissione o annullo di una bolla             |
 | `registra_distinta`    | pagamenti | Registrazione contabile di una distinta      |
 | `registra_magazzino`   | magazzino | Inventario, rettifica, trasferimento interno |
