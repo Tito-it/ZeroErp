@@ -82,6 +82,11 @@ tabella in sola lettura.
 La fattura di una richiesta non cambia. Se la veste che ha chiesto viene cancellata la riga resta, senza il suo
 nome. Non ha storico: ogni riga è già un fatto con la sua data.
 
+Per la fattura la richiesta è un **legame** (tipo `RICHIESTA_MAIL` di
+[vendite.tipi_legami_fattura](/dbzero/vendite/tabelle/tipi_legami_fattura)): un pezzo che la segue, cancellato con lei
+in cascata, e che non ferma nessuna uscita. L'operatore la legge nella scheda «Legami» della fattura: vedi
+[I legami della fattura](/guide/legami-della-fattura).
+
 ---
 
 ### Codici errore
@@ -98,7 +103,8 @@ Li solleva il verbo, non la tabella:
 ### Test
 
 * `db/pgtap/shop/test-area-clienti-fattura-mail-v1.sql` — i rifiuti, la richiesta, il lavoro del processo, la bozza,
-  il tentativo fallito, la partenza, l'esito della posta, la nuova richiesta dopo un esito, chi legge la tabella (10).
+  il tentativo fallito, la partenza, l'esito della posta, la nuova richiesta dopo un esito, chi legge la tabella (10),
+  la richiesta fra i legami della fattura (7-bis).
 * `db/pgtap/shop/test-negozio-postura-v1.sql` — la tabella è in sola lettura per l'applicazione.
 
 ---

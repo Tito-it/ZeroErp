@@ -8,7 +8,8 @@
 --   shop.fn_check_fattura_mail_richiedibile, shop.fn_fattura_mail_stato;
 --   shop.fn_invio_lavoro, fn_invio_bozza, fn_invio_partito, fn_invio_fallito
 --   (tipo FATTURA); shop.fn_stampa_scaricabile (documento_generato_id).
--- ChangeSet: 00_schema/shop/20261230-34; 20_code/shop/20261230-35, 20261230-36.
+-- ChangeSet: 00_schema/shop/20261230-34; 20_code/shop/20261230-35, 20261230-36;
+--   20_code/vendite/20261230-40 (il ramo dei legami della fattura).
 -- Brief: brief-area-clienti-fatture-e-saldi §7, §10.6.
 --
 -- Gira come l'applicazione (runner di default). Il cliente e il suo conto li
@@ -19,7 +20,7 @@
 -- Le fatture: F_1 e F_2 del cliente, inviate; F_NON emessa e non inviata;
 -- F_ALTRO di un altro cliente, inviata.
 --
--- Elenco test (plan 28):
+-- Elenco test (plan 29):
 --   Che cosa ferma la richiesta
 --    1) di un altro, non inviata, inesistente, senza id: E_FATTURA_NON_TROVATA
 --    2) un operatore: E_FATTURA_NON_TROVATA
@@ -29,6 +30,7 @@
 --   La richiesta
 --    6) il verbo rende lo stato: in corso, e non si puo' richiedere di nuovo
 --    7) la riga scritta: da fare, della veste che ha chiesto, zero tentativi
+--    7-bis) la richiesta e' un legame della fattura: un pezzo che la segue, e non ferma
 --    8) la seconda richiesta mentre la prima e' aperta: E_PORTALE_MAIL_GIA_RICHIESTA
 --    9) l'altra fattura si chiede lo stesso: la richiesta e' per fattura
 --   10) il cliente non legge la tabella: lo stato gli arriva dalle letture
@@ -61,7 +63,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(28);
+SELECT plan(29);
 
 -- ============================================================
 -- Fixture
@@ -250,6 +252,17 @@ SELECT is(
        FROM shop.fatture_mail_richieste r WHERE r.fattura_id = pg_temp.doc('F_1')),
     'DA_FARE|0|t|t',
     '7) la riga scritta: da fare, della veste che ha chiesto, zero tentativi, nessuna bozza');
+
+-- Il tipo RICHIESTA_MAIL del vocabolario vendite.tipi_legami_fattura e il suo ramo
+-- in vendite.fn_fatture_legami (20261230-40): l'operatore la legge fra i legami.
+SELECT is(
+    (SELECT string_agg(format('%s|%s|%s|%s|%s|%s', l.famiglia, l.chi_disfa, l.stato, l.ferma_pulizia, l.ferma_recupero,
+                              l.record_id = (SELECT r.id FROM shop.fatture_mail_richieste r
+                                              WHERE r.fattura_id = pg_temp.doc('F_1'))), ' ')
+       FROM vendite.fn_fatture_legami(ARRAY[pg_temp.doc('F_1')]) l
+      WHERE l.tipo = 'RICHIESTA_MAIL'),
+    'PEZZO|FATTURA|DA_FARE|f|f|t',
+    '7-bis) la richiesta e'' un legame della fattura: un pezzo che la segue, e non ferma');
 
 SELECT pg_temp.cliente();
 SELECT is(pg_temp.codice(format('SELECT shop.fn_fattura_chiedi_mail(%s)', pg_temp.doc('F_1'))),

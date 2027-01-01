@@ -1,8 +1,8 @@
 # Brief — Il negozio dell'area clienti: il piano di sviluppo
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-31
+## ⏭️ Chi riparte — aggiornato al 2027-01-01
 
-**Riparte il team BE/FE, col §19.5 e col §20.6.** I tredici changeSet `20261230-15` … `-27` (i tre del terzo giro di ritorno della vendita, §19, e i dieci di R-17, l'email dell'azienda, §20) sono **applicati e committati** (2026-12-31, §20.10): pgTAP verdi come applicazione, doc auto-generata rigenerata. ⚠️ Superato da questa riga ciò che più sotto dice «non applicata e non committata». `/verifica-db` è fatta sui due giri (2026-12-31, §20.9): nessun difetto nei changeSet, rinforzato il pgTAP nuovo (39 casi), un `COMMENT` di colonna e una nota del catalogo errori. R-17 è scritta e provata sullo scratch (2026-12-31), non applicata e non committata: Tid ha deciso lo stesso giorno che l'indirizzo dell'azienda è l'email del suo contatto predefinito, che la mail del negozio ha un ambito suo (`AZIENDA`) e che a negozio aperto l'email non si toglie (§20.1). Dopo l'apply il team BE/FE ha anche il §20.6. R-15 e R-16 sono scritte e provate sullo scratch (2026-12-31), non applicate e non committate. Dopo l'apply riparte il team BE/FE con il §19.5. Lo stesso giorno Tid decide le tre scelte rimaste dal giro DB 1 e due del §18.4 (§19.1). In parallelo resta a Tid il collaudo a video della vendita (riga 9). Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). ⚠️ Superato lo stesso giorno: il lato DB ha due richieste aperte, R-15 e R-16 (§9, §19). Resta anche il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
+**Riparte il team BE/FE, col §19.5, col §20.6, col §21.4 e col §22.5.** Il §21 (la correzione chiesta dalla CI, `20261230-39`) e il §22 (le tre decisioni nate dalla corsa dei pgTAP, `20261230-40`) sono **applicati e committati** (2027-01-01): pgTAP verdi come applicazione, rubinetto degli accumulatori a zero contro dbdev, doc auto-generata rigenerata. Nella stessa corsa sono stati corretti sei pgTAP rimasti indietro (§21.6). `/verifica-db` su questi due giri non è stata fatta. I tredici changeSet `20261230-15` … `-27` (i tre del terzo giro di ritorno della vendita, §19, e i dieci di R-17, l'email dell'azienda, §20) sono **applicati e committati** (2026-12-31, §20.10): pgTAP verdi come applicazione, doc auto-generata rigenerata. ⚠️ Superato da questa riga ciò che più sotto dice «non applicata e non committata». `/verifica-db` è fatta sui due giri (2026-12-31, §20.9): nessun difetto nei changeSet, rinforzato il pgTAP nuovo (39 casi), un `COMMENT` di colonna e una nota del catalogo errori. R-17 è scritta e provata sullo scratch (2026-12-31), non applicata e non committata: Tid ha deciso lo stesso giorno che l'indirizzo dell'azienda è l'email del suo contatto predefinito, che la mail del negozio ha un ambito suo (`AZIENDA`) e che a negozio aperto l'email non si toglie (§20.1). Dopo l'apply il team BE/FE ha anche il §20.6. R-15 e R-16 sono scritte e provate sullo scratch (2026-12-31), non applicate e non committate. Dopo l'apply riparte il team BE/FE con il §19.5. Lo stesso giorno Tid decide le tre scelte rimaste dal giro DB 1 e due del §18.4 (§19.1). In parallelo resta a Tid il collaudo a video della vendita (riga 9). Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). ⚠️ Superato lo stesso giorno: il lato DB ha due richieste aperte, R-15 e R-16 (§9, §19). Resta anche il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
 schermi, dalla scelta della fornitura all'ordine confermato, col processo delle mail (§14.4), la
 pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10).
 
@@ -43,6 +43,13 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 8-nonies | ✅ sessione DB | R-17, l'email dell'azienda: il negozio non si apre senza, a negozio aperto non si toglie, la mail del negozio è d'azienda e dice a chi rispondere. Scritta e provata sullo scratch (2026-12-31) | §9, §20 | — |
 | 8-decies | ✅ Tid e sessione DB | `/verifica-db` (§20.9), l'apply di `20261230-18` … `-27` (insieme alla riga 8-septies) coi due CSV degli errori, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-31, §20.10) | §20.5, §20.8 | — |
 | 8-undecies | team BE/FE | L'ambito `AZIENDA` nel processo delle mail, il «rispondi a» nella spedizione, i tre codici nuovi | §20.6 | 8-decies |
+| 8-duodecies | ✅ sessione DB | La correzione chiesta dalla CI: in `config.fn_email_bozza_crea` l'azienda che manca resta `E_VALIDAZIONE`, quella che non esiste ha il suo codice `E_EMAIL_AZIENDA_INESISTENTE`. Scritta e provata sullo scratch (2027-01-01) | §21 | — |
+| 8-terdecies | ✅ Tid e sessione DB | L'apply di `20261230-39` coi due CSV, il pgTAP come applicazione, la doc rigenerata, il commit con la ragione della baseline (2027-01-01). `/verifica-db` non fatta | §21.5 | — |
+| 8-terdecies-bis | ✅ Tid | Le tre decisioni nate dalla corsa dei pgTAP: l'entità del carrello, il rubinetto su `E_FATTURA_NON_TROVATA`, il legame della richiesta di mail (2027-01-01) | §21.7 | — |
+| 8-terdecies-ter | ✅ sessione DB | Le tre decisioni scritte e provate sullo scratch (2027-01-01) | §22 | — |
+| 8-terdecies-quater | ✅ Tid e sessione DB | L'apply di `20261230-40` con `tipi_entita.csv` e `tipi_legami_fattura.csv`, i tre pgTAP come applicazione, il rubinetto contro dbdev, la doc rigenerata, il commit (2027-01-01). `/verifica-db` non fatta | §22.6 | — |
+| 8-terdecies-quinquies | team BE/FE | La chiave i18n dell'entità del carrello | §22.5 | 8-terdecies-quater |
+| 8-quaterdecies | team BE/FE | Il quarto codice nella tassonomia degli errori | §21.4 | 8-terdecies |
 | 8-bis | sessione DB | Il giro di ritorno dell'import: le richieste nate nella riga 7, insieme | §9 | 7 |
 | 9 | Tid | Il collaudo a video della vendita, su telefono vero. Dentro: le pagine nuove del §18, mai guardate a video | §8, §18.5 | — |
 | 9-bis | Tid | Il collaudo a video dell'import e dell'esportazione | §8 | 8-bis |
@@ -2192,6 +2199,198 @@ Vale per i due giri, §19 e §20.
 resta rosso per le due chiavi che aspettano il frontend, `config.tipi_entita.articolo_vendibile` e
 `shop.vetrina.articolo_reason.natura_non_merce` (§19.5, punto 3). Fino ai punti 1 e 2 del §20.6
 le mail del negozio nascono ancora `OPERATORE`. A Tid il collaudo a video (riga 9) e il negozio di test aperto senza email (P-54).
+
+## 21. La correzione chiesta dalla CI: l'azienda che non esiste ha il suo codice (DB) — 2027-01-01
+
+### 21.1 Che cosa ha detto la CI
+
+Il passo «rubinetto degli accumulatori» (`scripts/codici-errore-baseline.sh`) è rosso sul commit di R-17: `E_VALIDAZIONE` ha
+acquistato la famiglia `NOT_FOUND`, che non copriva. Il punto è uno solo: in `config.fn_email_bozza_crea` (`20261230-26`),
+ramo `AZIENDA`, un solo `IF NOT FOUND` con `E_VALIDAZIONE` copriva due condizioni: il campo `emittente_fiscale_id` che
+manca e l'azienda dichiarata che non esiste. La revisione del §20.9 non l'ha visto: il rubinetto si lancia contro un
+database, e su questo punto non era stato lanciato prima del commit.
+
+### 21.2 La decisione di Tid — 2027-01-01
+
+La guardia si spezza, come il 2026-12-20 sugli stessi verbi (`20261220-25`, `-26`):
+
+| Condizione | Codice | Classe |
+| --- | --- | --- |
+| il campo `emittente_fiscale_id` manca | `E_VALIDAZIONE`, campo `emittente_fiscale_id`: come prima | `DATO_ERRATO` |
+| il campo c'è e l'azienda non esiste | `E_EMAIL_AZIENDA_INESISTENTE`, nuovo | `TECNICO` |
+
+`TECNICO` e non `NON_TROVATO`: il ramo `AZIENDA` lo percorre il solo processo delle mail del negozio
+(`config.fn_email_guard_ambito_azienda`), non una persona che cerca una cosa che non c'è. È la regola «chi può rimediare»
+della guida sui messaggi di errore, ed è la scelta già fatta per `E_EMAIL_LOG_INESISTENTE`. La baseline **non** si aggiorna
+per far passare la CI: `E_VALIDAZIONE` torna alla sola famiglia `PARAMETRO`.
+
+### 21.3 Che cosa è scritto
+
+| Dove | Che cosa |
+| --- | --- |
+| `20_code/config/20261230-39` | `config.fn_email_bozza_crea`: la guardia sul campo prima della lettura, il codice nuovo sotto `IF NOT FOUND`. Il resto del corpo e il `COMMENT` (che nomina i due rifiuti) non cambiano. Rollback: il corpo di `20261230-26` |
+| `80_data/sql/config/codici_errore.csv`, `messaggi_errore.csv` | `E_EMAIL_AZIENDA_INESISTENTE`, `TECNICO`, messaggio con id 1843 e un segnaposto (l'identificativo passato). Nel contesto `emittente_fiscale_id`, senza `campo` |
+| `db/pgtap/shop/test-negozio-email-azienda-v1.sql` | il caso 31-bis (l'azienda che non c'è); il piano passa da 39 a 40. Il caso 31 (l'azienda che manca) non cambia |
+| `db/baseline-codici-errore-famiglie.tsv` | due righe, a mano: `E_VALIDAZIONE` resta `PARAMETRO` e i punti passano da 15 a 25; nasce `E_EMAIL_AZIENDA_INESISTENTE`, `NOT_FOUND`, 1 punto |
+| `docs/it/dbzero/config/manual/fn_email_bozza_crea.md` | i codici di errore e il test |
+
+I 25 punti di `E_VALIDAZIONE` sono il valore misurato sullo scratch con la correzione applicata: dentro ci sono anche i
+punti nati in altri cantieri dopo l'ultima misura (guardie di parametro, la stessa famiglia). I punti sono informativi: il
+confronto guarda le famiglie.
+
+Guide (`scripts/guide_coinvolte.py`): `gestione-mail` è **coerente**. Descrive la mail d'azienda e il rifiuto dell'azienda
+senza indirizzo; un identificativo sbagliato nel processo non è un comportamento del dominio.
+
+### 21.4 Richiesta al team BE/FE
+
+Il DB cambia per primo, e niente si rompe: il processo delle mail tratta ogni rifiuto della bozza come un tentativo non
+riuscito (`negozio_invio_service.py`), e questo vale anche per il codice nuovo.
+
+1. **Il quarto codice** nella tassonomia degli errori, insieme ai tre del §20.6 punto 6: `E_EMAIL_AZIENDA_INESISTENTE`,
+   `TECNICO`, un valore (l'identificativo passato). In `backend/apps/core/services/error_policies_generated.py`, rigenerato
+   dal catalogo, e in `backend/apps/core/services/error_messages_fallback.py`.
+2. **Nessun test** del backend asserisce oggi `E_VALIDAZIONE` su una bozza `AZIENDA` con un'azienda inesistente (censito in
+   lettura, 2027-01-01): non c'è niente da correggere.
+
+### 21.5 Le prove, e il piano da spuntare
+
+Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col seed dei due CSV simulato):
+
+* il pgTAP `shop/test-negozio-email-azienda-v1`: senza la correzione il caso 31-bis è rosso, con la correzione è verde. Resta
+  rosso il caso 32 (chi vede la mail), da proprietario per costruzione: è un test di perimetro e gira come applicazione;
+* la misura del rubinetto con la correzione: `E_VALIDAZIONE` → `PARAMETRO`, 25 punti; `E_EMAIL_AZIENDA_INESISTENTE` →
+  `NOT_FOUND`, 1 punto.
+
+- [x] La decisione di Tid e il nome del codice (2027-01-01)
+- [x] Il changeSet, i due CSV, il pgTAP, la baseline, la pagina `manual/`: scritti e provati sullo scratch (2027-01-01)
+- [ ] `/verifica-db`: non fatta, il commit è partito senza (Tid, 2027-01-01)
+- [x] L'apply di `20261230-39` coi due CSV degli errori (Tid, 2027-01-01)
+- [x] (2027-01-01) Il pgTAP `shop/test-negozio-email-azienda-v1` come applicazione: 40 casi, verde
+- [x] (2027-01-01) Il rubinetto contro dbdev dopo l'apply: `E_VALIDAZIONE` non è più segnalato. Ne segnala un altro, di un
+      altro cantiere: §21.7
+- [x] (2027-01-01) I sei pgTAP rimasti indietro, corretti e verdi come applicazione (§21.6)
+- [x] Le tre decisioni del §21.7 (Tid, 2027-01-01): scritte al §22
+- [x] La doc auto-generata rigenerata (`config/funzioni/fn_email_bozza_crea`; Tid, 2027-01-01)
+- [x] Il commit: nel messaggio la ragione delle due righe di baseline (2027-01-01)
+- [ ] Il §21.4 al team BE/FE
+
+### 21.6 I pgTAP rossi della corsa del 2027-01-01
+
+Tid ha riportato nove file rossi. `shop/test-negozio-email-azienda-v1` è verde con `20261230-39` applicato. Degli altri otto
+nessuno dipende dalla correzione di oggi: sei erano test rimasti indietro, corretti e rilanciati uno alla volta come
+applicazione (verdi); due chiedono una decisione (§21.7, punti 1 e 3).
+
+| Test | Che cosa era rosso | Perché | Correzione |
+| --- | --- | --- | --- |
+| `config/test-email-verbi-bozza-v1`, caso 34 | quattro verbi della bozza «senza» il guard dell'azione | da `20261229-31` lo chiamano dalla porta `config.fn_email_guard_autore` | il presidio accetta le due forme |
+| `dbops/test-punti-canale-campo-v1`, caso 1 | due codici della quantità senza canale su `script.trgfn_qta_from_operativa` | da `20261229-27` li solleva `script.fn_guard_qta_operativa`, che il trigger chiama | il canale si pretende sul building block |
+| `script/test-rubinetto-primo-motivo-v1`, caso 5 | 112 funzioni sull'helper, attese 103 | nove siti nuovi: sette del negozio (`20261229-29`, `-30`, `-32`), due delle fatture dell'area clienti (`20261230-31`, `-36`) | il numero e l'elenco, nel test |
+| `shop/test-negozio-carrello-e-conferma-v1`, caso 26 | atteso `E_ORD_NOT_FOUND`, arriva un rifiuto senza codice | da `20261230-28` … `-30` il cliente non vede la bozza dell'operatore: il builder si ferma alla lettura | si asserisce la frase del builder |
+| `pagamenti/test-distinta-numerazione-registro-v1`, casi 5 e 7 | progressivi sbagliati | il caso 5 usava «ieri», che il primo gennaio è l'anno prima | i giorni si scelgono nell'anno corrente, diversi da oggi |
+| `vendite/test-fn-list-contratti-da-pushare-v1`, casi 3 … 6 | il contratto attivo non è restituito | validità scritta giugno-dicembre 2026: scaduta a capodanno | la validità segue il giorno della corsa |
+
+Gli ultimi due non hanno a che fare col negozio: sono test col calendario scritto dentro, caduti il primo gennaio.
+
+### 21.7 Tre decisioni per Tid — 2027-01-01
+
+✅ Decise da Tid il 2027-01-01 e scritte al §22: il punto 1 come proposto, i punti 2 e 3 da risolvere nello stesso giro.
+
+1. **L'entità del carrello** (`config/test-grammatica-catalogo-sorgenti-entita-v1`, casi 1, 15, 19: rosso, non toccato). La
+   sorgente `CARRELLO_NEGOZIO` (giro DB 1, id 31) non ha la sua riga in `config.tipi_entita`, e la regola del catalogo è
+   «ogni sorgente ha la sua entità, dichiarata `is_sorgente`». Proposta: la riga in `tipi_entita.csv` (con la chiave i18n
+   al frontend, come `ARTICOLO_VENDIBILE`) e, nei casi 15 e 19, `CARRELLO_NEGOZIO` con l'assenza dichiarata di data e di
+   emittente: il carrello non è un documento che si stampa. L'alternativa è che il carrello non sia una sorgente.
+2. **Il rubinetto su `E_FATTURA_NON_TROVATA`** (`scripts/codici-errore-baseline.sh` contro dbdev: rosso, e lo sarà in CI).
+   In `shop.fn_fattura_chiedi_mail` (`20261230-36`, brief-area-clienti-fatture-e-saldi) una sola guardia solleva il codice
+   per `p_fattura_id IS NULL` e per la fattura che il cliente non ha. È il cantiere dell'altra sessione: non toccato. O la
+   guardia si spezza, o l'uso è legittimo e la baseline si aggiorna con la ragione nel commit.
+3. **Il legame della richiesta di mail** (`vendite/test-tipi-legami-fattura-v1`, caso 1: rosso, non toccato). La chiave
+   esterna `shop.fatture_mail_richieste.fk_fatture_mail_richieste_fattura` (`20261230-34`, stesso cantiere del punto 2) non
+   ha il suo tipo in `vendite.tipi_legami_fattura`: famiglia, chi lo disfa e come sono una scelta di modello.
+
+## 22. Le tre decisioni del §21.7: l'entità del carrello, il legame della richiesta di mail, il rubinetto (DB) — 2027-01-01
+
+I punti 2 e 3 toccano oggetti di [brief-area-clienti-fatture-e-saldi](brief-area-clienti-fatture-e-saldi.md): sono qui
+perché Tid li ha decisi insieme al primo, e quel brief rimanda a questa sezione.
+
+### 22.1 L'entità del carrello
+
+La sorgente `CARRELLO_NEGOZIO` ha la sua riga in `config.tipi_entita` (`tipi_entita.csv`): `is_sorgente`, chiave `id`,
+etichetta `config.tipi_entita.carrello_negozio`. Nel pgTAP della grammatica i casi 15 e 19 dichiarano che il carrello non
+ha una data del documento né un emittente: non è un documento che si stampa.
+
+### 22.2 Il legame della richiesta di mail
+
+La chiave esterna di `shop.fatture_mail_richieste` verso la fattura ha il suo tipo nel vocabolario e il suo ramo nella
+funzione, come chiede la guida dei legami.
+
+| Campo | Valore | Perché |
+| --- | --- | --- |
+| codice | `RICHIESTA_MAIL` | — |
+| famiglia | `PEZZO` | non esiste senza la fattura e muore con lei; non la scrive un passo della pipeline |
+| chi la disfa | `FATTURA` | la chiave è `ON DELETE CASCADE`, e ciò che va via in cascata non ferma: è la regola della guida |
+| nasce nel passo | nessuno | nasce dal gesto del cliente, come le note e il diario |
+| ordine | 115 | in coda ai pezzi, dopo il diario |
+
+Non ferma nessuna uscita, né ordinaria né di recupero o correzione: lì la fattura resta, e la richiesta con lei.
+
+### 22.3 Il rubinetto su `E_FATTURA_NON_TROVATA`: l'uso è legittimo
+
+`shop.fn_fattura_chiedi_mail` solleva il codice per la fattura senza id e per quella che il cliente non ha. **Non si
+spezza la guardia**: la baseline si aggiorna, e la ragione va nel messaggio di commit.
+
+- La condizione è una: «la fattura chiesta non è fra quelle che il cliente legge». Inesistente, di un altro, non inviata
+  e senza id rispondono uguale di proposito, e il caso 1 di `shop/test-area-clienti-fattura-mail-v1` lo asserisce.
+- Le due sorelle `shop.fn_fattura` e `shop.fn_fattura_pdf` fanno lo stesso con una forma che la misura non legge. Spezzare
+  qui la guardia cambierebbe il contratto di una sola delle tre; riscriverla nella forma delle sorelle toglierebbe il
+  rosso senza cambiare niente, cioè accontenterebbe la misura.
+- È diverso dal §21: lì le due condizioni avevano due classi e due rimedi (un parametro che manca, un chiamante che passa
+  un valore inesistente). Qui la classe è una (`NON_TROVATO`) e chi legge è lo stesso cliente.
+
+Baseline: `E_FATTURA_NON_TROVATA` da `NOT_FOUND`, 7 punti, a `NOT_FOUND,PARAMETRO`, 21 punti (misurato su dbdev).
+
+### 22.4 Che cosa è scritto
+
+| Dove | Che cosa |
+| --- | --- |
+| `20_code/vendite/20261230-40` | `vendite.fn_fatture_legami`: il ramo `RICHIESTA_MAIL`, con lo stato della richiesta. Il resto del corpo è quello di `20261226-93`; firma, `COMMENT` e privilegi invariati |
+| `80_data/sql/config/tipi_entita.csv` | la riga `CARRELLO_NEGOZIO` |
+| `80_data/sql/vendite/tipi_legami_fattura.csv` | la riga `RICHIESTA_MAIL` |
+| `db/baseline-codici-errore-famiglie.tsv` | la riga di `E_FATTURA_NON_TROVATA`, a mano |
+| `db/pgtap/config/test-grammatica-catalogo-sorgenti-entita-v1.sql` | `CARRELLO_NEGOZIO` nei casi 15 e 19, con l'assenza dichiarata |
+| `db/pgtap/shop/test-area-clienti-fattura-mail-v1.sql` | il caso 7-bis: la richiesta fra i legami della fattura, pezzo che non ferma; il piano passa da 28 a 29 |
+| guide e pagine `manual/` | `legami-della-fattura` (i pezzi); `vendite/manual/tipi_legami_fattura`, `vendite/manual/fn_fatture_legami`, `shop/manual/fatture_mail_richieste` |
+
+Guide (`scripts/guide_coinvolte.py`): `legami-della-fattura` era **indietro** (non nominava la richiesta fra i pezzi),
+aggiornata. `sorgente-polimorfa`, `negozio-area-clienti`, `fatturazione` e la nota `catalogo/_note-partizioni` sono
+**coerenti**: non elencano le entità né i tipi di legame. Le altre guide trovate nominano `config.sorgenti` per altro.
+
+### 22.5 Richiesta al team BE/FE
+
+1. **La chiave i18n** `config.tipi_entita.carrello_negozio` nei due locales, come `config.tipi_entita.articolo_vendibile`
+   (§19.5, punto 3): fino ad allora `scripts/check_i18n_keys.py` è rosso anche per questa.
+2. **La scheda «Legami» della fattura** mostra da sé il tipo nuovo: backend e frontend non tengono un elenco dei tipi.
+   Niente da fare, da guardare a video su una fattura che il cliente ha chiesto per mail.
+
+### 22.6 Le prove, e il piano da spuntare
+
+Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col seed dei due CSV simulato):
+
+* `config/test-grammatica-catalogo-sorgenti-entita-v1`: 22 su 22;
+* `vendite/test-tipi-legami-fattura-v1`: il caso 1 torna verde; resta rosso il 6 (la porta del vocabolario), da
+  proprietario per costruzione;
+* `shop/test-area-clienti-fattura-mail-v1`: il 7-bis è rosso senza il changeSet e verde con; resta rosso il 10 (il cliente
+  non legge la tabella), da proprietario per costruzione.
+
+- [x] Le tre decisioni di Tid (2027-01-01)
+- [x] Il changeSet, i due CSV, i pgTAP, la baseline, guida e pagine `manual/`: scritti e provati sullo scratch (2027-01-01)
+- [ ] `/verifica-db`: non fatta, il commit è partito senza (Tid, 2027-01-01)
+- [x] L'apply di `20261230-40` con `tipi_entita.csv` e `tipi_legami_fattura.csv` (Tid, 2027-01-01)
+- [x] I tre pgTAP come applicazione: verdi (Tid, 2027-01-01)
+- [x] (2027-01-01) Il rubinetto contro dbdev: 212 codici presidiati, zero accumuli
+- [x] La doc auto-generata rigenerata (`vendite/funzioni/fn_fatture_legami`; Tid, 2027-01-01)
+- [x] Il commit: nel messaggio la ragione della riga di baseline di `E_FATTURA_NON_TROVATA` (§22.3; 2027-01-01)
+- [ ] Il §22.5 al team BE/FE
 
 ---
 {% include-markdown "signature-core.md" %}

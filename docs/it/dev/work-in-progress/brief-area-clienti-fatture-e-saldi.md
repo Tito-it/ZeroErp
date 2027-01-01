@@ -841,5 +841,11 @@ rispondono `E_FATTURA_NON_TROVATA`.
 | S-5 | Prefisso dei codici e delle chiavi nuove: `SHOP` o `PORTALE`? | **`PORTALE`**: la pagina serve anche a chi non ha il negozio. I codici del negozio restano `E_SHOP_*` |
 | S-6 | Dopo una richiesta fallita il cliente può riprovare subito? | **Sì**: «in corso» sono solo `DA_FARE` e `IN_INVIO`. È D-F12: riprova il cliente, l'operatore non ha un gesto |
 
+**Dalla corsa dei pgTAP del 2027-01-01** (deciso da Tid lo stesso giorno, scritto in
+[brief-negozio-area-clienti](brief-negozio-area-clienti.md) §22): la richiesta di mail ha il suo tipo di legame della fattura
+(`RICHIESTA_MAIL`, un pezzo che la segue) col ramo in `vendite.fn_fatture_legami` (`20261230-40`); l'uso di
+`E_FATTURA_NON_TROVATA` in `shop.fn_fattura_chiedi_mail` per la fattura senza id è legittimo, e la baseline del rubinetto
+degli accumulatori lo registra.
+
 ---
 {% include-markdown "signature-core.md" %}

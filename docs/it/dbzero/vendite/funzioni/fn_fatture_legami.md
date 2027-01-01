@@ -125,6 +125,15 @@ BEGIN ATOMIC
             FROM (g
               JOIN vendite.fatture_log t ON ((t.fattura_id = g.id)))
          UNION ALL
+          SELECT t.fattura_id,
+             'RICHIESTA_MAIL'::text,
+             NULL::bigint AS int8,
+             t.id,
+             NULL::bigint AS int8,
+             t.stato
+            FROM (g
+              JOIN shop.fatture_mail_richieste t ON ((t.fattura_id = g.id)))
+         UNION ALL
           SELECT t.id,
              'ARROTONDAMENTO'::text,
              NULL::bigint AS int8,

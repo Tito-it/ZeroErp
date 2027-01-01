@@ -1,6 +1,6 @@
 # Guida — I legami della fattura e i passaggi fra documenti
 
-> **Ultimo aggiornamento**: 27 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > **Destinatari**: assistenza, analisti funzionali, sviluppatori backend e database
 >
@@ -68,7 +68,8 @@ regola.
 
 ### Le tre famiglie
 
-* **I pezzi** (`PEZZO`) nascono e muoiono con la fattura: righe, riepiloghi IVA, rate, indirizzi, note, diario.
+* **I pezzi** (`PEZZO`) nascono e muoiono con la fattura: righe, riepiloghi IVA, rate, indirizzi, note, diario, e le
+  richieste del cliente di riceverla per mail dall'area clienti.
 * **Gli atti di un passo** (`ATTO_DI_PASSO`) li scrive la pipeline: il numero, il fondo applicato, il consumo di plafond,
   la stampa in coda, il PDF, il tentativo di invio allo SDI.
 * **I legami esterni** (`LEGAME_ESTERNO`) esistono anche senza la fattura, e la nominano: il lotto, l'attività fatturata,

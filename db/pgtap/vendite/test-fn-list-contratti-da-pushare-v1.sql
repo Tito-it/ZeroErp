@@ -109,8 +109,11 @@ WITH ins AS (
     'PGTAP-CONTR-' || substr(md5(clock_timestamp()::text), 1, 8),
     r.billing_account_id, r.istanza_utility_id,
     r.utility_id,
-    DATE '2026-06-01', DATE '2026-12-31',
-    r.stato_draft_id, DATE '2026-06-01',
+    -- ⚠️ 2027-01-01: la validita' segue il giorno della corsa. Con le date scritte
+    --   (giugno-dicembre 2026) il contratto e' scaduto a capodanno, e i casi 3 … 6
+    --   sono diventati rossi senza che niente fosse cambiato.
+    script.fn_data_operativa() - 60, script.fn_data_operativa() + 30,
+    r.stato_draft_id, script.fn_data_operativa() - 60,
     jsonb_build_object('test_scope', 'pgtap_fn_list_contr')
   FROM tmp_refs_contr r
   RETURNING id, uid, valido_dal, data
@@ -249,8 +252,9 @@ WITH ins AS (
     'PGTAP-CONTR-D-' || substr(md5(clock_timestamp()::text), 1, 8),
     r.billing_account_id, r.istanza_utility_id,
     r.utility_id,
-    DATE '2027-01-01', DATE '2027-06-30',
-    COALESCE(r.stato_draft_id, r.stato_attivo_id), DATE '2027-01-01',
+    -- Il periodo dopo quello del contratto attivo: non si sovrappongono.
+    script.fn_data_operativa() + 31, script.fn_data_operativa() + 200,
+    COALESCE(r.stato_draft_id, r.stato_attivo_id), script.fn_data_operativa() + 31,
     jsonb_build_object('test_scope', 'pgtap_fn_list_contr', 'case', 'draft')
   FROM tmp_refs_contr r
   RETURNING id, uid

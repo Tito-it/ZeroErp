@@ -228,6 +228,9 @@ SELECT results_eq(
         FROM config.sorgenti s
        ORDER BY s.codice_interno$$,
     $$VALUES ('ATTIVITA_CONSUMI',    NULL::text),
+             -- 2027-01-01: il carrello del negozio non e' un documento che si stampa:
+             --   ne' data ne' emittente dichiarati (qui e al 19).
+             ('CARRELLO_NEGOZIO',    NULL),
              ('COMMESSA',            'data_apertura'),
              ('CONTRATTO',           'data'),
              ('DDT_ACQUISTO',        'data'),
@@ -289,6 +292,7 @@ SELECT results_eq(
         FROM config.sorgenti s
        ORDER BY s.codice_interno$$,
     $$VALUES ('ATTIVITA_CONSUMI',    'billing_account_id'),
+             ('CARRELLO_NEGOZIO',    NULL),
              ('COMMESSA',            'emittente_soggetto_ruolo_id'),
              ('CONTRATTO',           'emittente_fiscale_id'),
              ('DDT_ACQUISTO',        NULL),
