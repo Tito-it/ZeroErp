@@ -99,8 +99,9 @@ SELECT c.lato, r.id AS registro_id
 CREATE TEMP TABLE _fatture AS
 WITH f AS (
     INSERT INTO vendite.fatture
-        (registro_id, emittente_soggetto_ruolo_id, billing_account_id)
-    SELECT r.registro_id, c.emittente_sr_id, c.billing_account_id
+        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, valuta_id)
+    SELECT r.registro_id, c.emittente_sr_id, c.billing_account_id,
+           vendite.fn_get_valuta_id(c.billing_account_id, c.emittente_sr_id)
       FROM _clienti c JOIN _registri r ON r.lato = c.lato
     RETURNING id, emittente_soggetto_ruolo_id
 )

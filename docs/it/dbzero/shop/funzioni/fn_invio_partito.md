@@ -50,16 +50,20 @@ BEGIN
         UPDATE shop.carrelli
            SET conferma_stato = 'IN_INVIO', conferma_ultimo_errore = NULL
          WHERE id = p_id;
-    ELSE
+    ELSIF p_tipo = 'AVVISO' THEN
         UPDATE shop.carrelli_righe
            SET avviso_stato = 'IN_INVIO', avviso_ultimo_errore = NULL
+         WHERE id = p_id;
+    ELSE
+        UPDATE shop.fatture_mail_richieste
+           SET stato = 'IN_INVIO', ultimo_errore = NULL
          WHERE id = p_id;
     END IF;
 END
 $function$
 
 COMMENT ON FUNCTION shop.fn_invio_partito(p_tipo text, p_id bigint)
-IS 'Verbo del processo invia_conferme_negozio: la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga) e'' partita, cioe'' la sua bozza e'' stata confermata. La riga passa a IN_INVIO e l''ultimo errore si svuota; da li'' lo stato che si mostra lo dice la posta (shop.fn_stato_invio). La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE) e la bozza scritta con shop.fn_invio_bozza deve essere confermata davvero (E_SHOP_INVIO_BOZZA_NON_VALIDA): il verbo non crede a chi chiama. Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+IS 'Verbo del processo invia_conferme_negozio: la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga, FATTURA e una richiesta di shop.fatture_mail_richieste) e'' partita, cioe'' la sua bozza e'' stata confermata. La riga passa a IN_INVIO e l''ultimo errore si svuota; da li'' lo stato che si mostra lo dice la posta (shop.fn_stato_invio). La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE) e la bozza scritta con shop.fn_invio_bozza deve essere confermata davvero (E_SHOP_INVIO_BOZZA_NON_VALIDA): il verbo non crede a chi chiama. Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
 ```
 
 </div>

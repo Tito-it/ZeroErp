@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -320,7 +320,12 @@ override, ma non sono la norma.
 * Un **operatore** vede i dati degli **emittenti fiscali** che gli sono assegnati
   ([user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali)).
 * Un **cliente** vede **tutto** il proprio rapporto con l'azienda della sua veste (ordini, fatture,
-  scadenze, ricevute del negozio), qualunque sia il canale da cui è nato.
+  scadenze, ricevute del negozio), qualunque sia il canale da cui è nato. Di un documento vede ciò che è già
+  uscito dall'azienda: l'**ordine** fuori dalla bozza, la **fattura** inviata. Finché non lo sono, per lui non ci
+  sono né il documento né ciò che gli sta sotto (righe, rate, pagamenti, note). La regola sta in due funzioni,
+  [script.fn_scope_ordine_letto_dal_cliente](/dbzero/script/funzioni/fn_scope_ordine_letto_dal_cliente) e
+  [script.fn_scope_fattura_letta_dal_cliente](/dbzero/script/funzioni/fn_scope_fattura_letta_dal_cliente), e la
+  chiedono le policy e le letture del negozio.
 * Un **fornitore portale** vede i **propri ordini ricevuti** e i DDT associati.
 
 | Veste | Vede | Perché |

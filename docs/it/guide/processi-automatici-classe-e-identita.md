@@ -1,6 +1,6 @@
 # Guida — I lavori automatici: che natura hanno e per conto di chi girano
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > Destinatari: chiunque debba capire, aggiungere o controllare un lavoro che il
 > sistema fa da solo — sviluppatori, analisti, e chi guarda se stanotte è andato
@@ -283,7 +283,8 @@ fatturare sarebbe stato regalare potere che nessuno aveva chiesto.
 ⭐ **Quando un lavoro deve fare una cosa che a una persona chiede un permesso,
 la funzione riconosce il lavoro, non gli regala il permesso.** Il caso è
 `invia_conferme_negozio`, il lavoro che manda al cliente le mail del negozio
-dell'area clienti: la conferma di un ordine e l'avviso di una risposta al prezzo.
+dell'area clienti: la conferma di un ordine, l'avviso di una risposta al prezzo
+e la fattura che il cliente ha chiesto di ricevere.
 Preparare e confermare una mail d'azienda chiede a una persona il permesso di
 spedire; il lavoro non ce l'ha, e non lo riceve. Le funzioni della bozza da cui
 passa controllano che chi chiama sia il tesserino acceso **di quel lavoro**

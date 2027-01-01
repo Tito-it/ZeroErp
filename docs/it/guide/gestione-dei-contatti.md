@@ -1,6 +1,6 @@
 # Guida — Gestione dei Contatti
 
-> **Ultimo aggiornamento**: 31 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > **Destinatari**: sviluppatori database, backend, integratori e analisti funzionali
 >
@@ -260,8 +260,10 @@ zero o un contatto, col suo indirizzo. Un predefinito senza email non nasconde q
 non predefiniti non contano, anche se hanno un'email. Il soggetto è obbligatorio
 (`E_CONTATTI_SOGGETTO_OBBLIGATORIO`).
 
-La usano le due letture in cui la mail parte da sola: il destinatario delle mail del negozio
-([`shop.fn_invio_lavoro`](/dbzero/shop/funzioni/fn_invio_lavoro)) e l'indirizzo dell'azienda, qui sotto.
+La usano le letture in cui la mail parte da sola: il destinatario delle mail dell'area clienti, sia nel lavoro del
+processo ([`shop.fn_invio_lavoro`](/dbzero/shop/funzioni/fn_invio_lavoro)) sia nella bozza che il processo prepara da un documento
+([`config.fn_email_bozza_da_documento`](/dbzero/config/funzioni/fn_email_bozza_da_documento)), e l'indirizzo
+dell'azienda, qui sotto.
 
 ### L'email dell'azienda
 

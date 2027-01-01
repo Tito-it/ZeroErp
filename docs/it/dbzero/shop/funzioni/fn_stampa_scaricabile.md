@@ -12,7 +12,7 @@ CREATE FUNCTION fn_stampa_scaricabile(p_sorgente character varying, p_sorgente_i
 
 ```sql
 CREATE OR REPLACE FUNCTION shop.fn_stampa_scaricabile(p_sorgente character varying, p_sorgente_id bigint, p_tipo_output character varying)
- RETURNS TABLE(storage_key text, file_name text, mime_type character varying, sha256 character varying)
+ RETURNS TABLE(storage_key text, file_name text, mime_type character varying, sha256 character varying, documento_generato_id bigint)
  LANGUAGE sql
  STABLE
  SET search_path TO 'pg_catalog', 'pg_temp'
@@ -20,7 +20,7 @@ AS $function$
     -- Scopo: il file principale dell'ultima stampa di un documento, del tipo
     --   chiesto, che puo' uscire dall'azienda. Una riga, o nessuna. Non
     --   guarda chi chiede.
-    SELECT f.storage_key, f.file_name, f.mime_type, f.sha256
+    SELECT f.storage_key, f.file_name, f.mime_type, f.sha256, d.id
       FROM config.sorgenti s
       JOIN documenti.documenti_generati d
         ON d.sorgente_tipo_id = s.id
@@ -42,7 +42,7 @@ AS $function$
 $function$
 
 COMMENT ON FUNCTION shop.fn_stampa_scaricabile(p_sorgente character varying, p_sorgente_id bigint, p_tipo_output character varying)
-IS 'Il file che un cliente puo'' scaricare per un suo documento: il PDF principale dell''ultima stampa (documenti.documenti_generati, per progressivo) del documento p_sorgente_id della sorgente p_sorgente (codice_interno di config.sorgenti), fra le sole stampe del tipo p_tipo_output (codice_interno di documenti.tipi_documento_output) che possono uscire dall''azienda. Il tipo lo nomina chi chiama: la stessa sorgente puo'' avere stampe di piu'' tipi, e una di un altro tipo non esce al posto di quella chiesta, nemmeno se e'' piu'' recente. Una stampa esce con la regola della mail, script.fn_motivo_stampa_non_spedibile: non e'' superata, e se e'' di una fattura la fattura e'' gia'' inviata allo SDI. Rende storage_key, file_name, mime_type e sha256; nessuna riga se il documento non ha ancora una stampa cosi'', o se sorgente o tipo non sono a catalogo. Non produce la stampa e non guarda chi chiede: il perimetro lo decide chi la chiama, shop.fn_ordine_pdf e shop.fn_fattura_pdf; la legge anche shop.fn_ordine_componi, per dire se il PDF c''e''. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, e li'' legge le stampe da proprietario.';
+IS 'Il file che un cliente puo'' ricevere per un suo documento: il PDF principale dell''ultima stampa (documenti.documenti_generati, per progressivo) del documento p_sorgente_id della sorgente p_sorgente (codice_interno di config.sorgenti), fra le sole stampe del tipo p_tipo_output (codice_interno di documenti.tipi_documento_output) che possono uscire dall''azienda. Il tipo lo nomina chi chiama: la stessa sorgente puo'' avere stampe di piu'' tipi, e una di un altro tipo non esce al posto di quella chiesta, nemmeno se e'' piu'' recente. Una stampa esce con la regola della mail, script.fn_motivo_stampa_non_spedibile: non e'' superata, e se e'' di una fattura la fattura e'' gia'' inviata allo SDI. Rende storage_key, file_name, mime_type, sha256 e documento_generato_id (la stampa a cui il file appartiene); nessuna riga se il documento non ha ancora una stampa cosi'', o se sorgente o tipo non sono a catalogo. Non produce la stampa e non guarda chi chiede: il perimetro lo decide chi la chiama. La leggono lo scarico (shop.fn_ordine_pdf, shop.fn_fattura_pdf), le letture che dicono se il PDF c''e'' (shop.fn_ordine_componi, shop.fn_fattura_componi), la richiesta di mail di una fattura (shop.fn_check_fattura_mail_richiedibile) e il processo che la manda (shop.fn_invio_lavoro). INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, e li'' legge le stampe da proprietario.';
 ```
 
 </div>

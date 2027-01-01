@@ -4,9 +4,11 @@
 --
 -- Test: la postura del negozio dell'area clienti. L'applicazione legge le
 --   tabelle del negozio e non le scrive; le funzioni interne non le esegue.
--- Oggetti: le otto tabelle di v_tabelle_sola_lettura_app e le ventitre funzioni
---   di v_fn_riservate che sono del negozio (90_end/20261229-36, 20261230-13).
--- Brief: brief-negozio-area-clienti §3.3, §3.8 (caso 17); §9 (R-11, R-13, R-14).
+-- Oggetti: le nove tabelle di v_tabelle_sola_lettura_app e le ventinove funzioni
+--   di v_fn_riservate che sono del negozio e dell'area clienti
+--   (90_end/20261229-36, 20261230-13, 20261230-37).
+-- Brief: brief-negozio-area-clienti §3.3, §3.8 (caso 17); §9 (R-11, R-13, R-14);
+--   brief-area-clienti-fatture-e-saldi §10.6.
 --
 -- ⭐ E' il pgTAP di postura delle tre sedi di linee-guida-sql §11.8 (il forward,
 --   il loop 20260205-41, il provisioning): i due elenchi sono gli stessi.
@@ -23,7 +25,7 @@
 --   nominato, non quello connesso: il test dice lo stesso come app e come
 --   proprietario.
 --
--- Elenco test (plan 40):
+-- Elenco test (plan 50):
 --   1-7)   la tabella: l'app la legge, non la inserisce, non la aggiorna, non
 --          la cancella
 --   8-27)  la funzione interna non e' eseguibile da zeroerp_app ne' da PUBLIC
@@ -31,12 +33,17 @@
 --   36)    i verbi e le letture del cliente sono dell'app, non di PUBLIC
 --   37)    shop.consegne_abituali: l'app la legge e non la scrive
 --   38-40) le tre funzioni interne della consegna abituale e del PDF
+--   41)    shop.fatture_mail_richieste: l'app la legge e non la scrive
+--   42-47) le sei funzioni interne delle fatture dell'area clienti
+--   48)    le letture e il verbo delle fatture sono dell'app, non di PUBLIC
+--   49)    shop.fn_invio_lavoro, ricreata, resta dell'app e non di PUBLIC
+--   50)    shop.fn_stampa_scaricabile, ricreata, resta riservata
 -- ------------------------------------------------------------
 BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(40);
+SELECT plan(50);
 
 -- 'lettura|inserimento|aggiornamento|cancellazione' di una tabella, per l'app.
 CREATE OR REPLACE FUNCTION pg_temp.scrivibile(p regclass) RETURNS text
@@ -147,6 +154,32 @@ SELECT is(pg_temp.eseguibile('shop.fn_forniture_del_cliente(text, bigint)'),
           'f|f', '39) fn_forniture_del_cliente: ne'' dell''app ne'' di PUBLIC');
 SELECT is(pg_temp.eseguibile('shop.fn_stampa_scaricabile(character varying, bigint, character varying)'),
           'f|f', '40) fn_stampa_scaricabile: ne'' dell''app ne'' di PUBLIC');
+
+-- Le fatture dell'area clienti
+SELECT is(pg_temp.scrivibile('shop.fatture_mail_richieste'), 't|f|f|f',
+          '41) shop.fatture_mail_richieste: l''app la legge e non la scrive');
+SELECT is(pg_temp.eseguibile('shop.fn_stato_pagamento(numeric, numeric)'),
+          'f|f', '42) fn_stato_pagamento: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_fatture_rate(bigint[])'),
+          'f|f', '43) fn_fatture_rate: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_fatture_del_cliente(text, bigint)'),
+          'f|f', '44) fn_fatture_del_cliente: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_check_fattura_mail_richiedibile(bigint)'),
+          'f|f', '45) fn_check_fattura_mail_richiedibile: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_fattura_mail_stato(bigint)'),
+          'f|f', '46) fn_fattura_mail_stato: ne'' dell''app ne'' di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_fattura_componi(jsonb, boolean)'),
+          'f|f', '47) fn_fattura_componi: ne'' dell''app ne'' di PUBLIC');
+SELECT is(
+    (SELECT string_agg(pg_temp.eseguibile(f::regprocedure), ' ' ORDER BY f)
+       FROM unnest(ARRAY['shop.fn_fatture_totali()', 'shop.fn_fatture(integer, integer, text, date, date)',
+                         'shop.fn_fattura(bigint)', 'shop.fn_fattura_chiedi_mail(bigint)']) f),
+    't|f t|f t|f t|f',
+    '48) le letture e il verbo delle fatture sono dell''app, non di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_invio_lavoro(integer)'),
+          't|f', '49) shop.fn_invio_lavoro, ricreata, resta dell''app e non di PUBLIC');
+SELECT is(pg_temp.eseguibile('shop.fn_stampa_scaricabile(character varying, bigint, character varying)'),
+          'f|f', '50) shop.fn_stampa_scaricabile, ricreata, resta riservata');
 
 SELECT * FROM finish();
 ROLLBACK;

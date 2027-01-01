@@ -66,6 +66,7 @@ search:
 - [fn_check_famiglia_documento_disattivabile](funzioni/fn_check_famiglia_documento_disattivabile.md) — Dice perché una famiglia di documento non si può spegnere; se si può, risponde con un elenco vuoto.
 - [fn_check_famiglia_documento_struttura_modificabile](funzioni/fn_check_famiglia_documento_struttura_modificabile.md) — Dice perché non si possono più cambiare le colonne che spiegano come il documento di una famiglia porta numero, cliente e serie; se si può, risponde con un elenco vuoto.
 - [fn_check_fattura_correggibile](funzioni/fn_check_fattura_correggibile.md) — Dice che cosa ferma la correzione di una fattura numerata, quella che tiene numero e data: rende l'elenco dei motivi, vuoto quando la fattura si può correggere.
+- [fn_check_fattura_dichiarabile_inviata](funzioni/fn_check_fattura_dichiarabile_inviata.md)
 - [fn_check_fattura_eliminabile_da_lotto](funzioni/fn_check_fattura_eliminabile_da_lotto.md) — Elenca i motivi che impediscono di togliere una fattura da un lotto; se la fattura si può togliere, risponde con un elenco vuoto.
 - [fn_check_fattura_emettibile](funzioni/fn_check_fattura_emettibile.md) — Elenca i motivi per cui una fattura non si può emettere; se la fattura è emettibile, risponde con un elenco vuoto.
 - [fn_check_fatture_legami_fermano_pulizia](funzioni/fn_check_fatture_legami_fermano_pulizia.md) — Dice se un gruppo di fatture ha legami che impediscono di disfarle con un verbo d'uscita ordinario. Risponde con un elenco vuoto se niente ferma, altrimenti con i motivi in ordine.
@@ -358,10 +359,12 @@ search:
 - [fn_scope_email_consulta_perimetro](funzioni/fn_scope_email_consulta_perimetro.md) — La lettura allargata della posta: chi ha l'azione `consulta_email_tutte` legge le mail di reparto e personali dei colleghi, dentro l'azienda in cui lavora.
 - [fn_scope_email_consulta_tutte](funzioni/fn_scope_email_consulta_tutte.md) — Chi guarda ha l'azione `consulta_email_tutte`, cioè legge le mail di reparto e personali dei colleghi nella sua azienda?
 - [fn_scope_evento_agenda](funzioni/fn_scope_evento_agenda.md) — La regola di chi legge un evento dell'agenda. La usa la policy di `pratiche.eventi_agenda`, che le passa chi guarda già calcolato una volta per istruzione.
+- [fn_scope_fattura_letta_dal_cliente](funzioni/fn_scope_fattura_letta_dal_cliente.md)
 - [fn_scope_identita_processo](funzioni/fn_scope_identita_processo.md) — Dice se un utente è l'identità tecnica viva di un processo. Serve a chi deve decidere se una macchina può leggere qualcosa: le mail di sistema per chi le spedisce, i lavori di sistema per chi drena la coda.
 - [fn_scope_note_cliente_perimetro](funzioni/fn_scope_note_cliente_perimetro.md) — Lo smistatore delle note di vendita per la veste `CLIENTE`: la nota è appesa a un documento di un conto della veste che guarda?
 - [fn_scope_note_ef_perimetro](funzioni/fn_scope_note_ef_perimetro.md) — Lo smistatore delle note di vendita per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
 - [fn_scope_note_magazzino_ef_perimetro](funzioni/fn_scope_note_magazzino_ef_perimetro.md) — Lo smistatore delle note di magazzino per l'operatore: l'azienda del documento a cui la nota è appesa sta nel perimetro di chi guarda?
+- [fn_scope_ordine_letto_dal_cliente](funzioni/fn_scope_ordine_letto_dal_cliente.md)
 - [fn_scope_pratica_riservata](funzioni/fn_scope_pratica_riservata.md) — La regola di chi vede una pratica riservata: chi l'ha aperta e il `SUPER_ADMIN`. Una pratica non riservata passa sempre. La usano le policy di `pratiche.pratiche`, accanto a quella dell'azienda: tolgono righe, non ne aggiungono.
 - [fn_scope_pratica_riservata_via](funzioni/fn_scope_pratica_riservata_via.md) — La regola di `script.fn_scope_pratica_riservata` per una riga che appartiene a una pratica: note, allegati, giornale, sospensioni, flussi, e le loro copie di storico. La pratica la trova lei, dalla chiave.
 - [fn_scope_ruolo_perimetro](funzioni/fn_scope_ruolo_perimetro.md) — Dice se almeno una delle aziende di un ruolo cliente sta nel perimetro dell'operatore. È il confronto che fanno le policy dei figli del ruolo.

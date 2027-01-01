@@ -20,17 +20,16 @@ AS $function$
 DECLARE
     v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(p_chi);
     v_perimetro bigint[];
-    v_bozza     config.stati_doc_ordini.id%TYPE;
 BEGIN
     -- Scopo: gli ordini che la veste CLIENTE della sessione legge (tutti,
-    --   o il solo p_ordine_id): quelli dei conti del suo perimetro, fuori
-    --   dalla bozza. Senza una veste CLIENTE: zero righe.
+    --   o il solo p_ordine_id): quelli dei conti del suo perimetro, fra
+    --   quelli che il cliente legge (script.fn_scope_ordine_letto_dal_cliente).
+    --   Senza una veste CLIENTE: zero righe.
     IF v_identita IS NULL
        OR script.fn_ruolo_applicativo_di_sessione(p_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
         RETURN;
     END IF;
     v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
-    v_bozza     := script.fn_stato_iniziale_id('config.stati_doc_ordini'::regclass);
 
     RETURN QUERY
     SELECT o.id, o.numero, o.data, st.codice_interno, st.descrizione,
@@ -44,13 +43,13 @@ BEGIN
       JOIN config.utilities u         ON u.id  = o.utility_id
       LEFT JOIN anagrafiche.clienti c ON c.billing_account_id = o.billing_account_id
      WHERE script.fn_scope_ba_perimetro(v_perimetro, o.billing_account_id)
-       AND o.stato_doc_ordine_id <> v_bozza
+       AND script.fn_scope_ordine_letto_dal_cliente(o.stato_doc_ordine_id)
        AND (p_ordine_id IS NULL OR o.id = p_ordine_id);
 END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_ordini_del_cliente(p_chi text, p_ordine_id bigint)
-IS 'Gli ordini che la veste CLIENTE della sessione legge nel negozio (tutti, o il solo p_ordine_id): quelli dei conti del suo perimetro (script.fn_get_identita_ba_perimetro), fuori dallo stato iniziale. Ci sono gli ordini nati dal carrello e quelli scritti da un operatore, gli annullati si'', le bozze mai. Non chiede il negozio aperto: il cliente cessato legge ancora i suoi ordini. Per ognuno: numero, data, stato (codice e descrizione), il cliente del conto con la descrizione dell''utility e l''indirizzo della fornitura, totale, e anno, serie e progressivo per l''ordinamento. Senza una veste CLIENTE: zero righe. Sede unica del perimetro per shop.fn_ordini e shop.fn_ordine. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+IS 'Gli ordini che la veste CLIENTE della sessione legge nel negozio (tutti, o il solo p_ordine_id): quelli dei conti del suo perimetro (script.fn_get_identita_ba_perimetro), fra quelli che il cliente legge (script.fn_scope_ordine_letto_dal_cliente: fuori dallo stato iniziale). Ci sono gli ordini nati dal carrello e quelli scritti da un operatore, gli annullati si'', le bozze mai. Non chiede il negozio aperto: il cliente cessato legge ancora i suoi ordini. Per ognuno: numero, data, stato (codice e descrizione), il cliente del conto con la descrizione dell''utility e l''indirizzo della fornitura, totale, e anno, serie e progressivo per l''ordinamento. Senza una veste CLIENTE: zero righe. Sede unica del perimetro per shop.fn_ordini e shop.fn_ordine. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
 ```
 
 </div>

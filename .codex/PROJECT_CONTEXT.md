@@ -234,8 +234,12 @@ in `config.tabelle_gestibili`; `config.aree_funzionali` in sola lettura per l'ap
   2026-12-31): elenco, dettaglio, saldi, PDF e mail su richiesta. Le decisioni sulla pagina sono prese (D-F1 … D-F6); il brief
   assorbe le scadenze del cliente dal brief degli incassi (§3.3). Decise il 2026-12-31 le domande del §5 (il cliente vede la
   fattura dall'invio allo SDI; la stessa regola di perimetro va nella policy, e gli ordini si allineano nello stesso giro).
-  Non iniziato: dopo la rilettura critica (§10, 2026-12-31) le domande D-F14 … D-F20 sono decise e Tid ha dato il via al
-  giro DB, sul piano a un giro DB e un giro BE/FE (§10.3).
+  Dopo la rilettura critica (§10, 2026-12-31) le domande D-F14 … D-F20 sono decise e Tid ha dato il via al
+  giro DB, sul piano a un giro DB e un giro BE/FE (§10.3). Prima metà del giro DB scritta e provata sullo scratch il
+  2026-12-31 (§10.5): il perimetro del cliente su fatture e ordini, il verbo «dichiara
+  inviata», la valuta della fattura obbligatoria (`20261230-28` … `-33`). Il 2027-01-01 Tid ha confermato il contratto
+  (§10.6) e la seconda metà è scritta e provata sullo scratch: le tre letture, la mail su richiesta, la postura,
+  il destinatario della bozza del processo (`20261230-34` … `-38`). Il giro DB è applicato e committato il 2027-01-01 (`/verifica-db` passata, pgTAP verdi come applicazione): tocca al giro BE/FE (§8, 12 … 18).
 - 📝 **Il negozio dell'area clienti: catalogo col prezzo del cliente, carrello, ordine, import**
   (`work-in-progress/analisi-negozio-area-clienti.md`, Tid 2026-12-27; scorporata lo stesso giorno dal §10
   dell'analisi dell'area clienti): verificato e deciso nelle linee (sei decisioni, otto problemi del software),

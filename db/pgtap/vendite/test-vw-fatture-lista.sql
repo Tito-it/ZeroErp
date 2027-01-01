@@ -20,7 +20,7 @@
 -- 3) nessun FAN-OUT: una riga di vista per ogni fattura visibile
 -- 4) l'unico JOIN interno resta dimostrabile: `natura_doc_id` NOT NULL + FK
 -- 5) e tutti gli altri join sono LEFT (nessun altro INNER nel corpo)
--- 6) fixture: una fattura SENZA stato, utility e valuta compare lo stesso
+-- 6) fixture: una fattura SENZA utility e tipo documento compare lo stesso
 -- 7) e ci compare con cliente ed emittente fiscale risolti
 -- 8) la vista non fa scope per conto suo: le righe sono esattamente quelle
 --    che l'operatore vede su vendite.fatture
@@ -175,10 +175,10 @@ SELECT is(
 
 -- ============================================================
 -- FIXTURE — una fattura con le decodifiche NULLE.
--- ⚠️ Le colonne stato/tipo/utility/valuta sono NULLABLE nello schema: oggi sui
---    dati di sviluppo sono tutte valorizzate, ma la domanda e' «puo'
---    succedere?». Se un domani qualcuno rimettesse quei join in INNER, questa
---    riga sparirebbe dalla vista e il test 6 diventerebbe rosso.
+-- ⚠️ Le colonne tipo documento e utility sono NULLABLE nello schema (stato e
+--    valuta no: la fattura li ha sempre): la domanda e' «puo' succedere?». Se
+--    un domani qualcuno rimettesse quei join in INNER, questa riga sparirebbe
+--    dalla vista e il test 6 diventerebbe rosso.
 -- ⚠️ Il documento si crea con l'emittente dell'operatore: la RLS e' attiva e
 --    una fixture che scrive fuori perimetro non passa la WITH CHECK.
 -- ============================================================
@@ -203,9 +203,9 @@ CREATE TEMP TABLE tmp_fatt_nuda AS
 WITH ins AS (
     INSERT INTO vendite.fatture
         (registro_id, data, emittente_soggetto_ruolo_id, billing_account_id,
-         tasso_cambio, natura_doc_id, meta)
+         valuta_id, tasso_cambio, natura_doc_id, meta)
     SELECT r.registro_id, DATE '2026-08-24', r.emittente_sr_id, r.billing_account_id,
-           1, r.natura_fattura_id,
+           vendite.fn_get_valuta_id(r.billing_account_id, r.emittente_sr_id), 1, r.natura_fattura_id,
            jsonb_build_object('test_scope', 'pgtap_vw_fatture_lista')
       FROM tmp_refs_vfl r
     RETURNING id
@@ -216,7 +216,7 @@ SELECT is(
   (SELECT (count(*) = 1)::text FROM vendite.vw_fatture_lista v
     WHERE v.id = (SELECT id FROM tmp_fatt_nuda)),
   'true',
-  '6) una fattura senza stato, utility e valuta compare lo stesso: i join sono LEFT'
+  '6) una fattura senza utility e tipo documento compare lo stesso: i join sono LEFT'
 );
 
 -- ============================================================
