@@ -690,7 +690,7 @@ non anticipa il «in uso»: lo decide la FK alla cancellazione.
 | `minimo_soglia_min` | numeric \| null | No | Soglia minima |
 | `minimo_soglia_max` | numeric \| null | No | Soglia massima (`>= minimo_soglia_min`) |
 | `aperta_iscrizione` | bool | No | Apre l'utility a chi si iscrive da se' (default `false`). Mai `null`: la colonna e' NOT NULL. Un'utility che chiede il PDP non si apre: `409 E_UTILITY_PDP_NON_APRIBILE` col campo, dal guard del DB |
-| `aperta_negozio` | bool | No | Apre il negozio dell'area clienti su quell'utility (default `false`). Mai `null`. Vale anche per un'utility che chiede il PDP |
+| `aperta_negozio` | bool | No | Apre il negozio dell'area clienti su quell'utility (default `false`). Mai `null`. Vale anche per un'utility che chiede il PDP. Senza un'email fra i contatti predefiniti dell'azienda non si apre: `409 E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA` col campo e col bersaglio `SOGGETTO` (il soggetto dell'azienda), dal guard del DB |
 
 ⛔ `attivo` non e' nel contratto: una chiave fuori contratto e' un `400
 E_ANAG_VALIDAZIONE` che la nomina.
@@ -744,7 +744,13 @@ Campi editabili, tutti facoltativi e annullabili: `minimo_soglia_min`,
 Si scrive qui anche `aperta_iscrizione` (bool, mai `null`: `400 E_ANAG_VALIDAZIONE` che
 lo nomina): il «togli i parametri» non lo tocca. Aprire un'utility che chiede il PDP e'
 `409 E_UTILITY_PDP_NON_APRIBILE`, col campo `aperta_iscrizione`.
-Allo stesso modo `aperta_negozio` (bool, mai `null`): qui il PDP non conta.
+Allo stesso modo `aperta_negozio` (bool, mai `null`): qui il PDP non conta. Conta l'email dell'azienda: senza
+un'email su un contatto predefinito (del ruolo di emittente o del soggetto) la risposta e'
+`409 E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`, col campo `aperta_negozio` e il bersaglio `SOGGETTO`, da cui il
+frontend offre «Apri» sulla scheda del soggetto. Vale anche alla nascita della riga (`POST`). A negozio
+aperto, togliere quell'email dai contatti dell'azienda (modifica o cancellazione di un contatto) e'
+`409 E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, col campo `email` e lo stesso bersaglio: il guard giudica
+alla fine della transazione della richiesta.
 
 #### Esempio cURL — PATCH utility
 

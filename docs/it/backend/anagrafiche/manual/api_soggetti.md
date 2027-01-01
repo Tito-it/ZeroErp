@@ -677,6 +677,12 @@ predefinito un altro contatto (§6.3). L'ultimo contatto del contesto di un ruol
 `400 E_DATABASE` generico (misurato il 2026-11-26): il codice parlante è del DB, col contatto obbligatorio di T6
 (brief-db-revisione-anagrafiche §22.7).
 
+**L'email dell'azienda a negozio aperto** (dal 2026-12-31). Se il contatto è di un'azienda con il negozio aperto
+su una sua utility, la modifica che toglie l'`email` o la cancellazione che lascia l'azienda senza un'email fra i
+contatti predefiniti è `409 E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, campo `email`, bersaglio `SOGGETTO` (il
+soggetto dell'azienda). Il guard del DB giudica alla fine della transazione della richiesta. Il verso opposto,
+aprire il negozio senza quell'email, è in [api_emittenti_fiscali](api_emittenti_fiscali.md).
+
 ### 6.3 Rendi predefinito
 
 | | |

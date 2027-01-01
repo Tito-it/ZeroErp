@@ -32,6 +32,7 @@ from apps.config.sorgenti import SORGENTE_ORDINE_VENDITA
 from apps.core.db.email_repository import EmailRepository
 from apps.core.db.processi_repository import ProcessiRepository
 from apps.core.services.db_error_fields import db_error_code, diagnostica_db
+from apps.core.services.email_constants import AMBITO_AZIENDA
 from apps.core.services.email_outbox_service import EmailOutboxService
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.fan_out import messaggio_eccezione
@@ -54,9 +55,14 @@ TEMPLATE_CONFERMA = "NEGOZIO_CONFERMA_ORDINE"
 # L'esito della richiesta di prezzo (`shop.fn_invio_lavoro`) → il testo.
 TEMPLATE_AVVISO = {"RISPOSTA": "NEGOZIO_PREZZO_RISPOSTA", "RIFIUTO": "NEGOZIO_PREZZO_RIFIUTO"}
 
-# ⚠️ L'ambito della bozza: dell'utente tecnico, non dell'azienda (P-30 del brief,
-#    che Tid deve confermare). Se cambia, cambia qui.
-AMBITO = "OPERATORE"
+# ⭐ L'ambito della bozza: la mail del negozio e' dell'AZIENDA (R-17 del brief,
+#    §20; Tid, 2026-12-31), non dell'utente tecnico che la prepara: la vede chi
+#    lavora dentro quell'azienda, e chi risponde scrive all'azienda.
+# ⛔ `rispondi_a` non si passa: lo scrive il DB dal contatto predefinito
+#    dell'azienda (`E_CAMPO_NON_AMMESSO` a chi lo manda). Se l'azienda non lo
+#    ha, la bozza non nasce (`E_EMAIL_AZIENDA_SENZA_INDIRIZZO`): e' un
+#    tentativo non riuscito di questa mail, come gli altri.
+AMBITO = AMBITO_AZIENDA
 
 # Come e' finita una mail in questo giro.
 PARTITA = "partite"

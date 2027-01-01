@@ -120,9 +120,12 @@ rifiuto, e la fattura che il cliente ha chiesto di ricevere.
   lavoro automatico, `invia_conferme_negozio`, con l'utente tecnico dell'azienda. Nessun operatore la rivede
 * Il lavoro conferma e non spedisce: la spedizione, i tentativi della posta e l'esito sono quelli di ogni
   bozza confermata
-* La bozza e' dell'utente tecnico che l'ha scritta (ambito `OPERATORE`): un operatore non la trova fra le
-  sue mail. A che punto e' lo legge sull'ordine, sulla richiesta di prezzo o sulla richiesta della
-  fattura: da fare, in invio, spedita, fallita
+* La bozza e' dell'**azienda** (ambito `AZIENDA`), non dell'utente tecnico che l'ha scritta: la vede chi
+  lavora dentro quell'azienda, e chi risponde scrive all'azienda (vedi
+  [La mail d'azienda e l'indirizzo a cui si risponde](#la-mail-dazienda-e-lindirizzo-a-cui-si-risponde)). A che
+  punto e' lo si legge anche sull'ordine o sulla richiesta di prezzo: da fare, in invio, spedita, fallita
+* Se l'azienda non ha un'email fra i contatti predefiniti la bozza non nasce: per il lavoro e' un tentativo
+  non riuscito di quella mail, scritto accanto all'ordine, e le altre vanno avanti
 * Una mail fallita non si corregge a mano: l'operatore la fa **ripartire** dal negozio, e il lavoro ne
   scrive una nuova. Quella vecchia resta nel registro. La fattura fa eccezione: la richiede di nuovo il
   cliente

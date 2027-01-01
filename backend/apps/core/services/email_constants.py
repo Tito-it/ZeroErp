@@ -33,10 +33,29 @@ from typing import Any
 AMBITO_SISTEMA = "SISTEMA"
 AMBITO_REPARTO = "REPARTO"
 AMBITO_OPERATORE = "OPERATORE"
+# ⭐ `AZIENDA` (2026-12-31, R-17 di brief-negozio-area-clienti §20): la mail che
+#    l'azienda manda da sola, a suo nome. La vede chiunque lavori dentro
+#    quell'azienda, e porta l'indirizzo a cui rispondere (`rispondi_a`, che
+#    scrive il DB). ⛔ Non la sceglie una persona: la chiede il solo processo
+#    delle mail del negozio, e a chiunque altro il DB risponde
+#    `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`. Qui il valore c'e' perche' si LEGGE.
+AMBITO_AZIENDA = "AZIENDA"
 
 # ⚠️ L'ordine e' quello del CHECK a database, e il confronto e' su insiemi: qui
 #    conta che ci siano tutti, non la sequenza.
-AMBITI_EMAIL: tuple[str, ...] = (AMBITO_SISTEMA, AMBITO_REPARTO, AMBITO_OPERATORE)
+AMBITI_EMAIL: tuple[str, ...] = (
+    AMBITO_SISTEMA, AMBITO_REPARTO, AMBITO_OPERATORE, AMBITO_AZIENDA,
+)
+
+# ⭐ Gli ambiti che si possono CHIEDERE dalla rotta che prepara una bozza da
+#    template (`POST /core/email/prepare/`): tutti, meno `AZIENDA`, che non e'
+#    di una persona (Tid, 2026-12-31). La rotta lo rifiuta con un 400 sul campo
+#    invece di lasciarlo arrivare al DB, dove il rifiuto e' un errore tecnico.
+# ⛔ Il cancello resta il DB (`config.fn_email_guard_ambito_azienda`): questo
+#    elenco dice solo che cosa la rotta dichiara di accettare.
+AMBITI_BOZZA_DA_ROTTA: tuple[str, ...] = tuple(
+    a for a in AMBITI_EMAIL if a != AMBITO_AZIENDA
+)
 
 
 # ⭐ GLI STATI DI `config.email_log`, con la frase che l'operatore legge nel

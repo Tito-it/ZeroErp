@@ -39,22 +39,37 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 (brief-db-accessi-area-clienti §5.15.16 punto 9, 2026-12-08)
 9) EmittenteUtilityGestitaDbTests.test_il_negozio_dell_utility — il negozio si apre e si chiude
    su ogni utility, anche col PDP, senza toccare l'iscrizione ne' i parametri; `null` e' un 400
+(brief-negozio-area-clienti §20.6, R-17, 2026-12-31)
+10) EmittenteUtilityGestitaDbTests.test_il_negozio_vuole_l_email_dell_azienda — senza un'email
+    fra i contatti predefiniti dell'azienda il negozio non si apre, ne' in modifica ne' alla
+    nascita della riga: 409 `E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`, campo `aperta_negozio`,
+    bersaglio il soggetto dell'azienda. Rimessa l'email, si apre
+11) EmittenteUtilityGestitaDbTests.test_a_negozio_aperto_l_email_dell_azienda_resta — togliere
+    l'email al contatto, o cancellarlo, e' 409 `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, campo
+    `email`, bersaglio il soggetto. Il guard giudica al COMMIT: qui lo si chiama subito
 """
 from __future__ import annotations
 
 import unittest
 
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 
 from apps.anagrafiche.services.emittenti_fiscali_service import (
     EmittentiFiscaliUtilitiesService,
 )
+from apps.core.services.error_translator import ErrorTranslator
 from apps.core.services.service_errors import ServiceError
 from apps.core.tests.db_e2e import (
     apri_contesto_su,
     apri_super_admin_costruito,
     apri_transazione_annullata,
     richiedi_db_provvisto,
+)
+
+# Il guard differito dell'email dell'azienda, chiamato subito: dalle rotte lo
+# giudica il COMMIT della richiesta, che in un test annullato non arriva.
+_GUARD_EMAIL_AZIENDA_IMMEDIATO = (
+    "SET CONSTRAINTS anagrafiche.trg_contatti_def_guard_email_azienda_negozio_upd_dlt IMMEDIATE"
 )
 
 
@@ -265,3 +280,96 @@ class EmittenteUtilityGestitaDbTests(unittest.TestCase):
             self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": None})
         self.assertEqual("E_ANAG_VALIDAZIONE", ctx.exception.code)
         self.assertIn("aperta_negozio", ctx.exception.message)
+
+    # ── R-17: il negozio e l'email dell'azienda ──────────────────
+
+    # Scopo: il soggetto dell'azienda e i suoi contatti con un'email.
+    def _contatti_con_email(self) -> tuple[str, list[int]]:
+        with connection.cursor() as cur:
+            cur.execute("SELECT soggetto_id FROM anagrafiche.soggetti_ruoli WHERE id = %s", [self.sr_id])
+            soggetto_id = str(cur.fetchone()[0])
+            cur.execute(
+                "SELECT id FROM anagrafiche.contatti WHERE soggetto_id = %s::uuid AND email IS NOT NULL ORDER BY id",
+                [soggetto_id],
+            )
+            return soggetto_id, [r[0] for r in cur.fetchall()]
+
+    # Scopo: l'errore come lo vede il client: codice, status, campi, bersagli.
+    @staticmethod
+    def _envelope(exc: Exception) -> tuple[str, int, tuple[str, ...] | None, list[dict] | None]:
+        api = ErrorTranslator.to_api_error(exc)
+        return api.code, ErrorTranslator.get_http_status(api), api.fields, api.to_dict().get("targets")
+
+    def test_il_negozio_vuole_l_email_dell_azienda(self) -> None:
+        self._apri_admin()
+        riga = self._una_gestita()
+        soggetto_id, contatti = self._contatti_con_email()
+        self.assertTrue(contatti, "l'azienda di prova nasce con un'email")
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE anagrafiche.contatti SET email = NULL, telefono = COALESCE(telefono, '0212345678')"
+                " WHERE id = ANY(%s) RETURNING id, email",
+                [contatti],
+            )
+            tolte = dict(cur.fetchall())
+        self.assertEqual(sorted(tolte), contatti)
+        atteso = (
+            "E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA", 409, ("aperta_negozio",),
+            [{"type": "SOGGETTO", "id": soggetto_id}],
+        )
+
+        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+            self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": True})
+        self.assertEqual(self._envelope(ctx.exception), atteso)
+        self.assertFalse(self._righe()[riga["utility_id"]]["aperta_negozio"])
+
+        # Alla nascita della riga vale lo stesso.
+        self.svc.elimina_record(self.emittente_id, riga["record_id"])
+        with self.assertRaises(ServiceError) as ctx, transaction.atomic():
+            self.svc.crea_record(self.emittente_id, {"utility_id": riga["utility_id"], "aperta_negozio": True})
+        self.assertEqual(self._envelope(ctx.exception), atteso)
+        nuova = self.svc.crea_record(self.emittente_id, {"utility_id": riga["utility_id"]})
+
+        # Rimessa l'email, il negozio si apre.
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE anagrafiche.contatti SET email = 'azienda.utg@example.invalid' WHERE id = %s", [contatti[0]],
+            )
+        self.svc.aggiorna_record(self.emittente_id, nuova["id"], {"aperta_negozio": True})
+        self.assertTrue(self._righe()[riga["utility_id"]]["aperta_negozio"])
+
+    def test_a_negozio_aperto_l_email_dell_azienda_resta(self) -> None:
+        from apps.anagrafiche.services.soggetti_service import SoggettiService
+
+        self._apri_admin()
+        riga = self._una_gestita()
+        soggetto_id, contatti = self._contatti_con_email()
+        self.assertTrue(contatti, "l'azienda di prova nasce con un'email")
+        self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": True})
+        atteso = (
+            "E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO", 409, ("email",),
+            [{"type": "SOGGETTO", "id": soggetto_id}],
+        )
+        gesti = {
+            "modifica": lambda c: SoggettiService().update_contatto(
+                c, {"email": None, "telefono": "0212345678"}, soggetto_id=soggetto_id),
+            "cancellazione": lambda c: SoggettiService().delete_contatto(soggetto_id, c),
+        }
+        for nome, gesto in gesti.items():
+            with self.subTest(gesto=nome):
+                with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+                    for contatto in contatti:
+                        gesto(contatto)
+                    with connection.cursor() as cur:
+                        cur.execute(_GUARD_EMAIL_AZIENDA_IMMEDIATO)
+                self.assertEqual(self._envelope(ctx.exception), atteso)
+        self.assertEqual(self._contatti_con_email()[1], contatti)
+
+        # A negozio chiuso l'email si toglie.
+        self.svc.aggiorna_record(self.emittente_id, riga["record_id"], {"aperta_negozio": False})
+        with transaction.atomic():
+            for contatto in contatti:
+                gesti["modifica"](contatto)
+            with connection.cursor() as cur:
+                cur.execute(_GUARD_EMAIL_AZIENDA_IMMEDIATO)
+        self.assertEqual(self._contatti_con_email()[1], [])

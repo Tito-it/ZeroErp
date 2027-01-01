@@ -301,7 +301,7 @@ class LinkPraticaSorgenteDbTests(TestCase):
             ("SOLO_SERVIZI", "RAMO_CHIUSO", "RAMO_CHIUSO"),
         ):
             with self.subTest(esito=esito):
-                punto = transaction.savepoint()
+                punto = transaction.savepoint_create()
                 self._completa("SMISTAMENTO", esito)
                 self.assertEqual(self._ramo_e_id("CONFERMA_ORDINE")["ramo"], conferma)
                 self.assertEqual(self._ramo_e_id("INVIO_COMMESSA")["ramo"], invio)

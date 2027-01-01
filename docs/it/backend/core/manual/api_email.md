@@ -402,7 +402,7 @@ Risolve template e account, renderizza variabili, fa nascere la bozza `DRAFT` co
 | `destinatari_cc` | array | No | Indirizzi CC |
 | `tipo_prestazione_id` | int | No | Per specializzazione template |
 | `lingua` | string | No | Default `it` |
-| `ambito` | string | **Si** | `SISTEMA`/`REPARTO`/`OPERATORE` — **nessun default** |
+| `ambito` | string | **Si** | `SISTEMA`/`REPARTO`/`OPERATORE` — **nessun default**. `AZIENDA` e' nel vocabolario ma non e' di una persona: la rotta lo rifiuta con `400 E_EMAIL_OP` sul campo `ambito` (dal 2027-01-01; prima arrivava al DB ed era un 500) |
 | `pratica_id` | int | No | Collegamento a pratica |
 | `auth_user_id` | int | No | Operatore destinatario |
 
@@ -453,7 +453,8 @@ Risposta: `{"bozza": {...}, "destinatari_proposti": [...]}` (vedi sotto). Rifiut
 `E_EMAIL_DOCUMENTO_NON_TROVATO` (404), `E_EMAIL_DOCUMENTO_SENZA_FILE` (409),
 `E_EMAIL_AZIENDA_NON_SCELTA` (409: il super admin senza azienda scelta, D-31),
 `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` (500, tecnico: un `ambito` che non e' `REPARTO` ne'
-`OPERATORE`; dal 2026-12-21 al posto di `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato).
+`OPERATORE`, compreso `AZIENDA` chiesto da una persona; dal 2026-12-21 al posto di
+`E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato).
 
 ### Destinatari proposti
 
@@ -689,7 +690,8 @@ bozza e dai guard del registro; arrivano all'envelope con la classe del catalogo
 | `E_EMAIL_NON_BOZZA` | 409 | la mail non e' piu' in bozza: modifica, invio, annullo, allegati |
 | `E_CAMPO_NON_AMMESSO` | 400 | un campo fuori elenco nella creazione o nella modifica della bozza |
 | `E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE` | 403 | l'ambito di una bozza lo cambia solo chi l'ha scritta (D-36) |
-| `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` | 500 | errore tecnico: un ambito che non e' `REPARTO` ne' `OPERATORE`, chiesto o gia' sulla bozza (D-39). Dal 2026-12-21 sostituisce `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato |
+| `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` | 500 | errore tecnico: un ambito che non e' `REPARTO` ne' `OPERATORE`, chiesto o gia' sulla bozza (D-39), oppure `AZIENDA` chiesto da chi non e' il processo delle mail del negozio. Dal 2026-12-21 sostituisce `E_EMAIL_DOCUMENTO_AMBITO_NON_AMMESSO`, ritirato |
+| `E_EMAIL_AZIENDA_SENZA_INDIRIZZO` | 409 | una bozza `AZIENDA` per un'azienda senza un'email fra i contatti predefiniti. Lo riceve il processo delle mail del negozio, che lo conta come tentativo non riuscito |
 | `E_EMAIL_BOZZA_SENZA_DESTINATARIO` | 400 | conferma di una bozza senza destinatario |
 | `E_EMAIL_ACCOUNT_NON_CONFIGURATO` | 500 | nessun account email acceso da cui spedire |
 | `E_EMAIL_TEMPLATE_NON_CONFIGURATO` | 500 | nessun template per l'invio, dopo il ripiego (codice del backend) |
@@ -768,6 +770,15 @@ Ogni email (outbox e log) ha un campo `ambito`:
 | `SISTEMA` | Email infrastrutturali (inviti, reset) | Solo super admin |
 | `REPARTO` | Email del reparto (comunicazioni a clienti/fornitori) | Operatori dell'unita' organizzativa + super admin |
 | `OPERATORE` | Email personale dell'operatore | Solo l'autore (`creato_da_user_id`) + super admin |
+| `AZIENDA` | Email che l'azienda manda da sola, a suo nome (le mail del negozio dell'area clienti) | Chiunque lavori dentro quell'azienda |
+
+**La mail d'azienda** (dal 2026-12-31). `AZIENDA` non si sceglie da una rotta: la bozza la prepara il solo
+processo `invia_conferme_negozio` (`apps/portale/services/negozio_invio_service.py`). Bozza e riga del
+registro portano `rispondi_a`, l'email del contatto predefinito dell'azienda: la scrive il DB alla nascita
+della bozza, e chi la passa riceve `E_CAMPO_NON_AMMESSO`. Il dettaglio della bozza e quello del registro,
+e la lista del registro, la rendono (`null` su ogni altro ambito). Alla spedizione
+(`EmailDispatchService.spedisci_riga_registro`) l'intestazione `Reply-To` e' `rispondi_a` della riga, se
+c'e', altrimenti `email_reply_to` dell'account: la mail parte dalla casella di sempre.
 
 ⭐ **La regola la applica il database, dal 2026-09-25**: le policy RLS di
 `config.email_log`, `config.email_outbox` e `config.email_allegato` passano tutte

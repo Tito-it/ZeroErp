@@ -391,7 +391,7 @@ Due usi, che non si mescolano (dal 2026-10-14, brief-db-articoli-ammessi-per-doc
 
 | Parametro | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|
-| `documento` | string | Sì | Codice di `config.tipi_entita`: `PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`, `OFFERTA_COMMERCIALE`, `CONTRATTO`, `LISTINO_VERSIONE`, `ARTICOLO` (la distinta), `PROMO_ARTICOLO`. Maiuscolo non richiesto. Sconosciuto: lo rifiuta la funzione (`E_DOC_TIPO_NON_GESTITO`) |
+| `documento` | string | Sì | Codice di `config.tipi_entita`: `PREVENTIVO`, `ORDINE_VENDITA`, `DDT_VENDITA`, `OFFERTA_COMMERCIALE`, `CONTRATTO`, `LISTINO_VERSIONE`, `ARTICOLO` (la distinta), `PROMO_ARTICOLO`, `ARTICOLO_VENDIBILE` (la vetrina del negozio, dal 2026-12-31: senza `documento_id`). Maiuscolo non richiesto. Sconosciuto: lo rifiuta la funzione (`E_DOC_TIPO_NON_GESTITO`) |
 | `documento_id` | int | per i documenti con testata | L'id della testata salvata (o della versione di listino). Mancante: `E_PARAMETRO_INVALIDO` |
 | `tipo_eccezione` | string | offerta e contratto | `AGGIUNTA`, `OVERRIDE`, `ESCLUSIONE` (l'enum del DB). Fuori enum: `400` `E_CATALOGO_VALIDATION` |
 | `articolo_padre_id` | uuid | distinta | Il padre. Non UUID: `400` `E_VALIDATION_INPUT` |

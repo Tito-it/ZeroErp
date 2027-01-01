@@ -43,7 +43,9 @@ Indice test eseguiti (opt-in `ZEROERP_TEST_DB_E2E=1`):
 6-bis) EmailBozzaInvioDbTests.test_l_ambito_si_cambia_dalla_patch_e_si_rilegge
    `update_draft(ambito=…)`: la chiave arriva al verbo, la bozza resa porta
    l'ambito e il reparto scritti dal DB; `SISTEMA` e'
-   `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`.
+   `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`. Lo stesso `AZIENDA` chiesto da una
+   persona (R-17), dalla modifica, dalla bozza di una stampa e dalla bozza da
+   template: l'ambito e' nel vocabolario, ma lo usa il solo processo del negozio.
 7) EmailBozzaInvioDbTests.test_un_formato_non_ammesso_e_rifiutato_e_il_file_tolto
    `add_attachment` con un MIME fuori elenco: `E_EMAIL_FORMATO_NON_AMMESSO`
    dal DB, e il file scritto prima si toglie dal disco.
@@ -436,6 +438,25 @@ class EmailBozzaInvioDbTests(unittest.TestCase):
                 with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
                     EmailOutboxService().update_draft(outbox_id, ambito="SISTEMA")
                 self.assertEqual(db_error_code(ctx.exception), "E_EMAIL_BOZZA_AMBITO_NON_AMMESSO")
+
+                # `AZIENDA` e' un ambito vero, ma non di una persona: nessuna
+                # delle tre porte della bozza lo concede a chi non e' il processo.
+                servizio = EmailOutboxService()
+                porte = {
+                    "modifica": lambda: servizio.update_draft(outbox_id, ambito="AZIENDA"),
+                    "stampa": lambda: servizio.da_documento(
+                        documento_generato_id=mondo["documento"], ambito="AZIENDA", operatore="Operatore di prova",
+                    ),
+                    "template": lambda: servizio.prepare_draft(
+                        codice_template="INVIO_DOCUMENTO", destinatario="a@example.invalid", variabili={},
+                        ambito="AZIENDA", emittente_fiscale_id=mondo["emittente"],
+                    ),
+                }
+                for nome, porta in porte.items():
+                    with self.subTest(porta=nome):
+                        with self.assertRaises(DatabaseError) as ctx, transaction.atomic():
+                            porta()
+                        self.assertEqual(db_error_code(ctx.exception), "E_EMAIL_BOZZA_AMBITO_NON_AMMESSO")
                 raise Annulla
         except Annulla:
             pass
