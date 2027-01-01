@@ -87,7 +87,7 @@ CREATE TEMP TABLE t_f (k text PRIMARY KEY, fattura_id bigint);
 INSERT INTO t_f
 SELECT v.k, f.fattura_id
   FROM (VALUES ('SN', 'DRAFT'), ('NUDA', 'EMESSA'), ('DA_INV', 'EMESSA'), ('IN_INV', 'EMESSA'),
-               ('SCART', 'EMESSA'), ('CORR', 'EMESSA'), ('BUONA', 'EMESSA')) v(k, stato)
+               ('SCART', 'EMESSA'), ('CORR', 'DRAFT'), ('BUONA', 'EMESSA')) v(k, stato)
  CROSS JOIN LATERAL dbops.fn_pgtap_crea_fattura(
            'dichiara ' || v.k, v.stato, (SELECT billing_account_id FROM t_mondo)) f;
 
@@ -104,12 +104,39 @@ $f$;
 CREATE FUNCTION pg_temp.f(p_k text) RETURNS bigint
 LANGUAGE sql STABLE AS $f$ SELECT fattura_id FROM t_f WHERE k = p_k $f$;
 
+-- CORR sta in un lotto, che la porta a definitiva: la correzione si apre solo
+-- su una fattura che il lotto governa.
+CREATE TEMP TABLE t_lotto AS
+SELECT l.lotto_id
+  FROM dbops.fn_pgtap_crea_lotto('dichiara corr', 'DRAFT', (SELECT billing_account_id FROM t_mondo)) l;
+
+INSERT INTO vendite.fatturazione_lotti_fatture (lotto_id, fattura_id, stato_doc_fiscale_id)
+SELECT (SELECT lotto_id FROM t_lotto), f.id, f.stato_doc_fiscale_id
+  FROM vendite.fatture f WHERE f.id = pg_temp.f('CORR');
+
+SELECT vendite.fn_snapshot_indirizzi_fattura(pg_temp.f('CORR')),
+       vendite.fn_snapshot_intestazione_fattura(pg_temp.f('CORR'));
+
+CREATE FUNCTION pg_temp.porta_lotto(p_codice text) RETURNS void
+LANGUAGE plpgsql AS $f$
+DECLARE
+    v_lotto bigint := (SELECT lotto_id FROM t_lotto);
+    v_stato bigint := (SELECT s.id FROM config.stati_doc_fiscale s WHERE s.codice_interno = p_codice);
+BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
+    PERFORM vendite.fn_lotto_proietta_stato_step(v_lotto, v_stato);
+    PERFORM vendite.fn_sync_lotto_fatture_stato(v_lotto, v_stato);
+    SET CONSTRAINTS ALL IMMEDIATE;
+END $f$;
+
+SELECT pg_temp.porta_lotto('EMESSA');
+
 DO $numera$
 DECLARE
     r record;
     v_numero bigint;
 BEGIN
-    FOR r IN SELECT t.fattura_id FROM t_f t WHERE t.k <> 'SN' ORDER BY t.k LOOP
+    FOR r IN SELECT t.fattura_id FROM t_f t WHERE t.k <> 'SN' ORDER BY (t.k = 'CORR'), t.k LOOP
         SELECT vendite.fn_get_next_progressivo(f.registro_id, f.data, NULL, '', NULL, 'FATTURA')
           INTO v_numero
           FROM vendite.fatture f
@@ -120,6 +147,8 @@ BEGIN
     END LOOP;
 END
 $numera$;
+
+SELECT pg_temp.porta_lotto('DEFINITIVA');
 
 INSERT INTO vendite.fatture_sdi (fattura_id, tentativo_num, stato_sdi_id)
 VALUES (pg_temp.f('DA_INV'), 1, pg_temp.stato('DA_INVIARE')),
@@ -231,17 +260,10 @@ SELECT is(pg_temp.esito(pg_temp.dichiara('IN_INV')), 'E_DICHIARA_INVIATA_INVIO_I
 SELECT is(pg_temp.esito(pg_temp.dichiara('SCART')), 'E_DICHIARA_INVIATA_SCARTATA',
     '14) ultimo tentativo scartato: E_DICHIARA_INVIATA_SCARTATA');
 
--- La correzione aperta: la riga della traccia, scritta com'e' (chi la apre
--- davvero e' vendite.fn_apri_correzione_fattura, provato nel suo test).
-INSERT INTO vendite.correzioni_fatture (
-    emittente_soggetto_ruolo_id, fattura_id, lotto_id, competenza_mese,
-    anno, serie, numero, motivo, auth_user_id, contenuto_prima)
-SELECT f.emittente_soggetto_ruolo_id, f.id, l.lotto_id, l.competenza_mese,
-       f.anno, COALESCE(f.serie, ''), f.numero, 'pgTAP', (SELECT auth_user_id FROM t_mondo), '{}'::jsonb
-  FROM vendite.fatture f
- CROSS JOIN LATERAL dbops.fn_pgtap_crea_lotto(
-           'dichiara corr', 'DRAFT', (SELECT billing_account_id FROM t_mondo)) l
- WHERE f.id = pg_temp.f('CORR');
+-- La correzione aperta, dal suo verbo: l'applicazione non scrive la traccia a
+-- mano. CORR ha l'ultimo numero del registro, perche' si corregge solo l'ultima.
+SELECT dbops.fn_pgtap_concedi_azione((SELECT auth_user_id FROM t_mondo), 'correggi_fattura_numerata');
+DO $corr$ BEGIN PERFORM vendite.fn_apri_correzione_fattura(pg_temp.f('CORR'), 'pgTAP'); END $corr$;
 
 SELECT is(pg_temp.esito(pg_temp.dichiara('CORR')), 'E_DICHIARA_INVIATA_IN_CORREZIONE',
     '15) con una correzione aperta: E_DICHIARA_INVIATA_IN_CORREZIONE');

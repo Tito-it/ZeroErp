@@ -718,6 +718,11 @@ acceso, il lavoro aveva l'indirizzo, e la bozza nasceva senza destinatario. Vale
 **Applicato il 2027-01-01.** Tid ha lanciato migrate e ci_apply, i pgTAP come applicazione (tutti verdi) e ha
 rigenerato la doc; il giro è committato.
 
+**Rosso come applicazione, corretto il 2027-01-01.** `vendite/test-dichiara-fatture-inviate-v1` scriveva a mano la riga
+di `vendite.correzioni_fatture` per il caso 15, e l'applicazione non ha `INSERT` su quella tabella (da owner, sullo
+scratch, passava). Ora la correzione la apre il suo verbo, `vendite.fn_apri_correzione_fattura`, su una fattura che
+un lotto ha portato a definitiva e che ha l'ultimo numero del registro. 17 su 17 come applicazione.
+
 **Resta da fare:** il giro BE/FE (§8).
 
 ### 10.6 Il contratto delle letture e della mail — confermato da Tid il 2027-01-01
