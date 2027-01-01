@@ -766,7 +766,7 @@ class EmailRepository:
         sql = f"""
             SELECT el.id, el.destinatario, el.destinatari_cc, el.oggetto,
                    el.stato, el.errore, el.tentativi, el.inviato_at,
-                   el.ambito, el.unita_organizzativa_id, el.pratica_id,
+                   el.ambito, el.rispondi_a, el.unita_organizzativa_id, el.pratica_id,
                    el.auth_user_id, el.creato_da_user_id, el.soggetto_ruolo_id,
                    el.email_outbox_id, el.data_insert,
                    ea.codice AS account_codice,
@@ -796,12 +796,15 @@ class EmailRepository:
     # Scopo: Dettaglio singolo log email per ID (con corpo inviato).
     # ⭐ Dal 2026-12-20 porta anche autore, controparte, bozza d'origine e
     #    azienda: il dettaglio dello storico (FE) e il job leggono la stessa riga.
+    # ⭐ `rispondi_a` (2026-12-31, R-17): l'indirizzo a cui si risponde a una
+    #    mail d'azienda (`AZIENDA`); NULL sulle altre. Chi spedisce lo legge da
+    #    qui (`EmailDispatchService.spedisci_riga_registro`).
     def get_log(self, log_id: int) -> dict[str, Any] | None:
         sql = """
             SELECT el.id, el.destinatario, el.destinatari_cc, el.oggetto,
                    el.corpo_inviato_html, el.corpo_inviato_testo,
                    el.stato, el.errore, el.tentativi, el.max_tentativi,
-                   el.inviato_at, el.ambito,
+                   el.inviato_at, el.ambito, el.rispondi_a,
                    el.unita_organizzativa_id, el.pratica_id,
                    el.auth_user_id, el.creato_da_user_id, el.soggetto_ruolo_id,
                    el.email_outbox_id, el.emittente_fiscale_id, el.email_account_id,
@@ -981,7 +984,7 @@ class EmailRepository:
         sql = """
             SELECT eo.id, eo.destinatario, eo.destinatari_cc,
                    eo.oggetto, eo.corpo_html, eo.corpo_testo,
-                   eo.stato, eo.ambito,
+                   eo.stato, eo.ambito, eo.rispondi_a,
                    eo.unita_organizzativa_id, eo.pratica_id,
                    eo.auth_user_id, eo.creato_da_user_id,
                    eo.emittente_fiscale_id, eo.soggetto_ruolo_id,

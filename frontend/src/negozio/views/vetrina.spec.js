@@ -12,7 +12,8 @@
 //   1) il gesto di riga: togli o rimetti; spento col motivo sulla riga comune
 //      per chi non e' amministratore; assente in sola lettura
 //   2) togliere dalla vendita riscrive la riga con la SUA azienda
-//   3) una riga nuova: le categorie dell'azienda su cui si lavora; «comune»
+//   3) una riga nuova: il picker chiede gli articoli del documento
+//      `ARTICOLO_VENDIBILE`; le categorie dell'azienda su cui si lavora; «comune»
 //      le richiede, spegne l'omaggio e toglie le categorie non ammesse
 //   4) una riga che c'e' gia': articolo e azienda fermi, e la sua azienda nel corpo;
 //      la categoria spenta resta sulla riga; se le categorie non si leggono,
@@ -71,7 +72,12 @@ const Kebab = defineComponent({
   render: () => null,
 })
 const Lookup = defineComponent({
-  name: 'ArticoloLookup', props: { modelValue: { type: Object, default: null } }, emits: ['update:modelValue'],
+  name: 'ArticoloLookup',
+  props: {
+    modelValue: { type: Object, default: null },
+    documento: { type: String, default: null }, documentoId: { type: Number, default: null },
+  },
+  emits: ['update:modelValue'],
   render: () => null,
 })
 // Il drawer senza il chrome: il corpo sempre a video, e le prop che il test guarda.
@@ -157,6 +163,9 @@ describe('negozio: la vetrina dell\'operatore', () => {
     await flushPromises()
     expect(api.listCategorieSceglibili).toHaveBeenLastCalledWith({})
     expect(w.findComponent({ name: 'AppDrawer' }).props('saveDisabled')).toBe(true)
+    // Gli articoli li giudica il DB, con la regola del salvataggio: il
+    // documento della vetrina, senza una testata.
+    expect(w.findComponent(Lookup).props()).toMatchObject({ documento: 'ARTICOLO_VENDIBILE', documentoId: null })
 
     w.findComponent(Lookup).vm.$emit('update:modelValue', { id: 'art-7' })
     w.findComponent(MultiSelect).vm.$emit('update:modelValue', [5, 9])

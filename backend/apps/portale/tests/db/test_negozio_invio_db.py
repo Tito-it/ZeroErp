@@ -23,6 +23,10 @@
 5. test_l_avviso_della_risposta_e_del_rifiuto — i due testi, coi valori in italiano
 6. test_la_stampa_dell_operatore_si_riusa — senza posta il PDF lo fa l'operatore, e la mail
    parte con quello
+7. test_la_mail_e_dell_azienda — bozza e registro `AZIENDA`, col «rispondi a» dell'azienda;
+   la legge l'operatore dell'azienda, che non l'ha scritta; chi spedisce risponde li'
+8. test_l_azienda_senza_indirizzo — la bozza non nasce: un tentativo non riuscito, col
+   codice, e il giro non cade
 """
 
 from __future__ import annotations
@@ -153,6 +157,7 @@ class NegozioInvioDbTests(unittest.TestCase):
         self._processo()
         return self._righe(
             "SELECT l.id, l.destinatario, l.oggetto, l.corpo_inviato_testo, l.stato, l.soggetto_ruolo_id, "
+            "       l.ambito, l.rispondi_a, "
             "       (SELECT count(*) FROM config.email_allegato a WHERE a.email_log_id = l.id) AS allegati "
             "  FROM config.email_log l WHERE l.creato_da_user_id = %s ORDER BY l.id",
             self.tecnico,
@@ -266,3 +271,57 @@ class NegozioInvioDbTests(unittest.TestCase):
         self.assertIn("per 3 ", risposta)
         self.assertTrue(any("Fuori produzione" in t for t in testi))
         self.assertNotIn("{{", "".join(testi))
+
+    # R-17: la mail del negozio e' dell'azienda, non dell'utente tecnico.
+    def test_la_mail_e_dell_azienda(self) -> None:
+        self._posta_del_cliente()
+        self._ordine_confermato()
+        azienda = self._uno(
+            "SELECT anagrafiche.fn_email_azienda(%s) AS email", self.mondo["emittente_soggetto_ruolo_id"],
+        )["email"]
+        self.assertTrue(azienda)
+        self.assertEqual(self._giro(), {"lette": 1, "partite": 1})
+        (mail,) = self._registro()
+        self.assertEqual((mail["ambito"], mail["rispondi_a"]), ("AZIENDA", azienda))
+        bozza = self._uno(
+            "SELECT ambito, rispondi_a FROM config.email_outbox WHERE creato_da_user_id = %s", self.tecnico,
+        )
+        self.assertEqual((bozza["ambito"], bozza["rispondi_a"]), ("AZIENDA", azienda))
+        # La legge chi lavora dentro l'azienda, senza averla scritta: la riga che
+        # il repository consegna a chi spedisce porta il «rispondi a».
+        self._operatore()
+        letta = EmailRepository().get_log(mail["id"])
+        assert letta is not None
+        self.assertEqual((letta["ambito"], letta["rispondi_a"]), ("AZIENDA", azienda))
+
+    # Un negozio aperto prima che la regola esistesse: l'azienda non ha un'email.
+    # ⚠️ Togliere l'email a negozio aperto lo rifiuta un vincolo di fine
+    #    transazione: qui resta rimandato, e si guarda il processo prima.
+    def test_l_azienda_senza_indirizzo(self) -> None:
+        self._posta_del_cliente()
+        ordine = self._ordine_confermato()
+        self._operatore()
+        self._righe(
+            "UPDATE anagrafiche.contatti SET email = NULL, telefono = COALESCE(telefono, '0212345678') "
+            "WHERE soggetto_id = (SELECT sr.soggetto_id FROM anagrafiche.soggetti_ruoli sr WHERE sr.id = %s) "
+            "RETURNING id",
+            self.mondo["emittente_soggetto_ruolo_id"],
+        )
+        self.assertIsNone(self._uno(
+            "SELECT anagrafiche.fn_email_azienda(%s) AS email", self.mondo["emittente_soggetto_ruolo_id"],
+        )["email"])
+        self._processo()
+        conto = NegozioInvioService(
+            utente_tecnico=User.objects.get(id=self.tecnico),
+            emittente_soggetto_ruolo_id=self.mondo["emittente_soggetto_ruolo_id"],
+            documenti=self.documenti,
+        ).lavora()
+        self.assertEqual({k: v for k, v in conto.items() if v}, {"lette": 1, "da_riprovare": 1})
+        self.assertEqual(self._registro(), [])
+        self._operatore()
+        carrello = self._uno(
+            "SELECT conferma_stato, conferma_tentativi, conferma_ultimo_errore FROM shop.carrelli WHERE ordine_id = %s",
+            ordine,
+        )
+        self.assertEqual((carrello["conferma_stato"], carrello["conferma_tentativi"]), ("DA_FARE", 1))
+        self.assertIn("E_EMAIL_AZIENDA_SENZA_INDIRIZZO", carrello["conferma_ultimo_errore"])

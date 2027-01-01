@@ -471,6 +471,7 @@ class EmailDispatchService:
         log_id: int,
         ambito: str,
         allegati: list[dict[str, Any]] | None = None,
+        rispondi_a: str | None = None,
     ) -> bool:
         server: smtplib.SMTP | smtplib.SMTP_SSL | None = None
         try:
@@ -499,8 +500,12 @@ class EmailDispatchService:
             msg["To"] = destinatario
             if destinatari_cc:
                 msg["Cc"] = ", ".join(destinatari_cc)
-            if account.get("email_reply_to"):
-                msg["Reply-To"] = account["email_reply_to"]
+            # ⭐ A chi si risponde: l'indirizzo della RIGA, se lo porta (la mail
+            #    d'azienda, R-17: parte dalla casella di sistema ma chi risponde
+            #    scrive all'azienda), altrimenti quello dell'account.
+            rispondi = rispondi_a or account.get("email_reply_to")
+            if rispondi:
+                msg["Reply-To"] = rispondi
 
             all_recipients = [destinatario] + (destinatari_cc or [])
 
@@ -600,17 +605,19 @@ class EmailDispatchService:
         corpo_html: str,
         corpo_testo: str | None,
         allegati: list[dict[str, Any]] | None = None,
+        rispondi_a: str | None = None,
     ) -> None:
         separator = "=" * 60
         logger.info(
             "\n%s\nEMAIL (console mode)\n%s\n"
-            "Da:       %s\nA:        %s\nCC:       %s\nOggetto:  %s\n"
+            "Da:       %s\nA:        %s\nCC:       %s\nRisposta: %s\nOggetto:  %s\n"
             "Allegati: %s\n"
             "%s\n%s\n%s",
             separator, separator,
             account.get("email_from", "N/D"),
             destinatario,
             ", ".join(destinatari_cc) if destinatari_cc else "(nessuno)",
+            rispondi_a or account.get("email_reply_to") or "(al mittente)",
             oggetto,
             ", ".join(a["nome_file"] for a in allegati) if allegati else "(nessuno)",
             "-" * 60,
@@ -637,6 +644,8 @@ class EmailDispatchService:
     #    (via `update_log_stato`): e' il DB a dire se `FAILED` e' finale o torna
     #    in coda, e a esito finale porta con se' la bozza e l'evento sul
     #    documento (D-28). Qui non si tocca la bozza.
+    # ⭐ `rispondi_a` viene dalla riga (2026-12-31, R-17): lo ha la sola mail
+    #    d'azienda, e vince sul «rispondi a» dell'account che la spedisce.
     def spedisci_riga_registro(self, log_id: int, account: dict[str, Any], log_detail: dict[str, Any]) -> bool:
         ambito = log_detail["ambito"]
         canale = self.canale_invio(account)
@@ -655,6 +664,7 @@ class EmailDispatchService:
                 log_detail.get("corpo_inviato_html", ""),
                 log_detail.get("corpo_inviato_testo"),
                 allegati,
+                rispondi_a=log_detail.get("rispondi_a"),
             )
             # ⭐ Stesso esito del gemello in `send_raw`: stampata, non spedita.
             #    ⛔ `inviato_at` NULL (brief §7.1) — e qui la riga potrebbe gia'
@@ -676,6 +686,7 @@ class EmailDispatchService:
             log_id,
             ambito,
             allegati,
+            rispondi_a=log_detail.get("rispondi_a"),
         )
 
     # Scopo: Testa la connessione SMTP di un account (senza inviare email).

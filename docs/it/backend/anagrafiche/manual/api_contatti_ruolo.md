@@ -153,6 +153,12 @@ Contatto inesistente o di un altro ruolo → `404 E_ANAG_NOT_FOUND`. Il predefin
 contatti nel suo contesto (ruolo, istanza) → `409 E_CONTATTO_PREDEFINITO_DA_SOSTITUIRE`, campo
 `is_default`: prima se ne rende predefinito un altro (§5).
 
+**L'email dell'azienda a negozio aperto** (dal 2026-12-31). Se il contatto è di un'azienda con il negozio aperto
+su una sua utility, la modifica che toglie l'`email` o la cancellazione che lascia l'azienda senza un'email fra i
+contatti predefiniti è `409 E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, campo `email`, bersaglio `SOGGETTO` (il
+soggetto dell'azienda). Il guard del DB giudica alla fine della transazione della richiesta. Il verso opposto,
+aprire il negozio senza quell'email, è in [api_emittenti_fiscali](api_emittenti_fiscali.md).
+
 ---
 
 ## 5. Rendi predefinito un contatto del ruolo

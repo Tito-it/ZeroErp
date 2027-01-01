@@ -10,6 +10,8 @@
 //    dell'operatore (`FiltriLista`, `FiltroPeriodo`), in riga su schermo largo
 //    e dietro l'icona sotto i 1024 px. Il periodo lo applica il backend, che
 //    pagina e conta: qui non si filtra niente.
+// ⭐ L'ordine scritto dall'azienda porta il segno «Inserito da»; quello
+//    confermato nel negozio e' la norma e non porta niente (R-15).
 import { onMounted, reactive, ref, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FiltriLista from '../../../core/components/FiltriLista.vue'
@@ -25,6 +27,7 @@ import { displayGiornoEsteso } from '../../../core/utils/date'
 import { formatCurrency } from '../../../core/utils/format'
 import { listOrdini } from '../api'
 import { nomeFornitura } from '../formato'
+import OrdineInseritoDa from '../components/OrdineInseritoDa.vue'
 import StatoVuoto from '../components/StatoVuoto.vue'
 import TornaIndietro from '../components/TornaIndietro.vue'
 
@@ -112,6 +115,7 @@ onMounted(ricarica)
               <span class="negozio-nota">{{ giorno(o.data) }}<br>{{ nomeFornitura(o) }}</span>
               <strong>{{ formatCurrency(o.totale_con_iva) }}</strong>
             </span>
+            <OrdineInseritoDa :canale="o.canale_origine" />
           </RouterLink>
         </li>
       </ul>

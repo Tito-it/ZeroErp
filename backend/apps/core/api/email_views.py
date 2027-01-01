@@ -60,7 +60,11 @@ from apps.core.services.email_allegati_storage import E_EMAIL_OP, contenuto_alle
 from apps.core.services.email_outbox_service import DRAFT_EDITABILI, EmailOutboxService
 from apps.core.api.schema_da_contratto import schema_da_contratto
 from apps.core.api.schema_email import TIPI_EMAIL
-from apps.core.services.email_constants import AMBITI_EMAIL, elenco_stati_email_log
+from apps.core.services.email_constants import (
+    AMBITI_BOZZA_DA_ROTTA,
+    AMBITI_EMAIL,
+    elenco_stati_email_log,
+)
 from apps.core.services.error_manager import ErrorManager
 from apps.core.services.invito_veste import nome_visualizzato
 from apps.core.services.permissions_resolver import PermissionResolver
@@ -95,13 +99,14 @@ AMBITI_OUTBOX = AMBITI_EMAIL
 
 # ── Schemi OpenAPI dei corpi ──────────────────────────────────────────────
 # La bozza da template: le chiavi che `EmailPrepareView` legge. L'ambito ha il
-# suo dominio da `AMBITI_OUTBOX` (la stessa costante che il gestore controlla).
+# suo dominio da `AMBITI_BOZZA_DA_ROTTA` (la stessa costante che il gestore
+# controlla): `AZIENDA` e' nel vocabolario (`AMBITI_OUTBOX`) ma non si chiede.
 _PREPARE_REQUEST = inline_serializer(
     name="CoreEmailPrepareReq",
     fields={
         "codice_template": serializers.CharField(),
         "destinatario": serializers.CharField(),
-        "ambito": serializers.ChoiceField(choices=sorted(AMBITI_OUTBOX)),
+        "ambito": serializers.ChoiceField(choices=sorted(AMBITI_BOZZA_DA_ROTTA)),
         "lingua": serializers.CharField(required=False, allow_null=True),
         "variabili": serializers.DictField(required=False, allow_null=True),
         "destinatari_cc": serializers.ListField(
@@ -164,11 +169,11 @@ class EmailPrepareView(DomainAPIView):
 
             ambito = _V_EMAIL.optional_upper(payload, "ambito") or ""
             ErrorManager.require(
-                ambito in AMBITI_OUTBOX,
+                ambito in AMBITI_BOZZA_DA_ROTTA,
                 code=E_EMAIL_OP,
                 message=(
                     "Indicare l'ambito della bozza: "
-                    f"{', '.join(AMBITI_OUTBOX)}."
+                    f"{', '.join(AMBITI_BOZZA_DA_ROTTA)}."
                 ),
                 context={"field": "ambito"},
             )

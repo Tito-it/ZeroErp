@@ -20,6 +20,10 @@
 4. test_i_rifiuti_portano_il_campo — doppione, articolo che non c'e', categoria che non
    c'e', corpo sbagliato
 5. test_con_la_sola_lettura_si_legge_e_non_si_scrive
+6. test_il_picker_e_il_verbo_dicono_lo_stesso — «Metti in vendita» (R-16): dalla rotta del
+   picker, senza `documento_id`, la merce e' ammessa e il servizio resta in elenco col suo
+   motivo; il verbo rifiuta lo stesso articolo. Un articolo ritirato non entra con una riga
+   nuova (`E_ARTICOLO_OBSOLETO`, sul campo)
 """
 
 from __future__ import annotations
@@ -234,3 +238,41 @@ class VetrinaDbTests(unittest.TestCase):
         ):
             with self.subTest(url=url, metodo=metodo):
                 self.assertEqual(self._http(metodo, url, corpo, rifiutata=True).status_code, 403)
+
+    def test_il_picker_e_il_verbo_dicono_lo_stesso(self) -> None:
+        with connection.cursor() as cur:
+            apri_contesto_su(cur, self.operatore)
+        natura = self._uno("SELECT id FROM config.nature_vendita WHERE codice_interno = 'SERVIZIO_UNA_TANTUM'")["id"]
+        servizio = self._uno(
+            "SELECT dbops.fn_pgtap_crea_articolo('PICKVETRSRV', p_gestito => false, p_natura_vendita_id => %s) AS id",
+            natura,
+        )["id"]
+        merce = self._uno("SELECT codice FROM catalogo.articoli WHERE id = %s", self.mondo["articolo_s_id"])["codice"]
+
+        def picker(cerca: str) -> dict[str, Any]:
+            url = f"/api/v1/catalogo/articoli/lookup/?documento=ARTICOLO_VENDIBILE&search={cerca}"
+            return {r["id"]: r for r in self._ok("get", url)["results"]}
+
+        ammesso = picker(merce)[str(self.mondo["articolo_s_id"])]
+        self.assertIsNone(ammesso["motivo"])
+        escluso = picker("PICKVETRSRV")[str(servizio)]
+        self.assertEqual(
+            (escluso["motivo"]["reason"], escluso["motivo"]["reason_key"]),
+            ("NATURA_NON_MERCE", "shop.vetrina.articolo_reason.natura_non_merce"),
+        )
+        rifiuto = self._rifiuto(
+            400, "E_SHOP_ARTICOLO_NON_MERCE", "put", _VETRINA, {"articolo_id": str(servizio), "vendibile": True},
+        )
+        self.assertEqual(rifiuto["fields"], ["articolo_id"])
+
+        # Ritirato: non entra con una riga nuova, e il picker lo dice prima.
+        ritirato = self._uno("SELECT dbops.fn_pgtap_crea_articolo('PICKVETRRIT') AS id")["id"]
+        self._uno(
+            "UPDATE catalogo.articoli SET obsoleto_dal = script.fn_data_operativa() WHERE id = %s RETURNING id", ritirato,
+        )
+        self.assertIsNotNone(picker("PICKVETRRIT")[str(ritirato)]["motivo"])
+        rifiuto = self._rifiuto(
+            409, "E_ARTICOLO_OBSOLETO", "put", _VETRINA, {"articolo_id": str(ritirato), "vendibile": True},
+        )
+        self.assertEqual(rifiuto["fields"], ["articolo_id"])
+

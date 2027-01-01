@@ -41,6 +41,8 @@ Indice test eseguiti:
 19) test_la_mail_parte_con_gli_allegati
 20) test_un_allegato_che_non_si_legge_ferma_l_invio
 21) test_il_rilancio_rilegge_gli_allegati_dal_log
+21b) test_si_risponde_all_indirizzo_della_riga
+21c) test_il_rispondi_a_della_riga_arriva_a_chi_spedisce
 
 ⭐ CredenzialiRifiutateTests — il rifiuto che il server nasconde chiudendo
    (2026-11-17). Gmail risponde 535 al primo metodo di autenticazione e chiude
@@ -536,6 +538,43 @@ class AutoreEAllegatiTests(TestCase):
             )
         repo.list_allegati_by_log.assert_called_once_with(99)
         self.assertEqual(smtp.call_args[0][-1], allegati)
+
+    # 21b. La mail d'azienda (R-17): si risponde all'indirizzo della riga, che
+    #      vince su quello dell'account. Senza, vale l'account; senza nessuno
+    #      dei due l'intestazione non c'e'.
+    @patch(_REPO, autospec=True)
+    def test_si_risponde_all_indirizzo_della_riga(self, MockRepo):
+        def intestazione(account, rispondi_a):
+            with patch("apps.core.services.email_service.crypto_service.decrypt", return_value="pw"), \
+                    patch("apps.core.services.email_service.smtplib.SMTP") as smtp:
+                EmailDispatchService()._send_smtp(
+                    account, "a@cliente.test", None, "Ordine", "<p>x</p>", "x", 99, "AZIENDA",
+                    rispondi_a=rispondi_a,
+                )
+            messaggio = message_from_string(smtp.return_value.sendmail.call_args[0][2])
+            return messaggio["Reply-To"]
+
+        con_reply = {**self._ACCOUNT_SMTP, "email_reply_to": "casella@sistema.test"}
+        self.assertEqual(intestazione(con_reply, "info@azienda.test"), "info@azienda.test")
+        self.assertEqual(intestazione(con_reply, None), "casella@sistema.test")
+        self.assertEqual(intestazione(self._ACCOUNT_SMTP, "info@azienda.test"), "info@azienda.test")
+        self.assertIsNone(intestazione(self._ACCOUNT_SMTP, None))
+
+    # 21c. Chi spedisce una riga del registro legge il «rispondi a» dalla riga.
+    @patch(_SETTINGS)
+    @patch(_REPO, autospec=True)
+    def test_il_rispondi_a_della_riga_arriva_a_chi_spedisce(self, MockRepo, mock_settings):
+        mock_settings.DEBUG = False
+        MockRepo.return_value.list_allegati_by_log.return_value = []
+        service = EmailDispatchService()
+        riga = {"ambito": "AZIENDA", "destinatario": "d@x.it", "oggetto": "o", "rispondi_a": "info@azienda.test"}
+        with patch.object(service, "_send_smtp", return_value=True) as smtp:
+            service.spedisci_riga_registro(99, self._ACCOUNT_SMTP, riga)
+        self.assertEqual(smtp.call_args.kwargs["rispondi_a"], "info@azienda.test")
+        # Una riga che non lo porta (ogni altro ambito): niente da passare.
+        with patch.object(service, "_send_smtp", return_value=True) as smtp:
+            service.spedisci_riga_registro(99, self._ACCOUNT_SMTP, {**riga, "ambito": "OPERATORE", "rispondi_a": None})
+        self.assertIsNone(smtp.call_args.kwargs["rispondi_a"])
 
 
 # Scopo: Un server SMTP minimo su 127.0.0.1, in un thread, che risponde come
