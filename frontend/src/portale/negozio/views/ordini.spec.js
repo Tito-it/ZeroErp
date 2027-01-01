@@ -11,6 +11,8 @@
 //   3) il PDF: spento col suo motivo finche' il dettaglio non dice che c'e'
 //   4) le forniture: la consegna abituale scelta torna dal backend; a negozio
 //      chiuso non si cambia
+//   5) «Inserito da»: sui soli ordini che non vengono dal negozio, in elenco e
+//      nel dettaglio, col nome dell'azienda quando la cornice lo offre
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -32,6 +34,9 @@ vi.mock('../../../core/composables/useNotify', () => ({
 }))
 
 const { monta } = await import('../../../../test/montaggio')
+const { h, ref } = await import('vue')
+const { fornisciAziendaDellArea } = await import('../../aziendaDellArea')
+const { default: OrdineInseritoDa } = await import('../components/OrdineInseritoDa.vue')
 const { default: FiltroPeriodo } = await import('../../../core/components/FiltroPeriodo.vue')
 const { default: FornitureProfilo } = await import('../components/FornitureProfilo.vue')
 const { default: SceltaConsegna } = await import('../components/SceltaConsegna.vue')
@@ -131,5 +136,50 @@ describe('area clienti: ordini e forniture', () => {
     expect(w.findAllComponents(SceltaConsegna)[0].props('consegna')).toEqual({
       origine: 'SOGGETTO', indirizzo_id: 4, indirizzo: 'Via Verdi 2',
     })
+  })
+
+  it('5) «Inserito da» sta sui soli ordini che non vengono dal negozio', async () => {
+    const SENZA_NOME = 'portale.negozio.ordini.inserito_dall_azienda'
+    const canali = ['SHOP', 'ADMIN', 'PORTALE', null, undefined]
+    api.listOrdini.mockResolvedValueOnce(risposta({
+      count: canali.length,
+      results: canali.map((canale_origine, i) => ({
+        ordine_id: i + 1, numero: `ORD-${i + 1}`, data: '2026-12-30', totale_con_iva: 10, canale_origine,
+      })),
+    }))
+    const elenco = monta(OrdiniView, {}, stubs)
+    await flushPromises()
+    // Il canale lo dice il backend: senza, nessun segno (non si deduce).
+    expect(elenco.findAll('.ordine-voce').map((v) => v.text().includes(SENZA_NOME)))
+      .toEqual([false, true, true, false, false])
+
+    const ordine = {
+      ordine_id: 9, numero: 'ORD-9', data: '2026-12-30', righe: [], note: [], riepilogo_iva: [], documento: 'FATTURA',
+      pdf_disponibile: true, pdf_motivo_key: null,
+    }
+    api.getOrdine.mockResolvedValueOnce(risposta({ ...ordine, canale_origine: 'ADMIN' }))
+    const scritto = monta(OrdineView, {}, stubs)
+    await flushPromises()
+    expect(scritto.find('.negozio-testata').text()).toContain(SENZA_NOME)
+
+    api.getOrdine.mockResolvedValueOnce(risposta({ ...ordine, canale_origine: 'SHOP' }))
+    const confermato = monta(OrdineView, {}, stubs)
+    await flushPromises()
+    expect(confermato.findComponent(OrdineInseritoDa).exists()).toBe(true)
+    expect(confermato.find('.ordine-inserito-da').exists()).toBe(false)
+
+    // Dentro la cornice dell'area il segno nomina l'azienda da cui si entra.
+    const azienda = ref(undefined)
+    const Cornice = {
+      setup() {
+        fornisciAziendaDellArea(azienda)
+        return () => h(OrdineInseritoDa, { canale: 'ADMIN' })
+      },
+    }
+    const dentro = monta(Cornice)
+    expect(dentro.text()).toBe(SENZA_NOME)
+    azienda.value = { nome: 'Rossi Srl', immagine_sha256: null }
+    await flushPromises()
+    expect(dentro.text()).toBe('portale.negozio.ordini.inserito_da')
   })
 })

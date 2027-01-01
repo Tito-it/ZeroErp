@@ -229,6 +229,9 @@ const DESTINAZIONI = Object.freeze({
   //    e le righe (verificato il 2026-11-11, N5 di S-BE-1: la versione di
   //    listino vuole anche il listino, un componente vive nella distinta del
   //    suo articolo). Il degrado e' dichiarato: nessun pulsante.
+  //    `ARTICOLO_VENDIBILE` (2026-12-31) e' la riga della vetrina del negozio:
+  //    nel catalogo c'e' come documento del picker di «Metti in vendita», e
+  //    nessun rifiuto la manda come bersaglio.
 })
 
 // Scopo: ⭐ I NOMI DEI TIPI, per chi un bersaglio se lo COMPONE invece di

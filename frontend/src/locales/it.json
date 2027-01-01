@@ -1049,7 +1049,9 @@
         "periodo": "Periodo",
         "vuoto_periodo_titolo": "Nessun ordine nel periodo",
         "vuoto_periodo_testo": "Cambia le date, oppure togli il periodo per vederli tutti.",
-        "scarica_pdf": "Scarica il PDF"
+        "scarica_pdf": "Scarica il PDF",
+        "inserito_da": "Inserito da {nome}",
+        "inserito_dall_azienda": "Inserito dall'azienda"
       }
     },
     "accesso_portale_title": "Accesso portale",
@@ -1230,7 +1232,10 @@
       "tutte_le_aziende": "Tutte le aziende",
       "field_articolo": "Articolo",
       "field_articolo_placeholder": "Cerca per codice o descrizione",
-      "hint_articolo": "Nel negozio si vende solo merce. Se l'articolo è già in vendita per questa azienda, la sua riga si aggiorna.",
+      "hint_articolo": "Si mette in vendita solo merce: ciò che non si può scegliere resta in elenco, col motivo. Se l'articolo è già in vendita per questa azienda, la sua riga si aggiorna.",
+      "articolo_reason": {
+        "natura_non_merce": "Non è merce: nel negozio si vende solo merce."
+      },
       "field_azienda": "Azienda",
       "hint_azienda": "La riga nasce per l'azienda su cui stai lavorando.",
       "hint_generale": "Acceso: la scelta vale per tutte le aziende, finché un'azienda non ne fa una sua. Spento: vale per l'azienda su cui stai lavorando.",
@@ -7067,6 +7072,7 @@
       "listino_versione": "Versione di listino",
       "articolo": "Articolo",
       "promo_articolo": "Promo articolo",
+      "articolo_vendibile": "Articolo in vendita",
       "attivita": "Attività fatturabile",
       "attivita_consumi": "Attività a consumo",
       "reso_vendita": "Reso di vendita",
@@ -8014,6 +8020,7 @@
       "inviata_il": "Data",
       "destinatario": "A",
       "cc": "CC",
+      "rispondi_a": "Risposte a",
       "tentativi": "Tentativi",
       "errore": "Errore",
       "allegati": "Allegati",

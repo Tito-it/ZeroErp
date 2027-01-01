@@ -38,6 +38,11 @@ Le due liste prendono `search`, `limit`/`offset`, `order_by`/`order_dir`; la vet
   ripeterla non cambia niente. Corpo: `articolo_id`, `vendibile`, e facoltativi `omaggio`, `categoria_ids`.
   `categoria_ids` assente non tocca le categorie; una lista vuota le toglie tutte. ⚠️ `omaggio` no: assente vale «no», e
   toglie il segno a una riga che l'aveva. Chi riscrive una riga manda l'omaggio che ha.
+- **Quali articoli si possono mettere in vendita** lo dice il picker di riga che c'è già,
+  `GET /api/v1/catalogo/articoli/lookup/?documento=ARTICOLO_VENDIBILE&search=…`, senza `documento_id`: ogni articolo
+  arriva col suo `motivo` (`null` = ammesso), prima gli ammessi. Ciò che non è merce resta in elenco col motivo
+  `NATURA_NON_MERCE` (`shop.vetrina.articolo_reason.natura_non_merce`). Picker e PUT leggono la stessa check del DB, e
+  non possono dire due cose diverse.
 - **Per quale azienda si scrive.** `generale: true`: la riga comune a tutte. `emittente_soggetto_ruolo_id` nel corpo: la
   riga di quell'azienda, quando si riscrive una riga che c'è già. Altrimenti l'azienda su cui chi agisce sta lavorando:
   senza un'azienda scelta in alto è un 400 `E_EMITTENTE_NON_RISOLTO`.
@@ -81,6 +86,7 @@ chiede anche lei il livello di scrittura sul negozio.
 | 403 | `E_MODIFICA_RISERVATA_AMMINISTRATORE`: la riga o la categoria comune a tutte le aziende | |
 | 403 | `E_SCOPE_EMITTENTE`: l'azienda non è fra quelle di chi agisce | |
 | 400 | `E_SHOP_ARTICOLO_NON_MERCE`: l'articolo non c'è, o non è merce | `articolo_id` |
+| 409 | `E_ARTICOLO_OBSOLETO`: l'articolo è ritirato, e la riga sarebbe nuova. La riga che c'era già si salva ancora | `articolo_id` |
 | 400 | `E_SHOP_OMAGGIO_SOLO_AZIENDA`, `E_SHOP_CATEGORIA_ALTRA_AZIENDA` | |
 | 404 | `E_SHOP_CATEGORIA_NON_TROVATA`: non c'è, o è di un'azienda che chi agisce non gestisce | `categoria_id`, `categoria_ids` |
 | 400 | `E_VALIDATION_INPUT`: esiste già una categoria con quel codice nell'azienda | `codice` |

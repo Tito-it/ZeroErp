@@ -187,6 +187,9 @@ class NegozioDbTests(unittest.TestCase):
 
         ordini = self._ok("get", f"{_BASE}/ordini/")
         self.assertEqual((ordini["count"], ordini["results"][0]["ordine_id"]), (1, ordine["ordine_id"]))
+        # Da dove e' nato (R-15): il canale arriva in elenco, nel dettaglio e
+        # nella risposta della conferma.
+        self.assertEqual((ordini["results"][0]["canale_origine"], ordine["canale_origine"]), ("SHOP", "SHOP"))
         self.assertEqual(self._ok("get", f"{_BASE}/ordini/{ordine['ordine_id']}/"), ordine)
         self.assertEqual(self._ok("get", f"{self.cliente}/carrello/")["righe"], [])
 

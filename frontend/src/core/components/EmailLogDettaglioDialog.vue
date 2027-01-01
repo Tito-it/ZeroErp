@@ -119,6 +119,11 @@ function scarica(allegato) {
           <dt>{{ t('core.email_storico.cc') }}</dt>
           <dd>{{ mail.destinatari_cc.join(', ') }}</dd>
         </template>
+        <!-- Solo la mail d'azienda lo porta: a chi scrive il cliente che risponde. -->
+        <template v-if="mail.rispondi_a">
+          <dt>{{ t('core.email_storico.rispondi_a') }}</dt>
+          <dd>{{ mail.rispondi_a }}</dd>
+        </template>
         <dt>{{ t('core.email_storico.tentativi') }}</dt>
         <dd>{{ mail.tentativi }} / {{ mail.max_tentativi }}</dd>
         <template v-if="mail.errore">

@@ -12,7 +12,7 @@
 #        Per cambiare la classe di un codice si cambia il CATALOGO
 #        (`db/changelog/migrations_v2/80_data/sql/config/codici_errore.csv`) e si
 #        rigenera. Il commento sopra ogni voce e' la sua `note` a catalogo.
-# Note: ⚠️ Le voci sono 1552, di cui 168 RITIRATE. Un codice
+# Note: ⚠️ Le voci sono 1555, di cui 168 RITIRATE. Un codice
 #        ritirato resta qui e continua a risolvere, ed e' voluto: il diario
 #        (`dbops.error_log`) contiene le sue righe e devono restare leggibili.
 #        `obsoleto_dal` non e' `attivo = false`.
@@ -536,6 +536,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_CONTATORE_SOTTO_IL_SEME": "CONFLITTO_STATO",
     # script.fn_get_contatti (e il suo chiamante script.fn_get_contatto_default): p_soggetto_id NULL. Canale parametro = p_soggetto_id. Prima di questo codice la validazione non scattava, e la lettura restituiva zero contatti in silenzio.
     "E_CONTATTI_SOGGETTO_OBBLIGATORIO": "DATO_ERRATO",
+    # anagrafiche.trgfn_contatti_guard_email_azienda_negozio (constraint trigger differito, giudica al COMMIT): una modifica o una cancellazione sui contatti di un'azienda la lascia senza email predefinita mentre una sua utility ha il negozio aperto. Il verso opposto di E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA. · CAMPO: email. BERSAGLIO: il soggetto dell'azienda. Nessun valore.
+    "E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO": "CONFLITTO_STATO",
     "E_CONTATTO_INCOMPLETO": "DATO_ERRATO",
     # anagrafiche.trgfn_contatti_guard_predefinito (BEFORE UPDATE OR DELETE, fase a10): si cancella il predefinito, o lo si porta in un altro contesto, mentre nel suo contesto (soggetto, ruolo, istanza) restano altri contatti. Nessuna promozione automatica: sceglierebbe per id (D-T7b-2 di Tid, 2026-11-25, brief-db-revisione-anagrafiche §22 (T7b)). L'ultimo contatto del contesto si cancella; la cascata della cancellazione del soggetto non si giudica. Gemello di E_CONTATTO_PREDEFINITO_OBBLIGATORIO. · CAMPO: is_default. · VALORI: il nominativo del contatto.
     "E_CONTATTO_PREDEFINITO_DA_SOSTITUIRE": "CONFLITTO_STATO",
@@ -996,7 +998,9 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_EMAIL_ALLEGATO_TROPPO_GRANDE": "DATO_ERRATO",
     # script.fn_check_invia_email_documento, sollevato da config.fn_email_bozza_da_documento: chi guarda non lavora dentro l'azienda del documento (script.fn_scope_email_azienda_scelta). E' il super admin che non ha scelto un'azienda: vede il documento, ma la posta si prepara e si legge dentro un'azienda scelta. · CONFLITTO_STATO: non c'e' un dato da correggere, si sceglie l'azienda. · Nessun valore nella frase. · reason AZIENDA_NON_SCELTA sulla superficie documenti.vw_documenti_generati_azioni.
     "E_EMAIL_AZIENDA_NON_SCELTA": "CONFLITTO_STATO",
-    # config.fn_email_ambito_bozza (chiamata da config.fn_email_bozza_da_documento e da config.fn_email_bozza_modifica): l'ambito chiesto c'e' ma non e' di una bozza preparata da una persona (SISTEMA; ammessi REPARTO e OPERATORE). Lo solleva anche config.fn_email_bozza_modifica quando la bozza da cambiare e' di sistema. L'ambito che manca e' E_VALIDAZIONE. · TECNICO: chi compila sceglie fra i due ammessi, un valore fuori elenco lo passa il chiamante. · I VALORI: l'ambito rifiutato. Brief: brief-db-email-documenti-stampati §7-ter (D-39).
+    # config.fn_email_bozza_crea: una bozza di ambito AZIENDA per un'azienda che non ha un'email sui contatti predefiniti (anagrafiche.fn_email_azienda rende NULL). L'apertura del negozio la chiede: capita a un negozio aperto prima che la regola esistesse. Lo riceve il processo che prepara le mail del negozio, non una persona: nessun campo, nessun valore.
+    "E_EMAIL_AZIENDA_SENZA_INDIRIZZO": "CONFLITTO_STATO",
+    # config.fn_email_ambito_bozza (chiamata da config.fn_email_bozza_da_documento e da config.fn_email_bozza_modifica): l'ambito chiesto c'e' ma non e' di una bozza preparata da una persona (SISTEMA; ammessi REPARTO e OPERATORE), oppure e' AZIENDA e chi lo chiede non e' il processo delle mail del negozio (config.fn_email_guard_ambito_azienda, chiamata anche da config.fn_email_bozza_crea). Lo solleva anche config.fn_email_bozza_modifica quando la bozza da cambiare e' di sistema. L'ambito che manca e' E_VALIDAZIONE. · TECNICO: chi compila sceglie fra i due ammessi, un valore fuori elenco lo passa il chiamante. · I VALORI: l'ambito rifiutato. Brief: brief-db-email-documenti-stampati §7-ter (D-39).
     "E_EMAIL_BOZZA_AMBITO_NON_AMMESSO": "TECNICO",
     # config.fn_email_bozza_modifica: chi cambia l'ambito della bozza non e' chi l'ha scritta (config.email_outbox.creato_da_user_id). Un collega di reparto la vede e la corregge, ma passarla a personale la toglierebbe dagli occhi di tutti gli altri, lui compreso. Vale anche per il super admin, che vede tutte e due. · NON_PERMESSO: il diritto manca, e non dipende dallo stato della bozza. Lo stesso ambito di prima non e' un cambio e non solleva. Nessun valore nella frase. Brief: brief-db-email-documenti-stampati §7-ter (D-36).
     "E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE": "NON_PERMESSO",
@@ -2280,6 +2284,8 @@ CLASSE_PER_CODICE: dict[str, str] = {
     "E_SHOP_INVIO_NON_TROVATO": "NON_TROVATO",
     "E_SHOP_MOTIVO_OBBLIGATORIO": "DATO_ERRATO",
     "E_SHOP_NEGOZIO_CHIUSO": "CONFLITTO_STATO",
+    # anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email: si apre il negozio (aperta_negozio) di un'azienda che non ha un'email su nessuno dei suoi contatti predefiniti (anagrafiche.fn_email_azienda). Le mail del negozio partono a nome dell'azienda e chi risponde scrive a quell'indirizzo. · CAMPO: aperta_negozio. BERSAGLIO: il soggetto dell'azienda, dove si aggiunge il contatto. Nessun valore.
+    "E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA": "CONFLITTO_STATO",
     "E_SHOP_OMAGGIO_SOLO_AZIENDA": "DATO_ERRATO",
     "E_SHOP_PDF_NON_DISPONIBILE": "CONFLITTO_STATO",
     "E_SHOP_PREZZO_NON_RICHIEDIBILE": "CONFLITTO_STATO",

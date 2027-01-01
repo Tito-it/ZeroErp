@@ -1049,7 +1049,9 @@
         "periodo": "Period",
         "vuoto_periodo_titolo": "No orders in this period",
         "vuoto_periodo_testo": "Change the dates, or clear the period to see them all.",
-        "scarica_pdf": "Download the PDF"
+        "scarica_pdf": "Download the PDF",
+        "inserito_da": "Entered by {nome}",
+        "inserito_dall_azienda": "Entered by the company"
       }
     },
     "accesso_portale_title": "Portal access",
@@ -1230,7 +1232,10 @@
       "tutte_le_aziende": "All companies",
       "field_articolo": "Item",
       "field_articolo_placeholder": "Search by code or description",
-      "hint_articolo": "Only goods are sold in the shop. If the item is already on sale for this company, its row is updated.",
+      "hint_articolo": "Only goods can be put on sale: what cannot be chosen stays in the list, with the reason. If the item is already on sale for this company, its row is updated.",
+      "articolo_reason": {
+        "natura_non_merce": "Not goods: only goods are sold in the shop."
+      },
       "field_azienda": "Company",
       "hint_azienda": "The row is created for the company you are working on.",
       "hint_generale": "On: the choice applies to all companies, until a company makes its own. Off: it applies to the company you are working on.",
@@ -7067,6 +7072,7 @@
       "listino_versione": "Price list version",
       "articolo": "Item",
       "promo_articolo": "Item promotion",
+      "articolo_vendibile": "Item on sale",
       "attivita": "Billable activity",
       "attivita_consumi": "Consumption activity",
       "reso_vendita": "Sales return",
@@ -8014,6 +8020,7 @@
       "inviata_il": "Date",
       "destinatario": "To",
       "cc": "CC",
+      "rispondi_a": "Reply to",
       "tentativi": "Attempts",
       "errore": "Error",
       "allegati": "Attachments",

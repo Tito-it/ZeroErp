@@ -33,7 +33,7 @@ _SQL_CATALOGO = """
 """
 _SQL_ORDINI = """
     SELECT o.ordine_id, o.numero, o.data, o.stato, o.stato_descrizione, o.cliente_id,
-           o.utility_descrizione, o.fornitura_indirizzo, o.totale_con_iva,
+           o.utility_descrizione, o.fornitura_indirizzo, o.totale_con_iva, o.canale_origine,
            o.totale_righe AS total_count
       FROM shop.fn_ordini(%s::integer, %s::integer, %s::date, %s::date) o
 """

@@ -16,6 +16,7 @@ import { formatCurrency, formatQuantita } from '../../../core/utils/format'
 import { labelOrCode } from '../../../core/utils/i18nLabel'
 import { getOrdine, scaricaOrdinePdf } from '../api'
 import { formatPrezzo, nomeFornitura } from '../formato'
+import OrdineInseritoDa from '../components/OrdineInseritoDa.vue'
 import RiepilogoTotali from '../components/RiepilogoTotali.vue'
 import StatoVuoto from '../components/StatoVuoto.vue'
 import TornaIndietro from '../components/TornaIndietro.vue'
@@ -55,6 +56,7 @@ onMounted(async () => {
         <span class="negozio-stato">{{ ordine.stato_descrizione }}</span>
         {{ displayGiornoEsteso(ordine.data, intlLocale(locale), { day: 'numeric', month: 'long', year: 'numeric' }) }}
       </p>
+      <OrdineInseritoDa :canale="ordine.canale_origine" />
     </header>
     <div class="negozio-card">
       <dl class="negozio-voci">

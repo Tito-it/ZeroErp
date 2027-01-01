@@ -36,6 +36,7 @@ import { useVociUtente } from '../../core/composables/useVociUtente'
 import { FONTE_IMMAGINE } from '../../core/api/immagini'
 import { MANAGE_ICONS } from '../../core/constants'
 import { getAziendaDellArea } from '../api/area'
+import { fornisciAziendaDellArea } from '../aziendaDellArea'
 import { vociDellArea } from '../navigazione'
 import { useNegozioStore } from '../negozio/store'
 import { nomeFornitura } from '../negozio/formato'
@@ -72,6 +73,8 @@ onBeforeUnmount(() => document.documentElement.classList.remove(CLASSE_AREA))
 // L'azienda da cui si entra: undefined finche' non si sa, null se non si legge
 // (allora c'e' il marchio del programma).
 const azienda = ref(undefined)
+// La leggono anche le pagine della cornice (il segno «Inserito da» sugli ordini).
+fornisciAziendaDellArea(azienda)
 function leggiAzienda() {
   getAziendaDellArea()
     .then((dati) => { azienda.value = dati })

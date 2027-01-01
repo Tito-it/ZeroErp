@@ -32,13 +32,18 @@ quelli di tutti i clienti della veste, anche a negozio chiuso.
 | `GET /api/v1/portale/negozio/clienti/{cliente_id}/articoli/{articolo_id}/` | `shop.fn_articolo` | la scheda dell'articolo |
 | `GET /api/v1/portale/negozio/clienti/{cliente_id}/indirizzi-consegna/` | `shop.fn_indirizzi_consegna` | gli indirizzi fra cui scegliere |
 | `GET /api/v1/portale/negozio/clienti/{cliente_id}/carrello/` | `shop.fn_carrello` | il carrello aperto; senza carrello, la stessa forma vuota |
-| `GET /api/v1/portale/negozio/ordini/` | `shop.fn_ordini` | una pagina degli ordini, dal più recente |
-| `GET /api/v1/portale/negozio/ordini/{ordine_id}/` | `shop.fn_ordine` | il dettaglio di un ordine, con `pdf_disponibile` e `pdf_motivo_key` |
+| `GET /api/v1/portale/negozio/ordini/` | `shop.fn_ordini` | una pagina degli ordini, dal più recente, ognuno col suo `canale_origine` |
+| `GET /api/v1/portale/negozio/ordini/{ordine_id}/` | `shop.fn_ordine` | il dettaglio di un ordine, con `canale_origine`, `pdf_disponibile` e `pdf_motivo_key` |
 | `GET /api/v1/portale/negozio/forniture/` | `shop.fn_forniture` | le forniture della persona, ognuna con la consegna abituale e la fatturazione |
 
 Gli elenchi hanno la forma `{count, results}`. Catalogo e ordini si paginano con `limit` e `offset`; il catalogo prende
 anche `search` (contiene, su codice o descrizione) e `categoria_id`. ⛔ Nessun `order_by`: il prezzo si calcola sulle sole
 righe della pagina, e ordinare per prezzo non è possibile.
+
+**Da dove è nato un ordine.** `canale_origine` è il valore dell'ENUM `config.canale_origine` com'è: `SHOP` per l'ordine
+confermato dal cliente nel negozio, `ADMIN` o `PORTALE` per quello scritto dall'azienda. Sta su ogni riga dell'elenco,
+nel dettaglio e nella risposta della conferma del carrello. Lo schermo segna i soli ordini con un canale diverso da
+`SHOP` («Inserito da», col nome dell'azienda da cui si entra). ⛔ Il canale non si deduce: senza, nessun segno.
 
 **Gli ordini per periodo.** `ordini/` prende `data_da` e `data_a` (`YYYY-MM-DD`, tutti e due facoltativi, estremi
 compresi), sulla data dell'ordine: `count` è quello del periodo. ⛔ Il periodo lo applica la funzione, che pagina e conta:
