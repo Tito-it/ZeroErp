@@ -1,8 +1,8 @@
 # Brief — Il negozio dell'area clienti: il piano di sviluppo
 
-## ⏭️ Chi riparte — aggiornato al 2027-01-01
+## ⏭️ Chi riparte — aggiornato al 2027-01-02
 
-**Riparte il team BE/FE, col §19.5, col §20.6, col §21.4 e col §22.5.** Il §21 (la correzione chiesta dalla CI, `20261230-39`) e il §22 (le tre decisioni nate dalla corsa dei pgTAP, `20261230-40`) sono **applicati e committati** (2027-01-01): pgTAP verdi come applicazione, rubinetto degli accumulatori a zero contro dbdev, doc auto-generata rigenerata. Nella stessa corsa sono stati corretti sei pgTAP rimasti indietro (§21.6). `/verifica-db` su questi due giri non è stata fatta. I tredici changeSet `20261230-15` … `-27` (i tre del terzo giro di ritorno della vendita, §19, e i dieci di R-17, l'email dell'azienda, §20) sono **applicati e committati** (2026-12-31, §20.10): pgTAP verdi come applicazione, doc auto-generata rigenerata. ⚠️ Superato da questa riga ciò che più sotto dice «non applicata e non committata». `/verifica-db` è fatta sui due giri (2026-12-31, §20.9): nessun difetto nei changeSet, rinforzato il pgTAP nuovo (39 casi), un `COMMENT` di colonna e una nota del catalogo errori. R-17 è scritta e provata sullo scratch (2026-12-31), non applicata e non committata: Tid ha deciso lo stesso giorno che l'indirizzo dell'azienda è l'email del suo contatto predefinito, che la mail del negozio ha un ambito suo (`AZIENDA`) e che a negozio aperto l'email non si toglie (§20.1). Dopo l'apply il team BE/FE ha anche il §20.6. R-15 e R-16 sono scritte e provate sullo scratch (2026-12-31), non applicate e non committate. Dopo l'apply riparte il team BE/FE con il §19.5. Lo stesso giorno Tid decide le tre scelte rimaste dal giro DB 1 e due del §18.4 (§19.1). In parallelo resta a Tid il collaudo a video della vendita (riga 9). Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). ⚠️ Superato lo stesso giorno: il lato DB ha due richieste aperte, R-15 e R-16 (§9, §19). Resta anche il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
+**Riparte Tid, col collaudo a video della vendita (riga 9) e con le decisioni aperte in fondo a questa testata. La sessione DB riparte col giro DB 2 (riga 6) quando c'è un file vero del gestionale di origine (riga 6-bis).** Le richieste al team BE/FE sono chiuse (letto dal codice il 2027-01-02): il §19.5 e il §20.6 con `7b9bd6436` (§23), il §21.4 e il punto 1 del §22.5 con `20e72661d`; del §22.5 resta il punto 2, da guardare a video. ⚠️ Superato da questa riga ciò che segue dice «riparte il team BE/FE». Il §21 (la correzione chiesta dalla CI, `20261230-39`) e il §22 (le tre decisioni nate dalla corsa dei pgTAP, `20261230-40`) sono **applicati e committati** (2027-01-01): pgTAP verdi come applicazione, rubinetto degli accumulatori a zero contro dbdev, doc auto-generata rigenerata. Nella stessa corsa sono stati corretti sei pgTAP rimasti indietro (§21.6). `/verifica-db` su questi due giri non è stata fatta. I tredici changeSet `20261230-15` … `-27` (i tre del terzo giro di ritorno della vendita, §19, e i dieci di R-17, l'email dell'azienda, §20) sono **applicati e committati** (2026-12-31, §20.10): pgTAP verdi come applicazione, doc auto-generata rigenerata. ⚠️ Superato da questa riga ciò che più sotto dice «non applicata e non committata». `/verifica-db` è fatta sui due giri (2026-12-31, §20.9): nessun difetto nei changeSet, rinforzato il pgTAP nuovo (39 casi), un `COMMENT` di colonna e una nota del catalogo errori. R-17 è scritta e provata sullo scratch (2026-12-31), non applicata e non committata: Tid ha deciso lo stesso giorno che l'indirizzo dell'azienda è l'email del suo contatto predefinito, che la mail del negozio ha un ambito suo (`AZIENDA`) e che a negozio aperto l'email non si toglie (§20.1). Dopo l'apply il team BE/FE ha anche il §20.6. R-15 e R-16 sono scritte e provate sullo scratch (2026-12-31), non applicate e non committate. Dopo l'apply riparte il team BE/FE con il §19.5. Lo stesso giorno Tid decide le tre scelte rimaste dal giro DB 1 e due del §18.4 (§19.1). In parallelo resta a Tid il collaudo a video della vendita (riga 9). Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). ⚠️ Superato lo stesso giorno: il lato DB ha due richieste aperte, R-15 e R-16 (§9, §19). Resta anche il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
 schermi, dalla scelta della fornitura all'ordine confermato, col processo delle mail (§14.4), la
 pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10).
 
@@ -39,7 +39,7 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 8-quinquies | Tid e sessione DB | ✅ Il secondo giro di ritorno del DB (R-10 … R-14): `/verifica-db` (§17.7), le sue tre decisioni (§17.8), l'apply dei sette changeSet (2026-12-30), i pgTAP verdi come applicazione, la doc rigenerata e il commit (2026-12-31, §17.9) | §17 | — |
 | 8-sexies | ✅ sessione DB | Il terzo giro di ritorno della vendita: R-15 (il canale dell'ordine al cliente) e R-16 («Metti in vendita» propone la sola merce), scritte e provate sullo scratch (2026-12-31) | §9, §19 | — |
 | 8-septies | ✅ Tid e sessione DB | `/verifica-db` (§20.9), l'apply di `20261230-15` … `-17` con il seed di `tipi_entita.csv`, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-31, §20.10) | §19.4, §19.7 | — |
-| 8-octies | ✅ team BE/FE | Il canale sugli ordini del cliente e il picker di «Metti in vendita»: scritti e provati (2026-12-31), committati (`7b9bd6436`, 2027-01-01) | §19.5, §21 | — |
+| 8-octies | ✅ team BE/FE | Il canale sugli ordini del cliente e il picker di «Metti in vendita»: scritti e provati (2026-12-31), committati (`7b9bd6436`, 2027-01-01) | §19.5, §23 | — |
 | 8-nonies | ✅ sessione DB | R-17, l'email dell'azienda: il negozio non si apre senza, a negozio aperto non si toglie, la mail del negozio è d'azienda e dice a chi rispondere. Scritta e provata sullo scratch (2026-12-31) | §9, §20 | — |
 | 8-decies | ✅ Tid e sessione DB | `/verifica-db` (§20.9), l'apply di `20261230-18` … `-27` (insieme alla riga 8-septies) coi due CSV degli errori, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-31, §20.10) | §20.5, §20.8 | — |
 | 8-undecies | team BE/FE | L'ambito `AZIENDA` nel processo delle mail, il «rispondi a» nella spedizione, i tre codici nuovi | §20.6 | 8-decies |
@@ -48,18 +48,18 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 8-terdecies-bis | ✅ Tid | Le tre decisioni nate dalla corsa dei pgTAP: l'entità del carrello, il rubinetto su `E_FATTURA_NON_TROVATA`, il legame della richiesta di mail (2027-01-01) | §21.7 | — |
 | 8-terdecies-ter | ✅ sessione DB | Le tre decisioni scritte e provate sullo scratch (2027-01-01) | §22 | — |
 | 8-terdecies-quater | ✅ Tid e sessione DB | L'apply di `20261230-40` con `tipi_entita.csv` e `tipi_legami_fattura.csv`, i tre pgTAP come applicazione, il rubinetto contro dbdev, la doc rigenerata, il commit (2027-01-01). `/verifica-db` non fatta | §22.6 | — |
-| 8-terdecies-quinquies | team BE/FE | La chiave i18n dell'entità del carrello | §22.5 | 8-terdecies-quater |
-| 8-quaterdecies | team BE/FE | Il quarto codice nella tassonomia degli errori | §21.4 | 8-terdecies |
-| 8-undecies | ✅ team BE/FE | L'ambito `AZIENDA` nel processo delle mail, il «rispondi a» nella spedizione, i tre codici nuovi: scritti e provati (2026-12-31), committati (`7b9bd6436`, 2027-01-01) | §20.6, §21 | — |
+| 8-terdecies-quinquies | ✅ team BE/FE | La chiave i18n dell'entità del carrello: nei due locales (2027-01-01, `20e72661d`). Il punto 2 del §22.5, la scheda «Legami», è da guardare a video: riga 9 | §22.5 | — |
+| 8-quaterdecies | ✅ team BE/FE | Il quarto codice nella tassonomia degli errori: policy e ripiego (`20e72661d`, letto dal codice il 2027-01-02) | §21.4 | — |
+| 8-undecies | ✅ team BE/FE | L'ambito `AZIENDA` nel processo delle mail, il «rispondi a» nella spedizione, i tre codici nuovi: scritti e provati (2026-12-31), committati (`7b9bd6436`, 2027-01-01) | §20.6, §23 | — |
 | 8-bis | sessione DB | Il giro di ritorno dell'import: le richieste nate nella riga 7, insieme | §9 | 7 |
-| 9 | Tid | Il collaudo a video della vendita, su telefono vero. Dentro: le pagine nuove del §18 e ciò che il §21.5 elenca, mai guardati a video | §8, §18.5, §21.5 | — |
+| 9 | Tid | Il collaudo a video della vendita, su telefono vero. Dentro: le pagine nuove del §18, ciò che il §23.5 elenca e la scheda «Legami» della fattura (§22.5, punto 2), mai guardati a video | §8, §18.5, §22.5, §23.5 | — |
 | 9-bis | Tid | Il collaudo a video dell'import e dell'esportazione | §8 | 8-bis |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9, 9-bis |
 
-**Decisioni aperte di Tid:** i punti 1, 2 e 3 del §18.4 e le scelte 1 e 3 del §21.4, da confermare (la 2 è decisa il 2027-01-01). Le sei scelte P-49 … P-54 fatte scrivendo R-17 (§20.3) sono confermate il 2026-12-31. ⚠️ Superato il 2026-12-31: «il via a R-17» è dato, e R-17 è scritta (§20). Decise il 2026-12-31: P-30 col blocco (§19.1), P-38, P-40 e P-41 (§19.3). Decise il 2026-12-31 (§19.1): l'unità non base, P-30 nelle linee, P-36, e i punti 4 e 5 del §18.4. Quella della sua revisione è decisa il 2026-12-31 (§18.6). Le tre nate dalla revisione del secondo giro di ritorno (§17.7) sono decise il 2026-12-30 (§17.8). Q-20 … Q-23 sono decise il 2026-12-30 (§16.2). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine.
-**Da committare:** solo questo brief, con la nota del commit. ⚠️ Superato ciò che segue: il giro BE/FE del §21 è committato (`7b9bd6436`, 2027-01-01, senza push), e i due giri DB sono committati (§20.10). Prima: il terzo giro di ritorno del DB (§19): tre changeSet, `tipi_entita.csv`, tre pgTAP, guide e pagine `manual/`, questo brief; e R-17 (§20): dieci changeSet, `codici_errore.csv` e `messaggi_errore.csv`, un pgTAP nuovo, quattro guide, quattordici pagine `manual/`. ⚠️ Riga superata: il giro BE/FE del §18 è committato e pushato (`f867899c8`, `3b75fd574`). Prima: il giro BE/FE del 2026-12-31 (§18): backend, frontend, doc. Il secondo giro di ritorno del DB è committato il 2026-12-31 (§17.9).
+**Decisioni aperte di Tid:** i punti 1, 2 e 3 del §18.4 e le scelte 1 e 3 del §23.4, da confermare (la 2 è decisa il 2027-01-01). Le sei scelte P-49 … P-54 fatte scrivendo R-17 (§20.3) sono confermate il 2026-12-31. ⚠️ Superato il 2026-12-31: «il via a R-17» è dato, e R-17 è scritta (§20). Decise il 2026-12-31: P-30 col blocco (§19.1), P-38, P-40 e P-41 (§19.3). Decise il 2026-12-31 (§19.1): l'unità non base, P-30 nelle linee, P-36, e i punti 4 e 5 del §18.4. Quella della sua revisione è decisa il 2026-12-31 (§18.6). Le tre nate dalla revisione del secondo giro di ritorno (§17.7) sono decise il 2026-12-30 (§17.8). Q-20 … Q-23 sono decise il 2026-12-30 (§16.2). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine, e all'apertura c'è Q-24: la forma della tabella dei codici esterni (§6, lettura del 2027-01-02).
+**Da committare:** solo questo brief, con la sezione §23 rimessa e la testata del 2027-01-02. ⚠️ Superato ciò che segue: il giro BE/FE del §23 è committato (`7b9bd6436`, 2027-01-01, senza push), e i due giri DB sono committati (§20.10). Prima: il terzo giro di ritorno del DB (§19): tre changeSet, `tipi_entita.csv`, tre pgTAP, guide e pagine `manual/`, questo brief; e R-17 (§20): dieci changeSet, `codici_errore.csv` e `messaggi_errore.csv`, un pgTAP nuovo, quattro guide, quattordici pagine `manual/`. ⚠️ Riga superata: il giro BE/FE del §18 è committato e pushato (`f867899c8`, `3b75fd574`). Prima: il giro BE/FE del 2026-12-31 (§18): backend, frontend, doc. Il secondo giro di ritorno del DB è committato il 2026-12-31 (§17.9).
 
-> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-31 (il giro BE/FE del §19.5 e del §20.6, §21; prima, lo stesso giorno, R-17, l'email dell'azienda, §20; prima, lo stesso giorno, il terzo giro di ritorno del DB, §19; prima, lo stesso giorno, il giro BE/FE del §18 con la sua revisione al §18.6)
+> **Aperto il** 2026-12-27 · **Ultima revisione:** 2027-01-02 (rimessa la sezione del giro BE/FE persa nel merge, §23, e testata riallineata; prima, il 2027-01-01, la correzione chiesta dalla CI, §21, e le tre decisioni, §22; prima, il 2026-12-31, il giro BE/FE del §19.5 e del §20.6, §23; prima, lo stesso giorno, R-17, l'email dell'azienda, §20; prima, lo stesso giorno, il terzo giro di ritorno del DB, §19; prima, lo stesso giorno, il giro BE/FE del §18 con la sua revisione al §18.6)
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
 >
 > **I tre documenti del negozio, e che cosa tiene ciascuno:**
@@ -681,8 +681,25 @@ la scelta del soggetto nella grafica nuova.
 Il modello è nell'analisi §7 e §9.3 (D-N5, D-N7, D-N8, D-N10, D-N12). Il dettaglio si scrive qui quando c'è **un file vero
 del gestionale di origine**: le colonne non si inventano.
 
+**Il «non verificato» di D-N7, letto il 2027-01-02** (guida e catalogo, niente eseguito). La risposta è in due metà, e la
+forma che ne esce è una proposta: la decide Tid all'apertura del giro (Q-24).
+
+- **Le colonne della sorgente no.** La guida [sorgente polimorfa](../../guide/sorgente-polimorfa.md) §6 lo dice già come
+  scelta: l'import ha una tabella di collegamento sua, «perché un id esterno non è un documento del catalogo».
+  `config.sorgenti` elenca documenti; un articolo, un cliente e un listino non lo sono. Montare `sorgente_tipo_id` e il
+  guard unico sulla tabella dei codici contraddirebbe la guida.
+- **La grammatica sì**, come chiede la nota del 2026-11-08 in `sviluppo-listini-da-flussi` §2.3: il lato interno è «una
+  riga che punta a un'entità di tipo variabile». Il catalogo giusto è `config.tipi_entita`, che ha già `ARTICOLO`,
+  `SOGGETTO`, `LISTINO_VERSIONE`, e per ogni tipo dichiara la tabella e la chiave (`key_selector`). Proposta: tipo con FK
+  a `config.tipi_entita` (non schema e tabella in testo), **una** fra due chiavi tipizzate secondo il `key_selector`, un
+  `CHECK` di forma; accanto, l'origine, l'azienda facoltativa (D-N5) e il codice esterno in testo.
+- **Da leggere all'apertura, prima di scrivere:** `tipi_entita` non ha una riga per il cliente (il ruolo) né per il
+  listino (c'è la sola versione); e quale guard d'esistenza regge una chiave verso un'entità di tipo variabile fuori da
+  `config.sorgenti`, perché il guard unico legge quel catalogo. Le due guide non si contraddicono: nessuna è indietro.
+
 - [ ] DB: la tabella dei codici esterni, una sola per tutte le origini, con la grammatica della
-  [sorgente polimorfa](../../guide/sorgente-polimorfa.md) se regge per articoli, clienti e listini
+  [sorgente polimorfa](../../guide/sorgente-polimorfa.md) se regge per articoli, clienti e listini (la lettura è qui
+  sopra: regge sul catalogo `config.tipi_entita`, non su `config.sorgenti`)
 - [ ] DB: il caricamento con le sue righe; il confronto con ciò che c'è; il verbo che applica. Il listino del gestionale
   diventa una versione di listino; i prezzi del singolo cliente si elencano come «da contratto» e non si applicano
 - [ ] DB: la vista dell'esportazione, coi codici del gestionale e senza gli ordini dei clienti da verificare (D-N10)
@@ -2273,7 +2290,7 @@ Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col se
 - [x] Le tre decisioni del §21.7 (Tid, 2027-01-01): scritte al §22
 - [x] La doc auto-generata rigenerata (`config/funzioni/fn_email_bozza_crea`; Tid, 2027-01-01)
 - [x] Il commit: nel messaggio la ragione delle due righe di baseline (2027-01-01)
-- [ ] Il §21.4 al team BE/FE
+- [x] Il §21.4 al team BE/FE: policy e ripiego del codice nuovo (`20e72661d`; letto dal codice il 2027-01-02)
 
 ### 21.6 I pgTAP rossi della corsa del 2027-01-01
 
@@ -2394,9 +2411,74 @@ Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col se
 - [ ] Il §22.5 al team BE/FE: il punto 1 (la chiave `config.tipi_entita.carrello_negozio` nei due locales) è fatto il
       2027-01-01, col giro BE/FE delle fatture; resta il punto 2, da guardare a video
 
+## 23. Giro BE/FE — il §19.5 e il §20.6 — 2026-12-31
+
+⚠️ Sezione rimessa il 2027-01-02. Il team BE/FE l'aveva scritta come §21 (`7b9bd6436`); lo stesso numero l'aveva
+preso la sessione DB per la correzione della CI, e il merge del 2027-01-01 (`a6af0f468`) ha tenuto la sola sezione DB.
+Il testo è quello del commit, rinumerato: dove la testata diceva «§21» per questo giro, ora dice «§23».
+
+Scritto dal team BE/FE (`dev/backend-tid`) dopo l'apply dei tredici changeSet. Committato il 2027-01-01
+(`7b9bd6436`, §23.7), non guardato a video.
+
+### 23.1 Il §19.5: il canale dell'ordine e il picker
+
+| Punto | Che cosa è scritto |
+| --- | --- |
+| 1 | `_SQL_ORDINI` di `apps/portale/db/negozio_repository.py` nomina `canale_origine`: esce su ogni riga di «I miei ordini» |
+| 2 | Il dettaglio e la risposta della conferma lo portano già (jsonb del DB). A video il segno «Inserito da» è un componente solo, `OrdineInseritoDa`, sulla card dell'elenco e in testa al dettaglio: compare coi canali diversi da `SHOP`, e senza canale non compare (non si deduce) |
+| 3 | `VendibileDrawer` passa `documento="ARTICOLO_VENDIBILE"` all'`ArticoloLookup`, senza `documentoId`. Le due chiavi sono nei due locales; `shop.vetrina.hint_articolo` è riscritto: dice che l'escluso resta in elenco col motivo |
+| 4 | `E_ARTICOLO_OBSOLETO` arriva dalla rotta com'è (409, campo `articolo_id`): niente da scrivere, c'è il test |
+| 5 | Censimento. Backend: la sola descrizione del parametro `documento` in `apps/catalogo/api/views.py`, aggiornata; nessuno pretende `documento_id` (view, service e repository lo hanno facoltativo, e il test passa dalla rotta senza). Frontend: nessun elenco dei documenti del picker (ogni chiamante passa il suo); `core/bersagli.js` non prende `ARTICOLO_VENDIBILE`, perché nessun rifiuto lo manda come bersaglio, e lo dice nel commento dei tipi lasciati fuori |
+
+### 23.2 Il §20.6: la mail d'azienda
+
+| Punto | Che cosa è scritto |
+| --- | --- |
+| 1 | `AMBITO` di `negozio_invio_service.py` è `AMBITO_AZIENDA` (costante nuova in `email_constants.py`), per la conferma e per l'avviso. `rispondi_a` non si passa |
+| 2 | `EmailRepository.get_log`, `list_log` e `get_outbox` rendono `rispondi_a`. `spedisci_riga_registro` lo passa a `_send_smtp`: `Reply-To` è quello della riga, se c'è, altrimenti `email_reply_to` dell'account. La stampa a console lo dice |
+| 3 | `E_EMAIL_AZIENDA_SENZA_INDIRIZZO` cade nel ramo che c'era già (`_registra_errore`): la riga conta il tentativo, con la frase e il codice. Nessun codice in più nel service |
+| 4 | Il rifiuto dell'interruttore arriva da `translate_db_errors` com'è: 409, campo `aperta_negozio`, bersaglio `SOGGETTO`. In `EmittenteFiscaleUtilitiesTab.vue` non c'è niente da scrivere: salva con `execute`, che dai bersagli costruisce da sé il pulsante «Apri» sulla scheda del soggetto. Vale anche alla nascita della riga (`POST`) |
+| 5 | `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO` arriva dal service dei contatti com'è: 409, campo `email`, bersaglio `SOGGETTO`. È lo stesso percorso di `E_SOGGETTO_NO_CONTATTI`, che è differito da prima |
+| 6 | I tre codici: policy rigenerata dal catalogo (`error_policies_generated.py`, 1555 voci) e ripiego senza segnaposto in `error_messages_fallback.py` |
+| 7 | `AZIENDA` è in `AMBITI_EMAIL`, il mirror dei due `CHECK`: `test_email_outbox_ambito_guardrail` era rosso senza. `apps/config/models.py` e `frontend/src/core/constants.js` non elencano gli ambiti delle mail: niente da aggiungere. In `EmailDocumentoDrawer.vue` la scelta dell'ambito è già spenta su una bozza che non è né di reparto né personale |
+| 8 | Le fixture non cambiano: `dbops.fn_pgtap_crea_emittente_operatore` e `dbops.fn_pgtap_crea_mondo_negozio` fanno nascere l'azienda con un'email, e i test che accendono `aperta_negozio` erano verdi dopo l'apply |
+| 9 | Censimento dei lettori dell'ambito. Backend: chi decide dall'ambito distingue `SISTEMA` da tutto il resto (`insert_log`, `update_log_stato`, la rotta `prepare`), e una mail `AZIENDA` prende la porta delle mail d'azienda; l'unico ramo su `REPARTO` chiede un reparto a chi lo sceglie. Nessuno conta sul fatto che l'autore veda la mail: `prepare_draft` rilegge la bozza come utente tecnico, che lavora dentro l'azienda (test 5 e 7 di `test_negozio_invio_db`). Il filtro «solo le mie» è una scelta di chi guarda: le mail del negozio non sono di nessun operatore. Frontend: nessuno legge l'ambito per decidere, oltre al drawer del punto 7 |
+| 10 | Nessun test del backend sposta il predefinito dell'azienda a negozio aperto. I due test nuovi chiamano subito il solo guard dell'email, per nome, e non `SET CONSTRAINTS ALL IMMEDIATE` |
+
+In più, non chiesto: il dettaglio di una mail (`EmailLogDettaglioDialog.vue`) mostra «Risposte a» quando la riga porta `rispondi_a`.
+
+### 23.3 Le prove
+
+Sul database vero (`ZEROERP_TEST_DB_E2E=1`), 206 test dei moduli toccati, verdi:
+
+- `apps/portale/tests/db/test_negozio_invio_db.py`, due casi nuovi: la mail nasce `AZIENDA` col «rispondi a» dell'azienda su bozza e registro, e la legge l'operatore che non l'ha scritta (7); l'azienda senza indirizzo è un tentativo non riuscito col codice, e il giro non cade (8);
+- `apps/anagrafiche/tests/db/test_emittente_utility_gestita_db.py`, due casi nuovi: il negozio non si apre senza l'email, in modifica e alla nascita, con codice, status, campo e bersaglio (10); a negozio aperto l'email non si toglie né modificando né cancellando il contatto, e a negozio chiuso sì (11);
+- `apps/shop/tests/db/test_vetrina_db.py`, un caso nuovo dalle rotte: il picker ammette la merce, tiene il servizio in elenco col motivo, e la PUT rifiuta lo stesso articolo; il ritirato non entra con una riga nuova (6);
+- `apps/portale/tests/db/test_negozio_db.py`: `canale_origine` vale `SHOP` in elenco, dettaglio e conferma;
+- `apps/core/tests/db/test_email_bozza_invio_db.py`: `AZIENDA` chiesto da una persona è `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` dalle tre porte della bozza (modifica, stampa, template).
+
+Senza database: `test_email_service` 21b e 21c (quale `Reply-To` parte, e che arriva dalla riga). `genera_error_policies --check`, il pre-commit sui file del giro (ruff, chiavi i18n, licenze) e il cancello di mypy: puliti. Frontend: `npm run guards`, eslint, e gli spec di `portale/` e `negozio/` (82): il segno «Inserito da» coi cinque casi del canale e col nome dalla cornice, il documento passato al picker.
+
+### 23.4 A Tid, da confermare
+
+1. **Il nome in «Inserito da».** È quello dell'azienda da cui si entra nell'area (la stessa lettura del marchio in alto, offerta dalla cornice alle pagine): gli ordini che il cliente legge sono della stessa azienda della sua veste. L'ordine non porta un nome suo. Se il nome non si legge il segno dice «Inserito dall'azienda». Il segno è lo stesso per `ADMIN` e per `PORTALE`.
+2. **La rotta `POST /core/email/prepare/` accetta `AZIENDA` nel vocabolario** e lo lascia rifiutare al DB (`E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`, tecnico). La regola resta in una sede; nessuno schermo lo propone. **Deciso da Tid il 2027-01-01, dopo `/verifica`: no.** Dal DB il rifiuto era un 500, e l'OpenAPI e la frase del 400 proponevano il valore. La rotta dichiara i soli ambiti che si possono chiedere (`AMBITI_BOZZA_DA_ROTTA` in `email_constants.py`: tutti meno `AZIENDA`) e risponde `400 E_EMAIL_OP` sul campo `ambito`; il cancello resta il DB. Test: `test_l_ambito_azienda_non_si_chiede_dalla_rotta`.
+3. **«Risposte a» nel dettaglio della mail**, aggiunto senza che il §20.6 lo chiedesse.
+
+### 23.5 Che cosa non è provato
+
+- ⚠️ **Niente è stato guardato a video**: il segno sulla card e in testa al dettaglio (390 px e largo, nei due temi), il picker di «Metti in vendita» con un articolo escluso, il rifiuto dell'interruttore col pulsante sulla scheda del soggetto, «Risposte a» nel dettaglio di una mail.
+- Nessuna mail vera: il `Reply-To` è provato sul messaggio composto, non su una casella.
+- `EmailLogDettaglioDialog.vue` non ha uno spec: la riga nuova è passata solo dal lint.
+- Il backend di sviluppo è stato ricaricato alle 19:33 del 2026-12-31, dopo l'ultima modifica.
+
+### 23.6 Guide verificate — 2026-12-31
+
+`scripts/guide_coinvolte.py` sui file e sugli oggetti del giro (tredici guide). `gestione-mail` **guida indietro** in un passo («La bozza è dell'utente tecnico», ambito `OPERATORE`), aggiornato; la sua sezione sull'ambito `AZIENDA` era avanti e ora è **coerente**. `negozio-area-clienti` (§3, §6.4, §8) era avanti sul software (§20.6) e ora è **coerente**. Le altre undici (`uso-di-obsoleto`, `gestione-degli-indirizzi`, `gestione-ordini`, `gestione-dei-contatti`, …) **non sono state rilette**: lo script le trova per oggetti del DB che questo giro legge e non cambia, e le ha verificate il giro DB (§19.6, §20.7). Doc del backend aggiornata: `core/manual/api_email`, `portale/manual/api_negozio`, `shop/manual/api_negozio_operatore`, `anagrafiche/manual/api_emittenti_fiscali`.
+
+### 23.7 La revisione e il commit — 2027-01-01
+
+`/verifica` sul codice non committato: nessun difetto nel giro, una scelta portata a Tid e decisa lo stesso giorno (§23.4, punto 2: `AZIENDA` dalla rotta `prepare` è un 400 sul campo, col suo test). Doc delle API completata in tre punti: `ARTICOLO_VENDIBILE` in `catalogo/manual/api_catalogo`, `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO` in `anagrafiche/manual/api_soggetti` e `api_contatti_ruolo`. Rilanciati sul database vero i moduli toccati, verdi. Commit `7b9bd6436` su `dev/backend-tid`, senza push.
+
 ---
 {% include-markdown "signature-core.md" %}
-
-### 21.7 La revisione e il commit — 2027-01-01
-
-`/verifica` sul codice non committato: nessun difetto nel giro, una scelta portata a Tid e decisa lo stesso giorno (§21.4, punto 2: `AZIENDA` dalla rotta `prepare` è un 400 sul campo, col suo test). Doc delle API completata in tre punti: `ARTICOLO_VENDIBILE` in `catalogo/manual/api_catalogo`, `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO` in `anagrafiche/manual/api_soggetti` e `api_contatti_ruolo`. Rilanciati sul database vero i moduli toccati, verdi. Commit `7b9bd6436` su `dev/backend-tid`, senza push.

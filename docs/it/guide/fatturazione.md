@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 31 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -1096,9 +1096,10 @@ senza risposta lascia la fattura partita, e nessuno ne libera il numero mentre i
 #### Dichiarare inviata una fattura
 
 Una fattura può uscire dall'azienda per una strada che il programma non vede: l'invio allo SDI fatto fuori dal
-programma, o un'azienda non italiana che lo SDI non l'ha. In questi casi l'operatore la **dichiara inviata**, una
-fattura o tutte quelle di un lotto insieme
-([vendite.fn_dichiara_fatture_inviate](/dbzero/vendite/funzioni/fn_dichiara_fatture_inviate)).
+programma, o un'azienda non italiana che lo SDI non l'ha. In questi casi l'operatore la **dichiara inviata**: una
+fattura per volta
+([vendite.fn_dichiara_fatture_inviate](/dbzero/vendite/funzioni/fn_dichiara_fatture_inviate)), oppure dal lotto
+(più sotto).
 
 Da quel momento la fattura è inviata a tutti gli effetti: il numero non si libera più, il PDF esce, la si può
 spedire per email, e il cliente la legge nella sua area.
@@ -1114,7 +1115,24 @@ spedire per email, e il cliente la legge nella sua area.
 * **Non si torna indietro.** È la seconda regola dei tentativi. Una dichiarazione sbagliata si chiude con una nota
   di credito.
 
-**Chi può dichiarare.** Il permesso è `dichiara_fatture_inviate`. Non lo riceve nessun profilo alla nascita.
+**Dal lotto.** «Dichiara inviate» sul lotto
+([vendite.fn_dichiara_lotto_inviato](/dbzero/vendite/funzioni/fn_dichiara_lotto_inviato)) dichiara le fatture del
+lotto che si possono ancora dichiarare. Quali sono lo sceglie il database, non chi chiama.
+
+* **Le già inviate si saltano.** «Già inviata» è lo stato a cui il gesto vuole arrivare: sul lotto non è un rifiuto.
+  Così il lotto si dichiara anche dopo che una sua fattura è stata dichiarata da sola, o è partita verso lo SDI.
+* **Ogni altro motivo ferma tutto il lotto.** Una fattura senza numero, in correzione, scartata o con l'invio in
+  corso ferma il gesto, con la frase di quella fattura, e non ne viene dichiarata nessuna.
+* **Niente da dichiarare.** Il lotto senza fatture, o con le fatture già tutte inviate, ferma il gesto col suo
+  motivo.
+
+I motivi li dà [script.fn_check_lotto_dichiarabile_inviato](/dbzero/script/funzioni/fn_check_lotto_dichiarabile_inviato),
+che per ogni fattura chiede alla check della fattura: la leggono il verbo e le azioni del lotto
+([script.fn_available_actions_lotto](/dbzero/script/funzioni/fn_available_actions_lotto)), che a chi ha il permesso
+mostrano «Dichiara inviate» accesa oppure spenta con quel motivo.
+
+**Chi può dichiarare.** Il permesso è `dichiara_fatture_inviate`, per la fattura e per il lotto. Non lo riceve nessun
+profilo alla nascita; a chi non lo ha, l'azione sul lotto non compare.
 
 ### Regole operative del modello lotti
 

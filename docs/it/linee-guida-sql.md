@@ -1,6 +1,6 @@
 **Best Practice e Convenzioni**
 
-> **Ultimo aggiornamento**: 31 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche:**   
 > Per come applicare queste best practice nelle migrazioni, consulta il documento  
@@ -3747,7 +3747,7 @@ Le otto funzioni dei documenti, e come dicono il motivo di un'azione spenta:
 
 ⚠️ Le ultime due non sono mute: un'azione spenta porta in `reasons` i motivi
 della sua check (`fn_check_commessa_*`, `fn_check_lotto_annullabile`,
-`fn_check_lotto_riportabile_a_draft`), ognuno col suo `reason` e la sua
+`fn_check_lotto_riportabile_a_draft`, `fn_check_lotto_dichiarabile_inviato`), ognuno col suo `reason` e la sua
 `reason_key`. Manca solo la coppia `reason` + `reason_key` sull'azione stessa,
 che le altre sei portano accanto all'elenco: chi legge il primo motivo lo prende
 dal primo elemento di `reasons`. Chi mette mano alle azioni di commessa o lotto

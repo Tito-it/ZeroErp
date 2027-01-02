@@ -1,6 +1,6 @@
 # Guida — Il modello del documento di vendita
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: chi lavora su un documento di vendita o d'acquisto — sviluppatori database,
 > backend, frontend e analisti funzionali. Prima di cambiare come un documento nasce, cambia stato,
@@ -321,7 +321,9 @@ dalla push dei documenti a monte, la fattura segue gli step della pipeline di fa
 
 La fattura ha una forma sua: **i pulsanti stanno sul lotto di fatturazione**, non sulla fattura. Il
 lotto si numera, si riporta in bozza, si annulla mentre è in bozza; da lì parte anche la stampa, e sulla
-fattura resta solo la ristampa. Lotto e fattura condividono vocabolario e matrice
+fattura resta la ristampa. Fuori dai passaggi di stato c'è «dichiara inviata», per la fattura uscita per una
+strada che il programma non vede: si fa sulla singola fattura o sul lotto intero, e non cambia lo stato del
+lotto ([guida della fatturazione](/guide/fatturazione), «Dichiarare inviata una fattura»). Lotto e fattura condividono vocabolario e matrice
 ([`config.stati_doc_fiscale_transizioni`](/dbzero/config/tabelle/stati_doc_fiscale_transizioni), coi
 passaggi solo del lotto e solo della fattura). I passaggi manuali del lotto li scrive il suo verbo,
 [`vendite.fn_cambia_stato_lotto`](/dbzero/vendite/funzioni/fn_cambia_stato_lotto), chiamato

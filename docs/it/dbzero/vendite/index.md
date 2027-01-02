@@ -205,6 +205,7 @@ search:
 - [fn_ddt_vincoli_cliente](funzioni/fn_ddt_vincoli_cliente.md) — (nata il 2026-10-11, brief `brief-db-testata-dopo-emissione`, §11, R-DB-1)
 - [fn_diagnostica_gruppi_fatturabili](funzioni/fn_diagnostica_gruppi_fatturabili.md) — `vendite.fn_diagnostica_gruppi_fatturabili` è la fotografia di uno o più gruppi fatturabili: quante righe hanno, in che classe di emittibilità sono, in che stato è la testata della commessa che le contiene, in quale corsia ricade il lavoro ancora pronto e quale lotto trattiene quello che non lo è.
 - [fn_dichiara_fatture_inviate](funzioni/fn_dichiara_fatture_inviate.md)
+- [fn_dichiara_lotto_inviato](funzioni/fn_dichiara_lotto_inviato.md)
 - [fn_doc_fornitura_da_anagrafica](funzioni/fn_doc_fornitura_da_anagrafica.md)
 - [fn_doc_fornitura_sede](funzioni/fn_doc_fornitura_sede.md)
 - [fn_doc_indirizzo_default](funzioni/fn_doc_indirizzo_default.md) — Riempie da sé lo slot d'indirizzo principale di un documento di vendita dall'anagrafica del suo cliente, **solo se è vuoto**. Una copia dal documento padre e una scelta dell'operatore vincono sempre.

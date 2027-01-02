@@ -209,7 +209,7 @@ SELECT is(
     (SELECT count(*)::int FROM pg_proc p
       WHERE regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ 'fn_raise_primo_motivo_se_presente\s*\('
         AND p.proname <> 'fn_raise_primo_motivo_se_presente'),
-    112,
+    113,
     -- ⚠️ 2026-09-09: da 10 a 16. E' un'uguaglianza ESATTA, non una soglia:
     --   scende se una bonifica viene disfatta (ed e' il test che ha morso nella
     --   prova per mutazione), sale se qualcuno ne bonifica un'altra senza
@@ -538,7 +538,10 @@ SELECT is(
     --   shop.fn_conferma_mail_riparti e shop.fn_avviso_prezzo_riparti (-32). Due con le
     --   fatture dell'area clienti (brief-area-clienti-fatture-e-saldi):
     --   vendite.fn_dichiara_fatture_inviate (20261230-31) e shop.fn_fattura_chiedi_mail (-36).
-    'le centododici funzioni bonificate chiamano l''helper');
+    -- ⭐ 2027-01-02: da 112 a 113. Un sito NUOVO nato sull'helper: il verbo
+    --   vendite.fn_dichiara_lotto_inviato (20261230-42, brief-area-clienti-fatture-e-saldi
+    --   §10.8) solleva il primo motivo di script.fn_check_lotto_dichiarabile_inviato.
+    'le centotredici funzioni bonificate chiamano l''helper');
 
 -- 6) ⚠️ Il marcatore non e' troppo LARGO. Il testimone pgtap_codice_letterale
 --    (in testa al file) solleva un codice LETTERALE e dal primo motivo legge solo un valore per la
