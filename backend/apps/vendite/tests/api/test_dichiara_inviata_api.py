@@ -11,7 +11,7 @@
 """
 Indice test eseguiti:
 1) DichiaraInviataApiTests.test_la_fattura_passa_il_suo_id
-2) DichiaraInviataApiTests.test_il_lotto_passa_chi_agisce
+2) DichiaraInviataApiTests.test_il_lotto_passa_il_suo_id — e rende le fatture che il service ha reso
 3) DichiaraInviataApiTests.test_vogliono_la_chiave_di_idempotenza
 4) DichiaraInviataPermessoApiTests.test_senza_azione_403 — il service non parte
 """
@@ -53,13 +53,14 @@ class DichiaraInviataApiTests(JwtMockedApiTest):
         self.assertEqual(r.json()["data"], esito)
         self.service.dichiara_fattura.assert_called_once_with(7)
 
-    def test_il_lotto_passa_chi_agisce(self) -> None:
+    def test_il_lotto_passa_il_suo_id(self) -> None:
         esito = {"lotto_id": 3, "fatture": [{"fattura_id": 7, "fattura_sdi_id": 11, "tentativo_num": 1}]}
         self.service.dichiara_lotto.return_value = esito
         r = _post(self.client, _LOTTO, **{"Idempotency-Key": "dich-lotto-1"})
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()["data"], esito)
-        self.service.dichiara_lotto.assert_called_once_with(3, auth_user_id=42)
+        # Il lotto e basta: quali fatture, e chi agisce, lo sa il verbo.
+        self.service.dichiara_lotto.assert_called_once_with(3)
 
     def test_vogliono_la_chiave_di_idempotenza(self) -> None:
         for url in (_FATTURA, _LOTTO):

@@ -15,7 +15,7 @@ sono del negozio: la pagina serve anche a chi non lo ha, e nessuna rotta chiede 
 
 View: `apps.portale.api.views_fatture` → `FattureService` → `FattureRepository`, una chiamata per funzione `shop.fn_*`.
 Le decisioni sono nel brief
-[brief-area-clienti-fatture-e-saldi](../../../dev/work-in-progress/brief-area-clienti-fatture-e-saldi.md) (§10.6, il
+[brief-area-clienti-fatture-e-saldi](../../../dev/work-done/2027/brief-area-clienti-fatture-e-saldi.md) (§10.6, il
 contratto campo per campo).
 
 🔴 **Il backend è sottile per obbligo.** Quali fatture il cliente legge, i residui, lo scaduto, lo stato del pagamento e

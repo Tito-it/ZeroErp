@@ -4427,7 +4427,11 @@
       "azione_ristampa": "Reprint documents",
       "azione_annulla": "Cancel batch",
       "azione_riporta_a_draft": "Return to processing",
+      "azione_dichiara_inviate": "Declare as sent",
+      "dichiara_inviate_conferma": "You declare that the invoices of this batch have left the company. Those not already sent are declared. From now on their numbers are no longer released, they cannot be corrected or recovered, and customers can read them in the customer area. This cannot be undone: a mistake is closed with a credit note. Proceed?",
+      "dichiara_inviate_esito": "Invoices declared as sent: {n}.",
       "azione_reason": {
+        "niente_da_dichiarare_inviato": "No invoice in this batch is left to declare as sent: it has none, or they are all already sent.",
         "stato_non_draft": "The batch is no longer a draft: cancelling is only allowed before it produces invoices. From ISSUED the way out is \"Return to processing\".",
         "stato_non_pre_fiscale": "The batch is beyond the pre-fiscal stage: it cannot return to processing.",
         "fatture_non_pre_fiscali": "The batch contains invoices beyond the pre-fiscal stage: they cannot be deleted.",

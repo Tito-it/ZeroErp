@@ -250,6 +250,15 @@ export function getFinestraNumerazione({ lottoId = null, competenzaMese = null, 
   })
 }
 
+// POST «Dichiara inviate» sul lotto (brief-area-clienti-fatture-e-saldi §10.8):
+// dichiara le fatture del lotto che si possono ancora dichiarare. Quali, lo
+// sceglie il database: le gia' inviate le salta, ogni altro motivo ferma
+// tutto. Ritorna { lotto_id, fatture[] } con le sole dichiarate ORA.
+// ⛔ Non si torna indietro. ⚠️ `config` porta la key del GESTO.
+export function dichiaraLottoInviato(lottoId, config = {}) {
+  return api.post(`${BASE}/${lottoId}/dichiara-inviate/`, {}, config)
+}
+
 // POST ristampa MASSIVA di un lotto con le fatture numerate (C-8): accoda in coda stampa una
 // riga per fattura non esclusa; il worker draina_coda_stampa le renderizza
 // (async). Ritorna { lotto_id, accodate }. Re-stampa, mai numerazione (gate BE

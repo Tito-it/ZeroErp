@@ -4427,7 +4427,11 @@
       "azione_ristampa": "Ristampa documenti",
       "azione_annulla": "Annulla lotto",
       "azione_riporta_a_draft": "Riporta in lavorazione",
+      "azione_dichiara_inviate": "Dichiara inviate",
+      "dichiara_inviate_conferma": "Dichiari che le fatture di questo lotto sono uscite dall'azienda. Vengono dichiarate quelle che non risultano già inviate. Da qui i loro numeri non si liberano più, non si correggono né si recuperano, e i clienti le leggono nell'area clienti. Non si torna indietro: un errore si chiude con una nota di credito. Procedere?",
+      "dichiara_inviate_esito": "Fatture dichiarate inviate: {n}.",
       "azione_reason": {
+        "niente_da_dichiarare_inviato": "In questo lotto non resta nessuna fattura da dichiarare inviata: non ne ha, oppure risultano già tutte inviate.",
         "stato_non_draft": "Il lotto non è più in bozza: l'annullamento è ammesso solo prima che il lotto produca fatture. Da EMESSA la via d'uscita è «Riporta in lavorazione».",
         "stato_non_pre_fiscale": "Il lotto è oltre lo stato pre-fiscale: non può tornare in lavorazione.",
         "fatture_non_pre_fiscali": "Il lotto contiene fatture oltre lo stato pre-fiscale: non possono essere eliminate.",

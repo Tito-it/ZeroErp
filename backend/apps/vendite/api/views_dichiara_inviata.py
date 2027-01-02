@@ -3,8 +3,9 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: API di «Dichiara inviata», sulla fattura e sul lotto. Se la fattura si
-#        puo' dichiarare lo dice il suo dettaglio (`dichiara_inviata.motivi`).
-#        Brief: brief-area-clienti-fatture-e-saldi §8 punto 11.
+#        puo' dichiarare lo dice il suo dettaglio (`dichiara_inviata.motivi`);
+#        se si puo' il lotto, la sua capability (azione `dichiara_inviate`).
+#        Brief: brief-area-clienti-fatture-e-saldi §8 punto 11 e §10.8.
 # ------------------------------------------------------------
 
 from typing import Any
@@ -15,7 +16,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 
 from apps.core.api.base_views import DomainAPIView
-from apps.core.api.endpoint_helpers import get_actor_user_id, handle_post_json
+from apps.core.api.endpoint_helpers import handle_post_json
 from apps.vendite.services.dichiara_inviata_service import (
     AZIONE_DICHIARA_INVIATE,
     DichiaraInviataService,
@@ -72,8 +73,9 @@ class ApiFatturaDichiaraInviata(DomainAPIView):
 class ApiLottoDichiaraInviate(DomainAPIView):
     """POST /api/v1/vendite/lotti/<id>/dichiara-inviate/
 
-    Dichiara inviate tutte le fatture del lotto. Tutte o nessuna: una sola
-    fattura rifiutata ferma l'intera dichiarazione, col suo motivo.
+    Dichiara inviate le fatture del lotto che si possono ancora dichiarare:
+    quelle gia' inviate restano come sono, ogni altro motivo ferma l'intera
+    dichiarazione. `fatture` porta le sole dichiarate ora.
     """
 
     area_funzionale = "vendite"
@@ -97,12 +99,10 @@ class ApiLottoDichiaraInviate(DomainAPIView):
             )},
         )},
     )
-    # Scopo: dichiara inviate le fatture del lotto.
+    # Scopo: dichiara inviate le fatture del lotto. Quali, lo sceglie il verbo.
     def post(self, request: Request, lotto_id: int) -> JsonResponse:
         # Scopo: Il corpo non porta niente: il lotto sta nella rotta.
         def _handler(_payload: dict[str, Any]) -> dict[str, Any]:
-            return DichiaraInviataService().dichiara_lotto(
-                lotto_id, auth_user_id=get_actor_user_id(request),
-            )
+            return DichiaraInviataService().dichiara_lotto(lotto_id)
 
         return handle_post_json(request, handler=_handler, require_idempotency_key=True)

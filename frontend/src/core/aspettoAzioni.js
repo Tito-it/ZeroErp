@@ -56,6 +56,10 @@ export const ASPETTO_AZIONE = Object.freeze({
   // Lotto
   numera: { icona: MANAGE_ICONS.NUMERA, severity: 'success' },
   ristampa: { icona: MANAGE_ICONS.STAMPA, severity: 'secondary' },
+  // «Dichiara inviate» sul lotto: non e' un passaggio di stato. Icona e colore
+  // di «Dichiara inviata» sulla fattura (`useDichiaraInviata`): e' lo stesso
+  // gesto, e non si annulla.
+  dichiara_inviate: { icona: MANAGE_ICONS.SEND, severity: 'warn' },
   // Verbi scritti nelle funzioni, fuori dalle matrici
   crea_revisione: { icona: MANAGE_ICONS.NUOVA_REVISIONE, severity: 'info' },
   // Tid 2026-09-27: non `SEND`, che e' `emetti` nello stesso drawer; e

@@ -15,6 +15,13 @@
 # ⛔ Nessun controllo di permesso, perimetro o stato qui: li fa il verbo, nella
 #    sua prima riga. TUTTE O NESSUNA: una fattura rifiutata ferma l'intera
 #    dichiarazione, anche sul lotto.
+# ⭐ SUL LOTTO LE FATTURE LE SCEGLIE IL DATABASE (brief §10.8, D-F23 di Tid):
+#    dichiara quelle che si possono ancora dichiarare, salta le gia' inviate,
+#    e si ferma per ogni altro motivo. Il lotto senza niente da dichiarare lo
+#    dice lui (`E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO`), e cosi' quello che non
+#    c'e' o e' di un'altra azienda (`E_LOTTO_NON_TROVATO`). Fino al 2027-01-02
+#    l'elenco lo leggeva questo service, con un tetto che oltre le 50.000
+#    fatture avrebbe dichiarato una parte del lotto senza dirlo.
 
 from __future__ import annotations
 
@@ -22,52 +29,38 @@ from typing import Any
 
 from apps.core.services.error_manager import ErrorManager
 from apps.vendite.db.dichiara_inviata_repository import DichiaraInviataRepository
-from apps.vendite.db.pipeline_repository import VenditePipelineRepository
-from apps.vendite.services._lotto_perimetro import lotto_visibile
-
-E_VENDITE_VALIDATION = "E_VENDITE_VALIDATION"
 
 # L'azione di processo che il verbo chiede (`config.azioni_processo`, area
 # fatturazione, pericolosa: nessun profilo la riceve alla nascita). La view la
 # dichiara in `post_permission`.
 AZIONE_DICHIARA_INVIATE = "dichiara_fatture_inviate"
 
-_FUNZIONE = "vendite.dichiara_inviata_service"
-
 
 class DichiaraInviataService:
     """Dichiara inviate una fattura o le fatture di un lotto."""
 
-    def __init__(
-        self,
-        repository: DichiaraInviataRepository | None = None,
-        pipeline: VenditePipelineRepository | None = None,
-    ) -> None:
+    def __init__(self, repository: DichiaraInviataRepository | None = None) -> None:
         self.repo = repository or DichiaraInviataRepository()
-        self.pipeline = pipeline or VenditePipelineRepository()
 
     # Scopo: dichiara inviata UNA fattura. Rende il tentativo scritto.
     def dichiara_fattura(self, fattura_id: int) -> dict[str, Any]:
         return self.repo.dichiara([fattura_id])[0]
 
-    # Scopo: dichiara inviate TUTTE le fatture del lotto, in una chiamata sola
-    #        al verbo. Rende `{lotto_id, fatture[]}`.
-    # ⛔ Il cancello di perimetro del lotto PRIMA dell'elenco: un lotto di
-    #    un'altra azienda e' «non trovato», non «senza fatture».
-    # ⚠️ Un lotto senza fatture si ferma qui: al verbo l'elenco vuoto dice un
-    #    chiamante rotto (500), e invece e' una persona che ha scelto un lotto
-    #    dove non c'e' niente da dichiarare.
-    def dichiara_lotto(self, lotto_id: int, *, auth_user_id: int | None) -> dict[str, Any]:
-        lotto_visibile(
-            lotto_id=lotto_id, auth_user_id=auth_user_id,
-            function_name=f"{_FUNZIONE}.dichiara_lotto",
-        )
-        fattura_ids = self.pipeline.list_fatture_by_lotto(lotto_id)
+    # Scopo: dichiara inviate le fatture del lotto che si possono ancora
+    #        dichiarare, in una chiamata sola al verbo del lotto. Rende
+    #        `{lotto_id, fatture[]}`.
+    # ⚠️ `fatture` sono le sole DICHIARATE ORA: possono essere meno di quelle
+    #    del lotto, e chi racconta l'esito conta queste.
+    # ⚠️ Lo zero arriva dalla rotta (`<int:lotto_id>`), non da un chiamante
+    #    rotto: al verbo sarebbe `E_VENDITE_CHIAMATA_NON_VALIDA`, un errore
+    #    tecnico (500). E' un lotto che non c'e', e risponde come tale. Non e'
+    #    un cancello: perimetro e permesso restano del verbo.
+    def dichiara_lotto(self, lotto_id: int) -> dict[str, Any]:
         ErrorManager.require(
-            bool(fattura_ids),
-            code=E_VENDITE_VALIDATION,
-            message="Il lotto non ha fatture da dichiarare inviate.",
+            lotto_id > 0,
+            code="E_LOTTO_NON_TROVATO",
+            message="Lotto non trovato.",
             context={"lotto_id": lotto_id},
-            function_name=f"{_FUNZIONE}.dichiara_lotto",
+            function_name="vendite.dichiara_inviata_service.dichiara_lotto",
         )
-        return {"lotto_id": lotto_id, "fatture": self.repo.dichiara(fattura_ids)}
+        return {"lotto_id": lotto_id, "fatture": self.repo.dichiara_lotto(lotto_id)}

@@ -26,6 +26,11 @@
 //  12) tutti rifiutati: solo il motivo, nessun consuntivo a zero
 //  13) «togli la fattura»: eliminata, oppure conservata vuota con la sua frase;
 //      i conti assenti valgono zero
+//  14) «Dichiara inviate» si propone su ogni riga, in coda, qualunque sia lo
+//      stato: la voce del kebab porta il permesso che la nasconde
+//  15) l'esito conta le fatture che il verbo ha reso, non quelle del lotto
+//  16) al click dalla lista decide la capability fresca: spenta -> il motivo e
+//      nessuna chiamata; sparita -> «non più disponibile» e la lista si ricarica
 // ------------------------------------------------------------
 
 import { describe, it, expect, vi } from 'vitest'
@@ -44,10 +49,15 @@ vi.mock('../../core/composables/useConfirmAction', () => ({
   useConfirmAction: () => ({ confirmAction: ({ onAccept }) => { conferma = onAccept() } }),
 }))
 const success = vi.fn()
-vi.mock('../../core/composables/useNotify', () => ({ useNotify: () => ({ success }) }))
+const warn = vi.fn()
+vi.mock('../../core/composables/useNotify', () => ({ useNotify: () => ({ success, warn }) }))
 const resetLottoDraft = vi.fn()
 const riportaLottoADraft = vi.fn()
+const dichiaraLottoInviato = vi.fn()
+const getLotto = vi.fn()
 vi.mock('../api/lotti', () => ({
+  dichiaraLottoInviato: (...a) => dichiaraLottoInviato(...a),
+  getLotto: (...a) => getLotto(...a),
   resetLottoDraft: (...a) => resetLottoDraft(...a),
   riportaLottoADraft: (...a) => riportaLottoADraft(...a),
 }))
@@ -61,7 +71,8 @@ function riga(campi) {
 }
 
 describe('useLottoAzioni.verbiPlausibili', () => {
-  const { verbiPlausibili } = useLottoAzioni()
+  // «Dichiara inviate» sta su ogni riga (caso 14): qui si guardano gli altri.
+  const verbiPlausibili = (row) => useLottoAzioni().verbiPlausibili(row).filter((k) => k !== 'dichiara_inviate')
 
   it('1) EMESSA senza concessione: nessun verbo di stato', () => {
     expect(verbiPlausibili(riga({ stato_doc_fiscale_codice: 'EMESSA', azioni_permesse: [] })))
@@ -102,6 +113,75 @@ describe('useLottoAzioni.verbiPlausibili', () => {
     expect(verbiPlausibili(riga({
       stato_doc_fiscale_codice: 'DEFINITIVA', stato_congela_fiscale: true, azioni_permesse: [],
     }))).toEqual([])
+  })
+})
+
+describe('useLottoAzioni — «Dichiara inviate» sul lotto', () => {
+  it('14) si propone su ogni riga, in coda, col permesso che la nasconde', () => {
+    const { verbiPlausibili, azioniRiga } = useLottoAzioni()
+    const righe = [
+      riga({ stato_doc_fiscale_codice: 'DRAFT', azioni_permesse: ['annulla'] }),
+      riga({ stato_doc_fiscale_codice: 'EMESSA', azioni_permesse: [] }),
+      riga({ stato_doc_fiscale_codice: 'DEFINITIVA', stato_congela_fiscale: true, ristampabile: true }),
+      // Riga vecchia, senza i campi: il permesso e il verdetto stanno altrove.
+      {},
+    ]
+    righe.forEach((r) => expect(verbiPlausibili(r).at(-1)).toBe('dichiara_inviate'))
+
+    const voce = azioniRiga({ id: 7, ...righe[2] }).find((a) => a.key === 'dichiara_inviate')
+    expect(voce).toMatchObject({
+      label: 'vendite.lotti.azione_dichiara_inviate',
+      action: 'dichiara_fatture_inviate',
+      severity: 'warn',
+    })
+    // Sola lettura: nessuna voce, nemmeno questa.
+    expect(azioniRiga({ id: 7, ...righe[2] }, { readonly: true })).toEqual([])
+  })
+
+  it('15) l\'esito conta le fatture rese dal verbo', async () => {
+    const { esegui } = useLottoAzioni()
+    const messaggio = async (res) => {
+      dichiaraLottoInviato.mockResolvedValue(res)
+      esegui(7, 'dichiara_inviate')
+      await conferma
+      return success.mock.calls.at(-1)[0]
+    }
+    // Due dichiarate ora: le già inviate del lotto non ci sono.
+    expect(await messaggio({ lotto_id: 7, fatture: [{ fattura_id: 1 }, { fattura_id: 2 }] }))
+      .toBe('vendite.lotti.dichiara_inviate_esito {"n":2}')
+    expect(dichiaraLottoInviato).toHaveBeenLastCalledWith(7, {})
+    expect(await messaggio({ lotto_id: 7 })).toBe('vendite.lotti.dichiara_inviate_esito {"n":0}')
+  })
+
+  it('16) dalla lista decide la capability fresca', async () => {
+    const onDone = vi.fn()
+    const { eseguiVerificato } = useLottoAzioni({ onDone })
+    const dettaglio = (azioni) => ({ id: 7, capabilities: { available_actions: azioni } })
+    dichiaraLottoInviato.mockClear()
+
+    // Spenta: il motivo del database, e nessuna chiamata.
+    getLotto.mockResolvedValue(dettaglio([{
+      key: 'dichiara_inviate',
+      enabled: false,
+      reasons: [{ reason: 'NIENTE_DA_DICHIARARE', reason_key: 'vendite.lotti.azione_reason.niente_da_dichiarare_inviato' }],
+    }]))
+    await eseguiVerificato(7, 'dichiara_inviate')
+    expect(warn).toHaveBeenLastCalledWith('NIENTE_DA_DICHIARARE')
+    expect(dichiaraLottoInviato).not.toHaveBeenCalled()
+
+    // Sparita (il permesso tolto nel frattempo): si avvisa e si ricarica.
+    getLotto.mockResolvedValue(dettaglio([]))
+    await eseguiVerificato(7, 'dichiara_inviate')
+    expect(warn).toHaveBeenLastCalledWith('vendite.lotti.azione_non_piu_disponibile')
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(dichiaraLottoInviato).not.toHaveBeenCalled()
+
+    // Accesa: si arriva alla conferma, e da lì al verbo.
+    getLotto.mockResolvedValue(dettaglio([{ key: 'dichiara_inviate', enabled: true, reasons: [] }]))
+    dichiaraLottoInviato.mockResolvedValue({ lotto_id: 7, fatture: [{ fattura_id: 1 }] })
+    await eseguiVerificato(7, 'dichiara_inviate')
+    await conferma
+    expect(dichiaraLottoInviato).toHaveBeenCalledTimes(1)
   })
 })
 

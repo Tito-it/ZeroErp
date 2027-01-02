@@ -905,6 +905,7 @@ USER_MESSAGE_FALLBACK: dict[str, str] = {
     "E_LOTTO_FATTURE_NON_PRE_FISCALI": "Il lotto contiene fatture oltre lo stato pre-fiscale: non possono essere eliminate.",
     "E_LOTTO_FATTURE_NUMERATE": "Il lotto contiene fatture gia` numerate: l'operazione aprirebbe un buco nella numerazione fiscale.",
     "E_LOTTO_FATTURE_STATO_INCOERENTE": "Fatture con stato fiscale diverso da quello del lotto.",
+    "E_LOTTO_NIENTE_DA_DICHIARARE_INVIATO": "In questo lotto non resta nessuna fattura da dichiarare inviata.",
     "E_LOTTO_NON_ANNULLABILE": "Il lotto non e` in stato BOZZA: l'annullamento non e` applicabile. Da EMESSA la via d'uscita e` «Riporta in bozza».",
     "E_LOTTO_NON_NUMERABILE": "Il lotto non e` in stato EMESSA: numerazione non applicabile.",
     "E_LOTTO_NON_PRE_FISCALE": "Il lotto e` oltre lo stato pre-fiscale: non si possono piu` togliere fatture.",

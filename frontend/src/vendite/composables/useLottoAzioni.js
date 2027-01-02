@@ -29,6 +29,7 @@ import { useConfirmAction } from '../../core/composables/useConfirmAction'
 import { useNotify } from '../../core/composables/useNotify'
 import { testoMotivi } from '../../core/composables/useDrawerActions'
 import {
+  dichiaraLottoInviato,
   getLotto,
   numeraLotto,
   riportaLottoADraft,
@@ -39,6 +40,7 @@ import {
 import { MANAGE_ICONS } from '../../core/constants'
 import { azioniPermesse } from '../../core/utils/azioniPermesse'
 import { aspettoAzione } from '../../core/aspettoAzioni'
+import { AZIONE_DICHIARA_INVIATE } from '../constants'
 
 // Permesso di processo dei SOLI verbi di pipeline, che il DB non espone (vedi
 // testata). ⛔ Numera, riporta in bozza e annulla non stanno qui (ritirati il
@@ -47,6 +49,13 @@ import { aspettoAzione } from '../../core/aspettoAzioni'
 // NASCONDE il verbo a chi non ce l'ha. Una copia qui era una seconda sede del
 // permesso, e prima della ritirata di `reset_lotto_draft` diceva gia' altro.
 // La ristampa non ha permesso — stampare è leggere (I-4).
+//
+// ⭐ `dichiara_inviate` sta qui per il SOLO kebab della lista (brief-area-clienti-
+// fatture-e-saldi §10.8 punto 9). Non è un passaggio della matrice, quindi
+// `azioni_permesse` della riga non lo porta: nel dettaglio lo nasconde la
+// capability, sulla riga lo nasconde il menu, con l'azione di processo che il
+// verbo chiede (la stessa costante di «Dichiara inviata» sulla fattura). Non è
+// una regola ricopiata: è il nome del permesso, letto da `auth`.
 export const LOTTO_AZIONE_PERMESSO = {
   avanza_step: 'genera_fatture_lotti',
   // Stessa chiamata e stesso potere di `avanza_step`: cambia solo COME si
@@ -54,6 +63,7 @@ export const LOTTO_AZIONE_PERMESSO = {
   // direbbe che e' un'altra facolta', e non lo e'.
   rigenera_bozza: 'genera_fatture_lotti',
   rilancia_step: 'genera_fatture_lotti',
+  dichiara_inviate: AZIONE_DICHIARA_INVIATE,
 }
 
 // Presentazione dei due verbi che il DB non espone (vedi testata): il resto
@@ -242,6 +252,20 @@ export function useLottoAzioni({ onDone } = {}) {
       esito: (res) => t('vendite.lotti.ristampa_esito', { n: res?.accodate ?? 0 }),
       // La ristampa accoda e basta: niente da ricaricare nel chiamante.
       skipDone: true,
+    },
+    // ⭐ «Dichiara inviate» (brief-area-clienti-fatture-e-saldi §10.8, D-F23):
+    // quali fatture, lo sceglie il database — le già inviate le salta, ogni
+    // altro motivo ferma tutto. Qui non si legge nessun elenco.
+    // ⛔ Non si torna indietro: conferma forte, come sulla fattura.
+    // ⚠️ L'esito conta le fatture che il verbo ha RESO: possono essere meno di
+    // quelle del lotto, e dire «il lotto» sarebbe dire di più del vero.
+    dichiara_inviate: {
+      api: (id, _opzioni, config) => dichiaraLottoInviato(id, config),
+      title: 'vendite.lotti.azione_dichiara_inviate',
+      message: 'vendite.lotti.dichiara_inviate_conferma',
+      danger: true,
+      acceptLabel: 'vendite.lotti.azione_dichiara_inviate',
+      esito: (res) => t('vendite.lotti.dichiara_inviate_esito', { n: res?.fatture?.length ?? 0 }),
     },
     annulla: {
       api: (id, _opzioni, config) => resetLottoDraft(id, config),
@@ -535,6 +559,12 @@ function verdettoRunner(res) {
     // backend, e non il codice dello stato confrontato con un letterale.
     // Fail-closed: un campo assente non propone la ristampa.
     if (row?.ristampabile === true) verbi.push('ristampa')
+    // «Dichiara inviate» non è un passaggio e non dipende dallo stato del
+    // lotto: lo dicono le sue fatture, una per una, e la riga non le porta.
+    // Si propone su ogni riga; chi non ha il permesso non la vede
+    // (`LOTTO_AZIONE_PERMESSO`, lo applica il menu), e se si può davvero lo
+    // dice la capability al click (`eseguiVerificato`), col motivo.
+    verbi.push('dichiara_inviate')
     return verbi
   }
 
