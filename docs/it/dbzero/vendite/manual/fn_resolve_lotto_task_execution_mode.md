@@ -8,7 +8,7 @@ Determina in modo deterministico la modalita` di esecuzione del task:
 ### Regole principali
 
 * input obbligatori: `lotto_id`, `pipeline_id`, `task_code`
-* legge policy task da `vendite.fatturazione_pipeline_task_policy`
+* la policy del task la cerca [vendite.fn_lookup_pipeline_task_policy](/dbzero/vendite/funzioni/fn_lookup_pipeline_task_policy); se manca o è spenta solleva `E_CONFIG_MANCANTE`
 * legge ultimo run da `vendite.fatturazione_lotti_task_runs`
 * decisione:
   * nessun run precedente -> `RUN`

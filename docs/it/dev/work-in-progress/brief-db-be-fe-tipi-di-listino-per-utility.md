@@ -1,12 +1,12 @@
 # Brief DB + BE/FE — I tipi di listino di un'utility si configurano dall'interfaccia
 
-> **Aperto il** 2026-12-29 · **Ultima revisione:** 2026-12-29
+> **Aperto il** 2026-12-29 · **Ultima revisione:** 2027-01-02
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** Tid, team DB, team BE/FE.
 > **Origine:** trovato scrivendo la guida [tipo-di-business-utility](../../guide/tipo-di-business-utility.md).
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-29
+## ⏭️ Chi riparte — aggiornato al 2027-01-02
 
-**Riparte: Tid, col push e il collaudo a video (§7). P0 e P3 sono scritti, verificati e committati il 2026-12-29 (§6-ter): la scheda «Utility/Tipi di listino» delle Matrici, i suoi endpoint, la frase nella tendina del listino. Prima del collaudo il backend va ricaricato. In parallelo c'è una richiesta al team DB (DB-8, §6-ter), che non blocca.**
+**Riparte: Tid, col push e il collaudo a video (§7). P0 e P3 sono scritti, verificati e committati il 2026-12-29 (§6-ter): la scheda «Utility/Tipi di listino» delle Matrici, i suoi endpoint, la frase nella tendina del listino. Prima del collaudo il backend va ricaricato. La richiesta DB-8 (§6-ter) è applicata il 2027-01-02, col lotto di «Questo business è pronto?».**
 
 | # | Chi | Che cosa | Dove | Aspetta |
 | --- | --- | --- | --- | --- |
@@ -17,7 +17,7 @@
 | 2 | ✅ sessione DB | P1: il giro DB, un lotto solo (2026-12-29) | §5, §5-bis, §6-bis | — |
 | 3 | ✅ Tid | P2 (2026-12-29): apply e `ci_apply` (14:42), pgTAP verdi sul runner, doc auto-generata, verifica critica, commit. Il push è fatto; resta il messaggio all'altra sessione DB (§8, I-2) | §5-bis | — |
 | 4 | ✅ team BE/FE | P3: la pagina della matrice, un giro solo (2026-12-29) | §6-ter | — |
-| 4-bis | team DB | DB-8: il guard dei listini confronta la coppia, non la presenza delle colonne | §6-ter | — |
+| 4-bis | ✅ sessione DB e Tid (2027-01-02, lotto `20261230-44` … `-56`) | DB-8: il guard dei listini confronta la coppia, non la presenza delle colonne | §6-ter | — |
 | 5 | **Tid** | Il push del giro BE/FE, poi il collaudo a video | §7 | 4 |
 | 6 | chi chiude | Le guide del §8, poi il brief in `work-done/` | §8 | 5 |
 
@@ -340,11 +340,14 @@ con la stessa catena di contenitori; nell'applicazione vera si guarda al collaud
 **Doc API riletta** (2026-12-29). La pagina nuova corrisponde al codice. Corrette due pagine rimaste indietro: `api.md` non la
 elencava fra quelle di Config; `api_listini.md` dava la coppia non ammessa come `E_VENDITE_VALIDATION`, mentre esce
 `E_LISTINO_TIPOLOGIA_UTILITY` (400), provato su dbdev in transazione annullata. Ora la pagina dice anche che la `PATCH` con la
-coppia di prima è rifiutata se il tipo è spento: ⚠️ quella nota si toglie quando DB-8 è fatto.
+coppia di prima è rifiutata se il tipo è spento: ✅ nota tolta il 2027-01-02, con DB-8.
 
 **Richiesta al team DB:**
 
-- [ ] **DB-8.** `vendite.listini`, trigger `trg_listini_a10_guard_tipologia_utility_ins_upd`: è `UPDATE OF utility_id,
+- [x] **DB-8.** ✅ Scritto e applicato il 2027-01-02: changeSet `20261230-46`, test 31, 32 e 33 di
+  `config/test-tipi-listino-utility-v1`. Nota della doc API aggiornata. I guard delle righe di contratto e di offerta non
+  hanno lo stesso difetto: il loro `WHEN` confronta già articolo, erogazione e fonte, valore vecchio e nuovo.
+  La richiesta com'era: `vendite.listini`, trigger `trg_listini_a10_guard_tipologia_utility_ins_upd`: è `UPDATE OF utility_id,
   tipologia_id`, e scatta quando le colonne sono **nominate**, anche se il valore non cambia. Provato su dbdev il 2026-12-29,
   in transazione annullata: spenta la coppia, un `UPDATE` con la descrizione nuova e la coppia di prima è rifiutato con
   `E_LISTINO_TIPOLOGIA_UTILITY`. Contraddice Q-3 («guarda il listino che nasce o cambia tipo»). Serve il confronto fra valore

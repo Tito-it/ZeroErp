@@ -1,0 +1,83 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2027 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA REGOLA DI RIPRESA DI UN PROCESSO: IL LOOKUP
+#   vendite.fn_lookup_pipeline_task_policy
+#   Brief: brief-db-be-fe-business-pronto §7.3, §8.2 (voce 5).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   «Questo processo di questo passo ha la sua regola di ripresa accesa» si
+#   leggeva con la stessa SELECT in due corpi: vendite.fn_get_pipeline_task_policy
+#   e vendite.fn_resolve_lotto_task_execution_mode, che sollevano
+#   E_CONFIG_MANCANTE se non la trovano. Qui nasce il lettore che cerca e non
+#   solleva; le due funzioni lo chiamano dai changeSet 20261230-49 e
+#   20261230-50, e vendite.fn_pipeline_processi_senza_policy (20261230-51) lo usa
+#   per elencare i processi di un business che non ce l'hanno.
+#
+# ── LA FORMA ─────────────────────────────────────────────────────
+#   Zero righe se la regola non c'e' o e' spenta, una se c'e': la coppia
+#   (pipeline, processo) e' unica. LANGUAGE sql col corpo in stringa, STABLE,
+#   INVOKER: la tabella non ha RLS.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Toglie la funzione. Va fatto dopo il rollback dei chiamanti.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-48-create-fn-lookup-pipeline-task-policy-mctit.yaml
+
+  - changeSet:
+      id: 20261230-48-create-fn-lookup-pipeline-task-policy
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_lookup_pipeline_task_policy: cerca la regola di ripresa accesa di un processo, senza
+        sollevare. Brief: brief-db-be-fe-business-pronto §7.3.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_lookup_pipeline_task_policy(
+                  p_pipeline_id vendite.fatturazione_pipeline.id%TYPE,
+                  p_task_code   vendite.fatturazione_pipeline_task_policy.task_code%TYPE)
+              RETURNS TABLE(
+                  policy_id   vendite.fatturazione_pipeline_task_policy.id%TYPE,
+                  annullabile vendite.fatturazione_pipeline_task_policy.annullabile%TYPE,
+                  resume_mode vendite.fatturazione_pipeline_task_policy.resume_mode%TYPE,
+                  meta        vendite.fatturazione_pipeline_task_policy.meta%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              ROWS 1
+              AS $function$
+                  -- CERCA e basta: chi non trova non riceve righe. Il raise sta nei
+                  -- due involucri (fn_get_pipeline_task_policy,
+                  -- fn_resolve_lotto_task_execution_mode).
+                  -- Solo la regola ACCESA: una regola spenta e' una regola che manca.
+                  SELECT p.id, p.annullabile, p.resume_mode, p.meta
+                    FROM vendite.fatturazione_pipeline_task_policy p
+                   WHERE p.pipeline_id = p_pipeline_id
+                     AND p.task_code   = p_task_code
+                     AND p.attivo IS TRUE;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_lookup_pipeline_task_policy(
+                      vendite.fatturazione_pipeline.id%TYPE,
+                      vendite.fatturazione_pipeline_task_policy.task_code%TYPE) IS
+                  'LOOKUP: la regola di ripresa accesa di un processo dentro un passo della fatturazione (vendite.fatturazione_pipeline_task_policy). Una riga se c''e'', nessuna se manca o e'' spenta; con un parametro NULL nessuna riga. Non solleva: il raise E_CONFIG_MANCANTE sta nei suoi due involucri, vendite.fn_get_pipeline_task_policy e vendite.fn_resolve_lotto_task_execution_mode, che la chiamano. La chiama anche vendite.fn_pipeline_processi_senza_policy. STABLE, LANGUAGE sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_lookup_pipeline_task_policy(
+                  vendite.fatturazione_pipeline.id%TYPE,
+                  vendite.fatturazione_pipeline_task_policy.task_code%TYPE);

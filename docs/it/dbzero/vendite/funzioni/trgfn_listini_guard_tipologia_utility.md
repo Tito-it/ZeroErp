@@ -16,24 +16,31 @@ CREATE OR REPLACE FUNCTION vendite.trgfn_listini_guard_tipologia_utility()
  RETURNS trigger
  LANGUAGE plpgsql
 AS $function$
--- Scopo: verifica che la coppia (utility_id, tipologia_id) sia ammessa
---   dalla matrice config.listini_tipologie_utilities con attivo = true.
+-- Scopo: il listino nasce, o cambia utility e tipo, solo su una coppia
+--   (utility_id, tipologia_id) che l'utility ammette.
 -- Regole:
---   - Se la coppia non esiste o non e` attiva → errore E_LISTINO_TIPOLOGIA_UTILITY
---   - Scatta solo su INSERT e UPDATE OF utility_id, tipologia_id
+--   - La coppia la giudica config.fn_tipologia_listino_ammessa: qui non si
+--     legge la matrice
+--   - Coppia non ammessa → errore E_LISTINO_TIPOLOGIA_UTILITY
+--   - Scatta su INSERT e UPDATE OF utility_id, tipologia_id: la seconda
+--     forma vale anche quando le colonne sono nominate senza cambiare,
+--     e allora non si giudica. Un listino che c'e' resta com'e' anche
+--     se il suo tipo e' stato spento
 --   - La frase nomina l'utility e il tipo con le loro descrizioni: gli id
 --     restano nel contesto
 DECLARE
     v_utility   config.utilities.descrizione%TYPE;
     v_tipologia config.listini_tipologie.descrizione%TYPE;
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-          FROM config.listini_tipologie_utilities ltu
-         WHERE ltu.utility_id = NEW.utility_id
-           AND ltu.tipologia_id = NEW.tipologia_id
-           AND ltu.attivo = true
-    ) THEN
+    -- La stessa coppia di prima: niente da giudicare.
+    IF TG_OP = 'UPDATE' THEN
+        IF NEW.utility_id IS NOT DISTINCT FROM OLD.utility_id
+           AND NEW.tipologia_id IS NOT DISTINCT FROM OLD.tipologia_id THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+
+    IF NOT config.fn_tipologia_listino_ammessa(NEW.utility_id, NEW.tipologia_id) THEN
         SELECT u.descrizione INTO v_utility
           FROM config.utilities u
          WHERE u.id = NEW.utility_id;
@@ -63,7 +70,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.trgfn_listini_guard_tipologia_utility()
-IS 'Guard: verifica ammissibilita` coppia (utility_id, tipologia_id) nella matrice config.listini_tipologie_utilities.';
+IS 'Guard: il listino nasce, o cambia utility e tipo, solo su una coppia che l''utility ammette. Un UPDATE che rimanda la stessa coppia passa: un listino che c''e'' resta modificabile anche se il suo tipo e'' stato spento. La coppia la giudica config.fn_tipologia_listino_ammessa; se non e'' ammessa solleva E_LISTINO_TIPOLOGIA_UTILITY, con le descrizioni dell''utility e del tipo nella frase e gli id nel contesto.';
 ```
 
 </div>

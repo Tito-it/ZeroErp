@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.listini_tipologie_utilities`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -14,6 +14,7 @@ Funzioni:
 >
 [trgfn_listini_guard_tipologia_utility](/dbzero/vendite/manual/trgfn_listini_guard_tipologia_utility)
 > [config.fn_imposta_tipo_listino_utility](/dbzero/config/manual/fn_imposta_tipo_listino_utility) — il verbo che la scrive
+> [config.fn_tipologia_listino_ammessa](/dbzero/config/funzioni/fn_tipologia_listino_ammessa) — la domanda «questa utility ammette questo tipo?»
 >
 Viste:
 >
@@ -44,7 +45,7 @@ Matrice di ammissibilita` N:M tra utility e tipologie listino. Definisce quali c
 
 ### Pattern
 
-Analogo a `config.utilities_tipi_ruolo` — matrice N:M con flag `attivo`. La validazione e` imposta da un trigger guard su `vendite.listini` (`trgfn_listini_guard_tipologia_utility`) che verifica la coppia ad ogni INSERT/UPDATE.
+Analogo a `config.utilities_tipi_ruolo` — matrice N:M con flag `attivo`. La domanda «la coppia è ammessa?» ha una sede sola, `config.fn_tipologia_listino_ammessa`. La chiamano il guard dei listini (`trgfn_listini_guard_tipologia_utility`), quando un listino nasce o cambia coppia, e il controllo delle righe di offerta e contratto (`script.fn_check_riga_erogazione`).
 
 ---
 

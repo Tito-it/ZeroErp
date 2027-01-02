@@ -19,7 +19,7 @@
 --   vista paga ~1 s di compilazione JIT per 20 ms di lavoro (misura dbdev
 --   2026-10-08).
 --
--- Elenco test (plan 7):
+-- Elenco test (plan 8):
 --  1) fn_resolve_registro_documento dichiara ROWS 1
 --  2) fn_get_sorgente_documento_ref dichiara ROWS 1
 --  3) ... e fn_resolve_registro_documento restituisce davvero UNA riga, anche
@@ -32,6 +32,7 @@
 --  6) fn_get_documento_progressivo dichiara ROWS 1: ne restituisce una o nessuna
 --  7) fn_get_gruppo_fatturabile_riferimento dichiara ROWS 1, e restituisce una riga
 --     anche per una chiave assente
+--  8) fn_lookup_pipeline_task_policy dichiara ROWS 1: ne restituisce una o nessuna
 --  ⚠️ 3 e 4 sono la controprova: ROWS 1 su una funzione che restituisse piu'
 --     righe sarebbe una stima falsa nell'altro verso.
 -- ------------------------------------------------------------
@@ -44,7 +45,7 @@ SET CONSTRAINTS ALL IMMEDIATE;
 -- Contesto applicativo: il test gira come gira l'applicazione (OPERATORE + RLS).
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 
-SELECT plan(7);
+SELECT plan(8);
 
 SELECT is(
   (SELECT p.prorows::int FROM pg_proc p
@@ -89,6 +90,12 @@ SELECT is(
     WHERE p.pronamespace = 'vendite'::regnamespace AND p.proname = 'fn_get_gruppo_fatturabile_riferimento'),
   '1:1',
   '7) fn_get_gruppo_fatturabile_riferimento dichiara ROWS 1, e una riga la restituisce sempre');
+
+SELECT is(
+  (SELECT p.prorows::int FROM pg_catalog.pg_proc p
+    WHERE p.pronamespace = 'vendite'::regnamespace AND p.proname = 'fn_lookup_pipeline_task_policy'),
+  1,
+  '8) fn_lookup_pipeline_task_policy dichiara ROWS 1');
 
 SELECT finish();
 

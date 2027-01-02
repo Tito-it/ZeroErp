@@ -1,6 +1,6 @@
 # Guida — Gli Emittenti Fiscali
 
-> **Ultimo aggiornamento**: 31 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > **Destinatari**: amministratori dell'installazione (super admin), analisti funzionali, sviluppatori database, backend e frontend
 >
@@ -38,7 +38,8 @@
 > * [config.trgfn_utilities_tipi_ruolo_guard_uscita_ef](/dbzero/config/funzioni/trgfn_utilities_tipi_ruolo_guard_uscita_ef) — un'utility gestita resta ammessa per `EF`
 > * [anagrafiche.trgfn_emittenti_fiscali_ba_set_utility](/dbzero/anagrafiche/funzioni/trgfn_emittenti_fiscali_ba_set_utility) — il collegamento del billing account porta la sua utility
 > * [anagrafiche.fn_get_emittente_fiscale_id](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_id) / [anagrafiche.fn_get_emittente_fiscale_pk](/dbzero/anagrafiche/funzioni/fn_get_emittente_fiscale_pk) — l'azienda che fattura un billing account, col suo ruolo o col suo `id`
-> * [vendite.trgfn_emittenti_fiscali_provision_registri](/dbzero/vendite/funzioni/trgfn_emittenti_fiscali_provision_registri) — i registri delle famiglie non fiscali, alla nascita e alla riattivazione
+> * [vendite.trgfn_emittenti_fiscali_provision_registri](/dbzero/vendite/funzioni/trgfn_emittenti_fiscali_provision_registri) — i registri di numerazione, quello standard delle fatture compreso, alla nascita e alla riattivazione
+> * [vendite.fn_coppie_fattura_scoperte](/dbzero/vendite/funzioni/fn_coppie_fattura_scoperte) — i documenti fiscali che un emittente non saprebbe numerare
 > * [script.fn_get_ba_emittente_sr_id](/dbzero/script/funzioni/fn_get_ba_emittente_sr_id) — l'azienda di un billing account
 > * [anagrafiche.trgfn_billing_account_link_ef](/dbzero/anagrafiche/funzioni/trgfn_billing_account_link_ef) — il billing account nasce collegato: all'azienda di chi lavora, o al gestore globale
 > * [script.fn_get_ba_nuovo_emittente_sr_id](/dbzero/script/manual/fn_get_ba_nuovo_emittente_sr_id) — l'azienda a cui nasce legato un billing account: chi agisce, poi la predefinita
@@ -241,12 +242,16 @@ la riga dell'emittente e la conferma del regime, se è stato indicato. Con lei n
 
 * i **registri di numerazione delle famiglie non fiscali** (DDT, ordini, commesse, resi): l'emittente può emetterli
   subito. Rinascono anche quando un emittente spento si riaccende;
+* il **registro standard delle fatture**, valido per tutte le utility e collegato a ogni coppia tipo documento e
+  natura che l'emittente non ha già coperto con un registro suo: la prima fattura si può numerare subito;
 * se è il **primo emittente** dell'installazione, la riga del **gestore globale** (vedi sotto).
 
-⚠️ **I registri delle fatture e le mappature tipo documento/natura non nascono da soli.** Il drawer lo ricorda alla
-creazione: senza, la prima fattura dell'emittente si ferma con «configurazione mancante». Non c'è un registro
-generico di ripiego, ed è voluto: meglio fermarsi che numerare sul progressivo di un'altra azienda. I registri si
-configurano dal drawer «Registri di numerazione» dell'emittente.
+⚠️ **Il registro standard è dell'emittente, non un ripiego comune.** Ogni registro è intestato a un'azienda: un
+registro generico fra aziende non c'è, ed è voluto, perché è meglio fermarsi che numerare sul progressivo di
+un'altra azienda. Chi vuole serie separate, per esempio un registro per una sola utility, le configura dal drawer
+«Registri di numerazione» dell'emittente: il registro di **una** utility vale per quella, e lo standard continua a
+coprire le altre. Quali documenti un emittente non saprebbe numerare lo dice
+[vendite.fn_coppie_fattura_scoperte](/dbzero/vendite/funzioni/fn_coppie_fattura_scoperte).
 
 ### Il gestore globale
 
@@ -643,7 +648,8 @@ I testi dei messaggi stanno in `config.messaggi_errore`
   ogni operatore al suo. Il percorso completo sta in [Preparare ZeroERP all'uso](/configurazione-iniziale).
 * **Scegliere la sigla una volta**: corta, leggibile, stabile. Non si cambia.
 * **Dichiarare il regime** alla creazione, e tenere vuota `dbops.vw_emittenti_regime_non_confermato`.
-* **Configurare i registri delle fatture** subito dopo la creazione, prima della prima fattura.
+* **Decidere le serie delle fatture prima della prima fattura**: il registro standard c'è già; chi vuole serie
+  separate le configura prima di emettere.
 * **Un'azienda che smette si ritira, non si spegne**: si scrive «Ritirato dal», dopo aver spostato il gestore globale
   se lo ha. Lo spegnimento è per l'azienda creata per errore.
 * **Assegnare subito ogni operatore nuovo** al suo emittente: finché non lo è, non vede niente. «Globale» è la

@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione Trigger `vendite.trgfn_listini_guard_tipologia_utility`
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 2 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -13,7 +13,7 @@ Tabelle:
 ---
 ### 🎯 Scopo Principale
 
-Guard defense-in-depth: verifica che la coppia `(utility_id, tipologia_id)` su `vendite.listini` sia ammessa dalla matrice `config.listini_tipologie_utilities` con `attivo = true`.
+Un listino nasce, o cambia utility e tipo, solo su una coppia che l'utility ammette. La coppia la giudica [config.fn_tipologia_listino_ammessa](/dbzero/config/funzioni/fn_tipologia_listino_ammessa), la stessa che usano le righe di offerta e di contratto.
 
 ---
 
@@ -22,15 +22,15 @@ Guard defense-in-depth: verifica che la coppia `(utility_id, tipologia_id)` su `
 * **Tipo**: `BEFORE INSERT OR UPDATE OF utility_id, tipologia_id` su `vendite.listini`
 * **Nome trigger**: `trg_listini_a10_guard_tipologia_utility_ins_upd`
 * **Fase**: `_a10_` (guard/block)
-* Scatta **solo** quando cambiano `utility_id` o `tipologia_id`, non su ogni UPDATE
+* Scatta quando `utility_id` o `tipologia_id` sono **nominate** nella modifica, anche col valore di prima: in quel caso non giudica
 
 ---
 
 ### Logica Operativa
 
-1. Verifica se la coppia `(NEW.utility_id, NEW.tipologia_id)` esiste in `config.listini_tipologie_utilities` con `attivo = true`
-2. Se non esiste → errore `E_LISTINO_TIPOLOGIA_UTILITY`
-3. Se esiste → passa
+1. In modifica, se la coppia è quella di prima → passa, anche se il tipo è stato spento
+2. Se la coppia non è ammessa → errore `E_LISTINO_TIPOLOGIA_UTILITY`
+3. Altrimenti → passa
 
 ---
 
@@ -46,7 +46,7 @@ Guard defense-in-depth: verifica che la coppia `(utility_id, tipologia_id)` su `
 
 * La matrice la scrive il verbo [config.fn_imposta_tipo_listino_utility](/dbzero/config/manual/fn_imposta_tipo_listino_utility), dal SUPER_ADMIN: l'applicazione la legge soltanto.
 * Il trigger e` il terzo livello di validazione (dopo UI e service Python) — defense-in-depth.
-* Una combinazione si spegne dal verbo, senza cancellarla. I listini gia` creati con quella coppia restano validi, ma nuovi listini o modifiche vengono bloccati.
+* Una combinazione si spegne dal verbo, senza cancellarla. I listini già creati con quella coppia restano validi e si correggono; non ne nascono di nuovi, e un altro listino non si sposta su quella coppia.
 
 ---
 

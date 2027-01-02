@@ -38,7 +38,7 @@ BEGIN
     -- Motivi (il primo e' quello che il guard solleva):
     --   1. TIPOLOGIA_FUORI_UTILITY: l'articolo ha una tipologia che la
     --      utility del documento non prevede
-    --      (config.listini_tipologie_utilities) — campo articolo_id;
+    --      (config.fn_tipologia_listino_ammessa) — campo articolo_id;
     --   2. EROGAZIONE_FUORI_PERIMETRO: la combinazione non e' fra quelle
     --      dell'articolo (vendite.fn_articolo_erogazioni) — campo
     --      fonte_quantita_attesa se l'erogazione e' ammessa con un'altra
@@ -74,12 +74,10 @@ BEGIN
      WHERE a.id = p_articolo_id;
 
     -- 1. La tipologia dell'articolo dev'essere fra quelle della utility.
+    --    La coppia la giudica config.fn_tipologia_listino_ammessa: qui non si
+    --    legge la matrice.
     IF v_tipologia IS NOT NULL AND v_utility IS NOT NULL
-       AND NOT EXISTS (
-           SELECT 1 FROM config.listini_tipologie_utilities ltu
-            WHERE ltu.utility_id = v_utility
-              AND ltu.tipologia_id = v_tipologia
-              AND ltu.attivo) THEN
+       AND NOT config.fn_tipologia_listino_ammessa(v_utility, v_tipologia) THEN
         RETURN jsonb_build_array(jsonb_build_object(
             'codice',     'E_RIGA_TIPOLOGIA_FUORI_UTILITY',
             'reason',     'TIPOLOGIA_FUORI_UTILITY',
@@ -120,7 +118,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION script.fn_check_riga_erogazione(p_documento character varying, p_documento_id bigint, p_articolo_id uuid, p_tipo_eccezione vendite.tipo_eccezione_contratto, p_tipo_erogazione character varying, p_fonte character varying)
-IS 'Check pura: i motivi per cui una riga di contratto (p_documento = CONTRATTO) o di offerta (OFFERTA_COMMERCIALE) non può avere questo articolo con questa erogazione e questa fonte della quantità. ''[]'' = ammessa. Giudica i valori della riga: la chiama un guard BEFORE ROW. Si ferma al primo motivo; ognuno porta codice, reason, reason_key, dettaglio e valori, e il campo da correggere sta in dettaglio.campo. Motivi in ordine: 1) E_RIGA_TIPOLOGIA_FUORI_UTILITY (reason TIPOLOGIA_FUORI_UTILITY, reason_key vendite.righe.articolo_reason.tipologia_fuori_utility, campo articolo_id): l''articolo ha una tipologia di listino che la utility del documento non prevede (config.listini_tipologie_utilities); 2) E_RIGA_EROGAZIONE_FUORI_PERIMETRO (reason EROGAZIONE_FUORI_PERIMETRO, reason_key vendite.righe.articolo_reason.erogazione_fuori_perimetro): la combinazione non è fra quelle di vendite.fn_articolo_erogazioni; campo fonte_quantita_attesa se l''erogazione è ammessa con un''altra fonte, tipo_erogazione altrimenti. L''ESCLUSIONE non si giudica; con erogazione o fonte mancanti il secondo motivo non si cerca (parlano il guard d''obbligo e i CHECK). Un altro p_documento: E_DOC_TIPO_NON_GESTITO. Il primo motivo lo solleva script.trgfn_righe_guard_erogazione_perimetro.';
+IS 'Check pura: i motivi per cui una riga di contratto (p_documento = CONTRATTO) o di offerta (OFFERTA_COMMERCIALE) non può avere questo articolo con questa erogazione e questa fonte della quantità. ''[]'' = ammessa. Giudica i valori della riga: la chiama un guard BEFORE ROW. Si ferma al primo motivo; ognuno porta codice, reason, reason_key, dettaglio e valori, e il campo da correggere sta in dettaglio.campo. Motivi in ordine: 1) E_RIGA_TIPOLOGIA_FUORI_UTILITY (reason TIPOLOGIA_FUORI_UTILITY, reason_key vendite.righe.articolo_reason.tipologia_fuori_utility, campo articolo_id): l''articolo ha una tipologia di listino che la utility del documento non prevede (config.fn_tipologia_listino_ammessa); 2) E_RIGA_EROGAZIONE_FUORI_PERIMETRO (reason EROGAZIONE_FUORI_PERIMETRO, reason_key vendite.righe.articolo_reason.erogazione_fuori_perimetro): la combinazione non è fra quelle di vendite.fn_articolo_erogazioni; campo fonte_quantita_attesa se l''erogazione è ammessa con un''altra fonte, tipo_erogazione altrimenti. L''ESCLUSIONE non si giudica; con erogazione o fonte mancanti il secondo motivo non si cerca (parlano il guard d''obbligo e i CHECK). Un altro p_documento: E_DOC_TIPO_NON_GESTITO. Il primo motivo lo solleva script.trgfn_righe_guard_erogazione_perimetro.';
 ```
 
 </div>

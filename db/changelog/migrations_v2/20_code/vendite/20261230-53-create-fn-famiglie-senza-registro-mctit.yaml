@@ -1,0 +1,93 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2027 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LE FAMIGLIE DI DOCUMENTO SENZA REGISTRO
+#   vendite.fn_famiglie_senza_registro
+#   Brief: brief-db-be-fe-business-pronto §8.2 (voce 4).
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Ordine, bolla, commessa, reso e distinta di incasso, le famiglie a registro unico,
+#   numerano su un registro che nasce con l'azienda. Ma un registro si puo'
+#   spegnere, e chi numera guarda solo quelli accesi: il documento si ferma
+#   alla nascita con E_CONFIG_MANCANTE (vendite.fn_get_registro_documento).
+#   Questo lettore elenca le famiglie scoperte prima che succeda. E' il
+#   gemello di vendite.fn_coppie_fattura_scoperte: la fattura non entra qui,
+#   perche' il suo registro dipende da tipo documento e natura.
+#
+# ── LA REGOLA NON SI RISCRIVE ────────────────────────────────────
+#   «Il registro c'e'» lo dice vendite.fn_lookup_registro_documento, lo stesso
+#   lettore di chi numera: qui si chiama.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Toglie la funzione.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-53-create-fn-famiglie-senza-registro-mctit.yaml
+
+  - changeSet:
+      id: 20261230-53-create-fn-famiglie-senza-registro
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        vendite.fn_famiglie_senza_registro: le famiglie di documento attive, fattura esclusa, per cui
+        un'azienda non ha un registro acceso. Brief: brief-db-be-fe-business-pronto §8.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION vendite.fn_famiglie_senza_registro(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE DEFAULT NULL,
+                  p_utility_id                  vendite.registri_fatturazione.utility_id%TYPE DEFAULT NULL)
+              RETURNS TABLE(
+                  emittente_soggetto_ruolo_id vendite.registri_fatturazione.emittente_soggetto_ruolo_id%TYPE,
+                  famiglia_documento          vendite.famiglie_documento.codice_interno%TYPE,
+                  descrizione                 vendite.famiglie_documento.descrizione%TYPE)
+              LANGUAGE sql
+              STABLE
+              SECURITY INVOKER
+              AS $function$
+                  -- p_emittente_soggetto_ruolo_id NULL = tutti gli emittenti attivi.
+                  -- Solo famiglie attive. La FATTURA non entra: il suo registro dipende da
+                  -- tipo documento e natura (vendite.fn_coppie_fattura_scoperte).
+                  -- «Coperta» = fn_lookup_registro_documento risponde: con p_utility_id
+                  -- vale il registro di quella utility oppure quello comune; senza, solo
+                  -- quello comune.
+                  SELECT ef.soggetto_ruolo_id, fd.codice_interno, fd.descrizione
+                    FROM anagrafiche.emittenti_fiscali ef
+                   CROSS JOIN vendite.famiglie_documento fd
+                   WHERE (p_emittente_soggetto_ruolo_id IS NULL
+                          OR ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id)
+                     AND ef.attivo IS TRUE
+                     AND fd.attivo IS TRUE
+                     AND fd.codice_interno <> 'FATTURA'
+                     AND NOT EXISTS (
+                           SELECT 1
+                             FROM vendite.fn_lookup_registro_documento(
+                                      p_famiglia_documento          => fd.codice_interno,
+                                      p_emittente_soggetto_ruolo_id => ef.soggetto_ruolo_id,
+                                      p_utility_id                  => p_utility_id) k
+                            WHERE k.registro_id IS NOT NULL)
+                   ORDER BY ef.soggetto_ruolo_id, fd.codice_interno;
+              $function$;
+
+              COMMENT ON FUNCTION vendite.fn_famiglie_senza_registro(
+                      anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                      vendite.registri_fatturazione.utility_id%TYPE) IS
+                  'LETTORE: per ogni emittente attivo (o per quello indicato), le famiglie di documento attive, fattura esclusa, che non hanno un registro di numerazione acceso: quelle su cui vendite.fn_get_registro_documento solleverebbe E_CONFIG_MANCANTE alla nascita del documento. La copertura la decide vendite.fn_lookup_registro_documento, chiamato e non riscritto. Con p_utility_id vale il registro di quella utility oppure quello comune; senza, solo quello comune. La fattura ha il suo lettore, vendite.fn_coppie_fattura_scoperte. La chiama anagrafiche.fn_business_pronto. STABLE, LANGUAGE sql.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_famiglie_senza_registro(
+                  anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE,
+                  vendite.registri_fatturazione.utility_id%TYPE);

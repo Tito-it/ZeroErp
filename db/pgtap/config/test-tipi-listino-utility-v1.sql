@@ -43,7 +43,7 @@
 --   vedono e la sessione e' quella del migratore: 3 e 16 sono rossi per
 --   costruzione.
 --
--- Elenco test (plan 30):
+-- Elenco test (plan 33):
 --   forma
 --    1) il verbo: SECURITY DEFINER, search_path fissato, non di PUBLIC, eseguibile dall'app
 --    2) sulla matrice l'app ha SELECT e nessuna scrittura
@@ -81,6 +81,10 @@
 --   28) cambiare il codice interno di un'utility: E_CODICE_NON_MODIFICABILE
 --   29) … e la riga resta com'era
 --   30) i due codici del giro a catalogo, con la frase italiana
+--   modificare un listino (DB-8)
+--   31) tipo spento: correggere la descrizione rimandando la stessa coppia passa
+--   32) … spostare li' un listino di un altro tipo e' rifiutato
+--   33) … e portare il listino su un tipo mai ammesso anche
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -97,7 +101,7 @@ END $ctx$;
 -- ⚠️ Vincoli DIFFERITI: senza questa riga il test smetterebbe di verificarli.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(30);
+SELECT plan(33);
 
 -- ============================================================
 -- Fixture
@@ -433,6 +437,47 @@ SELECT is(
       AND ce.obsoleto_dal IS NULL),
   'E_LISTINO_TIPOLOGIA_UTILITY=DATO_ERRATO/true E_LISTINO_TIPOLOGIA_UTILITY_IMMUTABILE=CONFLITTO_STATO/true',
   '30) i due codici del giro a catalogo, con la classe e la frase italiana');
+
+-- ============================================================
+-- 31-33 Modificare un listino (DB-8)
+-- ============================================================
+-- Due altri tipi: uno si ammette per l'utility nuova e da' il listino C, l'altro no.
+CREATE TEMP TABLE _altri ON COMMIT DROP AS
+SELECT lt.id, row_number() OVER (ORDER BY lt.id) AS n
+  FROM config.listini_tipologie lt
+ WHERE lt.attivo AND lt.id <> (SELECT id FROM _t);
+DO $fx$ BEGIN
+  PERFORM dbops.fn_pgtap_imposta_tipo_listino_utility((SELECT id FROM _u), (SELECT id FROM _altri WHERE n = 1));
+END $fx$;
+INSERT INTO vendite.listini (codice, descrizione, utility_id, tipologia_id, emittente_soggetto_ruolo_id)
+SELECT 'PGTAP-TLU-C', 'pgTAP tipi listino utility', _u.id, a.id, _m.emittente_soggetto_ruolo_id
+  FROM _u, _m, _altri a WHERE a.n = 1;
+DO $fx$ BEGIN
+  PERFORM dbops.fn_pgtap_imposta_tipo_listino_utility((SELECT id FROM _u), (SELECT id FROM _t), false);
+END $fx$;
+
+-- L'esito si scrive prima e si asserisce dopo, insieme alla descrizione salvata.
+CREATE TEMP TABLE _salvato ON COMMIT DROP AS
+SELECT dbops.fn_pgtap_codice_errore(format(
+    $q$UPDATE vendite.listini SET descrizione = 'pgTAP corretta', utility_id = %s, tipologia_id = %s
+        WHERE codice = 'PGTAP-TLU-A'$q$, (SELECT id FROM _u), (SELECT id FROM _t))) AS errore;
+SELECT is(
+  (SELECT coalesce(s.errore, 'passa') || '|' || l.descrizione
+     FROM _salvato s, vendite.listini l WHERE l.codice = 'PGTAP-TLU-A'),
+  'passa|pgTAP corretta',
+  '31) tipo spento: correggere la descrizione del listino rimandando la stessa coppia passa');
+
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $q$UPDATE vendite.listini SET tipologia_id = %s WHERE codice = 'PGTAP-TLU-C'$q$, (SELECT id FROM _t))),
+  'E_LISTINO_TIPOLOGIA_UTILITY',
+  '32) … spostare sul tipo spento un listino di un altro tipo e'' rifiutato');
+
+SELECT is(
+  dbops.fn_pgtap_codice_errore(format(
+    $q$UPDATE vendite.listini SET tipologia_id = %s WHERE codice = 'PGTAP-TLU-A'$q$, (SELECT id FROM _altri WHERE n = 2))),
+  'E_LISTINO_TIPOLOGIA_UTILITY',
+  '33) … e portare il listino su un tipo mai ammesso per l''utility anche');
 
 SELECT * FROM finish();
 

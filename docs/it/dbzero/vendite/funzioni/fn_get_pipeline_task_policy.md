@@ -26,10 +26,11 @@ BEGIN
             jsonb_build_object('parametro', 'p_task_code', 'valore', p_task_code), NULL::uuid, 'p_task_code obbligatorio');
     END IF;
 
+    -- La regola la cerca il lookup, che guarda solo quella accesa: `attivo`
+    -- esce quindi sempre true.
     RETURN QUERY
-    SELECT p.annullabile, p.resume_mode, p.attivo, p.meta
-      FROM vendite.fatturazione_pipeline_task_policy p
-     WHERE p.pipeline_id = p_pipeline_id AND p.task_code = p_task_code AND p.attivo IS TRUE;
+    SELECT k.annullabile, k.resume_mode, TRUE, k.meta
+      FROM vendite.fn_lookup_pipeline_task_policy(p_pipeline_id, p_task_code) k;
 
     IF NOT FOUND THEN
         PERFORM script.fn_log_and_raise_error('vendite', 'fn_get_pipeline_task_policy', 'E_CONFIG_MANCANTE',
@@ -40,7 +41,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION vendite.fn_get_pipeline_task_policy(p_pipeline_id bigint, p_task_code character varying)
-IS 'Policy attiva del task per pipeline (annullabile/resume_mode/meta).';
+IS 'La regola di ripresa accesa di un processo dentro un passo della fatturazione, per chi la pretende: la cerca vendite.fn_lookup_pipeline_task_policy e, se manca o e'' spenta, solleva E_CONFIG_MANCANTE. Pipeline o processo non validi: E_PARAMETRO_INVALIDO. La colonna attivo esce sempre true.';
 ```
 
 </div>
