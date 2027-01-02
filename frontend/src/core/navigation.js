@@ -157,6 +157,9 @@ export const NAV_ICONS = Object.freeze({
   // interi, si legge piccola, e ripete il carrello della voce vicina.
   NEGOZIO_ORDINI: 'pi pi-receipt',
   NEGOZIO_CARRELLO: 'pi pi-shopping-cart',
+  // Le fatture del cliente. ⛔ Non `FATTURE`, che e' il glifo composto del
+  // dominio dell'operatore: a 20px, accanto a glifi interi, si legge piccolo.
+  AREA_FATTURE: 'pi pi-file',
   PROFILO: 'pi pi-user',
   HOME: 'pi pi-home',
   BACK: 'pi pi-arrow-left',

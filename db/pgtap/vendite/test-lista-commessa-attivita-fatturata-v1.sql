@@ -200,7 +200,7 @@ SELECT r.articolo_id, r.istanza_utility_id, DATE '2026-10-15', 1,
 CREATE TEMP TABLE tmp_fattura_lcf AS
 WITH f AS (
   INSERT INTO vendite.fatture (registro_id, data, emittente_soggetto_ruolo_id,
-                               billing_account_id, utility_id, meta)
+                               billing_account_id, valuta_id, utility_id, meta)
   -- ⛔ Il registro dev'essere quello dell'emittente della riga sotto, non
   --   «il primo che c'e'»: dal 2026-08-30 il guard non ammette piu' la
   --   coincidenza (vendite.trgfn_fatture_guard_registro_emittente).
@@ -209,6 +209,9 @@ WITH f AS (
          script.fn_data_operativa(),
          anagrafiche.fn_get_emittente_fiscale_id((SELECT billing_account_id FROM tmp_refs_lcf)),
          (SELECT billing_account_id FROM tmp_refs_lcf),
+         -- valuta dalla catena del dominio, come la testata vera
+         vendite.fn_get_valuta_id((SELECT billing_account_id FROM tmp_refs_lcf),
+             anagrafiche.fn_get_emittente_fiscale_id((SELECT billing_account_id FROM tmp_refs_lcf))),
          -- utility dal BA, come la testata vera (R-3, 20261021-15)
          (SELECT ba.utility_id FROM anagrafiche.billing_account ba
            WHERE ba.id = (SELECT billing_account_id FROM tmp_refs_lcf)),

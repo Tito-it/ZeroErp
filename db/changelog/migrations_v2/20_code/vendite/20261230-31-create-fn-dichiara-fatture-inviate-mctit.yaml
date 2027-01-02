@@ -1,0 +1,290 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# FATTURE: IL VERBO «DICHIARA INVIATA»
+#   Brief: brief-area-clienti-fatture-e-saldi §10.4 (D-F17 … D-F20).
+#
+#   script.fn_check_fattura_dichiarabile_inviata   che cosa ferma
+#   vendite.fn_dichiara_fatture_inviate            il verbo
+#
+# ── PERCHE' ──────────────────────────────────────────────────────
+#   vendite.fn_prepare_sdi_payload apre il tentativo «da inviare», e nessuno
+#   ne scriveva l'esito: una fattura non diventava mai «inviata», e con lei
+#   restavano fermi il PDF, la mail e l'area clienti. Serve anche all'azienda
+#   che dallo SDI non passa e deve comunque bloccare le sue fatture.
+#
+# ── PERCHE' SUI TENTATIVI ────────────────────────────────────────
+#   «Partita» e «inviata» si leggono da vendite.fatture_sdi. Scrivendo li'
+#   ogni regola che gia' c'e' vale senza essere toccata.
+#
+# ── CHE COSA NON FA ──────────────────────────────────────────────
+#   Non registra scarti ne' consegne, e non dichiara risolta una scartata.
+#   Non tocca lo stato fiscale della fattura ne' quello del lotto.
+#
+# L'azione dichiara_fatture_inviate e i codici d'errore sono righe di
+# 80_data (azioni_processo.csv, codici_errore.csv, messaggi_errore.csv).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/vendite/20261230-31-create-fn-dichiara-fatture-inviate-mctit.yaml
+
+  - changeSet:
+      id: 20261230-31-create-fn-dichiara-fatture-inviate
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Fatture: il verbo con cui l'operatore dichiara inviata una fattura numerata, e la check che dice che cosa lo ferma. Brief: brief-area-clienti-fatture-e-saldi §10.4.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. Che cosa ferma la dichiarazione
+              -- ------------------------------------------------------------
+              CREATE FUNCTION script.fn_check_fattura_dichiarabile_inviata(p_fattura_id vendite.fatture.id%TYPE)
+              RETURNS jsonb
+              LANGUAGE plpgsql
+              STABLE
+              SET search_path = pg_catalog, public, pg_temp
+              AS $fn$
+              -- Scopo: dire che cosa FERMA la dichiarazione «questa fattura e' inviata».
+              --   Funzione PURA: nessuna scrittura. Ritorna [] se si puo' dichiarare,
+              --   altrimenti il motivo, {codice, reason, reason_key, dettaglio, valori}.
+              --   I motivi si escludono: ne esce uno.
+              DECLARE
+                  c_chi CONSTANT text := 'script.fn_check_fattura_dichiarabile_inviata';
+                  v_numero    vendite.fatture.numero%TYPE;
+                  v_sdi       config.stati_sdi.codice_interno%TYPE;
+                  v_sdi_descr config.stati_sdi.descrizione%TYPE;
+              BEGIN
+                  IF p_fattura_id IS NULL OR p_fattura_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', c_chi,
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('p_fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          c_chi,
+                          'p_fattura_id (obbligatorio, maggiore di zero)');
+                  END IF;
+
+                  SELECT f.numero
+                    INTO v_numero
+                    FROM vendite.fatture f
+                   WHERE f.id = p_fattura_id;
+
+                  -- MOTIVO 1 — una fattura che non si legge: di lei non si dice altro.
+                  IF NOT FOUND THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_FATTURA_NON_TROVATA',
+                          'reason',     'FATTURA_NON_TROVATA',
+                          'reason_key', 'vendite.fatture.dichiara_inviata_reason.fattura_non_trovata',
+                          'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id),
+                          'valori',     jsonb_build_array(p_fattura_id::text)));
+                  END IF;
+
+                  -- MOTIVO 2 — senza numero non c'e' un documento da dichiarare uscito.
+                  IF v_numero IS NULL THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DICHIARA_INVIATA_SENZA_NUMERO',
+                          'reason',     'FATTURA_SENZA_NUMERO',
+                          'reason_key', 'vendite.fatture.dichiara_inviata_reason.fattura_senza_numero',
+                          'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  -- MOTIVO 3 — in correzione la fattura e' vuota: non esce.
+                  IF EXISTS (SELECT 1
+                               FROM vendite.correzioni_fatture c
+                              WHERE c.fattura_id = p_fattura_id
+                                AND c.chiusa_il IS NULL) THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_DICHIARA_INVIATA_IN_CORREZIONE',
+                          'reason',     'FATTURA_IN_CORREZIONE',
+                          'reason_key', 'vendite.fatture.dichiara_inviata_reason.fattura_in_correzione',
+                          'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id),
+                          'valori',     jsonb_build_array(v_numero::text)));
+                  END IF;
+
+                  -- MOTIVO 4 — l'ultimo tentativo di invio.
+                  -- ⛔ Per esclusione: si dichiara solo la fattura senza tentativi, o
+                  --   col tentativo ancora «da inviare». Uno stato aggiunto al
+                  --   vocabolario ferma finche' qualcuno non lo guarda.
+                  SELECT COALESCE(s.codice_interno, '?'), COALESCE(s.descrizione, '?')
+                    INTO v_sdi, v_sdi_descr
+                    FROM vendite.fatture_sdi t
+                    LEFT JOIN config.stati_sdi s ON s.id = t.stato_sdi_id
+                   WHERE t.fattura_id = p_fattura_id
+                   ORDER BY t.tentativo_num DESC
+                   LIMIT 1;
+
+                  IF FOUND AND v_sdi <> 'DA_INVIARE' THEN
+                      IF vendite.fn_fattura_inviata_sdi(p_fattura_id) THEN
+                          RETURN jsonb_build_array(jsonb_build_object(
+                              'codice',     'E_DICHIARA_INVIATA_GIA_INVIATA',
+                              'reason',     'FATTURA_GIA_INVIATA',
+                              'reason_key', 'vendite.fatture.dichiara_inviata_reason.fattura_gia_inviata',
+                              'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id, 'stato_sdi', v_sdi),
+                              'valori',     jsonb_build_array(v_numero::text)));
+                      ELSIF v_sdi = 'SCARTATA' THEN
+                          RETURN jsonb_build_array(jsonb_build_object(
+                              'codice',     'E_DICHIARA_INVIATA_SCARTATA',
+                              'reason',     'FATTURA_SCARTATA',
+                              'reason_key', 'vendite.fatture.dichiara_inviata_reason.fattura_scartata',
+                              'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id, 'stato_sdi', v_sdi),
+                              'valori',     jsonb_build_array(v_numero::text)));
+                      ELSE
+                          RETURN jsonb_build_array(jsonb_build_object(
+                              'codice',     'E_DICHIARA_INVIATA_INVIO_IN_CORSO',
+                              'reason',     'INVIO_IN_CORSO',
+                              'reason_key', 'vendite.fatture.dichiara_inviata_reason.invio_in_corso',
+                              'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id, 'stato_sdi', v_sdi),
+                              'valori',     jsonb_build_array(v_numero::text, v_sdi_descr)));
+                      END IF;
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION script.fn_check_fattura_dichiarabile_inviata(vendite.fatture.id%TYPE) IS
+                  'Che cosa ferma la dichiarazione «questa fattura e'' inviata» (vendite.fn_dichiara_fatture_inviate): [] se si puo'' dichiarare, altrimenti un array con un motivo {codice, reason, reason_key, dettaglio, valori}. I motivi si escludono, in quest''ordine. FATTURA_NON_TROVATA (E_FATTURA_NON_TROVATA): la fattura non esiste o chi chiede non la legge; valore, l''id. FATTURA_SENZA_NUMERO (E_DICHIARA_INVIATA_SENZA_NUMERO): senza numero non e'' un documento uscito. FATTURA_IN_CORREZIONE (E_DICHIARA_INVIATA_IN_CORREZIONE): ha una correzione aperta (vendite.correzioni_fatture); valore, il numero. Poi l''ultimo tentativo di invio (vendite.fatture_sdi), per esclusione: passa la fattura senza tentativi o col tentativo da inviare. FATTURA_GIA_INVIATA (E_DICHIARA_INVIATA_GIA_INVIATA): e'' gia'' inviata o consegnata (vendite.fn_fattura_inviata_sdi); valore, il numero. FATTURA_SCARTATA (E_DICHIARA_INVIATA_SCARTATA): l''ultimo invio e'' stato scartato, e la fattura si corregge prima; valore, il numero. INVIO_IN_CORSO (E_DICHIARA_INVIATA_INVIO_IN_CORSO): ogni altro stato, a partire da «in invio»; valori, il numero e la descrizione dello stato. Fattura nulla o non positiva: E_VENDITE_CHIAMATA_NON_VALIDA. La leggono il verbo, che solleva il motivo, e chi propone il gesto a video. Funzione pura, STABLE, SECURITY INVOKER: legge sotto la RLS di chi chiama, e dentro il verbo legge da proprietario.';
+
+              -- ------------------------------------------------------------
+              -- 2. Il verbo
+              -- ------------------------------------------------------------
+              -- p_fattura_ids: bigint[] nudo, %TYPE[] non e' sintassi in firma (id di vendite.fatture).
+              CREATE FUNCTION vendite.fn_dichiara_fatture_inviate(p_fattura_ids bigint[])
+              RETURNS TABLE(fattura_id      vendite.fatture_sdi.fattura_id%TYPE,
+                            fattura_sdi_id  vendite.fatture_sdi.id%TYPE,
+                            tentativo_num   vendite.fatture_sdi.tentativo_num%TYPE)
+              LANGUAGE plpgsql
+              SECURITY DEFINER
+              SET search_path = pg_catalog, public, pg_temp
+              AS $fn$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'vendite.fn_dichiara_fatture_inviate';
+                  v_utente   config.user_override_azioni.auth_user_id%TYPE;
+                  v_ids      vendite.fatture.id%TYPE[];
+                  v_id       vendite.fatture.id%TYPE;
+                  v_inviata  config.stati_sdi.id%TYPE;
+                  v_sdi_id   vendite.fatture_sdi.id%TYPE;
+                  v_num      vendite.fatture_sdi.tentativo_num%TYPE;
+                  -- la traccia della dichiarazione, uguale per ogni fattura del giro
+                  v_traccia  jsonb;
+              BEGIN
+                  -- =========================================================
+                  -- Scopo: l'operatore dichiara che queste fatture sono uscite
+                  --   dall'azienda, per una strada che il programma non vede.
+                  --   Da qui il numero non si libera piu'.
+                  -- Ordine: utente, GUC spenta, parametri, permesso, lucchetti,
+                  --   perimetro e motivi fattura per fattura, scrittura.
+                  --   Tutte o nessuna.
+                  -- =========================================================
+                  v_utente := script.fn_utente_di_sessione(c_chi);
+
+                  -- La porta del recupero dei numeri non si apre da qui: l'app puo'
+                  -- averla accesa prima della chiamata.
+                  PERFORM set_config('zeroerp.recupero_numeri_fatture', '', true);
+
+                  SELECT COALESCE(array_agg(x.id ORDER BY x.id), ARRAY[]::bigint[])
+                    INTO v_ids
+                    FROM (SELECT DISTINCT u.id
+                            FROM unnest(p_fattura_ids) AS u(id)
+                           WHERE u.id IS NOT NULL) x;
+
+                  IF cardinality(v_ids) = 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', c_chi,
+                          'E_VENDITE_CHIAMATA_NON_VALIDA',
+                          jsonb_build_object('detail', 'elenco delle fatture vuoto'),
+                          NULL::uuid,
+                          c_chi,
+                          'l''elenco delle fatture da dichiarare inviate, obbligatorio e non vuoto');
+                  END IF;
+
+                  PERFORM script.fn_guard_azione(v_utente, 'dichiara_fatture_inviate');
+
+                  -- I lucchetti, in ordine di id. FOR UPDATE come il recupero dei
+                  -- numeri: i due verbi si aspettano, e chi arriva secondo rilegge.
+                  PERFORM 1
+                     FROM vendite.fatture f
+                    WHERE f.id = ANY (v_ids)
+                    ORDER BY f.id
+                      FOR UPDATE;
+
+                  SELECT s.id INTO STRICT v_inviata
+                    FROM config.stati_sdi s
+                   WHERE s.codice_interno = 'INVIATA';
+
+                  v_traccia := jsonb_build_object(
+                      'dichiarata_a_mano',          true,
+                      'dichiarata_da_auth_user_id', v_utente,
+                      'dichiarata_il',              now());
+
+                  FOREACH v_id IN ARRAY v_ids LOOP
+                      -- Il perimetro prima dei motivi. Il verbo legge da proprietario:
+                      -- la fattura di un'altra azienda risponde come quella che non c'e'.
+                      IF NOT script.fn_scope_ef_via(v_utente, 'fattura', v_id) THEN
+                          PERFORM script.fn_log_and_raise_error(
+                              'vendite', c_chi,
+                              'E_FATTURA_NON_TROVATA',
+                              jsonb_build_object('campo', 'fattura_id', 'fattura_id', v_id),
+                              NULL::uuid,
+                              v_id::text);
+                      END IF;
+
+                      PERFORM script.fn_raise_primo_motivo_se_presente(
+                          'vendite', c_chi,
+                          script.fn_check_fattura_dichiarabile_inviata(v_id),
+                          NULL,
+                          NULL::uuid,
+                          jsonb_build_object('fattura_id', v_id));
+
+                      -- La check lascia passare due casi: il tentativo «da inviare», che
+                      -- diventa inviato, e la fattura senza tentativi, che ne riceve uno.
+                      UPDATE vendite.fatture_sdi t
+                         SET stato_sdi_id = v_inviata,
+                             data_invio   = now(),
+                             meta         = t.meta || v_traccia
+                       WHERE t.id = (SELECT u.id
+                                       FROM vendite.fatture_sdi u
+                                      WHERE u.fattura_id = v_id
+                                      ORDER BY u.tentativo_num DESC
+                                      LIMIT 1)
+                      RETURNING t.id, t.tentativo_num INTO v_sdi_id, v_num;
+
+                      IF NOT FOUND THEN
+                          INSERT INTO vendite.fatture_sdi (fattura_id, tentativo_num, stato_sdi_id, data_invio, meta)
+                          VALUES (v_id, 1, v_inviata, now(), v_traccia)
+                          RETURNING id, tentativo_num INTO v_sdi_id, v_num;
+                      END IF;
+
+                      fattura_id     := v_id;
+                      fattura_sdi_id := v_sdi_id;
+                      tentativo_num  := v_num;
+                      RETURN NEXT;
+                  END LOOP;
+              END
+              $fn$;
+
+              COMMENT ON FUNCTION vendite.fn_dichiara_fatture_inviate(bigint[]) IS
+                  'Verbo: l''operatore dichiara che le fatture di p_fattura_ids sono uscite dall''azienda, per una strada che il programma non vede (un invio allo SDI fatto fuori, o un''azienda che dallo SDI non passa). Per ognuna porta a «inviata» il tentativo di invio ancora da inviare (vendite.fatture_sdi), o ne apre uno gia'' inviato se la fattura non ne ha; nel meta del tentativo scrive che e'' una dichiarazione a mano, chi l''ha fatta e quando. Da li'' la fattura e'' inviata per ogni regola che lo chiede (vendite.fn_fattura_inviata_sdi): il numero non si libera piu'', il PDF esce, la mail parte, il cliente la legge nella sua area. Non si torna indietro: un tentativo partito non torna da inviare. Chiede l''azione dichiara_fatture_inviate (script.fn_guard_azione). Blocca le fatture in ordine di id, poi per ognuna chiede il perimetro di chi agisce (fuori perimetro o inesistente: E_FATTURA_NON_TROVATA) e i motivi di script.fn_check_fattura_dichiarabile_inviata, sollevando il primo. Tutte o nessuna. Elenco nullo o vuoto: E_VENDITE_CHIAMATA_NON_VALIDA. Rende una riga per fattura: fattura_id, fattura_sdi_id e tentativo_num del tentativo scritto. Non registra scarti ne'' consegne. SECURITY DEFINER: scrive i tentativi per conto di chi ha l''azione; spegne all''ingresso la porta del recupero dei numeri.';
+
+              REVOKE EXECUTE ON FUNCTION vendite.fn_dichiara_fatture_inviate(bigint[]) FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS vendite.fn_dichiara_fatture_inviate(bigint[]);
+              DROP FUNCTION IF EXISTS script.fn_check_fattura_dichiarabile_inviata(bigint);

@@ -1,6 +1,6 @@
 # Guida — Architettura Multi-Face Auth
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > **Destinatari**: sviluppatori database, backend, frontend e analisti funzionali
 >
@@ -320,7 +320,12 @@ override, ma non sono la norma.
 * Un **operatore** vede i dati degli **emittenti fiscali** che gli sono assegnati
   ([user_emittenti_fiscali](/dbzero/config/tabelle/user_emittenti_fiscali)).
 * Un **cliente** vede **tutto** il proprio rapporto con l'azienda della sua veste (ordini, fatture,
-  scadenze, ricevute del negozio), qualunque sia il canale da cui è nato.
+  scadenze, ricevute del negozio), qualunque sia il canale da cui è nato. Di un documento vede ciò che è già
+  uscito dall'azienda: l'**ordine** fuori dalla bozza, la **fattura** inviata. Finché non lo sono, per lui non ci
+  sono né il documento né ciò che gli sta sotto (righe, rate, pagamenti, note). La regola sta in due funzioni,
+  [script.fn_scope_ordine_letto_dal_cliente](/dbzero/script/funzioni/fn_scope_ordine_letto_dal_cliente) e
+  [script.fn_scope_fattura_letta_dal_cliente](/dbzero/script/funzioni/fn_scope_fattura_letta_dal_cliente), e la
+  chiedono le policy e le letture del negozio.
 * Un **fornitore portale** vede i **propri ordini ricevuti** e i DDT associati.
 
 | Veste | Vede | Perché |
@@ -505,6 +510,14 @@ RLS filtrano la query. Nessuna logica di business duplicata.
 Il negozio segue un'altra strada, per lo stesso fine: il cliente non legge listini, articoli in vendita né carrelli, e
 passa da funzioni del database che decidono per lui che cosa può vedere. La veste e il suo perimetro li leggono dagli
 stessi GUC.
+
+Le **fatture del cliente** seguono la strada del negozio: totali, elenco, dettaglio, PDF e mail su richiesta passano da
+funzioni `shop.fn_*`, che rendono residui, scaduto e stato del pagamento già fatti. Le rotte sono sotto
+`/api/v1/portale/fatture/` e non chiedono il negozio aperto: la pagina serve anche a chi non lo ha.
+
+**Nessuna risposta dell'area clienti resta nella cache del browser.** La base `PortaleAPIView` mette
+`Cache-Control: private, no-store` su ogni risposta che non dichiara una cache sua: portano documenti del cliente, e
+il computer può non essere suo. Le immagini dichiarano la loro (`private, no-cache`, con l'`ETag`).
 
 ### 7.3 Login per porta
 
@@ -887,7 +900,7 @@ cliente attiva l'accesso ed entra dalla porta di quell'azienda.
 
 **Non ancora costruito:**
 
-* le altre **API di dominio** del portale (fatture visibili al cliente, ordini del fornitore, ricevute): chiedono
+* le altre **API di dominio** del portale (ordini del fornitore, ricevute): chiedono
   decisioni di design (quali dati esporre) e si affronteranno quando servirà. Non chiedono di rifare l'auth: si
   aggiungono endpoint sotto `/api/v1/portale/`, sulla loro base;
 * la **RLS del fornitore sui documenti**: le policy su `acquisti.ordini` e `acquisti.ddt` ci sono, la RLS su quelle

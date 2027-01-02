@@ -25,7 +25,12 @@
 --   nulla a nessuno li avrebbe passati. Qui il SI' si costruisce: un cliente
 --   con la sua veste CLIENTE e il suo ordine.
 --
--- Elenco test (plan 9):
+-- ⛔ IL CLIENTE LEGGE L'ORDINE USCITO DALLA BOZZA
+--   (script.fn_scope_ordine_letto_dal_cliente): i due ordini della fixture
+--   sono confermati, e il cliente A ne ha un secondo rimasto in bozza, che non
+--   deve leggere, ne' lui ne' la sua riga (test 10).
+--
+-- Elenco test (plan 10):
 --  1) il risolutore del conto, modo 'ordine': il conto dell'ordine
 --  2) il risolutore del conto, modo 'ordine_riga': il conto dell'ordine della riga
 --  3) il risolutore su un ordine che non c'e': NULL
@@ -35,6 +40,8 @@
 --  7) ⭐ e la PROPRIA riga (rls_ordini_righe_cliente_ownership, modo 'ordine')
 --  8) ⛔ e NON l'ordine ne' la riga del cliente B
 --  9) ⛔ senza veste non vede niente: fail-closed
+-- 10) ⛔ il cliente A NON legge il proprio ordine in bozza, ne' la sua riga; e
+--     per il risolutore quell'ordine non ha conto
 -- ------------------------------------------------------------
 
 BEGIN;
@@ -42,7 +49,7 @@ BEGIN;
 -- ⚠️ Vincoli DIFFERITI: scattano al COMMIT, e qui il COMMIT non arriva mai.
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(9);
+SELECT plan(10);
 
 -- ============================================================
 -- Due aziende, un cliente per ciascuna, un ordine con una riga per cliente
@@ -57,8 +64,9 @@ SELECT m.lato, m.emittente_fiscale_id, c.*
   FROM _mondi m
   CROSS JOIN LATERAL dbops.fn_pgtap_crea_cliente_ba('RLS cliente ordini ' || m.lato, NULL, m.soggetto_ruolo_id) c;
 
--- L'ordine di ciascun cliente, in bozza con una riga: lo costruisce l'operatore
--- della sua azienda, un lato alla volta.
+-- L'ordine di ciascun cliente, confermato con una riga: lo costruisce l'operatore
+-- della sua azienda, un lato alla volta. Il cliente A ha anche un ordine rimasto
+-- in bozza (lato 'A-bozza').
 CREATE TEMP TABLE _ordini (lato text, ordine_id bigint, riga_id bigint, soggetto_ruolo_id bigint);
 
 DO $ctx_a$ BEGIN
@@ -66,7 +74,13 @@ DO $ctx_a$ BEGIN
 END $ctx_a$;
 INSERT INTO _ordini
 SELECT 'A', b.ordine_id, b.ordine_riga_id, b.cliente_soggetto_ruolo_id
-  FROM dbops.fn_pgtap_crea_ordine_con_righe('RLS cliente ordini A', 'DRAFT',
+  FROM dbops.fn_pgtap_crea_ordine_con_righe('RLS cliente ordini A', 'CONFERMATO',
+           p_billing_account_id   => (SELECT billing_account_id FROM _clienti WHERE lato = 'A'),
+           p_fatturazione_trigger => 'CONFERMATO',
+           p_quantita => 1, p_prezzo => 100) b;
+INSERT INTO _ordini
+SELECT 'A-bozza', b.ordine_id, b.ordine_riga_id, b.cliente_soggetto_ruolo_id
+  FROM dbops.fn_pgtap_crea_ordine_con_righe('RLS cliente ordini A bozza', 'DRAFT',
            p_billing_account_id   => (SELECT billing_account_id FROM _clienti WHERE lato = 'A'),
            p_fatturazione_trigger => 'CONFERMATO',
            p_quantita => 1, p_prezzo => 100) b;
@@ -76,7 +90,7 @@ DO $ctx_b$ BEGIN
 END $ctx_b$;
 INSERT INTO _ordini
 SELECT 'B', b.ordine_id, b.ordine_riga_id, b.cliente_soggetto_ruolo_id
-  FROM dbops.fn_pgtap_crea_ordine_con_righe('RLS cliente ordini B', 'DRAFT',
+  FROM dbops.fn_pgtap_crea_ordine_con_righe('RLS cliente ordini B', 'CONFERMATO',
            p_billing_account_id   => (SELECT billing_account_id FROM _clienti WHERE lato = 'B'),
            p_fatturazione_trigger => 'CONFERMATO',
            p_quantita => 1, p_prezzo => 100) b;
@@ -163,6 +177,14 @@ BEGIN
       INTO v_n;
     PERFORM set_config('pgtap.di_b', v_n::text, true);
 
+    -- ⛔ Il proprio ordine in bozza: il conto e' il suo, ma non lo legge.
+    SELECT (SELECT count(*) FROM vendite.ordini o
+             WHERE o.id = (SELECT ordine_id FROM _ordini WHERE lato = 'A-bozza'))
+         + (SELECT count(*) FROM vendite.ordini_righe r
+             WHERE r.id = (SELECT riga_id FROM _ordini WHERE lato = 'A-bozza'))
+      INTO v_n;
+    PERFORM set_config('pgtap.bozza_a', v_n::text, true);
+
     -- ⛔ Nessuna veste: fail-closed.
     PERFORM set_config('app.ruolo_applicativo', '', true);
     SELECT (SELECT count(*) FROM vendite.ordini o WHERE o.id IN (v_a.ordine_id, v_b.ordine_id))
@@ -189,6 +211,15 @@ SELECT is(current_setting('pgtap.di_b', true), '0',
 
 SELECT is(current_setting('pgtap.senza_veste', true), '0',
           '9. senza veste non vede niente: fail-closed');
+
+SELECT is(
+    current_setting('pgtap.bozza_a', true) || '/' ||
+    coalesce(script.fn_resolve_controparte_ba_id('ordine',
+                 (SELECT ordine_id FROM _ordini WHERE lato = 'A-bozza'))::text, 'NULL') || '/' ||
+    coalesce(script.fn_resolve_controparte_ba_id('ordine_riga',
+                 (SELECT riga_id FROM _ordini WHERE lato = 'A-bozza'))::text, 'NULL'),
+    '0/NULL/NULL',
+    '10. il cliente A NON legge il proprio ordine in bozza ne'' la sua riga, e per il risolutore quell''ordine non ha conto');
 
 SELECT * FROM finish();
 ROLLBACK;

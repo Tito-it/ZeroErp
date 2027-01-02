@@ -21,6 +21,7 @@ from apps.core.services.payload_helpers import INTEGER_MAX, NUMERIC_18_6_MAX, Pa
 from apps.core.services.service_errors import E_VALIDATION_INPUT
 from apps.core.services.storage import DocumentStorage, get_storage, leggi_da_storage
 from apps.portale.db.negozio_repository import NegozioRepository
+from apps.portale.services.file_concesso import file_concesso
 
 # I contratti dei corpi: da qui li legge anche lo schema OpenAPI.
 CHIAVI_METTI = frozenset({"uom_id", "quantita"})
@@ -111,21 +112,9 @@ class NegozioService:
     # Scopo: il PDF di un ordine del cliente. ⛔ Non lo produce: se non c'e'
     #        ancora il DB lo dice (`E_SHOP_PDF_NON_DISPONIBILE`).
     def ordine_pdf(self, ordine_id: int) -> dict[str, Any]:
-        return self._file(self._repo.get_ordine_pdf(ordine_id), f"ordine_id={ordine_id}")
-
-    # Scopo: il PDF di una fattura del cliente, dopo l'invio allo SDI.
-    def fattura_pdf(self, fattura_id: int) -> dict[str, Any]:
-        return self._file(self._repo.get_fattura_pdf(fattura_id), f"fattura_id={fattura_id}")
-
-    # Scopo: il contenuto di un file che il DB ha concesso, per lo scarico.
-    def _file(self, riga: dict[str, Any], detail: str) -> dict[str, Any]:
-        contenuto = leggi_da_storage(
-            self._storage_factory(), riga["storage_key"],
-            message="Errore lettura file documento dallo storage.", detail=detail,
+        return file_concesso(
+            self._storage_factory(), self._repo.get_ordine_pdf(ordine_id), f"ordine_id={ordine_id}",
         )
-        return {
-            "file_bytes": contenuto, "file_name": riga["file_name"], "mime_type": riga["mime_type"],
-        }
 
     # Scopo: il dettaglio di un ordine.
     def get_ordine(self, ordine_id: int) -> dict[str, Any]:

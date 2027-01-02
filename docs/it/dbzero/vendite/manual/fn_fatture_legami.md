@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `vendite.fn_fatture_legami`
 
-> **Ultimo aggiornamento**: 26 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > 👀 **Vedi anche**
 >
@@ -67,6 +67,10 @@ fattura. Dove il record non ha uno stato, il campo è vuoto.
 Il legame `ARROTONDAMENTO` c'è quando il contributo della fattura al saldo del suo ambito, arrotondamento
 precedente più attuale, non è zero: cioè quando svuotarla ha qualcosa da stornare.
 
+Il legame `RICHIESTA_MAIL` è la richiesta del cliente di ricevere la fattura per mail
+([shop.fatture_mail_richieste](/dbzero/shop/tabelle/fatture_mail_richieste)): una riga per richiesta, col suo stato
+(da fare, in invio, fallita). Segue la fattura e non ferma nessuna uscita.
+
 ---
 
 ### ⚠️ È la regola del tipo, non il giudizio sul record
@@ -102,11 +106,13 @@ controllo dei verbi d'uscita ne chiede sei, e gli altri non vengono toccati.
 
 * `vendite/test-tipi-legami-fattura-v1.sql` — ogni tipo del vocabolario ha il suo ramo, la forma del risultato, il
   gruppo vuoto, e la nota di credito dentro e fuori dal gruppo, con lo stato della controparte.
+* `shop/test-area-clienti-fattura-mail-v1.sql` — la richiesta di mail fra i legami della fattura (7-bis).
 
 ---
 
 ### Note di migrazione
 
+* 2027-01-01 — il ramo `RICHIESTA_MAIL`.
 * 2026-12-23 — nasce insieme al vocabolario dei tipi. Prima ogni controllo cercava da sé i legami che gli servivano:
   uno le rettifiche, un altro il plafond.
 

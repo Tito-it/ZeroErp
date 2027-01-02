@@ -30,6 +30,7 @@ DECLARE
     v_uo        config.unita_organizzative.id%TYPE;
     v_account   config.email_outbox.email_account_id%TYPE;
     v_ruolo     anagrafiche.soggetti_ruoli.id%TYPE;
+    v_conto     anagrafiche.billing_account.id%TYPE;
     v_dest      config.email_outbox.destinatario%TYPE;
     v_bozza_id  config.email_outbox.id%TYPE;
     v_file_id   documenti.documenti_generati_file.id%TYPE;
@@ -72,17 +73,34 @@ BEGIN
                v_utente, p_ambito, v_chi,
                jsonb_build_object('documento_generato_id', p_documento_generato_id)) a;
 
-    -- 4) Di chi e' il documento, e a chi si propone di scrivere: il
-    --    contatto predefinito della controparte, se ha un indirizzo.
-    SELECT c.soggetto_ruolo_id INTO v_ruolo
+    -- 4) Di chi e' il documento, e a chi si scrive.
+    SELECT c.soggetto_ruolo_id, c.billing_account_id INTO v_ruolo, v_conto
       FROM script.fn_get_sorgente_controparte_sr_id(v_tipo, v_sorg_id, v_sorg_uid) c;
 
-    SELECT p.email INTO v_dest
-      FROM config.fn_email_destinatari_proposti(p_documento_generato_id) p
-     WHERE p.parte = 'CONTROPARTE'
-       AND p.predefinito
-     ORDER BY p.contatto_id
-     LIMIT 1;
+    IF script.fn_scope_identita_processo(v_utente, 'invia_conferme_negozio') THEN
+        -- La bozza del processo parte da sola, qualunque sia l'ambito:
+        -- nessuno vedrebbe un campo vuoto. Fra i predefiniti di istanza,
+        -- ruolo e soggetto della controparte, il primo con una mail.
+        -- ⚠️ E' la regola con cui il lavoro del processo dice il
+        -- destinatario (shop.fn_invio_lavoro): stessa funzione, cosi' la
+        -- bozza scrive a chi il lavoro ha promesso.
+        SELECT pe.email INTO v_dest
+          FROM anagrafiche.soggetti_ruoli sr
+          LEFT JOIN anagrafiche.billing_account ba ON ba.id = v_conto
+         CROSS JOIN LATERAL script.fn_contatto_predefinito_con_email(
+                        sr.soggetto_id, sr.id, ba.istanza_utility_id) pe
+         WHERE sr.id = v_ruolo;
+    ELSE
+        -- La bozza di una persona: si propone il contatto predefinito della
+        -- controparte, se ha un indirizzo. Se non lo ha il campo resta
+        -- vuoto, e lo scrive chi ha la bozza davanti.
+        SELECT p.email INTO v_dest
+          FROM config.fn_email_destinatari_proposti(p_documento_generato_id) p
+         WHERE p.parte = 'CONTROPARTE'
+           AND p.predefinito
+         ORDER BY p.contatto_id
+         LIMIT 1;
+    END IF;
 
     -- 5) La bozza. Oggetto e corpo sono quelli resi da chi chiama.
     v_bozza_id := config.fn_email_bozza_crea(
@@ -113,7 +131,7 @@ BEGIN
 END$function$
 
 COMMENT ON FUNCTION config.fn_email_bozza_da_documento(p_documento_generato_id bigint, p_ambito character varying, p_oggetto text, p_corpo_html text, p_corpo_testo text, p_email_template_id integer, p_contesto_json jsonb)
-IS 'Verbo: prepara la bozza della mail che spedisce un documento stampato, e ne ritorna l''id. Oggetto e corpo arrivano gia'' resi da chi chiama, che ha chiesto il template a config.fn_resolve_email_template e lo ha reso col suo motore; p_email_template_id e p_contesto_json ne lasciano la traccia sulla bozza. La bozza prende dal documento l''azienda e la controparte (script.fn_get_sorgente_controparte_sr_id); l''ambito e'' REPARTO o OPERATORE, e con lui il reparto e l''account, li decide config.fn_email_ambito_bozza (REPARTO per chi non ha un reparto diventa OPERATORE). Il destinatario e'' il contatto predefinito della controparte fra quelli di config.fn_email_destinatari_proposti, se ha un indirizzo; altrimenti la bozza nasce senza destinatario, e lo scrive l''operatore. Allegati: il file principale e gli allegati della stampa, con config.fn_email_bozza_allega_documento (limiti di numero e peso, formato, azienda e controparte compresi). Rifiuti: il documento che non esiste o non si vede (E_EMAIL_DOCUMENTO_NON_TROVATO); il primo motivo di script.fn_check_invia_email_documento (azienda non scelta, stampa superata, fattura non ancora inviata allo SDI, stampa senza file); l''ambito che manca (E_VALIDAZIONE) e un ambito che non e'' di un documento, come SISTEMA (E_EMAIL_BOZZA_AMBITO_NON_AMMESSO). Permesso: config.fn_email_guard_autore (l''azione invia_email, oppure l''identita'' viva del processo invia_conferme_negozio). E'' il verbo dell''azione INVIA_EMAIL_DOCUMENTO in config.azioni_riga. INVOKER: compone config.fn_email_bozza_crea.';
+IS 'Verbo: prepara la bozza della mail che spedisce un documento stampato, e ne ritorna l''id. Oggetto e corpo arrivano gia'' resi da chi chiama, che ha chiesto il template a config.fn_resolve_email_template e lo ha reso col suo motore; p_email_template_id e p_contesto_json ne lasciano la traccia sulla bozza. La bozza prende dal documento l''azienda e la controparte (script.fn_get_sorgente_controparte_sr_id); l''ambito e'' REPARTO, OPERATORE o AZIENDA, e con lui il reparto e l''account, li decide config.fn_email_ambito_bozza (REPARTO per chi non ha un reparto diventa OPERATORE; AZIENDA e'' del solo processo delle mail dell''area clienti). Il destinatario dipende da chi scrive la bozza. Una persona: il contatto predefinito della controparte fra quelli di config.fn_email_destinatari_proposti, se ha un indirizzo; altrimenti la bozza nasce senza destinatario, e lo scrive l''operatore. Il processo invia_conferme_negozio (script.fn_scope_identita_processo), la cui mail parte da sola qualunque sia l''ambito: fra i contatti predefiniti di istanza, ruolo e soggetto della controparte il primo che ha un indirizzo (script.fn_contatto_predefinito_con_email, con l''istanza del conto del documento), cioe'' lo stesso che shop.fn_invio_lavoro da'' al processo come destinatario; se nessuno ce l''ha la bozza nasce senza destinatario e non si conferma. Allegati: il file principale e gli allegati della stampa, con config.fn_email_bozza_allega_documento (limiti di numero e peso, formato, azienda e controparte compresi). Rifiuti: il documento che non esiste o non si vede (E_EMAIL_DOCUMENTO_NON_TROVATO); il primo motivo di script.fn_check_invia_email_documento (azienda non scelta, stampa superata, fattura non ancora inviata allo SDI, stampa senza file); l''ambito che manca (E_VALIDAZIONE) e un ambito che non e'' di un documento, come SISTEMA (E_EMAIL_BOZZA_AMBITO_NON_AMMESSO). Permesso: config.fn_email_guard_autore (l''azione invia_email, oppure l''identita'' viva del processo invia_conferme_negozio). E'' il verbo dell''azione INVIA_EMAIL_DOCUMENTO in config.azioni_riga. INVOKER: compone config.fn_email_bozza_crea.';
 ```
 
 </div>

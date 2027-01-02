@@ -33,16 +33,19 @@
 | user_update | text | NO | CURRENT_USER |
 | emittente_fiscale_id | bigint | YES |  |
 | soggetto_ruolo_id | bigint | YES |  |
+| rispondi_a | character varying(254) | YES |  |
 
 ## 🔒 Vincoli
 | Tipo | Nome | Colonne |
 |------|------|---------|
 | CHECK | chk_email_outbox_ambito |  |
 | CHECK | chk_email_outbox_ambito_emittente |  |
+| CHECK | chk_email_outbox_azienda_rispondi_a |  |
 | CHECK | chk_email_outbox_destinatario_non_vuoto |  |
 | CHECK | chk_email_outbox_destinatario_per_stato |  |
 | CHECK | chk_email_outbox_operatore_creatore |  |
 | CHECK | chk_email_outbox_reparto_uo |  |
+| CHECK | chk_email_outbox_rispondi_a_non_vuoto |  |
 | CHECK | chk_email_outbox_stato |  |
 | FOREIGN KEY | email_outbox_email_account_id_fkey | email_account_id |
 | FOREIGN KEY | email_outbox_email_template_id_fkey | email_template_id |

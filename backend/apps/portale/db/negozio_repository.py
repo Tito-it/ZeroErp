@@ -19,8 +19,9 @@ from typing import Any
 
 from django.db import connection
 
-from apps.core.db._helpers import fetch_paged_with_total, jsonb_out, row_to_dict, rows_to_list
+from apps.core.db._helpers import fetch_paged_with_total, rows_to_list
 from apps.core.db.sql_write_helpers import esegui_verbo
+from apps.portale.db._helpers import un_oggetto, una_riga
 
 # Le colonne si nominano: `totale_righe`, ripetuta su ogni riga, e' il totale
 # della pagina e non un campo dell'articolo o dell'ordine.
@@ -33,7 +34,7 @@ _SQL_CATALOGO = """
 """
 _SQL_ORDINI = """
     SELECT o.ordine_id, o.numero, o.data, o.stato, o.stato_descrizione, o.cliente_id,
-           o.utility_descrizione, o.fornitura_indirizzo, o.totale_con_iva,
+           o.utility_descrizione, o.fornitura_indirizzo, o.totale_con_iva, o.canale_origine,
            o.totale_righe AS total_count
       FROM shop.fn_ordini(%s::integer, %s::integer, %s::date, %s::date) o
 """
@@ -127,14 +128,6 @@ class NegozioRepository:
             [ordine_id],
         )
 
-    # Scopo: lo stesso per una fattura del cliente; esce dopo l'invio allo SDI.
-    def get_fattura_pdf(self, fattura_id: int) -> dict[str, Any]:
-        return self._riga(
-            "SELECT p.storage_key, p.file_name, p.mime_type, p.sha256 "
-            "FROM shop.fn_fattura_pdf(%s::bigint) p",
-            [fattura_id],
-        )
-
     # Scopo: la scheda di un articolo che il cliente vede.
     def get_articolo(self, cliente_id: int, articolo_id: str) -> dict[str, Any]:
         return self._oggetto(
@@ -208,19 +201,8 @@ class NegozioRepository:
             cursor.execute(sql, params)
             return rows_to_list(cursor)
 
-    # Scopo: una funzione che rende UNA riga: risponde o solleva.
-    @staticmethod
-    def _riga(sql: str, params: list[Any]) -> dict[str, Any]:
-        with connection.cursor() as cursor:
-            cursor.execute(sql, params)
-            riga = row_to_dict(cursor)
-        assert riga is not None, "una funzione a una riga risponde o solleva"
-        return riga
-
-    # Scopo: una funzione che rende un oggetto `jsonb`: risponde o solleva.
-    @staticmethod
-    def _oggetto(sql: str, params: list[Any]) -> dict[str, Any]:
-        return jsonb_out(esegui_verbo(sql, params))
+    _riga = staticmethod(una_riga)
+    _oggetto = staticmethod(un_oggetto)
 
 
 class NegozioInvioRepository:

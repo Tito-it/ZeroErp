@@ -1,0 +1,148 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# LA MAIL D'AZIENDA: L'AMBITO «AZIENDA» E L'INDIRIZZO A CUI SI RISPONDE
+#   config.email_outbox, config.email_log
+#   Brief: brief-negozio-area-clienti §9 (R-17), §20.
+#
+# ── CHE COSA ─────────────────────────────────────────────────────
+#   Una mail che l'azienda manda da sola (la conferma di un ordine del
+#   negozio, l'avviso di una risposta al prezzo) non e' di un reparto ne' di
+#   una persona. Prende un ambito suo, AZIENDA: la vede chi lavora dentro
+#   quell'azienda (script.fn_scope_email_ambito_perimetro, 20261230-24).
+#
+#   La mail parte dalla casella da cui parte ogni altra (reparto o sistema),
+#   ma chi la riceve risponde all'azienda: rispondi_a porta l'indirizzo del
+#   contatto predefinito dell'azienda (anagrafiche.fn_email_azienda,
+#   20261230-21), scritto dal verbo alla nascita della bozza e copiato sul
+#   registro alla conferma.
+#
+# ── I VINCOLI ────────────────────────────────────────────────────
+#   * chk_*_ambito: l'elenco guadagna AZIENDA (DROP e ADD: un CHECK non si
+#     modifica);
+#   * chk_*_rispondi_a_non_vuoto: mai una stringa vuota, come il destinatario;
+#   * chk_*_azienda_rispondi_a: lo porta la mail d'azienda, e solo lei.
+#   Le righe gia' scritte non sono d'azienda e non hanno l'indirizzo: i tre
+#   vincoli le trovano a posto. Nessun seed scrive le due tabelle.
+#
+#   chk_*_ambito_emittente resta com'e': gia' chiede l'azienda a ogni ambito
+#   che non sia SISTEMA.
+#
+# ── ROLLBACK ─────────────────────────────────────────────────────
+#   Riporta l'elenco a tre ambiti: fallisce se nel frattempo sono nate mail
+#   d'azienda, e allora vanno tolte prima.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/00_schema/config/20261230-18-alter-email-outbox-log-ambito-azienda-rispondi-a-mctit.yaml
+
+  - changeSet:
+      id: 20261230-18-alter-email-outbox-log-ambito-azienda-rispondi-a
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Posta: l'ambito AZIENDA e la colonna rispondi_a su config.email_outbox e config.email_log.
+        Brief: brief-negozio-area-clienti §9, R-17.
+      preConditions:
+        - onFail: HALT
+        - sqlCheck:
+            expectedResult: "0"
+            sql: |
+              SELECT count(*) FROM pg_catalog.pg_attribute a
+               WHERE a.attrelid IN ('config.email_outbox'::regclass, 'config.email_log'::regclass)
+                 AND a.attname = 'rispondi_a'
+                 AND NOT a.attisdropped;
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ── La bozza ───────────────────────────────────────────
+              ALTER TABLE config.email_outbox
+                  ADD COLUMN rispondi_a VARCHAR(254);
+
+              ALTER TABLE config.email_outbox
+                  DROP CONSTRAINT chk_email_outbox_ambito;
+
+              ALTER TABLE config.email_outbox
+                  ADD CONSTRAINT chk_email_outbox_ambito
+                      CHECK (ambito IN ('SISTEMA', 'REPARTO', 'OPERATORE', 'AZIENDA')),
+                  ADD CONSTRAINT chk_email_outbox_rispondi_a_non_vuoto
+                      CHECK (btrim(rispondi_a) <> ''),
+                  ADD CONSTRAINT chk_email_outbox_azienda_rispondi_a
+                      CHECK ((ambito = 'AZIENDA') = (num_nonnulls(rispondi_a) = 1));
+
+              -- ── Il registro ────────────────────────────────────────
+              ALTER TABLE config.email_log
+                  ADD COLUMN rispondi_a VARCHAR(254);
+
+              ALTER TABLE config.email_log
+                  DROP CONSTRAINT chk_email_log_ambito;
+
+              ALTER TABLE config.email_log
+                  ADD CONSTRAINT chk_email_log_ambito
+                      CHECK (ambito IN ('SISTEMA', 'REPARTO', 'OPERATORE', 'AZIENDA')),
+                  ADD CONSTRAINT chk_email_log_rispondi_a_non_vuoto
+                      CHECK (btrim(rispondi_a) <> ''),
+                  ADD CONSTRAINT chk_email_log_azienda_rispondi_a
+                      CHECK ((ambito = 'AZIENDA') = (num_nonnulls(rispondi_a) = 1));
+
+              -- ── I COMMENT ──────────────────────────────────────────
+              COMMENT ON COLUMN config.email_outbox.rispondi_a IS
+                  'L''indirizzo a cui chi riceve la mail risponde. Lo ha la mail d''azienda (ambito AZIENDA), e '
+                  'solo lei (chk_email_outbox_azienda_rispondi_a): e'' l''email del contatto predefinito '
+                  'dell''azienda (anagrafiche.fn_email_azienda), e lo scrive config.fn_email_bozza_crea alla '
+                  'nascita della bozza; chi chiama non lo passa. Sulle altre mail e'' vuoto, e la risposta va '
+                  'dove dice l''account da cui partono. Mai una stringa vuota.';
+
+              COMMENT ON COLUMN config.email_log.rispondi_a IS
+                  'L''indirizzo a cui chi riceve la mail risponde: quello della bozza, copiato alla conferma '
+                  '(config.fn_email_bozza_conferma). Lo ha la mail d''azienda (ambito AZIENDA), e solo lei '
+                  '(chk_email_log_azienda_rispondi_a); chi spedisce lo mette nell''intestazione al posto di '
+                  'quello dell''account. Fa parte di cio'' che e'' stato spedito: non si riscrive.';
+
+              COMMENT ON COLUMN config.email_outbox.ambito IS
+                  'Chi vede la mail: SISTEMA (il solo amministratore), REPARTO (gli operatori del reparto), '
+                  'OPERATORE (chi l''ha creata), AZIENDA (chi lavora dentro l''azienda: e'' la mail che '
+                  'l''azienda manda da sola, e porta rispondi_a). La regola e'' '
+                  'script.fn_scope_email_ambito_perimetro.';
+
+              COMMENT ON COLUMN config.email_log.ambito IS
+                  'Chi vede la mail: SISTEMA (il solo amministratore), REPARTO (gli operatori del reparto), '
+                  'OPERATORE (chi l''ha creata), AZIENDA (chi lavora dentro l''azienda: e'' la mail che '
+                  'l''azienda manda da sola, e porta rispondi_a). La regola e'' '
+                  'script.fn_scope_email_ambito_perimetro.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              ALTER TABLE config.email_outbox
+                  DROP CONSTRAINT IF EXISTS chk_email_outbox_azienda_rispondi_a,
+                  DROP CONSTRAINT IF EXISTS chk_email_outbox_rispondi_a_non_vuoto,
+                  DROP CONSTRAINT IF EXISTS chk_email_outbox_ambito;
+              ALTER TABLE config.email_outbox
+                  ADD CONSTRAINT chk_email_outbox_ambito
+                      CHECK (ambito IN ('SISTEMA', 'REPARTO', 'OPERATORE'));
+              ALTER TABLE config.email_outbox DROP COLUMN IF EXISTS rispondi_a;
+
+              ALTER TABLE config.email_log
+                  DROP CONSTRAINT IF EXISTS chk_email_log_azienda_rispondi_a,
+                  DROP CONSTRAINT IF EXISTS chk_email_log_rispondi_a_non_vuoto,
+                  DROP CONSTRAINT IF EXISTS chk_email_log_ambito;
+              ALTER TABLE config.email_log
+                  ADD CONSTRAINT chk_email_log_ambito
+                      CHECK (ambito IN ('SISTEMA', 'REPARTO', 'OPERATORE'));
+              ALTER TABLE config.email_log DROP COLUMN IF EXISTS rispondi_a;
+
+              COMMENT ON COLUMN config.email_outbox.ambito IS
+                  'Ambito visibilita'': SISTEMA (solo admin), REPARTO (operatori UO), OPERATORE (solo creatore).';
+              COMMENT ON COLUMN config.email_log.ambito IS
+                  'Ambito visibilita'': SISTEMA (solo admin), REPARTO (operatori UO), OPERATORE (solo creatore).';

@@ -19,7 +19,7 @@
 | stato_doc_fiscale_id | bigint | NO |  |
 | emittente_soggetto_ruolo_id | bigint | NO |  |
 | billing_account_id | bigint | NO |  |
-| valuta_id | integer | YES |  |
+| valuta_id | integer | NO |  |
 | tasso_cambio | numeric(18,8) | NO | 1 |
 | modalita_pagamento_id | integer | YES |  |
 | imponibile_tot | numeric(18,6) | YES |  |

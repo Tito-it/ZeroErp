@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `config.fn_email_ambito_bozza`
 
-> **Ultimo aggiornamento**: 22 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -34,6 +34,8 @@ Dall'ambito chiesto per la bozza di una mail a quello che la bozza avrà, col re
   mail di reparto senza reparto non vedrebbe nessuno.
 * L'account è quello del reparto, altrimenti quello di sistema; nessuno se non ce n'è uno acceso.
 * ⛔ `SISTEMA` non si chiede: la mail di sistema non è la bozza di una persona.
+* `AZIENDA` la chiede il solo processo delle mail del negozio (`config.fn_email_guard_ambito_azienda`): rende
+  `AZIENDA`, senza reparto, con l'account di sistema. Una persona non scrive a nome dell'azienda.
 
 Rende una riga sola e non scrive.
 
@@ -42,13 +44,15 @@ Rende una riga sola e non scrive.
 ### Codici errore
 
 * `E_VALIDAZIONE` — l'ambito manca.
-* `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` — l'ambito non è né `REPARTO` né `OPERATORE`.
+* `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO` — l'ambito non è né `REPARTO` né `OPERATORE`, oppure è `AZIENDA` e chi lo
+  chiede non è il processo delle mail del negozio.
 
 ---
 
 ### Test
 
 * `db/pgtap/config/test-email-bozza-ambito-v1.sql` — il reparto, chi non ce l'ha, l'account, gli ambiti rifiutati.
+* `db/pgtap/shop/test-negozio-email-azienda-v1.sql` (30) — `AZIENDA`: al processo sì, alla persona il rifiuto.
 
 ---
 

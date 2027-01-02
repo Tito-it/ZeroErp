@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Funzione `shop.fn_vendibile_scrivi`
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -62,6 +62,16 @@ toglie dalla sua vetrina un articolo che la scelta comune vende.
 Mettere in vendita chiede che l'articolo sia merce: un servizio o un onere non entrano in vetrina. Togliere dalla
 vendita invece non chiede niente, così un articolo che ha cambiato natura si può sempre ritirare.
 
+La regola non sta nel verbo: la chiede alla check degli articoli di riga, col documento `ARTICOLO_VENDIBILE`
+([script.fn_check_articolo_riga](/dbzero/script/funzioni/fn_check_articolo_riga)), e ne solleva il primo motivo.
+È la stessa check che legge il picker di «Metti in vendita»
+([catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi)): l'elenco e il salvataggio non
+possono dissentire.
+
+Ne viene una regola in più, quella comune a ogni riga di documento: un articolo **ritirato** non entra con una
+riga **nuova**. La riga che c'era già per quell'articolo e quell'azienda si salva ancora (categorie, omaggio,
+rimettere in vendita): è la regola della scelta nuova. Il cliente l'articolo ritirato non lo vede comunque.
+
 ---
 
 ### L'omaggio è una scelta dell'azienda
@@ -82,6 +92,7 @@ Serve il livello di scrittura sull'area del negozio. L'operatore non scrive le t
 * `E_SCOPE_EMITTENTE` — l'azienda non è nel perimetro dell'operatore.
 * `E_MODIFICA_RISERVATA_AMMINISTRATORE` — la scelta comune scritta da chi non è super admin.
 * `E_SHOP_ARTICOLO_NON_MERCE` — l'articolo non c'è, o non è merce.
+* `E_ARTICOLO_OBSOLETO` — l'articolo è ritirato e la riga non c'è ancora.
 * `E_SHOP_OMAGGIO_SOLO_AZIENDA` — l'omaggio sulla scelta comune.
 * `E_SHOP_CATEGORIA_NON_TROVATA` — una categoria chiesta non c'è.
 * `E_SHOP_CATEGORIA_ALTRA_AZIENDA` — una categoria di un'altra azienda, dal guard della tabella dei legami.
@@ -93,12 +104,16 @@ Serve il livello di scrittura sull'area del negozio. L'operatore non scrive le t
 * `db/pgtap/shop/test-negozio-letture-e-prezzo-v1.sql` (15-23) — l'omaggio, il servizio che non si vende, la scelta comune riservata al super admin, la scelta
   comune che non prende la categoria di un'azienda, la scelta che vince.
 * `db/pgtap/shop/test-negozio-liste-operatore-v1.sql` (8, 10-11) — le categorie della riga, togliere dalla vendita, la riga comune.
+* `db/pgtap/shop/test-negozio-letture-e-prezzo-v1.sql` (36-39) — il verbo dà il motivo del picker; l'articolo ritirato non entra con una riga
+  nuova, e la riga che c'era si salva.
 
 ---
 
 ### Note di migrazione
 
 * 2026-12-29 — nasce col negozio dell'area clienti.
+* 2026-12-31 — «solo merce» passa alla check degli articoli di riga, la stessa del picker; con lei arriva il rifiuto
+  dell'articolo ritirato su una riga nuova.
 
 ---
 

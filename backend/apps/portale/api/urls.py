@@ -3,7 +3,8 @@
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
 # Scopo: URL namespace `/api/v1/portale/*` — endpoint flussi auth portale
-#        + il negozio dell'area clienti (`negozio/`, views_negozio.py).
+#        + il negozio dell'area clienti (`negozio/`, views_negozio.py) e le
+#        sue fatture (`fatture/`, views_fatture.py).
 # ------------------------------------------------------------
 
 from __future__ import annotations
@@ -15,8 +16,14 @@ from apps.portale.api.views import (
     AttivazionePortaleView,
 )
 from apps.portale.api.views_azienda import AziendaDellAreaLogoView, AziendaDellAreaView
-from apps.portale.api.views_negozio import (
+from apps.portale.api.views_fatture import (
+    FatturaChiediMailView,
     FatturaPdfView,
+    FatturaView,
+    FattureTotaliView,
+    FattureView,
+)
+from apps.portale.api.views_negozio import (
     NegozioConsegnaAbitualeView,
     NegozioFornitureView,
     NegozioImmagineMiniaturaView,
@@ -107,7 +114,14 @@ urlpatterns = [
     path("negozio/ordini/", NegozioOrdiniView.as_view(), name="portale-negozio-ordini-list"),
     path("negozio/ordini/<int:ordine_id>/", NegozioOrdineView.as_view(), name="portale-negozio-ordini-detail"),
     path("negozio/ordini/<int:ordine_id>/pdf/", NegozioOrdinePdfView.as_view(), name="portale-negozio-ordini-pdf"),
-    # La fattura non e' del negozio: il suo PDF sta accanto alle altre letture
-    # dell'area clienti, e le sue liste arrivano col lavoro delle fatture.
+    # Le fatture del cliente: non sono del negozio, e non lo chiedono aperto.
+    path("fatture/", FattureView.as_view(), name="portale-fatture-list"),
+    path("fatture/totali/", FattureTotaliView.as_view(), name="portale-fatture-totali"),
+    path("fatture/<int:fattura_id>/", FatturaView.as_view(), name="portale-fatture-detail"),
     path("fatture/<int:fattura_id>/pdf/", FatturaPdfView.as_view(), name="portale-fatture-pdf"),
+    path(
+        "fatture/<int:fattura_id>/chiedi-mail/",
+        FatturaChiediMailView.as_view(),
+        name="portale-fatture-chiedi-mail",
+    ),
 ]

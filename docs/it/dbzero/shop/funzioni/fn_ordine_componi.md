@@ -41,6 +41,8 @@ BEGIN
                'cliente_id',          v_t.cliente_id,
                'utility_descrizione', v_t.utility_descrizione,
                'fornitura_indirizzo', v_t.fornitura_indirizzo,
+               -- Da dove e' nato l'ordine: lo scrive chi lo crea e non cambia.
+               'canale_origine',      o.canale_origine,
                'consegna',            (SELECT oi.snapshot ->> 'display'
                                          FROM vendite.ordini_indirizzi oi
                                          JOIN config.tipi_indirizzi t ON t.id = oi.tipo_indirizzo_id
@@ -116,7 +118,7 @@ END;
 $function$
 
 COMMENT ON FUNCTION shop.fn_ordine_componi(p_chi text, p_ordine_id bigint)
-IS 'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); pdf_disponibile (vero se c''e'' una stampa che il cliente puo'' scaricare con shop.fn_ordine_pdf: shop.fn_stampa_scaricabile) e pdf_motivo_key (la chiave del motivo quando non c''e'', altrimenti vuota); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+IS 'Un ordine che la veste CLIENTE della sessione legge (shop.fn_ordini_del_cliente), nella forma che esce da shop.fn_ordine e da shop.fn_carrello_conferma, in jsonb. La testata come una riga di shop.fn_ordini (ordine_id, numero, data, stato, stato_descrizione, cliente_id, utility_descrizione, fornitura_indirizzo, canale_origine); consegna (il testo dell''indirizzo di consegna dell''ordine, o vuoto); documento (sempre FATTURA); pdf_disponibile (vero se c''e'' una stampa che il cliente puo'' scaricare con shop.fn_ordine_pdf: shop.fn_stampa_scaricabile) e pdf_motivo_key (la chiave del motivo quando non c''e'', altrimenti vuota); righe (le sole righe accese con una quantita'': riga_nr, articolo_id, codice, descrizione, quantita e uom_codice nell''unita'' della riga, prezzo_unitario per quella unita'', aliquota, importo senza IVA a due decimali, omaggio = prezzo zero, componenti accesi di un kit con codice, descrizione, quantita, uom_codice); riepilogo_iva (aliquota, imponibile, imposta, da vendite.vw_ordini_riepilogo_iva_dettaglio); imponibile_tot, iva_tot, totale_con_iva dalla testata; note (i testi delle note del documento segnate per la stampa). Ordine di un altro, in bozza o che non esiste: E_ORD_NOT_FOUND, uguale nei tre casi. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
 ```
 
 </div>

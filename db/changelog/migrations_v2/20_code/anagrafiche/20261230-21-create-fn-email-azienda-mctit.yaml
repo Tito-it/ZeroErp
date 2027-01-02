@@ -1,0 +1,101 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# L'EMAIL DELL'AZIENDA
+#   anagrafiche.fn_email_azienda
+#   Brief: brief-negozio-area-clienti §9 (R-17), §20.
+#
+# L'azienda e' un soggetto col suo ruolo di emittente, quindi ha i suoi
+# contatti: il suo indirizzo e' l'email del contatto predefinito, prima
+# quello del ruolo di emittente e poi quello del soggetto, il primo che ne
+# ha una (script.fn_contatto_predefinito_con_email, 20261230-19). Niente di
+# nuovo da configurare: si scrive dove si scrivono i contatti.
+#
+# Chi la legge:
+#   * il guard che apre il negozio (20261230-22);
+#   * il guard dei contatti dell'azienda col negozio aperto (20261230-23);
+#   * config.fn_email_bozza_crea, per il «rispondi a» della mail d'azienda
+#     (20261230-26).
+#
+# SECURITY DEFINER: i tre lettori girano con l'identita' di chi scrive (un
+# super admin, chi modifica un contatto, il processo delle mail), e la
+# risposta non deve dipendere da quali contatti quella persona vede. Rende
+# un indirizzo solo, quello a cui l'azienda vuole che le si scriva.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/anagrafiche/20261230-21-create-fn-email-azienda-mctit.yaml
+
+  - changeSet:
+      id: 20261230-21-create-fn-email-azienda
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        L'indirizzo dell'azienda: l'email del suo contatto predefinito.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION anagrafiche.fn_email_azienda(
+                  p_emittente_soggetto_ruolo_id anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE)
+               RETURNS anagrafiche.contatti.email%TYPE
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_soggetto anagrafiche.soggetti_ruoli.soggetto_id%TYPE;
+                  v_email    anagrafiche.contatti.email%TYPE;
+              BEGIN
+                  -- Scopo: l'indirizzo di posta dell'azienda, dai suoi contatti. NULL se
+                  --   l'azienda non ne ha uno, o se il ruolo non e' di un'azienda.
+                  IF p_emittente_soggetto_ruolo_id IS NULL OR p_emittente_soggetto_ruolo_id <= 0 THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'anagrafiche', 'anagrafiche.fn_email_azienda', 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('parametro', 'p_emittente_soggetto_ruolo_id',
+                                             'valore',    p_emittente_soggetto_ruolo_id),
+                          NULL::uuid,
+                          'p_emittente_soggetto_ruolo_id obbligatorio e > 0');
+                  END IF;
+
+                  SELECT sr.soggetto_id
+                    INTO v_soggetto
+                    FROM anagrafiche.emittenti_fiscali ef
+                    JOIN anagrafiche.soggetti_ruoli sr ON sr.id = ef.soggetto_ruolo_id
+                   WHERE ef.soggetto_ruolo_id = p_emittente_soggetto_ruolo_id;
+
+                  IF NOT FOUND THEN
+                      RETURN NULL;
+                  END IF;
+
+                  -- Il contatto del ruolo di emittente, poi quello del soggetto: il primo
+                  -- predefinito che ha un'email.
+                  SELECT pe.email
+                    INTO v_email
+                    FROM script.fn_contatto_predefinito_con_email(
+                             v_soggetto, p_emittente_soggetto_ruolo_id, NULL) pe;
+
+                  RETURN v_email;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION anagrafiche.fn_email_azienda(
+                  anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE) IS
+                  'L''indirizzo di posta di un''azienda (emittente fiscale), dato il suo ruolo: l''email del contatto predefinito del ruolo di emittente, altrimenti di quello del soggetto, il primo che ne ha una (script.fn_contatto_predefinito_con_email). NULL se nessun predefinito dell''azienda ha un''email, e se il ruolo non e'' di un''azienda. E'' l''indirizzo a cui chi riceve una mail d''azienda risponde (config.email_outbox.rispondi_a), e quello senza il quale il negozio dell''area clienti non si apre (anagrafiche.trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email) e che non si toglie finche'' il negozio e'' aperto (anagrafiche.trgfn_contatti_guard_email_azienda_negozio). Il ruolo e'' obbligatorio: E_PARAMETRO_INVALIDO. SECURITY DEFINER: la risposta non dipende da quali contatti vede chi chiama, e rende il solo indirizzo.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS anagrafiche.fn_email_azienda(
+                  anagrafiche.emittenti_fiscali.soggetto_ruolo_id%TYPE);

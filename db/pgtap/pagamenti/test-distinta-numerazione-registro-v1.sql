@@ -256,10 +256,16 @@ SELECT is(
 -- ============================================================
 -- ⚠️ data_contabile DIVERSA nello stesso anno: cosi' la chiave di riuso non
 --   ridà la testata di prima, e nasce davvero una seconda distinta.
+-- ⚠️ 2027-01-01: non «ieri». Il primo gennaio ieri e' l'anno prima, un altro
+--   secchio, e la seconda prendeva il progressivo 1. Il giorno si sceglie
+--   nell'anno corrente, diverso da oggi e dal giorno del caso 7.
 CREATE TEMP TABLE tmp_dist_b2 AS
 SELECT dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
-           p_data_contabile        => script.fn_data_operativa() - 1,
+           p_data_contabile        => (SELECT min(g) FROM unnest(ARRAY[
+                                           make_date((SELECT anno_corrente FROM tmp_costanti), 1, 3),
+                                           make_date((SELECT anno_corrente FROM tmp_costanti), 1, 4)]) AS g
+                                        WHERE g <> script.fn_data_operativa()),
            p_data_registrazione    => script.fn_data_operativa(),
            p_ente_incasso_id       => (SELECT ente_b FROM tmp_enti),
            p_codice_stato_interno  => 'BOZZA',
@@ -305,6 +311,8 @@ SELECT is(
 -- ============================================================
 -- Nel contesto di B, che ha gia' due numeri nell'anno corrente: il 31/12
 -- dell'anno prima apre un secchio nuovo (1), il 2/1 continua quello corrente (3).
+-- ⚠️ Il 2 gennaio il giorno e' il 5: lo stesso giorno della prima distinta ne
+--   riuserebbe la testata.
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(
     (SELECT b_user FROM tmp_ab)); END $ctx$;
 
@@ -319,7 +327,10 @@ SELECT dbops.fn_pgtap_apri_distinta(
            p_origine               => 'MANUALE') AS id_dicembre,
        dbops.fn_pgtap_apri_distinta(
            p_centro_riscossione_id => (SELECT centro_banca FROM tmp_ab),
-           p_data_contabile        => make_date((SELECT anno_corrente FROM tmp_costanti), 1, 2),
+           p_data_contabile        => (SELECT min(g) FROM unnest(ARRAY[
+                                           make_date((SELECT anno_corrente FROM tmp_costanti), 1, 2),
+                                           make_date((SELECT anno_corrente FROM tmp_costanti), 1, 5)]) AS g
+                                        WHERE g <> script.fn_data_operativa()),
            p_data_registrazione    => script.fn_data_operativa(),
            p_ente_incasso_id       => (SELECT ente_b FROM tmp_enti),
            p_codice_stato_interno  => 'BOZZA',

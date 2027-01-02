@@ -41,6 +41,7 @@ from apps.core.services.parameter_service import ParameterService
 from apps.core.services.partitioned_note_service import contatori_documento
 from apps.core.services.testata_guard import pagina_dopo_testata
 from apps.vendite.db.correzioni_fatture_repository import CorrezioniFattureRepository
+from apps.vendite.db.dichiara_inviata_repository import DichiaraInviataRepository
 from apps.vendite.db.fatture_repository import FattureRepository
 from apps.vendite.db.note_repositories import NOTE_REPO_FATTURA
 from apps.vendite.db.vendite_repository import (
@@ -2077,6 +2078,10 @@ def get_fattura_dettaglio(
         # cui il verbo rifiuta. ⛔ Fuori da `capabilities`: quel blob e' delle
         # `fn_available_actions_*`, e la fattura non ne ha una.
         "correzione": CorrezioniFattureRepository().situazione(fattura_id),
+        # «Dichiara inviata»: i `motivi` per cui non si puo' (`[]` = si puo'),
+        # da `script.fn_check_fattura_dichiarabile_inviata`, la stessa funzione
+        # con cui il verbo rifiuta. Fuori da `capabilities`, come `correzione`.
+        "dichiara_inviata": DichiaraInviataRepository().situazione(fattura_id),
         "contatori": contatori_documento(NOTE_REPO_FATTURA, fattura_id),
     }
 

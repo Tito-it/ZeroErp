@@ -88,6 +88,7 @@ from apps.vendite.api.views_dashboard_aperto import (
     ApiDashboardApertoDocumenti,
     ApiDashboardApertoDocumentiExport,
 )
+from apps.vendite.api.views_dichiara_inviata import ApiLottoDichiaraInviate
 from apps.vendite.api.views_fondi_fattura import (
     ApiFondiFatturaDaDecidere,
     ApiFondiFatturaDaDecidereExport,
@@ -420,6 +421,13 @@ urlpatterns = [
         "lotti/<int:lotto_id>/fatture/<int:fattura_id>/reset-draft/",
         ApiResetLottoFatturaDraft.as_view(),
         name="vendite-reset-lotto-fattura-draft",
+    ),
+    # «Dichiara inviate» tutte le fatture del lotto: tutte o nessuna. Il
+    # gemello sulla fattura sta in `urls_fatture.py`.
+    path(
+        "lotti/<int:lotto_id>/dichiara-inviate/",
+        ApiLottoDichiaraInviate.as_view(),
+        name="vendite-lotto-dichiara-inviate",
     ),
     # ⚠️ La `gruppo_key` viaggia nel BODY e non nel path: e' una chiave di
     #    dominio (`ORDINE:123`, `MAN:45`) e contiene i due punti, che in un

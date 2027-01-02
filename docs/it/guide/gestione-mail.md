@@ -1,6 +1,6 @@
 # Guida – Gestione Mail
 
-> **Ultimo aggiornamento**: 29 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > Destinatari: amministratori di sistema, sviluppatori backend, analisti funzionali
 >
@@ -113,18 +113,22 @@ Il sistema supporta tre modalita':
   la bozza torna a DRAFT: l'operatore corregge e conferma di nuovo
 
 **Bozza di un processo** — usato per le mail che il negozio dell'area clienti manda al cliente da solo: la
-conferma di un ordine nato dal carrello, e l'avviso che una richiesta di prezzo ha avuto una risposta o un
-rifiuto.
+conferma di un ordine nato dal carrello, l'avviso che una richiesta di prezzo ha avuto una risposta o un
+rifiuto, e la fattura che il cliente ha chiesto di ricevere.
 
 * La mail e' d'azienda, quindi passa da una bozza come ogni altra: ma la bozza la prepara e la conferma un
   lavoro automatico, `invia_conferme_negozio`, con l'utente tecnico dell'azienda. Nessun operatore la rivede
 * Il lavoro conferma e non spedisce: la spedizione, i tentativi della posta e l'esito sono quelli di ogni
   bozza confermata
-* La bozza e' dell'utente tecnico che l'ha scritta (ambito `OPERATORE`): un operatore non la trova fra le
-  sue mail. A che punto e' lo legge sull'ordine o sulla richiesta di prezzo: da fare, in invio, spedita,
-  fallita
+* La bozza e' dell'**azienda** (ambito `AZIENDA`), non dell'utente tecnico che l'ha scritta: la vede chi
+  lavora dentro quell'azienda, e chi risponde scrive all'azienda (vedi
+  [La mail d'azienda e l'indirizzo a cui si risponde](#la-mail-dazienda-e-lindirizzo-a-cui-si-risponde)). A che
+  punto e' lo si legge anche sull'ordine o sulla richiesta di prezzo: da fare, in invio, spedita, fallita
+* Se l'azienda non ha un'email fra i contatti predefiniti la bozza non nasce: per il lavoro e' un tentativo
+  non riuscito di quella mail, scritto accanto all'ordine, e le altre vanno avanti
 * Una mail fallita non si corregge a mano: l'operatore la fa **ripartire** dal negozio, e il lavoro ne
-  scrive una nuova. Quella vecchia resta nel registro
+  scrive una nuova. Quella vecchia resta nel registro. La fattura fa eccezione: la richiede di nuovo il
+  cliente
 
 Che cosa parte, quando, e dopo quanti tentativi il lavoro si ferma, lo descrive
 [Negozio dell'area clienti](/guide/negozio-area-clienti).
@@ -190,7 +194,8 @@ Da un documento già stampato si apre una bozza pronta:
 
 1. il database controlla che il documento si possa spedire (qui sotto);
 2. la bozza nasce con l'azienda e la controparte del documento;
-3. il destinatario proposto è il contatto predefinito della controparte;
+3. il destinatario proposto è il contatto predefinito della controparte (per la mail che parte da sola la
+   regola è un'altra, qui sotto);
 4. si allegano tutti i file della stampa. L'allegato **cita** il file della stampa: non ne fa
    una copia, e il file di un documento citato da una mail non si cancella;
 5. la bozza nasce del reparto di chi la crea, oppure personale se lo si sceglie o se chi la
@@ -235,6 +240,13 @@ stampa era buona e confermata dopo non parte: si toglie l'allegato e si conferma
 un indirizzo di posta ordinaria: prima quelli della controparte, col predefinito in testa, poi
 quelli delle altre parti del documento (il vettore di una bolla, l'agente di un ordine). La PEC
 non si propone.
+
+**Quando la mail parte da sola.** La bozza che il processo delle mail dell'area clienti prepara e
+conferma senza che nessuno la guardi non può contare su un operatore che riempie il campo vuoto. Il suo destinatario è
+il primo contatto predefinito della controparte **che ha un indirizzo**, cercato sull'istanza del
+conto, poi sul ruolo, poi sul soggetto ([Gestione dei contatti](gestione-dei-contatti.md)). È la
+stessa regola con cui il processo del negozio legge a chi deve scrivere: la bozza e il lavoro dicono
+lo stesso indirizzo.
 
 **Che cosa resta sul documento.** Quando l'invio arriva a un esito finale, sulla storia del
 documento stampato nasce un evento `INVIATO_EMAIL`: riuscito se la mail è partita, con un
@@ -417,6 +429,7 @@ Il seed iniziale crea questi template in italiano:
 | `NEGOZIO_CONFERMA_ORDINE` | La conferma al cliente di un ordine fatto dal negozio dell'area clienti, con la stampa in allegato | `ordine_numero`, `ordine_data`, `azienda` |
 | `NEGOZIO_PREZZO_RISPOSTA` | L'avviso al cliente che il prezzo chiesto dal carrello ha una risposta | `quantita`, `unita`, `articolo_codice`, `articolo_descrizione`, `prezzo`, `valido_fino`, `azienda` |
 | `NEGOZIO_PREZZO_RIFIUTO` | L'avviso al cliente che la richiesta di prezzo e' stata rifiutata, col motivo | `quantita`, `unita`, `articolo_codice`, `articolo_descrizione`, `motivo`, `azienda` |
+| `PORTALE_FATTURA_RICHIESTA` | La fattura che il cliente ha chiesto di ricevere per mail dall'area clienti, con la stampa in allegato | `fattura_numero`, `fattura_data`, `azienda` |
 
 Le variabili le decide il codice che compone la mail: un template ne usa solo quelle che quel codice passa.
 Nel corpo HTML il valore di una variabile è sempre **testo**: un tag scritto in un nome o in `corpo_custom` si
@@ -524,9 +537,31 @@ Ogni email (bozza e log) ha un **ambito** che determina chi puo' vederla:
 | **SISTEMA** | Email infrastrutturali (inviti, reset, notifiche automatiche) | Solo ADMIN |
 | **REPARTO** | Email del reparto (comunicazioni a clienti/fornitori) | Operatori dell'unita' organizzativa + ADMIN, dentro l'azienda scelta |
 | **OPERATORE** | Email personale dell'operatore | Solo il creatore + ADMIN, dentro l'azienda scelta |
+| **AZIENDA** | Email che l'azienda manda da sola, a suo nome (le mail del negozio dell'area clienti) | Chiunque lavori dentro quell'azienda |
 
 Le email collegate a una **pratica** (`pratica_id`) sono pensate per essere visibili anche dalla
 scheda pratica. Questa regola non è ancora applicata dal database: arriverà con la scheda pratica.
+
+### La mail d'azienda e l'indirizzo a cui si risponde
+
+Una persona scrive a nome del suo reparto o suo: sceglie fra `REPARTO` e `OPERATORE`. A nome dell'azienda scrive
+soltanto un lavoro automatico, quello delle mail del negozio dell'area clienti: l'ambito `AZIENDA` non si sceglie da
+nessuno schermo, e chi lo chiede senza essere quel lavoro riceve `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`, anche se ha il
+permesso di spedire e anche se è l'ADMIN.
+
+La mail d'azienda non ha un reparto né un autore da cui farsi riconoscere: la vede **chiunque lavori dentro
+quell'azienda**. Parte dalla casella di sistema, come le altre mail senza reparto, ma porta l'**indirizzo a cui
+rispondere** (`rispondi_a`, sulla bozza e sul registro): è l'email del contatto predefinito dell'azienda, cioè del
+suo ruolo di emittente e, se quello non ne ha, del suo soggetto
+([anagrafiche.fn_email_azienda](/dbzero/anagrafiche/funzioni/fn_email_azienda)). Il cliente che risponde scrive
+all'azienda, non alla casella tecnica.
+
+* L'indirizzo lo legge il database quando la bozza nasce: chi chiama non lo passa (`E_CAMPO_NON_AMMESSO`).
+* Solo la mail d'azienda lo ha, e lo ha sempre. Le altre rispondono all'indirizzo della casella che le spedisce.
+* Alla conferma passa dalla bozza al registro insieme a destinatari, oggetto e corpo: è ciò che è stato spedito.
+* Un'azienda senza quell'email non ha mail d'azienda: la bozza non nasce (`E_EMAIL_AZIENDA_SENZA_INDIRIZZO`). Per
+  questo il negozio non si apre senza, e l'email non si toglie finché è aperto: vedi
+  [Negozio dell'area clienti](/guide/negozio-area-clienti).
 
 ### La regola la applica il database
 

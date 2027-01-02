@@ -43,7 +43,7 @@
     "pinia": "^4.1.1",
     "primeicons": "^7.0.0",
     "primevue": "^4.5.5",
-    "vue": "^3.5.48",
+    "vue": "^3.5.49",
     "vue-i18n": "^11.7.3",
     "vue-router": "^5.7.7"
   },
@@ -52,7 +52,7 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
+    "eslint-config-prettier": "^10.3.0",
     "eslint-plugin-oxlint": "~1.100.0",
     "eslint-plugin-vue": "~10.14.0",
     "globals": "^17.15.1",
@@ -67,7 +67,7 @@
   "overrides": {
     "cross-spawn": "^7.1.0",
     "form-data": "^4.0.6",
-    "glob": "^14.0.6",
+    "glob": "^15.0.14",
     "minimatch": "^11.0.25"
   },
   "engines": {

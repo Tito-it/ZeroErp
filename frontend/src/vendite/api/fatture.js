@@ -74,3 +74,10 @@ export function apriCorrezione(fatturaId, payload, config = {}) {
 export function chiudiCorrezione(fatturaId, config = {}) {
   return api.post(`${BASE}/${fatturaId}/correzione/chiudi/`, {}, config)
 }
+
+// «DICHIARA INVIATA»: la fattura e' uscita dall'azienda per una strada che il
+// programma non vede. Non si torna indietro. Se si puo' lo dice il dettaglio
+// (`dichiara_inviata.motivi`). ⚠️ `config` porta la key del GESTO.
+export function dichiaraFatturaInviata(fatturaId, config = {}) {
+  return api.post(`${BASE}/${fatturaId}/dichiara-inviata/`, {}, config)
+}

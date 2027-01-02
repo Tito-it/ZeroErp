@@ -926,6 +926,17 @@ FROM (VALUES ('shop.consegne_abituali')) AS t(nome)
 WHERE to_regclass(t.nome) IS NOT NULL
 \gexec
 
+-- ⭐ LE RICHIESTE DI MAIL DI UNA FATTURA (dal 2027-01-01): brief
+--   brief-area-clienti-fatture-e-saldi, §10.6. Le scrivono il verbo del cliente
+--   shop.fn_fattura_chiedi_mail e i verbi del processo delle mail, da proprietario.
+--   Stesso elenco di `v_tabelle_sola_lettura_app` nel loop 20260205-41 e del forward
+--   90_end/20261230-37; `db/pgtap/shop/test-negozio-postura-v1.sql` lo dice se
+--   non lo fa.
+SELECT format('REVOKE INSERT, UPDATE, DELETE ON TABLE %s FROM %I', t.nome, :'app_role')
+FROM (VALUES ('shop.fatture_mail_richieste')) AS t(nome)
+WHERE to_regclass(t.nome) IS NOT NULL
+\gexec
+
 -- ⭐ LA PORTA DEL PANNELLO DI CONFIGURAZIONE (dal 2026-09-25): brief
 --   brief-db-pannello-config-verbo-generico, sezione 3.5. `magazzino.causali` la
 --   scrive solo il verbo config.fn_pannello_scrivi; `config.tabelle_gestibili` e'
@@ -1113,7 +1124,15 @@ WHERE (n.nspname, p.proname) IN (
         --   90_end/20261230-13; presidio shop/test-negozio-postura-v1.
         ('shop', 'fn_consegna_abituale'),
         ('shop', 'fn_forniture_del_cliente'),
-        ('shop', 'fn_stampa_scaricabile'))
+        ('shop', 'fn_stampa_scaricabile'),
+        -- ⭐ Dal 2027-01-01 le fatture dell'area clienti. Forward
+        --   90_end/20261230-37; presidio shop/test-negozio-postura-v1.
+        ('shop', 'fn_stato_pagamento'),
+        ('shop', 'fn_fatture_rate'),
+        ('shop', 'fn_fatture_del_cliente'),
+        ('shop', 'fn_check_fattura_mail_richiedibile'),
+        ('shop', 'fn_fattura_mail_stato'),
+        ('shop', 'fn_fattura_componi'))
   AND p.prokind = 'f'
 \gexec
 

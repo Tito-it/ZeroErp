@@ -159,6 +159,8 @@ class EmailLogRow(TypedDict):
     prossimo_tentativo: str | None
     inviato_at: str | None
     ambito: str
+    # Solo sulle mail d'azienda (`AZIENDA`): l'indirizzo a cui si risponde.
+    rispondi_a: str | None
     unita_organizzativa_id: int | None
     pratica_id: int | None
     auth_user_id: int | None
@@ -173,6 +175,7 @@ class EmailOutboxRow(TypedDict):
     email_account_id: int | None
     email_template_id: int | None
     ambito: str
+    rispondi_a: str | None
     unita_organizzativa_id: int | None
     pratica_id: int | None
     destinatario: str

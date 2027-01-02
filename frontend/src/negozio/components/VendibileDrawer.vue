@@ -10,6 +10,10 @@
 // ⛔ Articolo e azienda di una riga che c'e' gia' non si cambiano: sono la sua
 //    chiave. Le regole (solo merce, omaggio solo sull'azienda, categorie della
 //    stessa azienda o comuni) le applica il DB, e il rifiuto porta il campo.
+// ⭐ Gli articoli fra cui scegliere li giudica il DB, con la stessa regola del
+//    salvataggio (documento `ARTICOLO_VENDIBILE`, senza una testata: R-16 del
+//    brief del negozio). Cio' che non si puo' mettere in vendita resta in
+//    elenco, spento e col motivo.
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MultiSelect from 'primevue/multiselect'
@@ -149,6 +153,7 @@ async function handleSave() {
         <strong v-if="isEdit">{{ riga.articolo_codice }} · {{ riga.articolo_descrizione }}</strong>
         <ArticoloLookup
           v-else v-model="form.articolo_obj" :class="{ 'p-invalid': campiErrati.includes('articolo_id') }"
+          documento="ARTICOLO_VENDIBILE"
           :placeholder="t('shop.vetrina.field_articolo_placeholder')"
         />
         <small v-if="!isEdit" class="app-text-muted">{{ t('shop.vetrina.hint_articolo') }}</small>

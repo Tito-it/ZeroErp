@@ -21,9 +21,14 @@ AS $function$
 DECLARE
     v_ba_id anagrafiche.billing_account.id%TYPE;
 BEGIN
-    -- Il conto della riga raggiunta da p_valore secondo p_modo, o NULL se
-    --   il riferimento non porta a nessuno. Domanda di FATTO: il permesso
-    --   e' della policy, con script.fn_scope_ba_perimetro.
+    -- Il conto del documento raggiunto da p_valore secondo p_modo, se il
+    --   documento e' fra quelli che la veste CLIENTE legge; altrimenti
+    --   NULL, come per il riferimento che non porta a nessuno.
+    --   Quali documenti legge il cliente lo dicono
+    --   script.fn_scope_fattura_letta_dal_cliente e
+    --   script.fn_scope_ordine_letto_dal_cliente: qui non si riscrive.
+    --   Di chi e' il conto lo giudica la policy, con
+    --   script.fn_scope_ba_perimetro.
     IF p_valore IS NULL THEN
         RETURN NULL;
     END IF;
@@ -32,7 +37,8 @@ BEGIN
         SELECT f.billing_account_id
           INTO v_ba_id
           FROM vendite.fatture f
-         WHERE f.id = p_valore;
+         WHERE f.id = p_valore
+           AND script.fn_scope_fattura_letta_dal_cliente(f.id);
 
     ELSIF p_modo = 'fattura_sdi' THEN
         -- L'invio SDI e' della sua fattura.
@@ -41,13 +47,15 @@ BEGIN
           FROM vendite.fatture_sdi s
           JOIN vendite.fatture f
             ON f.id = s.fattura_id
-         WHERE s.id = p_valore;
+         WHERE s.id = p_valore
+           AND script.fn_scope_fattura_letta_dal_cliente(f.id);
 
     ELSIF p_modo = 'ordine' THEN
         SELECT o.billing_account_id
           INTO v_ba_id
           FROM vendite.ordini o
-         WHERE o.id = p_valore;
+         WHERE o.id = p_valore
+           AND script.fn_scope_ordine_letto_dal_cliente(o.stato_doc_ordine_id);
 
     ELSIF p_modo = 'ordine_riga' THEN
         -- La riga e' del suo ordine.
@@ -56,7 +64,8 @@ BEGIN
           FROM vendite.ordini_righe r
           JOIN vendite.ordini o
             ON o.id = r.ordine_id
-         WHERE r.id = p_valore;
+         WHERE r.id = p_valore
+           AND script.fn_scope_ordine_letto_dal_cliente(o.stato_doc_ordine_id);
 
     ELSE
         -- ⛔ Non si restituisce NULL: un errore di battitura in una
@@ -84,7 +93,7 @@ END
 $function$
 
 COMMENT ON FUNCTION script.fn_resolve_controparte_ba_id(p_modo text, p_valore bigint)
-IS 'Il conto (anagrafiche.billing_account) di una riga del cliente, raggiunto da p_valore secondo p_modo, o NULL se il riferimento non porta a nessuno. Modi: fattura (il conto della fattura), fattura_sdi (quello della sua fattura), ordine (il conto dell''ordine), ordine_riga (quello del suo ordine). Un modo sconosciuto solleva E_PARAMETRO_INVALIDO, non risponde NULL. Le righe che portano il conto in colonna non passano di qui. SECURITY DEFINER del proprietario: le catene passano da tabelle sotto RLS, e lette dalla policy di una figlia rieseguirebbero per ogni riga la policy della testata. Risponde solo alla domanda di fatto: il permesso e'' della policy, con script.fn_scope_ba_perimetro. search_path bloccato.';
+IS 'Il conto (anagrafiche.billing_account) di un documento del cliente, raggiunto da p_valore secondo p_modo, se il documento e'' fra quelli che la veste CLIENTE legge; altrimenti NULL, come per il riferimento che non porta a nessuno. Modi: fattura (il conto della fattura), fattura_sdi (quello della sua fattura), ordine (il conto dell''ordine), ordine_riga (quello del suo ordine). Quali documenti il cliente legge lo dicono script.fn_scope_fattura_letta_dal_cliente (la fattura inviata) e script.fn_scope_ordine_letto_dal_cliente (l''ordine fuori dallo stato iniziale): cosi'' ogni policy di una tabella figlia, e lo smistatore delle note, nascondono le righe di un documento che il cliente non legge senza ripetere la regola. Un modo sconosciuto solleva E_PARAMETRO_INVALIDO, non risponde NULL. Le righe che portano il conto in colonna non passano di qui: la policy della testata chiede la regola del documento accanto al perimetro. SECURITY DEFINER del proprietario: le catene passano da tabelle sotto RLS, e lette dalla policy di una figlia rieseguirebbero per ogni riga la policy della testata. Di chi e'' il conto lo giudica la policy, con script.fn_scope_ba_perimetro. search_path bloccato.';
 ```
 
 </div>

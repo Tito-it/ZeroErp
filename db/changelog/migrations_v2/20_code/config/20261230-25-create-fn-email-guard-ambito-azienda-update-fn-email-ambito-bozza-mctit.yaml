@@ -1,0 +1,217 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# POSTA: LA MAIL D'AZIENDA LA PREPARA IL SOLO PROCESSO
+#   config.fn_email_guard_ambito_azienda (nuova), config.fn_email_ambito_bozza
+#   Brief: brief-negozio-area-clienti §9 (R-17), §20.
+#
+# Una persona scrive a nome del suo reparto o suo. A nome dell'azienda
+# scrive il processo che manda le mail del negozio, e nessun altro: la regola
+# sta in una porta sola, config.fn_email_guard_ambito_azienda, che leggono
+#   * config.fn_email_ambito_bozza, la regola dell'ambito per chi prepara la
+#     bozza da un documento e per chi ne cambia l'ambito: AZIENDA entra fra
+#     gli ambiti ammessi, ma solo passando dalla porta. Rende AZIENDA senza
+#     reparto, con l'account di sistema;
+#   * config.fn_email_bozza_crea, dove la bozza nasce (20261230-26).
+#
+# Chi non e' il processo riceve E_EMAIL_BOZZA_AMBITO_NON_AMMESSO, lo stesso
+# codice di ogni ambito che una persona non puo' scegliere.
+#
+# config.fn_email_bozza_modifica non cambia: l'ambito di una bozza lo cambia
+# solo chi l'ha scritta, e una bozza d'azienda l'ha scritta il processo, che
+# quel verbo non lo usa.
+#
+# config.fn_email_ambito_bozza: CREATE OR REPLACE, stessa firma (ROWS 1 e
+# search_path ripetuti).
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/config/20261230-25-create-fn-email-guard-ambito-azienda-update-fn-email-ambito-bozza-mctit.yaml
+
+  - changeSet:
+      id: 20261230-25-create-fn-email-guard-ambito-azienda-update-fn-email-ambito-bozza
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        La mail d'azienda la prepara il solo processo delle mail del negozio.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_email_guard_ambito_azienda(
+                  p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  -- Nudi di proposito: il nome del verbo che chiama e il suo contesto d'errore,
+                  -- nessuna colonna di cui siano il riflesso.
+                  p_chi          text,
+                  p_dettagli     jsonb DEFAULT '{}'::jsonb)
+              RETURNS void
+              LANGUAGE plpgsql
+              STABLE
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              BEGIN
+                  -- Scopo: la mail d'azienda (ambito AZIENDA) la prepara il processo che
+                  --   manda le mail del negozio, mai una persona: una persona scrive a nome
+                  --   del suo reparto o suo.
+                  IF script.fn_scope_identita_processo(p_auth_user_id, 'invia_conferme_negozio') IS NOT TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_EMAIL_BOZZA_AMBITO_NON_AMMESSO',
+                          COALESCE(p_dettagli, '{}'::jsonb) || jsonb_build_object('ambito', 'AZIENDA'),
+                          NULL::uuid,
+                          'AZIENDA');
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_email_guard_ambito_azienda(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE, text, jsonb) IS
+                  'La porta dell''ambito AZIENDA di una bozza di mail: passa l''identita'' viva del processo invia_conferme_negozio (script.fn_scope_identita_processo), che manda al cliente le mail del negozio a nome dell''azienda. Ogni altro, anche con l''azione invia_email e anche il super admin: E_EMAIL_BOZZA_AMBITO_NON_AMMESSO, perche'' una persona scrive a nome del suo reparto o suo. La chiamano config.fn_email_bozza_crea, dove la bozza nasce, e config.fn_email_ambito_bozza, dove l''ambito si chiede o si cambia. p_chi e p_dettagli sono il verbo che chiama e il contesto dell''errore. INVOKER.';
+
+              CREATE OR REPLACE FUNCTION config.fn_email_ambito_bozza(
+                  p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_ambito       config.email_outbox.ambito%TYPE,
+                  -- Nudi di proposito: il nome del verbo che chiama e il suo contesto d'errore,
+                  -- nessuna colonna di cui siano il riflesso.
+                  p_chi          text,
+                  p_dettagli     jsonb DEFAULT '{}'::jsonb)
+              RETURNS TABLE(
+                  ambito                 config.email_outbox.ambito%TYPE,
+                  unita_organizzativa_id config.email_outbox.unita_organizzativa_id%TYPE,
+                  email_account_id       config.email_outbox.email_account_id%TYPE)
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: dall'ambito CHIESTO per una bozza a quello che la bozza avra', col suo
+              --   reparto e col suo account. Una riga.
+              -- Parametri: p_auth_user_id, l'autore della bozza; p_ambito, REPARTO o OPERATORE,
+              --   oppure AZIENDA per il processo delle mail del negozio;
+              --   p_chi e p_dettagli, il verbo che chiama e il contesto, per l'errore.
+              -- Solleva: E_VALIDAZIONE se l'ambito manca, E_EMAIL_BOZZA_AMBITO_NON_AMMESSO se
+              --   non e' di una bozza preparata da una persona (SISTEMA).
+              #variable_conflict use_column
+              DECLARE
+                  v_uo config.unita_organizzative.id%TYPE;
+              BEGIN
+                  IF p_ambito IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_VALIDAZIONE',
+                          p_dettagli || jsonb_build_object('parametro', 'ambito'),
+                          NULL::uuid,
+                          'l''ambito della mail e'' obbligatorio');
+                  END IF;
+
+                  IF p_ambito NOT IN ('REPARTO', 'OPERATORE', 'AZIENDA') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_EMAIL_BOZZA_AMBITO_NON_AMMESSO',
+                          p_dettagli || jsonb_build_object('ambito', p_ambito),
+                          NULL::uuid,
+                          p_ambito);
+                  END IF;
+
+                  -- La mail d'azienda: solo il processo, senza reparto, dall'account di
+                  -- sistema. L'indirizzo a cui si risponde lo scrive config.fn_email_bozza_crea.
+                  IF p_ambito = 'AZIENDA' THEN
+                      PERFORM config.fn_email_guard_ambito_azienda(p_auth_user_id, p_chi, p_dettagli);
+
+                      RETURN QUERY
+                      SELECT 'AZIENDA'::varchar,
+                             NULL::integer,
+                             (config.fn_resolve_email_account(NULL) ->> 'id')::integer;
+                      RETURN;
+                  END IF;
+
+                  -- Chi non ha un reparto scrive a nome suo.
+                  IF p_ambito = 'REPARTO' THEN
+                      v_uo := script.fn_get_uo_id_for_user(p_auth_user_id);
+                  END IF;
+
+                  -- L'account segue l'ambito: quello del reparto, altrimenti quello di sistema.
+                  RETURN QUERY
+                  SELECT CASE WHEN v_uo IS NULL THEN 'OPERATORE' ELSE 'REPARTO' END::varchar,
+                         v_uo,
+                         (config.fn_resolve_email_account(v_uo) ->> 'id')::integer;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_email_ambito_bozza(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  config.email_outbox.ambito%TYPE, text, jsonb) IS
+                  'Dall''ambito chiesto per la bozza di una mail a quello che la bozza avra'', col reparto e con l''account da cui parte: la regola sola di chi prepara la bozza da un documento (config.fn_email_bozza_da_documento) e di chi ne cambia l''ambito (config.fn_email_bozza_modifica). REPARTO porta il reparto dell''autore (script.fn_get_uo_id_for_user); chi non ha un reparto riceve OPERATORE, cioe'' una bozza personale. L''account e'' quello del reparto, altrimenti quello di sistema (config.fn_resolve_email_account); NULL se nessuno e'' acceso. AZIENDA e'' del solo processo che manda le mail del negozio (config.fn_email_guard_ambito_azienda): resta AZIENDA, senza reparto, con l''account di sistema. Una riga. Solleva E_VALIDAZIONE se l''ambito manca ed E_EMAIL_BOZZA_AMBITO_NON_AMMESSO se non e'' REPARTO, OPERATORE ne'' AZIENDA, e se AZIENDA lo chiede una persona: la mail di sistema non e'' una bozza di una persona, e una persona non scrive a nome dell''azienda. p_chi e p_dettagli sono il verbo che chiama e il contesto dell''errore. INVOKER, non scrive.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION config.fn_email_ambito_bozza(
+                  p_auth_user_id config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_ambito       config.email_outbox.ambito%TYPE,
+                  -- Nudi di proposito: il nome del verbo che chiama e il suo contesto d'errore,
+                  -- nessuna colonna di cui siano il riflesso.
+                  p_chi          text,
+                  p_dettagli     jsonb DEFAULT '{}'::jsonb)
+              RETURNS TABLE(
+                  ambito                 config.email_outbox.ambito%TYPE,
+                  unita_organizzativa_id config.email_outbox.unita_organizzativa_id%TYPE,
+                  email_account_id       config.email_outbox.email_account_id%TYPE)
+              LANGUAGE plpgsql
+              SECURITY INVOKER
+              ROWS 1
+              SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: dall'ambito CHIESTO per una bozza a quello che la bozza avra', col suo
+              --   reparto e col suo account. Una riga.
+              -- Parametri: p_auth_user_id, l'autore della bozza; p_ambito, REPARTO o OPERATORE;
+              --   p_chi e p_dettagli, il verbo che chiama e il contesto, per l'errore.
+              -- Solleva: E_VALIDAZIONE se l'ambito manca, E_EMAIL_BOZZA_AMBITO_NON_AMMESSO se
+              --   non e' di una bozza preparata da una persona (SISTEMA).
+              #variable_conflict use_column
+              DECLARE
+                  v_uo config.unita_organizzative.id%TYPE;
+              BEGIN
+                  IF p_ambito IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_VALIDAZIONE',
+                          p_dettagli || jsonb_build_object('parametro', 'ambito'),
+                          NULL::uuid,
+                          'l''ambito della mail e'' obbligatorio');
+                  END IF;
+
+                  IF p_ambito NOT IN ('REPARTO', 'OPERATORE') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'database', p_chi, 'E_EMAIL_BOZZA_AMBITO_NON_AMMESSO',
+                          p_dettagli || jsonb_build_object('ambito', p_ambito),
+                          NULL::uuid,
+                          p_ambito);
+                  END IF;
+
+                  -- Chi non ha un reparto scrive a nome suo.
+                  IF p_ambito = 'REPARTO' THEN
+                      v_uo := script.fn_get_uo_id_for_user(p_auth_user_id);
+                  END IF;
+
+                  -- L'account segue l'ambito: quello del reparto, altrimenti quello di sistema.
+                  RETURN QUERY
+                  SELECT CASE WHEN v_uo IS NULL THEN 'OPERATORE' ELSE 'REPARTO' END::varchar,
+                         v_uo,
+                         (config.fn_resolve_email_account(v_uo) ->> 'id')::integer;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION config.fn_email_ambito_bozza(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  config.email_outbox.ambito%TYPE, text, jsonb) IS
+                  'Dall''ambito chiesto per la bozza di una mail a quello che la bozza avra'', col reparto e con l''account da cui parte: la regola sola di chi prepara la bozza da un documento (config.fn_email_bozza_da_documento) e di chi ne cambia l''ambito (config.fn_email_bozza_modifica). REPARTO porta il reparto dell''autore (script.fn_get_uo_id_for_user); chi non ha un reparto riceve OPERATORE, cioe'' una bozza personale. L''account e'' quello del reparto, altrimenti quello di sistema (config.fn_resolve_email_account); NULL se nessuno e'' acceso. Una riga. Solleva E_VALIDAZIONE se l''ambito manca ed E_EMAIL_BOZZA_AMBITO_NON_AMMESSO se non e'' REPARTO ne'' OPERATORE: la mail di sistema non e'' una bozza di una persona. p_chi e p_dettagli sono il verbo che chiama e il contesto dell''errore. INVOKER, non scrive.';
+
+              DROP FUNCTION IF EXISTS config.fn_email_guard_ambito_azienda(
+                  config.user_emittenti_fiscali.auth_user_id%TYPE, text, jsonb);

@@ -1,0 +1,831 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# AREA CLIENTI: LA FATTURA PER MAIL, SU RICHIESTA
+#   Brief: brief-area-clienti-fatture-e-saldi §6.5, §10.6.
+#
+#   shop.fn_fattura_chiedi_mail(id)   il verbo del cliente
+#   shop.fn_invio_lavoro              il lavoro porta il tipo FATTURA
+#   shop.fn_invio_blocca, fn_invio_bozza, fn_invio_partito, fn_invio_fallito
+#                                     accettano il tipo FATTURA
+#
+# ── IL TERZO LAVORO ──────────────────────────────────────────────
+#   Il processo invia_conferme_negozio manda gia' la conferma d'ordine e
+#   l'avviso del prezzo. La richiesta di una fattura e' il terzo lavoro dello
+#   stesso processo: stessa identita', stessi verbi, stessi tentativi
+#   (SHOP_INVIO_MAX_TENTATIVI). Non nasce un processo nuovo.
+#
+# ── LA STAMPA NON SI PRODUCE ─────────────────────────────────────
+#   La mail allega la stampa che il cliente scaricherebbe. Se fra la richiesta
+#   e il giro quella stampa non c'e' piu', il lavoro porta la stampa vuota e
+#   il tentativo e' fallito.
+#
+# ── DOPO UN FALLIMENTO ───────────────────────────────────────────
+#   L'operatore non ha un gesto: riprova il cliente, con una richiesta nuova.
+#
+# shop.fn_invio_lavoro cambia le colonne che rende: chi la chiama legge per
+# nome. I codici E_PORTALE_MAIL_* e il modello di mail
+# PORTALE_FATTURA_RICHIESTA sono righe di 80_data.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-36-create-fn-fattura-chiedi-mail-e-invio-tipo-fattura-mctit.yaml
+
+  - changeSet:
+      id: 20261230-36-create-fn-fattura-chiedi-mail-e-invio-tipo-fattura
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Area clienti: il cliente chiede per mail una sua fattura, e il processo delle mail la manda come terzo tipo di lavoro. Brief: brief-area-clienti-fatture-e-saldi §10.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. Il verbo del cliente: «mandami questa fattura per mail»
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_fattura_chiedi_mail(p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_fattura_chiedi_mail';
+                  v_motivi    jsonb;
+                  v_richiesta shop.fatture_mail_richieste.id%TYPE;
+              BEGIN
+                  -- Scopo: registra la richiesta di mail di una fattura della veste
+                  --   CLIENTE. La manda il processo delle mail, al giro dopo.
+
+                  -- La fattura che non esiste, quella di un altro e quella non ancora
+                  -- inviata rispondono uguale. Senza una veste CLIENTE: nessuna riga.
+                  IF p_fattura_id IS NULL
+                     OR NOT EXISTS (SELECT 1 FROM shop.fn_fatture_del_cliente(c_chi, p_fattura_id)) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('campo', 'fattura_id', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          COALESCE(p_fattura_id::text, 'NULL'));
+                  END IF;
+
+                  v_motivi := shop.fn_check_fattura_mail_richiedibile(p_fattura_id);
+                  PERFORM script.fn_raise_primo_motivo_se_presente('shop', c_chi, v_motivi);
+
+                  -- Due richieste nello stesso istante: la seconda trova la prima
+                  -- (uq_fatture_mail_richieste_da_fare) e non scrive.
+                  INSERT INTO shop.fatture_mail_richieste (fattura_id, identita_digitale_id)
+                  VALUES (p_fattura_id, script.fn_identita_di_sessione(c_chi))
+                  ON CONFLICT (fattura_id) WHERE stato = 'DA_FARE' DO NOTHING
+                  RETURNING id INTO v_richiesta;
+
+                  IF v_richiesta IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_PORTALE_MAIL_GIA_RICHIESTA',
+                          jsonb_build_object('fattura_id', p_fattura_id,
+                                             'reason',     'GIA_RICHIESTA',
+                                             'reason_key', 'portale.fatture.mail_reason.gia_richiesta'),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN jsonb_build_object('fattura_id', p_fattura_id)
+                         || shop.fn_fattura_mail_stato(p_fattura_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura_chiedi_mail(vendite.fatture.id%TYPE) IS
+                  'Verbo del cliente dell''area clienti: chiede di ricevere per mail una sua fattura. Scrive una richiesta in shop.fatture_mail_richieste, con la veste che l''ha fatta; la mail la manda il processo invia_conferme_negozio al suo giro (shop.fn_invio_lavoro, tipo FATTURA), al primo contatto predefinito del cliente che ha una mail, allegando la stampa che il cliente scaricherebbe. La fattura e'' una di quelle che la veste CLIENTE della sessione legge (shop.fn_fatture_del_cliente): di un altro, non ancora inviata, inesistente o senza una veste CLIENTE, E_FATTURA_NON_TROVATA, uguale in tutti i casi. Poi solleva il primo motivo di shop.fn_check_fattura_mail_richiedibile: E_PORTALE_MAIL_SENZA_PDF, E_PORTALE_MAIL_SENZA_CONTATTO, E_PORTALE_MAIL_GIA_RICHIESTA. Due richieste nello stesso istante: la seconda risponde E_PORTALE_MAIL_GIA_RICHIESTA. Dopo un esito, anche fallito, la richiesta si puo'' rifare. Rende in jsonb fattura_id e i quattro campi di shop.fn_fattura_mail_stato (mail_richiedibile, mail_motivo_key, mail_stato, mail_data), mai l''indirizzo. Non chiede il negozio aperto. SECURITY DEFINER: la tabella si scrive solo da qui e dai verbi del processo.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_fattura_chiedi_mail(bigint) FROM PUBLIC;
+
+              -- ------------------------------------------------------------
+              -- 2. Il lavoro del processo porta il terzo tipo
+              --    Corpo dal vivo (dbdev, 2027-01-01): il ramo FATTURA e tre colonne in
+              --    coda. RETURNS TABLE cambia, e vuole il DROP.
+              -- ------------------------------------------------------------
+              DROP FUNCTION shop.fn_invio_lavoro(integer);
+
+              CREATE FUNCTION shop.fn_invio_lavoro(
+                  p_limite integer DEFAULT 50)
+               RETURNS TABLE(
+                  tipo                  text,
+                  id                    bigint,
+                  emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE,
+                  cliente_id            anagrafiche.clienti.id%TYPE,
+                  soggetto_ruolo_id     anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  destinatario          config.email_outbox.destinatario%TYPE,
+                  email_id              config.email_outbox.id%TYPE,
+                  tentativi             shop.carrelli.conferma_tentativi%TYPE,
+                  ordine_id             vendite.ordini.id%TYPE,
+                  ordine_numero         vendite.ordini.numero%TYPE,
+                  esito                 text,
+                  articolo_codice       catalogo.articoli.codice%TYPE,
+                  articolo_descrizione  catalogo.articoli.descrizione%TYPE,
+                  quantita              shop.carrelli_righe.quantita%TYPE,
+                  uom_codice            catalogo.unita_misura.codice%TYPE,
+                  prezzo                shop.carrelli_righe.risposta_prezzo%TYPE,
+                  valido_fino           shop.carrelli_righe.risposta_valida_fino%TYPE,
+                  motivo                shop.carrelli_righe.rifiuto_motivo%TYPE,
+                  fattura_id            vendite.fatture.id%TYPE,
+                  fattura_numero        character varying,
+                  documento_generato_id documenti.documenti_generati.id%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_lavoro';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+              BEGIN
+                  -- Scopo: le mail del negozio che il processo deve ancora mandare, per le
+                  --   aziende che la sua identita' serve. Le piu' vecchie prima.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+
+                  RETURN QUERY
+                  WITH lavoro AS (
+                      SELECT 'CONFERMA'::text AS tipo, k.id, k.cliente_id,
+                             k.conferma_email_id AS email_id, k.conferma_tentativi AS tentativi,
+                             k.confermato_at AS quando, k.ordine_id, NULL::bigint AS riga_id, NULL::bigint AS fattura_id
+                        FROM shop.carrelli k
+                       WHERE k.conferma_stato = 'DA_FARE'
+                      UNION ALL
+                      SELECT 'AVVISO'::text, r.id, k.cliente_id,
+                             r.avviso_email_id, r.avviso_tentativi,
+                             COALESCE(r.risposta_at, r.rifiuto_at), NULL::bigint, r.id, NULL::bigint
+                        FROM shop.carrelli_righe r
+                        JOIN shop.carrelli k ON k.id = r.carrello_id
+                       WHERE r.avviso_stato = 'DA_FARE'
+                         AND k.stato = 'APERTO'
+                      UNION ALL
+                      -- La richiesta di mail di una fattura: l'azienda e' quella della
+                      -- fattura, il destinatario quello del cliente del suo conto.
+                      SELECT 'FATTURA'::text, q.id, c.id,
+                             q.email_id, q.tentativi,
+                             q.chiesta_at, NULL::bigint, NULL::bigint, q.fattura_id
+                        FROM shop.fatture_mail_richieste q
+                        JOIN vendite.fatture f ON f.id = q.fattura_id
+                        JOIN anagrafiche.clienti c ON c.billing_account_id = f.billing_account_id
+                       WHERE q.stato = 'DA_FARE'
+                  )
+                  SELECT l.tipo, l.id,
+                         COALESCE(o.emittente_fiscale_id, fe.id, x.emittente_fiscale_id),
+                         l.cliente_id, x.soggetto_ruolo_id,
+                         -- Fra i predefiniti di istanza, ruolo e soggetto, il primo con una
+                         -- mail (script.fn_contatto_predefinito_con_email). Non
+                         -- script.fn_get_contatto_default: li' un predefinito senza mail
+                         -- vince lo stesso, e qui nessuno vedrebbe il campo vuoto.
+                         (SELECT pe.email
+                            FROM script.fn_contatto_predefinito_con_email(
+                                     x.soggetto_id, x.soggetto_ruolo_id, x.istanza_utility_id) pe),
+                         l.email_id, l.tentativi, l.ordine_id, o.numero,
+                         CASE WHEN r.risposta_at IS NOT NULL THEN 'RISPOSTA'
+                              WHEN r.rifiuto_at  IS NOT NULL THEN 'RIFIUTO'
+                         END,
+                         a.codice, a.descrizione, r.quantita, u.codice,
+                         r.risposta_prezzo, r.risposta_valida_fino, r.rifiuto_motivo,
+                         l.fattura_id,
+                         vendite.fn_numero_documento_fattura(f.numero, f.serie),
+                         -- La stampa che il cliente scaricherebbe: il processo la allega, e
+                         -- non ne produce una. Vuota se non c'e' piu' una stampa che esce.
+                         (SELECT s.documento_generato_id
+                            FROM shop.fn_stampa_scaricabile('FATTURA', l.fattura_id, 'FATTURA_VENDITA') s)
+                    FROM lavoro l
+                   CROSS JOIN LATERAL shop.fn_cliente_contesto(l.cliente_id) x
+                    LEFT JOIN vendite.ordini o ON o.id = l.ordine_id
+                    LEFT JOIN shop.carrelli_righe r ON r.id = l.riga_id
+                    LEFT JOIN catalogo.articoli a ON a.id = r.articolo_id
+                    LEFT JOIN catalogo.unita_misura u ON u.id = r.uom_id
+                    LEFT JOIN vendite.fatture f ON f.id = l.fattura_id
+                    LEFT JOIN anagrafiche.emittenti_fiscali fe ON fe.soggetto_ruolo_id = f.emittente_soggetto_ruolo_id
+                   WHERE script.fn_check_user_emittente_scope(
+                             v_utente, COALESCE(o.emittente_fiscale_id, fe.id, x.emittente_fiscale_id))
+                   ORDER BY l.quando, l.tipo, l.id
+                   LIMIT GREATEST(COALESCE(p_limite, 50), 1);
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_lavoro(integer) IS
+                  'Il lavoro del processo invia_conferme_negozio: le mail dell''area clienti ancora da mandare, per le aziende del perimetro della sua identita'' (script.fn_check_user_emittente_scope), le piu'' vecchie prima, al massimo p_limite. Tre tipi. CONFERMA: un carrello confermato la cui conferma e'' DA_FARE; id e'' il carrello, con ordine_id e ordine_numero, e l''azienda e'' quella dell''ordine. AVVISO: la riga di un carrello aperto la cui richiesta di prezzo ha avuto una risposta o un rifiuto, col suo avviso DA_FARE; id e'' la riga, con esito (RISPOSTA, RIFIUTO), articolo, quantita'', unita'', prezzo e scadenza della risposta, motivo del rifiuto. FATTURA: una richiesta DA_FARE con cui il cliente ha chiesto per mail una sua fattura (shop.fatture_mail_richieste); id e'' la richiesta, con fattura_id, fattura_numero (gia'' composto con la serie) e documento_generato_id, la stampa che il cliente scaricherebbe (shop.fn_stampa_scaricabile) e che la mail allega; vuoto se la fattura non ha piu'' una stampa che puo'' uscire, e allora il tentativo e'' fallito: il processo non ne produce una. L''azienda e'' quella della fattura, il cliente quello del suo conto. Per tutti e tre: cliente_id, soggetto_ruolo_id del cliente, destinatario (la posta del primo contatto predefinito che ne ha una, nell''ordine istanza, ruolo, soggetto, letta da script.fn_contatto_predefinito_con_email; vuoto se nessuno ce l''ha. Un contatto non predefinito non si sceglie), email_id (la bozza gia'' creata in un giro precedente, da cui ripartire) e tentativi. Non c''e'' una coda: il lavoro e'' lo stato scritto sul carrello, sulla riga e sulla richiesta. Solo il processo: ogni altro E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_invio_lavoro(integer) FROM PUBLIC;
+
+              -- ------------------------------------------------------------
+              -- 3. I quattro verbi dell'esito accettano FATTURA
+              --    Corpi dal vivo (dbdev, 2027-01-01): un ramo in piu' per tipo.
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION shop.fn_invio_blocca(
+                  p_tipo   text,
+                  p_id     bigint,  -- id di tre tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO), shop.fatture_mail_richieste (FATTURA)
+                  p_utente config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_chi    text)
+               RETURNS TABLE(
+                  stato                 shop.carrelli.conferma_stato%TYPE,
+                  email_id              config.email_outbox.id%TYPE,
+                  tentativi             shop.carrelli.conferma_tentativi%TYPE,
+                  emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_trovata boolean := false;
+              BEGIN
+                  -- Scopo: la riga di lavoro (un carrello per CONFERMA, una riga per AVVISO,
+                  --   una richiesta per FATTURA)
+                  --   di un'azienda dell'utente, bloccata, col suo stato.
+                  IF p_tipo = 'CONFERMA' THEN
+                      SELECT k.conferma_stato, k.conferma_email_id, k.conferma_tentativi, o.emittente_fiscale_id
+                        INTO stato, email_id, tentativi, emittente_fiscale_id
+                        FROM shop.carrelli k
+                        JOIN vendite.ordini o ON o.id = k.ordine_id
+                       WHERE k.id = p_id
+                         FOR UPDATE OF k;
+                      v_trovata := FOUND;
+                  ELSIF p_tipo = 'AVVISO' THEN
+                      SELECT r.avviso_stato, r.avviso_email_id, r.avviso_tentativi, x.emittente_fiscale_id
+                        INTO stato, email_id, tentativi, emittente_fiscale_id
+                        FROM shop.carrelli_righe r
+                        JOIN shop.carrelli k ON k.id = r.carrello_id
+                       CROSS JOIN LATERAL shop.fn_cliente_contesto(k.cliente_id) x
+                       WHERE r.id = p_id
+                         FOR UPDATE OF r;
+                      v_trovata := FOUND;
+                  ELSIF p_tipo = 'FATTURA' THEN
+                      SELECT q.stato, q.email_id, q.tentativi, fe.id
+                        INTO stato, email_id, tentativi, emittente_fiscale_id
+                        FROM shop.fatture_mail_richieste q
+                        JOIN vendite.fatture f ON f.id = q.fattura_id
+                        JOIN anagrafiche.emittenti_fiscali fe ON fe.soggetto_ruolo_id = f.emittente_soggetto_ruolo_id
+                       WHERE q.id = p_id
+                         FOR UPDATE OF q;
+                      v_trovata := FOUND;
+                  ELSE
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_VALIDAZIONE',
+                          jsonb_build_object('campo', 'tipo', 'tipo', p_tipo),
+                          NULL::uuid,
+                          'il tipo di invio e'' CONFERMA, AVVISO o FATTURA');
+                  END IF;
+
+                  -- Quello che non c'e', quello che non ha una mail da mandare e quello di
+                  -- un'altra azienda rispondono uguale.
+                  IF NOT v_trovata
+                     OR stato IS NULL
+                     OR script.fn_check_user_emittente_scope(p_utente, emittente_fiscale_id) IS NOT TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_SHOP_INVIO_NON_TROVATO',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEXT;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_blocca(text, bigint, config.user_emittenti_fiscali.auth_user_id%TYPE, text) IS
+                  'Primo passo dei verbi che scrivono l''esito di una mail dell''area clienti: blocca la riga di lavoro e ne rende stato, bozza, tentativi e azienda. p_tipo CONFERMA: p_id e'' un carrello confermato, e l''azienda e'' quella del suo ordine. p_tipo AVVISO: p_id e'' una riga di carrello, e l''azienda e'' quella del cliente (shop.fn_cliente_contesto). p_tipo FATTURA: p_id e'' una richiesta di shop.fatture_mail_richieste, e l''azienda e'' quella della fattura. Un altro tipo: E_VALIDAZIONE. La riga che non c''e'', quella che non ha una mail da mandare e quella di un''azienda fuori dal perimetro di p_utente: E_SHOP_INVIO_NON_TROVATO. Interna.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_invio_bozza(
+                  p_tipo     text,
+                  p_id       bigint,  -- id di tre tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO), shop.fatture_mail_richieste (FATTURA)
+                  p_email_id config.email_outbox.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_bozza';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_l      record;
+              BEGIN
+                  -- Scopo: il processo scrive la bozza che ha creato, PRIMA di confermarla:
+                  --   al giro dopo riparte da questa, e la mail e' una sola.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+                  SELECT b.* INTO v_l FROM shop.fn_invio_blocca(p_tipo, p_id, v_utente, c_chi) b;
+
+                  IF v_l.stato <> 'DA_FARE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_NON_DA_FARE',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'stato', v_l.stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- La bozza e' sua, di quell'azienda, e ancora una bozza.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM config.email_outbox o
+                                  WHERE o.id = p_email_id
+                                    AND o.stato = 'DRAFT'
+                                    AND o.creato_da_user_id = v_utente
+                                    AND o.emittente_fiscale_id = v_l.emittente_fiscale_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_BOZZA_NON_VALIDA',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'email_id', p_email_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_tipo = 'CONFERMA' THEN
+                      UPDATE shop.carrelli SET conferma_email_id = p_email_id WHERE id = p_id;
+                  ELSIF p_tipo = 'AVVISO' THEN
+                      UPDATE shop.carrelli_righe SET avviso_email_id = p_email_id WHERE id = p_id;
+                  ELSE
+                      -- FATTURA: ogni altro tipo l'ha gia' rifiutato shop.fn_invio_blocca.
+                      UPDATE shop.fatture_mail_richieste SET email_id = p_email_id WHERE id = p_id;
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_bozza(text, bigint, config.email_outbox.id%TYPE) IS
+                  'Verbo del processo invia_conferme_negozio: scrive sulla riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga, FATTURA e una richiesta di shop.fatture_mail_richieste) la bozza di mail che il processo ha appena creato, prima di confermarla. Se il giro si ferma fra la nascita della bozza e la sua conferma, il giro dopo la ritrova in shop.fn_invio_lavoro e riparte da quella: il cliente riceve una mail sola. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); la bozza deve essere ancora una bozza, creata dalla stessa identita'' e della stessa azienda (E_SHOP_INVIO_BOZZA_NON_VALIDA). Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_invio_partito(
+                  p_tipo text,
+                  p_id   bigint)  -- id di tre tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO), shop.fatture_mail_richieste (FATTURA)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_partito';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_l      record;
+              BEGIN
+                  -- Scopo: il processo ha confermato la bozza. Da qui lo stato lo dice la posta.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+                  SELECT b.* INTO v_l FROM shop.fn_invio_blocca(p_tipo, p_id, v_utente, c_chi) b;
+
+                  IF v_l.stato <> 'DA_FARE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_NON_DA_FARE',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'stato', v_l.stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- «Partito» lo dice la bozza: scritta sulla riga, e confermata davvero.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM config.email_outbox o
+                                  WHERE o.id = v_l.email_id
+                                    AND o.stato IN ('READY', 'SENT', 'SIMULATA')) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_BOZZA_NON_VALIDA',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'email_id', v_l.email_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_tipo = 'CONFERMA' THEN
+                      UPDATE shop.carrelli
+                         SET conferma_stato = 'IN_INVIO', conferma_ultimo_errore = NULL
+                       WHERE id = p_id;
+                  ELSIF p_tipo = 'AVVISO' THEN
+                      UPDATE shop.carrelli_righe
+                         SET avviso_stato = 'IN_INVIO', avviso_ultimo_errore = NULL
+                       WHERE id = p_id;
+                  ELSE
+                      UPDATE shop.fatture_mail_richieste
+                         SET stato = 'IN_INVIO', ultimo_errore = NULL
+                       WHERE id = p_id;
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_partito(text, bigint) IS
+                  'Verbo del processo invia_conferme_negozio: la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga, FATTURA e una richiesta di shop.fatture_mail_richieste) e'' partita, cioe'' la sua bozza e'' stata confermata. La riga passa a IN_INVIO e l''ultimo errore si svuota; da li'' lo stato che si mostra lo dice la posta (shop.fn_stato_invio). La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE) e la bozza scritta con shop.fn_invio_bozza deve essere confermata davvero (E_SHOP_INVIO_BOZZA_NON_VALIDA): il verbo non crede a chi chiama. Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_invio_fallito(
+                  p_tipo   text,
+                  p_id     bigint,  -- id di tre tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO), shop.fatture_mail_richieste (FATTURA)
+                  p_errore text)
+               RETURNS text
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_fallito';
+                  v_utente    config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_l         record;
+                  v_massimo   integer;
+                  v_tentativi shop.carrelli.conferma_tentativi%TYPE;
+                  v_stato     shop.carrelli.conferma_stato%TYPE;
+                  v_errore    text := NULLIF(btrim(p_errore), '');
+              BEGIN
+                  -- Scopo: un tentativo del processo non e' riuscito. Conta, e dopo il
+                  --   numero di tentativi del parametro si ferma.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+
+                  IF v_errore IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_VALIDAZIONE',
+                          jsonb_build_object('campo', 'errore'),
+                          NULL::uuid,
+                          'un tentativo fallito dice il suo errore');
+                  END IF;
+
+                  SELECT b.* INTO v_l FROM shop.fn_invio_blocca(p_tipo, p_id, v_utente, c_chi) b;
+
+                  IF v_l.stato <> 'DA_FARE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_NON_DA_FARE',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'stato', v_l.stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  v_massimo := script.fn_get_parameter_full(
+                                   'SHOP_INVIO_MAX_TENTATIVI', v_l.emittente_fiscale_id)::integer;
+
+                  IF v_massimo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.parameters',
+                                             'parametro', 'SHOP_INVIO_MAX_TENTATIVI'),
+                          NULL::uuid,
+                          'i tentativi di invio di una mail del negozio (SHOP_INVIO_MAX_TENTATIVI)');
+                  END IF;
+
+                  v_tentativi := v_l.tentativi + 1;
+                  v_stato := CASE WHEN v_tentativi >= v_massimo THEN 'FALLITA' ELSE 'DA_FARE' END;
+
+                  IF p_tipo = 'CONFERMA' THEN
+                      UPDATE shop.carrelli
+                         SET conferma_stato = v_stato,
+                             conferma_tentativi = v_tentativi,
+                             conferma_ultimo_errore = left(v_errore, 2000)
+                       WHERE id = p_id;
+                  ELSIF p_tipo = 'AVVISO' THEN
+                      UPDATE shop.carrelli_righe
+                         SET avviso_stato = v_stato,
+                             avviso_tentativi = v_tentativi,
+                             avviso_ultimo_errore = left(v_errore, 2000)
+                       WHERE id = p_id;
+                  ELSE
+                      UPDATE shop.fatture_mail_richieste
+                         SET stato = v_stato,
+                             tentativi = v_tentativi,
+                             ultimo_errore = left(v_errore, 2000)
+                       WHERE id = p_id;
+                  END IF;
+
+                  RETURN v_stato;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_fallito(text, bigint, text) IS
+                  'Verbo del processo invia_conferme_negozio: un tentativo di mandare la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga, FATTURA e una richiesta di shop.fatture_mail_richieste) non e'' riuscito: la stampa, la bozza, il cliente senza un indirizzo di posta. Conta il tentativo e scrive l''errore (i primi 2000 caratteri; obbligatorio, E_VALIDAZIONE). Finche'' i tentativi sono meno del parametro SHOP_INVIO_MAX_TENTATIVI, col valore dell''azienda, la riga resta DA_FARE e il giro dopo riprova; raggiunto il numero diventa FALLITA, esce dal lavoro e la conferma e l''avviso li fa ripartire un operatore (shop.fn_conferma_mail_riparti, shop.fn_avviso_prezzo_riparti), la mail di una fattura la richiede il cliente. Rende lo stato scritto. L''ordine resta confermato in ogni caso: la mail viene dopo. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO; parametro assente: E_CONFIG_MANCANTE. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- Corpi e commenti di prima (dal vivo, dbdev 2027-01-01).
+              CREATE OR REPLACE FUNCTION shop.fn_invio_fallito(
+                  p_tipo   text,
+                  p_id     bigint,  -- id di due tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO)
+                  p_errore text)
+               RETURNS text
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_fallito';
+                  v_utente    config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_l         record;
+                  v_massimo   integer;
+                  v_tentativi shop.carrelli.conferma_tentativi%TYPE;
+                  v_stato     shop.carrelli.conferma_stato%TYPE;
+                  v_errore    text := NULLIF(btrim(p_errore), '');
+              BEGIN
+                  -- Scopo: un tentativo del processo non e' riuscito. Conta, e dopo il
+                  --   numero di tentativi del parametro si ferma.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+
+                  IF v_errore IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_VALIDAZIONE',
+                          jsonb_build_object('campo', 'errore'),
+                          NULL::uuid,
+                          'un tentativo fallito dice il suo errore');
+                  END IF;
+
+                  SELECT b.* INTO v_l FROM shop.fn_invio_blocca(p_tipo, p_id, v_utente, c_chi) b;
+
+                  IF v_l.stato <> 'DA_FARE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_NON_DA_FARE',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'stato', v_l.stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  v_massimo := script.fn_get_parameter_full(
+                                   'SHOP_INVIO_MAX_TENTATIVI', v_l.emittente_fiscale_id)::integer;
+
+                  IF v_massimo IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_CONFIG_MANCANTE',
+                          jsonb_build_object('config', 'config.parameters',
+                                             'parametro', 'SHOP_INVIO_MAX_TENTATIVI'),
+                          NULL::uuid,
+                          'i tentativi di invio di una mail del negozio (SHOP_INVIO_MAX_TENTATIVI)');
+                  END IF;
+
+                  v_tentativi := v_l.tentativi + 1;
+                  v_stato := CASE WHEN v_tentativi >= v_massimo THEN 'FALLITA' ELSE 'DA_FARE' END;
+
+                  IF p_tipo = 'CONFERMA' THEN
+                      UPDATE shop.carrelli
+                         SET conferma_stato = v_stato,
+                             conferma_tentativi = v_tentativi,
+                             conferma_ultimo_errore = left(v_errore, 2000)
+                       WHERE id = p_id;
+                  ELSE
+                      UPDATE shop.carrelli_righe
+                         SET avviso_stato = v_stato,
+                             avviso_tentativi = v_tentativi,
+                             avviso_ultimo_errore = left(v_errore, 2000)
+                       WHERE id = p_id;
+                  END IF;
+
+                  RETURN v_stato;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_fallito(text, bigint, text) IS
+                  'Verbo del processo invia_conferme_negozio: un tentativo di mandare la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga) non e'' riuscito: la stampa, la bozza, il cliente senza un indirizzo di posta. Conta il tentativo e scrive l''errore (i primi 2000 caratteri; obbligatorio, E_VALIDAZIONE). Finche'' i tentativi sono meno del parametro SHOP_INVIO_MAX_TENTATIVI, col valore dell''azienda, la riga resta DA_FARE e il giro dopo riprova; raggiunto il numero diventa FALLITA, esce dal lavoro e la fa ripartire un operatore (shop.fn_conferma_mail_riparti, shop.fn_avviso_prezzo_riparti). Rende lo stato scritto. L''ordine resta confermato in ogni caso: la mail viene dopo. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO; parametro assente: E_CONFIG_MANCANTE. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_invio_partito(
+                  p_tipo text,
+                  p_id   bigint)  -- id di due tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_partito';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_l      record;
+              BEGIN
+                  -- Scopo: il processo ha confermato la bozza. Da qui lo stato lo dice la posta.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+                  SELECT b.* INTO v_l FROM shop.fn_invio_blocca(p_tipo, p_id, v_utente, c_chi) b;
+
+                  IF v_l.stato <> 'DA_FARE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_NON_DA_FARE',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'stato', v_l.stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- «Partito» lo dice la bozza: scritta sulla riga, e confermata davvero.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM config.email_outbox o
+                                  WHERE o.id = v_l.email_id
+                                    AND o.stato IN ('READY', 'SENT', 'SIMULATA')) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_BOZZA_NON_VALIDA',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'email_id', v_l.email_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_tipo = 'CONFERMA' THEN
+                      UPDATE shop.carrelli
+                         SET conferma_stato = 'IN_INVIO', conferma_ultimo_errore = NULL
+                       WHERE id = p_id;
+                  ELSE
+                      UPDATE shop.carrelli_righe
+                         SET avviso_stato = 'IN_INVIO', avviso_ultimo_errore = NULL
+                       WHERE id = p_id;
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_partito(text, bigint) IS
+                  'Verbo del processo invia_conferme_negozio: la mail della riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga) e'' partita, cioe'' la sua bozza e'' stata confermata. La riga passa a IN_INVIO e l''ultimo errore si svuota; da li'' lo stato che si mostra lo dice la posta (shop.fn_stato_invio). La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE) e la bozza scritta con shop.fn_invio_bozza deve essere confermata davvero (E_SHOP_INVIO_BOZZA_NON_VALIDA): il verbo non crede a chi chiama. Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_invio_bozza(
+                  p_tipo     text,
+                  p_id       bigint,  -- id di due tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO)
+                  p_email_id config.email_outbox.id%TYPE)
+               RETURNS void
+               LANGUAGE plpgsql
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_bozza';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+                  v_l      record;
+              BEGIN
+                  -- Scopo: il processo scrive la bozza che ha creato, PRIMA di confermarla:
+                  --   al giro dopo riparte da questa, e la mail e' una sola.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+                  SELECT b.* INTO v_l FROM shop.fn_invio_blocca(p_tipo, p_id, v_utente, c_chi) b;
+
+                  IF v_l.stato <> 'DA_FARE' THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_NON_DA_FARE',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'stato', v_l.stato),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  -- La bozza e' sua, di quell'azienda, e ancora una bozza.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM config.email_outbox o
+                                  WHERE o.id = p_email_id
+                                    AND o.stato = 'DRAFT'
+                                    AND o.creato_da_user_id = v_utente
+                                    AND o.emittente_fiscale_id = v_l.emittente_fiscale_id) THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_INVIO_BOZZA_NON_VALIDA',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id, 'email_id', p_email_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  IF p_tipo = 'CONFERMA' THEN
+                      UPDATE shop.carrelli SET conferma_email_id = p_email_id WHERE id = p_id;
+                  ELSE
+                      UPDATE shop.carrelli_righe SET avviso_email_id = p_email_id WHERE id = p_id;
+                  END IF;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_bozza(text, bigint, config.email_outbox.id%TYPE) IS
+                  'Verbo del processo invia_conferme_negozio: scrive sulla riga di lavoro (p_tipo CONFERMA e un carrello, AVVISO e una riga) la bozza di mail che il processo ha appena creato, prima di confermarla. Se il giro si ferma fra la nascita della bozza e la sua conferma, il giro dopo la ritrova in shop.fn_invio_lavoro e riparte da quella: il cliente riceve una mail sola. La riga deve essere DA_FARE (E_SHOP_INVIO_NON_DA_FARE); la bozza deve essere ancora una bozza, creata dalla stessa identita'' e della stessa azienda (E_SHOP_INVIO_BOZZA_NON_VALIDA). Riga non trovata o di un''altra azienda: E_SHOP_INVIO_NON_TROVATO. Solo il processo: E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_invio_blocca(
+                  p_tipo   text,
+                  p_id     bigint,  -- id di due tabelle, secondo p_tipo: shop.carrelli (CONFERMA), shop.carrelli_righe (AVVISO)
+                  p_utente config.user_emittenti_fiscali.auth_user_id%TYPE,
+                  p_chi    text)
+               RETURNS TABLE(
+                  stato                 shop.carrelli.conferma_stato%TYPE,
+                  email_id              config.email_outbox.id%TYPE,
+                  tentativi             shop.carrelli.conferma_tentativi%TYPE,
+                  emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE)
+               LANGUAGE plpgsql
+               SECURITY INVOKER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_trovata boolean := false;
+              BEGIN
+                  -- Scopo: la riga di lavoro (un carrello per CONFERMA, una riga per AVVISO)
+                  --   di un'azienda dell'utente, bloccata, col suo stato.
+                  IF p_tipo = 'CONFERMA' THEN
+                      SELECT k.conferma_stato, k.conferma_email_id, k.conferma_tentativi, o.emittente_fiscale_id
+                        INTO stato, email_id, tentativi, emittente_fiscale_id
+                        FROM shop.carrelli k
+                        JOIN vendite.ordini o ON o.id = k.ordine_id
+                       WHERE k.id = p_id
+                         FOR UPDATE OF k;
+                      v_trovata := FOUND;
+                  ELSIF p_tipo = 'AVVISO' THEN
+                      SELECT r.avviso_stato, r.avviso_email_id, r.avviso_tentativi, x.emittente_fiscale_id
+                        INTO stato, email_id, tentativi, emittente_fiscale_id
+                        FROM shop.carrelli_righe r
+                        JOIN shop.carrelli k ON k.id = r.carrello_id
+                       CROSS JOIN LATERAL shop.fn_cliente_contesto(k.cliente_id) x
+                       WHERE r.id = p_id
+                         FOR UPDATE OF r;
+                      v_trovata := FOUND;
+                  ELSE
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_VALIDAZIONE',
+                          jsonb_build_object('campo', 'tipo', 'tipo', p_tipo),
+                          NULL::uuid,
+                          'il tipo di invio e'' CONFERMA o AVVISO');
+                  END IF;
+
+                  -- Quello che non c'e', quello che non ha una mail da mandare e quello di
+                  -- un'altra azienda rispondono uguale.
+                  IF NOT v_trovata
+                     OR stato IS NULL
+                     OR script.fn_check_user_emittente_scope(p_utente, emittente_fiscale_id) IS NOT TRUE THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', p_chi, 'E_SHOP_INVIO_NON_TROVATO',
+                          jsonb_build_object('tipo', p_tipo, 'id', p_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+
+                  RETURN NEXT;
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_blocca(text, bigint, config.user_emittenti_fiscali.auth_user_id%TYPE, text) IS
+                  'Primo passo dei verbi che scrivono l''esito di una mail del negozio: blocca la riga di lavoro e ne rende stato, bozza, tentativi e azienda. p_tipo CONFERMA: p_id e'' un carrello confermato, e l''azienda e'' quella del suo ordine. p_tipo AVVISO: p_id e'' una riga di carrello, e l''azienda e'' quella del cliente (shop.fn_cliente_contesto). Un altro tipo: E_VALIDAZIONE. La riga che non c''e'', quella che non ha una mail da mandare e quella di un''azienda fuori dal perimetro di p_utente: E_SHOP_INVIO_NON_TROVATO. Interna.';
+
+              DROP FUNCTION IF EXISTS shop.fn_invio_lavoro(integer);
+
+              CREATE FUNCTION shop.fn_invio_lavoro(
+                  p_limite integer DEFAULT 50)
+               RETURNS TABLE(
+                  tipo                  text,
+                  id                    bigint,
+                  emittente_fiscale_id  anagrafiche.emittenti_fiscali.id%TYPE,
+                  cliente_id            anagrafiche.clienti.id%TYPE,
+                  soggetto_ruolo_id     anagrafiche.clienti.soggetto_ruolo_id%TYPE,
+                  destinatario          config.email_outbox.destinatario%TYPE,
+                  email_id              config.email_outbox.id%TYPE,
+                  tentativi             shop.carrelli.conferma_tentativi%TYPE,
+                  ordine_id             vendite.ordini.id%TYPE,
+                  ordine_numero         vendite.ordini.numero%TYPE,
+                  esito                 text,
+                  articolo_codice       catalogo.articoli.codice%TYPE,
+                  articolo_descrizione  catalogo.articoli.descrizione%TYPE,
+                  quantita              shop.carrelli_righe.quantita%TYPE,
+                  uom_codice            catalogo.unita_misura.codice%TYPE,
+                  prezzo                shop.carrelli_righe.risposta_prezzo%TYPE,
+                  valido_fino           shop.carrelli_righe.risposta_valida_fino%TYPE,
+                  motivo                shop.carrelli_righe.rifiuto_motivo%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_invio_lavoro';
+                  v_utente config.user_emittenti_fiscali.auth_user_id%TYPE;
+              BEGIN
+                  -- Scopo: le mail del negozio che il processo deve ancora mandare, per le
+                  --   aziende che la sua identita' serve. Le piu' vecchie prima.
+                  v_utente := shop.fn_guard_processo_invio(c_chi);
+
+                  RETURN QUERY
+                  WITH lavoro AS (
+                      SELECT 'CONFERMA'::text AS tipo, k.id, k.cliente_id,
+                             k.conferma_email_id AS email_id, k.conferma_tentativi AS tentativi,
+                             k.confermato_at AS quando, k.ordine_id, NULL::bigint AS riga_id
+                        FROM shop.carrelli k
+                       WHERE k.conferma_stato = 'DA_FARE'
+                      UNION ALL
+                      SELECT 'AVVISO'::text, r.id, k.cliente_id,
+                             r.avviso_email_id, r.avviso_tentativi,
+                             COALESCE(r.risposta_at, r.rifiuto_at), NULL::bigint, r.id
+                        FROM shop.carrelli_righe r
+                        JOIN shop.carrelli k ON k.id = r.carrello_id
+                       WHERE r.avviso_stato = 'DA_FARE'
+                         AND k.stato = 'APERTO'
+                  )
+                  SELECT l.tipo, l.id,
+                         COALESCE(o.emittente_fiscale_id, x.emittente_fiscale_id),
+                         l.cliente_id, x.soggetto_ruolo_id,
+                         -- Fra i predefiniti di istanza, ruolo e soggetto, il primo con una
+                         -- mail (script.fn_contatto_predefinito_con_email). Non
+                         -- script.fn_get_contatto_default: li' un predefinito senza mail
+                         -- vince lo stesso, e qui nessuno vedrebbe il campo vuoto.
+                         (SELECT pe.email
+                            FROM script.fn_contatto_predefinito_con_email(
+                                     x.soggetto_id, x.soggetto_ruolo_id, x.istanza_utility_id) pe),
+                         l.email_id, l.tentativi, l.ordine_id, o.numero,
+                         CASE WHEN r.risposta_at IS NOT NULL THEN 'RISPOSTA'
+                              WHEN r.rifiuto_at  IS NOT NULL THEN 'RIFIUTO'
+                         END,
+                         a.codice, a.descrizione, r.quantita, u.codice,
+                         r.risposta_prezzo, r.risposta_valida_fino, r.rifiuto_motivo
+                    FROM lavoro l
+                   CROSS JOIN LATERAL shop.fn_cliente_contesto(l.cliente_id) x
+                    LEFT JOIN vendite.ordini o ON o.id = l.ordine_id
+                    LEFT JOIN shop.carrelli_righe r ON r.id = l.riga_id
+                    LEFT JOIN catalogo.articoli a ON a.id = r.articolo_id
+                    LEFT JOIN catalogo.unita_misura u ON u.id = r.uom_id
+                   WHERE script.fn_check_user_emittente_scope(
+                             v_utente, COALESCE(o.emittente_fiscale_id, x.emittente_fiscale_id))
+                   ORDER BY l.quando, l.tipo, l.id
+                   LIMIT GREATEST(COALESCE(p_limite, 50), 1);
+              END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_invio_lavoro(integer) IS
+                  'Il lavoro del processo invia_conferme_negozio: le mail del negozio ancora da mandare, per le aziende del perimetro della sua identita'' (script.fn_check_user_emittente_scope), le piu'' vecchie prima, al massimo p_limite. Due tipi. CONFERMA: un carrello confermato la cui conferma e'' DA_FARE; id e'' il carrello, con ordine_id e ordine_numero, e l''azienda e'' quella dell''ordine. AVVISO: la riga di un carrello aperto la cui richiesta di prezzo ha avuto una risposta o un rifiuto, col suo avviso DA_FARE; id e'' la riga, con esito (RISPOSTA, RIFIUTO), articolo, quantita'', unita'', prezzo e scadenza della risposta, motivo del rifiuto. Per tutti e due: cliente_id, soggetto_ruolo_id del cliente, destinatario (la posta del primo contatto predefinito che ne ha una, nell''ordine istanza, ruolo, soggetto, letta da script.fn_contatto_predefinito_con_email; vuoto se nessuno ce l''ha. Un contatto non predefinito non si sceglie), email_id (la bozza gia'' creata in un giro precedente, da cui ripartire) e tentativi. Non c''e'' una coda: il lavoro e'' lo stato scritto sul carrello e sulla riga. Solo il processo: ogni altro E_PERMESSO_NEGATO. SECURITY DEFINER.';
+
+              REVOKE EXECUTE ON FUNCTION shop.fn_invio_lavoro(integer) FROM PUBLIC;
+
+              DROP FUNCTION IF EXISTS shop.fn_fattura_chiedi_mail(bigint);

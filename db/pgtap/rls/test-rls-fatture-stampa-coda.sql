@@ -78,9 +78,10 @@ SELECT c.* FROM dbops.fn_pgtap_crea_cliente_ba(
 CREATE TEMP TABLE _fat AS
 WITH f AS (
     INSERT INTO vendite.fatture
-        (registro_id, emittente_soggetto_ruolo_id, billing_account_id)
+        (registro_id, emittente_soggetto_ruolo_id, billing_account_id, valuta_id)
     SELECT script.fn_pgtap_registro_fattura(m.soggetto_ruolo_id),
-           m.soggetto_ruolo_id, c.billing_account_id
+           m.soggetto_ruolo_id, c.billing_account_id,
+           vendite.fn_get_valuta_id(c.billing_account_id, m.soggetto_ruolo_id)
       FROM _mondi m, _cliente c
      WHERE m.lato = 'IO'
     RETURNING id

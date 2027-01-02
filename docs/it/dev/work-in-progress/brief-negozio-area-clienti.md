@@ -1,8 +1,8 @@
 # Brief — Il negozio dell'area clienti: il piano di sviluppo
 
-## ⏭️ Chi riparte — aggiornato al 2026-12-31
+## ⏭️ Chi riparte — aggiornato al 2027-01-01
 
-**Riparte Tid, col collaudo a video della vendita (riga 9).** Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). Il lato DB non ha richieste aperte: resta il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
+**Riparte il team BE/FE, col §19.5, col §20.6, col §21.4 e col §22.5.** Il §21 (la correzione chiesta dalla CI, `20261230-39`) e il §22 (le tre decisioni nate dalla corsa dei pgTAP, `20261230-40`) sono **applicati e committati** (2027-01-01): pgTAP verdi come applicazione, rubinetto degli accumulatori a zero contro dbdev, doc auto-generata rigenerata. Nella stessa corsa sono stati corretti sei pgTAP rimasti indietro (§21.6). `/verifica-db` su questi due giri non è stata fatta. I tredici changeSet `20261230-15` … `-27` (i tre del terzo giro di ritorno della vendita, §19, e i dieci di R-17, l'email dell'azienda, §20) sono **applicati e committati** (2026-12-31, §20.10): pgTAP verdi come applicazione, doc auto-generata rigenerata. ⚠️ Superato da questa riga ciò che più sotto dice «non applicata e non committata». `/verifica-db` è fatta sui due giri (2026-12-31, §20.9): nessun difetto nei changeSet, rinforzato il pgTAP nuovo (39 casi), un `COMMENT` di colonna e una nota del catalogo errori. R-17 è scritta e provata sullo scratch (2026-12-31), non applicata e non committata: Tid ha deciso lo stesso giorno che l'indirizzo dell'azienda è l'email del suo contatto predefinito, che la mail del negozio ha un ambito suo (`AZIENDA`) e che a negozio aperto l'email non si toglie (§20.1). Dopo l'apply il team BE/FE ha anche il §20.6. R-15 e R-16 sono scritte e provate sullo scratch (2026-12-31), non applicate e non committate. Dopo l'apply riparte il team BE/FE con il §19.5. Lo stesso giorno Tid decide le tre scelte rimaste dal giro DB 1 e due del §18.4 (§19.1). In parallelo resta a Tid il collaudo a video della vendita (riga 9). Il giro BE/FE 1 è scritto per intero (2026-12-31, §18): i sei punti del §15.4 e i sette del §17.5, provati sul database vero e negli spec, e rivisti (`/verifica`, §18.6). Non è committato e non è stato guardato a video. Il negozio dell'operatore è una voce sua del menu, «Negozio» (vetrina, categorie, richieste di prezzo), sotto l'area `shop`; il cliente vede le immagini, scarica il PDF dell'ordine, restringe gli ordini a un periodo e sceglie la consegna abituale dal profilo. A Tid, oltre al collaudo, cinque scelte fatte scrivendo da confermare (§18.4) e una nata dalla revisione (§18.6). ⚠️ Superato lo stesso giorno: il lato DB ha due richieste aperte, R-15 e R-16 (§9, §19). Resta anche il giro DB 2, che aspetta un file del gestionale. La storia dei giri precedenti: il secondo giro di ritorno del DB (R-10 … R-14, changeSet `20261230-08` … `-14`) è applicato e committato (2026-12-31, §17.9); R-10 corregge la conferma del carrello che andava in 500, e la riprova a video con l'articolo in AGGIUNTA è di Tid, nel collaudo della riga 9. La mail della fattura chiesta dal cliente è passata alle fatture dell'area clienti (Q-23). Il primo giro di ritorno del DB (R-3 … R-9, §15) è applicato: pgTAP verdi e doc rigenerata (2026-12-30). Il lato **cliente** è scritto dal 2026-12-30 (§14): dodici rotte e gli
 schermi, dalla scelta della fornitura all'ordine confermato, col processo delle mail (§14.4), la
 pagina delle richieste di prezzo (§14.5), le immagini e i testi dell'articolo (§14.7), i pulsanti su ordine e bolla (§14.8), l'interruttore del negozio (§14.9) e il censimento del §3.6 (§14.10).
 
@@ -37,15 +37,29 @@ corretto il contratto, il freno sulla bolla, il processo della conferma e l'ordi
 | 8-ter | ✅ Tid e sessione DB | `/verifica-db`, l'apply, i pgTAP verdi, la doc rigenerata, il commit (2026-12-30) | §15.3, §15.5 | — |
 | 8-quater | ✅ sessione DB | Il secondo giro di ritorno della vendita: R-10 … R-14, nate dalle prove di Tid, verificate (§16), scritte e provate sullo scratch (2026-12-30) | §9, §16, §17 | — |
 | 8-quinquies | Tid e sessione DB | ✅ Il secondo giro di ritorno del DB (R-10 … R-14): `/verifica-db` (§17.7), le sue tre decisioni (§17.8), l'apply dei sette changeSet (2026-12-30), i pgTAP verdi come applicazione, la doc rigenerata e il commit (2026-12-31, §17.9) | §17 | — |
+| 8-sexies | ✅ sessione DB | Il terzo giro di ritorno della vendita: R-15 (il canale dell'ordine al cliente) e R-16 («Metti in vendita» propone la sola merce), scritte e provate sullo scratch (2026-12-31) | §9, §19 | — |
+| 8-septies | ✅ Tid e sessione DB | `/verifica-db` (§20.9), l'apply di `20261230-15` … `-17` con il seed di `tipi_entita.csv`, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-31, §20.10) | §19.4, §19.7 | — |
+| 8-octies | ✅ team BE/FE | Il canale sugli ordini del cliente e il picker di «Metti in vendita»: scritti e provati (2026-12-31), committati (`7b9bd6436`, 2027-01-01) | §19.5, §21 | — |
+| 8-nonies | ✅ sessione DB | R-17, l'email dell'azienda: il negozio non si apre senza, a negozio aperto non si toglie, la mail del negozio è d'azienda e dice a chi rispondere. Scritta e provata sullo scratch (2026-12-31) | §9, §20 | — |
+| 8-decies | ✅ Tid e sessione DB | `/verifica-db` (§20.9), l'apply di `20261230-18` … `-27` (insieme alla riga 8-septies) coi due CSV degli errori, i pgTAP verdi come applicazione, la doc rigenerata, il commit (2026-12-31, §20.10) | §20.5, §20.8 | — |
+| 8-undecies | team BE/FE | L'ambito `AZIENDA` nel processo delle mail, il «rispondi a» nella spedizione, i tre codici nuovi | §20.6 | 8-decies |
+| 8-duodecies | ✅ sessione DB | La correzione chiesta dalla CI: in `config.fn_email_bozza_crea` l'azienda che manca resta `E_VALIDAZIONE`, quella che non esiste ha il suo codice `E_EMAIL_AZIENDA_INESISTENTE`. Scritta e provata sullo scratch (2027-01-01) | §21 | — |
+| 8-terdecies | ✅ Tid e sessione DB | L'apply di `20261230-39` coi due CSV, il pgTAP come applicazione, la doc rigenerata, il commit con la ragione della baseline (2027-01-01). `/verifica-db` non fatta | §21.5 | — |
+| 8-terdecies-bis | ✅ Tid | Le tre decisioni nate dalla corsa dei pgTAP: l'entità del carrello, il rubinetto su `E_FATTURA_NON_TROVATA`, il legame della richiesta di mail (2027-01-01) | §21.7 | — |
+| 8-terdecies-ter | ✅ sessione DB | Le tre decisioni scritte e provate sullo scratch (2027-01-01) | §22 | — |
+| 8-terdecies-quater | ✅ Tid e sessione DB | L'apply di `20261230-40` con `tipi_entita.csv` e `tipi_legami_fattura.csv`, i tre pgTAP come applicazione, il rubinetto contro dbdev, la doc rigenerata, il commit (2027-01-01). `/verifica-db` non fatta | §22.6 | — |
+| 8-terdecies-quinquies | team BE/FE | La chiave i18n dell'entità del carrello | §22.5 | 8-terdecies-quater |
+| 8-quaterdecies | team BE/FE | Il quarto codice nella tassonomia degli errori | §21.4 | 8-terdecies |
+| 8-undecies | ✅ team BE/FE | L'ambito `AZIENDA` nel processo delle mail, il «rispondi a» nella spedizione, i tre codici nuovi: scritti e provati (2026-12-31), committati (`7b9bd6436`, 2027-01-01) | §20.6, §21 | — |
 | 8-bis | sessione DB | Il giro di ritorno dell'import: le richieste nate nella riga 7, insieme | §9 | 7 |
-| 9 | Tid | Il collaudo a video della vendita, su telefono vero. Dentro: le pagine nuove del §18, mai guardate a video | §8, §18.5 | — |
+| 9 | Tid | Il collaudo a video della vendita, su telefono vero. Dentro: le pagine nuove del §18 e ciò che il §21.5 elenca, mai guardati a video | §8, §18.5, §21.5 | — |
 | 9-bis | Tid | Il collaudo a video dell'import e dell'esportazione | §8 | 8-bis |
 | 10 | chi chiude | Guide, archiviazione di questo brief, dell'analisi e del brief dell'interfaccia | §8 | 9, 9-bis |
 
-**Decisioni aperte di Tid:** tre scelte da confermare (unità non base, P-30, P-36), le cinque del giro BE/FE del 2026-12-31 (§18.4). Quella della sua revisione è decisa il 2026-12-31 (§18.6). Le tre nate dalla revisione del secondo giro di ritorno (§17.7) sono decise il 2026-12-30 (§17.8). Q-20 … Q-23 sono decise il 2026-12-30 (§16.2). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine.
-**Da committare:** il giro BE/FE del 2026-12-31 (§18): backend, frontend, doc. Il secondo giro di ritorno del DB è committato il 2026-12-31 (§17.9).
+**Decisioni aperte di Tid:** i punti 1, 2 e 3 del §18.4 e le scelte 1 e 3 del §21.4, da confermare (la 2 è decisa il 2027-01-01). Le sei scelte P-49 … P-54 fatte scrivendo R-17 (§20.3) sono confermate il 2026-12-31. ⚠️ Superato il 2026-12-31: «il via a R-17» è dato, e R-17 è scritta (§20). Decise il 2026-12-31: P-30 col blocco (§19.1), P-38, P-40 e P-41 (§19.3). Decise il 2026-12-31 (§19.1): l'unità non base, P-30 nelle linee, P-36, e i punti 4 e 5 del §18.4. Quella della sua revisione è decisa il 2026-12-31 (§18.6). Le tre nate dalla revisione del secondo giro di ritorno (§17.7) sono decise il 2026-12-30 (§17.8). Q-20 … Q-23 sono decise il 2026-12-30 (§16.2). P-23 è decisa il 2026-12-30: un'area «Negozio» a sé (§14.6). Per il giro DB 2 manca un file vero del gestionale di origine.
+**Da committare:** solo questo brief, con la nota del commit. ⚠️ Superato ciò che segue: il giro BE/FE del §21 è committato (`7b9bd6436`, 2027-01-01, senza push), e i due giri DB sono committati (§20.10). Prima: il terzo giro di ritorno del DB (§19): tre changeSet, `tipi_entita.csv`, tre pgTAP, guide e pagine `manual/`, questo brief; e R-17 (§20): dieci changeSet, `codici_errore.csv` e `messaggi_errore.csv`, un pgTAP nuovo, quattro guide, quattordici pagine `manual/`. ⚠️ Riga superata: il giro BE/FE del §18 è committato e pushato (`f867899c8`, `3b75fd574`). Prima: il giro BE/FE del 2026-12-31 (§18): backend, frontend, doc. Il secondo giro di ritorno del DB è committato il 2026-12-31 (§17.9).
 
-> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-31 (giro BE/FE, §18, con la sua revisione al §18.6)
+> **Aperto il** 2026-12-27 · **Ultima revisione:** 2026-12-31 (il giro BE/FE del §19.5 e del §20.6, §21; prima, lo stesso giorno, R-17, l'email dell'azienda, §20; prima, lo stesso giorno, il terzo giro di ritorno del DB, §19; prima, lo stesso giorno, il giro BE/FE del §18 con la sua revisione al §18.6)
 > **Chi scrive:** sessione DB (`dev/db-tid`), su richiesta di Tid. **A chi:** la sessione DB e il team BE/FE.
 >
 > **I tre documenti del negozio, e che cosa tiene ciascuno:**
@@ -762,7 +776,9 @@ dell'import alla riga 8-bis. R-1 e R-2 sono nate prima del giro DB 1, ed entrano
 | R-12 | **La colonna «Canale» nella vista standard della lista ordini** (Tid, 2026-12-30): si vede a colpo d'occhio quali ordini ha scritto il cliente. La colonna c'è (`ui.lista_colonna` 116, `canale_origine`, lista 7 `vendite.ordini`), ma il preset di sistema 7 non la porta: serve la sua riga in `ui.lista_preset_colonna`, visibile, subito dopo «Stato» (112, ordine 90). Dal CSV di `80_data`, non con un `UPDATE`. Il filtro per canale e il segno nel dettaglio sono già fatti lato BE/FE | Lista ordini, 2026-12-30 | scritta (2026-12-30, §17): `ui/lista_preset_colonna.csv`, da applicare |
 | R-13 | **«I miei ordini» per periodo** (Tid, 2026-12-30). `shop.fn_ordini` prende due date facoltative, dal e al (estremi compresi, sulla `data` dell'ordine), e `totale_righe` conta i soli ordini del periodo. Senza date rende quello che rende oggi. ⛔ Il backend non può filtrare da sé: la funzione pagina (al più 200 righe) e conta prima di lui, quindi pagine e totale sarebbero sbagliati. ⚠️ La firma cambia: la vecchia si toglie, o la chiamata con due argomenti diventa ambigua. Lato FE si riusano `FiltriLista` e `FiltroPeriodo`, gli stessi dell'operatore: su schermo largo le due date in riga, sotto i 1024 px l'icona dei filtri che le apre dal basso | Elenco degli ordini, 2026-12-30 | scritta (2026-12-30, §17): `20261230-11`, da applicare |
 | R-14 | **Il PDF di un ordine e di una fattura, per il cliente** (Tid, 2026-12-30: rivede D-N14). Verificato lo stesso giorno: `documenti.documenti_generati` e `documenti_generati_file` hanno la sola policy dell'operatore, quindi una sessione `CLIENTE` non legge nessun PDF. Serve una lettura che, per un ordine o una fattura **del cliente**, renda la chiave del file, il nome, il tipo e l'impronta dell'ultimo PDF valido; «non trovato» per quello di un altro, come le altre letture. ⛔ Non deve produrre la stampa: se il PDF non c'è ancora (l'ordine del negozio lo riceve dal processo delle mail) lo dice, e il pulsante resta spento col motivo. Mai una bozza. Per la fattura serve anche l'invio per mail chiesto dal cliente (D-F5 dell'[analisi](analisi-modello-area-clienti.md) §11.1), al solo contatto dell'anagrafica: chi prepara la bozza della mail lo decide il team DB, come per la conferma (§3.5) | Ordini e fatture, 2026-12-30 | scritta (2026-12-30, §17): `20261230-12`, `-13`, da applicare. La mail della fattura è passata a R-F4 dell'[analisi](analisi-modello-area-clienti.md) §11.1 (Q-23) |
-| R-15 | **Il cliente legge chi ha scritto l'ordine** (Tid, 2026-12-31). In «I miei ordini» il cliente vede tutti gli ordini dei suoi clienti, quelli confermati da lui nel negozio e quelli scritti da un operatore, e oggi non li distingue. `shop.fn_ordini` (riga) e `shop.fn_ordine` (testata) rendono anche `canale_origine` dell'ordine, il valore dell'ENUM `config.canale_origine` com'è (`SHOP`, `ADMIN`, `PORTALE`): l'etichetta la mette il frontend. **Deciso da Tid il 2026-12-31:** il segno va sui soli ordini che non vengono dal negozio («Inserito da» col nome del gestore), sulla card di «I miei ordini» e in testa al dettaglio; l'ordine confermato dal cliente è la norma e non porta niente. R-12 ha chiuso la stessa cosa per l'operatore, sulla lista ordini; questa è la metà del cliente. Il BE/FE aspetta: nessun ripiego (il canale non si deduce dalla sorgente né dal numero) | Lista ordini dell'area clienti, 2026-12-31 | aperta |
+| R-15 | **Il cliente legge chi ha scritto l'ordine** (Tid, 2026-12-31). In «I miei ordini» il cliente vede tutti gli ordini dei suoi clienti, quelli confermati da lui nel negozio e quelli scritti da un operatore, e oggi non li distingue. `shop.fn_ordini` (riga) e `shop.fn_ordine` (testata) rendono anche `canale_origine` dell'ordine, il valore dell'ENUM `config.canale_origine` com'è (`SHOP`, `ADMIN`, `PORTALE`): l'etichetta la mette il frontend. **Deciso da Tid il 2026-12-31:** il segno va sui soli ordini che non vengono dal negozio («Inserito da» col nome del gestore), sulla card di «I miei ordini» e in testa al dettaglio; l'ordine confermato dal cliente è la norma e non porta niente. R-12 ha chiuso la stessa cosa per l'operatore, sulla lista ordini; questa è la metà del cliente. Il BE/FE aspetta: nessun ripiego (il canale non si deduce dalla sorgente né dal numero) | Lista ordini dell'area clienti, 2026-12-31 | scritta (2026-12-31, §19): `20261230-15`, da applicare |
+| R-16 | **«Metti in vendita» propone la sola merce** (Tid, 2026-12-31, sul punto 5 del §18.4). Il picker della vetrina passa dal picker di riga che c'è già, `catalogo.fn_articoli_ammessi`, con un documento nuovo per la riga della vetrina: il motivo lo dà la check dei guard, e `shop.fn_vendibile_scrivi` legge la stessa check, così picker e verbo non possono dissentire. Come per ogni riga di documento, l'articolo escluso resta in elenco, spento e col suo motivo, dopo gli ammessi | Vetrina dell'operatore, 2026-12-31 | scritta (2026-12-31, §19): `20261230-16`, `-17`, e `config/tipi_entita.csv`, da applicare |
+| R-17 | **La mail del negozio esce dal mittente dell'azienda, e senza quel mittente il negozio non si apre** (Tid, 2026-12-31: rivede P-30 e F-10). (1) L'interruttore `aperta_negozio` dell'utility si accende solo se l'azienda ha la sua mail configurata; altrimenti un rifiuto col motivo scritto, che dice che cosa configurare. Da decidere scrivendo: che cosa succede a un negozio aperto a cui la configurazione viene tolta dopo. (2) La bozza del processo delle mail nasce d'azienda e non dell'utente tecnico: l'operatore la vede nella scheda «Email» dell'ordine. Questo è un argomento che cambia nel backend (la costante di F-10), non nel database. Prima di scrivere si legge com'è fatto il mittente d'azienda nei verbi della bozza (guida Gestione mail). ⚠️ **Superato in un punto il 2026-12-31:** un «mittente d'azienda» nei verbi della bozza non esisteva. Tid ha deciso che l'indirizzo è l'email del contatto predefinito dell'azienda, e che la casella da cui la mail parte resta quella di sempre (§20.1) | Decisione di Tid, 2026-12-31 | ✅ scritta e provata sullo scratch il 2026-12-31 (§20); non applicata |
 
 ## 10. La revisione dello schema `shop` com'è oggi — 2026-12-28
 
@@ -1019,6 +1035,8 @@ listino **nell'unità chiesta**. Il percorso dell'operatore chiede il prezzo con
 com'è: tre scatole da cinquanta a 10 la scatola farebbero 150 × 10. Con l'unità base, che è il caso comune, non si
 vede. Il negozio non eredita il difetto (P-17); se la regola giusta è un'altra, P-17 si riallinea con un changeSet.
 
+✅ **Deciso da Tid il 2026-12-31:** il prezzo di una riga è quello dell'unità in cui la riga è scritta, e l'importo è la quantità in quella unità per quel prezzo: tre scatole a 10 la scatola fanno 30. È un giro a parte sui documenti di vendita, non del negozio, e parte da un caso costruito in un pgTAP: il difetto qui sopra è letto dal codice, non ancora provato. Quando la regola è a posto sull'ordine, P-17 si riallinea e la riga nata dal carrello porta il prezzo della sua unità.
+
 ### 13.3 I verbi dell'operatore e il freno sulla bolla — 2026-12-29
 
 | ChangeSet | Che cosa porta |
@@ -1111,13 +1129,13 @@ dall'utente tecnico, che chiede un documento generato dal backend.
 
 | # | Scelta | Perché |
 | --- | --- | --- |
-| P-30 | La mail del processo nasce con ambito `OPERATORE`, dell'utente tecnico, e non «d'azienda» come dice Q-14 | i verbi della bozza conoscono due ambiti, e quello d'azienda chiede un mittente configurato che non tutte le aziende hanno. ⚠️ **Da confermare con Tid**: se la mail deve uscire dal mittente dell'azienda cambia l'argomento che il backend passa, non il database. ⚠️ Con questo ambito la mail non si vede nella scheda «Email» dell'ordine, se non a chi ha `consulta_email_tutte` (§14.10) |
+| P-30 | ⚠️ **Rivista da Tid il 2026-12-31 (§19.1): la mail esce da un mittente dell'azienda.** La mail del processo nasce con ambito `OPERATORE`, dell'utente tecnico, e non «d'azienda» come dice Q-14 | i verbi della bozza conoscono due ambiti, e quello d'azienda chiede un mittente configurato che non tutte le aziende hanno. ⚠️ **Da confermare con Tid**: se la mail deve uscire dal mittente dell'azienda cambia l'argomento che il backend passa, non il database. ⚠️ Con questo ambito la mail non si vede nella scheda «Email» dell'ordine, se non a chi ha `consulta_email_tutte` (§14.10) |
 | P-31 | I verbi della bozza aperti al processo sono **quattro**, non tre: c'è anche `fn_email_bozza_allega_documento` | `fn_email_bozza_da_documento` lo chiama per allegare la stampa, e la porta è la stessa |
 | P-32 | Due bersagli del processo sono a debito dichiarato: la riga di carrello (non porta l'azienda e non ha ancora un ordine) | il percorso all'azienda passa dal cliente, e il registro dei bersagli non ha quella forma |
 | P-33 | Il codice del processo è `invia_conferme_negozio`, ed è il nome che avrà il command del backend | un nome solo fra catalogo, sveglia e command |
 | P-34 | L'avviso di una risposta al prezzo parte solo per le righe di un carrello ancora aperto | a carrello confermato il cliente ha già l'ordine |
 | P-35 | I verbi dei testi sono `SECURITY INVOKER`; quelli delle immagini `SECURITY DEFINER` | l'applicazione scrive già `vendite.articoli_descrizioni_aggiuntive`, e ha `catalogo.articoli_immagini` in sola lettura |
-| P-36 | «Conferma la vendita» è ammessa anche se il cliente non è sospeso | la conferma è un fatto dell'ordine, e un cliente può diventare sospeso dopo. Tid (2026-12-30): si spegne sull'ordine annullato e sulla bolla non più in bozza (R-8). ⚠️ Resta da confermare che il DB l'ammetta col cliente attivo; a video lì il pulsante non c'è (F-17) |
+| P-36 | ✅ **Confermata da Tid il 2026-12-31: il DB resta com'è.** «Conferma la vendita» è ammessa anche se il cliente non è sospeso | la conferma è un fatto dell'ordine, e un cliente può diventare sospeso dopo. Tid (2026-12-30): si spegne sull'ordine annullato e sulla bolla non più in bozza (R-8). ⚠️ Resta da confermare che il DB l'ammetta col cliente attivo; a video lì il pulsante non c'è (F-17) |
 | P-37 | I motivi delle azioni stanno in viste dedicate, una riga per oggetto, e non nelle viste delle liste degli ordini e delle bolle | quelle liste sono del backend di oggi: la sessione DB non le riscrive, e il registro `config.azioni_riga` chiede una superficie che dipende dalla check |
 | P-38 | Le tre liste dichiarano il perimetro per azienda e **non** il bollino «multi-emittente» | il bollino si accende a lista collaudata a video ([configurazione-liste](../../guide/configurazione-liste.md) §11.6). Le righe comuni a tutte le aziende hanno l'azienda vuota e la colonna `generale` |
 | P-39 | La lista delle richieste mostra le sole righe dei carrelli **aperti**, e non filtra per stato: una riga tornata `PRONTA` resta visibile finché il cliente non conferma o non la toglie | l'operatore vede perché una richiesta non è più da decidere; lo storico delle risposte è sull'ordine |
@@ -1788,9 +1806,9 @@ Due pagine sulle liste 131 e 132, contratto in [api_negozio_operatore](../../bac
 1. Il dominio «Negozio» nel menu, con gli indirizzi `/negozio/…` e `/api/v1/negozio/…` (§18.1).
 2. «Fai ripartire la conferma per mail» si vede a chi scrive il negozio, anche se legge soltanto gli ordini (§18.1).
 3. L'estrazione di `SceltaConsegna` (regola del 2, dichiarata in chat prima di scriverla, senza un ok).
-4. La rotta del PDF della fattura c'è, ma nessuno schermo la usa: le fatture del cliente sono un lavoro a parte.
+4. La rotta del PDF della fattura c'è, ma nessuno schermo la usa: le fatture del cliente sono un lavoro a parte. ✅ Tid, 2026-12-31: resta.
 5. Il picker di «Metti in vendita» propone ogni articolo attivo, e il rifiuto per ciò che non è merce arriva al
-   salvataggio (`E_SHOP_ARTICOLO_NON_MERCE`, sul campo). Per proporre la sola merce serve una richiesta al DB.
+   salvataggio (`E_SHOP_ARTICOLO_NON_MERCE`, sul campo). Per proporre la sola merce serve una richiesta al DB. ✅ Tid, 2026-12-31: la sola merce. È R-16 (§9, §19).
 
 ### 18.5 Le prove, e che cosa manca
 
@@ -1838,5 +1856,547 @@ vetrina, rosso col codice di prima. Allineate la guida (§ categorie) e `api_neg
 dei building block, `npm run guards`, eslint e gli spec di `negozio/`, `portale/negozio/` e `useVenditaAzioni`: verdi. Resta
 ciò che il §18.5 dice: niente è stato guardato a video.
 
+## 19. Il terzo giro di ritorno della vendita (DB) — 2026-12-31
+
+### 19.1 Le decisioni di Tid — 2026-12-31
+
+| Su che cosa | Decisione |
+| --- | --- |
+| Il prezzo di riga in un'unità diversa dalla base (§13.2) | Il prezzo è dell'unità della riga, l'importo è quantità in quella unità per prezzo. Giro a parte sulle vendite, dopo un caso costruito |
+| P-30, da dove parte la mail del negozio | Da **una mail configurata apposta per l'azienda**, e la configurazione si segnala **quando si apre il negozio**. Rivede P-30 e F-10: la mail non nasce più dell'utente tecnico, e l'operatore la vede nella scheda «Email» dell'ordine. ✅ Tid, 2026-12-31: **blocco**. Senza quella mail il negozio non si apre, e il motivo è scritto. Non è in questo giro: è R-17 (§9), che aspetta il via. ⚠️ Superato lo stesso giorno: R-17 è scritta, e «una mail configurata apposta» è l'email del contatto predefinito dell'azienda (§20.1) |
+| P-36 | Confermata: il DB ammette «conferma la vendita» anche col cliente attivo |
+| §18.4, punto 4 | La rotta del PDF della fattura resta, anche senza uno schermo che la usa |
+| §18.4, punto 5 | «Metti in vendita» propone la sola merce: R-16, insieme a R-15 |
+
+Le fatture dell'area clienti non hanno un brief: stanno in [analisi-modello-area-clienti](analisi-modello-area-clienti.md)
+§11.1, col disegno approvato e tre richieste al DB (R-F2, R-F3, R-F4). Al via diventano un brief loro.
+
+### 19.2 Che cosa è scritto
+
+| ChangeSet | Che cosa porta |
+| --- | --- |
+| `20_code/shop/20261230-15` | **R-15.** `shop.fn_ordini` rende `canale_origine`, prima di `totale_righe`; `shop.fn_ordine_componi` lo mette nella testata, quindi esce anche da `shop.fn_ordine` e dalla risposta di `shop.fn_carrello_conferma`. Il valore è quello dell'ENUM `config.canale_origine`, com'è. Di `fn_ordini` cambia il tipo di ritorno: `DROP` e `CREATE`, con gli stessi argomenti |
+| `20_code/script/20261230-16` | **R-16.** La riga della vetrina è un documento della check degli articoli di riga, `ARTICOLO_VENDIBILE`: `script.fn_articolo_riga_contesto` lo conosce, `script.fn_check_articolo_riga_su_contesto` ha il suo ramo, con un motivo: la natura non è merce (`E_SHOP_ARTICOLO_NON_MERCE`, reason `NATURA_NON_MERCE`, chiave `shop.vetrina.articolo_reason.natura_non_merce`). Il picker `catalogo.fn_articoli_ammessi` non cambia corpo: lo legge da sé. Riscritti i `COMMENT` che elencano documenti e regole |
+| `20_code/shop/20261230-17` | **R-16.** `shop.fn_vendibile_scrivi` non tiene più la regola nel corpo: la chiede a `script.fn_check_articolo_riga` e ne solleva il primo motivo |
+| `80_data/sql/config/tipi_entita.csv` | la riga `ARTICOLO_VENDIBILE` (tabella `shop.articoli_vendibili`, chiave `id`, non sorgente), sul precedente di `PROMO_ARTICOLO` |
+
+pgTAP, tre file che c'erano già: `shop/test-negozio-carrello-e-conferma-v1` (casi 40 e 41, piano 41: il canale `SHOP` e
+`ADMIN` in elenco, dettaglio e risposta della conferma), `shop/test-negozio-pdf-e-periodo-v1` (caso 26, piano 26: il canale
+degli ordini scritti da un operatore), `shop/test-negozio-letture-e-prezzo-v1` (casi 36 … 39, piano 39: il picker, picker e
+verbo che non dissentono, il motivo, la riga che c'era già).
+
+### 19.3 Le scelte fatte scrivendo
+
+| # | Scelta | Perché |
+| --- | --- | --- |
+| P-37 | R-15 legge il canale da `vendite.ordini` dentro `shop.fn_ordini`, per chiave; `shop.fn_ordini_del_cliente` non cambia | è una delle funzioni riservate (né dell'applicazione né di `PUBLIC`): cambiarle il tipo di ritorno vuol dire toglierla e ricrearla, e su un database vivo la chiusura tornerebbe solo al `ci_apply` successivo. Il perimetro resta suo |
+| P-38 | ✅ **Confermata da Tid il 2026-12-31.** Nel picker di «Metti in vendita» l'articolo che non è merce **resta in elenco**, spento e col motivo, dopo gli ammessi; non sparisce | è la regola del picker di ogni riga di documento (`catalogo.fn_articoli_ammessi`): chi cerca un codice preciso sa perché non lo può scegliere. «La sola merce» resta vera per ciò che si può scegliere |
+| P-39 | Il documento nuovo si chiama `ARTICOLO_VENDIBILE` e sta in `config.tipi_entita` | il vocabolario dice che cosa è l'entità, e la riga è quella di `shop.articoli_vendibili`. Il precedente è `PROMO_ARTICOLO` |
+| P-40 | ✅ **Confermata da Tid il 2026-12-31: una regola in più.** Un articolo **ritirato** non entra in vetrina con una riga **nuova** (`E_ARTICOLO_OBSOLETO`); la riga che c'era già si salva ancora | passando dalla check comune il verbo prende il suo primo motivo, che vale per ogni documento su una scelta nuova. Senza, il picker lo mostrerebbe escluso e il verbo lo accetterebbe. Il cliente l'articolo ritirato non lo vedeva già |
+| P-41 | ✅ **Tid, 2026-12-31: resta com'è.** Il solo componente e il kit senza distinta si possono ancora segnare in vendita, e il cliente non li vede (`shop.fn_articoli_in_vista`) | prima del giro il verbo rifiutava solo ciò che non è merce, e Tid ha chiesto la sola merce. Allargare la regola a «ciò che un ordine può portare» fa coincidere ciò che si mette in vendita con ciò che il cliente vede, ma un kit a cui la distinta arriva dopo andrebbe messo in vendita dopo |
+| P-42 | L'articolo-onere resta fuori dalla vetrina, anche se ordine e bolla lo ammettono | era già così: la sua natura non è mai merce. Sull'ordine lo scrive un operatore |
+
+**Garanzie ritirate:** nessuna. Il verbo rifiuta un caso in più (P-40) e nessuno in meno.
+
+### 19.4 Le prove, e che cosa resta
+
+Sullo scratch (`scripts/prova_changeset.py`, da proprietario), coi tre changeSet in testa e il seed di `tipi_entita.csv`
+simulato:
+
+- l'estratto per intero;
+- `test-negozio-letture-e-prezzo-v1` 39 su 39 e `test-negozio-pdf-e-periodo-v1` 26 su 26;
+- senza rossi nuovi: `shop/test-negozio-postura-v1` (40), `-area-propria-v1`, `-immagine-passo-importo-v1`,
+  `catalogo/test-articoli-ammessi-picker-v1` (26), `vendite/test-articolo-ritirato-v1`,
+  `script/test-ammissione-articoli-onere-righe-v1`, `config/test-costanti-catalogo-citate-dal-codice-v1`,
+  `config/test-grammatica-catalogo-sorgenti-entita-v1`, `config/test-grammatica-note-target-tipo-v1`,
+  `script/test-vw-giornale-entita`, `script/test-giornale-registri-catalogo-v1`;
+- andata e ritorno: dopo i tre blocchi di rollback le sette funzioni toccate tornano identiche a prima (corpo, firma,
+  tipo di ritorno, `COMMENT`, privilegi). Nessuna firma nuova accanto alle vecchie;
+- i guardrail delle forme e dei `COMMENT` sui tre changeSet: verdi.
+
+⚠️ **Non provato qui:**
+
+- i casi 40 e 41 di `test-negozio-carrello-e-conferma-v1` (il canale `SHOP`): da proprietario il test si ferma alla conferma
+  del carrello, con e senza l'estratto, come nei giri precedenti (§17.4). Li prova il runner dopo l'apply;
+- `test-negozio-liste-operatore-v1` e `test-negozio-richieste-prezzo-v1` si interrompono da proprietario allo stesso punto
+  con e senza l'estratto: l'esito è quello del runner;
+- il caricatore del CSV (`loadUpdateData`): il seed è simulato.
+
+`pre-commit` sui file del giro: rosso il solo controllo delle chiavi i18n, per `config.tipi_entita.articolo_vendibile`
+(punto 3 del §19.5). Dopo la doc rigenerata si aggiunge `shop.vetrina.articolo_reason.natura_non_merce`.
+
+### 19.5 Richiesta al team BE/FE
+
+1. **R-15, l'elenco.** `shop.fn_ordini` rende in più `canale_origine` (`SHOP`, `ADMIN`, `PORTALE`). In
+   `apps/portale/db/negozio_repository.py` va aggiunta a `_SQL_ORDINI`, che nomina le colonne, e portata fino alla card di
+   «I miei ordini».
+2. **R-15, il dettaglio.** `shop.fn_ordine` e la risposta di `shop.fn_carrello_conferma` hanno la chiave `canale_origine`
+   nella testata. Il segno «Inserito da» va sui soli ordini con un canale diverso da `SHOP` (decisione di Tid, R-15).
+3. **R-16, il picker.** In `frontend/src/negozio/components/VendibileDrawer.vue` l'`ArticoloLookup` prende
+   `documento="ARTICOLO_VENDIBILE"`, senza `documentoId`: gli articoli li giudica il DB, e gli esclusi arrivano col motivo.
+   Chiavi nuove nei due locales: `config.tipi_entita.articolo_vendibile` e `shop.vetrina.articolo_reason.natura_non_merce`.
+   Da rivedere il testo di `shop.vetrina.hint_articolo`, se dice ancora che il rifiuto arriva al salvataggio.
+4. **R-16, il verbo.** `shop.fn_vendibile_scrivi` può sollevare anche `E_ARTICOLO_OBSOLETO`, sul campo `articolo_id`, quando
+   la riga è nuova e l'articolo è ritirato. Il codice ha già policy e ripiego. `E_SHOP_ARTICOLO_NON_MERCE` resta com'era.
+5. **Da censire:** chi elenca a mano i documenti del picker o i codici di `config.tipi_entita` (la descrizione del parametro
+   `documento` in `apps/catalogo/api/views.py`, `frontend/src/core/constants.js`, `frontend/src/core/bersagli.js`), e chi
+   nel backend pretende un `documento_id` per ogni `documento`.
+
+Doc del backend da aggiornare: `docs/it/backend/portale/manual/api_negozio.md` (il canale),
+`docs/it/backend/shop/manual/api_negozio_operatore.md` (il picker, il codice in più).
+
+### 19.6 Guide verificate — 2026-12-31
+
+`scripts/guide_coinvolte.py` sugli oggetti del giro: `negozio-area-clienti` **guida indietro** (§3: che cosa si può mettere in
+vendita e come lo propone l'elenco; §6.4: il canale), aggiornata; `uso-di-obsoleto` **guida indietro** (mettere in vendita è
+una scelta nuova), aggiornata; `sorgente-polimorfa` e la nota `catalogo/_note-partizioni` **coerenti** (una voce in più nel
+vocabolario, non sorgente). `script.fn_articolo_riga_contesto` non è citata da nessuna guida: è un dettaglio interno della
+check, descritto nella sua pagina `manual/`. Pagine `manual/` aggiornate: `catalogo/fn_articoli_ammessi`,
+`script/fn_check_articolo_riga`, `script/fn_check_articolo_riga_su_contesto`, `script/fn_articolo_riga_contesto`,
+`shop/fn_vendibile_scrivi`.
+
+### 19.7 Il piano da spuntare
+
+- [x] R-15 e R-16 scritte e provate sullo scratch (2026-12-31)
+- [x] `/verifica-db` (2026-12-31, §20.9: nessuna correzione sui tre changeSet)
+- [x] L'apply di `20261230-15` … `-17`, col seed di `tipi_entita.csv` (Tid, 2026-12-31)
+- [x] I pgTAP come applicazione: i tre file del §19.2, coi casi 40 e 41 della conferma (Tid, 2026-12-31)
+- [x] La doc auto-generata rigenerata (2026-12-31)
+- [x] Il commit (2026-12-31)
+
+## 20. R-17: l'email dell'azienda e la mail del negozio (DB) — 2026-12-31
+
+### 20.1 Le decisioni di Tid — 2026-12-31
+
+Leggendo i verbi della bozza, come R-17 chiedeva, è emerso che un «mittente d'azienda» non esisteva: la posta ha caselle
+di reparto e una di sistema, e nessuna configurazione per azienda. Tid ha deciso:
+
+| Su che cosa | Decisione |
+| --- | --- |
+| Che cos'è «la mail dell'azienda» | **L'email del contatto predefinito dell'azienda** (`anagrafiche.contatti`): quello del suo ruolo di emittente e, se non ne ha una, quello del suo soggetto. Nessuna casella SMTP nuova: la mail parte dalla casella di sempre, e porta quell'indirizzo come **«rispondi a»** |
+| Chi vede la mail del negozio | Un ambito nuovo, **`AZIENDA`**: la vede ogni operatore che lavora dentro quell'azienda. Le persone continuano a scrivere solo `REPARTO` e `OPERATORE` |
+| L'email tolta a negozio aperto | **Non si può togliere**: prima si chiude il negozio. È il punto che R-17 lasciava «da decidere scrivendo» |
+
+### 20.2 Che cosa è scritto
+
+| ChangeSet | Che cosa porta |
+| --- | --- |
+| `00_schema/config/20261230-18` | `rispondi_a` su `config.email_outbox` e `config.email_log`; l'ambito `AZIENDA` nei due CHECK dell'ambito; due CHECK per tabella: `rispondi_a` mai vuoto, e presente **se e solo se** l'ambito è `AZIENDA` |
+| `20_code/script/20261230-19` | `script.fn_contatto_predefinito_con_email`: fra i predefiniti di istanza, ruolo e soggetto, il primo che ha un'email. La regola stava dentro `shop.fn_invio_lavoro` (R-9) |
+| `20_code/shop/20261230-20` | `shop.fn_invio_lavoro` la legge da lì: la copia nel corpo si ritira. Nessun cambio di comportamento |
+| `20_code/anagrafiche/20261230-21` | `anagrafiche.fn_email_azienda(ruolo di emittente)`: l'indirizzo dell'azienda, o niente. `SECURITY DEFINER` |
+| `20_code/anagrafiche/20261230-22` | Il guard dell'apertura su `anagrafiche.emittenti_fiscali_utilities`: `aperta_negozio` acceso senza indirizzo → `E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`, campo `aperta_negozio`, bersaglio il soggetto dell'azienda |
+| `20_code/anagrafiche/20261230-23` | Il guard dei contatti, differito: l'azienda col negozio aperto non resta senza indirizzo → `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, campo `email`, stesso bersaglio |
+| `20_code/script/20261230-24` | `script.fn_scope_email_ambito_perimetro`: il ramo `AZIENDA`. Le policy di bozza, registro e allegati non cambiano: chiamano tutte questa funzione |
+| `20_code/config/20261230-25` | `config.fn_email_guard_ambito_azienda` (nuova): la porta dell'ambito, aperta al solo processo `invia_conferme_negozio`. `config.fn_email_ambito_bozza` ammette `AZIENDA` passando dalla porta |
+| `20_code/config/20261230-26` | `config.fn_email_bozza_crea`: per `AZIENDA` passa dalla porta, vuole l'azienda, legge l'indirizzo e lo scrive in `rispondi_a`. Senza indirizzo: `E_EMAIL_AZIENDA_SENZA_INDIRIZZO` |
+| `20_code/config/20261230-27` | `config.fn_email_bozza_conferma` copia `rispondi_a` dalla bozza al registro |
+| `80_data/sql/config/codici_errore.csv`, `messaggi_errore.csv` | i tre codici nuovi (`CONFLITTO_STATO`, messaggi con id 1832 … 1834, senza segnaposto) e la nota di `E_EMAIL_BOZZA_AMBITO_NON_AMMESSO`, che ora copre anche `AZIENDA` chiesto da una persona |
+
+pgTAP nuovo: `db/pgtap/shop/test-negozio-email-azienda-v1.sql`, 39 casi (la forma, l'indirizzo, il guard dei contatti, l'apertura,
+la mail d'azienda; i casi 35 … 39 sono della revisione, §20.9). `dbops.fn_pgtap_crea_mondo_negozio` non cambia: l'azienda di fixture nasce già con l'email sul contatto
+predefinito del soggetto.
+
+**I due guard si mettono in fila sulla stessa riga**: tutti e due, prima di leggere, prendono la riga del soggetto
+dell'azienda (`FOR NO KEY UPDATE`), come fa già il guard «il soggetto ha almeno un contatto». Chi apre il negozio e chi toglie
+l'email in parallelo non passano entrambi. Nessuno dei due prende la riga dell'altro.
+
+### 20.3 Le scelte fatte scrivendo — da confermare
+
+✅ **Confermate tutte da Tid il 2026-12-31**, da P-49 a P-54, dopo la revisione (§20.9). Su P-54: su dbdev il negozio aperto
+senza email è uno solo, di test, e lo sistema Tid.
+Le sigle erano P-43 … P-48: rinumerate il 2026-12-31 in P-49 … P-54, perché P-43 … P-46 sono già del §17.2.
+
+| # | Scelta | Perché |
+| --- | --- | --- |
+| P-49 | `anagrafiche.fn_email_azienda` è `SECURITY DEFINER` e **non controlla il perimetro** di chi chiama: dato un ruolo di emittente, dice l'indirizzo a chiunque | l'operatore con una sola azienda non vede i contatti dell'azienda stessa (`rls_contatti_ef_whitelist`): da `INVOKER` il negozio si aprirebbe o no secondo chi preme il tasto. Rende il solo indirizzo, che è quello che l'azienda scrive sulle sue mail |
+| P-50 | Il guard dell'apertura giudica **ogni scrittura che lascia il negozio acceso**, non solo l'accensione | un'azienda rimasta senza email per un'altra strada non continua a modificare la riga come se niente fosse. ⚠️ Conseguenza: un negozio già aperto senza email (P-54) non si modifica finché l'email non c'è; chiuderlo passa |
+| P-51 | Chi **vede** la mail d'azienda la può anche **correggere e confermare**, se ha `invia_email` | la regola d'ambito è una per leggere e per scrivere, come per `REPARTO`. Farla **nascere** resta del solo processo. Stringere la scrittura vorrebbe una seconda regola nelle policy |
+| P-52 | `rispondi_a` si legge quando la bozza **nasce** e alla conferma si **copia**: non si rilegge dai contatti | il registro dice ciò che è stato spedito. L'email cambiata fra bozza e conferma vale dalla mail successiva |
+| P-53 | La regola «il primo predefinito che ha un'email» esce da `shop.fn_invio_lavoro` in una funzione comune | serviva una seconda volta: regola del 2. La copia è ritirata nello stesso giro |
+| P-54 | I negozi **già aperti** di un'azienda senza email **non si chiudono** all'apply, e l'apply non li ferma | la decisione è sul gesto di aprire. Per quelle aziende il processo riceve `E_EMAIL_AZIENDA_SENZA_INDIRIZZO` e la mail risulta fallita coi suoi tentativi, visibile sull'ordine: nessuna mail parte senza indirizzo |
+
+**Garanzie ritirate:** nessuna. **Allentata, di proposito:** `config.fn_email_ambito_bozza` ammetteva solo `REPARTO` e
+`OPERATORE`; ora ammette `AZIENDA` al solo processo del negozio.
+
+### 20.4 Che cosa non cambia
+
+- Le caselle di posta (`config.email_account`) e la loro scelta: la mail d'azienda non ha reparto e parte da quella di sistema.
+- `config.fn_email_bozza_modifica`: l'ambito lo cambia solo l'autore, e l'autore di una mail d'azienda è l'utente tecnico, che
+  quel verbo non lo usa. Una bozza d'azienda non cambia ambito.
+- La lettura allargata (`consulta_email_tutte`): la mail d'azienda la vede già chiunque lavori nell'azienda.
+- `config.vw_email_in_coda` e `dbops.vw_email_da_guardare`: espongono l'ambito e non lo filtrano.
+
+### 20.5 Le prove, e che cosa resta
+
+Sullo scratch (`scripts/prova_changeset.py`, da proprietario), coi tredici changeSet `-15` … `-27` in ordine e il seed dei CSV
+simulato:
+
+- l'estratto per intero;
+- `shop/test-negozio-email-azienda-v1`: **39 su 39** dopo la revisione (§20.9; erano 34), con `FORCE ROW LEVEL SECURITY` su bozza e registro (senza, da
+  proprietario, il caso 32 «non la vede l'operatore di un'altra azienda» è rosso per costruzione);
+- **la prova del rosso**: tolti i due trigger, cadono i casi 1, 2, 14, 15, 19, 22, 23 e con loro 18 e 24; rifatta dopo la
+  revisione, cade anche il 16 (§20.9);
+- senza rossi nuovi: i dodici `shop/test-negozio-*`, `config/test-email-bozza-ambito-v1`,
+  `script/test-fn-scope-email-ambito-perimetro-v1`, `script/test-policy-funzioni-cost-v1`,
+  `script/test-scope-ef-perimetro-una-volta-per-istruzione-v1`, `rls/test-rls-email-outbox-ambito`, e i presidi
+  `dbops/test-codice-errore-conforme-v1`, `-comment-al-presente-v1`, `-corpo-funzione-senza-commenti-v1`,
+  `-security-definer-search-path-v1`, `-trigger-attivo-orfani-v1`;
+- andata e ritorno: dopo i dieci blocchi di rollback non resta una colonna, una funzione, un trigger né `AZIENDA` nei CHECK, e i
+  test della posta e della postura del negozio sono verdi come prima;
+- i guardrail (forme, `COMMENT`, letterali, fuso, `runOnChange`, trigger d'automazione, preambolo e testo di catalogo dei pgTAP)
+  sui file del giro: verdi.
+
+⚠️ **Finestra di dev, attesa:** `dbops/test-definer-senza-public-v1` (1 rosso) e `dbops/test-trigger-definer-non-montabili-v1`
+(2 rossi) sono rossi sull'estratto da solo e verdi col giro dei grant in coda (`90_end/ci_apply/20260205-41`): le tre DEFINER
+nuove nascono coi privilegi di default. Dopo il migrate serve `db-ci-apply`.
+
+⚠️ **Non provato qui:**
+
+- la bozza d'azienda **da un documento stampato** (`config.fn_email_bozza_da_documento`, la strada della conferma d'ordine): il
+  documento generato nasce dal backend. La funzione non cambia e passa da `fn_email_ambito_bozza` e da `fn_email_bozza_crea`,
+  provate tutte e due;
+- i casi 22 … 35 di `shop/test-negozio-invio-mail-v1`, fra cui il destinatario (31 … 35) dopo l'estrazione di P-53: da
+  proprietario il test si ferma alla conferma del carrello, con e senza l'estratto, come nei giri precedenti. La regola estratta
+  è provata direttamente dai casi 9 … 11 del test nuovo; i 31 … 35 li prova il runner;
+- lo stesso per `test-negozio-carrello-e-conferma-v1`, `-freno-bolla-v1`, `-liste-operatore-v1`, `-richieste-prezzo-v1`;
+- due transazioni in parallelo sui due guard: il lucchetto è lo stesso del guard dei contatti, non c'è un caso costruito. Il
+  caso 39 asserisce la forma, cioè che il lucchetto è nel corpo di tutti e due;
+- il caricatore dei CSV (`loadUpdateData`): il seed è simulato;
+- quanti negozi di dbdev sono aperti senza email (P-54): non misurato, e non cambia la regola.
+
+`pre-commit` sui 46 file dei due giri: rosso il solo controllo delle chiavi i18n, per `config.tipi_entita.articolo_vendibile`
+(è del §19, punto 3 del §19.5). R-17 non emette chiavi nuove.
+
+### 20.6 Richiesta al team BE/FE
+
+Il DB cambia per primo. Finché il backend non cambia, le mail del negozio nascono `OPERATORE` come oggi e niente si rompe:
+le sole cose che il backend vede subito sono i due rifiuti nuovi dei punti 3 e 4.
+
+1. **L'ambito del processo.** In `backend/apps/portale/services/negozio_invio_service.py` la costante `AMBITO` (F-10) passa da
+   `"OPERATORE"` ad `"AZIENDA"`: vale per la bozza da documento e per quella dell'avviso. `rispondi_a` **non si passa**
+   (`E_CAMPO_NON_AMMESSO`): lo scrive il DB.
+2. **La spedizione.** `backend/apps/core/services/email_service.py` mette `Reply-To` dall'account
+   (`account["email_reply_to"]`): quando la riga del registro ha `rispondi_a`, vale quello. Le letture di
+   `config.email_log` e `config.email_outbox` che nominano le colonne vanno estese con `rispondi_a`.
+3. **Il processo senza indirizzo.** `config.fn_email_bozza_crea` può sollevare `E_EMAIL_AZIENDA_SENZA_INDIRIZZO`: è un
+   tentativo non riuscito come gli altri (`shop.fn_invio_fallito`), non un errore del processo.
+4. **L'interruttore del negozio.** `PATCH`/`POST` sull'utility dell'azienda (`views_emittenti_fiscali.py`,
+   `emittenti_fiscali_repository.py`) può rispondere `E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`, campo `aperta_negozio`, col bersaglio
+   `SOGGETTO`: in `EmittenteFiscaleUtilitiesTab.vue` il rifiuto porta alla scheda del soggetto dell'azienda.
+5. **I contatti.** Modifica e cancellazione di un contatto possono rispondere `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`, campo
+   `email`, **al COMMIT** della richiesta.
+6. **I tre codici** nella tassonomia degli errori: policy e testo. Sono `CONFLITTO_STATO`, senza valori.
+7. **Il valore `AZIENDA`** dove gli ambiti sono elencati: `backend/apps/core/services/email_constants.py`,
+   `backend/apps/core/api/email_views.py`, `backend/apps/config/models.py`, `frontend/src/core/constants.js`, i due locales.
+   Negli schermi una persona continua a scegliere fra reparto e personale: `AZIENDA` si legge soltanto.
+8. **I test.** Le fixture che accendono `aperta_negozio` (`apps/anagrafiche/tests/db/test_emittente_utility_gestita_db.py`, i
+   test del processo delle mail) vogliono un'azienda con l'email sul contatto predefinito.
+9. **Da censire:** chi legge l'ambito di una mail per decidere qualcosa (filtri, etichette, la scheda «Email» dell'ordine), e chi
+   dà per scontato che l'autore di una mail la veda.
+10. **I test che spostano il predefinito dell'azienda a negozio aperto** (dalla revisione, §20.9). Il guard dei contatti è
+    differito: giudica al COMMIT. Il passaggio del segno di predefinito avviene in due scritture dentro la stessa istruzione, e
+    un test che gira a vincoli immediati (`SET CONSTRAINTS ALL IMMEDIATE`, o una transazione di test che non chiude mai) vede
+    il rifiuto `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO` anche sul passaggio lecito. Dalle rotte non succede: la richiesta
+    chiude la transazione.
+
+Doc da aggiornare dal team: `docs/it/guide/gestione-mail.md`, il passo «La bozza è dell'utente tecnico che l'ha scritta (ambito
+`OPERATORE`)», che resta vero finché il punto 1 non è fatto; `docs/it/backend/core/manual/api_email.md`.
+
+⚠️ Fino ai punti 1 e 2 le guide sono **avanti** rispetto al software (revisione, §20.9): `negozio-area-clienti` §8 e la sezione
+sull'ambito `AZIENDA` di `gestione-mail` descrivono la mail del negozio come d'azienda, col suo «rispondi a», ma il processo
+la fa nascere ancora `OPERATORE`. Il DB è pronto; il comportamento descritto arriva col backend.
+
+### 20.7 Guide verificate — 2026-12-31
+
+`scripts/guide_coinvolte.py` sui dieci changeSet (38 guide, 5 note di dominio). **Guida indietro**, aggiornate:
+`gestione-mail` (l'ambito `AZIENDA`, l'indirizzo a cui si risponde), `negozio-area-clienti` (§2: l'apertura chiede l'email; §8:
+la mail è dell'azienda), `gestione-dei-contatti` (il predefinito con l'email, l'email dell'azienda, il rifiuto nuovo),
+`emittenti-fiscali` (le utilities col negozio). **Coerenti**: `processi-automatici-classe-e-identita` (l'identità del processo è
+quella di prima), `risorse-umane-e-accessi`, `soggetti-e-ruoli-anagrafici`, `architettura-permessi-e-autorizzazioni`,
+`contratto-guc-app`, e le note `_soggetto-acceso`, `_emittente-del-billing-account`, `_iscrizione`, `_guard-di-ruolo`,
+`_soggetto-da-verificare`. Le altre guide dell'elenco citano gli oggetti di passaggio (`fn_log_and_raise_error`,
+`anagrafiche.clienti`, `vendite.ordini`) e non descrivono ciò che cambia. **Contraddetta: nessuna.**
+
+Pagine `manual/` nuove: `script/fn_contatto_predefinito_con_email`, `anagrafiche/fn_email_azienda`,
+`anagrafiche/trgfn_emittenti_fiscali_utilities_guard_negozio_senza_email`, `anagrafiche/trgfn_contatti_guard_email_azienda_negozio`,
+`config/fn_email_guard_ambito_azienda`. Aggiornate: `config/email_outbox`, `config/email_log`, `config/fn_email_bozza_crea`,
+`config/fn_email_bozza_conferma`, `config/fn_email_ambito_bozza`, `script/fn_scope_email_ambito_perimetro`,
+`shop/fn_invio_lavoro`, `anagrafiche/emittenti_fiscali_utilities`, `anagrafiche/contatti`.
+
+### 20.8 Il piano da spuntare
+
+- [x] Le tre decisioni di Tid (2026-12-31)
+- [x] R-17 scritta e provata sullo scratch: dieci changeSet, due CSV, un pgTAP, guide e pagine `manual/` (2026-12-31)
+- [x] `/verifica-db` (2026-12-31, §20.9)
+- [x] Le sei scelte P-49 … P-54: confermate da Tid (2026-12-31, §20.3)
+- [x] L'apply di `20261230-18` … `-27`, dopo `-15` … `-17`, coi due CSV degli errori (Tid, 2026-12-31)
+- [x] (2026-12-31) I pgTAP come applicazione: `shop/test-negozio-email-azienda-v1` (39 casi), `shop/test-negozio-invio-mail-v1`
+      (31 … 35), i due presidi delle DEFINER (Tid)
+- [x] La doc auto-generata rigenerata (2026-12-31)
+- [x] Il commit (2026-12-31)
+- [ ] Il §20.6 al team BE/FE
+
+### 20.9 La revisione prima dell'apply (`/verifica-db`) — 2026-12-31
+
+Sui tredici changeSet `-15` … `-27` (§19 e §20), che non sono applicati né su dbdev né sullo scratch (`databasechangelog`,
+2026-12-31: l'ultimo è `-14`). **Nessun difetto nei corpi.** L'estratto gira per intero e il catalogo torna identico. Le funzioni
+riscritte tengono `SECURITY`, volatilità, `SET`, `COST`/`ROWS` e privilegi di quelle vive; `shop.fn_ordini` cambia solo le colonne
+rese. Nessun numero di changeSet doppio, nessun changelog già pushato modificato, i CSV hanno i campi giusti e gli id 1832 … 1834
+sono liberi su scratch e dbdev.
+
+Censimenti fatti, senza esito: `rispondi_a` è immutabile sul registro come ogni colonna di contenuto
+(`config.trgfn_email_log_guard_registro`); la bozza `AZIENDA` non cambia ambito per mano di una persona
+(`config.fn_email_bozza_modifica`); `script.fn_scope_email_consulta_perimetro`, `config.vw_email_in_coda` e
+`config.fn_email_chiudi_esito` non chiedono modifiche; nessun seed scrive `aperta_negozio`; i pgTAP che lo accendono sono i tre di
+`shop`, con la fixture che ha già l'email; l'estrazione di `script.fn_contatto_predefinito_con_email` non cambia il destinatario
+(`shop.fn_invio_lavoro` arriva al soggetto da un `JOIN` interno).
+
+Corretto, tutto in file non applicati:
+
+- **il caso 16 del pgTAP era verde per la ragione sbagliata.** Spostava il contatto su un altro soggetto e si aspettava un
+  rifiuto qualsiasi: lo fermava `uq_contatti_soggetto_tipo`, non il guard nuovo. Ora cambia insieme soggetto e tipo, e asserisce
+  `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`. Nella prova del rosso, coi due trigger tolti, il caso adesso cade;
+- **il caso 31 non diceva quale rifiuto**: ora asserisce `E_VALIDAZIONE`;
+- **quattro comportamenti dichiarati senza un caso**, aggiunti: 35, l'operatore con `invia_email` corregge l'oggetto della bozza
+  d'azienda e non ne cambia l'ambito (`E_EMAIL_BOZZA_AMBITO_SOLO_AUTORE`), che è la prova di P-51; 36 e 37, il segno di
+  predefinito passato a un contatto con l'email (passa) e a uno senza (rifiuto); 38, cancellato il contatto con l'unica email;
+  39, il lucchetto sul soggetto nel corpo dei due guard, che l'intestazione di `-23` dava per asserito;
+- **il `COMMENT` della colonna `aperta_negozio`** non diceva la regola nuova: aggiunto a `-22`, col testo di prima nel rollback;
+- **la nota di `E_EMAIL_AZIENDA_SENZA_INDIRIZZO`** nel catalogo prometteva il campo `emittente_fiscale_id`, che il verbo non
+  passa: ora «nessun campo, nessun valore»;
+- le due pagine `manual/` dei guard: i casi nuovi, e l'avviso sui vincoli immediati.
+
+⭐ **Un fatto emerso scrivendo i casi 36 e 37, non un difetto.** Il passaggio del segno di predefinito sono due scritture nella
+stessa istruzione (quella chiesta, e lo spegnimento del vecchio predefinito dal trigger che tiene unico il segno). Il guard è
+differito e al COMMIT vede lo stato finale: passa. A vincoli immediati vede lo stato di mezzo e rifiuta anche il passaggio lecito.
+I due casi girano `DEFERRED` e chiudono con `IMMEDIATE`, come al COMMIT. La ricaduta sui test del backend è il punto 10 del §20.6.
+
+Le prove della revisione, sullo scratch, da proprietario:
+
+- il test nuovo: **39 su 39**, con l'estratto, il seed simulato e `FORCE ROW LEVEL SECURITY` su bozza e registro;
+- 85 pgTAP vicini (contatti, utilities dell'azienda, posta, perimetro delle mail, presidi `dbops`, i `shop`), con e senza
+  l'estratto: **nessun rosso nuovo dai changeSet**. Otto file diventano rossi solo con la simulazione `FORCE ROW LEVEL SECURITY`
+  in coda, perché sottopone alle policy della posta anche il proprietario che li lancia (`test-emittente-ritirato-v1`,
+  `test-emittenti-fiscali`, `test-email-esito-v1`, `test-fn-email-sistema`, `test-presidi-debito-dichiarato`,
+  `test-vw-email-da-guardare`, `test-rls-email-log-ambito`, `test-negozio-invio-mail-v1`): rilanciati senza quella, sono come
+  prima. Li chiude la corsa come applicazione, dopo l'apply;
+- `pre-commit` sui file toccati: rosso il solo controllo delle chiavi i18n, già noto (§19.5, punto 3).
+
+Le sei scelte P-49 … P-54 sono confermate da Tid lo stesso giorno (§20.3). Dalla revisione: sono coerenti fra loro e col
+codice. P-50 con P-54 ha una conseguenza, che Tid conosce: un negozio **già aperto** di un'azienda senza email non si modifica più (il guard giudica la riga
+ogni volta che il negozio è aperto) finché l'email non c'è; chiuderlo passa sempre.
+
+### 20.10 L'apply e la chiusura — 2026-12-31
+
+Vale per i due giri, §19 e §20.
+
+- [x] I tredici changeSet `20261230-15` … `-27` sono applicati su dbdev (2026-12-31, `databasechangelog`: tredici righe), coi tre CSV.
+- [x] I pgTAP sono verdi come applicazione (Tid, 2026-12-31).
+- [x] La doc auto-generata è rigenerata (2026-12-31).
+- [x] Commit (2026-12-31).
+
+**Resta, fuori dal lato DB:** al team BE/FE il §19.5 e i dieci punti del §20.6. Il controllo delle chiavi i18n del `pre-commit`
+resta rosso per le due chiavi che aspettano il frontend, `config.tipi_entita.articolo_vendibile` e
+`shop.vetrina.articolo_reason.natura_non_merce` (§19.5, punto 3). Fino ai punti 1 e 2 del §20.6
+le mail del negozio nascono ancora `OPERATORE`. A Tid il collaudo a video (riga 9) e il negozio di test aperto senza email (P-54).
+
+## 21. La correzione chiesta dalla CI: l'azienda che non esiste ha il suo codice (DB) — 2027-01-01
+
+### 21.1 Che cosa ha detto la CI
+
+Il passo «rubinetto degli accumulatori» (`scripts/codici-errore-baseline.sh`) è rosso sul commit di R-17: `E_VALIDAZIONE` ha
+acquistato la famiglia `NOT_FOUND`, che non copriva. Il punto è uno solo: in `config.fn_email_bozza_crea` (`20261230-26`),
+ramo `AZIENDA`, un solo `IF NOT FOUND` con `E_VALIDAZIONE` copriva due condizioni: il campo `emittente_fiscale_id` che
+manca e l'azienda dichiarata che non esiste. La revisione del §20.9 non l'ha visto: il rubinetto si lancia contro un
+database, e su questo punto non era stato lanciato prima del commit.
+
+### 21.2 La decisione di Tid — 2027-01-01
+
+La guardia si spezza, come il 2026-12-20 sugli stessi verbi (`20261220-25`, `-26`):
+
+| Condizione | Codice | Classe |
+| --- | --- | --- |
+| il campo `emittente_fiscale_id` manca | `E_VALIDAZIONE`, campo `emittente_fiscale_id`: come prima | `DATO_ERRATO` |
+| il campo c'è e l'azienda non esiste | `E_EMAIL_AZIENDA_INESISTENTE`, nuovo | `TECNICO` |
+
+`TECNICO` e non `NON_TROVATO`: il ramo `AZIENDA` lo percorre il solo processo delle mail del negozio
+(`config.fn_email_guard_ambito_azienda`), non una persona che cerca una cosa che non c'è. È la regola «chi può rimediare»
+della guida sui messaggi di errore, ed è la scelta già fatta per `E_EMAIL_LOG_INESISTENTE`. La baseline **non** si aggiorna
+per far passare la CI: `E_VALIDAZIONE` torna alla sola famiglia `PARAMETRO`.
+
+### 21.3 Che cosa è scritto
+
+| Dove | Che cosa |
+| --- | --- |
+| `20_code/config/20261230-39` | `config.fn_email_bozza_crea`: la guardia sul campo prima della lettura, il codice nuovo sotto `IF NOT FOUND`. Il resto del corpo e il `COMMENT` (che nomina i due rifiuti) non cambiano. Rollback: il corpo di `20261230-26` |
+| `80_data/sql/config/codici_errore.csv`, `messaggi_errore.csv` | `E_EMAIL_AZIENDA_INESISTENTE`, `TECNICO`, messaggio con id 1843 e un segnaposto (l'identificativo passato). Nel contesto `emittente_fiscale_id`, senza `campo` |
+| `db/pgtap/shop/test-negozio-email-azienda-v1.sql` | il caso 31-bis (l'azienda che non c'è); il piano passa da 39 a 40. Il caso 31 (l'azienda che manca) non cambia |
+| `db/baseline-codici-errore-famiglie.tsv` | due righe, a mano: `E_VALIDAZIONE` resta `PARAMETRO` e i punti passano da 15 a 25; nasce `E_EMAIL_AZIENDA_INESISTENTE`, `NOT_FOUND`, 1 punto |
+| `docs/it/dbzero/config/manual/fn_email_bozza_crea.md` | i codici di errore e il test |
+
+I 25 punti di `E_VALIDAZIONE` sono il valore misurato sullo scratch con la correzione applicata: dentro ci sono anche i
+punti nati in altri cantieri dopo l'ultima misura (guardie di parametro, la stessa famiglia). I punti sono informativi: il
+confronto guarda le famiglie.
+
+Guide (`scripts/guide_coinvolte.py`): `gestione-mail` è **coerente**. Descrive la mail d'azienda e il rifiuto dell'azienda
+senza indirizzo; un identificativo sbagliato nel processo non è un comportamento del dominio.
+
+### 21.4 Richiesta al team BE/FE
+
+Il DB cambia per primo, e niente si rompe: il processo delle mail tratta ogni rifiuto della bozza come un tentativo non
+riuscito (`negozio_invio_service.py`), e questo vale anche per il codice nuovo.
+
+1. **Il quarto codice** nella tassonomia degli errori, insieme ai tre del §20.6 punto 6: `E_EMAIL_AZIENDA_INESISTENTE`,
+   `TECNICO`, un valore (l'identificativo passato). In `backend/apps/core/services/error_policies_generated.py`, rigenerato
+   dal catalogo, e in `backend/apps/core/services/error_messages_fallback.py`.
+2. **Nessun test** del backend asserisce oggi `E_VALIDAZIONE` su una bozza `AZIENDA` con un'azienda inesistente (censito in
+   lettura, 2027-01-01): non c'è niente da correggere.
+
+### 21.5 Le prove, e il piano da spuntare
+
+Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col seed dei due CSV simulato):
+
+* il pgTAP `shop/test-negozio-email-azienda-v1`: senza la correzione il caso 31-bis è rosso, con la correzione è verde. Resta
+  rosso il caso 32 (chi vede la mail), da proprietario per costruzione: è un test di perimetro e gira come applicazione;
+* la misura del rubinetto con la correzione: `E_VALIDAZIONE` → `PARAMETRO`, 25 punti; `E_EMAIL_AZIENDA_INESISTENTE` →
+  `NOT_FOUND`, 1 punto.
+
+- [x] La decisione di Tid e il nome del codice (2027-01-01)
+- [x] Il changeSet, i due CSV, il pgTAP, la baseline, la pagina `manual/`: scritti e provati sullo scratch (2027-01-01)
+- [ ] `/verifica-db`: non fatta, il commit è partito senza (Tid, 2027-01-01)
+- [x] L'apply di `20261230-39` coi due CSV degli errori (Tid, 2027-01-01)
+- [x] (2027-01-01) Il pgTAP `shop/test-negozio-email-azienda-v1` come applicazione: 40 casi, verde
+- [x] (2027-01-01) Il rubinetto contro dbdev dopo l'apply: `E_VALIDAZIONE` non è più segnalato. Ne segnala un altro, di un
+      altro cantiere: §21.7
+- [x] (2027-01-01) I sei pgTAP rimasti indietro, corretti e verdi come applicazione (§21.6)
+- [x] Le tre decisioni del §21.7 (Tid, 2027-01-01): scritte al §22
+- [x] La doc auto-generata rigenerata (`config/funzioni/fn_email_bozza_crea`; Tid, 2027-01-01)
+- [x] Il commit: nel messaggio la ragione delle due righe di baseline (2027-01-01)
+- [ ] Il §21.4 al team BE/FE
+
+### 21.6 I pgTAP rossi della corsa del 2027-01-01
+
+Tid ha riportato nove file rossi. `shop/test-negozio-email-azienda-v1` è verde con `20261230-39` applicato. Degli altri otto
+nessuno dipende dalla correzione di oggi: sei erano test rimasti indietro, corretti e rilanciati uno alla volta come
+applicazione (verdi); due chiedono una decisione (§21.7, punti 1 e 3).
+
+| Test | Che cosa era rosso | Perché | Correzione |
+| --- | --- | --- | --- |
+| `config/test-email-verbi-bozza-v1`, caso 34 | quattro verbi della bozza «senza» il guard dell'azione | da `20261229-31` lo chiamano dalla porta `config.fn_email_guard_autore` | il presidio accetta le due forme |
+| `dbops/test-punti-canale-campo-v1`, caso 1 | due codici della quantità senza canale su `script.trgfn_qta_from_operativa` | da `20261229-27` li solleva `script.fn_guard_qta_operativa`, che il trigger chiama | il canale si pretende sul building block |
+| `script/test-rubinetto-primo-motivo-v1`, caso 5 | 112 funzioni sull'helper, attese 103 | nove siti nuovi: sette del negozio (`20261229-29`, `-30`, `-32`), due delle fatture dell'area clienti (`20261230-31`, `-36`) | il numero e l'elenco, nel test |
+| `shop/test-negozio-carrello-e-conferma-v1`, caso 26 | atteso `E_ORD_NOT_FOUND`, arriva un rifiuto senza codice | da `20261230-28` … `-30` il cliente non vede la bozza dell'operatore: il builder si ferma alla lettura | si asserisce la frase del builder |
+| `pagamenti/test-distinta-numerazione-registro-v1`, casi 5 e 7 | progressivi sbagliati | il caso 5 usava «ieri», che il primo gennaio è l'anno prima | i giorni si scelgono nell'anno corrente, diversi da oggi |
+| `vendite/test-fn-list-contratti-da-pushare-v1`, casi 3 … 6 | il contratto attivo non è restituito | validità scritta giugno-dicembre 2026: scaduta a capodanno | la validità segue il giorno della corsa |
+
+Gli ultimi due non hanno a che fare col negozio: sono test col calendario scritto dentro, caduti il primo gennaio.
+
+### 21.7 Tre decisioni per Tid — 2027-01-01
+
+✅ Decise da Tid il 2027-01-01 e scritte al §22: il punto 1 come proposto, i punti 2 e 3 da risolvere nello stesso giro.
+
+1. **L'entità del carrello** (`config/test-grammatica-catalogo-sorgenti-entita-v1`, casi 1, 15, 19: rosso, non toccato). La
+   sorgente `CARRELLO_NEGOZIO` (giro DB 1, id 31) non ha la sua riga in `config.tipi_entita`, e la regola del catalogo è
+   «ogni sorgente ha la sua entità, dichiarata `is_sorgente`». Proposta: la riga in `tipi_entita.csv` (con la chiave i18n
+   al frontend, come `ARTICOLO_VENDIBILE`) e, nei casi 15 e 19, `CARRELLO_NEGOZIO` con l'assenza dichiarata di data e di
+   emittente: il carrello non è un documento che si stampa. L'alternativa è che il carrello non sia una sorgente.
+2. **Il rubinetto su `E_FATTURA_NON_TROVATA`** (`scripts/codici-errore-baseline.sh` contro dbdev: rosso, e lo sarà in CI).
+   In `shop.fn_fattura_chiedi_mail` (`20261230-36`, brief-area-clienti-fatture-e-saldi) una sola guardia solleva il codice
+   per `p_fattura_id IS NULL` e per la fattura che il cliente non ha. È il cantiere dell'altra sessione: non toccato. O la
+   guardia si spezza, o l'uso è legittimo e la baseline si aggiorna con la ragione nel commit.
+3. **Il legame della richiesta di mail** (`vendite/test-tipi-legami-fattura-v1`, caso 1: rosso, non toccato). La chiave
+   esterna `shop.fatture_mail_richieste.fk_fatture_mail_richieste_fattura` (`20261230-34`, stesso cantiere del punto 2) non
+   ha il suo tipo in `vendite.tipi_legami_fattura`: famiglia, chi lo disfa e come sono una scelta di modello.
+
+## 22. Le tre decisioni del §21.7: l'entità del carrello, il legame della richiesta di mail, il rubinetto (DB) — 2027-01-01
+
+I punti 2 e 3 toccano oggetti di [brief-area-clienti-fatture-e-saldi](brief-area-clienti-fatture-e-saldi.md): sono qui
+perché Tid li ha decisi insieme al primo, e quel brief rimanda a questa sezione.
+
+### 22.1 L'entità del carrello
+
+La sorgente `CARRELLO_NEGOZIO` ha la sua riga in `config.tipi_entita` (`tipi_entita.csv`): `is_sorgente`, chiave `id`,
+etichetta `config.tipi_entita.carrello_negozio`. Nel pgTAP della grammatica i casi 15 e 19 dichiarano che il carrello non
+ha una data del documento né un emittente: non è un documento che si stampa.
+
+### 22.2 Il legame della richiesta di mail
+
+La chiave esterna di `shop.fatture_mail_richieste` verso la fattura ha il suo tipo nel vocabolario e il suo ramo nella
+funzione, come chiede la guida dei legami.
+
+| Campo | Valore | Perché |
+| --- | --- | --- |
+| codice | `RICHIESTA_MAIL` | — |
+| famiglia | `PEZZO` | non esiste senza la fattura e muore con lei; non la scrive un passo della pipeline |
+| chi la disfa | `FATTURA` | la chiave è `ON DELETE CASCADE`, e ciò che va via in cascata non ferma: è la regola della guida |
+| nasce nel passo | nessuno | nasce dal gesto del cliente, come le note e il diario |
+| ordine | 115 | in coda ai pezzi, dopo il diario |
+
+Non ferma nessuna uscita, né ordinaria né di recupero o correzione: lì la fattura resta, e la richiesta con lei.
+
+### 22.3 Il rubinetto su `E_FATTURA_NON_TROVATA`: l'uso è legittimo
+
+`shop.fn_fattura_chiedi_mail` solleva il codice per la fattura senza id e per quella che il cliente non ha. **Non si
+spezza la guardia**: la baseline si aggiorna, e la ragione va nel messaggio di commit.
+
+- La condizione è una: «la fattura chiesta non è fra quelle che il cliente legge». Inesistente, di un altro, non inviata
+  e senza id rispondono uguale di proposito, e il caso 1 di `shop/test-area-clienti-fattura-mail-v1` lo asserisce.
+- Le due sorelle `shop.fn_fattura` e `shop.fn_fattura_pdf` fanno lo stesso con una forma che la misura non legge. Spezzare
+  qui la guardia cambierebbe il contratto di una sola delle tre; riscriverla nella forma delle sorelle toglierebbe il
+  rosso senza cambiare niente, cioè accontenterebbe la misura.
+- È diverso dal §21: lì le due condizioni avevano due classi e due rimedi (un parametro che manca, un chiamante che passa
+  un valore inesistente). Qui la classe è una (`NON_TROVATO`) e chi legge è lo stesso cliente.
+
+Baseline: `E_FATTURA_NON_TROVATA` da `NOT_FOUND`, 7 punti, a `NOT_FOUND,PARAMETRO`, 21 punti (misurato su dbdev).
+
+### 22.4 Che cosa è scritto
+
+| Dove | Che cosa |
+| --- | --- |
+| `20_code/vendite/20261230-40` | `vendite.fn_fatture_legami`: il ramo `RICHIESTA_MAIL`, con lo stato della richiesta. Il resto del corpo è quello di `20261226-93`; firma, `COMMENT` e privilegi invariati |
+| `80_data/sql/config/tipi_entita.csv` | la riga `CARRELLO_NEGOZIO` |
+| `80_data/sql/vendite/tipi_legami_fattura.csv` | la riga `RICHIESTA_MAIL` |
+| `db/baseline-codici-errore-famiglie.tsv` | la riga di `E_FATTURA_NON_TROVATA`, a mano |
+| `db/pgtap/config/test-grammatica-catalogo-sorgenti-entita-v1.sql` | `CARRELLO_NEGOZIO` nei casi 15 e 19, con l'assenza dichiarata |
+| `db/pgtap/shop/test-area-clienti-fattura-mail-v1.sql` | il caso 7-bis: la richiesta fra i legami della fattura, pezzo che non ferma; il piano passa da 28 a 29 |
+| guide e pagine `manual/` | `legami-della-fattura` (i pezzi); `vendite/manual/tipi_legami_fattura`, `vendite/manual/fn_fatture_legami`, `shop/manual/fatture_mail_richieste` |
+
+Guide (`scripts/guide_coinvolte.py`): `legami-della-fattura` era **indietro** (non nominava la richiesta fra i pezzi),
+aggiornata. `sorgente-polimorfa`, `negozio-area-clienti`, `fatturazione` e la nota `catalogo/_note-partizioni` sono
+**coerenti**: non elencano le entità né i tipi di legame. Le altre guide trovate nominano `config.sorgenti` per altro.
+
+### 22.5 Richiesta al team BE/FE
+
+1. **La chiave i18n** `config.tipi_entita.carrello_negozio` nei due locales, come `config.tipi_entita.articolo_vendibile`
+   (§19.5, punto 3): fino ad allora `scripts/check_i18n_keys.py` è rosso anche per questa.
+2. **La scheda «Legami» della fattura** mostra da sé il tipo nuovo: backend e frontend non tengono un elenco dei tipi.
+   Niente da fare, da guardare a video su una fattura che il cliente ha chiesto per mail.
+
+### 22.6 Le prove, e il piano da spuntare
+
+Sullo scratch `zeroerp_ruoli`, in rollback (`scripts/prova_changeset.py`, col seed dei due CSV simulato):
+
+* `config/test-grammatica-catalogo-sorgenti-entita-v1`: 22 su 22;
+* `vendite/test-tipi-legami-fattura-v1`: il caso 1 torna verde; resta rosso il 6 (la porta del vocabolario), da
+  proprietario per costruzione;
+* `shop/test-area-clienti-fattura-mail-v1`: il 7-bis è rosso senza il changeSet e verde con; resta rosso il 10 (il cliente
+  non legge la tabella), da proprietario per costruzione.
+
+- [x] Le tre decisioni di Tid (2027-01-01)
+- [x] Il changeSet, i due CSV, i pgTAP, la baseline, guida e pagine `manual/`: scritti e provati sullo scratch (2027-01-01)
+- [ ] `/verifica-db`: non fatta, il commit è partito senza (Tid, 2027-01-01)
+- [x] L'apply di `20261230-40` con `tipi_entita.csv` e `tipi_legami_fattura.csv` (Tid, 2027-01-01)
+- [x] I tre pgTAP come applicazione: verdi (Tid, 2027-01-01)
+- [x] (2027-01-01) Il rubinetto contro dbdev: 212 codici presidiati, zero accumuli
+- [x] La doc auto-generata rigenerata (`vendite/funzioni/fn_fatture_legami`; Tid, 2027-01-01)
+- [x] Il commit: nel messaggio la ragione della riga di baseline di `E_FATTURA_NON_TROVATA` (§22.3; 2027-01-01)
+- [ ] Il §22.5 al team BE/FE: il punto 1 (la chiave `config.tipi_entita.carrello_negozio` nei due locales) è fatto il
+      2027-01-01, col giro BE/FE delle fatture; resta il punto 2, da guardare a video
+
 ---
 {% include-markdown "signature-core.md" %}
+
+### 21.7 La revisione e il commit — 2027-01-01
+
+`/verifica` sul codice non committato: nessun difetto nel giro, una scelta portata a Tid e decisa lo stesso giorno (§21.4, punto 2: `AZIENDA` dalla rotta `prepare` è un 400 sul campo, col suo test). Doc delle API completata in tre punti: `ARTICOLO_VENDIBILE` in `catalogo/manual/api_catalogo`, `E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO` in `anagrafiche/manual/api_soggetti` e `api_contatti_ruolo`. Rilanciati sul database vero i moduli toccati, verdi. Commit `7b9bd6436` su `dev/backend-tid`, senza push.

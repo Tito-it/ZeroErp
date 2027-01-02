@@ -479,7 +479,9 @@ SELECT is(
 -- 34. Presidio: il permesso in ogni verbo
 -- ============================================================
 -- I verbi della bozza sono le funzioni fn_email_bozza_* che non sono i due
--- mattoni interni: ognuna chiama il guard dell'azione.
+-- mattoni interni: ognuna chiama il guard dell'azione, da se' oppure dalla
+-- porta config.fn_email_guard_autore, che lo chiama per chi non e' il processo
+-- delle mail del negozio (i quattro verbi che preparano e confermano, 20261229-31).
 SELECT is(
   (SELECT string_agg(p.proname, ' ' ORDER BY p.proname)
      FROM pg_proc p
@@ -488,7 +490,7 @@ SELECT is(
       AND p.proname ~ '^fn_email_bozza_'
       AND p.proname NOT IN ('fn_email_bozza_prendi', 'fn_email_bozza_guard_limiti_allegati')
       AND regexp_replace(p.prosrc, '--[^\n]*', '', 'g')
-          !~ 'fn_guard_azione\s*\(\s*v_utente\s*,\s*''invia_email''\s*\)'),
+          !~ '(fn_guard_azione\s*\(\s*v_utente\s*,\s*''invia_email''\s*\)|config\.fn_email_guard_autore\s*\(\s*v_utente\s*\))'),
   NULL,
   '34) ogni verbo della bozza chiede l''azione invia_email');
 

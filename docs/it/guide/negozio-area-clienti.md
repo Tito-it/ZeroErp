@@ -1,6 +1,6 @@
 # Guida — Il negozio dell'area clienti
 
-> **Ultimo aggiornamento**: 31 dicembre 2026
+> **Ultimo aggiornamento**: 1 gennaio 2027
 >
 > **Destinatari**: chi configura la vendita ai clienti dall'area clienti, chi risponde alle richieste di prezzo, chi
 > sviluppa le rotte e gli schermi del negozio
@@ -13,6 +13,7 @@
 > * [shop.carrelli](/dbzero/shop/tabelle/carrelli) — il carrello di un cliente, e la conferma per mail del suo ordine
 > * [shop.carrelli_righe](/dbzero/shop/tabelle/carrelli_righe) — le righe, con la richiesta di prezzo e la sua risposta
 > * [shop.consegne_abituali](/dbzero/shop/tabelle/consegne_abituali) — la consegna abituale che il cliente ha scelto per una fornitura
+> * [shop.fatture_mail_richieste](/dbzero/shop/tabelle/fatture_mail_richieste) — le richieste del cliente di ricevere una fattura per mail
 > * [catalogo.articoli_immagini](/dbzero/catalogo/tabelle/articoli_immagini) — le immagini di un articolo
 > * [config.articoli_immagini_formati](/dbzero/config/tabelle/articoli_immagini_formati) — i formati di immagine ammessi
 > * [anagrafiche.emittenti_fiscali_utilities](/dbzero/anagrafiche/tabelle/emittenti_fiscali_utilities) — `aperta_negozio`, l'interruttore del negozio
@@ -31,7 +32,11 @@
 > * [shop.fn_forniture](/dbzero/shop/funzioni/fn_forniture), [shop.fn_consegna_abituale_scegli](/dbzero/shop/funzioni/fn_consegna_abituale_scegli) — le forniture del cliente, con la consegna abituale e la fatturazione
 > * [shop.fn_ordini](/dbzero/shop/funzioni/fn_ordini), [shop.fn_ordine](/dbzero/shop/funzioni/fn_ordine) — «I miei ordini»
 > * [shop.fn_ordine_pdf](/dbzero/shop/funzioni/fn_ordine_pdf), [shop.fn_fattura_pdf](/dbzero/shop/funzioni/fn_fattura_pdf) — il PDF di un ordine e di una fattura, per il cliente
+> * [shop.fn_fatture_totali](/dbzero/shop/funzioni/fn_fatture_totali), [shop.fn_fatture](/dbzero/shop/funzioni/fn_fatture), [shop.fn_fattura](/dbzero/shop/funzioni/fn_fattura) — «Le mie fatture»: quanto resta da pagare, l'elenco, il dettaglio
+> * [shop.fn_fatture_rate](/dbzero/shop/funzioni/fn_fatture_rate), [shop.fn_stato_pagamento](/dbzero/shop/funzioni/fn_stato_pagamento) — le rate di una fattura e la regola di «scaduto»
+> * [shop.fn_fattura_chiedi_mail](/dbzero/shop/funzioni/fn_fattura_chiedi_mail), [shop.fn_check_fattura_mail_richiedibile](/dbzero/shop/funzioni/fn_check_fattura_mail_richiedibile), [shop.fn_fattura_mail_stato](/dbzero/shop/funzioni/fn_fattura_mail_stato) — la fattura per mail, su richiesta del cliente
 > * [shop.fn_vendibile_scrivi](/dbzero/shop/funzioni/fn_vendibile_scrivi), [shop.fn_categoria_scrivi](/dbzero/shop/funzioni/fn_categoria_scrivi) — la vetrina, scritta dall'operatore
+> * [catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi), [script.fn_check_articolo_riga](/dbzero/script/funzioni/fn_check_articolo_riga) — quali articoli si possono mettere in vendita
 > * [shop.fn_richiesta_prezzo_rispondi](/dbzero/shop/funzioni/fn_richiesta_prezzo_rispondi), [shop.fn_richiesta_prezzo_rifiuta](/dbzero/shop/funzioni/fn_richiesta_prezzo_rifiuta), [shop.fn_richiesta_prezzo_stato](/dbzero/shop/funzioni/fn_richiesta_prezzo_stato) — le richieste di prezzo
 > * [shop.fn_invio_lavoro](/dbzero/shop/funzioni/fn_invio_lavoro), [shop.fn_invio_bozza](/dbzero/shop/funzioni/fn_invio_bozza), [shop.fn_invio_partito](/dbzero/shop/funzioni/fn_invio_partito), [shop.fn_invio_fallito](/dbzero/shop/funzioni/fn_invio_fallito) — il processo delle mail
 > * [shop.fn_conferma_mail_riparti](/dbzero/shop/funzioni/fn_conferma_mail_riparti), [shop.fn_avviso_prezzo_riparti](/dbzero/shop/funzioni/fn_avviso_prezzo_riparti) — «fai ripartire»
@@ -47,6 +52,8 @@
 > * [Distinta dei kit](/guide/distinta-dei-kit) — come entra un kit in un ordine
 > * [Gestione degli indirizzi](/guide/gestione-degli-indirizzi) — l'indirizzo di consegna
 > * [Gestione mail](/guide/gestione-mail) — la bozza preparata da un processo
+> * [Gestione dei pagamenti](/guide/gestione-dei-pagamenti) — il saldo di una fattura e di una rata
+> * [Fatturazione](/guide/fatturazione) — quando una fattura è inviata
 > * [I lavori automatici (natura e identità)](/guide/processi-automatici-classe-e-identita) — l'utente tecnico del processo
 > * [Configurazione liste](/guide/configurazione-liste) — le liste dell'operatore
 > * [Architettura Multi-Face Auth](/guide/architettura-multi-face-auth) — la veste cliente
@@ -83,9 +90,16 @@ il negozio è aperto oppure no. È aperto quando valgono **tutte e tre** le cond
 2. l'azienda ha acceso il negozio per l'utility di quel cliente (`aperta_negozio`, sulla riga dell'utility dell'azienda);
 3. l'azienda è attiva, cioè non spenta né ritirata.
 
+⭐ **Per accendere il negozio l'azienda deve avere un'email.** Le mail del negozio partono a nome dell'azienda (§8), e
+il cliente che risponde scrive a lei: l'indirizzo è l'email del contatto predefinito dell'azienda, quello del suo
+ruolo di emittente oppure, se non ne ha, quello del suo soggetto. Senza, `aperta_negozio` non si accende
+(`E_SHOP_NEGOZIO_SENZA_EMAIL_AZIENDA`): il rifiuto porta al soggetto dell'azienda, dove si aggiunge l'email. E a
+negozio aperto quell'email non si toglie (`E_CONTATTO_EMAIL_AZIENDA_NEGOZIO_APERTO`): si sostituisce con un'altra,
+oppure si chiude prima il negozio. Chiudere il negozio passa sempre.
+
 La regola sta in una funzione sola, che catalogo, carrello e verbi chiedono tutti: a negozio chiuso rispondono
-`E_SHOP_NEGOZIO_CHIUSO`. Fanno eccezione le letture di ciò che il cliente ha già: «I miei ordini», il PDF di un ordine
-e di una fattura, e l'elenco delle sue forniture (§5.3). Le legge anche a negozio chiuso, e gli ordini anche dopo la
+`E_SHOP_NEGOZIO_CHIUSO`. Fanno eccezione le letture di ciò che il cliente ha già: «I miei ordini», «Le mie fatture»
+(§6.5), il PDF di un ordine e di una fattura, e l'elenco delle sue forniture (§5.3). Le legge anche a negozio chiuso, e gli ordini anche dopo la
 fine della fornitura.
 
 Un cliente che non esiste e il cliente di un'altra persona rispondono allo stesso modo, `E_CLIENTE_NON_TROVATO`: il
@@ -107,6 +121,14 @@ Un articolo compare nel catalogo di un cliente quando valgono **tutte** queste c
 
 Anche questa regola sta in una funzione sola, usata da catalogo, scheda, carrello e conferma: un articolo che esce
 dalla vetrina mentre è in un carrello diventa una riga che non si può confermare, e si toglie.
+
+**Che cosa si può mettere in vendita.** Solo **merce**: un servizio o un onere non entrano. E un articolo
+**ritirato** non entra con una riga nuova; la riga che c'era prima del ritiro resta e si può ancora salvare, ma il
+cliente non lo vede (condizione 3). Togliere dalla vendita vale sempre. Quando l'operatore cerca l'articolo da
+mettere in vendita, l'elenco propone prima quelli ammessi; gli esclusi restano in fondo, spenti e col motivo, così
+chi cerca un codice preciso sa perché non lo può scegliere. Elenco e salvataggio leggono la stessa regola, quella
+delle righe di ogni documento ([catalogo.fn_articoli_ammessi](/dbzero/catalogo/funzioni/fn_articoli_ammessi)),
+quindi non possono dire due cose diverse.
 
 ### 3.1 La riga comune e la riga dell'azienda
 
@@ -284,15 +306,72 @@ quando riparte, usa quella.
 
 Il cliente rilegge i suoi ordini in un elenco a pagine, dal più recente, che può restringere a un **periodo** sulla
 data dell'ordine (estremi compresi): il conto degli ordini è quello del periodo. Ci sono anche gli ordini scritti da
-un operatore, mai le bozze.
+un operatore, mai le bozze. Elenco e dettaglio dicono **da dove è nato** ogni ordine, col suo canale di origine:
+`SHOP` per quello confermato dal cliente nel negozio, un altro valore per quello scritto da un operatore. Lo schermo
+segna i soli ordini che non vengono dal negozio.
 
 Dal dettaglio di un ordine **scarica il PDF**, quando c'è: il dettaglio dice se c'è, e se manca il pulsante resta
 spento col suo motivo. La lettura non produce la stampa: l'ordine del negozio la riceve dal processo delle mail (§8).
 Esce l'ultima stampa valida **dell'ordine**: se lo stesso documento avesse stampe di un altro tipo (un allegato, un
 foglio a uso interno), quelle al cliente non escono, nemmeno se sono più recenti.
 Lo stesso vale per il PDF di una **fattura**, con una regola in più: esce solo dopo l'invio della fattura allo SDI,
-come la sua mail ([Documenti e stampe](documenti-e-stampe.md)). Un documento di un altro, una bozza e un documento che
-non esiste rispondono allo stesso modo: non trovato.
+come la sua mail ([Documenti e stampe](documenti-e-stampe.md)). Un documento di un altro, un ordine in bozza, una
+fattura non ancora inviata e un documento che non esiste rispondono allo stesso modo: non trovato. È la stessa
+regola con cui il cliente legge ordini e fatture
+([Accessi e vesti](architettura-multi-face-auth.md)): ciò che non è ancora uscito dall'azienda per lui non c'è.
+
+### 6.5 «Le mie fatture»
+
+Il cliente legge le fatture dei suoi conti **dopo che sono state inviate**: una bozza, una fattura emessa ma non ancora
+inviata e la fattura di un altro per lui non esistono, e rispondono tutte allo stesso modo (`E_FATTURA_NON_TROVATA`).
+Ci sono anche le note di credito. Le legge a negozio chiuso e a fornitura finita, come gli ordini.
+
+In testa alla pagina c'è **quanto resta da pagare**, un conto per valuta: da pagare, di cui scaduto, e il credito che
+il cliente ha (una nota di credito non ancora usata, un pagamento in più). Una valuta compare se c'è qualcosa da
+pagare o un credito.
+
+L'elenco è a pagine, dalla più recente, e si restringe a un **periodo** sulla data della fattura e a un **filtro**:
+
+| Filtro | Che cosa tiene |
+| --- | --- |
+| `TUTTE` | tutte |
+| `DA_PAGARE` | quelle con un residuo da pagare |
+| `SCADUTE` | quelle con una parte scaduta |
+
+Ogni fattura porta il totale da pagare, il residuo, la parte scaduta, la prossima scadenza e uno **stato del
+pagamento**:
+
+| Stato | Che cosa vuol dire |
+| --- | --- |
+| `PAGATA` | non resta niente |
+| `DA_PAGARE` | resta qualcosa, e niente è scaduto |
+| `SCADUTA` | resta qualcosa, e una parte è scaduta |
+| `A_CREDITO` | il residuo è a favore del cliente |
+
+Una rata è **scaduta** quando ha un residuo e la sua data di scadenza è passata: il giorno della scadenza non è
+ancora scaduta. Il giorno è quello operativo dell'azienda. La parte scaduta di una fattura non supera mai il suo
+residuo. Il residuo è lo stesso che legge l'operatore ([Gestione dei pagamenti](gestione-dei-pagamenti.md)): per il
+cliente non c'è un secondo conto.
+
+Il **dettaglio** aggiunge imponibile, imposta e riepilogo per aliquota, le rate una per una, e ciò che ha regolato
+la fattura, diviso in due: i **pagamenti** (denaro arrivato su un conto, alle poste o in cassa) e gli **altri
+regolamenti** (un fondo, una compensazione con un altro documento, un movimento registrato senza un centro di
+riscossione). Così il cliente che ha pagato meno del totale
+vede perché la fattura risulta chiusa.
+
+**La fattura per mail.** Dall'elenco e dal dettaglio il cliente chiede di ricevere la fattura per mail. La mail parte
+all'indirizzo che l'anagrafica ha per lui, non a uno scritto sul momento, e allega la stampa che già esiste: la
+richiesta non produce una stampa nuova. Ogni riga dice prima del clic se la richiesta si può fare, e se no perché:
+
+| Motivo | Quando |
+| --- | --- |
+| `E_PORTALE_MAIL_SENZA_PDF` | la fattura non ha una stampa che può uscire |
+| `E_PORTALE_MAIL_SENZA_CONTATTO` | l'anagrafica non ha un indirizzo email per il cliente |
+| `E_PORTALE_MAIL_GIA_RICHIESTA` | una richiesta è ancora aperta |
+
+Il cliente legge a che punto è l'ultima richiesta: nessuna, in corso, inviata, fallita. Dopo un esito, buono o
+cattivo, può chiederla di nuovo. Ogni richiesta resta scritta, con chi l'ha fatta e quando; l'operatore le legge, per
+le sue aziende. Come la mail parte è al §8.
 
 ---
 
@@ -320,12 +399,13 @@ quantità.
 
 ## 8. Le mail al cliente
 
-Due mail partono da sole:
+Tre mail partono senza che un operatore le scriva:
 
 | Mail | Quando |
 | --- | --- |
 | la **conferma dell'ordine**, con la stampa allegata | dopo la conferma del carrello |
 | l'**avviso** che una richiesta di prezzo ha una risposta, o un rifiuto | dopo il gesto dell'operatore, se il carrello è ancora aperto |
+| la **fattura**, con la stampa allegata | quando il cliente la chiede (§6.5) |
 
 Non partono nella transazione del cliente o dell'operatore: le prepara **dopo** un processo per azienda
 (`invia_conferme_negozio`), col suo utente tecnico. L'ordine nasce comunque, anche se la mail non partirà mai.
@@ -346,6 +426,15 @@ Lo stato che l'operatore legge ha quattro valori:
 Quanti tentativi fa il processo prima di fermarsi è un parametro (`SHOP_INVIO_MAX_TENTATIVI`), che un'azienda può
 cambiare per sé. Una mail fallita non riparte da sola: un operatore la **fa ripartire**, dall'ordine per la conferma e
 dalla richiesta per l'avviso, e il conto dei tentativi ricomincia.
+
+La mail della fattura segue lo stesso giro, con tre differenze. Il processo **non produce la stampa**: allega quella
+che la fattura ha già, e se nel frattempo non può più uscire il tentativo fallisce. A farla ripartire è **il cliente**,
+con una richiesta nuova: la richiesta fallita resta com'è, e non c'è un gesto dell'operatore. E una richiesta spedita
+non ha uno stato suo: che la mail sia arrivata lo dice la posta.
+
+Le mail del negozio sono **dell'azienda**, non di un reparto né di una persona. La posta ha per questo un ambito suo,
+`AZIENDA`, che il solo processo del negozio può usare: la mail la vede chiunque lavori dentro quell'azienda, e porta
+l'indirizzo dell'azienda come indirizzo a cui rispondere. È l'email che l'apertura del negozio chiede (§2).
 
 Come un processo prepara e conferma una mail senza essere un operatore è in [Gestione mail](gestione-mail.md); chi è
 l'utente tecnico e come nasce per un'azienda nuova è in
@@ -379,6 +468,7 @@ L'azione `rispondi_prezzo_negozio` sta nella stessa area ed è distinta dal prez
 | --- | --- |
 | leggere catalogo e carrello, mettere, chiedere il prezzo, confermare | la veste cliente, per i clienti dei suoi conti |
 | leggere le forniture, scegliere la consegna abituale, scaricare il PDF di un ordine o di una fattura | la veste cliente, per i clienti dei suoi conti |
+| leggere le fatture inviate e quanto resta da pagare, chiedere una fattura per mail | la veste cliente, per i suoi conti |
 | mettere in vendita un articolo, scrivere una categoria | l'operatore col livello di scrittura sul negozio, per le sue aziende |
 | la riga e la categoria comuni a tutte le aziende | il super admin |
 | scrivere immagini e testi di un articolo | l'operatore col livello di scrittura sull'articolo |
@@ -407,4 +497,4 @@ gesto per cambiarle è spento col suo motivo.
 * **Non gestisce i resi**, e i testi che il database rende sono in una lingua sola.
 * **Il cliente non sceglie i componenti di un kit**, né il termine di pagamento.
 * **Non scrive indirizzi**: la consegna, anche quella abituale, è fra quelli che l'anagrafica ha già.
-* **Non manda la fattura per mail su richiesta del cliente**: il PDF si scarica.
+* **Non manda la fattura a un indirizzo scelto dal cliente**: la mail va all'indirizzo che l'anagrafica ha per lui.

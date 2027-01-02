@@ -24,6 +24,7 @@ Indice test eseguiti:
 7) test_bozza_sull_emittente_di_chi_scrive — la bozza prende l'emittente del BB `emittente_per_scrivere`
 7b) test_il_reparto_della_bozza_e_di_chi_scrive — quello del corpo non conta; SISTEMA senza (B-15)
 7c) test_bozza_di_reparto_senza_reparto_e_un_400
+7d) test_l_ambito_azienda_non_si_chiede_dalla_rotta — 400 E_EMAIL_OP sul campo, e la frase non lo propone (2027-01-01)
 8) test_bozza_con_un_campo_non_testo_e_un_400 — 400 E_EMAIL_OP col campo, non un 500 (2026-12-10)
 9) test_la_mail_della_stampa_nasce_di_reparto — senza ambito la bozza da-documento e' REPARTO (D-2); OPERATORE a scelta
 """
@@ -226,6 +227,18 @@ class EmailOperatoreNonTrovatoTests(SimpleTestCase):
         response = self._prepara(ambito="REPARTO", unita_organizzativa_id=99)
         errore = json.loads(response.content)["error"]
         self.assertEqual((response.status_code, errore["code"], errore["fields"]), (400, "E_EMAIL_OP", ["ambito"]))
+        mock_service.return_value.prepare_draft.assert_not_called()
+
+    # `AZIENDA` e' un ambito vero, ma non di una persona: la rotta lo rifiuta
+    # sul campo prima del DB, dove sarebbe un errore tecnico (500).
+    @patch(_REPARTO_DI_CHI_AGISCE, return_value=4)
+    @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)
+    @patch(_SERVICE_VIEW)
+    def test_l_ambito_azienda_non_si_chiede_dalla_rotta(self, mock_service, _emittente, _reparto):
+        response = self._prepara(ambito="AZIENDA")
+        errore = json.loads(response.content)["error"]
+        self.assertEqual((response.status_code, errore["code"], errore["fields"]), (400, "E_EMAIL_OP", ["ambito"]))
+        self.assertNotIn("AZIENDA", errore["message"])
         mock_service.return_value.prepare_draft.assert_not_called()
 
     @patch(_EMITTENTE_DI_CHI_AGISCE, return_value=32)

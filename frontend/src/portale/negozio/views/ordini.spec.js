@@ -7,10 +7,14 @@
 //
 // Indice test:
 //   1) il periodo parte dalla prima pagina e va al backend; «Mostra altri» lo tiene
+//   1-bis) al ritorno dal dettaglio l'elenco riprende da dov'era: periodo e
+//      righe (`useMostraAltre`)
 //   2) una risposta partita col periodo di prima non torna a video
 //   3) il PDF: spento col suo motivo finche' il dettaglio non dice che c'e'
 //   4) le forniture: la consegna abituale scelta torna dal backend; a negozio
 //      chiuso non si cambia
+//   5) «Inserito da»: sui soli ordini che non vengono dal negozio, in elenco e
+//      nel dettaglio, col nome dell'azienda quando la cornice lo offre
 // ------------------------------------------------------------
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
@@ -21,7 +25,9 @@ const api = vi.hoisted(() => ({
   scegliConsegnaAbituale: vi.fn(), listIndirizziConsegna: vi.fn(),
 }))
 vi.mock('../api', () => api)
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { ordineId: 9 }, meta: {} }), useRouter: () => ({}) }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { ordineId: 9 }, meta: {} }), useRouter: () => ({}), onBeforeRouteLeave: vi.fn(),
+}))
 const download = vi.hoisted(() => vi.fn())
 vi.mock('../../../core/composables/useFileDownload', async () => {
   const { ref } = await import('vue')
@@ -32,6 +38,9 @@ vi.mock('../../../core/composables/useNotify', () => ({
 }))
 
 const { monta } = await import('../../../../test/montaggio')
+const { h, ref } = await import('vue')
+const { fornisciAziendaDellArea } = await import('../../aziendaDellArea')
+const { default: OrdineInseritoDa } = await import('../components/OrdineInseritoDa.vue')
 const { default: FiltroPeriodo } = await import('../../../core/components/FiltroPeriodo.vue')
 const { default: FornitureProfilo } = await import('../components/FornitureProfilo.vue')
 const { default: SceltaConsegna } = await import('../components/SceltaConsegna.vue')
@@ -56,18 +65,29 @@ describe('area clienti: ordini e forniture', () => {
       .mockResolvedValueOnce(ordini([8], 2))
     const w = monta(OrdiniView, {}, stubs)
     await flushPromises()
-    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: null, data_a: null, limit: 20, offset: 0 })
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: null, data_a: null, limit: 10, offset: 0 })
     expect(w.findAll('.ordine-voce')).toHaveLength(2)
 
     w.findComponent(FiltroPeriodo).props('periodo').setDa(new Date(2026, 11, 1))
     await flushPromises()
-    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 20, offset: 0 })
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 10, offset: 0 })
     expect(w.findAll('.ordine-voce').map((v) => v.text())).toEqual([expect.stringContaining('ORD-7')])
 
     await w.find('button.negozio-btn').trigger('click')
     await flushPromises()
-    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 20, offset: 1 })
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 10, offset: 1 })
     expect(w.findAll('.ordine-voce')).toHaveLength(2)
+  })
+
+  it('1-bis) al ritorno dal dettaglio: il periodo e le righe di prima', async () => {
+    history.replaceState({ mostraAltre: { ordini: { righe: 40, filtri: { data_da: '2026-12-01', data_a: null } } } }, '')
+    api.listOrdini.mockResolvedValue(ordini([1, 2], 57))
+    const w = monta(OrdiniView, {}, stubs)
+    await flushPromises()
+    history.replaceState(null, '')
+    expect(api.listOrdini).toHaveBeenCalledTimes(1)
+    expect(api.listOrdini).toHaveBeenLastCalledWith({ data_da: '2026-12-01', data_a: null, limit: 40, offset: 0 })
+    expect(w.findComponent(FiltroPeriodo).props('periodo').da.value).toEqual(new Date(2026, 11, 1))
   })
 
   it('2) la risposta del periodo di prima si butta; senza ordini nel periodo lo dice', async () => {
@@ -131,5 +151,50 @@ describe('area clienti: ordini e forniture', () => {
     expect(w.findAllComponents(SceltaConsegna)[0].props('consegna')).toEqual({
       origine: 'SOGGETTO', indirizzo_id: 4, indirizzo: 'Via Verdi 2',
     })
+  })
+
+  it('5) «Inserito da» sta sui soli ordini che non vengono dal negozio', async () => {
+    const SENZA_NOME = 'portale.negozio.ordini.inserito_dall_azienda'
+    const canali = ['SHOP', 'ADMIN', 'PORTALE', null, undefined]
+    api.listOrdini.mockResolvedValueOnce(risposta({
+      count: canali.length,
+      results: canali.map((canale_origine, i) => ({
+        ordine_id: i + 1, numero: `ORD-${i + 1}`, data: '2026-12-30', totale_con_iva: 10, canale_origine,
+      })),
+    }))
+    const elenco = monta(OrdiniView, {}, stubs)
+    await flushPromises()
+    // Il canale lo dice il backend: senza, nessun segno (non si deduce).
+    expect(elenco.findAll('.ordine-voce').map((v) => v.text().includes(SENZA_NOME)))
+      .toEqual([false, true, true, false, false])
+
+    const ordine = {
+      ordine_id: 9, numero: 'ORD-9', data: '2026-12-30', righe: [], note: [], riepilogo_iva: [], documento: 'FATTURA',
+      pdf_disponibile: true, pdf_motivo_key: null,
+    }
+    api.getOrdine.mockResolvedValueOnce(risposta({ ...ordine, canale_origine: 'ADMIN' }))
+    const scritto = monta(OrdineView, {}, stubs)
+    await flushPromises()
+    expect(scritto.find('.negozio-testata').text()).toContain(SENZA_NOME)
+
+    api.getOrdine.mockResolvedValueOnce(risposta({ ...ordine, canale_origine: 'SHOP' }))
+    const confermato = monta(OrdineView, {}, stubs)
+    await flushPromises()
+    expect(confermato.findComponent(OrdineInseritoDa).exists()).toBe(true)
+    expect(confermato.find('.ordine-inserito-da').exists()).toBe(false)
+
+    // Dentro la cornice dell'area il segno nomina l'azienda da cui si entra.
+    const azienda = ref(undefined)
+    const Cornice = {
+      setup() {
+        fornisciAziendaDellArea(azienda)
+        return () => h(OrdineInseritoDa, { canale: 'ADMIN' })
+      },
+    }
+    const dentro = monta(Cornice)
+    expect(dentro.text()).toBe(SENZA_NOME)
+    azienda.value = { nome: 'Rossi Srl', immagine_sha256: null }
+    await flushPromises()
+    expect(dentro.text()).toBe('portale.negozio.ordini.inserito_da')
   })
 })

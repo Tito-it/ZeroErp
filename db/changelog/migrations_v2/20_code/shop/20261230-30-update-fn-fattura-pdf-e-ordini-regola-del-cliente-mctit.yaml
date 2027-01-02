@@ -1,0 +1,286 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# AREA CLIENTI: IL PDF DELLA FATTURA E GLI ORDINI CHIEDONO LA REGOLA COMUNE
+#   Brief: brief-area-clienti-fatture-e-saldi §4 (F-2, F-8), §6.2.
+#
+#   shop.fn_fattura_pdf          la fattura che il cliente legge, non «fuori
+#                                dalla bozza»
+#   shop.fn_ordini_del_cliente   la regola della policy, non un confronto suo
+#
+# Girano da proprietario e la policy non la incontrano: chiedono la stessa
+# regola, script.fn_scope_fattura_letta_dal_cliente e
+# script.fn_scope_ordine_letto_dal_cliente (20261230-28).
+#
+# ── CHE COSA CAMBIA PER IL PDF ───────────────────────────────────
+#   Una fattura numerata e non ancora inviata rispondeva «PDF non
+#   disponibile»: diceva al cliente che li' c'era qualcosa. Ora risponde
+#   E_FATTURA_NON_TROVATA, come quella che non esiste.
+#   E_SHOP_PDF_NON_DISPONIBILE resta per la fattura inviata senza una stampa
+#   valida.
+#
+# ── CHE COSA NON CAMBIA PER GLI ORDINI ───────────────────────────
+#   Le righe sono le stesse: la regola e' quella di prima, in un'altra sede.
+#
+# Firme, volatilita', SECURITY e search_path invariati.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-30-update-fn-fattura-pdf-e-ordini-regola-del-cliente-mctit.yaml
+
+  - changeSet:
+      id: 20261230-30-update-fn-fattura-pdf-e-ordini-regola-del-cliente
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Area clienti: il PDF della fattura e l'elenco degli ordini chiedono la regola «il cliente lo legge» alla sua sede. Brief: brief-area-clienti-fatture-e-saldi §6.2.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. Il PDF della fattura chiede la regola delle letture
+              --    Corpo dal vivo (dbdev, 2026-12-31): cambia il confronto sullo stato.
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION shop.fn_fattura_pdf(
+                  p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE)
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_fattura_pdf';
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(c_chi);
+                  v_trovata   boolean := false;  -- un esito, non una colonna
+              BEGIN
+                  -- Scopo: dove sta il PDF di una fattura della veste CLIENTE della
+                  --   sessione: di un conto del suo perimetro, e fra quelle che il
+                  --   cliente legge (script.fn_scope_fattura_letta_dal_cliente).
+                  IF v_identita IS NOT NULL
+                     AND script.fn_ruolo_applicativo_di_sessione(c_chi) = 'CLIENTE'::config.ruolo_applicativo THEN
+                      SELECT EXISTS (
+                                 SELECT 1
+                                   FROM vendite.fatture f
+                                  WHERE f.id = p_fattura_id
+                                    AND script.fn_scope_ba_perimetro(
+                                            script.fn_get_identita_ba_perimetro(v_identita), f.billing_account_id)
+                                    AND script.fn_scope_fattura_letta_dal_cliente(f.id))
+                        INTO v_trovata;
+                  END IF;
+
+                  -- La fattura che non esiste, quella di un altro e quella non ancora
+                  -- inviata rispondono uguale.
+                  IF NOT v_trovata THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('campo', 'fattura_id', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          coalesce(p_fattura_id::text, 'NULL'));
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT s.storage_key, s.file_name, s.mime_type, s.sha256
+                    FROM shop.fn_stampa_scaricabile('FATTURA', p_fattura_id, 'FATTURA_VENDITA') s;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PDF_NON_DISPONIBILE',
+                          jsonb_build_object('documento', 'FATTURA', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura_pdf(bigint) IS
+                  'Lettura dell''area clienti: dove sta il PDF di una fattura (storage_key), col nome del file (file_name), il tipo (mime_type) e l''impronta (sha256), per servirlo al cliente. Una riga, o un errore. La fattura e'' di un conto del perimetro della veste CLIENTE della sessione (script.fn_get_identita_ba_perimetro) ed e'' fra quelle che il cliente legge (script.fn_scope_fattura_letta_dal_cliente, la fattura inviata): di un altro, non ancora inviata, inesistente o senza una veste CLIENTE, E_FATTURA_NON_TROVATA, uguale in tutti i casi. Il file e'' quello di shop.fn_stampa_scaricabile, per il tipo FATTURA_VENDITA: una fattura che il cliente legge ma senza una stampa valida risponde E_SHOP_PDF_NON_DISPONIBILE. Non produce la stampa. Non chiede il negozio aperto: le fatture le legge anche il cliente senza negozio. SECURITY DEFINER: il cliente non legge le stampe.';
+
+              -- ------------------------------------------------------------
+              -- 2. Gli ordini del cliente chiedono la regola della policy
+              --    Corpo dal vivo (dbdev, 2026-12-31): cade il confronto scritto qui.
+              -- ------------------------------------------------------------
+              CREATE OR REPLACE FUNCTION shop.fn_ordini_del_cliente(
+                  p_chi       text,
+                  p_ordine_id vendite.ordini.id%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  ordine_id            vendite.ordini.id%TYPE,
+                  numero               vendite.ordini.numero%TYPE,
+                  data                 vendite.ordini.data%TYPE,
+                  stato                config.stati_doc_ordini.codice_interno%TYPE,
+                  stato_descrizione    config.stati_doc_ordini.descrizione%TYPE,
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  totale_con_iva       vendite.ordini.totale_doc%TYPE,
+                  anno                 vendite.ordini.anno%TYPE,
+                  serie                vendite.ordini.serie%TYPE,
+                  progressivo          vendite.ordini.progressivo%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(p_chi);
+                  v_perimetro bigint[];
+              BEGIN
+                  -- Scopo: gli ordini che la veste CLIENTE della sessione legge (tutti,
+                  --   o il solo p_ordine_id): quelli dei conti del suo perimetro, fra
+                  --   quelli che il cliente legge (script.fn_scope_ordine_letto_dal_cliente).
+                  --   Senza una veste CLIENTE: zero righe.
+                  IF v_identita IS NULL
+                     OR script.fn_ruolo_applicativo_di_sessione(p_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
+                      RETURN;
+                  END IF;
+                  v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
+
+                  RETURN QUERY
+                  SELECT o.id, o.numero, o.data, st.codice_interno, st.descrizione,
+                         c.id, u.descrizione,
+                         (SELECT r.snapshot ->> 'display'
+                            FROM script.fn_resolve_indirizzo_documento(
+                                     c.soggetto_ruolo_id, c.istanza_utility_id, 'FORNITURA') r),
+                         round(o.totale_doc, 2), o.anno, o.serie, o.progressivo
+                    FROM vendite.ordini o
+                    JOIN config.stati_doc_ordini st ON st.id = o.stato_doc_ordine_id
+                    JOIN config.utilities u         ON u.id  = o.utility_id
+                    LEFT JOIN anagrafiche.clienti c ON c.billing_account_id = o.billing_account_id
+                   WHERE script.fn_scope_ba_perimetro(v_perimetro, o.billing_account_id)
+                     AND script.fn_scope_ordine_letto_dal_cliente(o.stato_doc_ordine_id)
+                     AND (p_ordine_id IS NULL OR o.id = p_ordine_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordini_del_cliente(text, bigint) IS
+                  'Gli ordini che la veste CLIENTE della sessione legge nel negozio (tutti, o il solo p_ordine_id): quelli dei conti del suo perimetro (script.fn_get_identita_ba_perimetro), fra quelli che il cliente legge (script.fn_scope_ordine_letto_dal_cliente: fuori dallo stato iniziale). Ci sono gli ordini nati dal carrello e quelli scritti da un operatore, gli annullati si'', le bozze mai. Non chiede il negozio aperto: il cliente cessato legge ancora i suoi ordini. Per ognuno: numero, data, stato (codice e descrizione), il cliente del conto con la descrizione dell''utility e l''indirizzo della fornitura, totale, e anno, serie e progressivo per l''ordinamento. Senza una veste CLIENTE: zero righe. Sede unica del perimetro per shop.fn_ordini e shop.fn_ordine. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              CREATE OR REPLACE FUNCTION shop.fn_fattura_pdf(
+                  p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE)
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_fattura_pdf';
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(c_chi);
+                  v_trovata   boolean := false;  -- un esito, non una colonna
+              BEGIN
+                  -- Scopo: dove sta il PDF di una fattura della veste CLIENTE della
+                  --   sessione: di un conto del suo perimetro, e mai una bozza.
+                  IF v_identita IS NOT NULL
+                     AND script.fn_ruolo_applicativo_di_sessione(c_chi) = 'CLIENTE'::config.ruolo_applicativo THEN
+                      SELECT EXISTS (
+                                 SELECT 1
+                                   FROM vendite.fatture f
+                                  WHERE f.id = p_fattura_id
+                                    AND script.fn_scope_ba_perimetro(
+                                            script.fn_get_identita_ba_perimetro(v_identita), f.billing_account_id)
+                                    AND f.stato_doc_fiscale_id
+                                        <> script.fn_stato_iniziale_id('config.stati_doc_fiscale'::regclass))
+                        INTO v_trovata;
+                  END IF;
+
+                  -- La fattura che non esiste, quella di un altro e la bozza rispondono uguale.
+                  IF NOT v_trovata THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('campo', 'fattura_id', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          coalesce(p_fattura_id::text, 'NULL'));
+                  END IF;
+
+                  RETURN QUERY
+                  SELECT s.storage_key, s.file_name, s.mime_type, s.sha256
+                    FROM shop.fn_stampa_scaricabile('FATTURA', p_fattura_id, 'FATTURA_VENDITA') s;
+
+                  IF NOT FOUND THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_SHOP_PDF_NON_DISPONIBILE',
+                          jsonb_build_object('documento', 'FATTURA', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          VARIADIC ARRAY[]::text[]);
+                  END IF;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura_pdf(bigint) IS
+                  'Lettura dell''area clienti: dove sta il PDF di una fattura (storage_key), col nome del file (file_name), il tipo (mime_type) e l''impronta (sha256), per servirlo al cliente. Una riga, o un errore. La fattura e'' di un conto del perimetro della veste CLIENTE della sessione (script.fn_get_identita_ba_perimetro) e non e'' nello stato iniziale: di un altro, in bozza, inesistente o senza una veste CLIENTE, E_FATTURA_NON_TROVATA, uguale in tutti i casi. Il file e'' quello di shop.fn_stampa_scaricabile, per il tipo FATTURA_VENDITA: una fattura non ancora inviata allo SDI, o senza una stampa valida, risponde E_SHOP_PDF_NON_DISPONIBILE. Non produce la stampa. Non chiede il negozio aperto: le fatture le legge anche il cliente senza negozio. SECURITY DEFINER: il cliente non legge le stampe.';
+
+              CREATE OR REPLACE FUNCTION shop.fn_ordini_del_cliente(
+                  p_chi       text,
+                  p_ordine_id vendite.ordini.id%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  ordine_id            vendite.ordini.id%TYPE,
+                  numero               vendite.ordini.numero%TYPE,
+                  data                 vendite.ordini.data%TYPE,
+                  stato                config.stati_doc_ordini.codice_interno%TYPE,
+                  stato_descrizione    config.stati_doc_ordini.descrizione%TYPE,
+                  cliente_id           anagrafiche.clienti.id%TYPE,
+                  utility_descrizione  config.utilities.descrizione%TYPE,
+                  fornitura_indirizzo  text,
+                  totale_con_iva       vendite.ordini.totale_doc%TYPE,
+                  anno                 vendite.ordini.anno%TYPE,
+                  serie                vendite.ordini.serie%TYPE,
+                  progressivo          vendite.ordini.progressivo%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(p_chi);
+                  v_perimetro bigint[];
+                  v_bozza     config.stati_doc_ordini.id%TYPE;
+              BEGIN
+                  -- Scopo: gli ordini che la veste CLIENTE della sessione legge (tutti,
+                  --   o il solo p_ordine_id): quelli dei conti del suo perimetro, fuori
+                  --   dalla bozza. Senza una veste CLIENTE: zero righe.
+                  IF v_identita IS NULL
+                     OR script.fn_ruolo_applicativo_di_sessione(p_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
+                      RETURN;
+                  END IF;
+                  v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
+                  v_bozza     := script.fn_stato_iniziale_id('config.stati_doc_ordini'::regclass);
+
+                  RETURN QUERY
+                  SELECT o.id, o.numero, o.data, st.codice_interno, st.descrizione,
+                         c.id, u.descrizione,
+                         (SELECT r.snapshot ->> 'display'
+                            FROM script.fn_resolve_indirizzo_documento(
+                                     c.soggetto_ruolo_id, c.istanza_utility_id, 'FORNITURA') r),
+                         round(o.totale_doc, 2), o.anno, o.serie, o.progressivo
+                    FROM vendite.ordini o
+                    JOIN config.stati_doc_ordini st ON st.id = o.stato_doc_ordine_id
+                    JOIN config.utilities u         ON u.id  = o.utility_id
+                    LEFT JOIN anagrafiche.clienti c ON c.billing_account_id = o.billing_account_id
+                   WHERE script.fn_scope_ba_perimetro(v_perimetro, o.billing_account_id)
+                     AND o.stato_doc_ordine_id <> v_bozza
+                     AND (p_ordine_id IS NULL OR o.id = p_ordine_id);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_ordini_del_cliente(text, bigint) IS
+                  'Gli ordini che la veste CLIENTE della sessione legge nel negozio (tutti, o il solo p_ordine_id): quelli dei conti del suo perimetro (script.fn_get_identita_ba_perimetro), fuori dallo stato iniziale. Ci sono gli ordini nati dal carrello e quelli scritti da un operatore, gli annullati si'', le bozze mai. Non chiede il negozio aperto: il cliente cessato legge ancora i suoi ordini. Per ognuno: numero, data, stato (codice e descrizione), il cliente del conto con la descrizione dell''utility e l''indirizzo della fornitura, totale, e anno, serie e progressivo per l''ordinamento. Senza una veste CLIENTE: zero righe. Sede unica del perimetro per shop.fn_ordini e shop.fn_ordine. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio.';

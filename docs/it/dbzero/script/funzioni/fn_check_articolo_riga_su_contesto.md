@@ -100,6 +100,30 @@ BEGIN
             'valori',     jsonb_build_array(v_codice, to_char(v_obsoleto_dal, 'DD/MM/YYYY')));
     END IF;
 
+    -- ===================== VETRINA DEL NEGOZIO ====================
+    -- La riga di shop.articoli_vendibili: che cosa si puo' mettere in
+    -- vendita nel negozio dell'area clienti. Il cliente compra merce, e
+    -- la riga d'ordine che ne nasce e' merce: l'articolo-onere, che
+    -- sull'ordine scrive un operatore, qui non entra. «E' merce» e' il
+    -- BB script.fn_natura_e_merce, come per ordine e bolla.
+    IF v_documento = 'ARTICOLO_VENDIBILE' THEN
+        IF script.fn_natura_e_merce(v_natura_id) IS NOT TRUE THEN
+            v_motivi := v_motivi || jsonb_build_object(
+                'codice',     'E_SHOP_ARTICOLO_NON_MERCE',
+                'reason',     'NATURA_NON_MERCE',
+                'reason_key', 'shop.vetrina.articolo_reason.natura_non_merce',
+                'dettaglio',  jsonb_build_object(
+                                  'campo',             'articolo_id',
+                                  'documento',         v_documento,
+                                  'articolo_id',       p_articolo_id,
+                                  'natura_vendita_id', v_natura_id),
+                -- Frase chiusa: niente da infilare nei segnaposto.
+                'valori',     jsonb_build_array());
+        END IF;
+
+        RETURN v_motivi;
+    END IF;
+
     -- =========================== PROMO ============================
     -- Una promo si crea solo se il calcolo del prezzo la puo'
     -- applicare (D-6). Il composito la riceve (prezzo da

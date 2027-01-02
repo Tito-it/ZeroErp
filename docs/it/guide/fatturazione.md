@@ -1,6 +1,6 @@
 # Guida — Fatturazione (processo end-to-end)
 
-> **Ultimo aggiornamento**: 30 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > **Destinatari**: analisti funzionali, sviluppatori backend e database
 >
@@ -1042,8 +1042,9 @@ si toglie dal lotto quella del cliente.
 
 Il blocco cade da solo quando la correzione si chiude, e l'avviso si ritira quando la fattura prende il numero. Se anche il nuovo invio è scartato, torna.
 
-⚠️ **Che cosa oggi non copre.** Nessuna funzione registra ancora gli esiti dello SDI, quindi la parte sulla scartata
-scatterà quando ci sarà. Manca anche un modo per dichiarare risolta una scartata che non si può correggere, per esempio
+⚠️ **Che cosa oggi non copre.** Nessuna funzione registra ancora gli scarti e le consegne dello SDI, quindi la parte
+sulla scartata scatterà quando ci sarà. L'invio, invece, l'operatore lo può dichiarare a mano («Dichiarare inviata
+una fattura», più sotto). Manca anche un modo per dichiarare risolta una scartata che non si può correggere, per esempio
 perché intestata al cliente sbagliato.
 
 Per chi sviluppa: l'ordine fra due fatture lo dice
@@ -1091,6 +1092,29 @@ senza risposta lascia la fattura partita, e nessuno ne libera il numero mentre i
 2. **Un tentativo partito non torna indietro.** Non si cancella e non torna «da inviare». Dopo uno scarto si apre un
    tentativo nuovo, col numero successivo.
 3. **La fattura e il numero di un tentativo non cambiano.** Sono la sua identità.
+
+#### Dichiarare inviata una fattura
+
+Una fattura può uscire dall'azienda per una strada che il programma non vede: l'invio allo SDI fatto fuori dal
+programma, o un'azienda non italiana che lo SDI non l'ha. In questi casi l'operatore la **dichiara inviata**, una
+fattura o tutte quelle di un lotto insieme
+([vendite.fn_dichiara_fatture_inviate](/dbzero/vendite/funzioni/fn_dichiara_fatture_inviate)).
+
+Da quel momento la fattura è inviata a tutti gli effetti: il numero non si libera più, il PDF esce, la si può
+spedire per email, e il cliente la legge nella sua area.
+
+* **Che cosa scrive.** Porta a «inviata» l'ultimo tentativo, se è «da inviare»; se la fattura non ha tentativi ne
+  apre uno già inviato. Sul tentativo resta scritto che è una dichiarazione a mano, di chi e quando: non è una
+  risposta dello SDI.
+* **Che cosa rifiuta.** La fattura senza numero; quella con una correzione aperta; quella già inviata o consegnata;
+  quella in invio, il cui esito lo scrive chi sta inviando; quella scartata, che si corregge e non si dichiara
+  risolta. I motivi li dà [script.fn_check_fattura_dichiarabile_inviata](/dbzero/script/funzioni/fn_check_fattura_dichiarabile_inviata),
+  anche prima del gesto.
+* **Tutte o nessuna.** Se una sola fattura dell'elenco è rifiutata, non ne viene dichiarata nessuna.
+* **Non si torna indietro.** È la seconda regola dei tentativi. Una dichiarazione sbagliata si chiude con una nota
+  di credito.
+
+**Chi può dichiarare.** Il permesso è `dichiara_fatture_inviate`. Non lo riceve nessun profilo alla nascita.
 
 ### Regole operative del modello lotti
 

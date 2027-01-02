@@ -245,6 +245,15 @@ BEGIN
         PERFORM set_config('pgtap.scrittura', 'RIFIUTATA', true);
     END;
 
+    -- I due ordini escono dalla bozza, ognuno per mano dell'operatore della sua
+    -- azienda: il cliente legge l'ordine uscito dalla bozza
+    -- (script.fn_scope_ordine_letto_dal_cliente), e la riga di B deve restargli
+    -- nascosta per il conto, non perche' l'ordine e' ancora una bozza.
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.ordini', v_a.ordine_id, 'CONFERMATO');
+    PERFORM script.fn_pgtap_set_contesto_operatore(
+        (SELECT m.auth_user_id FROM _mondi m WHERE m.emittente_fiscale_id = v_b.emittente_fiscale_id));
+    PERFORM dbops.fn_pgtap_porta_a_stato('vendite.ordini', v_b.ordine_id, 'CONFERMATO');
+
     -- ⭐ La veste CLIENTE del cliente A, come la darebbe il middleware: la riga
     --   del suo ordine (nato da ADMIN), non quella di B, e nessuna riga il cui
     --   ordine le resta nascosto.

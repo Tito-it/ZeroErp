@@ -120,6 +120,16 @@ class ApiFatturaDetail(DomainAPIView):
                                     ),
                                 },
                             ),
+                            # «Dichiara inviata»: i motivi per cui non si
+                            # puo' (lista vuota = si puo').
+                            "dichiara_inviata": inline_serializer(
+                                name="VenditeFatturaDettaglioDichiaraInviata",
+                                fields={
+                                    "motivi": serializers.ListField(
+                                        child=serializers.DictField(),
+                                    ),
+                                },
+                            ),
                             # Badge della barra azioni del drawer senza un
                             # secondo round-trip. Dict (non scalare) per
                             # reggere i prossimi contatori.

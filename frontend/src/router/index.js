@@ -204,6 +204,20 @@ const routes = [
         component: () => import('../portale/negozio/views/CarrelloView.vue'),
         meta: { domain: 'portale', menuKey: 'carrello', indietro: 'portale-home', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
       },
+      // Le fatture: dell'area clienti, non del negozio. Le vede anche chi il
+      // negozio non lo ha.
+      {
+        path: 'fatture',
+        name: 'portale-fatture',
+        component: () => import('../portale/fatture/views/FattureView.vue'),
+        meta: { domain: 'portale', menuKey: 'fatture', indietro: 'portale-home', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
+      {
+        path: 'fatture/:fatturaId(\\d+)',
+        name: 'portale-fattura',
+        component: () => import('../portale/fatture/views/FatturaView.vue'),
+        meta: { domain: 'portale', menuKey: 'fatture', indietro: 'portale-fatture', vesti: [RUOLO_APPLICATIVO.CLIENTE] }
+      },
       {
         path: 'profile',
         name: 'portale-profile',

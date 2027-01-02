@@ -1,6 +1,6 @@
 ## 📘 Documentazione Concettuale – Tabella `config.email_outbox`
 
-> **Ultimo aggiornamento**: 21 dicembre 2026
+> **Ultimo aggiornamento**: 31 dicembre 2026
 >
 > 👀 **Vedi anche**
 >
@@ -93,14 +93,18 @@ Ogni bozza ha un `ambito`:
 
 * `SISTEMA`: solo il super admin. Non ha un'azienda;
 * `REPARTO`: chi sta nel reparto della bozza, e il super admin. Vuole il reparto;
-* `OPERATORE`: chi l'ha creata, e il super admin. Vuole l'autore.
+* `OPERATORE`: chi l'ha creata, e il super admin. Vuole l'autore;
+* `AZIENDA`: chiunque lavori dentro l'azienda della bozza. È la mail che l'azienda manda da sola: la prepara il
+  solo processo delle mail del negozio, non ha reparto, e porta in `rispondi_a` l'indirizzo dell'azienda a cui il
+  cliente risponde. `rispondi_a` c'è su ogni bozza `AZIENDA` e solo su quelle
+  (`chk_email_outbox_azienda_rispondi_a`), e non è mai vuoto. Non cambia ambito.
 
 Fra `REPARTO` e `OPERATORE` si può cambiare finché è una bozza, con `config.fn_email_bozza_modifica`, e lo può fare
 **solo l'autore**: passarla a personale la toglie dagli occhi dei colleghi. Il reparto e l'account di posta seguono
 l'ambito, con la regola di `config.fn_email_ambito_bozza`; chi non ha un reparto resta `OPERATORE`. Una bozza di
 sistema non cambia ambito.
 
-Le bozze `REPARTO` e `OPERATORE` sono di un'azienda, e si vedono e si scrivono solo **dentro quell'azienda**: il
+Le bozze `REPARTO`, `OPERATORE` e `AZIENDA` sono di un'azienda, e si vedono e si scrivono solo **dentro quell'azienda**: il
 perimetro di chi guarda deve essere di una sola azienda, ed essere quella. Chi ne ha più di una, o tutte come il
 super admin, deve sceglierne una; senza, non vede posta d'azienda, nemmeno la propria.
 

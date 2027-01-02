@@ -65,9 +65,13 @@
 --   I miei ordini (caso 18)
 --   23) ci sono l'ordine del negozio e quello scritto dall'operatore; la bozza no
 --   24) la bozza non si apre: E_ORD_NOT_FOUND
+--   Da dove e' nato l'ordine (R-15; nel file stanno dopo il 23)
+--   40) «I miei ordini» rende il canale: SHOP per l'ordine del negozio,
+--       ADMIN per quello scritto dall'operatore
+--   41) lo stesso nella risposta della conferma e nel dettaglio dei due ordini
 --   Il cliente non scrive ordini da se' (caso 8)
 --   25) non inserisce un ordine a mano
---   26) non porta la bozza dell'operatore a confermata: E_ORD_NOT_FOUND
+--   26) non porta la bozza dell'operatore a confermata: non la vede
 --   27) nemmeno scrivendo lo stato sulla riga: la bozza e' rimasta bozza
 --   28) sul conto ci sono i tre ordini di prima, e nessun altro
 --   L'indirizzo (caso 24)
@@ -92,7 +96,7 @@ BEGIN;
 DO $ctx$ BEGIN PERFORM script.fn_pgtap_set_contesto_operatore(); END $ctx$;
 SET CONSTRAINTS ALL IMMEDIATE;
 
-SELECT plan(39);
+SELECT plan(41);
 
 -- ============================================================
 -- Fixture
@@ -411,6 +415,27 @@ SELECT is(
              UNION ALL SELECT 'operatore', ordine_id FROM t_operatore) x),
     '23) ci sono l''ordine del negozio e quello scritto dall''operatore; la bozza no');
 
+-- Il canale: lo scrive chi crea l'ordine, e le letture del cliente lo rendono com'e'.
+SELECT is(
+    (SELECT string_agg(CASE o.ordine_id
+                         WHEN (SELECT (t.o->>'ordine_id')::bigint FROM t_ordine t) THEN 'negozio'
+                         WHEN (SELECT ordine_id FROM t_operatore) THEN 'operatore'
+                         ELSE 'altro' END || ':' || o.canale_origine, ' ' ORDER BY o.ordine_id)
+       FROM shop.fn_ordini(50, 0) o),
+    (SELECT string_agg(x.chi || ':' || x.canale, ' ' ORDER BY x.id)
+       FROM (SELECT 'negozio' AS chi, 'SHOP' AS canale, (t.o->>'ordine_id')::bigint AS id FROM t_ordine t
+             UNION ALL SELECT 'operatore', 'ADMIN', ordine_id FROM t_operatore) x),
+    '40) «I miei ordini» rende il canale: SHOP per l''ordine del negozio, ADMIN per quello dell''operatore');
+
+SELECT is(
+    (SELECT format('%s|%s|%s',
+                   t.o->>'canale_origine',
+                   shop.fn_ordine((t.o->>'ordine_id')::bigint)->>'canale_origine',
+                   shop.fn_ordine((SELECT ordine_id FROM t_operatore))->>'canale_origine')
+       FROM t_ordine t),
+    'SHOP|SHOP|ADMIN',
+    '41) lo stesso nella risposta della conferma e nel dettaglio dei due ordini');
+
 SELECT is(pg_temp.codice(format('SELECT shop.fn_ordine(%s)', (SELECT ordine_id FROM t_bozza))),
           'E_ORD_NOT_FOUND', '24) la bozza non si apre: E_ORD_NOT_FOUND');
 
@@ -421,9 +446,23 @@ SELECT isnt(pg_temp.codice(format('INSERT INTO vendite.ordini (billing_account_i
                                   (SELECT billing_account_id FROM t_mondo))),
             'ok', '25) il cliente non inserisce un ordine a mano');
 
-SELECT is(pg_temp.codice(format($$SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini'::regclass, %s, 'CONFERMATO')$$,
-                                (SELECT ordine_id FROM t_bozza))),
-          'E_ORD_NOT_FOUND', '26) non porta la bozza dell''operatore a confermata: E_ORD_NOT_FOUND');
+-- ⚠️ 2027-01-01: il cliente legge i soli ordini usciti dall'azienda (20261230-28 … -30,
+--   brief-area-clienti-fatture-e-saldi), quindi la bozza non la vede nemmeno: il
+--   builder si ferma alla lettura della testata, prima del verbo che rispondeva
+--   E_ORD_NOT_FOUND. Si asserisce la frase del builder: un rifiuto senza codice
+--   da solo non distingue.
+CREATE OR REPLACE FUNCTION pg_temp.frase(p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+    EXECUTE p_sql;
+    RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+    RETURN SQLERRM;
+END $$;
+
+SELECT matches(pg_temp.frase(format($$SELECT dbops.fn_pgtap_porta_a_stato('vendite.ordini'::regclass, %s, 'CONFERMATO')$$,
+                                    (SELECT ordine_id FROM t_bozza))),
+               'non esiste o non e'' visibile$',
+               '26) non porta la bozza dell''operatore a confermata: non la vede');
 
 DO $fx$
 BEGIN

@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Tid (Michele Carlo Titini)
 # Doc: Python
-# Scopo: Le mail del negozio al cliente (processo `invia_conferme_negozio`): la
-#        conferma di un ordine nato dal carrello, con la stampa allegata, e
+# Scopo: Le mail dell'area clienti al cliente (processo `invia_conferme_negozio`):
+#        la conferma di un ordine nato dal carrello, con la stampa allegata,
 #        l'avviso che una richiesta di prezzo ha una risposta o un rifiuto
-#        (brief-negozio-area-clienti §3.5).
+#        (brief-negozio-area-clienti §3.5), e la fattura che il cliente ha
+#        chiesto di ricevere (brief-area-clienti-fatture-e-saldi §8 punto 15).
 # Note: ⭐ Il lavoro e' lo stato scritto sul carrello e sulla riga, non una coda
 #       (`shop.fn_invio_lavoro`): un giro che cade non perde niente. E qui non si
 #       spedisce: si conferma la bozza, e la posta la fa `send_pending_emails`.
@@ -14,6 +15,9 @@
 #       fra le due, quello dopo riparte da quella bozza.
 #       ⭐ La stampa sta FUORI dalle transazioni: scrive un file. Se poi la
 #       bozza non nasce, il giro dopo usa quella stampa invece di farne un'altra.
+#       ⛔ La stampa di una FATTURA non si produce mai: si allega quella che il
+#       cliente scaricherebbe, e la sceglie il lavoro (`documento_generato_id`).
+#       Se non puo' piu' uscire e' un tentativo non riuscito.
 #       ⛔ Un errore resta della sua mail: la riga lo conta, e dopo i tentativi
 #       dell'azienda diventa «fallita». Le altre mail vanno avanti.
 # ------------------------------------------------------------
@@ -32,6 +36,7 @@ from apps.config.sorgenti import SORGENTE_ORDINE_VENDITA
 from apps.core.db.email_repository import EmailRepository
 from apps.core.db.processi_repository import ProcessiRepository
 from apps.core.services.db_error_fields import db_error_code, diagnostica_db
+from apps.core.services.email_constants import AMBITO_AZIENDA
 from apps.core.services.email_outbox_service import EmailOutboxService
 from apps.core.services.email_service import EmailDispatchService
 from apps.core.services.fan_out import messaggio_eccezione
@@ -50,13 +55,20 @@ logger = logging.getLogger(__name__)
 LIMITE_PER_AZIENDA = 50
 
 TIPO_CONFERMA = "CONFERMA"
+TIPO_FATTURA = "FATTURA"
 TEMPLATE_CONFERMA = "NEGOZIO_CONFERMA_ORDINE"
+TEMPLATE_FATTURA = "PORTALE_FATTURA_RICHIESTA"
 # L'esito della richiesta di prezzo (`shop.fn_invio_lavoro`) → il testo.
 TEMPLATE_AVVISO = {"RISPOSTA": "NEGOZIO_PREZZO_RISPOSTA", "RIFIUTO": "NEGOZIO_PREZZO_RIFIUTO"}
 
-# ⚠️ L'ambito della bozza: dell'utente tecnico, non dell'azienda (P-30 del brief,
-#    che Tid deve confermare). Se cambia, cambia qui.
-AMBITO = "OPERATORE"
+# ⭐ L'ambito della bozza: la mail del negozio e' dell'AZIENDA (R-17 del brief,
+#    §20; Tid, 2026-12-31), non dell'utente tecnico che la prepara: la vede chi
+#    lavora dentro quell'azienda, e chi risponde scrive all'azienda.
+# ⛔ `rispondi_a` non si passa: lo scrive il DB dal contatto predefinito
+#    dell'azienda (`E_CAMPO_NON_AMMESSO` a chi lo manda). Se l'azienda non lo
+#    ha, la bozza non nasce (`E_EMAIL_AZIENDA_SENZA_INDIRIZZO`): e' un
+#    tentativo non riuscito di questa mail, come gli altri.
+AMBITO = AMBITO_AZIENDA
 
 # Come e' finita una mail in questo giro.
 PARTITA = "partite"
@@ -76,7 +88,7 @@ class _MailNonPreparabile(Exception):
 
 
 class NegozioInvioService:
-    """Prepara e conferma le mail del negozio di UN'azienda.
+    """Prepara e conferma le mail dell'area clienti di UN'azienda.
 
     Gira dentro l'identita' del suo utente tecnico (`giro_per_azienda`).
     """
@@ -139,7 +151,15 @@ class NegozioInvioService:
         if voce["tipo"] == TIPO_CONFERMA:
             documento_id = self._stampa(voce)
             with transaction.atomic():
-                email_id = self._bozza_conferma(documento_id)
+                email_id = self._bozza_da_stampa(documento_id, template=TEMPLATE_CONFERMA, documento="ordine")
+                self._repo.lega_bozza(voce["tipo"], voce["id"], email_id)
+        elif voce["tipo"] == TIPO_FATTURA:
+            if not voce["documento_generato_id"]:
+                raise _MailNonPreparabile("La stampa della fattura non può più uscire.")
+            with transaction.atomic():
+                email_id = self._bozza_da_stampa(
+                    int(voce["documento_generato_id"]), template=TEMPLATE_FATTURA, documento="fattura",
+                )
                 self._repo.lega_bozza(voce["tipo"], voce["id"], email_id)
         else:
             with transaction.atomic():
@@ -165,24 +185,29 @@ class NegozioInvioService:
             sorgente_tipo_id=tipo_id, sorgente_id=ordine_id,
         )["id"])
 
-    # Scopo: la bozza della conferma d'ordine. Azienda, controparte,
-    #        destinatario e allegati li mette il verbo, dalla stampa.
-    def _bozza_conferma(self, documento_id: int) -> int:
+    # Scopo: la bozza di una mail che porta la stampa di un documento: la
+    #        conferma d'ordine, la fattura chiesta dal cliente. Azienda,
+    #        controparte, destinatario e allegati li mette il verbo, dalla
+    #        stampa. `documento` e' il prefisso delle variabili del testo
+    #        (`ordine_numero`, `fattura_data`).
+    # ⛔ Il destinatario non si passa: quando la bozza la scrive il processo il
+    #    verbo usa la stessa regola del lavoro (D-F21).
+    def _bozza_da_stampa(self, documento_id: int, *, template: str, documento: str) -> int:
         dati = self._email_repo.dati_invio_documento(documento_id)
         if dati is None:
-            raise _MailNonPreparabile("La stampa dell'ordine non si trova.")
+            raise _MailNonPreparabile("La stampa del documento non si trova.")
         variabili = {
-            "ordine_numero": dati["documento_numero"],
-            "ordine_data": format_date(dati["documento_data"]),
+            f"{documento}_numero": dati["documento_numero"],
+            f"{documento}_data": format_date(dati["documento_data"]),
             "azienda": dati["azienda"],
         }
-        template, _account, oggetto, corpo_html, corpo_testo = self._testi.resolve_and_render(
-            codice_template=TEMPLATE_CONFERMA, variabili=variabili,
+        template_riga, _account, oggetto, corpo_html, corpo_testo = self._testi.resolve_and_render(
+            codice_template=template, variabili=variabili,
         )
         return self._email_repo.bozza_da_documento(
             documento_generato_id=documento_id, ambito=AMBITO,
             oggetto=oggetto, corpo_html=corpo_html, corpo_testo=corpo_testo,
-            email_template_id=template["id"], contesto_json=variabili,
+            email_template_id=template_riga["id"], contesto_json=variabili,
         )
 
     # Scopo: la bozza dell'avviso di una risposta al prezzo, o di un rifiuto.

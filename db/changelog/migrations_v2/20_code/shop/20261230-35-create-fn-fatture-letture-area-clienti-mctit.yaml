@@ -1,0 +1,677 @@
+# ------------------------------------------------------------
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Liquibase changelog per Zero ERP
+# Copyright (C) 2026 Tid (Michele Carlo Titini)
+#
+# Rilasciato sotto GNU AGPLv3 o versione successiva.
+# Vedi LICENSE.md per il testo completo della licenza.
+# ------------------------------------------------------------
+# AREA CLIENTI: LE LETTURE DELLE FATTURE
+#   Brief: brief-area-clienti-fatture-e-saldi §6.3, §10.6.
+#
+#   shop.fn_fatture_totali()      quanto deve, quanto e' scaduto, per valuta
+#   shop.fn_fatture(...)          una pagina dell'elenco, coi filtri
+#   shop.fn_fattura(id)           una fattura col dettaglio
+#
+#   Sotto, non dell'applicazione:
+#   shop.fn_fatture_del_cliente         le fatture che la veste legge, coi saldi
+#   shop.fn_fatture_rate                le rate: residuo, scaduto, stato
+#   shop.fn_stato_pagamento             la parola per lo schermo
+#   shop.fn_fattura_componi             l'oggetto di una fattura
+#   shop.fn_check_fattura_mail_richiedibile, shop.fn_fattura_mail_stato
+#   shop.fn_stampa_scaricabile          rende anche quale stampa e'
+#
+# ── UNA SOLA SEDE PER OGNI REGOLA ────────────────────────────────
+#   Chi legge: shop.fn_fatture_del_cliente, con la regola della policy
+#   (script.fn_scope_fattura_letta_dal_cliente). Quanto resta: la base unica
+#   dei saldi di pagamenti. Che cosa e' scaduto: shop.fn_fatture_rate. La
+#   parola per lo schermo: shop.fn_stato_pagamento. L'oggetto: elenco e
+#   dettaglio passano da shop.fn_fattura_componi.
+#
+# ── «IN LAVORAZIONE» NON ESCE ────────────────────────────────────
+#   Le letture girano da proprietario: li' l'importo dichiarato e non ancora
+#   registrato non e' zero come per il cliente. Non si legge e non si rende.
+#
+# ── UN OGGETTO, NON UNA TABELLA ──────────────────────────────────
+#   Le tre letture rendono jsonb: un campo in piu' domani non cambia una
+#   firma. shop.fn_ordini resta una tabella.
+#
+# La postura e' nel changeSet di 90_end dello stesso giro, nel loop
+# 20260205-41 e nel provisioning.
+# ------------------------------------------------------------
+
+databaseChangeLog:
+  - logicalFilePath: migrations_v2/20_code/shop/20261230-35-create-fn-fatture-letture-area-clienti-mctit.yaml
+
+  - changeSet:
+      id: 20261230-35-create-fn-fatture-letture-area-clienti
+      author: mctit
+      runOnChange: false
+      failOnError: true
+      comment: >
+        Area clienti: i totali, l'elenco e il dettaglio delle fatture del cliente, coi saldi dalla base unica. Brief: brief-area-clienti-fatture-e-saldi §10.6.
+      changes:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              -- ------------------------------------------------------------
+              -- 1. La stampa che esce dice anche quale stampa e'
+              --    Corpo dal vivo (dbdev, 2027-01-01): una colonna in piu', in coda.
+              --    La firma dei parametri non cambia; RETURNS TABLE si', e vuole il DROP.
+              -- ------------------------------------------------------------
+              DROP FUNCTION shop.fn_stampa_scaricabile(character varying, bigint, character varying);
+
+              CREATE FUNCTION shop.fn_stampa_scaricabile(
+                  p_sorgente    config.sorgenti.codice_interno%TYPE,
+                  p_sorgente_id documenti.documenti_generati.sorgente_id%TYPE,
+                  p_tipo_output documenti.tipi_documento_output.codice_interno%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE,
+                  documento_generato_id  documenti.documenti_generati.id%TYPE)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: il file principale dell'ultima stampa di un documento, del tipo
+                  --   chiesto, che puo' uscire dall'azienda. Una riga, o nessuna. Non
+                  --   guarda chi chiede.
+                  SELECT f.storage_key, f.file_name, f.mime_type, f.sha256, d.id
+                    FROM config.sorgenti s
+                    JOIN documenti.documenti_generati d
+                      ON d.sorgente_tipo_id = s.id
+                     AND d.sorgente_id = p_sorgente_id
+                    -- Il tipo lo nomina chi chiama: una stampa di un altro tipo della
+                    -- stessa sorgente non esce al suo posto.
+                    JOIN documenti.tipi_documento_output t
+                      ON t.id = d.tipo_documento_output_id
+                     AND t.codice_interno = p_tipo_output
+                    JOIN documenti.documenti_generati_file f
+                      ON f.documento_generato_id = d.id
+                     AND f.is_principale
+                   WHERE s.codice_interno = p_sorgente
+                     -- Superata, o di una fattura che lo SDI non ha ancora ricevuto: la
+                     -- regola e' quella della mail, e sta nel suo building block.
+                     AND script.fn_motivo_stampa_non_spedibile(d.id) IS NULL
+                   ORDER BY d.progressivo_sorgente DESC, d.id DESC
+                   LIMIT 1
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_stampa_scaricabile(config.sorgenti.codice_interno%TYPE, documenti.documenti_generati.sorgente_id%TYPE, documenti.tipi_documento_output.codice_interno%TYPE) IS
+                  'Il file che un cliente puo'' ricevere per un suo documento: il PDF principale dell''ultima stampa (documenti.documenti_generati, per progressivo) del documento p_sorgente_id della sorgente p_sorgente (codice_interno di config.sorgenti), fra le sole stampe del tipo p_tipo_output (codice_interno di documenti.tipi_documento_output) che possono uscire dall''azienda. Il tipo lo nomina chi chiama: la stessa sorgente puo'' avere stampe di piu'' tipi, e una di un altro tipo non esce al posto di quella chiesta, nemmeno se e'' piu'' recente. Una stampa esce con la regola della mail, script.fn_motivo_stampa_non_spedibile: non e'' superata, e se e'' di una fattura la fattura e'' gia'' inviata allo SDI. Rende storage_key, file_name, mime_type, sha256 e documento_generato_id (la stampa a cui il file appartiene); nessuna riga se il documento non ha ancora una stampa cosi'', o se sorgente o tipo non sono a catalogo. Non produce la stampa e non guarda chi chiede: il perimetro lo decide chi la chiama. La leggono lo scarico (shop.fn_ordine_pdf, shop.fn_fattura_pdf), le letture che dicono se il PDF c''e'' (shop.fn_ordine_componi, shop.fn_fattura_componi), la richiesta di mail di una fattura (shop.fn_check_fattura_mail_richiedibile) e il processo che la manda (shop.fn_invio_lavoro). INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, e li'' legge le stampe da proprietario.';
+
+              DO $porta$
+              BEGIN
+                  -- La funzione ricreata nasce coi privilegi di default: torna riservata.
+                  REVOKE EXECUTE ON FUNCTION shop.fn_stampa_scaricabile(character varying, bigint, character varying) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION shop.fn_stampa_scaricabile(character varying, bigint, character varying) FROM zeroerp_app;
+                  END IF;
+              END
+              $porta$;
+
+              -- ------------------------------------------------------------
+              -- 2. Lo stato di pagamento, per la fattura e per la rata
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_stato_pagamento(p_residuo numeric, p_scaduto numeric)
+               RETURNS text
+               LANGUAGE sql
+               IMMUTABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: la parola che lo schermo del cliente mostra per un importo.
+                  --   L'ordine e' la regola: lo scaduto vince sul «da pagare».
+                  SELECT CASE WHEN COALESCE(p_scaduto, 0) > 0 THEN 'SCADUTA'
+                              WHEN COALESCE(p_residuo, 0) > 0 THEN 'DA_PAGARE'
+                              WHEN COALESCE(p_residuo, 0) < 0 THEN 'A_CREDITO'
+                              ELSE 'PAGATA'
+                         END
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_stato_pagamento(numeric, numeric) IS
+                  'Lo stato di pagamento che l''area clienti mostra per una fattura o per una rata, dal residuo e dalla sua parte scaduta: SCADUTA se c''e'' dello scaduto, DA_PAGARE se resta un importo da pagare, A_CREDITO se il residuo e'' negativo, PAGATA se e'' zero. L''ordine e'' la regola: una fattura in parte scaduta e'' SCADUTA. Valori vuoti contano zero. La leggono shop.fn_fatture_rate e shop.fn_fatture_del_cliente: la parola si decide in una sede sola. Interna.';
+
+              -- ------------------------------------------------------------
+              -- 3. Le rate, col residuo e lo scaduto
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_fatture_rate(p_fattura_ids bigint[])
+               RETURNS TABLE(
+                  fattura_id     vendite.fatture_scadenze.fattura_id%TYPE,
+                  scadenza_id    vendite.fatture_scadenze.id%TYPE,
+                  numero_rata    vendite.fatture_scadenze.numero_rata%TYPE,
+                  rate_totali    integer,
+                  data_scadenza  vendite.fatture_scadenze.data_scadenza%TYPE,
+                  importo        numeric,
+                  pagato         numeric,
+                  residuo        numeric,
+                  scaduto        numeric,
+                  stato          text)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: le rate di N fatture come le legge il cliente. Il residuo viene
+                  --   dalla base unica dei saldi; «scaduta» e' la rata con un residuo da
+                  --   pagare e la scadenza prima della data operativa. Non guarda chi chiede.
+                  -- ⛔ «In lavorazione» non si legge: qui la funzione gira da proprietario,
+                  --   e quel numero non e' quello che il cliente puo' vedere.
+                  SELECT s.fattura_id, s.id, s.numero_rata,
+                         (count(*) OVER (PARTITION BY s.fattura_id))::integer,
+                         s.data_scadenza,
+                         round(s.importo, 2),
+                         round(s.importo, 2) - x.residuo,
+                         x.residuo,
+                         y.scaduto,
+                         shop.fn_stato_pagamento(x.residuo, y.scaduto)
+                    FROM vendite.fatture_scadenze s
+                    JOIN pagamenti.fn_get_saldi_rate(
+                             ARRAY(SELECT r.id
+                                     FROM vendite.fatture_scadenze r
+                                    WHERE r.fattura_id = ANY (p_fattura_ids))) q
+                      ON q.scadenza_id = s.id
+                   CROSS JOIN (SELECT script.fn_data_operativa() AS oggi) g
+                   CROSS JOIN LATERAL (SELECT round(q.saldo, 2) AS residuo) x
+                   CROSS JOIN LATERAL (SELECT round(CASE WHEN s.data_scadenza < g.oggi AND x.residuo > 0
+                                                         THEN x.residuo ELSE 0 END, 2) AS scaduto) y
+                   WHERE s.fattura_id = ANY (p_fattura_ids)
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fatture_rate(bigint[]) IS
+                  'Le rate delle fatture p_fattura_ids come le legge il cliente dell''area clienti, una riga per rata: fattura_id, scadenza_id, numero_rata, rate_totali (quante ne ha la fattura), data_scadenza, importo, pagato (cio'' che e'' gia'' stato regolato, in denaro o in altro modo: importo meno residuo), residuo (dalla base unica dei saldi, pagamenti.fn_get_saldi_rate; negativo per la rata di una nota di credito ancora a credito), scaduto (il residuo, se e'' da pagare e la scadenza e'' prima della data operativa, script.fn_data_operativa; altrimenti zero) e stato (shop.fn_stato_pagamento). Importi a due decimali. La rata che scade oggi non e'' scaduta. Non rende l''importo «in lavorazione». Non guarda chi chiede: il perimetro lo decide chi la chiama (shop.fn_fatture_del_cliente, shop.fn_fattura_componi). E'' la sola sede della regola «rata scaduta» per il cliente. INVOKER: gira dentro le funzioni SECURITY DEFINER dell''area clienti.';
+
+              -- ------------------------------------------------------------
+              -- 4. Le fatture che la veste legge, coi saldi
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_fatture_del_cliente(
+                  p_chi        text,
+                  p_fattura_id vendite.fatture.id%TYPE DEFAULT NULL)
+               RETURNS TABLE(
+                  fattura_id          vendite.fatture.id%TYPE,
+                  numero              character varying,
+                  data                vendite.fatture.data%TYPE,
+                  natura              config.nature_doc_fiscale.codice_interno%TYPE,
+                  natura_descrizione  config.nature_doc_fiscale.descrizione%TYPE,
+                  cliente_id          anagrafiche.clienti.id%TYPE,
+                  utility_descrizione config.utilities.descrizione%TYPE,
+                  valuta_codice       config.valute.codice%TYPE,
+                  valuta_simbolo      config.valute.simbolo%TYPE,
+                  totale              numeric,
+                  residuo             numeric,
+                  scaduto             numeric,
+                  scadenza            vendite.fatture_scadenze.data_scadenza%TYPE,
+                  stato_pagamento     text,
+                  modalita_pagamento  config.modalita_pagamento.descrizione%TYPE,
+                  anno                vendite.fatture.anno%TYPE,
+                  serie               vendite.fatture.serie%TYPE,
+                  progressivo         vendite.fatture.numero%TYPE)
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              #variable_conflict use_column
+              DECLARE
+                  v_identita  anagrafiche.identita_digitali.id%TYPE := script.fn_identita_di_sessione(p_chi);
+                  v_perimetro bigint[];
+                  v_ids       bigint[];
+              BEGIN
+                  -- Scopo: le fatture che la veste CLIENTE della sessione legge (tutte, o
+                  --   la sola p_fattura_id): dei conti del suo perimetro, e inviate. Coi
+                  --   saldi dalla base unica. Senza una veste CLIENTE: zero righe.
+                  IF v_identita IS NULL
+                     OR script.fn_ruolo_applicativo_di_sessione(p_chi) IS DISTINCT FROM 'CLIENTE'::config.ruolo_applicativo THEN
+                      RETURN;
+                  END IF;
+                  v_perimetro := script.fn_get_identita_ba_perimetro(v_identita);
+
+                  v_ids := ARRAY(
+                      SELECT f.id
+                        FROM vendite.fatture f
+                       WHERE script.fn_scope_ba_perimetro(v_perimetro, f.billing_account_id)
+                         AND script.fn_scope_fattura_letta_dal_cliente(f.id)
+                         AND (p_fattura_id IS NULL OR f.id = p_fattura_id));
+
+                  RETURN QUERY
+                  SELECT f.id,
+                         vendite.fn_numero_documento_fattura(f.numero, f.serie),
+                         f.data,
+                         n.codice_interno, n.descrizione,
+                         c.id, u.descrizione,
+                         v.codice, v.simbolo,
+                         round(COALESCE(f.totale_a_pagare, 0), 2),
+                         x.residuo,
+                         y.scaduto,
+                         r.scadenza,
+                         shop.fn_stato_pagamento(x.residuo, y.scaduto),
+                         mp.descrizione,
+                         f.anno, f.serie, f.numero
+                    FROM vendite.fatture f
+                    JOIN pagamenti.fn_get_saldi_fatture(v_ids) q ON q.fattura_id = f.id
+                    JOIN config.nature_doc_fiscale n ON n.id = f.natura_doc_id
+                    JOIN config.valute v             ON v.id = f.valuta_id
+                    LEFT JOIN config.utilities u          ON u.id  = f.utility_id
+                    LEFT JOIN config.modalita_pagamento mp ON mp.id = f.modalita_pagamento_id
+                    LEFT JOIN anagrafiche.clienti c  ON c.billing_account_id = f.billing_account_id
+                    -- La scadenza della fattura: la prossima rata con un importo da
+                    -- pagare; se non ce n'e', l'ultima. Senza rate: vuota.
+                    LEFT JOIN (SELECT t.fattura_id,
+                                      sum(t.scaduto) AS scaduto,
+                                      COALESCE(min(t.data_scadenza) FILTER (WHERE t.residuo > 0),
+                                               max(t.data_scadenza)) AS scadenza
+                                 FROM shop.fn_fatture_rate(v_ids) t
+                                GROUP BY t.fattura_id) r ON r.fattura_id = f.id
+                   CROSS JOIN LATERAL (SELECT round(q.saldo, 2) AS residuo) x
+                   -- Lo scaduto e' una parte di cio' che resta da pagare: non lo supera.
+                   CROSS JOIN LATERAL (SELECT round(LEAST(COALESCE(r.scaduto, 0), GREATEST(x.residuo, 0)), 2) AS scaduto) y
+                   WHERE f.id = ANY (v_ids);
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fatture_del_cliente(text, vendite.fatture.id%TYPE) IS
+                  'Le fatture che la veste CLIENTE della sessione legge, tutte o la sola p_fattura_id: quelle dei conti del suo perimetro (script.fn_get_identita_ba_perimetro) che il cliente legge (script.fn_scope_fattura_letta_dal_cliente, la fattura inviata). Note di credito e di debito comprese. Una riga per fattura: fattura_id, numero (gia'' composto con la serie, vendite.fn_numero_documento_fattura), data, natura e natura_descrizione (FATTURA, NOTA_CREDITO, NOTA_DEBITO), cliente_id e utility_descrizione (la fornitura; vuoti se il conto non ha un cliente o la fattura non ha un''utility), valuta_codice e valuta_simbolo, totale (il totale da pagare, negativo per una nota di credito), residuo (dalla base unica dei saldi, pagamenti.fn_get_saldi_fatture; negativo: a credito), scaduto (la parte del residuo da pagare con la scadenza passata, da shop.fn_fatture_rate; mai piu'' del residuo), scadenza (la prossima rata con un importo da pagare, o l''ultima se non ce n''e''; vuota senza rate), stato_pagamento (shop.fn_stato_pagamento), modalita_pagamento (la descrizione del catalogo, vuota se la fattura non la porta), e anno, serie, progressivo per l''ordinamento. Importi a due decimali. Non rende l''importo «in lavorazione». Senza una veste CLIENTE: zero righe. p_chi e'' il nome di chi chiama, per i messaggi. INVOKER: gira dentro le funzioni SECURITY DEFINER dell''area clienti.';
+
+              -- ------------------------------------------------------------
+              -- 5. La mail di una fattura: che cosa ferma la richiesta, e a che punto e'
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_check_fattura_mail_richiedibile(p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              -- Scopo: dire che cosa FERMA la richiesta «mandami questa fattura per mail».
+              --   Funzione PURA: nessuna scrittura. Ritorna [] se si puo' chiedere,
+              --   altrimenti il primo motivo, {codice, reason, reason_key, dettaglio, valori}.
+              --   Non guarda chi chiede: di chi e' la fattura lo decide chi chiama.
+              BEGIN
+                  -- MOTIVO 1 — non c'e' una stampa che puo' uscire: la mail non avrebbe
+                  --   niente da allegare, e il processo non ne produce una.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM shop.fn_stampa_scaricabile('FATTURA', p_fattura_id, 'FATTURA_VENDITA')) THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_PORTALE_MAIL_SENZA_PDF',
+                          'reason',     'SENZA_PDF',
+                          'reason_key', 'portale.fatture.mail_reason.senza_pdf',
+                          'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  -- MOTIVO 2 — nessun contatto predefinito con una mail: la regola e'
+                  --   quella con cui il processo sceglie il destinatario.
+                  IF NOT EXISTS (SELECT 1
+                                   FROM vendite.fatture f
+                                   JOIN anagrafiche.clienti c ON c.billing_account_id = f.billing_account_id
+                                  CROSS JOIN LATERAL shop.fn_cliente_contesto(c.id) k
+                                  CROSS JOIN LATERAL script.fn_contatto_predefinito_con_email(
+                                                         k.soggetto_id, k.soggetto_ruolo_id, k.istanza_utility_id) pe
+                                  WHERE f.id = p_fattura_id) THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_PORTALE_MAIL_SENZA_CONTATTO',
+                          'reason',     'SENZA_CONTATTO',
+                          'reason_key', 'portale.fatture.mail_reason.senza_contatto',
+                          'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  -- MOTIVO 3 — una richiesta e' ancora in corso: da fare, o partita e senza
+                  --   un esito della posta. Dopo un esito, anche fallito, si puo' richiedere.
+                  IF EXISTS (SELECT 1
+                               FROM shop.fatture_mail_richieste r
+                              WHERE r.fattura_id = p_fattura_id
+                                AND shop.fn_stato_invio(r.stato, r.email_id) IN ('DA_FARE', 'IN_INVIO')) THEN
+                      RETURN jsonb_build_array(jsonb_build_object(
+                          'codice',     'E_PORTALE_MAIL_GIA_RICHIESTA',
+                          'reason',     'GIA_RICHIESTA',
+                          'reason_key', 'portale.fatture.mail_reason.gia_richiesta',
+                          'dettaglio',  jsonb_build_object('fattura_id', p_fattura_id),
+                          'valori',     jsonb_build_array()));
+                  END IF;
+
+                  RETURN jsonb_build_array();
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_check_fattura_mail_richiedibile(vendite.fatture.id%TYPE) IS
+                  'Che cosa ferma la richiesta con cui un cliente chiede per mail una sua fattura. Funzione pura: rende un elenco vuoto se la richiesta si puo'' fare, altrimenti il primo motivo, {codice, reason, reason_key, dettaglio, valori}. Nell''ordine: SENZA_PDF (E_PORTALE_MAIL_SENZA_PDF), la fattura non ha una stampa che puo'' uscire (shop.fn_stampa_scaricabile, tipo FATTURA_VENDITA), e il processo non ne produce una; SENZA_CONTATTO (E_PORTALE_MAIL_SENZA_CONTATTO), il cliente del conto della fattura non ha un contatto predefinito con una mail (script.fn_contatto_predefinito_con_email, la regola con cui shop.fn_invio_lavoro sceglie il destinatario), o il conto non ha un cliente; GIA_RICHIESTA (E_PORTALE_MAIL_GIA_RICHIESTA), una richiesta e'' ancora in corso, cioe'' da fare o partita e senza un esito della posta (shop.fn_stato_invio). Dopo un esito, anche fallito, la richiesta si puo'' rifare. Le chiavi dei motivi sono portale.fatture.mail_reason.senza_pdf, .senza_contatto, .gia_richiesta. Non guarda chi chiede: di chi e'' la fattura lo decidono shop.fn_fattura_chiedi_mail e le letture. La leggono il verbo, che ne solleva il motivo, e shop.fn_fattura_mail_stato, per spegnere il pulsante. Interna. INVOKER: gira dentro le funzioni SECURITY DEFINER dell''area clienti.';
+
+              CREATE FUNCTION shop.fn_fattura_mail_stato(p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: i quattro campi della mail di una fattura, come li legge il
+                  --   cliente. Mai l'indirizzo. Non guarda chi chiede.
+                  SELECT jsonb_build_object(
+                             'mail_richiedibile', jsonb_array_length(m.motivi) = 0,
+                             'mail_motivo_key',   m.motivi -> 0 ->> 'reason_key',
+                             'mail_stato',        COALESCE(u.stato, 'NESSUNA'),
+                             'mail_data',         u.chiesta_at)
+                    FROM (SELECT shop.fn_check_fattura_mail_richiedibile(p_fattura_id) AS motivi) m
+                    LEFT JOIN LATERAL (
+                             SELECT CASE shop.fn_stato_invio(r.stato, r.email_id)
+                                        WHEN 'SPEDITA' THEN 'INVIATA'
+                                        WHEN 'FALLITA' THEN 'FALLITA'
+                                        ELSE 'IN_CORSO'
+                                    END AS stato,
+                                    r.chiesta_at
+                               FROM shop.fatture_mail_richieste r
+                              WHERE r.fattura_id = p_fattura_id
+                              ORDER BY r.chiesta_at DESC, r.id DESC
+                              LIMIT 1) u ON true
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura_mail_stato(vendite.fatture.id%TYPE) IS
+                  'I quattro campi della mail di una fattura come li legge il cliente dell''area clienti, in jsonb: mail_richiedibile (vero se la richiesta si puo'' fare adesso), mail_motivo_key (la chiave del motivo quando non si puo'', da shop.fn_check_fattura_mail_richiedibile; altrimenti vuota), mail_stato (lo stato dell''ultima richiesta: NESSUNA se non ce n''e'', IN_CORSO se e'' da fare o partita senza esito, INVIATA se la posta l''ha spedita, FALLITA se il processo o la posta non ci sono riusciti; da shop.fn_stato_invio) e mail_data (quando e'' stata fatta l''ultima richiesta, o vuota). Non rende mai l''indirizzo. Non guarda chi chiede. La leggono shop.fn_fattura_componi e shop.fn_fattura_chiedi_mail. Interna. INVOKER: gira dentro le funzioni SECURITY DEFINER dell''area clienti.';
+
+              -- ------------------------------------------------------------
+              -- 6. L'oggetto di una fattura, per l'elenco e per il dettaglio
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_fattura_componi(p_riga jsonb, p_dettaglio boolean)
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: una riga di shop.fn_fatture_del_cliente nella forma che esce
+                  --   dall'elenco e dal dettaglio. La riga la porta chi chiama, che ha gia'
+                  --   deciso che la veste la legge: qui non si rilegge il perimetro.
+                  WITH mov AS (
+                      -- I movimenti registrati della fattura. Il tipo segue il centro di
+                      -- riscossione, con la regola di «cassa» della base dei saldi
+                      -- (pagamenti.fn_get_importi_fatture): senza centro non e' denaro arrivato.
+                      SELECT v.id, v.data_effettiva AS data, round(v.importo, 2) AS importo,
+                             s.numero_rata,
+                             CASE WHEN k.id IS NULL       THEN 'ALTRO'
+                                  WHEN k.is_fondo_fattura THEN 'FONDO'
+                                  WHEN k.is_compensazione THEN 'COMPENSAZIONE'
+                                  ELSE 'PAGAMENTO' END AS tipo
+                        FROM pagamenti.vendite_movimenti v
+                        LEFT JOIN pagamenti.centri_riscossione k ON k.id = v.centro_riscossione_id
+                        LEFT JOIN vendite.fatture_scadenze s     ON s.id = v.scadenza_id
+                       WHERE p_dettaglio
+                         AND v.fattura_id = (p_riga ->> 'fattura_id')::bigint
+                         AND v.attivo IS TRUE
+                  )
+                  SELECT (p_riga - ARRAY['anno', 'serie', 'progressivo'])
+                         || jsonb_build_object(
+                                'fornitura_indirizzo', (SELECT r.snapshot ->> 'display'
+                                                          FROM anagrafiche.clienti c
+                                                         CROSS JOIN LATERAL script.fn_resolve_indirizzo_documento(
+                                                                                c.soggetto_ruolo_id, c.istanza_utility_id, 'FORNITURA') r
+                                                         WHERE c.id = (p_riga ->> 'cliente_id')::bigint),
+                                -- La stessa lettura di shop.fn_fattura_pdf: il pulsante e il
+                                -- download dicono lo stesso.
+                                'pdf_disponibile',     pdf.c_e,
+                                'pdf_motivo_key',      CASE WHEN NOT pdf.c_e
+                                                            THEN 'shop.documenti.pdf_reason.non_disponibile' END)
+                         || shop.fn_fattura_mail_stato(f.id)
+                         || CASE WHEN p_dettaglio THEN jsonb_build_object(
+                                'imponibile',       round(f.imponibile_tot, 2),
+                                'imposta',          round(f.imposta_tot, 2),
+                                'totale_documento', round(f.totale_doc, 2),
+                                'riepilogo_iva',    COALESCE((
+                                    SELECT jsonb_agg(jsonb_build_object(
+                                               'aliquota',   q.aliquota_iva,
+                                               'natura',     nt.codice,
+                                               'imponibile', round(q.imponibile, 2),
+                                               'imposta',    round(q.imposta, 2))
+                                           ORDER BY q.aliquota_iva NULLS LAST, q.id)
+                                      FROM vendite.fatture_riepiloghi_iva q
+                                      LEFT JOIN config.iva_natura nt ON nt.id = q.natura_id
+                                     WHERE q.fattura_id = f.id),
+                                    jsonb_build_array()),
+                                'rate',             COALESCE((
+                                    SELECT jsonb_agg(jsonb_build_object(
+                                               'numero_rata',   t.numero_rata,
+                                               'rate_totali',   t.rate_totali,
+                                               'data_scadenza', t.data_scadenza,
+                                               'importo',       t.importo,
+                                               'pagato',        t.pagato,
+                                               'residuo',       t.residuo,
+                                               'stato',         t.stato)
+                                           ORDER BY t.data_scadenza, t.numero_rata, t.scadenza_id)
+                                      FROM shop.fn_fatture_rate(ARRAY[f.id]) t),
+                                    jsonb_build_array()),
+                                -- Il denaro arrivato, e cio' che ha chiuso un importo in altro
+                                -- modo: il cliente non legge «pagamento» dove non ha pagato.
+                                'pagamenti',        COALESCE((
+                                    SELECT jsonb_agg(jsonb_build_object(
+                                               'data',        m.data,
+                                               'importo',     m.importo,
+                                               'numero_rata', m.numero_rata)
+                                           ORDER BY m.data, m.id)
+                                      FROM mov m
+                                     WHERE m.tipo = 'PAGAMENTO'),
+                                    jsonb_build_array()),
+                                'altri_regolamenti', COALESCE((
+                                    SELECT jsonb_agg(jsonb_build_object(
+                                               'data',        m.data,
+                                               'importo',     m.importo,
+                                               'numero_rata', m.numero_rata,
+                                               'tipo',        m.tipo)
+                                           ORDER BY m.data, m.id)
+                                      FROM mov m
+                                     WHERE m.tipo <> 'PAGAMENTO'),
+                                    jsonb_build_array()))
+                            ELSE '{}'::jsonb END
+                    FROM vendite.fatture f
+                   CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1
+                                                        FROM shop.fn_stampa_scaricabile('FATTURA', f.id, 'FATTURA_VENDITA')) AS c_e) pdf
+                   WHERE f.id = (p_riga ->> 'fattura_id')::bigint
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura_componi(jsonb, boolean) IS
+                  'Una fattura nella forma che esce da shop.fn_fatture (p_dettaglio falso) e da shop.fn_fattura (vero), in jsonb. p_riga e'' una riga di shop.fn_fatture_del_cliente resa oggetto: chi chiama ha gia'' deciso che la veste la legge, e qui il perimetro non si rilegge. Rende la riga senza le chiavi d''ordinamento (fattura_id, numero, data, natura, natura_descrizione, cliente_id, utility_descrizione, valuta_codice, valuta_simbolo, totale, residuo, scaduto, scadenza, stato_pagamento, modalita_pagamento) e aggiunge: fornitura_indirizzo (il testo dell''indirizzo di fornitura del cliente, come negli ordini); pdf_disponibile (vero se c''e'' una stampa che il cliente puo'' scaricare con shop.fn_fattura_pdf: shop.fn_stampa_scaricabile) e pdf_motivo_key (la chiave del motivo quando non c''e''); mail_richiedibile, mail_motivo_key, mail_stato, mail_data (shop.fn_fattura_mail_stato). Col dettaglio anche: imponibile, imposta, totale_documento dalla testata; riepilogo_iva (aliquota, natura se c''e'', imponibile, imposta); rate (numero_rata, rate_totali, data_scadenza, importo, pagato, residuo, stato: shop.fn_fatture_rate); pagamenti (il denaro arrivato: data, importo, numero_rata se il movimento e'' su una rata) e altri_regolamenti (cio'' che ha chiuso un importo senza denaro: data, importo, numero_rata, tipo FONDO, COMPENSAZIONE o ALTRO). I movimenti sono quelli registrati e attivi; e'' «pagamento» il movimento di un centro di riscossione che non e'' un fondo ne'' una compensazione, come nella base dei saldi, e senza centro e'' ALTRO. Importi a due decimali. Non rende l''importo «in lavorazione». Interna. INVOKER: gira dentro le funzioni SECURITY DEFINER dell''area clienti.';
+
+              -- ------------------------------------------------------------
+              -- 7. Le tre letture che l'applicazione chiama
+              -- ------------------------------------------------------------
+              CREATE FUNCTION shop.fn_fatture_totali()
+               RETURNS jsonb
+               LANGUAGE sql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: quanto il cliente deve, quanto e' scaduto e quanto ha a
+                  --   credito, per valuta, su TUTTE le sue fatture. Un credito non scala
+                  --   il dovuto: sono due numeri.
+                  SELECT jsonb_build_object(
+                             'alla_data', script.fn_data_operativa(),
+                             'valute',    COALESCE((
+                                 SELECT jsonb_agg(jsonb_build_object(
+                                            'valuta_codice',  t.valuta_codice,
+                                            'valuta_simbolo', t.valuta_simbolo,
+                                            'da_pagare',      t.da_pagare,
+                                            'scaduto',        t.scaduto,
+                                            'a_credito',      t.a_credito)
+                                        ORDER BY t.valuta_codice)
+                                   FROM (SELECT d.valuta_codice, d.valuta_simbolo,
+                                                round(sum(GREATEST(d.residuo, 0)), 2)   AS da_pagare,
+                                                round(sum(d.scaduto), 2)                AS scaduto,
+                                                round(sum(GREATEST(- d.residuo, 0)), 2) AS a_credito
+                                           FROM shop.fn_fatture_del_cliente('shop.fn_fatture_totali') d
+                                          GROUP BY d.valuta_codice, d.valuta_simbolo
+                                         HAVING sum(GREATEST(d.residuo, 0)) > 0
+                                             OR sum(GREATEST(- d.residuo, 0)) > 0) t),
+                                 jsonb_build_array()))
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fatture_totali() IS
+                  'Lettura dell''area clienti: i totali delle fatture della veste CLIENTE della sessione, in jsonb. alla_data e'' la data operativa a cui valgono i numeri (script.fn_data_operativa). valute ha una voce per valuta, in ordine di codice: valuta_codice, valuta_simbolo, da_pagare (la somma dei residui da pagare), scaduto (la parte di da_pagare con la scadenza passata) e a_credito (la somma dei residui a credito, in positivo). Un credito non scala il dovuto: una nota di credito non usata resta in a_credito e da_pagare non cala. Le valute non si sommano fra loro. Una valuta esce se ha qualcosa da pagare o un credito: valute vuoto vuol dire «niente da pagare». Conta tutte le fatture che la veste legge (shop.fn_fatture_del_cliente), senza filtri. Senza una veste CLIENTE: valute vuoto. Non chiede il negozio aperto. SECURITY DEFINER: il cliente non legge i movimenti ne'' i saldi.';
+
+              CREATE FUNCTION shop.fn_fatture(
+                  p_limite integer DEFAULT 50,
+                  p_salta  integer DEFAULT 0,
+                  p_filtro text    DEFAULT 'TUTTE',
+                  p_dal    date    DEFAULT NULL,
+                  p_al     date    DEFAULT NULL)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_fatture';
+                  v_filtro text := upper(btrim(COALESCE(p_filtro, 'TUTTE')));  -- un filtro: nessuna colonna
+                  v_out    jsonb;
+              BEGIN
+                  -- Scopo: una pagina delle fatture della veste CLIENTE, dalla piu'
+                  --   recente, col conto delle righe che segue i filtri.
+                  IF v_filtro NOT IN ('TUTTE', 'DA_PAGARE', 'SCADUTE') THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_PARAMETRO_INVALIDO',
+                          jsonb_build_object('campo', 'filtro', 'filtro', p_filtro),
+                          NULL::uuid,
+                          'p_filtro (TUTTE, DA_PAGARE, SCADUTE)');
+                  END IF;
+
+                  WITH tutte AS MATERIALIZED (
+                      SELECT d.*
+                        FROM shop.fn_fatture_del_cliente(c_chi) d
+                       WHERE (p_dal IS NULL OR d.data >= p_dal)
+                         AND (p_al  IS NULL OR d.data <= p_al)
+                         AND (v_filtro = 'TUTTE'
+                              OR (v_filtro = 'DA_PAGARE' AND d.residuo > 0)
+                              OR (v_filtro = 'SCADUTE'   AND d.scaduto > 0))
+                  ),
+                  pagina AS (
+                      SELECT t.*
+                        FROM tutte t
+                       ORDER BY t.data DESC, t.anno DESC NULLS LAST, t.serie, t.progressivo DESC NULLS LAST, t.fattura_id DESC
+                       LIMIT  least(greatest(COALESCE(p_limite, 50), 1), 200)
+                       OFFSET greatest(COALESCE(p_salta, 0), 0)
+                  )
+                  SELECT jsonb_build_object(
+                             'totale_righe', (SELECT count(*) FROM tutte),
+                             'righe',        COALESCE((
+                                 SELECT jsonb_agg(shop.fn_fattura_componi(to_jsonb(p), false)
+                                                  ORDER BY p.data DESC, p.anno DESC NULLS LAST, p.serie,
+                                                           p.progressivo DESC NULLS LAST, p.fattura_id DESC)
+                                   FROM pagina p),
+                                 jsonb_build_array()))
+                    INTO v_out;
+
+                  RETURN v_out;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fatture(integer, integer, text, date, date) IS
+                  'Lettura dell''area clienti: una pagina delle fatture della veste CLIENTE della sessione (shop.fn_fatture_del_cliente), in jsonb: totale_righe (quante sono coi filtri, su tutte le pagine) e righe, dalla piu'' recente (data, poi numero), ognuna nella forma di shop.fn_fattura_componi senza il dettaglio. p_filtro: TUTTE (anche se manca), DA_PAGARE (con un residuo da pagare), SCADUTE (con dello scaduto); un altro valore, E_PARAMETRO_INVALIDO. p_dal e p_al stringono sulla data della fattura, estremi compresi, e si sommano al filtro. p_limite: 50 se non detto, 200 al massimo; p_salta: quante righe saltare. I totali in testa alla pagina li da'' shop.fn_fatture_totali, e non seguono i filtri. Senza una veste CLIENTE: nessuna riga. Non chiede il negozio aperto. SECURITY DEFINER: il cliente non legge i saldi, le stampe ne'' le richieste di mail.';
+
+              CREATE FUNCTION shop.fn_fattura(p_fattura_id vendite.fatture.id%TYPE)
+               RETURNS jsonb
+               LANGUAGE plpgsql
+               STABLE SECURITY DEFINER
+               SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+              AS $function$
+              DECLARE
+                  c_chi CONSTANT text := 'shop.fn_fattura';
+                  v_out jsonb;
+              BEGIN
+                  -- Scopo: una fattura della veste CLIENTE, col dettaglio.
+                  IF p_fattura_id IS NOT NULL THEN
+                      SELECT shop.fn_fattura_componi(to_jsonb(d), true)
+                        INTO v_out
+                        FROM shop.fn_fatture_del_cliente(c_chi, p_fattura_id) d;
+                  END IF;
+
+                  -- La fattura che non esiste, quella di un altro e quella non ancora
+                  -- inviata rispondono uguale.
+                  IF v_out IS NULL THEN
+                      PERFORM script.fn_log_and_raise_error(
+                          'shop', c_chi, 'E_FATTURA_NON_TROVATA',
+                          jsonb_build_object('campo', 'fattura_id', 'fattura_id', p_fattura_id),
+                          NULL::uuid,
+                          COALESCE(p_fattura_id::text, 'NULL'));
+                  END IF;
+
+                  RETURN v_out;
+              END;
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_fattura(vendite.fatture.id%TYPE) IS
+                  'Lettura dell''area clienti: una fattura della veste CLIENTE della sessione col suo dettaglio, in jsonb, nella forma di shop.fn_fattura_componi: la riga dell''elenco piu'' imponibile, imposta, totale_documento, riepilogo_iva, rate, pagamenti e altri_regolamenti. La fattura di un altro, quella non ancora inviata, quella che non esiste e la chiamata senza una veste CLIENTE rispondono E_FATTURA_NON_TROVATA, uguale in tutti i casi. Non chiede il negozio aperto. SECURITY DEFINER: il cliente non legge i saldi, i movimenti ne'' le stampe.';
+
+              REVOKE EXECUTE ON FUNCTION
+                  shop.fn_stato_pagamento(numeric, numeric),
+                  shop.fn_fatture_rate(bigint[]),
+                  shop.fn_fatture_del_cliente(text, bigint),
+                  shop.fn_check_fattura_mail_richiedibile(bigint),
+                  shop.fn_fattura_mail_stato(bigint),
+                  shop.fn_fattura_componi(jsonb, boolean),
+                  shop.fn_fatture_totali(),
+                  shop.fn_fatture(integer, integer, text, date, date),
+                  shop.fn_fattura(bigint)
+                FROM PUBLIC;
+      rollback:
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            stripComments: false
+            sql: |
+              DROP FUNCTION IF EXISTS shop.fn_fattura(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_fatture(integer, integer, text, date, date);
+              DROP FUNCTION IF EXISTS shop.fn_fatture_totali();
+              DROP FUNCTION IF EXISTS shop.fn_fattura_componi(jsonb, boolean);
+              DROP FUNCTION IF EXISTS shop.fn_fattura_mail_stato(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_check_fattura_mail_richiedibile(bigint);
+              DROP FUNCTION IF EXISTS shop.fn_fatture_del_cliente(text, bigint);
+              DROP FUNCTION IF EXISTS shop.fn_fatture_rate(bigint[]);
+              DROP FUNCTION IF EXISTS shop.fn_stato_pagamento(numeric, numeric);
+
+              -- La stampa che esce torna a quattro colonne (corpo dal vivo, dbdev 2027-01-01).
+              DROP FUNCTION IF EXISTS shop.fn_stampa_scaricabile(character varying, bigint, character varying);
+
+              CREATE FUNCTION shop.fn_stampa_scaricabile(
+                  p_sorgente    config.sorgenti.codice_interno%TYPE,
+                  p_sorgente_id documenti.documenti_generati.sorgente_id%TYPE,
+                  p_tipo_output documenti.tipi_documento_output.codice_interno%TYPE)
+               RETURNS TABLE(
+                  storage_key  documenti.documenti_generati_file.storage_key%TYPE,
+                  file_name    documenti.documenti_generati_file.file_name%TYPE,
+                  mime_type    documenti.documenti_generati_file.mime_type%TYPE,
+                  sha256       documenti.documenti_generati_file.sha256%TYPE)
+               LANGUAGE sql
+               STABLE
+               SET search_path TO 'pg_catalog', 'pg_temp'
+              AS $function$
+                  -- Scopo: il file principale dell'ultima stampa di un documento, del tipo
+                  --   chiesto, che puo' uscire dall'azienda. Una riga, o nessuna. Non
+                  --   guarda chi chiede.
+                  SELECT f.storage_key, f.file_name, f.mime_type, f.sha256
+                    FROM config.sorgenti s
+                    JOIN documenti.documenti_generati d
+                      ON d.sorgente_tipo_id = s.id
+                     AND d.sorgente_id = p_sorgente_id
+                    -- Il tipo lo nomina chi chiama: una stampa di un altro tipo della
+                    -- stessa sorgente non esce al suo posto.
+                    JOIN documenti.tipi_documento_output t
+                      ON t.id = d.tipo_documento_output_id
+                     AND t.codice_interno = p_tipo_output
+                    JOIN documenti.documenti_generati_file f
+                      ON f.documento_generato_id = d.id
+                     AND f.is_principale
+                   WHERE s.codice_interno = p_sorgente
+                     -- Superata, o di una fattura che lo SDI non ha ancora ricevuto: la
+                     -- regola e' quella della mail, e sta nel suo building block.
+                     AND script.fn_motivo_stampa_non_spedibile(d.id) IS NULL
+                   ORDER BY d.progressivo_sorgente DESC, d.id DESC
+                   LIMIT 1
+              $function$;
+
+              COMMENT ON FUNCTION shop.fn_stampa_scaricabile(config.sorgenti.codice_interno%TYPE, documenti.documenti_generati.sorgente_id%TYPE, documenti.tipi_documento_output.codice_interno%TYPE) IS
+                  'Il file che un cliente puo'' scaricare per un suo documento: il PDF principale dell''ultima stampa (documenti.documenti_generati, per progressivo) del documento p_sorgente_id della sorgente p_sorgente (codice_interno di config.sorgenti), fra le sole stampe del tipo p_tipo_output (codice_interno di documenti.tipi_documento_output) che possono uscire dall''azienda. Il tipo lo nomina chi chiama: la stessa sorgente puo'' avere stampe di piu'' tipi, e una di un altro tipo non esce al posto di quella chiesta, nemmeno se e'' piu'' recente. Una stampa esce con la regola della mail, script.fn_motivo_stampa_non_spedibile: non e'' superata, e se e'' di una fattura la fattura e'' gia'' inviata allo SDI. Rende storage_key, file_name, mime_type e sha256; nessuna riga se il documento non ha ancora una stampa cosi'', o se sorgente o tipo non sono a catalogo. Non produce la stampa e non guarda chi chiede: il perimetro lo decide chi la chiama, shop.fn_ordine_pdf e shop.fn_fattura_pdf; la legge anche shop.fn_ordine_componi, per dire se il PDF c''e''. INVOKER: gira dentro le funzioni SECURITY DEFINER del negozio, e li'' legge le stampe da proprietario.';
+
+              DO $porta$
+              BEGIN
+                  -- La funzione ricreata nasce coi privilegi di default: torna riservata.
+                  REVOKE EXECUTE ON FUNCTION shop.fn_stampa_scaricabile(character varying, bigint, character varying) FROM PUBLIC;
+                  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'zeroerp_app') THEN
+                      REVOKE EXECUTE ON FUNCTION shop.fn_stampa_scaricabile(character varying, bigint, character varying) FROM zeroerp_app;
+                  END IF;
+              END
+              $porta$;
